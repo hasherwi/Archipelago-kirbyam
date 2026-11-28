@@ -201,3 +201,32 @@ def test_capacity_certificate_needs_disjoint_families_and_no_alternative(
                        "targets": {"a": ["FLAMER"], "b": ["BATAFIRE"]}}
     else:
         assert got is None
+
+
+def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
+
+    caplog.set_level("INFO", logger=KirbyAmWorld.game)
+    fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
+    with pytest.raises(KirbyAmShuffleRosterError):
+        generate_archive_from_fixture(fixture, tmp_path, seed=591143686)
+    assert not list(tmp_path.glob("*.zip"))
+
+    records = [record.message for record in caplog.records if record.message.startswith(ROSTER_EVIDENCE)]
+    assert len(records) == 1
+    proof = json.loads(records[0][len(ROSTER_EVIDENCE):])
+    raw = proof["source_policy"]
+    assert raw["seed"] == 412849140287264548
+    assert proof["shortage"] == {
+        "abilities": ["Hammer", "Smash", "Stone"],
+        "pool": "enemy",
+        "available": 3,
+        "targets": {
+            "metal_205_to_209_top": ["BONKERS"],
+            "metal_557_goal1_tomato": ["MASTER_HAND"],
+            "peg_221_41_12": ["GIANT_ROCKY"],
+            "peg_401_28_30": ["ROCKY"],
+        },
+    }
+    assert proof["shortage"] == proven_roster_shortage(
+        raw, include_statues=True, require_all=True, room16=True, area_keys=False)

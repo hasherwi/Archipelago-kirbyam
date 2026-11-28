@@ -140,7 +140,7 @@ def _optimistic_graph_reaches(graph: TraversalGraph, equipment: set[str]) -> boo
 
 def _graph_roster_options(
         graph: TraversalGraph, policy: SourcePolicy, movable: dict[str, str],
-        pools: dict[bool, set[str]], *, without: tuple[bool, str] | None = None,
+        pools: dict[bool, set[str]], *, without: tuple[bool, frozenset[str]] | None = None,
 ) -> tuple[set[str], frozenset[str]]:
     available = {"Normal"}
     for start in graph.starts:
@@ -153,7 +153,7 @@ def _graph_roster_options(
             statue = key.startswith("STATUE:")
             if key in movable and room != COPY_ABILITY_ROOM:
                 if without is not None and without[0] == statue:
-                    available.update(pools[statue] - {without[1]})
+                    available.update(pools[statue] - without[1])
                     omitted_keys.add(key)
                 else:
                     available.update(pools[statue])
@@ -183,38 +183,46 @@ def _shared_roster_cut(
 ) -> dict[str, Any] | None:
     """Prove a small capacity conflict using disjoint eligible source families.
 
-    For each rare grant, give each graph every other legal grant at once,
-    ignore its exact-source conditions and borrow equipment at every node.
-    A target requiring the omitted grant even in this relaxation must spend
-    a slot at one of the corresponding keys. Disjoint sets cannot share a
-    slot. This is proof of some conflicts, not an exhaustive assignment solver.
+    Withhold a grant or a small set of interchangeable grants from one pool.
+    Give each graph every other legal grant at once, ignore exact-source
+    conditions, and borrow equipment at every node. A target that still
+    needs the withheld grants must spend a slot at one of the omitted keys.
+    Disjoint families cannot share a slot, even in this optimistic model.
     """
     for statue in (False, True):
         counts = Counter(value for key, value in movable.items() if key.startswith("STATUE:") == statue)
-        for ability, capacity in sorted(counts.items()):
-            if ability == "Normal" or capacity not in (1, 2):
-                continue
+        singletons = [frozenset({ability}) for ability, count in sorted(counts.items())
+                      if ability != "Normal" and count in (1, 2)]
+        # Use the graph's accepted equipment families, not a hard-coded list
+        # of pegs or abilities. Bound the capacity certificate to four demands.
+        families = {rule.wanted & (pools[statue] - {"Normal"}) for rule in constraints}
+        groups = singletons + sorted((group for group in families if 2 <= len(group) <= 3
+                                      and sum(counts[ability] for ability in group) <= 3),
+                                     key=lambda group: tuple(sorted(group)))
+        for group in groups:
+            capacity = sum(counts[ability] for ability in group)
             demands: list[tuple[str, frozenset[str]]] = []
             for rule in constraints:
-                if ability not in rule.wanted or not rule.unconditional_graphs:
+                if not rule.wanted & group or not rule.unconditional_graphs:
                     continue
                 keys: set[str] = set()
                 for graph in rule.unconditional_graphs:
                     available, omitted = _graph_roster_options(graph, policy, movable, pools,
-                                                                without=(statue, ability))
+                                                                without=(statue, group))
                     if _optimistic_graph_reaches(graph, available):
                         keys.clear()
                         break
-                    if omitted and _optimistic_graph_reaches(graph, available | {ability}):
+                    if omitted and _optimistic_graph_reaches(graph, available | group):
                         keys.update(omitted)
                 if keys:
                     demands.append((rule.name, frozenset(keys)))
-            for group in combinations(sorted(demands, key=lambda demand: demand[0]), capacity + 1):
-                if len(set().union(*(keys for _, keys in group))) != sum(len(keys) for _, keys in group):
+            for conflict in combinations(sorted(demands, key=lambda demand: demand[0]), capacity + 1):
+                if len(set().union(*(keys for _, keys in conflict))) != sum(len(keys) for _, keys in conflict):
                     continue
+                grant = {"ability": next(iter(group))} if len(group) == 1 else {"abilities": sorted(group)}
                 return {
-                    "ability": ability, "pool": "statue" if statue else "enemy", "available": capacity,
-                    "targets": {name: sorted(keys) for name, keys in group},
+                    **grant, "pool": "statue" if statue else "enemy", "available": capacity,
+                    "targets": {name: sorted(keys) for name, keys in conflict},
                 }
     return None
 
