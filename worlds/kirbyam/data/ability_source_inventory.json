@@ -62620,7 +62620,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Map chamber, west arrival side",
+        "gate_side": "Before the stock timed map switch and closing gate",
+        "evidence": "dev-docs/mustard-map-kibble-source-witness.md"
+      }
     },
     {
       "template_address": "0x088C4038",
@@ -85964,7 +85970,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Chocolate chamber, right approach above the sealed chain",
+        "gate_side": "Before the Chocolate Bomb Block from the original Hub 2 arrival",
+        "evidence": "dev-docs/cabbage-room6-source-witness.md"
+      }
     },
     {
       "template_address": "0x088CA070",
@@ -103395,7 +103407,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Rainbow Hub 4, east statue platform",
+        "gate_side": "Before departure toward 534 and the timed map switch in 310",
+        "evidence": "dev-docs/mustard-map-hub4-live-cutter-witness.md"
+      }
     },
     {
       "template_address": "0x088CB010",
@@ -103427,7 +103445,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Cabbage Hub 2, east statue platform",
+        "gate_side": "Before departure through the 517 door toward the Chocolate Bomb Block",
+        "evidence": "dev-docs/cabbage-hub2-statue-composition.md"
+      }
     },
     {
       "template_address": "0x088CB034",
@@ -103459,7 +103483,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Cabbage Hub 2, west statue platform",
+        "gate_side": "Before departure through the 517 door toward the Chocolate Bomb Block",
+        "evidence": "dev-docs/cabbage-hub2-statue-composition.md"
+      }
     },
     {
       "template_address": "0x088CB058",
@@ -121137,7 +121167,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Yellow approach, lower Sparky platform",
+        "gate_side": "After the Normal-only ladder traversal and before the 733 Yellow Paint gates",
+        "evidence": "dev-docs/carrot-yellow-ufo-source-witness.md"
+      }
     },
     {
       "template_address": "0x088D4FC0",
@@ -121170,7 +121206,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Yellow approach, upper Sparky platform",
+        "gate_side": "Before the Normal-only ladder traversal; not the lower source",
+        "evidence": "dev-docs/carrot-yellow-ufo-source-witness.md"
+      }
     },
     {
       "template_address": "0x088D4FE4",

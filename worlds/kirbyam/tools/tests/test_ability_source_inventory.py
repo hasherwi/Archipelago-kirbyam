@@ -552,3 +552,20 @@ class SpawnerSlotBoundaryTests(unittest.TestCase):
             self.assertFalse(contract['safe_exhaustion_or_recovery_certified'])
             self.assertEqual(row['configured_child_capacity'],1)
             self.assertFalse(row['reclaims_destroyed_slots'])
+
+
+def test_reviewed_compartments_survive_only_identical_physical_regeneration():
+    from copy import deepcopy
+    import json
+
+    original = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+    clean = deepcopy(original)
+    for row in clean['placements']:
+        row.pop('reviewed_source_compartment', None)
+    assert clean != original
+    extract.preserve_reviewed_compartments(original, clean)
+    assert clean == original
+    row = next(r for r in clean['placements'] if 'reviewed_source_compartment' in r)
+    row['position_pixels'][0] += 1
+    with unittest.TestCase().assertRaisesRegex(ValueError, 'needs revalidation'):
+        extract.preserve_reviewed_compartments(original, clean)

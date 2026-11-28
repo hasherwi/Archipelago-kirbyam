@@ -177,8 +177,43 @@ not an empty physical room. Native empty object lists remain separately recorded
 in `rooms`.
 
 A parent/native-room join does not assign its enemies to every compartment.
-Compartment placement membership remains unresolved until the existing reviewed
-source bindings and acquisition graphs establish it. In particular, similarly
+Compartment placement membership remains unresolved unless its physical side
+is explicitly documented in the exact placement record. A verified label does
+not map the placement to a whole AP region or enable a traversal rule. In particular, similarly
 named legacy regions such as `ROOM_1_24_UPPER` do not inherit the base region's
 sources or the Hub3 entry merely because their names share a prefix. These
 coverage rows add no access rule, carry route, grant or renewable source.
+
+
+### Reviewed physical sides and room-by-room source report
+
+The only authoritative record of a reviewed side is the placement's
+`reviewed_source_compartment` in `ability_source_inventory.json`. Seven initial
+placements have this field: Sir Kibble (310), Waddle Doo (517), the east Hub 4
+statue (590), both Hub 2 statues (591), and the two Sparky platforms (730).
+Other sides are explicitly **unknown** in the report. Native or runtime copy
+results do not make a placement reachable or renewable.
+
+Generate the human view from that inventory; do not maintain another catalog:
+
+```sh
+python worlds/kirbyam/tools/audit_ability_source_coverage.py \
+  --output /tmp/kirby-ability-coverage.json \
+  --room-source-review /tmp/kirby-room-source-review.md
+```
+
+Without slot data the report shows stock grants and conditional native slot or
+phase choices. With `--slot-policy /path/to/one-slot.json` (the already
+generated KirbyAM `slot_data` object), it uses the production copy resolver
+and installed statue toggle. A fixed result is bound to that slot, not to the
+room for all seeds. A live pool is only positive support before ability unlock
+filtering, not a guaranteed roll or even a usable route. Dedicated Copy Ability
+Room statues retain the resolver's fixed grants; Boss Endurance sources remain
+outside Adventure. Generated statue selections are not mapped to an arbitrary
+fixed slot.
+
+The ROM extractor preserves authored side evidence only when the canonical
+source identity, type, native room, template and coordinates still match.
+If a source moves or is missing, extraction stops for revalidation. The report
+needs no ROM or emulator; a fresh retail extraction still needs the lawful ROM
+and decompilation named above.

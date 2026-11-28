@@ -1071,6 +1071,29 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                                    for key, spec in enemies.items() if spec['kind'] == 'boss_spawned']}
 
 
+def preserve_reviewed_compartments(previous: dict, current: dict) -> None:
+    """Keep authored side evidence only while the same physical placement exists."""
+    records = {row['id']: row for row in current['placements']}
+    identity_fields = ('native_room', 'template_address', 'source_type', 'source_key', 'position_pixels')
+    metadata_fields = {'status', 'compartment', 'gate_side', 'evidence'}
+    for old in previous['placements']:
+        review = old.get('reviewed_source_compartment')
+        if review is None:
+            continue
+        row = records.get(old['id'])
+        if (row is None or row.get('source_type') not in {'enemy', 'statue'}
+                or any(row.get(key) != old.get(key) for key in identity_fields)):
+            raise ValueError(f"Reviewed source compartment needs revalidation: {old['id']}")
+        if (not isinstance(review, dict) or set(review) != metadata_fields
+                or review['status'] != 'verified_physical_side'
+                or any(not isinstance(value, str) or not value.strip() for value in review.values())
+                or not review['evidence'].startswith('dev-docs/')
+                or not (ROOT / review['evidence']).resolve().is_relative_to(ROOT / 'dev-docs')
+                or not (ROOT / review['evidence']).is_file()):
+            raise ValueError(f"Invalid reviewed source compartment evidence: {old['id']}")
+        row['reviewed_source_compartment'] = dict(review)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rom', type=Path, required=True)
@@ -1080,6 +1103,8 @@ def main():
     result = build_inventory(args.rom.read_bytes(), args.decomp,
                              json.loads((ROOT / 'data/regions/rooms.json').read_text()),
                              json.loads((ROOT / 'data/enemies.json').read_text()))
+    previous = json.loads((ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+    preserve_reviewed_compartments(previous, result)
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     print(f"{len(result['rooms'])} rooms, {len(result['placements'])} placements, "
           f"{len(result['encounter_calls'])} controller/call-site candidate pairs")

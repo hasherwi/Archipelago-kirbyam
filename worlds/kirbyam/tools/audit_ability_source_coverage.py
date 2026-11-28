@@ -126,12 +126,94 @@ def acquisition_backlog(inventory: dict, report: dict) -> dict:
     }
 
 
+def source_grant_summary(row: dict, resolver=None) -> str:
+    """Describe a source independently of route access or acquired permissions."""
+    native = row.get('native_grant')
+    stock = native if native is not None else 'Unknown'
+    if row.get('native_grant_states'):
+        stock += ' (phase-dependent; see inventory)'
+    if row.get('possible_source_keys'):
+        stock = 'Conditional native slot choice, not a fixed grant'
+    if resolver is None or not row.get('source_key'):
+        return stock
+    try:
+        native_states = tuple(row.get('native_grant_states', {}).get('options', ()))
+        grant = resolver.grant(row['source_key'], lambda _: True, native_states, native_room=row['native_room'])
+    except KeyError:
+        return f'{stock}; seed grant not resolved'
+    if grant.randomized:
+        pool = ', '.join(sorted(grant.abilities))
+        live = f'eligible live pool: {pool}' if pool else 'no eligible copy result'
+        if grant.can_fail:
+            live += ' (Normal possible)'
+        return f'{stock}; {live}'
+    if native_states and grant.abilities != grant.guaranteed:
+        return f'{stock}; conditional seed results: {", ".join(sorted(grant.abilities))}'
+    if grant.guaranteed:
+        names = ', '.join(sorted(grant.guaranteed))
+        return f'{stock}; fixed seed result: {names}'
+    return f'{stock}; no fixed copy result'
+
+
+def room_source_review(inventory: dict, resolver=None) -> str:
+    """Render a room-by-room source view from the single inventory."""
+    by_room: dict[int, list[dict]] = {}
+    kinds = {'enemy', 'statue', 'random_statue', 'master_stand', 'miniboss', 'boss'}
+    for row in inventory['placements'] + inventory.get('generated_statue_slots', []):
+        if row['source_type'] in kinds:
+            by_room.setdefault(row['native_room'], []).append(row)
+    lines = [
+        '# KirbyAM physical ability-source review',
+        '',
+        'Placement evidence only. No route, source access, carried ability or check is granted.',
+        'Unknown means that the exact physical side of the gate has not been reviewed.',
+        'Seed results are before permission and unlock filtering. Live pools are possibilities, not guarantees.',
+        'Rooms with no listed source records are omitted. The report does not enumerate encounter outputs.',
+        '',
+    ]
+    if resolver is not None:
+        lines.extend([f"Copy policy mode: {resolver.mode}; seed: {resolver.policy.get('seed', 'not randomized')}.", ''])
+    reviewed_count = sum('reviewed_source_compartment' in row for rows in by_room.values() for row in rows)
+    lines += [f'{reviewed_count} reviewed physical sides; '
+              f'{sum(map(len, by_room.values())) - reviewed_count} unknown.', '']
+    for native_room, rows in sorted(by_room.items()):
+        lines += [f'## Native room {native_room}', '']
+        for row in sorted(rows, key=lambda r: r['id']):
+            review = row.get('reviewed_source_compartment')
+            source = row.get('source_key') or row['source_type']
+            grant = source_grant_summary(row, resolver)
+            side = 'unknown side'
+            if review is not None:
+                side = f"{review['compartment']}; {review['gate_side']} ({review['evidence']})"
+            outside = ' [outside Adventure]' if row.get('world_access', {}).get('status') == 'outside_adventure' else ''
+            lines.append(f"- `{row['id']}` `{source}`: {grant}; {side}.{outside}")
+        lines.append('')
+    return '\n'.join(lines)
+
+
+def slot_source_policy(slot: dict):
+    """Use the production resolver for a single supplied, already-generated slot."""
+    raw = slot.get('enemy_copy_ability_policy')
+    statues = slot.get('ability_randomization_statues')
+    if not isinstance(raw, dict) or type(statues) not in (bool, int) or statues not in (0, 1):
+        raise ValueError('Expected one KirbyAM slot_data object with a complete copy policy and statue toggle')
+    from worlds.kirbyam.traversal import SourcePolicy
+
+    return SourcePolicy(raw, include_statues=bool(statues))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--acquisition-backlog', type=Path,
                         help='Also write unbound potential source records grouped by native room.')
+    parser.add_argument('--room-source-review', type=Path,
+                        help='Write a human-readable physical source inventory grouped by native room.')
+    parser.add_argument('--slot-policy', type=Path,
+                        help='Optional single generated KirbyAM slot_data JSON for the room review.')
     args = parser.parse_args()
+    if args.slot_policy is not None and args.room_source_review is None:
+        parser.error('--slot-policy requires --room-source-review')
     inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text())
     result = audit(inventory, json.loads((ROOT / 'data/regions/rooms.json').read_text()),
                    include_references=args.acquisition_backlog is not None)
@@ -139,6 +221,21 @@ def main():
         backlog = acquisition_backlog(inventory, result)
         args.acquisition_backlog.write_text(json.dumps(backlog, indent=2) + '\n')
         del result['inventory_references']
+    if args.room_source_review is not None:
+        resolver = None
+        if args.slot_policy is not None:
+            import os
+            import sys
+            import unittest  # enables the scoped world loader
+            sys.path.insert(0, str(ROOT.parents[1]))
+            os.environ['AP_TEST_WORLDS'] = 'kirbyam'
+            import ModuleUpdate
+            ModuleUpdate.update_ran = True  # this report does not install dependencies
+            slot = json.loads(args.slot_policy.read_text(encoding='utf-8'))
+            if not isinstance(slot, dict):
+                parser.error('--slot-policy must contain one KirbyAM slot_data object')
+            resolver = slot_source_policy(slot)
+        args.room_source_review.write_text(room_source_review(inventory, resolver), encoding='utf-8')
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     print(f"{result['reviewed_inventory_references']} references, "
           f"{result['distinct_referenced_placements']} distinct placements; issue remains incomplete")

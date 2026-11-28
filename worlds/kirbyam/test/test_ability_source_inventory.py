@@ -556,3 +556,69 @@ def test_encounter_projectile_audit_cannot_be_attached_to_parent_or_used_in_stan
         resolve_inventory_source({'inventory_id': row['id']}, row['native_room'])
     with pytest.raises(ValueError, match='requires generation_evidence'):
         resolve_inventory_source({'inventory_id': row['id']}, row['native_room'], advanced=True)
+
+
+def test_reviewed_physical_sides_are_exact_and_do_not_replace_access_unknown():
+    reviewed = {r['id']: r for r in source_inventory().values() if 'reviewed_source_compartment' in r}
+    assert set(reviewed) == {
+        'room:310/template:0x088C3FEC', 'room:517/template:0x088CA04C',
+        'room:590/template:0x088B6908', 'room:591/template:0x088CB010', 'room:591/template:0x088CB034',
+        'room:730/template:0x088D4FC0', 'room:730/template:0x088D4F9C',
+    }
+    for row in reviewed.values():
+        review = row['reviewed_source_compartment']
+        assert review['status'] == 'verified_physical_side'
+        assert (ROOT / review['evidence']).is_file()
+        assert row['access']['status'] == 'unresolved'
+    assert 'Before the Normal-only ladder' in reviewed['room:730/template:0x088D4FC0']['reviewed_source_compartment']['gate_side']
+    assert 'After the Normal-only ladder' in reviewed['room:730/template:0x088D4F9C']['reviewed_source_compartment']['gate_side']
+
+
+@pytest.mark.parametrize('mode', [
+    AbilityRandomizationMode.option_off, AbilityRandomizationMode.option_shuffled,
+    AbilityRandomizationMode.option_completely_random,
+])
+def test_room_source_review_cli_from_generated_slot(tmp_path, mode):
+    import subprocess
+    import sys
+
+    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+
+    player = tmp_path / 'player.yaml'
+    player.write_text(
+        'name: SourceReview\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'
+        f'  ability_randomization_mode: {mode}\n'
+        '  ability_randomization_statues: true\n  ability_randomization_no_ability_weight: 0\n'
+        '  ability_gating: true\n  accessibility: full\n', encoding='utf-8',
+    )
+    slot = load_multidata_from_archive(generate_archive_from_fixture(player, tmp_path / 'out', seed=517))[
+        'slot_data'][1]
+    slot_json = tmp_path / 'slot.json'
+    slot_json.write_text(json.dumps(slot), encoding='utf-8')
+    report = tmp_path / 'report.md'
+    coverage = tmp_path / 'coverage.json'
+    subprocess.run([
+        sys.executable, str(ROOT / 'tools/audit_ability_source_coverage.py'),
+        '--output', str(coverage), '--room-source-review', str(report), '--slot-policy', str(slot_json),
+    ], check=True)
+    markdown = report.read_text(encoding='utf-8')
+    assert '7 reviewed physical sides;' in markdown
+    assert 'before permission and unlock filtering' in markdown
+    assert '## Native room 730' in markdown
+    assert 'Conditional native slot choice, not a fixed grant' in markdown
+    assert 'unknown side' in markdown
+    spark = next(line for line in markdown.splitlines() if '`room:591/template:0x088CB010`' in line)
+    assert 'east statue platform' in spark
+    if mode == AbilityRandomizationMode.option_off:
+        assert 'fixed seed result: Spark;' in spark
+    if mode == AbilityRandomizationMode.option_shuffled:
+        writes = build_enemy_copy_runtime_patch_writes(slot['enemy_copy_ability_policy'], include_statues=True)
+        expected, = [name for name, ability_id in ABILITY_NAME_TO_ID.items() if ability_id == writes[0x353906]]
+        assert f'fixed seed result: {expected};' in spark
+        assert str(slot['enemy_copy_ability_policy']['seed']) in markdown
+    if mode == AbilityRandomizationMode.option_completely_random:
+        mask = build_statue_runtime_allowed_mask(slot['enemy_copy_ability_policy'], include_statues=True)
+        expected = sorted(name for name, ability_id in ABILITY_NAME_TO_ID.items() if mask & (1 << ability_id))
+        assert len(expected) > 1 and 'Mini' not in expected
+        assert 'eligible live pool: ' + ', '.join(expected) + ';' in spark
+        assert 'fixed seed result' not in spark
