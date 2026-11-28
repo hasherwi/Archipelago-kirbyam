@@ -2,6 +2,7 @@
 from copy import deepcopy
 
 from .kibble310_history import digest
+from .historical_graphs import historical_main_raw
 from .conditional_route_history import before_conditional_routes_target
 
 _PEP = {
@@ -45,6 +46,9 @@ _CARRY_QUALIFIED_TARGETS = {
 def before_stock_short_target(row):
     row = before_conditional_routes_target(row)
     target = row["id"]
+    if target == "metal_557_goal1_tomato":
+        row = deepcopy(row)
+        row["graphs"]["local"] = historical_main_raw(row["graphs"]["local"], target, "local")
     # The historical pins predate the opt-in runtime carry rule. Verify the
     # exact current value on the only adopted targets; leave all other fields
     # and targets visible to the historical digest checks.

@@ -4,6 +4,10 @@
     "standard_max_carried_room_transitions": 3,
     "advanced_only_abilities": ["Crash", "Magic"]
   },
+  "movement_restrictions": {
+    "ladder": ["UFO"],
+    "standing_crumble_floor": ["UFO"]
+  },
   "underwater_attack_abilities": [
     "Hammer",
     "Master",

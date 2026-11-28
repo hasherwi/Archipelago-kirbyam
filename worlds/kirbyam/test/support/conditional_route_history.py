@@ -12,5 +12,16 @@ def before_conditional_routes_target(row):
         assert "conditional_routes" not in row
         return row
     projected = deepcopy(row)
-    assert digest(projected.pop("conditional_routes")) == _AUTHORED[row["id"]]
+    profiles = projected.pop("conditional_routes")
+    if row["id"] == "bomb_733_yellow":
+        routes = [route for profile in profiles for witness in profile["witnesses"]
+                  for route in witness["graph"]["routes"]
+                  if (route["from"], route["to"]) == ("bomb_733_yellow:ladder_top",
+                                                      "bomb_733_yellow:lower_source")]
+        assert len(routes) == 1 and routes[0].pop("movement") == "ladder"
+        routes = projected["graphs"]["room14_entry"]["routes"]
+        ladder, = (route for route in routes if route["from"] == "bomb_733_yellow:ladder_top"
+                   and route["to"] == "bomb_733_yellow:lower_source")
+        assert ladder.pop("movement") == "ladder"
+    assert digest(profiles) == _AUTHORED[row["id"]]
     return projected

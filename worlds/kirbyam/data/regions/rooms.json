@@ -886,6 +886,7 @@
                 {
                   "from": "metal_557_goal1_tomato:entry",
                   "to": "metal_557_goal1_tomato:arena",
+                  "movement": "ladder",
                   "evidence": "dev-docs/ordinary-557-smash-acceptance.json entry_approach: actual556 door0x87C31C arrives24,72.996; Normal right descent, left shelf and ladder reach arena; controller continuation reaches common floor341.078,328.996."
                 },
                 {
@@ -5219,6 +5220,7 @@
               "from": "metal_708:740_hub_arrival",
               "to": "metal_708:upper_left_arrival",
               "room_transition": true,
+              "movement": "ladder",
               "evidence": "dev-docs/ordinary-708-forward-burning-706-acceptance.json: actual 790 left door 0x88564C enters 740 at (696, 88.996); retained Burning passes still-live Frosty via ladder, then actual 740 door 0x884878 enters 708 at (504, 40.996). Default and production 500% health continuously no loss/grab. This source-free carrier is not separately accepted Normal movement; final Burning-only action enforces retained equipment. dev-docs/ordinary-708-source-carrier-contract.md."
             }
           ]
@@ -13181,6 +13183,7 @@
                 {
                   "from": "bomb_733_yellow:ladder_top",
                   "to": "bomb_733_yellow:lower_source",
+                  "movement": "ladder",
                   "evidence": "dev-docs/carrot-yellow-ufo-source-witness.md; Only the reviewed Normal ladder descent after dropping upper UFO. No dropped-star recovery; original lower source is then inhaled safely.",
                   "required_equipment": [
                     "Normal"
@@ -13391,6 +13394,7 @@
                       {
                         "from": "bomb_733_yellow:ladder_top",
                         "to": "bomb_733_yellow:lower_source",
+                        "movement": "ladder",
                         "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal ladder descent to the lower original source, with upper source consumed. No heal or ability-star dependency.",
                         "required_equipment": [
                           "Normal"
@@ -16419,6 +16423,7 @@
             {
               "from": "metal_205:210_upper",
               "to": "metal_205:defeated_bonkers_arena",
+              "movement": "ladder",
               "evidence": "dev-docs/ordinary-205-source-carrier-contract.md: actual Normal ladder/right-shaft route reaches Bonkers arena393.141,232.996. Existing ordinary miniboss-combat assumption and native shared slot2 defeat/scroll-release contract, not a combined boss defeat/capture replay."
             }
           ]

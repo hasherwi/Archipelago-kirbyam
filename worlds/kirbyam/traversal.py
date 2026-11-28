@@ -32,7 +32,7 @@ def load_capability_catalog(payload: Any) -> tuple[
 ]:
     """Validate authored capability facts without inferring unstated equipment."""
     if (not isinstance(payload, dict)
-            or set(payload) - {"schema", "underwater_attack_abilities", "capabilities", "logic_tiers"}
+            or set(payload) - {"schema", "underwater_attack_abilities", "capabilities", "logic_tiers", "movement_restrictions"}
             or not {"schema", "underwater_attack_abilities", "capabilities"} <= payload.keys()
             or type(payload["schema"]) is not int or payload["schema"] != 1):
         raise ValueError("Unsupported traversal capability catalog")
@@ -112,6 +112,24 @@ _ID_TO_NAME = {value: key for key, value in ABILITY_NAME_TO_ID.items()}
 # Wait (27) is AP metadata, never actual native carried equipment.
 _NATIVE_EQUIPMENT = frozenset(name for name, value in ABILITY_NAME_TO_ID.items()
                               if 0 <= value <= ABILITY_NAME_TO_ID["Master"])
+
+
+def _load_movement_restrictions(raw: Any) -> dict[str, frozenset[str]]:
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError("Missing traversal movement restrictions")
+    result: dict[str, frozenset[str]] = {}
+    for movement, blocked in raw.items():
+        if (not isinstance(movement, str) or not movement.strip()
+                or not isinstance(blocked, list) or not blocked
+                or any(not isinstance(name, str) or name not in _NATIVE_EQUIPMENT - {"Normal"} for name in blocked)
+                or len(set(blocked)) != len(blocked)):
+            raise ValueError("Invalid traversal movement restriction")
+        result[movement] = frozenset(blocked)
+    return result
+
+
+MOVEMENT_RESTRICTIONS = _load_movement_restrictions(_CAPABILITY_CATALOG["movement_restrictions"])
+
 _SOURCE_BY_KEY = {source.key: source for source in ABILITY_SOURCES}
 _STATUE_DEFAULTS = {
     f"STATUE:{base + index:06X}": (base + index, name)
@@ -279,6 +297,7 @@ class Route:
     ends_lifetimes: frozenset[str] = frozenset()
     revives_lifetimes: frozenset[str] = frozenset()
     activates_lifetimes: frozenset[str] = frozenset()
+    movement: str | None = None
 
 
 @dataclass(frozen=True)
@@ -452,6 +471,11 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                     or node_by_key[route.target].room != native_room or route.water_state != medium):
                 raise ValueError(f"Room-scoped attack witness requires its native room and {medium} attack pose")
         attack_provider("Normal", route.water_state)
+        if route.movement is not None and route.movement not in MOVEMENT_RESTRICTIONS:
+            raise ValueError(f"Unknown traversal movement: {route.movement}")
+        if (route.movement is not None and route.required_equipment is not None
+                and route.required_equipment & MOVEMENT_RESTRICTIONS[route.movement]):
+            raise ValueError("Required equipment conflicts with traversal movement")
         if route.required_equipment is not None and (
             not isinstance(route.required_equipment, frozenset) or not route.required_equipment
             or not route.required_equipment <= _NATIVE_EQUIPMENT
@@ -679,6 +703,8 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
         for route in outgoing[position.node]:
             if not route.items <= owned:
                 continue
+            if route.movement is not None and equipment & MOVEMENT_RESTRICTIONS[route.movement]:
+                continue
             if route.required_equipment is not None and (
                 not equipment or not equipment <= route.required_equipment
                 or (not advanced_logic and (equipment & ADVANCED_ONLY_ABILITIES or (stale and equipment - {"Normal"})))
@@ -873,7 +899,7 @@ def _compile_route(row: Mapping[str, Any], area_keys: bool) -> Route:
         "room_instance", "reset_evidence", "water_state", "uses_object",
         "frozen_enemy_evidence", "required_equipment", "heave_ho_evidence", "metal_evidence", "throw_evidence",
         "loses_equipment", "loss_evidence", "ends_lifetimes", "lifetime_evidence",
-        "revives_lifetimes", "revival_evidence", "activates_lifetimes", "activation_evidence",
+        "revives_lifetimes", "revival_evidence", "activates_lifetimes", "activation_evidence", "movement",
     }:
         raise ValueError("Unknown traversal route field or effect")
     if not row.get("evidence"):
@@ -888,6 +914,9 @@ def _compile_route(row: Mapping[str, Any], area_keys: bool) -> Route:
             raise ValueError(f"{key} must be a boolean")
     _validate_heave_ho_evidence(row)
     _validate_metal_evidence(row)
+    movement = row.get("movement")
+    if "movement" in row and (not isinstance(movement, str) or movement not in MOVEMENT_RESTRICTIONS):
+        raise ValueError(f"Unknown traversal movement: {movement!r}")
     equipment = row.get("required_equipment")
     if "required_equipment" in row and (
         not isinstance(equipment, list) or not equipment
@@ -935,7 +964,7 @@ def _compile_route(row: Mapping[str, Any], area_keys: bool) -> Route:
         None if equipment is None else frozenset(equipment),
         row.get('loses_equipment', False), frozenset(row.get('ends_lifetimes', ())),
         frozenset(row.get('revives_lifetimes', ())),
-        frozenset(row.get('activates_lifetimes', ())),
+        frozenset(row.get('activates_lifetimes', ())), movement,
     )
 
 

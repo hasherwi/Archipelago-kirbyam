@@ -404,6 +404,10 @@ def test_radish_bonkers_is_an_independent_standard_wheel_then_hammer_route():
     target_id = "peg_605_12_24"
     stone, hammer = short_peg_graphs(target_id, area_keys=True)
     assert stone.access_region != hammer.access_region
+    assert [(r.source, r.target) for r in stone.routes if r.movement == "standing_crumble_floor"] == [
+        ("east_621", "east_605")]
+    assert [(r.source, r.target) for r in hammer.routes if r.movement == "standing_crumble_floor"] == [
+        ("west_605", "target")]
     assert [source.identity for source in hammer.placements] == [
         "room:604/template:0x088CF704", "room:623/template:0x088D0330"]
     keys = graph_items(hammer)

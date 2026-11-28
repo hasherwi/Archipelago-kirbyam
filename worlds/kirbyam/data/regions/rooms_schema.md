@@ -291,3 +291,16 @@ records attack initiation: swimming cannot initiate Stone, Missile or Throw.
 A completed dry Stone transformation sinking into water or dry Missile launch
 into water needs its own exact sequence evidence; neither creates a universal
 swimming attack. No global facing, charge or movement-state dimension is added.
+
+
+### Equipment-sensitive movement
+
+Use the optional movement field with ladder or standing_crumble_floor when the
+witnessed edge actually requires using a ladder or standing to crumble a floor.
+The restrictions in traversal_capabilities.json apply to equipped abilities,
+not inventory unlocks or attack providers, in both logic tiers. All possible
+equipped outcomes must support the movement. Kirby can bypass the obstacle on a
+separate reviewed route, or drop the ability before crossing; reacquisition
+still needs its own reachable source. Do not mark an edge merely because a
+ladder or an F7 tile is present. A standing-triggered floor is not a metal
+block or an ordinary attack target.

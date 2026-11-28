@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from dataclasses import replace
 import random
 from typing import Any
 
@@ -443,3 +444,56 @@ def test_directed_carry_counts_all_four_hub_detour_crossings_and_requires_retent
     for broken in (tuple(r for r in routes if r is not warp_star),
                    tuple(replace(r, loses_equipment=True) if r is warp_star else r for r in routes)):
         assert not reachable_positions(nodes, broken, (), starts, resolver, advanced_logic=True).reaches("target")
+
+
+@pytest.mark.parametrize("movement", ["ladder", "standing_crumble_floor"])
+@pytest.mark.parametrize("advanced", [False, True])
+@pytest.mark.parametrize(("equipment", "can_keep"), [
+    ("Normal", True), ("Hammer", True), ("UFO", False), (frozenset({"UFO", "Hammer"}), False),
+])
+def test_movement_checks_equipment_not_attack_or_unlock(movement, advanced, equipment, can_keep):
+    graph = compile_traversal_graph({
+        "version": 1, "status": "reviewed",
+        "nodes": [{"id": node, "native_room": 1} for node in ("pre", "post", "bypass")],
+        "starts": ["pre"], "required_targets": ["post"],
+        "routes": [
+            {"from": "pre", "to": "post", "movement": movement, "evidence": "Required crossing."},
+            {"from": "pre", "to": "bypass", "evidence": "Separate clear flight path."},
+        ],
+    })
+    result = replace(graph, starts=(Position("pre", equipment),)).evaluate(
+        policy(), frozenset({"UFO Ability"}), gating=True, advanced_logic=advanced,
+    )
+    assert result.reaches("post")  # Dropping an ability still lets Normal pass.
+    assert any(p.node == "post" and p.equipped == equipment for p in result.positions) is can_keep
+    assert any(p.node == "bypass" and p.equipped == equipment for p in result.positions)
+
+
+@pytest.mark.parametrize("movement,equipment,error", [
+    ("unknown", ["Normal"], "Unknown traversal movement"),
+    (None, ["Normal"], "Unknown traversal movement"),
+    ("ladder", ["UFO"], "Required equipment conflicts"),
+    ("standing_crumble_floor", ["Hammer", "UFO"], "Required equipment conflicts"),
+])
+def test_movement_data_rejects_invalid_or_conflicting_requirements(movement, equipment, error):
+    with pytest.raises(ValueError, match=error):
+        compile_traversal_graph({
+            "version": 1, "status": "reviewed",
+            "nodes": [{"id": node, "native_room": 1} for node in ("pre", "post")],
+            "starts": ["pre"], "required_targets": ["post"],
+            "routes": [{"from": "pre", "to": "post", "movement": movement,
+                        "required_equipment": equipment, "evidence": "Required crossing."}],
+        })
+
+
+@pytest.mark.parametrize("advanced", [False, True])
+def test_verified_cabbage_ladder_keeps_arena_reachable_but_not_with_ufo(advanced):
+    from ..traversal_data import room_traversal_graph
+
+    graph = room_traversal_graph("metal_557_goal1_tomato", "local")
+    edge = graph.routes[0]
+    assert edge.movement == "ladder" and edge.target.endswith(":arena")
+    prefix = replace(graph, routes=(edge,), placements=(), starts=(Position(edge.source, "UFO"),))
+    result = prefix.evaluate(policy(), frozenset({"UFO Ability"}), gating=True, advanced_logic=advanced)
+    assert any(p.node == edge.target and p.equipped == "Normal" for p in result.positions)
+    assert not any(p.node == edge.target and p.equipped == "UFO" for p in result.positions)

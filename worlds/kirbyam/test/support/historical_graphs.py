@@ -22,6 +22,14 @@ ACCEPTED_FUSE_EVIDENCE = FUSE_PREFIX + (
 )
 
 
+# Documented ladder annotations added after the original witness hashes.
+LADDER_EDGES = {
+    ("metal_557_goal1_tomato:entry", "metal_557_goal1_tomato:arena"),
+    ("metal_708:740_hub_arrival", "metal_708:upper_left_arrival"),
+    ("metal_205:210_upper", "metal_205:defeated_bonkers_arena"),
+}
+
+
 def historical_main_compiled(graph: TraversalGraph, target: str, witness: str) -> dict[str, Any]:
     """Call only for identities enumerated by the historical main fixtures."""
     payload = asdict(graph)
@@ -31,6 +39,8 @@ def historical_main_compiled(graph: TraversalGraph, target: str, witness: str) -
     for route in payload['routes']:
         assert route['required_equipment'] is None
         del route['required_equipment']
+        edge = (route["source"], route["target"])
+        assert route.pop("movement") == ("ladder" if edge in LADDER_EDGES else None)
         assert route.pop('loses_equipment') is False
         assert route.pop('ends_lifetimes') == frozenset()
         assert route.pop('revives_lifetimes') == frozenset()
@@ -48,8 +58,11 @@ def historical_main_compiled(graph: TraversalGraph, target: str, witness: str) -
 
 
 def historical_main_raw(payload: dict[str, Any], target: str, witness: str) -> dict[str, Any]:
-    """Keep every physical field; assert the exact two reviewed differences."""
+    """Keep every physical field except explicitly reviewed additions."""
     result = deepcopy(payload)
+    for route in result.get("routes", ()):
+        if (route["from"], route["to"]) in LADDER_EDGES:
+            assert route.pop("movement") == "ladder"
     if (target, witness) == ('frozen_825_sound_effects', 'local'):
         assert result.get('requires_guaranteed_source') == {'source_key': 'MR_FROSTY', 'ability': 'Ice'}
         del result['requires_guaranteed_source']

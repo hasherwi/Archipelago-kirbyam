@@ -92,6 +92,7 @@ def test_two_finite_sources_forced_drop_and_reacquisition(gating, area_keys):
         ('0x088D4FC0', 'SPARKY', False, None), ('0x088D4F9C', 'SPARKY', False, None)]
     assert [r.required_equipment for r in graph.routes] == [
         frozenset({name}) for name in ('Normal', 'Normal', 'Normal', 'Normal', 'UFO', 'Normal', 'UFO', 'UFO', 'UFO')]
+    assert [i for i, route in enumerate(graph.routes) if route.movement == "ladder"] == [5]
     assert [r.capability for r in graph.routes] == [None] * 8 + ['bomb_733_yellow_ufo_top_charge']
     assert all(r.opens is None and not r.items and not r.recover_dropped_ability for r in graph.routes)
     assert [r.resets_room_instance for r in graph.routes] == [True, True, True, False, False, False, False, True, False]

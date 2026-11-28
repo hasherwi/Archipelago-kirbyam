@@ -594,6 +594,7 @@
                   "required_equipment": [
                     "Hammer"
                   ],
+                  "movement": "standing_crumble_floor",
                   "evidence": "Let the floor crumble and face right at (186,393) for the grounded Hammer strike on peg 0x088CF8B8. Separate Normal suffix opens exact n610 visit and Vitality chest after discarding Hammer."
                 }
               ]
@@ -681,6 +682,7 @@
             {
               "from": "east_621",
               "to": "east_605",
+              "movement": "standing_crumble_floor",
               "evidence": "Crumble the bridge, use Stone on the lower bank and ordinary puff for the upper F1 (19,12), then swim to n621 (2,17) and n605 (44,5).",
               "required_equipment": [
                 "Stone"
