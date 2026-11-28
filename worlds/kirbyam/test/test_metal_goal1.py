@@ -9,13 +9,16 @@ from typing import Any
 import pytest
 from BaseClasses import CollectionState
 from Options import Accessibility
+from test.general import setup_multiworld
 
+from .. import KirbyAmWorld
 from .. import traversal_rules as rules
 from ..data import data
-from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
+from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy, TraversalGraph
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world
 from .test_traversal import policy
+from .test_universal_tracker import reconstruct
 
 
 TARGET = "metal_557_goal1_tomato"
@@ -194,3 +197,43 @@ def test_finite_smash_pool_gate_filter_is_distinct_from_mixed_uncertainty() -> N
     assert not graph.evaluate(resolver, frozenset({'Smash Ability'}), True).reaches(target)
     assert not graph.evaluate(resolver, frozenset({'Smash Ability', 'Burning Ability'}), True).reaches(target)
     assert not graph.evaluate(resolver, frozenset(), True).reaches(target)
+
+
+@pytest.mark.parametrize("source_position", ["before-obstacle", "behind-obstacle", "disconnected-arena"])
+def test_generation_tracker_require_master_hand_before_the_metal(
+    monkeypatch: pytest.MonkeyPatch, source_position: str,
+) -> None:
+    actual_graph = rules.room_traversal_graph
+
+    def with_source_fixture(target_id: str, witness: str, area_keys: bool = False) -> TraversalGraph:
+        graph = actual_graph(target_id, witness, area_keys)
+        if (target_id, witness) != (TARGET, "local") or source_position == "before-obstacle":
+            return graph
+        source, = graph.placements
+        if source_position == "behind-obstacle":
+            return replace(graph, placements=(replace(source, node=TARGET + ":chest"),))
+        # Keep the source in the same native room but make the arena inaccessible.
+        # Join entry to launch so only acquisition, not the path to the barrier, is lost.
+        return replace(graph, routes=(replace(graph.routes[0], target=TARGET + ":launch"), graph.routes[-1]))
+
+    monkeypatch.setattr(rules, "room_traversal_graph", with_source_fixture)
+    generated = setup_multiworld(KirbyAmWorld, seed=557, options={
+        "accessibility": Accessibility.option_minimal, "ability_gating": 1, "ability_randomization_mode": 0,
+    })
+    slot = json.loads(json.dumps(generated.worlds[1].fill_slot_data()))
+    for multiworld in (generated, reconstruct(slot)):
+        world = multiworld.worlds[1]
+        chest = multiworld.get_location(data.locations[LOCATION].label, 1)
+        owner = multiworld.get_region(OWNER, 1)
+        state = CollectionState(multiworld)
+        assert not state.can_reach_region(OWNER, 1)
+
+        # Supply only entry to Rainbow Goal Room 1; retain the installed chest
+        # rule, upstream game logic and actual vanilla Master Hand grant.
+        multiworld.get_region("Menu", 1).connect(owner)
+        state = CollectionState(multiworld)
+        assert state.can_reach_region(OWNER, 1)
+        assert not chest.can_reach(state)
+        state.collect(world.create_item("Smash Ability"), prevent_sweep=True)
+        assert not state.has("Burning Ability", 1)  # Do not enable the distinct statue witness.
+        assert chest.can_reach(state) is (source_position == "before-obstacle")
