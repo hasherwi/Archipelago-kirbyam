@@ -96,7 +96,7 @@ def test_room16_prerequisite_short_circuits_without_reordering_candidates(monkey
         checked.append(p.policy['seed'])
         return p.policy['seed'] == 2
     monkeypatch.setattr(wheel, 'static_wheel_witness', wheel_check)
-    monkeypatch.setattr(peg, '_assignment_has_witness', lambda *args: True)
+    monkeypatch.setattr(peg, '_assignment_has_witness', lambda *args, **kwargs: True)
     monkeypatch.setattr(rules, 'static_extra_witness', lambda *args, **kwargs: True)
     stream = iter(policies[1:])
     result = peg.validate_peg_assignment(policies[0], lambda: next(stream), False,

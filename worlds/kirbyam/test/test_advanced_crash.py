@@ -147,7 +147,7 @@ def test_assignment_resampling_uses_selected_logic(monkeypatch, advanced):
     first = dict(policy(1).policy, seed=1)
     second = dict(first, seed=2)
     monkeypatch.setattr(wheel_traversal, 'static_wheel_witness', lambda policy: True)
-    monkeypatch.setattr(peg_traversal, '_assignment_has_witness', lambda row, policy: True)
+    monkeypatch.setattr(peg_traversal, '_assignment_has_witness', lambda row, policy, **kwargs: True)
     seen = []
     def witness(policy, *, advanced=False):
         seen.append((policy.policy['seed'], advanced))

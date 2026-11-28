@@ -36,7 +36,10 @@ _NEW_CATALOG_SHA = '306e238ebf200a0a866cd4a80949336abd19b84cde64928b16201d930365
 _NEW_SOURCES = ('BOMBAR@0x088C2914', 'GOLEM@0x088BC580', 'WADDLE_DOO@0x088BCCDC')
 
 
-_CARRY_QUALIFIED_TARGETS = {"fuse_126", "fuse_827", "bomb_708_right_c_main"}
+_CARRY_QUALIFIED_TARGETS = {
+    "fuse_126", "fuse_827", "bomb_708_right_c_main",
+    "peg_513_4_7", "peg_527_56_16", "peg_527_18_13",
+}
 
 
 def before_stock_short_target(row):

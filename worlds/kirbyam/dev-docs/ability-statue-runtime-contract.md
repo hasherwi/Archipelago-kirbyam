@@ -76,7 +76,7 @@ state.
 
 ## Option matrix
 
-| Configuration | Regular statue behavior |
+| Configuration | Participating world statue behavior |
 |---|---|
 | Randomization off | Native ability; locked gated abilities become Normal. |
 | Statues toggle off | Native ability in every mode; gating still applies. |
@@ -89,6 +89,7 @@ state.
 | No-ability weight | Ignored by statues; randomized statues always draw an ability when one is available. |
 | Passive enemies | Does not affect statues. |
 | Minibosses / boss spawns | Do not affect statues. |
+| Copy Ability Room (native room 970) | Always uses the retail grant. No Shuffle assignment or Completely Random reroll applies. Ability gating still applies. |
 | Master Sword stand | Never randomized; final gating authority remains available. |
 
 ## Physical statue inventory
@@ -99,12 +100,16 @@ The 19 shared retail table slots back 95 fixed ordinary placements:
 independent patch offsets. Boss Endurance is not an Adventure ability source.
 
 The Boss Endurance controller in room 951 spawns two distinct choices from the
-same 19 slot keys. Those two children are cataloged separately from the fixed
-placements and have no guaranteed native grant. Retouching a child does not
-change its selected retail index; completely random mode can still reroll the
-ability on each ordinary statue touch. The Master Sword stand in room 801 is
-also separate and is not patched as an ordinary statue. An inventory placement
-alone does not prove acquisition or access within the carry limit.
+same 19 slot keys (`src/ability_objects.c`, `sub_080AA6F8` and `sub_080AA588`).
+Those two children are cataloged separately from the fixed placements and have
+no guaranteed native grant. Retouching a child does not change its selected
+retail index. Completely Random mode can still reroll the ability through the
+ordinary statue touch hook. The [native acceptance evidence](generated-statue-native-acceptance.json)
+verifies local vanilla and shuffled contact and retouch, including gating a
+locked grant. It does not verify Completely Random in room 951, a new controller
+selection after a room reset, or an Adventure route. The Master Sword stand in
+room 801 is separate and is not patched as an ordinary statue. An inventory
+placement alone does not prove acquisition or access within the carry limit.
 
 ## Telemetry
 

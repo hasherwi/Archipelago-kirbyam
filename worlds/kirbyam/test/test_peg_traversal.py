@@ -147,7 +147,7 @@ def test_assignment_budget_exhaustion_is_diagnostic_not_impossibility(monkeypatc
     initial = {"mode": 1}
     calls = []
     monkeypatch.setattr(peg_traversal, "SourcePolicy", lambda *args: type("Policy", (), {"mode": 1})())
-    monkeypatch.setattr(peg_traversal, "_assignment_has_witness", lambda *args: False)
+    monkeypatch.setattr(peg_traversal, "_assignment_has_witness", lambda *args, **kwargs: False)
 
     def repeat_initial() -> dict[str, int]:
         calls.append(1)
@@ -340,7 +340,7 @@ def test_default_joint_search_preserves_stream_beyond_old_budget(
 
     monkeypatch.setattr(peg_traversal, 'SourcePolicy', policy)
     monkeypatch.setattr(wheel_traversal, 'static_wheel_witness', wheel_witness)
-    monkeypatch.setattr(peg_traversal, '_assignment_has_witness', lambda row, policy: True)
+    monkeypatch.setattr(peg_traversal, '_assignment_has_witness', lambda row, policy, **kwargs: True)
     monkeypatch.setattr(traversal_rules, 'static_extra_witness', extra_witness)
     selected = peg_traversal.validate_peg_assignment(candidates[0], factory, False)
     assert selected is candidates[first_valid_attempt - 1]
@@ -464,3 +464,95 @@ def test_cabbage_n527_peg_sources_are_independently_reachable(target_id, witness
                           advanced_logic=False).reaches("target")
     assert not graph.evaluate(SourcePolicy({"mode": 0}), keys, gating=True,
                               advanced_logic=False).reaches("target")
+
+
+@pytest.mark.parametrize("identity", ["peg_513_4_7", "peg_527_56_16", "peg_527_18_13"])
+@pytest.mark.parametrize("area_keys", [False, True])
+def test_bounded_cabbage_peg_graphs_preserve_all_reviewed_source_suffixes(identity, area_keys):
+    from ..peg_traversal import PEG_ROUTES, carry_graphs, peg_graph
+    from .test_traversal import policy
+
+    row = next(row for row in PEG_ROUTES if row["id"] == identity)
+    assert row["enforce_standard_carry_limit"] is True
+    for witness in (peg_graph(row), *carry_graphs(row, area_keys)):
+        native = {n.key: n.room for n in witness.nodes}
+        forward = {r.source: r for r in witness.routes}
+        assert len(forward) == len(witness.routes)
+        for source in witness.placements:
+            node, transitions, visited = source.node, 0, set()
+            while node != "target":
+                assert node not in visited
+                visited.add(node)
+                edge = forward[node]
+                transitions += native[node] != native[edge.target]
+                node = edge.target
+            assert transitions <= 3
+    # With all enemy grants suppressed, the fixed-statue fallback still
+    # works in both random modes and does not require the finite sources.
+    for mode in (1, 2):
+        g = next(g for g in carry_graphs(row, area_keys) if g.access_region.endswith("ROOM_3_HUB_3"))
+        from ..traversal_data import graph_items
+        items = graph_items(g) | {"Stone Ability"}
+        assert g.evaluate(policy(mode, statues=False, weight=100), items, True,
+                          advanced_logic=False).reaches("target")
+
+
+@pytest.mark.parametrize("mode,pool,weight", [(0, None, 0), (1, ["Stone"], 0), (2, ["Stone"], 100)])
+@pytest.mark.parametrize("advanced", [False, True])
+def test_installed_cabbage_peg_and_preflight_share_carry_policy(monkeypatch, mode, pool, weight, advanced):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from .. import peg_traversal as peg
+    from ..traversal import Node
+    from ..traversal_data import graph_items
+    from .test_traversal import policy
+
+    row = next(row for row in PEG_ROUTES if row["id"] == "peg_527_56_16")
+    graph, = [g for g in peg.carry_graphs(row, True) if g.access_region.endswith("ROOM_3_HUB_3")]
+    first, second, action = graph.routes
+    detour = replace(graph, nodes=graph.nodes + (Node("detour-a", 120), Node("detour-b", 121)),
+                     routes=(first, replace(second, target="detour-a"),
+                             replace(second, source="detour-a", target="detour-b"),
+                             replace(second, source="detour-b"), action))
+    resolver = policy(mode, pool=pool, weight=weight)
+    items = graph_items(graph) | {"Stone Ability"}
+    target = SimpleNamespace(access_rule=lambda _: True)
+    world = SimpleNamespace(
+        player=1, _enemy_copy_ability_policy=resolver.policy,
+        _ability_gating_enabled=lambda: True, _area_keys_enabled=lambda: True,
+        options=SimpleNamespace(advanced_logic=SimpleNamespace(value=advanced),
+                                ability_randomization_statues=SimpleNamespace(value=False)),
+        multiworld=SimpleNamespace(get_entrance=lambda *_: target, get_region=lambda n, _: n,
+                                   register_indirect_condition=lambda *_: None),
+    )
+    state = SimpleNamespace(has=lambda name, _: name in items,
+                            can_reach_region=lambda name, _: name == graph.access_region)
+    monkeypatch.setattr(peg, "PEG_ROUTES", (row,))
+    for g, expected in ((graph, True), (detour, advanced)):
+        monkeypatch.setattr(peg, "carry_graphs", lambda *_: (g,))
+        target.access_rule = lambda _: True
+        assert peg._assignment_has_witness(row, resolver, advanced=advanced) is expected
+        if not expected:
+            with pytest.raises(ValueError, match="No reviewed source witness for peg_527_56_16"):
+                peg.install_peg_rules(world)
+        with monkeypatch.context() as optional:
+            optional.setattr(peg, "requires_all_traversal_witnesses", lambda _: False)
+            peg.install_peg_rules(world)
+        assert target.access_rule(state) is expected
+
+
+@pytest.mark.parametrize("mode", [1, 2])
+def test_cabbage_309_retains_existing_fixed_statue_fallback(mode):
+    from ..peg_traversal import carry_graphs
+    from ..traversal_data import graph_items
+    from .test_traversal import policy
+
+    row = next(row for row in PEG_ROUTES if row["id"] == "peg_510_7_7")
+    assert not row.get("enforce_standard_carry_limit")
+    resolver = policy(mode, weight=100, statues=False)
+    graphs = (peg_graph(row), *carry_graphs(row, True))
+    for advanced, expected in ((False, []), (True, ["REGION_CABBAGE_CAVERN/ROOM_3_HUB_3"])):
+        assert [g.access_region for g in graphs
+                if g.evaluate(resolver, graph_items(g) | {"Stone Ability"}, True,
+                              advanced_logic=advanced).reaches("target")] == expected

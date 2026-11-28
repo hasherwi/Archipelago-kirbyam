@@ -414,3 +414,32 @@ def test_new_physical_acquisition_restarts_carry_not_merely_returning_to_a_room(
     assert not reachable_positions(nodes, routes, (), start, policy(), advanced_logic=False).reaches("target")
     assert reachable_positions(nodes, routes, (Placement("d", "WHEELIE"),), start, policy(),
                                gating=False, advanced_logic=False).reaches("target")
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+def test_directed_carry_counts_all_four_hub_detour_crossings_and_requires_retention(mode):
+    # Abstract fixture: the one-way short edge is back to the source, not
+    # from it. The forward route crosses into the central hub area and back
+    # out, and includes a non-door transport with explicit equipment loss.
+    nodes = (Node("source", 111), Node("egress", 112), Node("central_circle", 801),
+             Node("area_entry", 211), Node("obstacle", 212), Node("same_room_bank", 212),
+             Node("target", 212))
+    reverse = Route("obstacle", "source")
+    warp_star = Route("egress", "central_circle", room_transition=True)
+    routes = (reverse, Route("source", "egress"), warp_star, Route("central_circle", "area_entry"),
+              Route("area_entry", "obstacle"), Route("obstacle", "same_room_bank", room_transition=True),
+              Route("same_room_bank", "target", "wheel_race"))
+    from dataclasses import replace
+    starts = (Position("source", "Wheel"),)
+    resolver = policy(mode)
+    bounded = reachable_positions(nodes, routes, (), starts, resolver, advanced_logic=False)
+    arrivals = {n.key: min(p.carried_room_transitions for p in bounded.positions
+                           if p.node == n.key and p.equipped == "Wheel")
+                for n in nodes if any(p.node == n.key and p.equipped == "Wheel" for p in bounded.positions)}
+    assert arrivals == {"source": 0, "egress": 1, "central_circle": 2,
+                        "area_entry": 3, "obstacle": 4, "same_room_bank": 4}
+    assert not bounded.reaches("target")
+    assert reachable_positions(nodes, routes, (), starts, resolver, advanced_logic=True).reaches("target")
+    for broken in (tuple(r for r in routes if r is not warp_star),
+                   tuple(replace(r, loses_equipment=True) if r is warp_star else r for r in routes)):
+        assert not reachable_positions(nodes, broken, (), starts, resolver, advanced_logic=True).reaches("target")

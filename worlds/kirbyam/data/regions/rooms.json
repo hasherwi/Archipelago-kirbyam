@@ -8807,6 +8807,7 @@
       "targets": [
         {
           "id": "peg_513_4_7",
+          "enforce_standard_carry_limit": true,
           "exit": "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER",
           "location": null,
           "kind": "peg",
@@ -9098,6 +9099,7 @@
       "targets": [
         {
           "id": "peg_527_56_16",
+          "enforce_standard_carry_limit": true,
           "exit": "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY",
           "location": null,
           "kind": "peg",
@@ -9407,6 +9409,7 @@
         },
         {
           "id": "peg_527_18_13",
+          "enforce_standard_carry_limit": true,
           "exit": null,
           "location": "MINOR_CHEST_SPRAY_PAINT_08",
           "kind": "peg",

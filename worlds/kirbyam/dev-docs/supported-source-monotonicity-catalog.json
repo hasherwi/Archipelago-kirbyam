@@ -10,7 +10,7 @@
     "worlds/kirbyam/traversal.py": "bcfb3febfd11a070b56fc53a628a78924d3b80e742d79c055818de29f14ecc70",
     "worlds/kirbyam/traversal_data.py": "82be6f10313d30b7883ff6fbaa2b20b152574ac760e0f3459218a5da139ac1e8",
     "worlds/kirbyam/master_source.py": "888ed2ca9f23edb5571ef09e149903b4df1621d694045e4d4cf5983699caf770",
-    "worlds/kirbyam/data/regions/rooms.json": "f8dfb9c2f1fb3926cfa2f9a89a215f06496573d2f9ef78dc14bf2dcafc16d1df",
+    "worlds/kirbyam/data/regions/rooms.json": "36820d6fe5e45aa050443aae7d192483fcbafb02686389681d62ceb025014ced",
     "worlds/kirbyam/phone_traversal.py": "2ca0753f419103a105ba3b564c23204a4208ab14052d92de841d77cce71b9233",
     "worlds/kirbyam/rules.py": "94924f50c3d295a529ff8e8b9f8fa94659915126720f8b7e9d5fc3194fbe1ecf",
     "worlds/kirbyam/ability_source_inventory.py": "f56391252ea884ec321af026cda4d11e7c3310f7a81e4d438a550d2def073e33",

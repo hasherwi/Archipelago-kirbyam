@@ -13,6 +13,7 @@ from typing import Any, Callable
 from .data import data
 from .special_route_data import SPECIAL_ROUTE_PROFILES
 from .traversal import SourcePolicy, TraversalGraph
+from .traversal_rules import advanced_traversal_enabled, target_uses_standard_carry_limit
 from .traversal_data import (
     compile_room_graph, graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
     room_traversal_graph, room_traversal_targets,
@@ -42,12 +43,13 @@ def carry_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalGraph, 
 
 
 def carrier_reachable(world: Any, state: Any, policy: SourcePolicy, graph: TraversalGraph,
-                      owned: frozenset[str], gating: bool) -> bool:
+                      owned: frozenset[str], gating: bool, *, unrestricted: bool) -> bool:
     if not has_graph_access(world, state, graph):
         return False
     required = graph_items(graph)
     owned |= frozenset(item for item in required if state.has(item, world.player))
-    return graph.evaluate(policy, owned, gating, allow_documented_retries=True).reaches("target")
+    return graph.evaluate(policy, owned, gating, allow_documented_retries=True,
+                          advanced_logic=unrestricted).reaches("target")
 
 
 def peg_graph(row: dict[str, Any]) -> TraversalGraph:
@@ -60,13 +62,14 @@ def peg_logic_enabled(policy: dict[str, Any]) -> bool:
     return mode in (0, 1)
 
 
-def _assignment_has_witness(row: dict[str, Any], policy: SourcePolicy) -> bool:
+def _assignment_has_witness(row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False) -> bool:
+    unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
     local = peg_graph(row)
-    if local.evaluate(policy, graph_items(local), False).reaches("target"):
+    if local.evaluate(policy, graph_items(local), False, advanced_logic=unrestricted).reaches("target"):
         return True
     for graph in carry_graphs(row, False):
         items = graph_items(graph)
-        if graph.evaluate(policy, items, False).reaches("target"):
+        if graph.evaluate(policy, items, False, advanced_logic=unrestricted).reaches("target"):
             return True
     return False
 
@@ -164,7 +167,7 @@ def validate_peg_assignment(
         wheel_valid = room16_valid and (not validate_static or static_wheel_witness(policy))
         if wheel_valid and wheel_valid_candidate is None:
             wheel_valid_candidate = candidate
-        if wheel_valid and (not validate_static or all(_assignment_has_witness(row, policy) for row in PEG_ROUTES)):
+        if wheel_valid and (not validate_static or all(_assignment_has_witness(row, policy, advanced=advanced) for row in PEG_ROUTES)):
             peg_valid_candidate = candidate
             if not validate_static or static_extra_witness(policy, advanced=advanced):
                 extra_valid = True
@@ -182,7 +185,7 @@ def validate_peg_assignment(
         def other_witnesses(policy: SourcePolicy) -> bool:
             return not validate_static or (
                 static_wheel_witness(policy)
-                and all(_assignment_has_witness(row, policy) for row in PEG_ROUTES)
+                and all(_assignment_has_witness(row, policy, advanced=advanced) for row in PEG_ROUTES)
                 and static_extra_witness(policy, advanced=advanced)
             )
 
@@ -230,13 +233,16 @@ def install_peg_rules(world: Any) -> None:
         return
     policy = SourcePolicy.for_world(world, raw_policy)
     gating = world._ability_gating_enabled()
+    advanced = advanced_traversal_enabled(world)
     for row in PEG_ROUTES:
+        unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
         graph = peg_graph(row)
         carriers = carry_graphs(row, world._area_keys_enabled())
         all_items = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
         all_items |= frozenset(item for candidate in (graph, *carriers) for item in graph_items(candidate))
         if requires_all_traversal_witnesses(world) and not any(
-            candidate.evaluate(policy, all_items, gating, allow_documented_retries=True).reaches("target")
+            candidate.evaluate(policy, all_items, gating, allow_documented_retries=True,
+                               advanced_logic=unrestricted).reaches("target")
             for candidate in (graph, *carriers)
         ):
             raise ValueError(
@@ -245,16 +251,18 @@ def install_peg_rules(world: Any) -> None:
             )
 
         def rule(state: Any, graph: TraversalGraph = graph,
-                 carriers: tuple[TraversalGraph, ...] = carriers) -> bool:
+                 carriers: tuple[TraversalGraph, ...] = carriers,
+                 unrestricted: bool = unrestricted) -> bool:
             owned = frozenset(
                 f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES
                 if state.has(f"{name} Ability", world.player)
             )
             local_owned = owned | frozenset(item for item in graph_items(graph) if state.has(item, world.player))
             if (has_graph_access(world, state, graph)
-                    and graph.evaluate(policy, local_owned, gating, allow_documented_retries=True).reaches("target")):
+                    and graph.evaluate(policy, local_owned, gating, allow_documented_retries=True,
+                                       advanced_logic=unrestricted).reaches("target")):
                 return True
-            return any(carrier_reachable(world, state, policy, carrier, owned, gating)
+            return any(carrier_reachable(world, state, policy, carrier, owned, gating, unrestricted=unrestricted)
                        for carrier in carriers)
 
         if row["exit"]:

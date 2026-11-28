@@ -278,3 +278,19 @@ def test_original_ice_payload_is_unchanged():
     assert payload.pop('requires_guaranteed_source') == {'source_key': 'MR_FROSTY', 'ability': 'Ice'}
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     assert digest == '0877c16ae5f777b0bf6961c4ea89d6f7c7e165b6f5358dd8157a444ff3557622'
+
+
+def test_reviewed_olive_ufo_acquisition_to_action_is_zero_native_crossings():
+    g = qualified_endpoint_graph()
+    source = next(p for p in g.placements if p.source_key == "MR_FROSTY")
+    action, = [r for r in g.routes if r.capability == CAPABILITY]
+    rooms = {n.key: n.room for n in g.nodes}
+    # The two crossings in the entry composition occur before Frosty gives
+    # UFO; the charged shot is in the acquisition room (n825).
+    assert rooms[source.node] == rooms[action.source] == rooms[action.target] == 825
+    for mode in (1, 2):
+        result = g.evaluate(policy(mode, pool=["UFO"]), frozenset({"UFO Ability"}), True,
+                            advanced_logic=False)
+        assert {p.carried_room_transitions for p in result.positions
+                if p.node == action.source and p.equipped == "UFO"} == {0}
+        assert all(result.reaches(n) for n in g.required_targets)
