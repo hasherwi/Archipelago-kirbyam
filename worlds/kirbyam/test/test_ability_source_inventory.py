@@ -1,11 +1,19 @@
 """Physical inventory joins must not turn ownership or presence into equipment."""
+from collections import Counter
 from copy import deepcopy
+from random import Random
 import json
 from pathlib import Path
 
 import pytest
 
+from ..ability_randomization import build_enemy_copy_ability_policy
 from ..ability_source_inventory import resolve_inventory_source, source_inventory
+from ..enemy_ability_data import ABILITY_NAME_TO_ID
+from ..enemy_ability_runtime_patch import (
+    _STATUE_TABLES, build_enemy_copy_runtime_patch_writes, build_statue_runtime_allowed_mask,
+)
+from ..options import AbilityRandomizationMode
 from ..traversal_data import compile_room_graph
 from .test_traversal import policy
 
@@ -183,16 +191,60 @@ def test_distinct_physical_sources_cannot_alias_consumption():
         compile_room_graph(graph, {})
 
 
+def retail_statue_grants():
+    return {f'STATUE:{base + i:06X}': grant
+            for base, grants in _STATUE_TABLES for i, grant in enumerate(grants)}
+
+
+def test_all_fixed_statue_placements_agree_with_retail_patch_slots():
+    placements = source_inventory().values()
+    rows = [row for row in placements if row['source_type'] == 'statue' and row['source_key'] is not None]
+    vanilla = retail_statue_grants()
+    assert len(rows) == 95 and len(vanilla) == 19
+    assert {row['source_key'] for row in rows} == set(vanilla)
+    for row in rows:
+        assert row['native_grant'] == vanilla[row['source_key']], row['id']
+
+    for room in (950, 970):
+        assert Counter(row['source_key'] for row in rows if row['native_room'] == room) == dict.fromkeys(vanilla, 1)
+    assert sum(row['native_room'] not in (950, 970) for row in rows) == 57
+    master, = [row for row in placements if row['source_type'] == 'master_stand']
+    assert master['native_room'] == 801 and master['source_key'] is None and master['native_grant'] is None
+
+
 def test_native_random_statues_have_physical_slots_but_no_guaranteed_selection():
-    inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text())
-    slots = inventory['generated_statue_slots']
-    assert len(slots) == 2
-    assert slots[0]['id'] != slots[1]['id']
+    slots = [row for row in source_inventory().values()
+             if row['source_type'] == 'statue' and row['source_key'] is None]
+    assert len({row['id'] for row in slots}) == len(slots) == 2
+    controller, = [row for row in source_inventory().values() if row['source_type'] == 'random_statue']
+    assert controller['native_room'] == 951
+    vanilla = retail_statue_grants()
     for slot in slots:
-        assert slot['native_room'] == 951
-        assert len(slot['possible_source_keys']) == len(set(slot['possible_source_keys'])) == 19
+        assert slot['native_room'] == 951 and slot['parent_placement'] == controller['id']
+        assert slot['native_grant'] is None
+        assert Counter(slot['possible_source_keys']) == dict.fromkeys(vanilla, 1)
         with pytest.raises(ValueError, match='generation_evidence'):
             resolve_inventory_source({'inventory_id': slot['id']}, 951)
+
+
+@pytest.mark.parametrize('minny', [False, True])
+@pytest.mark.parametrize('mode', [
+    AbilityRandomizationMode.option_shuffled, AbilityRandomizationMode.option_completely_random,
+])
+def test_randomized_statue_table_and_runtime_pool_exclude_mini_even_in_legacy_policy(mode, minny):
+    raw = build_enemy_copy_ability_policy(
+        Random(20261128), mode, False, False, whitelist=('Beam', 'Mini'), no_ability_weight=100,
+    )
+    # The current builder writes False regardless of include_minny; explicitly
+    # exercise both stored legacy values at the actual patch boundary.
+    raw['ability_randomization_minny'] = minny
+    enabled = build_enemy_copy_runtime_patch_writes(raw, include_statues=True)
+    disabled = build_enemy_copy_runtime_patch_writes(raw, include_statues=False)
+    offsets = {int(key.split(':')[1], 16) for key in retail_statue_grants()}
+    beam = ABILITY_NAME_TO_ID['Beam']
+    assert offsets.isdisjoint(disabled)
+    assert enabled == {**disabled, **dict.fromkeys(offsets, beam)}
+    assert build_statue_runtime_allowed_mask(raw, include_statues=True) == 1 << beam
 
 
 def test_encounter_generated_ordinary_enemy_is_still_advanced_only():
