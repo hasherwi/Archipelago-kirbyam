@@ -564,6 +564,11 @@ def test_reviewed_physical_sides_are_exact_and_do_not_replace_access_unknown():
         'room:310/template:0x088C3FEC', 'room:517/template:0x088CA04C',
         'room:590/template:0x088B6908', 'room:591/template:0x088CB010', 'room:591/template:0x088CB034',
         'room:730/template:0x088D4FC0', 'room:730/template:0x088D4F9C',
+        'room:194/template:0x088B854C', 'room:195/template:0x088BC580',
+        'room:210/template:0x088BF730', 'room:216/template:0x088C13EC',
+        'room:515/template:0x088C9FB4', 'room:527/template:0x088CA568', 'room:528/template:0x088C93A0',
+        'room:539/template:0x088C2914', 'room:592/template:0x088CEFC8',
+        'room:702/template:0x088BDE80', 'room:707/template:0x088BCCDC', 'room:890/template:0x088CE274',
     }
     for row in reviewed.values():
         review = row['reviewed_source_compartment']
@@ -572,6 +577,9 @@ def test_reviewed_physical_sides_are_exact_and_do_not_replace_access_unknown():
         assert row['access']['status'] == 'unresolved'
     assert 'Before the Normal-only ladder' in reviewed['room:730/template:0x088D4FC0']['reviewed_source_compartment']['gate_side']
     assert 'After the Normal-only ladder' in reviewed['room:730/template:0x088D4F9C']['reviewed_source_compartment']['gate_side']
+    assert 'not the west metal wall' in reviewed['room:702/template:0x088BDE80']['reviewed_source_compartment']['gate_side']
+    assert 'west-bank door' in reviewed['room:195/template:0x088BC580']['reviewed_source_compartment']['gate_side']
+    assert 'Defeated parent' in reviewed['room:539/template:0x088C2914']['reviewed_source_compartment']['gate_side']
 
 
 @pytest.mark.parametrize('mode', [
@@ -602,7 +610,7 @@ def test_room_source_review_cli_from_generated_slot(tmp_path, mode):
         '--output', str(coverage), '--room-source-review', str(report), '--slot-policy', str(slot_json),
     ], check=True)
     markdown = report.read_text(encoding='utf-8')
-    assert '7 reviewed physical sides;' in markdown
+    assert '19 reviewed physical sides;' in markdown
     assert 'before permission and unlock filtering' in markdown
     assert '## Native room 730' in markdown
     assert 'Conditional native slot choice, not a fixed grant' in markdown

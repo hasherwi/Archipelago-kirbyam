@@ -157,3 +157,27 @@ The persisted plan drives ROM tokens, tracker reconstruction and the
 spoiler; the same underlying witness predicates and final all-check audit
 still run. The separate world-wide three-transition migration remains gated
 on the Standard evidence gaps above.
+
+
+### Physical source sides for the short and long comparisons
+
+These are labels for existing physical templates, not new traversal witnesses.
+The room graphs retain the acquired grant, actual source permission and
+independent entry prerequisites. A native placement is not a seed guarantee.
+
+- Rainbow Hub 2's west Laser statue `0x088B854C` in 194 and Olive Hub's west
+  Bomb statue `0x088CE274` in 890 are the reviewed ordinary statue platforms
+  for the three-crossing carries to the 126 and 827 cannon fuses, respectively.
+  Cabbage Hub 3's west Burning statue `0x088CEFC8` in 592 is the longer
+  comparator in both graphs. Its presence on that platform gives no automatic
+  credit to the two cannon routes in Standard.
+- Peppermint's original Bonkers `0x088BF730` in 210 is swallowed after the
+  stock fight, before the existing 205 bypass to the 228 peg. The second
+  chest's route through 229 is a separate recorded suffix, not a new source.
+- Cabbage's original Bonkers `0x088C9FB4` is in the 515 arena reached through
+  the reviewed upper-left entry; the room graphs require swallowing the parent
+  after the fight. Those Hammer witnesses carry three native room crossings
+  to the peg in 510 or 527. The n528 Rocky `0x088C93A0` is on the east-arrival
+  approach before the return into 513; the n527 Giant Rocky `0x088CA568` at
+  (752,288) is swallowed before the east or west peg in the stock seed 1197
+  witnesses. Acquiring a parent never certifies any of its projectiles.

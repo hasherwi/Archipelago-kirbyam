@@ -1081,7 +1081,7 @@ def preserve_reviewed_compartments(previous: dict, current: dict) -> None:
         if review is None:
             continue
         row = records.get(old['id'])
-        if (row is None or row.get('source_type') not in {'enemy', 'statue'}
+        if (row is None or row.get('source_type') not in {'enemy', 'statue', 'miniboss'}
                 or any(row.get(key) != old.get(key) for key in identity_fields)):
             raise ValueError(f"Reviewed source compartment needs revalidation: {old['id']}")
         if (not isinstance(review, dict) or set(review) != metadata_fields

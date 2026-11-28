@@ -191,8 +191,11 @@ The only authoritative record of a reviewed side is the placement's
 `reviewed_source_compartment` in `ability_source_inventory.json`. Seven initial
 placements have this field: Sir Kibble (310), Waddle Doo (517), the east Hub 4
 statue (590), both Hub 2 statues (591), and the two Sparky platforms (730).
-Other sides are explicitly **unknown** in the report. Native or runtime copy
-results do not make a placement reachable or renewable.
+The next twelve cover reviewed direct parents, enemies and ordinary
+statues in the [short/long route comparisons](priority-obstacle-rules.md),
+including distinct Moonlight entry sides. Other sides are explicitly
+**unknown** in the report. Native or runtime copy results do not make a
+placement reachable or renewable.
 
 Generate the human view from that inventory; do not maintain another catalog:
 

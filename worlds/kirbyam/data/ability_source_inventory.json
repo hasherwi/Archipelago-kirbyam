@@ -44756,7 +44756,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Rainbow Hub 2, west statue platform",
+        "gate_side": "Before departure through 137 and 136 toward the 126 cannon fuse",
+        "evidence": "dev-docs/priority-obstacle-rules.md"
+      }
     },
     {
       "template_address": "0x088B8570",
@@ -45023,6 +45029,12 @@
         },
         "scope": "Vanilla or runtime-excluded grants; eligible shuffled/live hooks override these state writes.",
         "phase_acquisition": "unresolved; narrowing requires a separate native acquisition witness"
+      },
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Moonlight entry, original Golem approach",
+        "gate_side": "Before the west-bank door into 708 and its metal wall; the Missile witness is seed-bound",
+        "evidence": "dev-docs/ordinary-708-source-carrier-contract.md"
       }
     },
     {
@@ -49506,6 +49518,12 @@
         ],
         "predicate_evidence": "https://github.com/jiangzhengwenjz/katam/blob/7d969fbce14fdc838d2c1ea01389717fb96c3189/asm/code_08032E98.s#L12052-L12108",
         "access_certified": false
+      },
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Peppermint, original Bonkers arena",
+        "gate_side": "Before the exit toward 205 and the stock lower approach to the 228/229 checks",
+        "evidence": "dev-docs/priority-obstacle-rules.md"
       }
     },
     {
@@ -51815,7 +51833,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Peppermint 7-19, Sir Kibble on the east-entry approach",
+        "gate_side": "After two ordinary blocks but before the six chest-side metal blocks; the Missile witness is seed-bound",
+        "evidence": "dev-docs/ordinary-216-source-carrier-contract.md"
+      }
     },
     {
       "template_address": "0x088C1410",
@@ -85758,6 +85782,12 @@
         ],
         "predicate_evidence": "https://github.com/jiangzhengwenjz/katam/blob/7d969fbce14fdc838d2c1ea01389717fb96c3189/asm/code_08032E98.s#L12052-L12108",
         "access_certified": false
+      },
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Cabbage, Bonkers arena reached from the upper-left approach",
+        "gate_side": "Defeated parent before departure toward the 510 or 527 peg, not a projectile",
+        "evidence": "dev-docs/priority-obstacle-rules.md"
       }
     },
     {
@@ -88899,7 +88929,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Cabbage 3-14, original Giant Rocky on the east side",
+        "gate_side": "Before either reviewed peg action; stock seed 1197 witness",
+        "evidence": "dev-docs/priority-obstacle-rules.md"
+      }
     },
     {
       "template_address": "0x088CA58C",
@@ -89724,7 +89760,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Cabbage 3-12, Rocky reached from the east arrival",
+        "gate_side": "Before the return to 513 and its upper-right peg exit",
+        "evidence": "dev-docs/priority-obstacle-rules.md"
+      }
     },
     {
       "template_address": "0x088C93C4",
@@ -94874,6 +94916,12 @@
         ],
         "predicate_evidence": "https://github.com/jiangzhengwenjz/katam/blob/7d969fbce14fdc838d2c1ea01389717fb96c3189/asm/code_08032E98.s#L12052-L12108",
         "access_certified": false
+      },
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Mustard 4-01, eastern Bombar arena",
+        "gate_side": "Defeated parent before returning through 538 to the 537 metal blocks, not a projectile",
+        "evidence": "dev-docs/ordinary-537-source-carrier-contract.md"
       }
     },
     {
@@ -103809,7 +103857,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Cabbage Hub 3, west statue platform",
+        "gate_side": "Before departure on the long carry toward the Rainbow 126 or Olive 827 cannon fuse",
+        "evidence": "dev-docs/priority-obstacle-rules.md"
+      }
     },
     {
       "template_address": "0x088CEFEC",
@@ -112803,7 +112857,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Moonlight, original west Flamer placement",
+        "gate_side": "Before the lower-706 and right-top-708 approach to the right-side C portals, not the west metal wall",
+        "evidence": "dev-docs/ordinary-708-source-carrier-contract.md"
+      }
     },
     {
       "template_address": "0x088BDEA4",
@@ -114398,7 +114458,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Moonlight 2-04, Waddle Doo on the west-arrival approach",
+        "gate_side": "After the western ordinary blocks but before the timed slider and upper metal wall; the Missile witness is seed-bound",
+        "evidence": "dev-docs/ordinary-708-source-carrier-contract.md"
+      }
     },
     {
       "template_address": "0x088BCD00",
@@ -138132,7 +138198,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Olive Hub, west statue platform",
+        "gate_side": "Before departure toward the cannon-side 827 fuse",
+        "evidence": "dev-docs/priority-obstacle-rules.md"
+      }
     },
     {
       "template_address": "0x088CE298",
