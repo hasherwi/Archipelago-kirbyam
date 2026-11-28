@@ -1,5 +1,6 @@
 """Beginning Notes requires an actual source and the accepted directed Stone carrier."""
 
+import json
 from dataclasses import replace
 from random import Random
 from types import SimpleNamespace
@@ -7,7 +8,9 @@ from typing import Any
 
 import pytest
 from BaseClasses import CollectionState, ItemClassification
+from test.general import setup_multiworld
 
+from .. import KirbyAmWorld
 from .. import traversal_rules as rules
 from ..ability_randomization import build_enemy_copy_ability_policy
 from ..ability_source_inventory import source_inventory
@@ -17,12 +20,14 @@ from ..traversal_data import compile_room_graph, graph_items, room_traversal_gra
 from .test_metal_room205_statues import simulate_stone_gating
 from .test_mini_traversal import make_world
 from .test_traversal import policy
+from .test_universal_tracker import reconstruct
 
 
 TARGET = "metal_537_beginning_notes"
 OWNER = "REGION_RAINBOW_ROUTE/ROOM_1_39"
 LOCATION = "MINOR_CHEST_MUSIC_NOTE_01"
 END = "metal_537:chest"
+MUSTARD = "REGION_MUSTARD_MOUNTAIN/ROOM_4_01"
 CENTRAL = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
 HUB190 = "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1"
 CONNECTION = "Rainbow Route East - Hub Connection"
@@ -265,3 +270,74 @@ def test_bombar_direct_grant_and_projectile_use_different_logic_tiers(
     for graph in (whole_route, launched):
         assert not rules.graph_succeeds(graph, source_policy, frozenset(), True,
                                         retries=False, advanced=True)
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+def test_three_crossing_candidate_distinguishes_two_bombar_crossings_from_six_statue_crossings(
+    mode: int,
+) -> None:
+    row = {**target_row(), "enforce_standard_carry_limit": True}
+    raw = {"mode": 0} if mode == 0 else build_enemy_copy_ability_policy(
+        Random(427), mode, True, False,
+    )
+    source_policy = SourcePolicy(raw)
+    owned = frozenset({PERMISSION, CONNECTION, "Missile Ability", "Rainbow Route - Area Key"})
+    for advanced in (False, True):
+        carry_limit = rules.target_uses_standard_carry_limit(row, advanced=advanced)
+        for witness, reachable in (("central_statues", advanced), ("rainbow190_statues", advanced),
+                                   ("stock_bombar_short_missile", True)):
+            graph = room_traversal_graph(TARGET, witness, True)
+            assert rules.graph_succeeds(graph, source_policy, owned, True, retries=True,
+                                        advanced=not carry_limit) is reachable
+
+
+def enable_candidate_carry_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = rules.extra_traversal_targets()
+    candidate = tuple({**row, "enforce_standard_carry_limit": True} if row["id"] == TARGET else row
+                      for row in rows)
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: candidate)
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+@pytest.mark.parametrize("advanced", [False, True])
+def test_candidate_generation_and_tracker_agree_with_native_parent_grant(
+    monkeypatch: pytest.MonkeyPatch, mode: int, advanced: bool,
+) -> None:
+    enable_candidate_carry_limit(monkeypatch)
+    original = setup_multiworld(KirbyAmWorld, seed=517, options={
+        "ability_randomization_mode": mode, "ability_randomization_minibosses": 0,
+        "ability_gating": 1, "advanced_logic": int(advanced), "area_keys": 1,
+    })
+    slot = json.loads(json.dumps(original.worlds[1].fill_slot_data()))
+
+    def check(world: Any, access: str, names: tuple[str, ...]) -> bool:
+        state = SimpleNamespace(has=lambda name, player: name in names,
+                                can_reach_region=lambda region, player: region == access)
+        return world.get_location(data.locations[LOCATION].label, 1).access_rule(state)
+
+    for mw in (original, reconstruct(slot)):
+        assert check(mw, MUSTARD, ("Missile Ability", "Rainbow Route - Area Key"))
+        assert not check(mw, MUSTARD, ("Missile Ability",))
+        assert check(mw, HUB190, (PERMISSION,)) is advanced
+        assert not check(mw, HUB190, ())
+
+
+def test_random_defaults_need_a_new_standard_witness_before_enforcing_rainbow_carry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    options = {"ability_randomization_mode": 2, "ability_gating": 1,
+               "advanced_logic": 0, "area_keys": 1}
+    original = setup_multiworld(KirbyAmWorld, seed=517, options=options)
+    slot = json.loads(json.dumps(original.worlds[1].fill_slot_data()))
+    for mw in (original, reconstruct(slot)):
+        chest = mw.get_location(data.locations[LOCATION].label, 1)
+        owned = {PERMISSION, "Missile Ability", "Rainbow Route - Area Key"}
+        state = SimpleNamespace(has=lambda name, player: name in owned,
+                                can_reach_region=lambda region, player: region == HUB190)
+        assert chest.access_rule(state)
+        state.can_reach_region = lambda region, player: region == MUSTARD
+        assert not chest.access_rule(state)
+
+    enable_candidate_carry_limit(monkeypatch)
+    with pytest.raises(ValueError, match=f"No reviewed source witness for {TARGET} in mode 2"):
+        setup_multiworld(KirbyAmWorld, seed=517, options=options)

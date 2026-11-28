@@ -124,3 +124,23 @@ control SHA-256 `ac56ca73ddf39e0241d5b9b959b1879dfde1014aa42c73d5fb16a8b7622e276
 The shorter Flamer Burning trial reached n537, but the tested grounded and
 midfall attacks left its metal intact. It remains evidence against those
 setups, not a global impossibility or a generation route.
+
+
+## Three-room Standard cutoff: activation blocker (#1090)
+
+The existing Hub 190 Stone witness needs six native crossings **after**
+acquisition, whether the player starts in Hub 190 or Central Circle. It
+qualifies only for Advanced once the cutoff is applied. The direct Bombar
+Missile witness needs two and still qualifies for Standard when the defeated
+parent actually gives Missile. The same-native return mirror adds zero.
+
+Do not turn on the target's carry cutoff yet. With current defaults for
+Completely Random, Ability Gating and Area Keys enabled and Advanced off,
+generation-stage seed 517 currently accepts the fixed Stone statue route.
+Tracker reconstructs that same route. The defeated Bombar is a finite draw
+and cannot guarantee Missile in this configuration. Turning on the cutoff
+as the only change rejects this otherwise supported generation profile.
+A proven nearby source for a valid attack, or a verified lawful way to
+reacquire the required grant, is needed before activating it. Do not infer
+repeatability from an enemy respawn alone or count Bombar's projectile in
+Standard. This audit does not change live logic or game timing.
