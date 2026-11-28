@@ -8,9 +8,12 @@ from pathlib import Path
 
 from ..conditional_routes import CANDY_FUSE
 from ..data import data
-from ..rules import normal_movement_satisfies_requirement
+from ..rules import (_PENDING_ROOM_ABILITY_REQUIREMENTS, _ROOM_ABILITY_GATE_RULES,
+                     normal_movement_satisfies_requirement)
 from ..traversal_data import _room_catalog
-from .audit_legacy_ability_surfaces import tokens
+from .audit_legacy_ability_surfaces import classify, tokens
+from .audit_room_topology import build_inventory
+from .build_ranged_target_coverage import build_coverage
 
 CANDY_FUSE_FALLBACK = CANDY_FUSE.TARGET
 
@@ -154,12 +157,113 @@ def audit_generic_blocks() -> str:
     return "\n".join(output) + "\n"
 
 
+def audit_pending_fallbacks() -> str:
+    """Identify exact solver fallback surfaces without certifying their physical routes."""
+    coverage = build_coverage()
+    all_targets = _room_catalog()[0]
+    legacy = classify(coverage["surfaces"], all_targets)
+    native_rooms = {r["region"]: r["native_room"] for r in coverage["regions"]}
+    doors = {(edge["from_region"], edge["to_region"]): edge["door_reconciliation"]
+             for edge in build_inventory()["edges"] if "door_reconciliation" in edge}
+    pending = _PENDING_ROOM_ABILITY_REQUIREMENTS | _ROOM_ABILITY_GATE_RULES.keys()
+    groups = defaultdict(list)
+
+    def native_label(identity: tuple[str, str, str]) -> str:
+        owner, kind, target = identity
+        mapped = [native_rooms.get(owner)] + ([native_rooms.get(target)] if kind == "exit" else [])
+        return " → ".join(f"n{room}" if room is not None else "unresolved" for room in mapped)
+
+    def native_evidence(identity: tuple[str, str, str]) -> str:
+        owner, kind, destination = identity
+        if kind == "location":
+            return "AP check; no native obstacle asserted"
+        review = doors.get((owner, destination))
+        if not review:
+            return "no physical port asserted"
+        status = review["status"]
+        if status in {"pinned_tile_door", "pinned_tile_group"}:
+            selected = review.get("doors") or [review["door"]]
+            ports = "; ".join(f"{tuple(d['trigger_tile'])} → {tuple(d['arrival_tile'])}" for d in selected)
+            return f"{ports}; {review['evidence']}"
+        if "evidence" in review:
+            return f"{status.replace('_', ' ')}; {review['evidence']}"
+        return f"{status.replace('_', ' ')}; not a verified physical port"
+
+    for surface in legacy["surfaces"]:
+        has_pending = any(token["token"] in pending for token in surface["tokens"])
+        if not has_pending:
+            continue
+        identity = surface["owner"], surface["kind"], surface["target"]
+        overlays = sorted(surface["installed_targets"])
+        if overlays:
+            label = "Exact overlay; policy conditions may still matter"
+        elif normal_movement_satisfies_requirement(surface["requirement"]):
+            label = "Declared Normal alternative; no physical proof claimed"
+        else:
+            label = "Pending compact action; no exact overlay"
+        groups[label].append((identity, surface["requirement"], overlays))
+
+    output = [
+        "# Obstacle fallback inventory (#1122)",
+        "",
+        "One row per exact directed entrance or AP check, not per action token or native obstacle.",
+        "An unresolved native mapping does not make the AP entrance/check ID uncertain.",
+        "Mapping a room is not evidence of the physical approach, obstacle, source or acquisition.",
+        "Exact overlays are catalog bindings; their gates and applicability have not been replayed here.",
+        "**Generation / Tracker agreement: Not evaluated by this structural audit.**",
+        "",
+    ]
+    for label in (
+        "Pending compact action; no exact overlay",
+        "Declared Normal alternative; no physical proof claimed",
+        "Exact overlay; policy conditions may still matter",
+    ):
+        rows = groups[label]
+        output.extend([f"## {label} ({len(rows)})", "",
+                       "| Door / check | AP-to-native room mapping | Compact expression | Exact overlays | Native port evidence |",
+                       "| --- | --- | --- | --- | --- |"])
+        for identity, requirement, overlays in sorted(rows):
+            expression = json.dumps(requirement, separators=(",", ": "))
+            overlay = ", ".join(f"`{name}`" for name in overlays) or "—"
+            output.append(f"| {_target_name(identity)} | {native_label(identity)} | `{expression}` | {overlay} | "
+                          f"{native_evidence(identity)} |")
+        output.append("")
+
+    output.extend(["## Policy-scoped permissive fallbacks", "",
+                   "These exact targets can retain their baseline rule when no reviewed source policy or profile",
+                   "applies. Listed witnesses are existing evidence, not proof for unsupported settings.", "",
+                   "| Door / check | AP-to-native room mapping | Reviewed target and witnesses | Applicability contract |",
+                   "| --- | --- | --- | --- |"])
+    fallback_ids = set(legacy["policy_fallback_targets"])
+    for row in sorted(all_targets, key=lambda item: item["id"]):
+        if row["id"] not in fallback_ids:
+            continue
+        identity = _target_identity(row)
+        graphs = ", ".join(f"`{name}`" for name in sorted(row["graphs"]))
+        source_rules = row.get("requires_any_guaranteed_source") or [row["requires_guaranteed_source"]]
+        contract = ", ".join(
+            f"`{entry['source_key']}`: {', '.join(entry.get('abilities', [entry.get('ability')]))}"
+            for entry in source_rules
+        )
+        if alternatives := row.get("renewable_applicability_graphs"):
+            contract += "; renewable applicability: " + ", ".join(f"`{name}`" for name in alternatives)
+        output.append(f"| {_target_name(identity)} | {native_label(identity)} | "
+                      f"`{row['id']}`: {graphs} | {contract} |")
+    output.extend(["", "Room 4-16 is not a permissive policy fallback (fails closed).",
+                   "Candy 9-12’s conditional linked-fuse route is tracked on the exact block target",
+                   "in the base obstacle report, not as a second generic fuse gate.", ""])
+    return "\n".join(output)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--generic-blocks", action="store_true", help="Audit generic and floating block labels")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--generic-blocks", action="store_true", help="Audit generic and floating block labels")
+    modes.add_argument("--pending-fallbacks", action="store_true", help="Audit compact and policy fallbacks for #1122")
     args = parser.parse_args()
-    report = audit_generic_blocks() if args.generic_blocks else audit()
+    report = (audit_pending_fallbacks() if args.pending_fallbacks else
+              audit_generic_blocks() if args.generic_blocks else audit())
     args.output.write_text(report, encoding="utf-8")
 
 

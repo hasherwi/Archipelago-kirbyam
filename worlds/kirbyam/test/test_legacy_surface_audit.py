@@ -104,3 +104,38 @@ def test_normal_movement_does_not_discharge_a_required_action(monkeypatch, requi
     assert not rules.normal_movement_satisfies_requirement(requirement)
     assert not rules.evaluate_room_logic_requirement(requirement, SimpleNamespace(has=lambda *a: False), 1)
     assert len(calls) == 1
+
+
+def test_obstacle_fallback_cli_distinguishes_catalog_mapping_from_approval(monkeypatch, tmp_path):
+    from ..tools.audit_priority_obstacle_rules import main
+
+    output = tmp_path / "pending.md"
+    monkeypatch.setattr("sys.argv", ["audit_priority_obstacle_rules", "--pending-fallbacks", "--output", str(output)])
+    main()
+    report = output.read_text(encoding="utf-8")
+    pending = report.split("## Declared Normal alternative", 1)[0]
+    assert "no exact overlay (145)" in pending
+    assert "Cabbage Cavern Map - Big Chest (3960200)" in pending
+    assert "n512 → n529" in pending and "(23, 18) → (24, 3); ordinary-529-directional-topology.md" in pending
+    assert "single tile candidate; not a verified physical port" in pending
+    assert "declared normal alternative" in report.lower() and "no physical proof claimed" in report
+    policy = report.split("## Policy-scoped permissive fallbacks", 1)[1]
+    for target, address in (("bomb_517_chocolate", 3960511), ("switch_310_mustard_map", 3960205),
+                            ("bomb_733_yellow", 3960501)):
+        assert any(target in row and f"({address})" in row for row in policy.splitlines())
+    assert "switch_533_room16" not in policy
+    assert "Generation / Tracker agreement: Not evaluated" in report
+
+
+def test_pending_audit_has_explicit_missing_native_mapping(monkeypatch):
+    from ..tools import audit_priority_obstacle_rules as tool
+
+    owner = "REGION_CABBAGE_CAVERN/ROOM_3_04"
+    target = "REGION_CABBAGE_CAVERN/ROOM_3_03"
+    monkeypatch.setattr(tool, "_room_catalog", lambda: ([], None, None))
+    monkeypatch.setattr(tool, "build_inventory", lambda: {"edges": []})
+    monkeypatch.setattr(tool, "build_coverage", lambda: {
+        "regions": [{"region": owner, "native_room": 512}, {"region": target, "native_room": None}],
+        "surfaces": [{"owner": owner, "kind": "exit", "target": target, "requirement": "can_break_block"}],
+    })
+    assert "n512 → unresolved" in tool.audit_pending_fallbacks()

@@ -181,3 +181,39 @@ independent entry prerequisites. A native placement is not a seed guarantee.
   approach before the return into 513; the n527 Giant Rocky `0x088CA568` at
   (752,288) is swallowed before the east or west peg in the stock seed 1197
   witnesses. Acquiring a parent never certifies any of its projectiles.
+
+## Remaining permissive action surfaces (#1122)
+
+Regenerate the exact directed entrance/check report rather than maintaining a
+second list:
+
+```sh
+python -m worlds.kirbyam.tools.audit_priority_obstacle_rules --pending-fallbacks --output pending-obstacles.md
+```
+
+At the reviewed baseline, 145 compact surfaces (136 directed entrances and
+9 AP checks) have a pending action and no direct overlay. Five have a declared
+Normal alternative, not new physical proof. Another 26 have exact overlay
+bindings; these aren't classified as universally enforced. Separately, the
+Chocolate n517 (3960511), Mustard Map n310 (3960205), and Yellow n733 (3960501)
+policy fallbacks are indexed with their existing catalog source conditions.
+Those categories count different layers and should not be added together.
+
+The report quotes the authored Boolean expression and joins the *same directed*
+AP edge to the existing native port reconciliation. A pinned trigger and
+landing is not a proof that its approach or obstacle can be cleared. Unmapped
+native rooms, candidate ports, and missing physical approach evidence are kept
+distinct; an exact AP check ID does not identify a native attack object.
+Room 4-16's fail-closed behavior is not a permissive fallback.
+
+Generation and Tracker parity are not implied by the inventory. Separately,
+three real archives agreed with the Kirby Tracker world reconstructed from
+their JSON wire slots: Chocolate 3960511 (seed 517, completely random mixed
+statues, gating on), Mustard 3960205 (seed 1259, reviewed weight-100 live
+Cutter profile), and Yellow 3960501 (seed 8, vanilla grants, one HP and gating
+off). In each pair the named check was unreachable before progression and
+reachable with the same complete progression inventory. These observations
+neither establish physical routes for the fallback settings nor validate other
+profiles, endpoints or external Tracker clients. The seed 1054 Tracker suite
+separately checks whole-world reconstruction across all three assignment modes.
+All other rows and settings remain not evaluated by this audit.

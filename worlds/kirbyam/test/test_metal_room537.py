@@ -1,6 +1,7 @@
 """Beginning Notes requires an actual source and the accepted directed Stone carrier."""
 
 from dataclasses import replace
+from random import Random
 from types import SimpleNamespace
 from typing import Any
 
@@ -8,9 +9,11 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .. import traversal_rules as rules
+from ..ability_randomization import build_enemy_copy_ability_policy
+from ..ability_source_inventory import source_inventory
 from ..data import data, load_json_data
-from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
-from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
+from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy, TraversalGraph
+from ..traversal_data import compile_room_graph, graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_room205_statues import simulate_stone_gating
 from .test_mini_traversal import make_world
 from .test_traversal import policy
@@ -179,3 +182,86 @@ def test_stock_bombar_missile_uses_direct_parent_and_exact_rainbow_key(area_keys
     assert graph.evaluate(stock, owned - {key}, True, advanced_logic=False).reaches(END) is not area_keys
     assert not graph.evaluate(policy(1, pool=["Bomb"]), owned, True, advanced_logic=False).reaches(END)
     assert not replace(graph, placements=()).evaluate(stock, owned, True, advanced_logic=False).reaches(END)
+
+
+@pytest.mark.parametrize("mode,pool,weight,minibosses,boss_spawns,direct,projectile", [
+    pytest.param(0, None, 0, True, True, True, True, id="off"),
+    pytest.param(1, ["Missile"], 0, True, True, True, True, id="shuffle-matching"),
+    pytest.param(1, ["Bomb"], 0, True, True, False, False, id="shuffle-wrong-grant"),
+    pytest.param(1, ["Bomb"], 0, False, True, True, False, id="shuffle-excluded-parent-keeps-vanilla"),
+    pytest.param(2, ["Missile"], 0, True, True, True, True, id="random-guaranteed"),
+    pytest.param(2, ["Missile"], 100, True, True, False, False, id="random-normal"),
+    pytest.param(2, ["Bomb"], 100, True, False, False, True, id="random-excluded-projectile-keeps-vanilla"),
+])
+def test_bombar_direct_grant_and_projectile_use_different_logic_tiers(
+    monkeypatch: pytest.MonkeyPatch, mode: int, pool: list[str] | None, weight: int,
+    minibosses: bool, boss_spawns: bool, direct: bool, projectile: bool,
+) -> None:
+    options = {} if pool is None else {"whitelist": pool}
+    source_policy = SourcePolicy(build_enemy_copy_ability_policy(
+        Random(427), mode, boss_spawns, minibosses, no_ability_weight=weight, **options,
+    ))
+    permission = frozenset({"Missile Ability"})
+    assert "stock_bombar_short_missile" not in target_row().get("advanced_graphs", ())
+    whole_route = room_traversal_graph(TARGET, "stock_bombar_short_missile")
+
+    # This is an eligibility fixture, not a physical swallow witness. The real
+    # inventory IDs are the defeated parent and one of its documented launch
+    # callsites. A zero-crossing graph isolates source tier from carry distance.
+    parent_id = "room:539/template:0x088C2914"
+    missile_id = f"{parent_id}/encounter:63/src/bombar.c:1260/type:179"
+    inventory = source_inventory()
+    assert inventory[missile_id]["parent_placement"] == parent_id
+    assert inventory[parent_id]["native_grant"] == inventory[missile_id]["native_grant"] == "Missile"
+    assert [(source.source_key, source.identity) for source in whole_route.placements] == [
+        ("BOMBAR", "0x088C2914")
+    ]
+    fixture = {
+        "version": 1, "status": "reviewed",
+        "nodes": [{"id": node, "native_room": 539} for node in ("before_launch", "source", "finish")],
+        "starts": ["before_launch"], "required_targets": ["finish"],
+        "routes": [
+            {"from": "before_launch", "to": "source", "activates_lifetimes": [missile_id],
+             "activation_evidence": "Fixture supplies one launched missile in its original room",
+             "evidence": "Synthetic zero-carry grant eligibility test"},
+            {"from": "source", "to": "finish", "required_equipment": ["Missile"],
+             "evidence": "Synthetic zero-carry grant eligibility test"},
+        ],
+        "sources": [{"node": "source", "inventory_id": missile_id,
+                     "acquisition_evidence": "Fixture assumes contact; no physical acquisition claim",
+                     "generation_evidence": "Fixture instantiates documented sub_080D9764 launch output",
+                     "lifetime_evidence": "Fixture assumes one live finite instance"}],
+    }
+    assert not any(edge.get("room_transition", False) for edge in fixture["routes"])
+    with pytest.raises(ValueError, match="requires Advanced Logic"):
+        compile_room_graph(fixture, {}, require_inventory=True)
+    launched = compile_room_graph(fixture, {}, advanced=True, require_inventory=True)
+    assert [(source.source_key, source.renewable) for source in launched.placements] == [
+        ("BOMBAR_MISSILE", False)
+    ]
+
+    row = {
+        "id": TARGET,
+        "graphs": {"stock_bombar_short_missile": {}, "projectile_fixture": fixture},
+        "advanced_graphs": ["projectile_fixture"],
+    }
+    real_graph = rules.room_traversal_graph
+
+    def with_projectile_fixture(target_id: str, witness: str, area_keys: bool = False) -> TraversalGraph:
+        if target_id == TARGET and witness == "projectile_fixture":
+            return launched
+        return real_graph(target_id, witness, area_keys)
+
+    monkeypatch.setattr(rules, "room_traversal_graph", with_projectile_fixture)
+    assert rules.target_graphs(row, False, advanced=False) == (whole_route,)
+    assert rules.target_graphs(row, False, advanced=True) == (whole_route, launched)
+    assert rules.graph_succeeds(whole_route, source_policy, permission, True,
+                                retries=False, advanced=False) is direct
+    assert rules.graph_succeeds(launched, source_policy, permission, True,
+                                retries=False, advanced=True) is projectile
+    unlaunched = replace(launched, starts=(Position("source"),))
+    assert not rules.graph_succeeds(unlaunched, source_policy, permission, True,
+                                    retries=False, advanced=True)
+    for graph in (whole_route, launched):
+        assert not rules.graph_succeeds(graph, source_policy, frozenset(), True,
+                                        retries=False, advanced=True)
