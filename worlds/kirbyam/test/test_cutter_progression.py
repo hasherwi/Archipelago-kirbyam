@@ -185,13 +185,12 @@ def test_generated_seed_matrix(
         audit = audit_local_checks(mw, 1)
         assert audit.unfilled == ()
         assert audit.inventory_unreachable == ('Room 4-16',)
-        # Preserve exact Goal Game fill strands as well as the independent
-        # Room16 source refusal. Added feature slots change placed progression.
+        # The stricter cannon-source preflight changes the accepted Shuffle
+        # candidate and normal fill. This gating-on seed no longer strands
+        # the Cabbage or Olive checks, but still must refuse Room16.
         minimal_strands = {(1, 0): ('Peppermint Palace 7-09 - Small Chest',
                   'Peppermint Palace 7-10 - Small Chest #2',
                   'Room 4-16'),
-         (1, 1): ('Cabbage Cavern 3-06 - Spray Paint #12 Chest',
-                  'Olive Ocean 6-GOAL-2 - Music Sheet #10 Chest', 'Room 4-16'),
          (2, 1): ('Room 4-16',)}
         expected_placed = minimal_strands.get((mode, gating), ('Room 4-16',)) if (
             accessibility == 'minimal') else ('Room 4-16',)

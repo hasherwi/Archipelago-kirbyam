@@ -260,19 +260,22 @@ def test_actual_full_generation_seed8_at_one_hp(
         assert decoded['locations'][1][3960501]
         mw, = generated
         assert not mw.get_unfilled_locations() and mw.can_beat_game() and mw.fulfills_accessibility()
-    # Enabling statues rerolls seed8's source feasibility: the isolated ranged
-    # catalog selected Cutter, while the merged catalog selects Smash. Neither
-    # is supported here. Preserve the historical native UFO policy separately.
+    # Enabling statues changes the qualified Shuffle candidate. Its Cupid
+    # grant does not qualify for the separately reviewed six-HP route.
+    # Keep the exact historical native UFO policy for the no-statue controls.
     applies = applies and not statues
     if applies:
         assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == (
             json.loads(EVIDENCE.read_text())['source_policy'])
-    expected_ability = 'Spark' if mode == 0 else ('Smash' if statues else 'UFO')
+    expected_ability = 'Spark' if mode == 0 else ('Cupid' if statues else 'UFO')
     assert SourcePolicy(raw).grant('SPARKY', lambda _: True).guaranteed == frozenset({expected_ability})
     if (mode, gating, area_keys, statues, room_sanity) == (1, 1, 1, 1, 1):
-        assert builder_calls == 157
+        from .. import yellow_cupid
+
+        assert not yellow_cupid.validate_profile(mw.worlds[1])
+        assert builder_calls == 259
         assert hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
-            '91e4b21f2cdf460d94aa5623a25f2153878ac68ec1c0c748ae43e94bed85742c'
+            '5ab3fe3fa14867ce5b7bdddfd8a50613ffef93f61e354a9ae6be745ef37303be'
         )
     assert rules.target_applies(target_row(), SourcePolicy(raw)) is applies
     world = mw.worlds[1]

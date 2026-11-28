@@ -111,7 +111,7 @@ def test_room16_prerequisite_short_circuits_without_reordering_candidates(monkey
     ("fixture", "seed", "initial_policy_seed", "weight", "completion", "natural_policy_seed"),
     [
         ("369", 89287592, 6697895001130690181, 83, False, 39282560134454757),
-        ("497", 353521934, 16414413953470095692, 96, True, 5719372416106836257),
+        ("497", 353521934, 16414413953470095692, 96, True, 7017083540016299060),
     ],
     ids=["CI-369-room-sanity", "CI-497-full-completion"],
 )
@@ -131,7 +131,8 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
     from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch
     from ..room16_timer import ROM_OFFSET
     from ..traversal import SourcePolicy
-    from ..traversal_rules import static_room16_witness
+    from ..traversal_rules import graph_succeeds, static_extra_witness, static_room16_witness, target_graphs
+    from ..traversal_data import graph_items, room_traversal_targets
 
     if historical_statues:
         # Retain the exact CI repair regressions under the grant semantics
@@ -179,6 +180,21 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
     if not historical_statues:
         assert ROOM16_FOLEY_SWAP not in policy
         assert policy['seed'] == natural_policy_seed
+        if fixture == "497":
+            # The old winner still qualifies for Room16, but its only Olive
+            # cannon witness exceeds the Standard carry limit.
+            old = SourcePolicy({**policy, 'seed': 5719372416106836257}, True)
+            current = SourcePolicy(policy, True)
+            olive, = [row for row in room_traversal_targets('fuse') if row['id'] == 'fuse_827']
+            graphs = target_graphs(olive, False, advanced=False)
+
+            def olive_source(resolver, *, unlimited=False):
+                return any(graph_succeeds(graph, resolver, graph_items(graph), False,
+                                          retries=False, advanced=unlimited) for graph in graphs)
+
+            assert static_room16_witness(old) and olive_source(old, unlimited=True)
+            assert not olive_source(old) and not static_extra_witness(old)
+            assert olive_source(current) and static_extra_witness(current)
         assert world.early_items[1].get("Stone Ability", 0) == 0
         return
 

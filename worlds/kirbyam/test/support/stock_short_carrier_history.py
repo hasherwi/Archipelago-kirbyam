@@ -36,9 +36,18 @@ _NEW_CATALOG_SHA = '306e238ebf200a0a866cd4a80949336abd19b84cde64928b16201d930365
 _NEW_SOURCES = ('BOMBAR@0x088C2914', 'GOLEM@0x088BC580', 'WADDLE_DOO@0x088BCCDC')
 
 
+_CARRY_QUALIFIED_CANNONS = {"fuse_126", "fuse_827"}
+
+
 def before_stock_short_target(row):
     row = before_conditional_routes_target(row)
     target = row["id"]
+    # The historical pins predate the opt-in runtime carry rule. Verify the
+    # exact current value on the only adopted targets; leave all other fields
+    # and targets visible to the historical digest checks.
+    if target in _CARRY_QUALIFIED_CANNONS:
+        row = deepcopy(row)
+        assert row.pop("enforce_standard_carry_limit") is True
     if target == "metal_216_chest":
         row = deepcopy(row)
         assert digest(row["graphs"].pop("peppermint291_local_missile")) == (
