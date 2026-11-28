@@ -141,10 +141,6 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
                 from .support.mirra141_history import before_mirra141_targets
                 assert before_mirra141_targets([{'owner': region, 'target': {'region': region, **row}}]) == []
                 continue
-            if row['id'] in {'frozen_825_sound_effects', 'bomb_517_chocolate'}:
-                from .support.mirra141_history import before_mirra141_targets
-                projected, = before_mirra141_targets([{'owner': region, 'target': row}])
-                row = projected['target']
             assert row['id'] not in catalogs['targets']
             # These unchanged pins describe the reviewed parents before the later
             # additions. Strict projections pin each complete added graph.
@@ -153,6 +149,12 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
             row = before_stock_short_target(row)
             if row is None:
                 continue
+            # Project the current Chocolate admission before Mirra's older
+            # Cabbage projector can remove the same authored field.
+            if row['id'] in {'frozen_825_sound_effects', 'bomb_517_chocolate'}:
+                from .support.mirra141_history import before_mirra141_targets
+                projected, = before_mirra141_targets([{'owner': region, 'target': row}])
+                row = projected['target']
             row = before_kibble310(row)
             catalogs['targets'][row['id']] = before_normal110(
                 before_master719(before_green138(before_advanced_crash({'region': region, **row}))))
