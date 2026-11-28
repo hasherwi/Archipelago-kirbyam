@@ -7482,6 +7482,7 @@
       "targets": [
         {
           "id": "bomb_517_chocolate",
+          "renewable_applicability_graphs": ["hub2_statues_entry"],
           "kind": "block",
           "native_room": 517,
           "location": "MINOR_CHEST_SPRAY_PAINT_12",

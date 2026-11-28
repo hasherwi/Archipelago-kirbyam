@@ -11,6 +11,9 @@ NEW = [OLD, *[{**OLD, 'source_key': key} for key in ('STATUE:353906', 'STATUE:35
 def before_cabbage_statues_target(row):
     result = deepcopy(row)
     if result['id'] == TARGET:
+        # Test callers may have already projected the later retry admission.
+        if 'renewable_applicability_graphs' in result:
+            assert result.pop('renewable_applicability_graphs') == [WITNESS]
         assert result.pop('requires_any_guaranteed_source') == NEW
         assert 'requires_guaranteed_source' not in result
         result['requires_guaranteed_source'] = deepcopy(OLD)

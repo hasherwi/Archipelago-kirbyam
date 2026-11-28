@@ -32,7 +32,11 @@ weight do not remove their native Spark/Fighter grants. When statue shuffling
 is enabled, SourcePolicy uses the actual runtime table/mask and allowed pool.
 Unwanted fixed results cannot be rerolled. Live retouch retains the existing
 explicit positive-support fairness assumption and is never described as a
-finite guarantee. Unsupported source policies remain unresolved rather than
+finite guarantee. For Completely Random with statues enabled, the declared Hub2 retry witness
+also qualifies when a mixed live pool includes a supported result. The
+installed access rule still requires independent Hub2 access and the current
+ability unlock; the finite Doo is not granted retry logic. Unsupported fixed
+shuffles and pools with no reviewed result remain unresolved rather than
 being declared impossible.
 
 Spark, Fighter, Ice, Missile and Parasol classification uses these actual

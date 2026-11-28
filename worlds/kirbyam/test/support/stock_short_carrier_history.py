@@ -48,6 +48,9 @@ def before_stock_short_target(row):
     if target in _CARRY_QUALIFIED_CANNONS:
         row = deepcopy(row)
         assert row.pop("enforce_standard_carry_limit") is True
+    if target == "bomb_517_chocolate":
+        row = deepcopy(row)
+        assert row.pop("renewable_applicability_graphs") == ["hub2_statues_entry"]
     if target == "metal_216_chest":
         row = deepcopy(row)
         assert digest(row["graphs"].pop("peppermint291_local_missile")) == (

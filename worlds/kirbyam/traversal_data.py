@@ -315,6 +315,12 @@ def _validate_graphs(row: Mapping[str, Any], source_sets: Mapping[str, Any], gra
     if (not isinstance(advanced, list) or any(not isinstance(name, str) for name in advanced)
             or len(set(advanced)) != len(advanced) or any(name not in row["graphs"] for name in advanced)):
         raise ValueError(f"Invalid advanced traversal graph list: {row['id']}")
+    renewable = row.get("renewable_applicability_graphs", [])
+    if (not isinstance(renewable, list) or any(not isinstance(name, str) for name in renewable)
+            or len(set(renewable)) != len(renewable)
+            or any(name not in row["graphs"] or name in advanced for name in renewable)
+            or renewable and not row.get("requires_any_guaranteed_source")):
+        raise ValueError(f"Invalid renewable applicability graph list: {row['id']}")
     for name, payload in row["graphs"].items():
         graph = compile_room_graph(payload, source_sets, graph_parts=graph_parts, advanced=name in advanced,
                                    require_inventory=require_inventory)
@@ -326,6 +332,11 @@ def _validate_graphs(row: Mapping[str, Any], source_sets: Mapping[str, Any], gra
             "REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07",
         ):
             raise ValueError("Central Master witness belongs only to the lower719 entry")
+        if name in renewable and (
+            not graph.access_region or graph.access_region == row["region"]
+            or not any(source.renewable and source.retry_evidence for source in graph.placements)
+        ):
+            raise ValueError(f"Renewable applicability needs independent access and reviewed retries: {row['id']}")
         if not graph.starts or not graph.required_targets:
             raise ValueError(f"Traversal target has no start or required target: {row['id']}")
         target_rooms = {node.room for node in graph.nodes if node.key in graph.required_targets}

@@ -22,6 +22,10 @@ def statue_alternative_available(world, state):
 
 
 def chocolate_policy_applies(policy):
+    if policy.mode == 2 and policy.statue_mask:
+        # Only a permanent ordinary statue may be deliberately retried.
+        if policy.grant('STATUE:353906', lambda _: True).abilities & PROVIDERS:
+            return True
     return any(policy.grant(key, lambda _: True).guaranteed & PROVIDERS
                for key in ('WADDLE_DOO', 'STATUE:353906', 'STATUE:353901'))
 

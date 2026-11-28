@@ -58,7 +58,20 @@ def target_applies(row: dict[str, Any], policy: SourcePolicy) -> bool:
         len(grant := policy.grant(entry["source_key"], lambda _: True).guaranteed) == 1
         and grant <= frozenset(entry.get("abilities", (entry.get("ability"),)))
         for entry in conditions
-    )
+    ) or reviewed_renewable_witness(row, policy)
+
+
+def reviewed_renewable_witness(row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False) -> bool:
+    """Check a declared live retry route, without treating a roll as guaranteed."""
+    witnesses = row.get("renewable_applicability_graphs", ())
+    if not witnesses or getattr(policy, "mode", None) != 2 or not getattr(policy, "statue_mask", 0):
+        return False
+    for name in witnesses:
+        graph = room_traversal_graph(row["id"], name)
+        if graph_succeeds(graph, policy, graph_items(graph), False, retries=True,
+                          advanced=not target_uses_standard_carry_limit(row, advanced=advanced)):
+            return True
+    return False
 
 
 @lru_cache(maxsize=1)
@@ -270,6 +283,7 @@ def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> boo
         or any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
                               advanced=not target_uses_standard_carry_limit(row, advanced=advanced))
                for graph in target_graphs(row, False, advanced=advanced))
+        or reviewed_renewable_witness(row, policy, advanced=advanced)
         for row in extra_traversal_targets()
     )
 

@@ -185,7 +185,8 @@ def test_cabbage_conditional_policy_category_and_entry_matrix(
         assert not target.access_rule(state)
         candidates = set(assignment)
         for key in ('STATUE:353906', 'STATUE:353901'):
-            candidates.update(resolver.grant(key, lambda _: True).guaranteed & PROVIDERS)
+            grant = resolver.grant(key, lambda _: True)
+            candidates.update((grant.abilities if grant.randomized else grant.guaranteed) & PROVIDERS)
         assert candidates
         owned.add(f'{sorted(candidates)[0]} Ability')
         assert target.access_rule(state)
