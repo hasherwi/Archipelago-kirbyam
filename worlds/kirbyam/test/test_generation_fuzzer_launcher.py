@@ -757,7 +757,7 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         assert launcher.classify_minimal_rejections(report, tmp_path)["unclassified"]
 
 
-def write_unsupported_mustard_map_case(tmp_path: Path, mutation: str) -> None:
+def write_unsupported_mustard_map_case(tmp_path: Path, mutation: str, newline: str) -> bytes:
     from Options import OptionError
     from ..options import AbilityRandomizationMode, AbilityRandomizationNoAbilityWeight, Goal, validate_generation_options
 
@@ -793,17 +793,20 @@ def write_unsupported_mustard_map_case(tmp_path: Path, mutation: str) -> None:
         log += 'Traceback (most recent call last):\nSomeOtherException: hidden\n'
     case = tmp_path / "ignored" / "kirbyam" / "430"
     case.mkdir(parents=True)
-    (case / "430.log").write_text(log, encoding="utf-8")
+    raw = log.replace("\n", newline).encode("utf-8")
+    (case / "430.log").write_bytes(raw)
     if mutation != "missing_yaml":
         (case / "430-0.yaml").write_text("game: Kirby & The Amazing Mirror\n", encoding="utf-8")
+    return raw
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
 @pytest.mark.parametrize("mutation", ["none", "wrong_weight", "wrong_goal", "other_guard", "foreign_source",
                                      "mixed_traceback", "missing_yaml", "count_mismatch"])
-def test_only_exact_unsupported_mustard_map_option_is_classified(monkeypatch, tmp_path, mutation):
+def test_only_exact_unsupported_mustard_map_option_is_classified(monkeypatch, tmp_path, mutation, newline):
     launcher = load_launcher()
     monkeypatch.setattr(launcher, "OUTPUT_DIR", tmp_path)
-    write_unsupported_mustard_map_case(tmp_path, mutation)
+    raw = write_unsupported_mustard_map_case(tmp_path, mutation, newline)
     report = successful_report(total=10, ignored=1 if mutation != "count_mismatch" else 2)
     assert launcher.report_result(launcher_args(), report, 0) == 1
     args = launcher_args(classify_unsupported_options=True)
@@ -815,6 +818,7 @@ def test_only_exact_unsupported_mustard_map_option_is_classified(monkeypatch, tm
         rejected, = options["unsafe_rejected"]
         assert rejected["seed"] == 349879855 and rejected["case"] == 430
         assert rejected["rejection_kind"] == "full_completion_live_random_no_ability"
+        assert rejected["log_sha256"] == hashlib.sha256(raw).hexdigest()
         assert not options["unclassified"] and not options["errors"]
     else:
         assert not options["unsafe_rejected"]

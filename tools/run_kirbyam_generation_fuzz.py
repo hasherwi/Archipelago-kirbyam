@@ -504,6 +504,8 @@ def classify_minimal_rejections(report: dict[str, Any], output_dir: Path, *,
 
 def _unsupported_option_evidence(log: str) -> dict[str, Any]:
     """Replay the exact pre-generation Mustard Map guard, not other OptionErrors."""
+    # Normalize only parser input; classification still hashes the original log.
+    log = log.replace("\r\n", "\n")
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     from Options import OptionError
