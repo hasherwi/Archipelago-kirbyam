@@ -9,7 +9,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .. import traversal_rules as rules
 from ..data import data, load_json_data
-from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
+from ..traversal import METAL_BREAKING_ABILITIES, Node, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_goal2 import simulate_burning_gating
 from .test_metal_room707 import CENTRAL, CABBAGE, CONNECTIONS, KEYS, PERMISSION
@@ -281,6 +281,63 @@ def test_right_top_c_branches_use_exact_local_finite_flamer(
     world._enemy_copy_ability_policy = None
     rules.install_extra_traversal_rules(world)
     assert not target.access_rule(state)
+
+
+@pytest.mark.parametrize("advanced", [False, True])
+@pytest.mark.parametrize(("mode", "pool", "weight", "allowed"), [
+    (0, None, 0, True),
+    (1, ["Burning"], 0, True), (1, ["Fire"], 0, False),
+    (2, ["Burning"], 0, True), (2, ["Burning", "Fire"], 0, False),
+    (2, ["Burning"], 100, False),
+])
+def test_installed_right_c_main_carry_cap(
+    monkeypatch: pytest.MonkeyPatch, advanced: bool, mode: int,
+    pool: list[str] | None, weight: int, allowed: bool,
+) -> None:
+    identity = "bomb_708_right_c_main"
+    rows = tuple(row for row in rules.extra_traversal_targets() if row["native_room"] == 708)
+    row = next(row for row in rows if row["id"] == identity)
+    assert {r["id"] for r in rows if r.get("enforce_standard_carry_limit")} == {identity}
+    graph = room_traversal_graph(identity, "stock_west_flamer")
+    assert len(graph.routes) == 3 and sum(r.room_transition for r in graph.routes) == 2
+
+    # Inject two additional native crossings before the exact capability in
+    # the same installed rule. This is a guard test, not a claimed game route.
+    first, middle, action = graph.routes
+    detour = replace(graph, nodes=graph.nodes + (Node("detour-a", 120), Node("detour-b", 121)),
+                     routes=(first, replace(middle, target="detour-a"),
+                             replace(middle, source="detour-a", target="detour-b"),
+                             replace(middle, source="detour-b"), action))
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
+    original = rules.target_graphs
+    target = SimpleNamespace(access_rule=lambda state: True)
+    world = SimpleNamespace(
+        player=1,
+        _enemy_copy_ability_policy=policy(mode, pool=pool, weight=weight).policy,
+        _ability_gating_enabled=lambda: True,
+        _area_keys_enabled=lambda: False,
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=advanced)),
+        multiworld=SimpleNamespace(get_entrance=lambda name, player: target,
+                                   get_region=lambda name, player: name,
+                                   register_indirect_condition=lambda *_: None),
+    )
+    state = SimpleNamespace(has=lambda name, player: name in PERMISSION | {"Fire Ability"},
+                            can_reach_region=lambda name, player: name == graph.access_region)
+    rules.install_extra_traversal_rules(world)
+    assert target.access_rule(state) is allowed
+    state.has = lambda name, player: False
+    assert not target.access_rule(state)
+    state.has = lambda name, player: name in PERMISSION | {"Fire Ability"}
+    state.can_reach_region = lambda name, player: name == RIGHT_TOP
+    assert not target.access_rule(state)
+    state.can_reach_region = lambda name, player: name == graph.access_region
+    target.access_rule = lambda state: True
+    monkeypatch.setattr(rules, "target_graphs", lambda row, keys, **kwargs: tuple(
+        detour if resolved == graph else resolved for resolved in original(row, keys, **kwargs)
+    ))
+    rules.install_extra_traversal_rules(world)
+    assert target.access_rule(state) is (allowed and advanced)
 
 
 @pytest.mark.parametrize("identity", TARGETS)

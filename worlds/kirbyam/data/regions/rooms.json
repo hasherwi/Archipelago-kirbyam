@@ -5031,6 +5031,7 @@
               "new_connection": true,
               "required_for_generation": false,
               "optional_route_evidence": "Additional approach only. Independent west/C carriers and all existing checks and approaches remain. This edge owns no exclusive check.",
+              "enforce_standard_carry_limit": true,
               "graphs": {
                 "stock_west_flamer": {
                   "version": 1,
