@@ -14,6 +14,7 @@ from .support.normal110_history import before_normal110
 from .support.master719_history import before_master719
 from .support.green138_history import before_green138
 from .support.advanced_crash_history import before_advanced_crash
+from .support.historical_graphs import historical_main_raw
 
 TARGET = 'frozen_825_sound_effects'
 
@@ -161,7 +162,7 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
         for kind in ('graph_parts', 'source_sets'):
             for key, value in traversal.get(kind, {}).items():
                 assert key not in catalogs[kind]
-                catalogs[kind][key] = value
+                catalogs[kind][key] = historical_main_raw(value, key, '') if kind == 'graph_parts' else value
     for kind, entries in catalogs.items():
         actual = {key: hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
                   for key, value in entries.items()}

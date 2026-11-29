@@ -148,8 +148,23 @@ REVIEWED_ROOM970_TRANSFERS = (
                             if source.native_grants else policy.grant(source.source_key, lambda _: True))"""),
 )
 
+# A reviewed successor adds one independent movement guard. The original
+# byte pin still protects everything except this exact insertion.
+REVIEWED_MOVEMENT_GUARD = (
+    """            if not route.items <= owned:
+                continue
+            if (route.movement is not None
+                    and position.equipment_outcomes.intersection(MOVEMENT_RESTRICTIONS[route.movement])):
+                continue
+            if route.required_equipment is not None and (""",
+    """            if not route.items <= owned:
+                continue
+            if route.required_equipment is not None and (""",
+)
+
+
 def before_1114_reference_transfers(tail: bytes) -> bytes:
-    for current, historical in (*REVIEWED_ROOM970_TRANSFERS, *REVIEWED_TRANSFERS):
+    for current, historical in (REVIEWED_MOVEMENT_GUARD, *REVIEWED_ROOM970_TRANSFERS, *REVIEWED_TRANSFERS):
         current_bytes = current.encode()
         assert tail.count(current_bytes) == 1, "Reviewed reference transfer changed"
         tail = tail.replace(current_bytes, historical.encode(), 1)
