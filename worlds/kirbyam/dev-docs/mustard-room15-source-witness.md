@@ -163,3 +163,45 @@ but matches the actual east fixed grant independently of the west.
 The native trace has keys/gating and RoomSanity off. The required-visit
 software replay turns RoomSanity on and checks Generator and Tracker
 without changing the zero stock timer token.
+
+### Stock Mustard Hub Fire
+
+Two cold replays of original US retail use the actual n541 (3,4) to
+n390 (14,6) mirror at f1162, touch original Fire statue `0x088C56B0`
+(`STATUE:3538FF`) and equip at f1493, then activate the original Big
+Switch `0x088C568C` at f1745. Fire is retained through native
+n390→590 (f2460), n590→534 (f3244) and n534→533 (f4694): exactly three
+equipped crossings before the switch. With true stock timer bytes
+`00 00`, release Fire and retreat left; the delayed attack activates
+the original switch at f5963, then Kirby crosses the closing divider
+at f6043. After crossing, ordinary Select discards Fire at f6205; Up
+enters original n325 as Normal at f6241 (6 HP), and the native visit bit
+rises f6247. Omitting Fire boost or attack stops the route. Omitting
+final Up clears the gate but does not visit n325. No AP receipt,
+invincibility, new timer, or gameplay writes are part of the retail replay.
+Controller SHA-256
+`2409f1913a691f97cafaf880fb3cde91bd23ee8cee45bfdeb909834ac7a9cd36`.
+
+The new mode-2 stock option is intentionally narrow: world statue
+randomization must be off, enemy health must be the stock 100%, there can be no item plando, and explicit starting
+inventory must contain the Mustard Hub Connection, the Area Key if
+enabled, and Fire's unlock if gated. The source graph still requires
+independent Room 4-04 access and checks these relevant items when used.
+Live or possible Fire is not a fixed acquisition. New qualified slots
+store a literal zero timer marker; old slots without a marker still
+imply no reviewed mode-2 stock route, and other new mode-2 worlds keep
+the existing 600-frame Normal fallback. In particular, forcing the
+Fire unlock or the Mustard Hub Connection at Room 4-16 can be legal
+with the fallback and would self-lock this stock route. Visiting n325
+is separately witnessed but exports no extra capability.
+
+A separate real emitted seed 252 with mode 2, No Ability Weight 100,
+fixed statues, stock enemy health and RoomSanity verified timer bytes
+`00 00` and original fixed Fire acquisition at f1493 on two cold
+starts. With no connected AP session, the precollected Mustard Hub
+authorization was not delivered and the n390→590 portal remained
+closed, so that emitted ROM establishes only the stock setting and
+source. Generator and reconstructed Tracker validate the filled
+archive including Room 4-16; the retail controller trace separately
+establishes the complete unretimed native movement and visit.
+SHA-256 `c7b798c6259b43f0ad4931ed5ecc5506c84813cadec6aae20b3f59d89b60ed8f`.

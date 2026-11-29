@@ -30,7 +30,9 @@ def test_no_ability_grant_is_changed_and_historical_slots_remain_closed():
     assert not any(r.opens for r in timer.graph().routes)
 
 
-@pytest.mark.parametrize('mode,value', [(0, 600), (1, 600), (2, True), (2, 599), (2, '600')])
+@pytest.mark.parametrize('mode,value', [
+    (0, 600), (1, 600), (0, 0), (1, 0), (2, True), (2, False), (2, 599), (2, '600'), (2, '0'),
+])
 def test_invalid_patch_contract_never_grants_route(mode, value):
     raw = {**policy(mode).policy, timer.POLICY_KEY: value}
     assert not timer.enabled(SourcePolicy(raw))
@@ -257,3 +259,138 @@ def test_all_normal_enemy_shuffle_requires_real_fixed_west_statue_for_stock_ufo(
                   policy(2, statues=True, pool=["UFO"], weight=100)):
         assert not static_room16_witness(other)
     assert timer.timer_bytes(eligible.policy) == bytes(2)
+
+
+@pytest.mark.parametrize("gating,keys,weight,rooms,access,goal", [
+    (0, 0, 100, 1, "minimal", "defeat_any_area_boss"),
+    (1, 1, 100, 1, "full", "defeat_any_area_boss"),
+    (1, 1, 44, 1, "minimal", "full_completion"),
+    (0, 0, 0, 0, "full", "full_completion"),
+])
+def test_qualified_mode2_stock_fire_archive(tmp_path, monkeypatch, gating, keys, weight, rooms, access, goal):
+    import json
+
+    from ..conditional_routes import graph, mode_scoped_graphs
+    from ..traversal_data import graph_items, room_traversal_targets
+    from .test_cutter_progression import _gate_words, _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    hub, key, fire = "Mustard Mountain - Hub Connection", "Mustard Mountain - Area Key", "Fire Ability"
+    startup = {hub: 1}
+    if keys:
+        startup[key] = 1
+    if gating:
+        startup[fire] = 1
+    options = dict(ability_randomization_mode=2, ability_randomization_statues=0, advanced_logic=0,
+                   ability_randomization_no_ability_weight=weight, area_keys=keys, ability_gating=gating,
+                   start_inventory=startup, random_starting_mirror=0,
+                   room_sanity=rooms, goal=goal, accessibility=access)
+    original, decoded, archive = _generate(monkeypatch, tmp_path, 252, [options])
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert type(raw[timer.POLICY_KEY]) is int and raw[timer.POLICY_KEY] == 0
+    assert _gate_words(archive, timer.ROM_OFFSET, 2) == {1: 0}
+    eligible = SourcePolicy(raw, False)
+    retimed = SourcePolicy({**raw, timer.POLICY_KEY: 600}, False)
+    assert eligible.writes == retimed.writes
+    assert eligible.source_config == retimed.source_config and eligible.statue_mask == retimed.statue_mask
+    assert static_room16_witness(eligible)
+    witness = graph(timer.STOCK_FIRE, area_keys=bool(keys))
+    assert witness.access_region == "REGION_MUSTARD_MOUNTAIN/ROOM_4_04"
+    assert graph_items(witness) == ({hub, key} if keys else {hub})
+    assert witness.required_guaranteed_source == ("STATUE:3538FF", "Fire") and witness.requires_fixed_grant
+    assert [(source.identity, source.source_key) for source in witness.placements] == [
+        ("room:390/template:0x088C56B0", "STATUE:3538FF"),
+    ]
+    target, = witness.required_targets
+    landing = witness.routes[-1].target
+    assert landing not in witness.required_targets
+    assert not any(route.source == landing for route in witness.routes)
+
+    owned = graph_items(witness) | {fire}
+    standard = witness.evaluate(eligible, owned, bool(gating), advanced_logic=False)
+    advanced = witness.evaluate(eligible, owned, bool(gating), advanced_logic=True)
+    assert any(p.node == target and p.carried_room_transitions == 3 for p in standard.positions)
+    assert any(p.node == landing and p.equipped == "Normal" and p.carried_room_transitions == 0
+               for p in standard.positions)
+    assert advanced.reaches(target) and advanced.reaches(landing)
+    for needed in startup:
+        assert not witness.evaluate(eligible, owned - {needed}, bool(gating)).reaches(target)
+    live = SourcePolicy(raw, True)
+    assert live.grant("STATUE:3538FF", lambda _: True).randomized
+    assert not witness.evaluate(live, owned, bool(gating), allow_documented_retries=True).reaches(target)
+    assert not witness.evaluate(policy(1, statues=True, pool=["UFO"]), owned, bool(gating)).reaches(target)
+    row = next(r for r in room_traversal_targets("switch") if r["id"] == timer.TARGET)
+    old = SourcePolicy({k: v for k, v in raw.items() if k != timer.POLICY_KEY}, False)
+    assert witness not in mode_scoped_graphs(row, old, area_keys=bool(keys))
+    assert witness not in mode_scoped_graphs(row, retimed, area_keys=bool(keys))
+
+    exact = frozenset(decoded["locations"][1])
+    for multiworld in (original, _rebuild_filled_archive(decoded, original)):
+        state, checked, won = _swept_state(multiworld)
+        assert (checked, won) == (exact, True)
+        world = multiworld.worlds[1]
+        assert json.dumps(world._enemy_copy_ability_policy, sort_keys=True) == json.dumps(raw, sort_keys=True)
+        entrance = multiworld.get_entrance(
+            "REGION_MUSTARD_MOUNTAIN/ROOM_4_15 -> REGION_MUSTARD_MOUNTAIN/ROOM_4_16", 1)
+        assert entrance.can_reach(state) and has_graph_access(world, state, witness)
+        assert not entrance.access_rule(CollectionState(multiworld))
+        with monkeypatch.context() as cut:
+            cut.setattr(entrance, "access_rule", lambda _: False)
+            independent, _, _ = _swept_state(multiworld)
+            assert has_graph_access(world, independent, witness) and not entrance.can_reach(independent)
+        if rooms:
+            assert multiworld.get_location("Room 4-16", 1).can_reach(state)
+
+    if weight == 100 and gating:
+        from .. import conditional_routes
+        from ..peg_traversal import KirbyAmRoom16SourceError
+
+        omitted = tmp_path / "without_stock_fire"
+        omitted.mkdir()
+        with monkeypatch.context() as cut:
+            cut.setattr(conditional_routes, "mode_scoped_graphs", lambda *a, **k: tuple(
+                g for g in mode_scoped_graphs(*a, **k)
+                if g.required_guaranteed_source != witness.required_guaranteed_source
+            ))
+            with pytest.raises(KirbyAmRoom16SourceError):
+                _generate(cut, omitted, 252, [options])
+        assert not list(omitted.rglob("*.zip"))
+
+
+@pytest.mark.parametrize("case", ["ready", "missing_hub", "from_pool_only", "missing_key",
+                                "missing_fire", "statues_live", "plando", "foreign_plando",
+                                "scaled_enemy_hp", "wrong_mode", "legacy"])
+def test_stock_fire_selector_defaults_to_unmodified_fallback(case):
+    from types import SimpleNamespace
+
+    hub, key, fire = "Mustard Mountain - Hub Connection", "Mustard Mountain - Area Key", "Fire Ability"
+    start = {hub: 1, key: 1, fire: 1}
+    if case == "missing_hub":
+        start[hub] = 0
+    if case == "from_pool_only":
+        del start[hub]
+    if case == "missing_key":
+        del start[key]
+    if case == "missing_fire":
+        del start[fire]
+    world = SimpleNamespace(
+        options=SimpleNamespace(
+            ability_randomization_statues=SimpleNamespace(value=int(case == "statues_live")),
+            enemy_health_multiplier=SimpleNamespace(value=253 if case == "scaled_enemy_hp" else 100),
+            plando_items=SimpleNamespace(value=[object()] if case == "plando" else []),
+            start_inventory=SimpleNamespace(value=start),
+            start_inventory_from_pool=SimpleNamespace(value={hub: 1}),
+            random_starting_abilities=SimpleNamespace(value=24),
+        ),
+        _area_keys_enabled=lambda: True,
+        _ability_gating_enabled=lambda: True,
+    )
+    foreign = SimpleNamespace(options=SimpleNamespace(
+        plando_items=SimpleNamespace(value=[object()] if case == "foreign_plando" else []),
+    ))
+    world.multiworld = SimpleNamespace(worlds={1: world, 2: foreign})
+    raw = policy(1 if case == "wrong_mode" else 2).policy
+    if case != "legacy":
+        raw = timer.configure_policy(raw)
+    assert timer.select_stock_fire(world, raw) == (
+        {**raw, timer.POLICY_KEY: 0} if case == "ready" else raw)

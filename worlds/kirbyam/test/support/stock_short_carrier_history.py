@@ -69,7 +69,8 @@ _LATER_GRAPHS = {'metal_141_left_forward': {'west_statue_smash': 'a94eab331dbd90
                    'short_upper_foley_hammer': 'f27b60b91b4afc68314e94c0a0e8ad11caf00f256d3ef09f277cc60e0ab1a86b'},
  'peg_605_12_24': {'short_lower_foley_hammer': '971a99598f4c7e9d8d042092a9bb3147f1c678b3cb745f9262fe20b0932548eb'},
  'peg_816_26_3': {'local_bonkers_ufo_bomb': '19761e08186af8d5f79738d77f5a5ff942d20829d15563320ac7f5bf9595b42c'}}
-_LATER_PARTS = {'cabbage_513_528_527_hammer': 'a53d6b89ab52a47df11e79e2e85b4a61e9ebecb3a1d228768c157e319ae19f2a',
+_LATER_PARTS = {'mustard_map310_local_kibble': '743a43999ed7279288cba98b7b8ea4ec6ad0544dc0ba4f2471d400370a100465',
+ 'cabbage_513_528_527_hammer': 'a53d6b89ab52a47df11e79e2e85b4a61e9ebecb3a1d228768c157e319ae19f2a',
  'cabbage_513_528_rocky': 'e54b7669410fda0e4f9adcc46813df68f9fbd94fc80879e1280770a0ac269b8e',
  'cabbage_514_501_510_burning': 'bf9fa1f9c043bddef6fa258adea3cf10e29924ac514ac9eead7ae6331dd5d3d1',
  'metal_141_west_statue_smash': 'c14ec43851f4652001725e1dc89be4e866dc6d7bbf404d0de2e882c32f266b78',

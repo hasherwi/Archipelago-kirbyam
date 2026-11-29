@@ -12170,6 +12170,53 @@
     },
     "traversal": {
       "version": 1,
+      "graph_parts": {
+        "mustard_map310_local_kibble": {
+          "version": 1,
+          "status": "reviewed",
+          "nodes": [
+            {
+              "id": "switch_310_mustard_map:kibble_hub4",
+              "native_room": 590
+            },
+            {
+              "id": "switch_310_mustard_map:kibble_rainbow34",
+              "native_room": 534
+            },
+            {
+              "id": "switch_310_mustard_map:kibble_arrival",
+              "native_room": 310
+            },
+            {
+              "id": "switch_310_mustard_map:kibble_source",
+              "native_room": 310
+            }
+          ],
+          "routes": [
+            {
+              "from": "switch_310_mustard_map:kibble_hub4",
+              "to": "switch_310_mustard_map:kibble_rainbow34",
+              "room_transition": true,
+              "room_instance": "reset",
+              "reset_evidence": "dev-docs/mustard-map-kibble-source-witness.md; Single forward door, no retry loop.",
+              "evidence": "dev-docs/mustard-map-kibble-source-witness.md; Normal590 to534 through the real door; independent Rainbow Hub4 access."
+            },
+            {
+              "from": "switch_310_mustard_map:kibble_rainbow34",
+              "to": "switch_310_mustard_map:kibble_arrival",
+              "room_transition": true,
+              "room_instance": "reset",
+              "reset_evidence": "dev-docs/mustard-map-kibble-source-witness.md; Single forward door, no retry loop.",
+              "evidence": "dev-docs/mustard-map-kibble-source-witness.md; Normal air puffs, slides and flight through534, entering310 through the upper-right door. No permission or source assumed."
+            },
+            {
+              "from": "switch_310_mustard_map:kibble_arrival",
+              "to": "switch_310_mustard_map:kibble_source",
+              "evidence": "dev-docs/mustard-map-kibble-source-witness.md; Normal approach to original Sir Kibble176,88 before the switch barrier; finite inhale and swallow."
+            }
+          ]
+        }
+      },
       "targets": [
         {
           "id": "switch_310_mustard_map",
@@ -12530,22 +12577,6 @@
               },
               "nodes": [
                 {
-                  "id": "switch_310_mustard_map:kibble_hub4",
-                  "native_room": 590
-                },
-                {
-                  "id": "switch_310_mustard_map:kibble_rainbow34",
-                  "native_room": 534
-                },
-                {
-                  "id": "switch_310_mustard_map:kibble_arrival",
-                  "native_room": 310
-                },
-                {
-                  "id": "switch_310_mustard_map:kibble_source",
-                  "native_room": 310
-                },
-                {
                   "id": "switch_310_mustard_map:kibble_roof",
                   "native_room": 310
                 },
@@ -12564,37 +12595,7 @@
               "required_targets": [
                 "switch_310_mustard_map:kibble_chest"
               ],
-              "sources": [
-                {
-                  "id": "0x088C3FEC",
-                  "inventory_id": "room:310/template:0x088C3FEC",
-                  "node": "switch_310_mustard_map:kibble_source",
-                  "source_key": "SIR_KIBBLE",
-                  "acquisition_evidence": "dev-docs/mustard-map-kibble-source-witness.md; Original finite Sir Kibble, actual Normal inhale/swallow before barrier; raw guaranteed Cutter and ownership required, never a possible random draw."
-                }
-              ],
               "routes": [
-                {
-                  "from": "switch_310_mustard_map:kibble_hub4",
-                  "to": "switch_310_mustard_map:kibble_rainbow34",
-                  "room_transition": true,
-                  "room_instance": "reset",
-                  "reset_evidence": "dev-docs/mustard-map-kibble-source-witness.md; Single forward door, no retry loop.",
-                  "evidence": "dev-docs/mustard-map-kibble-source-witness.md; Normal590 to534 through the real door; independent Rainbow Hub4 access."
-                },
-                {
-                  "from": "switch_310_mustard_map:kibble_rainbow34",
-                  "to": "switch_310_mustard_map:kibble_arrival",
-                  "room_transition": true,
-                  "room_instance": "reset",
-                  "reset_evidence": "dev-docs/mustard-map-kibble-source-witness.md; Single forward door, no retry loop.",
-                  "evidence": "dev-docs/mustard-map-kibble-source-witness.md; Normal air puffs, slides and flight through534, entering310 through the upper-right door. No permission or source assumed."
-                },
-                {
-                  "from": "switch_310_mustard_map:kibble_arrival",
-                  "to": "switch_310_mustard_map:kibble_source",
-                  "evidence": "dev-docs/mustard-map-kibble-source-witness.md; Normal approach to original Sir Kibble176,88 before the switch barrier; finite inhale and swallow."
-                },
                 {
                   "from": "switch_310_mustard_map:kibble_source",
                   "to": "switch_310_mustard_map:kibble_roof",
@@ -12621,7 +12622,19 @@
               "requires_guaranteed_source": {
                 "source_key": "SIR_KIBBLE",
                 "ability": "Cutter"
-              }
+              },
+              "graph_parts": [
+                "mustard_map310_local_kibble"
+              ],
+              "sources": [
+                {
+                  "id": "0x088C3FEC",
+                  "inventory_id": "room:310/template:0x088C3FEC",
+                  "node": "switch_310_mustard_map:kibble_source",
+                  "source_key": "SIR_KIBBLE",
+                  "acquisition_evidence": "dev-docs/mustard-map-kibble-source-witness.md; Original finite Sir Kibble, actual Normal inhale/swallow before barrier; raw guaranteed Cutter and ownership required, never a possible random draw."
+                }
+              ]
             }
           },
           "conditional_routes": [
@@ -12726,6 +12739,99 @@
                           "Cutter"
                         ],
                         "evidence": "dev-docs/mustard-map-hub4-live-cutter-witness.md: exact native Map chest 0x088C3FA4 opens; local check 3960205, no AP packet."
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "contract": "mustard_map_local_kibble_fire",
+              "activation": {
+                "fixed_source_modes": [
+                  1
+                ],
+                "fixture_options": {
+                  "enemy_health_multiplier": 100
+                }
+              },
+              "witnesses": [
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_HUB_4"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_310_mustard_map:kibble_fire_east_pocket",
+                        "native_room": 310
+                      },
+                      {
+                        "id": "switch_310_mustard_map:kibble_fire_gate_crossed",
+                        "native_room": 310
+                      },
+                      {
+                        "id": "switch_310_mustard_map:kibble_fire_block_open",
+                        "native_room": 310
+                      },
+                      {
+                        "id": "switch_310_mustard_map:kibble_fire_map_award",
+                        "native_room": 310
+                      }
+                    ],
+                    "starts": [
+                      "switch_310_mustard_map:kibble_hub4"
+                    ],
+                    "required_targets": [
+                      "switch_310_mustard_map:kibble_fire_map_award"
+                    ],
+                    "graph_parts": [
+                      "mustard_map310_local_kibble"
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_310_mustard_map:kibble_source",
+                        "to": "switch_310_mustard_map:kibble_fire_east_pocket",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-map-kibble-source-witness.md#native-local-fire-alternative; Retain the acquired local Fire across the dry roof to the east pocket x374/y136.996."
+                      },
+                      {
+                        "from": "switch_310_mustard_map:kibble_fire_east_pocket",
+                        "to": "switch_310_mustard_map:kibble_fire_gate_crossed",
+                        "capability": "switch_310_kibble_fire_breath",
+                        "evidence": "dev-docs/mustard-map-kibble-source-witness.md#native-local-fire-alternative; Left breath reaches the original switch through the wall; cross the stock timed gate, then defeat the original Sword Knight with ordinary right breath."
+                      },
+                      {
+                        "from": "switch_310_mustard_map:kibble_fire_gate_crossed",
+                        "to": "switch_310_mustard_map:kibble_fire_block_open",
+                        "capability": "switch_310_kibble_fire_breath",
+                        "evidence": "dev-docs/mustard-map-kibble-source-witness.md#native-local-fire-alternative; Second right breath opens exact F1 (35,8), after the switch traversal."
+                      },
+                      {
+                        "from": "switch_310_mustard_map:kibble_fire_block_open",
+                        "to": "switch_310_mustard_map:kibble_fire_map_award",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-map-kibble-source-witness.md#native-local-fire-alternative; Ordinary Up at original Map chest; no Phone, other source or item delivery."
+                      }
+                    ],
+                    "requires_guaranteed_source": {
+                      "source_key": "SIR_KIBBLE",
+                      "ability": "Fire",
+                      "fixed": true
+                    },
+                    "sources": [
+                      {
+                        "id": "0x088C3FEC",
+                        "inventory_id": "room:310/template:0x088C3FEC",
+                        "node": "switch_310_mustard_map:kibble_source",
+                        "source_key": "SIR_KIBBLE",
+                        "acquisition_evidence": "dev-docs/mustard-map-kibble-source-witness.md#native-local-fire-alternative; Exact original Sir Kibble direct swallow to fixed Fire before barrier."
                       }
                     ]
                   }
@@ -14545,6 +14651,139 @@
                           "Bomb"
                         ],
                         "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: exact local n325 room visit confirmed; no AP acknowledgement."
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "contract": "mustard_room_4_16_stock_fire",
+              "activation": {
+                "fixed_source_modes": [
+                  2
+                ],
+                "source_policy_values": {
+                  "room16_switch_timer_frames": 0
+                }
+              },
+              "witnesses": [
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_04"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:stock_normal_541",
+                        "native_room": 541
+                      },
+                      {
+                        "id": "switch_533_room16:stock_fire_390",
+                        "native_room": 390
+                      },
+                      {
+                        "id": "switch_533_room16:stock_fire_590",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:stock_fire_534",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:stock_fire_533",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_fire_533_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_fire_325",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:stock_normal_541"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:stock_fire_533_door"
+                    ],
+                    "requires_guaranteed_source": {
+                      "source_key": "STATUE:3538FF",
+                      "ability": "Fire",
+                      "fixed": true
+                    },
+                    "sources": [
+                      {
+                        "node": "switch_533_room16:stock_fire_390",
+                        "inventory_id": "room:390/template:0x088C56B0",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Actual original n390 statue gives Fire after the independent n541 approach."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:stock_normal_541",
+                        "to": "switch_533_room16:stock_fire_390",
+                        "required_equipment": [
+                          "Normal"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Ordinary original n541 (3,4) mirror to n390 (14,6), before Fire.",
+                        "room_transition": true
+                      },
+                      {
+                        "from": "switch_533_room16:stock_fire_390",
+                        "to": "switch_533_room16:stock_fire_590",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Touch the original Mustard Big Switch, then take n390 (8,8) to n590 (9,3). The AP hub authorization and enabled Area Key are independent requirements.",
+                        "room_transition": true,
+                        "items": [
+                          "Mustard Mountain - Hub Connection"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:stock_fire_590",
+                        "to": "switch_533_room16:stock_fire_534",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Original n590 (14,6) to n534 (3,19).",
+                        "room_transition": true
+                      },
+                      {
+                        "from": "switch_533_room16:stock_fire_534",
+                        "to": "switch_533_room16:stock_fire_533",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Original n534 (3,4) to n533 (39,17). This is the third equipped crossing before the stock timed puzzle.",
+                        "room_transition": true
+                      },
+                      {
+                        "from": "switch_533_room16:stock_fire_533",
+                        "to": "switch_533_room16:stock_fire_533_door",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Release the retained Fire attack from the stock actuator position while retreating left; the delayed flame presses the exact switch and Kirby crosses the closing divider without a timer extension."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_fire_533_door",
+                        "to": "switch_533_room16:stock_fire_325",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Enter the exact native 325 door as Normal after intentionally discarding Fire beyond the closing gate.",
+                        "room_transition": true,
+                        "loses_equipment": true,
+                        "loss_evidence": "The exact variant presses Select after the last gate crossing, then enters native 325 as Normal without retrieving the dropped star."
                       }
                     ]
                   }

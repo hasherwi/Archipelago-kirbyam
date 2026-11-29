@@ -7,7 +7,7 @@ from typing import Any
 
 from .ability_source_inventory import source_inventory
 from .traversal import SourcePolicy, TraversalGraph, compile_traversal_graph
-from .traversal_data import _room_catalog, compile_room_graph
+from .traversal_data import _room_catalog, compile_room_graph, graph_items
 
 
 def _guaranteed(policy: SourcePolicy, source: dict[str, str]) -> bool:
@@ -46,11 +46,15 @@ def policy_with_contract(name: str, raw: dict[str, Any], *, runtime_key: str) ->
     return {**raw, **condition["source_policy_values"]}
 
 
+def _policy_matches_values(policy: SourcePolicy, values: dict[str, int]) -> bool:
+    return all(type(policy.policy.get(key)) is type(value) and policy.policy[key] == value
+               for key, value in values.items())
+
+
 def policy_has_contract(name: str, policy: SourcePolicy) -> bool:
     condition = contract(name)[1]["activation"]
     return (policy.mode == condition["source_policy_mode"]
-            and all(type(policy.policy.get(key)) is type(value) and policy.policy[key] == value
-                    for key, value in condition["source_policy_values"].items()))
+            and _policy_matches_values(policy, condition["source_policy_values"]))
 
 
 def signed_world_profile(name: str, world: Any) -> tuple[bool, tuple]:
@@ -105,7 +109,8 @@ def graph(name: str, index: int = 0, *, area_keys: bool = False) -> TraversalGra
     profile = contract(name)[1]
     payload = profile["witnesses"][index]["graph"]
     if set(profile["activation"]) & {"live_statue", "fixed_source_modes"}:
-        return compile_room_graph(payload, {}, area_keys=area_keys, require_inventory=True)
+        return compile_room_graph(payload, {}, area_keys=area_keys, graph_parts=_room_catalog()[2],
+                                  require_inventory=True)
     return compile_traversal_graph(payload)
 
 
@@ -117,11 +122,29 @@ def matches_target(name: str, row: dict[str, Any]) -> bool:
     )
 
 
-def mode_scoped_graphs(row: dict[str, Any], policy: SourcePolicy, *, area_keys: bool = False) -> tuple[TraversalGraph, ...]:
-    return tuple(graph(profile["contract"], index, area_keys=area_keys)
-                 for profile in row.get("conditional_routes", ())
-                 if policy.mode in profile["activation"].get("fixed_source_modes", ())
-                 for index in range(len(profile["witnesses"])))
+def mode_scoped_graphs(row: dict[str, Any], policy: SourcePolicy, *, area_keys: bool = False,
+                       options: Any = None) -> tuple[TraversalGraph, ...]:
+    def option_matches(name: str, expected: int) -> bool:
+        option = getattr(options, name, None)
+        value = getattr(option, "value", option)
+        return type(value) is int and value == expected
+
+    eligible = []
+    for profile in row.get("conditional_routes", ()):
+        activation = profile["activation"]
+        if (policy.mode not in activation.get("fixed_source_modes", ())
+                or not _policy_matches_values(policy, activation.get("source_policy_values", {}))):
+            continue
+        fixture = activation.get("fixture_options", {})
+        if not all(option_matches(name, expected) for name, expected in fixture.items()):
+            continue
+        for index in range(len(profile["witnesses"])):
+            witness = graph(profile["contract"], index, area_keys=area_keys)
+            # A bounded optional check must not replace its prior rule when
+            # the slot has no copy from that exact source.
+            if not fixture or witness.source_condition_met(policy):
+                eligible.append(witness)
+    return tuple(eligible)
 
 
 def active_graphs(row: dict[str, Any], active: frozenset[str], policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
@@ -177,6 +200,7 @@ class Room16TimerContract:
     """Exact Completely Random ROM timer; historical slots keep native timing."""
 
     CONTRACT = "mustard_room_4_16_timer"
+    STOCK_FIRE = "mustard_room_4_16_stock_fire"
     _TARGET, _AUTHORED = contract(CONTRACT)
     TARGET = _TARGET["id"]
     POLICY_KEY = "room16_switch_timer_frames"
@@ -188,15 +212,39 @@ class Room16TimerContract:
         return policy_with_contract(cls.CONTRACT, raw, runtime_key=cls.POLICY_KEY)
 
     @classmethod
+    def select_stock_fire(cls, world: Any, raw: dict) -> dict:
+        timer_frames = raw.get(cls.POLICY_KEY)
+        if (raw.get("mode") != 2 or type(timer_frames) is not int or timer_frames != cls.TIMER_FRAMES
+                or world.options.ability_randomization_statues.value
+                or world.options.enemy_health_multiplier.value != 100
+                or any(slot.options.plando_items.value for slot in world.multiworld.worlds.values())):
+            return raw
+        witness = graph(cls.STOCK_FIRE, area_keys=world._area_keys_enabled())
+        # Main precollects named counts from start_inventory after generate_early
+        # and before regions/fill. Do not use hints, pool plans or random draws.
+        starting = world.options.start_inventory.value
+        required = set(graph_items(witness))
+        if world._ability_gating_enabled():
+            required.add("Fire Ability")
+        if (not all(starting.get(item, 0) > 0 for item in required)
+                or not witness.source_condition_met(SourcePolicy(raw, False))):
+            return raw
+        return {**raw, cls.POLICY_KEY: 0}
+
+    @classmethod
     def enabled(cls, policy: SourcePolicy) -> bool:
         return policy_has_contract(cls.CONTRACT, policy)
 
     @classmethod
     def timer_bytes(cls, raw: dict) -> bytes:
-        enabled = cls.enabled(SourcePolicy(raw))
-        if cls.POLICY_KEY in raw and not enabled:
+        policy = SourcePolicy(raw)
+        if cls.enabled(policy):
+            return cls.TIMER_FRAMES.to_bytes(2, "little")
+        if cls.POLICY_KEY in raw and not (
+            policy.mode == 2 and _policy_matches_values(policy, {cls.POLICY_KEY: 0})
+        ):
             raise ValueError("Invalid Room16 switch timer patch contract")
-        return (cls.TIMER_FRAMES if enabled else 0).to_bytes(2, "little")
+        return bytes(2)
 
     @classmethod
     def graph(cls) -> TraversalGraph:

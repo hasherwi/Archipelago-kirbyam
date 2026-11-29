@@ -68,7 +68,8 @@ def test_graph_uses_one_retouched_statue_two_doors_and_no_reset():
 @pytest.mark.parametrize("mutate", ["western_statue", "reset_loop", "wrong_map", "loosened_profile"])
 def test_authoring_rejects_unwitnessed_profile_or_physical_graph(mutate):
     row = deepcopy(profiles.contract(NAME)[0])
-    profile, = row["conditional_routes"]
+    profile, = (profile for profile in row["conditional_routes"] if profile["contract"] == NAME)
+    row["conditional_routes"] = [profile]
     graph = profile["witnesses"][0]["graph"]
     if mutate == "western_statue":
         graph["sources"][0]["inventory_id"] = "room:590/template:0x088B6830"

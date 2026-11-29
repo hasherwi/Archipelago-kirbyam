@@ -16,6 +16,7 @@ from .ability_source_inventory import (generation_instance_suffix, inventory_alt
                                        resolve_inventory_source)
 from .data import LocationCategory, data
 from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
+from .enemy_health_scaling import ENEMY_HEALTH_MULTIPLIER_MAX, ENEMY_HEALTH_MULTIPLIER_MIN
 from .traversal import TraversalGraph, compile_traversal_graph
 from .special_route_data import SOURCE_SCOPE_CATALOG
 
@@ -191,11 +192,12 @@ def load_room_traversal(
     _validate_graph_parts(graph_parts, source_sets, require_inventory=require_inventory)
     for row in targets:
         _validate_graphs(row, source_sets, graph_parts, require_inventory=require_inventory)
-        _validate_conditional_routes(row, seen_contracts)
+        _validate_conditional_routes(row, seen_contracts, graph_parts=graph_parts)
     return tuple(targets), source_sets, graph_parts
 
 
-def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str]) -> None:
+def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
+                                 graph_parts: Mapping[str, Any] | None = None) -> None:
     """Check profile syntax and the native endpoint before any slot uses it."""
     profiles = row.get("conditional_routes", [])
     if not isinstance(profiles, list):
@@ -227,11 +229,28 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str]) -> None
                      and all(isinstance(k, str) and k != "mode" and type(v) is int for k, v in values.items())
                      and ("room16_switch_timer_frames" not in values
                           or 0 < values["room16_switch_timer_frames"] <= 0xFFFF))
-        elif set(condition) == {"fixed_source_modes"}:
+        elif set(condition) in ({"fixed_source_modes"}, {"fixed_source_modes", "fixture_options"}):
             modes = condition["fixed_source_modes"]
+            health = condition.get("fixture_options")
             valid = (isinstance(modes, list) and bool(modes)
                      and all(type(mode) is int and mode in {0, 1} for mode in modes)
-                     and len(modes) == len(set(modes)) and bool(row.get("exit")))
+                     and len(modes) == len(set(modes))
+                     and (bool(row.get("exit")) if "fixture_options" not in condition else (
+                         bool(row.get("location")) and isinstance(health, dict)
+                         and set(health) == {"enemy_health_multiplier"}
+                         and type(health["enemy_health_multiplier"]) is int
+                         and ENEMY_HEALTH_MULTIPLIER_MIN <= health["enemy_health_multiplier"] <= ENEMY_HEALTH_MULTIPLIER_MAX
+                     )))
+        elif set(condition) == {"fixed_source_modes", "source_policy_values"}:
+            # A persisted literal zero opts new mode-2 worlds into the witnessed stock route.
+            # Old mode-2 data without a marker has no implied stock witness.
+            values = condition["source_policy_values"]
+            valid = (profile["contract"] == "mustard_room_4_16_stock_fire"
+                     and row["id"] == "switch_533_room16" and bool(row.get("exit"))
+                     and condition["fixed_source_modes"] == [2]
+                     and isinstance(values, dict) and set(values) == {"room16_switch_timer_frames"}
+                     and type(values["room16_switch_timer_frames"]) is int
+                     and values["room16_switch_timer_frames"] == 0)
         elif set(condition) == {"source_region", "live_statue", "fixture_options"}:
             valid = (
                 profile["contract"] == "mustard_map_hub4_live_cutter"
@@ -304,8 +323,8 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str]) -> None
                     raise ValueError(f"Invalid conditional statue witness for {row['id']}")
                 graph = compile_room_graph(raw_graph, {}, require_inventory=True)
             elif "fixed_source_modes" in condition:
-                graph = compile_room_graph(raw_graph, {}, require_inventory=True)
-                compile_room_graph(raw_graph, {}, area_keys=True, require_inventory=True)
+                graph = compile_room_graph(raw_graph, {}, graph_parts=graph_parts, require_inventory=True)
+                compile_room_graph(raw_graph, {}, area_keys=True, graph_parts=graph_parts, require_inventory=True)
                 if not graph.requires_fixed_grant or graph.access_region in {row["region"], row.get("exit")}:
                     raise ValueError(f"Mode-scoped route needs independent access and a fixed source for {row['id']}")
             else:

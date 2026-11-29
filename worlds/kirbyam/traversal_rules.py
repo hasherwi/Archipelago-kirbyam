@@ -379,7 +379,8 @@ def install_extra_traversal_rules(world: Any) -> None:
     advanced = advanced_traversal_enabled(world)
     for row in extra_traversal_targets():
         profile_graphs = (conditional_routes.active_graphs(row, active_contracts, policy)
-                          + conditional_routes.mode_scoped_graphs(row, policy, area_keys=world._area_keys_enabled()))
+                          + conditional_routes.mode_scoped_graphs(row, policy, area_keys=world._area_keys_enabled(),
+                                                                  options=world.options))
         applies = target_applies(row, policy)
         if not applies and not profile_graphs:
             if row.get("fail_closed"):

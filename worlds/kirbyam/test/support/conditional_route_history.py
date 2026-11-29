@@ -16,6 +16,7 @@ def before_conditional_routes_target(row):
     profiles = projected.pop("conditional_routes")
     if row["id"] == "switch_533_room16":
         later = {
+            "mustard_room_4_16_stock_fire": "9f909e51aa01af5df8fb40dbd45608c8ab0bf3700641fe892ef0529c0cab3db5",
             "mustard_room_4_16_stock_statue_ufo": "d89beee5427f15c411dcb952bdb87b3e0a403cbf0ae74ab0524a9fce1719065a",
             "mustard_room_4_16_stock_statue_bomb": "66f67ef4659e1bd09cfb052eb2ba34b3298b3fc56dffe5e7e0c78aa3cbc699c2",
         }
@@ -23,6 +24,10 @@ def before_conditional_routes_target(row):
                     if profile["contract"] in later}
         assert observed == later
         profiles = [profile for profile in profiles if profile["contract"] not in later]
+    if row["id"] == "switch_310_mustard_map":
+        fire, = (profile for profile in profiles if profile["contract"] == "mustard_map_local_kibble_fire")
+        assert digest(fire) == "74e15ddcfd09140bc6f22f2d0c05bdd613fce2f3345820d5fdd320a18a56a7da"
+        profiles.remove(fire)
     if row["id"] == "bomb_733_yellow":
         routes = [route for profile in profiles for witness in profile["witnesses"]
                   for route in witness["graph"]["routes"]

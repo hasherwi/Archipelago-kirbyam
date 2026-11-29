@@ -526,6 +526,8 @@ class KirbyAmWorld(World):
             )
             from .conditional_routes import Room16TimerContract
             self._enemy_copy_ability_policy = Room16TimerContract.configure_policy(self._enemy_copy_ability_policy)
+            self._enemy_copy_ability_policy = Room16TimerContract.select_stock_fire(
+                self, self._enemy_copy_ability_policy)
             # Standard Shuffled repairs the initial assignment without drawing a
             # new seed. Other modes and Advanced retain their existing policy.
             self._enemy_copy_ability_policy = validate_peg_assignment(

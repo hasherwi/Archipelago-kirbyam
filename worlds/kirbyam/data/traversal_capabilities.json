@@ -454,6 +454,13 @@
       "native_room": 310,
       "attack_medium": "dry"
     },
+    "switch_310_kibble_fire_breath": {
+      "allowed_abilities": [
+        "Fire"
+      ],
+      "native_room": 310,
+      "attack_medium": "dry"
+    },
     "switch_825_ufo_top_charge": {
       "allowed_abilities": [
         "UFO"

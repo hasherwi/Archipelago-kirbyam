@@ -81,7 +81,9 @@ def test_loss_and_reacquisition_need_a_live_unconsumed_source():
 
 @pytest.mark.parametrize('mutation', ['room', 'grant', 'inventory', 'persistent', 'water'])
 def test_physical_binding_and_bounded_capability_cannot_widen(mutation):
-    raw = deepcopy(row()['graphs'][WITNESS])
+    from .support.kibble310_history import historical_kibble_payload
+
+    raw = historical_kibble_payload(row()['graphs'][WITNESS])
     if mutation == 'room':
         next(n for n in raw['nodes'] if n['id'] == PREFIX + 'source')['native_room'] = 533
     elif mutation == 'grant':raw['sources'][0]['source_key'] = 'TWISTER'
@@ -138,6 +140,65 @@ def test_historical_projection_rejects_semantic_changes(mutation):
     from .support.kibble310_history import before_kibble310
     raw = deepcopy(row())
     if mutation == 'source':raw['graphs'][WITNESS]['sources'][0]['renewable'] = True
-    elif mutation == 'carry':raw['graphs'][WITNESS]['routes'][3]['required_equipment'] = ['Normal', 'Cutter']
+    elif mutation == 'carry':raw['graphs'][WITNESS]['routes'][0]['required_equipment'] = ['Normal', 'Cutter']
     else:raw['requires_any_guaranteed_source'][1]['ability'] = 'Beam'
     with pytest.raises(AssertionError):before_kibble310(raw)
+
+
+
+FIRE_CONTRACT = "mustard_map_local_kibble_fire"
+
+
+@pytest.mark.parametrize("gating,keys,low_hp", [(0, 0, False), (0, 0, True), (1, 1, False)])
+def test_native_local_fire_archive_and_exact_permissions(monkeypatch, tmp_path, gating, keys, low_hp):
+    from BaseClasses import CollectionState
+    from ..conditional_routes import graph as conditional_graph, mode_scoped_graphs
+    from ..traversal import SourcePolicy
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, area_keys=keys,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=0, ability_randomization_passive_enemies=0,
+                   ability_randomization_minibosses=1, room_sanity=1,
+                   accessibility="minimal", ability_gating=gating)
+    if low_hp:
+        options.update(minimum_health=1, maximum_health=1)
+    original, decoded, archive = _generate(monkeypatch, tmp_path, 340, [options])
+    exact = frozenset(decoded["locations"][1])
+    assert archive.is_file() and 3960205 in exact and len(exact) == 395
+    for mw in (original, _rebuild_filled_archive(decoded, original)):
+        world = mw.worlds[1]
+        source = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        witness = conditional_graph(FIRE_CONTRACT, area_keys=bool(keys))
+        assert witness in mode_scoped_graphs(row(), source, area_keys=bool(keys), options=world.options)
+        assert witness.requires_fixed_grant and witness.required_guaranteed_source == ("SIR_KIBBLE", "Fire")
+        assert witness.placements[0].identity == "0x088C3FEC"
+        assert sum(route.room_transition for route in witness.routes) == 2
+        assert graph_succeeds(witness, source, frozenset({"Fire Ability"}), bool(gating), retries=False)
+        assert not graph_succeeds(replace(witness, placements=()), source, frozenset({"Fire Ability"}),
+                                  bool(gating), retries=False)
+        assert _swept_state(mw)[1:] == (exact, True)
+        target = mw.get_location("Mustard Mountain Map - Big Chest", 1)
+        state = CollectionState(mw)
+        state.can_reach_region = lambda name, player: name == target.parent_region.name
+        assert not target.access_rule(state)
+        state.can_reach_region = lambda name, player: name == witness.access_region
+        assert target.access_rule(state) == (not gating)
+        state.collect(world.create_item("Fire Ability"), prevent_sweep=True)
+        assert target.access_rule(state)
+
+
+@pytest.mark.parametrize("mode,grant,multiplier,eligible", [
+    (1, "Fire", 100, True), (1, "Cutter", 100, False),
+    (1, "Fire", 253, False), (1, "Fire", 500, False),
+    (2, "Fire", 100, False), (0, "Fire", 100, False),
+])
+def test_local_fire_does_not_replace_other_modes_grants_or_health(mode, grant, multiplier, eligible):
+    from types import SimpleNamespace
+    from ..conditional_routes import mode_scoped_graphs
+
+    options = SimpleNamespace(enemy_health_multiplier=multiplier)
+    resolved = policy(mode, pool=[grant], weight=0)
+    assert bool(mode_scoped_graphs(row(), resolved, options=options)) is eligible
+    assert not mode_scoped_graphs(row(), resolved)
