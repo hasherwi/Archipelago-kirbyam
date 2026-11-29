@@ -12849,6 +12849,118 @@
           ],
           "conditional_routes": [
             {
+              "contract": "mustard_room_4_16_stock_statue_bomb",
+              "activation": {
+                "fixed_source_modes": [
+                  1
+                ]
+              },
+              "witnesses": [
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:stock_bomb_central",
+                        "native_room": 801
+                      },
+                      {
+                        "id": "switch_533_room16:stock_bomb_statue",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:stock_bomb_rainbow34",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:stock_bomb_arrival",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_bomb_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_bomb_destination",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:stock_bomb_central"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:stock_bomb_door"
+                    ],
+                    "requires_guaranteed_source": {
+                      "source_key": "STATUE:353903",
+                      "ability": "Bomb",
+                      "fixed": true
+                    },
+                    "sources": [
+                      {
+                        "id": "0x088B6908",
+                        "inventory_id": "room:590/template:0x088B6908",
+                        "source_key": "STATUE:353903",
+                        "node": "switch_533_room16:stock_bomb_statue",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: actual fixed east grant acquired from canonical lower Hub4 landing."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:stock_bomb_central",
+                        "to": "switch_533_room16:stock_bomb_statue",
+                        "room_transition": true,
+                        "items": [
+                          "Rainbow Route North - Hub Connection"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: Central mirror (15,4) to canonical lower n590 landing (8,8) and Normal approach to exact east statue."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_bomb_statue",
+                        "to": "switch_533_room16:stock_bomb_rainbow34",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "Bomb"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: original n590-to-n534 mirror while carrying Bomb."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_bomb_rainbow34",
+                        "to": "switch_533_room16:stock_bomb_arrival",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "Bomb"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: enter n533 carrying Bomb; no Foley acquisition or restart inferred."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_bomb_arrival",
+                        "to": "switch_533_room16:stock_bomb_door",
+                        "capability": "switch_533_bomb_placement",
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: place and trigger Bomb, cross the original timed gate, and enter the exact native n325 mirror without a persistent switch event."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_bomb_door",
+                        "to": "switch_533_room16:stock_bomb_destination",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "Bomb"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: exact local n325 room visit confirmed; no AP acknowledgement."
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "contract": "mustard_room_4_16_timer",
               "activation": {
                 "source_policy_mode": 2,

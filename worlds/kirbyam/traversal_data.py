@@ -227,6 +227,11 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str]) -> None
                      and all(isinstance(k, str) and k != "mode" and type(v) is int for k, v in values.items())
                      and ("room16_switch_timer_frames" not in values
                           or 0 < values["room16_switch_timer_frames"] <= 0xFFFF))
+        elif set(condition) == {"fixed_source_modes"}:
+            modes = condition["fixed_source_modes"]
+            valid = (isinstance(modes, list) and bool(modes)
+                     and all(type(mode) is int and mode in {0, 1} for mode in modes)
+                     and len(modes) == len(set(modes)) and bool(row.get("exit")))
         elif set(condition) == {"source_region", "live_statue", "fixture_options"}:
             valid = (
                 profile["contract"] == "mustard_map_hub4_live_cutter"
@@ -298,6 +303,11 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str]) -> None
                         or not placements[0].get("retry_evidence")):
                     raise ValueError(f"Invalid conditional statue witness for {row['id']}")
                 graph = compile_room_graph(raw_graph, {}, require_inventory=True)
+            elif "fixed_source_modes" in condition:
+                graph = compile_room_graph(raw_graph, {}, require_inventory=True)
+                compile_room_graph(raw_graph, {}, area_keys=True, require_inventory=True)
+                if not graph.requires_fixed_grant or graph.access_region in {row["region"], row.get("exit")}:
+                    raise ValueError(f"Mode-scoped route needs independent access and a fixed source for {row['id']}")
             else:
                 graph = compile_traversal_graph(raw_graph)
             node_rooms = {node.key: node.room for node in graph.nodes}

@@ -68,3 +68,63 @@ def test_tracker_restores_patch_without_inventing_it_for_old_slots(rooms):
     historical = reconstruct(old)
     assert timer.POLICY_KEY not in historical.worlds[1]._enemy_copy_ability_policy
     assert not historical.get_all_state().can_reach_region('REGION_MUSTARD_MOUNTAIN/ROOM_4_16', 1)
+
+
+
+@pytest.mark.parametrize("gating,keys,rooms", [(0, 0, 0), (1, 1, 0), (0, 0, 1)])
+def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating, keys, rooms):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from ..conditional_routes import graph, mode_scoped_graphs
+    from ..traversal_data import graph_items, room_traversal_targets
+    from ..traversal_rules import graph_succeeds, target_applies
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=rooms, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (frozenset(decoded["locations"][1]), True)
+    witness = graph("mustard_room_4_16_stock_statue_bomb", area_keys=bool(keys))
+    assert [(p.identity, p.source_key) for p in witness.placements] == [("0x088B6908", "STATUE:353903")]
+    row = next(r for r in room_traversal_targets("switch") if r["id"] == timer.TARGET)
+    owner = "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
+    destination = "REGION_MUSTARD_MOUNTAIN/ROOM_4_16"
+    items = graph_items(witness)
+    north = "Rainbow Route North - Hub Connection"
+    key = "Mustard Mountain - Area Key"
+    assert items == ({north, key} if keys else {north})
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        raw = world._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(world, raw)
+        assert resolver.grant("STATUE:353903", lambda _: True).guaranteed == {"Bomb"}
+        assert resolver.grant("FOLEY", lambda _: True).guaranteed == {"Hammer"}
+        assert not target_applies(row, resolver)
+        assert timer.timer_bytes(raw) == bytes(2)
+        assert mode_scoped_graphs(row, resolver, area_keys=bool(keys)) == (witness,)
+        assert static_room16_witness(resolver)
+        state = multiworld.get_all_state()
+        entrance = multiworld.get_entrance(f"{owner} -> {destination}", 1)
+        assert entrance.can_reach(state)
+        owned = items | {"Bomb Ability"}
+        assert graph_succeeds(witness, resolver, owned, bool(gating), retries=False, advanced=False)
+        for missing in items:
+            assert not graph_succeeds(witness, resolver, owned - {missing}, bool(gating), retries=False)
+        assert not graph_succeeds(witness, resolver, items, True, retries=False)
+        assert not graph_succeeds(witness, SourcePolicy(raw, False), owned, False, retries=False)
+        live = policy(2, statues=True, pool=["Bomb"], weight=100)
+        assert live.grant("STATUE:353903", lambda _: True).randomized
+        assert not mode_scoped_graphs(row, live)
+        assert not graph_succeeds(witness, live, owned, False, retries=True)
+        assert not mode_scoped_graphs(row, policy(0))
+        assert not graph_succeeds(witness, policy(1, pool=["Hammer"]), owned, False, retries=False)
+        starting_state = CollectionState(multiworld)
+        assert not entrance.access_rule(starting_state)
+        entrance.access_rule = lambda _: False
+        independent = multiworld.get_all_state()
+        assert has_graph_access(world, independent, witness) and independent.has(north, 1)
+        assert not entrance.can_reach(independent)
+        if rooms:
+            assert multiworld.get_location("Room 4-16", 1).can_reach(state)

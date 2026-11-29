@@ -71,3 +71,27 @@ The normal-logic [Ice alternative](mustard-room15-ice-source-witness.md) also
 requires guaranteed Foley→Ice, natural acquisition and one witnessed camera
 respawn for a distinct finite frozen projectile. It does not qualify arbitrary
 carried Ice, mixed/failable grants or unlimited source retries.
+
+## East Hub4 stock timer Bomb
+
+The fixed-Shuffle seed 176 controller witness starts at the canonical lower
+Hub4 landing, native 590 (8,8), x120/y136.996, with Normal and 6 HP. The
+matching real AP-owned Central portal (native 801 at (15,4)) was separately
+replayed on seed 1259. The controller-only seed 176 fixture moves the startup
+pose only; it touches the exact original east statue 0x088B6908
+(`STATUE:353903`), acquiring Bomb at f1268. Carry it through n534 (f1450)
+and into n533 (f3130). No local Foley grant is used.
+
+The native switch delay at ROM 0x8C2708 remains `00 00`. In the two cold
+repeats, the switch opened at f4587, Kirby crossed at f4653, and the original
+mirror entered n325 at f4887. The damage guard was off for the timed switch
+and mirror. Omitting Bomb placement left the gate closed; omitting the last
+mirror input left Kirby in n533. Canonical public-safe controller digest:
+`03b5ba222149047bc8959c29a7a4d4028902b66b8f164cbecb2767fa69ea40db`.
+
+The rule accepts only a matching fixed Shuffle grant and independently
+reachable Central upper platforms with the **Rainbow Route North Hub
+Connection**. It respects the Mustard Area Key when enabled and requires the
+Bomb unlock under gating. This witness is for the Room 4-16 entrance only:
+no live statue rolls, no timer patch, no generic ranged-switch whitelist, no
+Mustard Map chest, and no AP acknowledgement in the controller trace.

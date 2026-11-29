@@ -315,14 +315,14 @@ def mustard_ice_is_progression(world: Any) -> bool:
 
 def static_room16_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
     """Check source feasibility for the RoomSanity visit, not world reachability."""
-    from .conditional_routes import Room16TimerContract
+    from .conditional_routes import Room16TimerContract, mode_scoped_graphs
     if Room16TimerContract.enabled(policy):
         return graph_succeeds(Room16TimerContract.graph(), policy, frozenset(), False, retries=False)
     row = next(row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16")
-    return target_applies(row, policy) and any(
-        graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
-        for graph in target_graphs(row, False, advanced=advanced)
-    )
+    graphs = mode_scoped_graphs(row, policy)
+    if target_applies(row, policy):
+        graphs += target_graphs(row, False, advanced=advanced)
+    return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False) for graph in graphs)
 
 
 def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
@@ -376,7 +376,8 @@ def install_extra_traversal_rules(world: Any) -> None:
     ) if enabled)
     advanced = advanced_traversal_enabled(world)
     for row in extra_traversal_targets():
-        profile_graphs = conditional_routes.active_graphs(row, active_contracts, policy)
+        profile_graphs = (conditional_routes.active_graphs(row, active_contracts, policy)
+                          + conditional_routes.mode_scoped_graphs(row, policy, area_keys=world._area_keys_enabled()))
         applies = target_applies(row, policy)
         if not applies and not profile_graphs:
             if row.get("fail_closed"):

@@ -101,11 +101,11 @@ def mustard_map_live_cutter_enabled(world: Any, policy: SourcePolicy) -> bool:
 
 
 @lru_cache(maxsize=None)
-def graph(name: str, index: int = 0) -> TraversalGraph:
+def graph(name: str, index: int = 0, *, area_keys: bool = False) -> TraversalGraph:
     profile = contract(name)[1]
     payload = profile["witnesses"][index]["graph"]
-    if "live_statue" in profile["activation"]:
-        return compile_room_graph(payload, {}, require_inventory=True)
+    if set(profile["activation"]) & {"live_statue", "fixed_source_modes"}:
+        return compile_room_graph(payload, {}, area_keys=area_keys, require_inventory=True)
     return compile_traversal_graph(payload)
 
 
@@ -115,6 +115,13 @@ def matches_target(name: str, row: dict[str, Any]) -> bool:
     return row.get("id") == owner["id"] and all(
         row[field] == owner.get(field) for field in fields if field in row
     )
+
+
+def mode_scoped_graphs(row: dict[str, Any], policy: SourcePolicy, *, area_keys: bool = False) -> tuple[TraversalGraph, ...]:
+    return tuple(graph(profile["contract"], index, area_keys=area_keys)
+                 for profile in row.get("conditional_routes", ())
+                 if policy.mode in profile["activation"].get("fixed_source_modes", ())
+                 for index in range(len(profile["witnesses"])))
 
 
 def active_graphs(row: dict[str, Any], active: frozenset[str], policy: SourcePolicy) -> tuple[TraversalGraph, ...]:

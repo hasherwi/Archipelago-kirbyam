@@ -8,6 +8,20 @@ from .support.integration_generation import generate_archive_from_fixture, load_
 from .support.check_accessibility import audit_local_checks
 
 
+def _omit_later_east_statue_witness(monkeypatch):
+    """Reproduce the historical route catalog as well as the draw order."""
+    from .. import conditional_routes
+
+    mode_scoped_graphs = conditional_routes.mode_scoped_graphs
+
+    def historical(row, *args, **kwargs):
+        if row["id"] == "switch_533_room16":
+            return ()
+        return mode_scoped_graphs(row, *args, **kwargs)
+
+    monkeypatch.setattr(conditional_routes, "mode_scoped_graphs", historical)
+
+
 def _emulate_legacy_room_statues(monkeypatch):
     from ..traversal import SourcePolicy
 
@@ -30,6 +44,7 @@ def _emulate_legacy_room_statues(monkeypatch):
 def test_exact_ci_seed_exhaustion_and_full_archive(monkeypatch, tmp_path, historical_statues, cap,
                                                   attempts, winning_seed):
     import worlds.kirbyam as kirby
+    _omit_later_east_statue_witness(monkeypatch)
     if historical_statues:
         # Replay the former grant rules only for the historical failure control.
         _emulate_legacy_room_statues(monkeypatch)
@@ -134,6 +149,7 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
     from ..traversal_rules import graph_succeeds, static_extra_witness, static_room16_witness, target_graphs
     from ..traversal_data import graph_items, room_traversal_targets
 
+    _omit_later_east_statue_witness(monkeypatch)
     if historical_statues:
         # Retain the exact CI repair regressions under the grant semantics
         # that exhausted the natural stream. Production fixed statues are

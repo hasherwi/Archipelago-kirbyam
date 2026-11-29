@@ -10,6 +10,7 @@ from ..traversal_data import _validate_conditional_routes
 @pytest.mark.parametrize("name, count", [
     ("candy_9_12_linked_fuse", 2),
     ("mustard_room_4_16_timer", 1),
+    ("mustard_room_4_16_stock_statue_bomb", 1),
     ("carrot_yellow_cupid", 1),
 ])
 def test_route_contracts_attached_and_validate_once(name, count):
@@ -39,10 +40,10 @@ def test_unknown_condition_ability_cannot_be_silently_ignored():
     ("nonrepresentable_timer", "activation"),
 ])
 def test_authoring_rejects_ambiguous_or_detached_conditions(mutation, match):
-    row, _ = rules.contract("mustard_room_4_16_timer" if mutation == "nonrepresentable_timer"
-                            else "carrot_yellow_cupid")
+    name = "mustard_room_4_16_timer" if mutation == "nonrepresentable_timer" else "carrot_yellow_cupid"
+    row, _ = rules.contract(name)
     bad = deepcopy(row)
-    activation = bad["conditional_routes"][0]["activation"]
+    activation = next(profile["activation"] for profile in bad["conditional_routes"] if profile["contract"] == name)
     if mutation == "nonrepresentable_timer":
         activation["source_policy_values"]["room16_switch_timer_frames"] = 65536
     elif mutation == "wrong_existing_region":
@@ -65,4 +66,25 @@ def test_wheel_live_statue_keeps_exact_physical_scope(mutation):
     else:
         graph["nodes"][2]["native_room"] = 110
     with pytest.raises(ValueError, match="Invalid conditional statue"):
+        _validate_conditional_routes(bad, set())
+
+
+
+@pytest.mark.parametrize("mutation,match", [
+    ("live_mode", "activation"), ("unfixed", "fixed source"),
+    ("target_side_start", "independent access"), ("behind_exit", "independent access"),
+])
+def test_mode_scoped_graph_rejects_live_roll_and_self_lock(mutation, match):
+    name = "mustard_room_4_16_stock_statue_bomb"
+    row, _ = rules.contract(name)
+    bad = deepcopy(row)
+    profile = next(entry for entry in bad["conditional_routes"] if entry["contract"] == name)
+    graph = profile["witnesses"][0]["graph"]
+    if mutation == "live_mode":
+        profile["activation"]["fixed_source_modes"] = [2]
+    elif mutation == "unfixed":
+        del graph["requires_guaranteed_source"]["fixed"]
+    else:
+        graph["access"]["region"] = row["region" if mutation == "target_side_start" else "exit"]
+    with pytest.raises(ValueError, match=match):
         _validate_conditional_routes(bad, set())

@@ -87,17 +87,26 @@ def _graph_constraint(
 
 def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_keys: bool,
                  *, fallback: bool = False) -> tuple[Constraint, ...]:
+    from .conditional_routes import mode_scoped_graphs
     from .peg_traversal import short_peg_graphs
-    from .traversal_rules import (extra_traversal_targets, target_applies, target_graphs,
+    from .traversal_rules import (extra_traversal_targets, graph_succeeds, target_applies, target_graphs,
                                   target_uses_standard_carry_limit)
     from .traversal_data import room_traversal_graph
 
     results: list[Constraint] = []
     if room16:
         row = next(row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16")
-        graphs = target_graphs(row, area_keys, advanced=False)
+        mode_graphs = mode_scoped_graphs(row, initial, area_keys=area_keys)
+        graphs = target_graphs(row, area_keys, advanced=False) + mode_graphs
+
+        def room16_applies(policy: SourcePolicy, target=row) -> bool:
+            return target_applies(target, policy) or any(
+                graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
+                for graph in mode_graphs
+            )
+
         results.append(_graph_constraint(
-            row["id"], graphs, lambda policy: target_applies(row, policy), frozenset({"FOLEY"}), must_apply=True,
+            row["id"], graphs, room16_applies, frozenset({"FOLEY"}), must_apply=True,
         ))
     if require_all:
         for row in (*room_traversal_targets("wheel"), *room_traversal_targets("peg"), *extra_traversal_targets()):
