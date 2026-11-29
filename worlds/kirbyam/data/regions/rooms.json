@@ -9044,6 +9044,52 @@
     },
     "traversal": {
       "version": 1,
+      "graph_parts": {
+        "cabbage_513_528_rocky": {
+          "version": 1,
+          "status": "reviewed",
+          "nodes": [
+            {
+              "id": "north_513",
+              "native_room": 513
+            },
+            {
+              "id": "east_528_arrival",
+              "native_room": 528
+            },
+            {
+              "id": "rocky",
+              "native_room": 528
+            }
+          ],
+          "routes": [
+            {
+              "from": "north_513",
+              "to": "east_528_arrival",
+              "evidence": "Normal takes n513 west (2,5) to n528 (21,32), arrival (328,505).",
+              "room_transition": true,
+              "room_instance": "reset",
+              "reset_evidence": "Observed native entry in the controller trace.",
+              "area_key_items": [
+                "Cabbage Cavern - Area Key"
+              ]
+            },
+            {
+              "from": "east_528_arrival",
+              "to": "rocky",
+              "evidence": "Reach the stock Rocky in the n528 east shaft through the witnessed ordinary block approach."
+            }
+          ],
+          "sources": [
+            {
+              "node": "rocky",
+              "inventory_id": "room:528/template:0x088C93A0",
+              "renewable": false,
+              "acquisition_evidence": "Seed 105100, Standard fixed Shuffle with gating on and Area Keys off for the native replay: n513 west (2,5) arrival at n528 (21,32), actual Smash from 0x088C93A0 at f14175."
+            }
+          ]
+        }
+      },
       "targets": [
         {
           "id": "peg_513_4_7",
@@ -9306,6 +9352,58 @@
                   ],
                   "opens": "peg_513_4_7"
                 }
+              ]
+            },
+            "short_rocky_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_13"
+              },
+              "nodes": [
+                {
+                  "id": "west_513_return",
+                  "native_room": 513
+                },
+                {
+                  "id": "target",
+                  "native_room": 513
+                }
+              ],
+              "starts": [
+                "north_513"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "routes": [
+                {
+                  "from": "rocky",
+                  "to": "west_513_return",
+                  "evidence": "Carry the original n528 Rocky's Smash through the east n528 (21,31) mirror to n513 (4,6).",
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Observed native entry in the controller trace.",
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "west_513_return",
+                  "to": "target",
+                  "evidence": "docs/traversal-logic.md#peg_513_4_7; Return west to n513 with Smash; use airborne Down+B on (4,7). Controlled repeat SHA256 5f045075c2504cca9cdc9da2cc862a173e92b1c445993838e72aaff903c6091e.",
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "opens": "peg_513_4_7"
+                }
+              ],
+              "graph_parts": [
+                "cabbage_513_528_rocky"
               ]
             }
           }
@@ -9644,6 +9742,58 @@
               "required_targets": [
                 "target"
               ]
+            },
+            "short_rocky_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_13"
+              },
+              "nodes": [
+                {
+                  "id": "west_527",
+                  "native_room": 527
+                },
+                {
+                  "id": "target",
+                  "native_room": 527
+                }
+              ],
+              "starts": [
+                "north_513"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "routes": [
+                {
+                  "from": "rocky",
+                  "to": "west_527",
+                  "evidence": "Carry the original n528 Rocky's Smash through the lower east (22,47) mirror to n527 (3,17).",
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Observed original room transition with Smash and unchanged HP5.",
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "west_527",
+                  "to": "target",
+                  "evidence": "docs/traversal-logic.md#peg_527_56_16; Approach the east peg (56,16) from the main lower room while retaining Smash. Airborne Down+B opens the lower n515 mirror. Controlled repeat SHA256 a009cfe78dc4304f549103e6b2ec8c8bd1b6e8f798d559a9f5ade943da238893.",
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "opens": "peg_527_56_16"
+                }
+              ],
+              "graph_parts": [
+                "cabbage_513_528_rocky"
+              ]
             }
           }
         },
@@ -9953,6 +10103,58 @@
               ],
               "required_targets": [
                 "target"
+              ]
+            },
+            "short_rocky_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_13"
+              },
+              "nodes": [
+                {
+                  "id": "west_527",
+                  "native_room": 527
+                },
+                {
+                  "id": "target",
+                  "native_room": 527
+                }
+              ],
+              "starts": [
+                "north_513"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "routes": [
+                {
+                  "from": "rocky",
+                  "to": "west_527",
+                  "evidence": "Carry the original n528 Rocky's Smash through the lower east (22,47) mirror to n527 (3,17).",
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Observed original room transition with Smash and unchanged HP5.",
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "west_527",
+                  "to": "target",
+                  "evidence": "docs/traversal-logic.md#peg_527_18_13; Activate the original timed gate with a body switch press, clear F1 at (38,8) with Smash, then airborne Down+B on the west peg (18,13). Controlled repeat SHA256 5e91d489e211c1fbd8edf5b2aeeddac6ca037d0a43f8ff133cf4334a13587134.",
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "opens": "peg_527_18_13"
+                }
+              ],
+              "graph_parts": [
+                "cabbage_513_528_rocky"
               ]
             }
           }

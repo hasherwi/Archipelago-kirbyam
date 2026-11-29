@@ -58,7 +58,7 @@ def test_kirby_minimal_checks_progression_during_fill_only():
     from worlds.AutoWorld import AutoWorldRegister
 
     foreign = AutoWorldRegister.world_types["APQuest"]
-    mw = setup_multiworld([KirbyAmWorld] * 7 + [foreign], steps=(), seed=105100)
+    mw = setup_multiworld([KirbyAmWorld] * 9 + [foreign], steps=(), seed=105100)
     cases = (
         (1, 0, "minimal", Goal.option_dark_mind),
         (1, 1, "minimal", Goal.option_defeat_area_boss_count),
@@ -67,6 +67,8 @@ def test_kirby_minimal_checks_progression_during_fill_only():
         (0, 0, "minimal", Goal.option_dark_mind),
         (2, 0, "minimal", Goal.option_full_completion),
         (0, 1, "minimal", Goal.option_defeat_area_boss),
+        (2, 1, "minimal", Goal.option_dark_mind),
+        (1, 0, "minimal", Goal.option_full_completion),
     )
     for player, (mode, advanced, accessibility, goal) in enumerate(cases, 1):
         options = mw.worlds[player].options
@@ -74,14 +76,14 @@ def test_kirby_minimal_checks_progression_during_fill_only():
         options.advanced_logic.value = advanced
         options.accessibility = Accessibility.from_text(accessibility)
         options.goal.value = goal
-    mw.worlds[8].options.accessibility = Accessibility.from_text("minimal")
+    mw.worlds[10].options.accessibility = Accessibility.from_text("minimal")
     original = tuple(world.options.accessibility for world in mw.worlds.values())
 
     for world in mw.worlds.values():
         if isinstance(world, KirbyAmWorld):
             world.fill_hook([], [], [], [])
-    assert all(mw.worlds[player].options.accessibility == "full" for player in (1, 2, 3, 7))
-    assert all(mw.worlds[player].options.accessibility is original[player - 1] for player in (4, 5, 6, 8))
+    assert all(mw.worlds[player].options.accessibility == "full" for player in (1, 2, 3, 5, 7, 8, 9))
+    assert all(mw.worlds[player].options.accessibility is original[player - 1] for player in (4, 6, 10))
 
     for world in mw.worlds.values():
         if isinstance(world, KirbyAmWorld):

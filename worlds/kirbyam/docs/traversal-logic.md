@@ -1203,6 +1203,13 @@ paths and production carry cutoff are unchanged.
 
 #### `peg_513_4_7`
 
+**Short Smash witness.** The original n528 Rocky at `0x088C93A0` grants
+Smash when that is its seed assignment. Enter independently via the n513
+west mirror into n528, then carry Smash one crossing back to the n513 upper
+west peg. Two matching runs struck (4,7), broke (5,18), and took the original
+(27,18) mirror into the **upper** n515 shaft. Omitting the peg strike left the
+peg and bomb intact. This does not award the separate lower chest.
+
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_13`.
 
 | Direction | Other room | Door tile | Destination spawn | Native record | Other native fields |
@@ -1242,6 +1249,14 @@ Original Rocky in the n528 east shaft (template `0x088C93A0`) is accessible from
 - Shuffled seed 1071 replay: in an isolated boot-location-only fixture, Normal took the real n528 mirror to n513 (4,6), swallowed the original upper Foley (`0x088C9B50`, not a projectile) for its seed-assigned Stone, then pounded (4,7), slid through the lower F1 at (5,18), and used the same door to n515. Zero transitions carrying Stone to the peg and one through the exit; 6 HP retained. The n515 destination is the isolated upper-right return shaft, not the lower small-chest compartment. No check award or AP report was tested. Controller trace SHA-256: `47fcc9ad78e5b9237e423bf8810c7c3ccb51ba959772673d800a00d40eb84e81`.
 
 #### `peg_527_18_13`
+
+**Short Smash witness.** From the same n513 west entry, copy the original
+n528 Rocky at `0x088C93A0` when it grants Smash. Carry Smash one crossing
+through n528's lower east mirror into n527. Use the original timed switch,
+clear the upper (38,8) bomb, and use airborne Down+B on the west peg (18,13).
+The exact Sapphire chest `0x088CA520` (#3960507) awarded at f18281 in two
+matching runs with HP5 maintained. Omitting the peg strike retained the
+obstacle and prevented the award. No timing change or live server credit.
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 
@@ -1293,6 +1308,13 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 - Hammer: from the same west arrival, use n527's upper door (69,5) as Normal, before activating either peg. In n515 defeat and swallow the original Bonkers (`0x088C9FB4`). Carry Hammer through n515 (10,2) → n513 (27,19), n513 (2,5) → n528 (21,32), and n528 (22,47) → n527 (3,17). This is three native transitions to the peg. The Hammer branch passed the original timed route and earned the same Sapphire chest.
 
 #### `peg_527_56_16`
+
+**Short Smash witness.** From the independent n513 west entry, copy the
+original n528 Rocky at `0x088C93A0` when it grants Smash and carry it into
+n527. Use airborne Down+B on the east peg (56,16), take the lower mirror to
+n515, then break the separate (7,23) bomb with Smash. The exact chest
+`0x088C9FFC` (#3960577) awarded at f17945 in two matching runs, still HP5.
+Omitting the east peg kept the lower exit blocked. The west peg was untouched.
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 

@@ -560,3 +560,33 @@ def test_cabbage_309_retains_existing_fixed_statue_fallback(mode):
         assert [g.access_region for g in graphs
                 if g.evaluate(resolver, graph_items(g) | {"Stone Ability"}, True,
                               advanced_logic=advanced).reaches("target")] == expected
+
+@pytest.mark.parametrize("target_id", ["peg_513_4_7", "peg_527_56_16", "peg_527_18_13"])
+@pytest.mark.parametrize("area_keys", [False, True])
+def test_cabbage_smash_witness_needs_the_independent_rocky_grant_and_permission(target_id, area_keys):
+    from ..traversal_data import graph_items, room_traversal_graph
+    from .test_traversal import policy
+
+    graph = room_traversal_graph(target_id, "short_rocky_smash", area_keys)
+    source, = graph.placements
+    assert source.identity == "room:528/template:0x088C93A0"
+    assert source.source_key == "ROCKY" and not source.renewable
+    assert graph.access_region == "REGION_CABBAGE_CAVERN/ROOM_3_13"
+    carry, = (r for r in graph.routes if r.source == source.node)
+    assert carry.room_transition and carry.required_equipment == {"Smash"}
+    assert any(r.opens == target_id for r in graph.routes)
+    keys = graph_items(graph)
+    items = keys | {"Smash Ability"}
+    assert bool(keys) is area_keys
+
+    def reaches(grants, owned=items):
+        return graph.evaluate(grants, owned, gating=True, advanced_logic=False).reaches("target")
+
+    assert reaches(policy(1, pool=["Smash"]))
+    assert not reaches(policy(1, pool=["Smash"]), keys)
+    assert not reaches(policy(1, pool=["Hammer"]))
+    assert not reaches(policy(1, pool=["Smash"], weight=100))
+    assert not reaches(policy(2, pool=["Smash"], weight=67))
+    assert not reaches(SourcePolicy({"mode": 0}))
+    if area_keys:
+        assert not reaches(policy(1, pool=["Smash"]), frozenset({"Smash Ability"}))
