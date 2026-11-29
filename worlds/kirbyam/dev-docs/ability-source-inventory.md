@@ -225,6 +225,25 @@ policy changes the candidate copy result, not whether the child is present,
 can be reached, can be acquired at that location, or qualifies as a route.
 The JSON coverage totals and acquisition backlog are unchanged.
 
+The room report opens with a prioritized evidence queue. Add
+`--encounter-readiness /tmp/kirby-encounter-readiness.json` to export exact
+child and parent IDs, trigger/branch facts, side and acquisition status,
+repeatability, and explicit witness references. This queue is based on native
+evidence, independent of the optional slot policy. Its counts are inventory
+rows, not distinct encounters, completed playthroughs, or newly usable routes.
+
+For example, the Olive Goal Game 2 `generated_ice` graph lists both n825
+Frosty cube sizes as exclusive alternatives. The small cube has an exact
+bounded acquisition fixture from a configured lower arrival; the large cube
+has the graph reference but no matching acquisition witness. Neither result
+proves retry, arbitrary arrival, or carry clearance. The n955 small-cube
+fixture has evidence too, but remains outside Adventure and is not queued
+as another candidate. Complete the missing branch and source-side evidence
+before reusing the witness. A fixed non-Normal child with a documented
+trigger and branch is a more useful next acquisition test than a child
+missing those basics. Normal-only, immune, roulette and unknown outcomes
+stay separate in the export.
+
 The ROM extractor preserves authored side evidence only when the canonical
 source identity, type, native room, template and coordinates still match.
 If a source moves or is missing, extraction stops for revalidation. The report

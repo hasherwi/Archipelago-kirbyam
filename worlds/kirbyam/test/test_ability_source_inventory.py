@@ -625,6 +625,7 @@ def test_room_source_review_cli_from_generated_slot(tmp_path, mode):
     markdown = report.read_text(encoding='utf-8')
     assert '25 reviewed physical sides;' in markdown
     assert 'before permission and unlock filtering' in markdown
+    assert '## Encounter evidence priorities' in markdown
     assert '## Native room 730' in markdown
     assert 'Conditional native slot choice, not a fixed grant' in markdown
     assert 'unknown side' in markdown
@@ -666,11 +667,12 @@ def test_room_source_review_cli_reports_all_conditional_outputs_without_slot(tmp
         '--output', str(coverage), '--room-source-review', str(report),
     ], check=True)
     markdown = report.read_text(encoding='utf-8')
-    rows = {line.split('`')[1]: line for line in markdown.splitlines() if line.startswith('- `')}
+    physical_lines = [line for line in markdown.splitlines() if line.startswith('- `')]
+    rows = {line.split('`')[1]: line for line in physical_lines}
     physical = source_inventory()
     encounter_ids = {identity for identity, row in physical.items() if row['source_type'] == 'encounter_spawn'}
     assert set(rows) & encounter_ids == encounter_ids
-    assert all(markdown.count(f'- `{identity}`') == 1 for identity in encounter_ids)
+    assert len(rows) == len(physical_lines)
     assert all('unknown side; acquisition unproven' in rows[identity] for identity in encounter_ids)
     assert json.loads(coverage.read_text(encoding='utf-8'))['encounter_source_candidates'] == len(encounter_ids)
     assert 'Copy policy mode:' not in markdown
@@ -702,3 +704,57 @@ def test_room_source_review_cli_reports_all_conditional_outputs_without_slot(tmp
     assert f'### Encounter outputs from `OBJ_BOMBAR` `{boss_endurance}`' in markdown
     assert 'spawned parent body:' in rows[boss_endurance]
     assert rows[boss_endurance].endswith('[outside Adventure]')
+
+def test_encounter_readiness_cli_distinguishes_physical_witness_from_linked_alternative(tmp_path):
+    import subprocess
+    import sys
+
+    report = tmp_path / 'report.md'
+    coverage = tmp_path / 'coverage.json'
+    readiness = tmp_path / 'readiness.json'
+    subprocess.run([
+        sys.executable, str(ROOT / 'tools/audit_ability_source_coverage.py'),
+        '--output', str(coverage), '--room-source-review', str(report), '--encounter-readiness', str(readiness),
+    ], check=True)
+    payload = json.loads(readiness.read_text(encoding='utf-8'))
+    groups = {group['category']: group for group in payload['priorities']}
+    assert all(group['count'] == len(group['candidates']) for group in groups.values())
+    rows = {row['id']: (group['category'], row) for group in groups.values() for row in group['candidates']}
+    existing = {identity for identity, row in source_inventory().items() if row['source_type'] == 'encounter_spawn'}
+    assert set(rows) == existing
+    assert sum(group['count'] for group in groups.values()) == len(existing)
+    assert 'inventory_references' not in json.loads(coverage.read_text(encoding='utf-8'))
+
+    parent = 'room:825/template:0x088CD3F0'
+    small = parent + '/encounter:56/src/mr_frosty.c:762/type:166'
+    large = parent + '/encounter:56/src/mr_frosty.c:765/type:167'
+    assert [group['category'] for group in payload['priorities'][:2]] == [
+        'bounded_acquisition', 'linked_witness_review',
+    ]
+    small_kind, small_row = rows[small]
+    assert small_kind == 'bounded_acquisition'
+    assert small_row['parent_id'] == parent and small_row['native_room'] == 825
+    assert small_row['acquisition_status'] == small_row['side_status'] == 'bounded_fixture'
+    evidence = small_row['acquisition_evidence']
+    assert json.loads((ROOT / evidence['record']).read_text(encoding='utf-8'))['inventory_id'] == small
+    large_kind, large_row = rows[large]
+    assert large_kind == 'linked_witness_review' and large_row['acquisition_evidence'] is None
+    assert large_row['branch'] != small_row['branch']
+    assert large_row['side_status'] == 'unknown' and large_row['acquisition_status'] == 'unresolved'
+    assert small_row['exclusive_spawn_group'] == large_row['exclusive_spawn_group'] == parent + '/choice:mr_frosty_cube_size'
+    assert small_row['exact_witness_references'] == large_row['exact_witness_references'] == [{
+        'path': 'rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/traversal/targets/0/graphs/generated_ice/sources/0',
+        'exclusive_alternative': True,
+    }]
+    assert small_row['repeatability_status'] == large_row['repeatability_status'] == 'unresolved'
+
+    assert all(row['trigger'] and row['branch'] and row['acquisition_status'] == 'unresolved'
+               for row in groups['acquisition_check']['candidates'])
+    assert all(row['vanilla_copy'] == 'Normal' for row in groups['normal_only']['candidates'])
+    assert all(row['swallow_status'] == 'not_swallowable' for row in groups['not_swallowable']['candidates'])
+    outside = rows['room:955/template:0x088D5CD0/encounter:56/src/mr_frosty.c:762/type:166']
+    assert outside[0] == outside[1]['world_access_status'] == 'outside_adventure'
+    assert outside[1]['acquisition_status'] == 'bounded_fixture'
+    markdown = report.read_text(encoding='utf-8')
+    summary = markdown.split('## Encounter evidence priorities\n', 1)[1].split('## Native room', 1)[0]
+    assert summary.index(small) < summary.index(large)

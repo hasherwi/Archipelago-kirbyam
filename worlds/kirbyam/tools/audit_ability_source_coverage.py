@@ -175,9 +175,118 @@ def _source_side(row: dict) -> str:
     return f"{review['compartment']}; {review['gate_side']} ({review['evidence']})"
 
 
+def _encounter_copy_audit(row: dict, enemies: dict) -> dict:
+    kind = enemies.get(row.get('encounter_copy_audit_key'), {})
+    return next((entry for entry in kind.get('encounter_copy_audit', ())
+                 if entry['native_type'] == row['type_id']), {})
+
+
+_READINESS_ACTIONS = {
+    'bounded_acquisition': 'Extend the exact physical witness; do not generalize its fixture.',
+    'linked_witness_review': 'Verify this branch; a graph reference (including an alternative) is not acquisition proof.',
+    'acquisition_check': 'Test the recorded attack branch, side, acquisition and retry separately.',
+    'trigger_review': 'Identify the exact trigger and branch before controller testing.',
+    'copy_review': 'Verify the native swallow and copy result before prioritizing acquisition.',
+    'roulette': 'Treat a native roulette result separately from any fixed grant.',
+    'normal_only': 'No vanilla ability; only reconsider under an explicit compatible seed policy.',
+    'not_swallowable': 'Do not queue as an ability acquisition.',
+    'outside_adventure': 'Keep outside Adventure, even when a bounded fixture exists.',
+}
+
+
+def encounter_readiness(inventory: dict, report: dict, enemies: dict) -> dict:
+    """Derive a review queue, not a route or evidence of accessible sources."""
+    references: dict[str, list[dict]] = {}
+    for reference in report['inventory_references']:
+        references.setdefault(reference['inventory_id'], []).append(
+            {key: value for key, value in reference.items() if key != 'inventory_id'})
+    parents = {row['id']: row for row in inventory['placements'] + inventory.get('spawner_outputs', [])}
+    groups: dict[str, list[dict]] = {key: [] for key in _READINESS_ACTIONS}
+    for row in sorted(inventory.get('encounter_sources', ()), key=lambda entry: entry['id']):
+        identity = row['id']
+        parent_id = row.get('parent_placement')
+        parent = parents.get(parent_id, {})
+        contract = row.get('native_contract', {})
+        phase = row.get('native_phase_selection', {})
+        group = row.get('exclusive_generation_group', {})
+        bounded = row.get('bounded_native_evidence')
+        side = row.get('reviewed_source_compartment')
+        copy = _encounter_copy_audit(row, enemies)
+        swallow = copy.get('swallow_status', 'unknown')
+        vanilla = copy.get('vanilla_copy')
+        copy_kind = copy.get('copy_result', 'unknown')
+        trigger = contract.get('activation') or contract.get('attack_selection')
+        branch = contract.get('branch') or group.get('selection') or phase.get('selection') or contract.get('selection')
+        exact_references = references.get(identity, [])
+        outside = any(entry.get('world_access', {}).get('status') == 'outside_adventure'
+                      for entry in (row, parent))
+        if outside:
+            priority = 'outside_adventure'
+        elif swallow == 'not_swallowable':
+            priority = 'not_swallowable'
+        elif bounded:
+            priority = 'bounded_acquisition'
+        elif exact_references:
+            priority = 'linked_witness_review'
+        elif copy_kind == 'random':
+            priority = 'roulette'
+        elif swallow != 'swallowable' or not vanilla:
+            priority = 'copy_review'
+        elif vanilla == 'Normal':
+            priority = 'normal_only'
+        elif not trigger or not branch:
+            priority = 'trigger_review'
+        else:
+            priority = 'acquisition_check'
+        groups[priority].append({
+            'id': identity,
+            'parent_id': parent_id,
+            'native_room': parent.get('native_room', row.get('native_room')),
+            'native_name': row['native_name'],
+            'callsite': row.get('generation', {}).get('callsite'),
+            'trigger': trigger,
+            'branch': branch,
+            'phase': copy.get('phase') or row.get('native_grant_states', {}).get('state_selection'),
+            'exclusive_spawn_group': group.get('id'),
+            'world_access_status': 'outside_adventure' if outside else 'not_marked_outside_adventure',
+            'swallow_status': swallow,
+            'vanilla_copy_status': copy_kind,
+            'vanilla_copy': vanilla,
+            'native_state_copy_candidates': row.get('native_grant_states', {}).get('options', []),
+            'side_status': 'reviewed' if side else 'bounded_fixture' if bounded else 'unknown',
+            'acquisition_status': 'bounded_fixture' if bounded else 'unresolved',
+            'acquisition_evidence': bounded,
+            'repeatability_status': row.get('repeatability', 'unresolved'),
+            'exact_witness_references': exact_references,
+        })
+    return {
+        'version': 1,
+        'scope': 'Evidence triage only. A catalog call, child grant, or linked witness does not establish a usable route.',
+        'priorities': [{'category': key, 'next_action': action,
+                        'count': len(groups[key]), 'candidates': groups[key]}
+                       for key, action in _READINESS_ACTIONS.items()],
+    }
+
+
+def _readiness_summary(readiness: dict) -> list[str]:
+    lines = ['## Encounter evidence priorities', '', readiness['scope'], '']
+    for group in readiness['priorities']:
+        if not group['count']:
+            continue
+        category = group['category']
+        lines.append(f"- **{category.replace('_', ' ')} ({group['count']})**: {group['next_action']}")
+        if category in {'bounded_acquisition', 'linked_witness_review', 'acquisition_check'}:
+            for row in group['candidates']:
+                if row['vanilla_copy'] is not None:
+                    copy = f" (stock {row['vanilla_copy']})"
+                else:
+                    copy = ''
+                lines.append(f"  - `{row['id']}`{copy}")
+    return [*lines, '']
+
+
 def _encounter_line(row: dict, enemies: dict, resolver=None) -> str:
-    audit_row = next((entry for entry in enemies.get(row.get('encounter_copy_audit_key'), {}).get(
-        'encounter_copy_audit', ()) if entry['native_type'] == row['type_id']), {})
+    audit_row = _encounter_copy_audit(row, enemies)
     contract = row.get('native_contract', {})
     generation = row.get('generation', {})
     phase = row.get('native_phase_selection', {})
@@ -211,7 +320,8 @@ def _encounter_line(row: dict, enemies: dict, resolver=None) -> str:
     return f"- `{row['id']}` `{row['native_name']}`: {'; '.join(details)}.{outside}"
 
 
-def room_source_review(inventory: dict, resolver=None, *, enemies: dict | None = None) -> str:
+def room_source_review(inventory: dict, resolver=None, *, enemies: dict | None = None,
+                       readiness: dict | None = None) -> str:
     """Render static sources and conditional encounter outputs without granting access."""
     if enemies is None:
         enemies = json.loads((ROOT / 'data/enemies.json').read_text(encoding='utf-8'))
@@ -246,6 +356,8 @@ def room_source_review(inventory: dict, resolver=None, *, enemies: dict | None =
     lines += [f'{reviewed_count} reviewed physical sides; '
               f'{sum(map(len, by_room.values())) - reviewed_count} unknown.',
               f"{len(inventory.get('encounter_sources', []))} conditional encounter output candidates.", '']
+    if readiness is not None:
+        lines += _readiness_summary(readiness)
     spawned_body_ids = {row['id'] for row in spawned_bodies}
     rooms = by_room.keys() | encounters.keys()
     for native_room in sorted(rooms, key=lambda room: (room is None, room if room is not None else 0)):
@@ -298,18 +410,25 @@ def main():
                         help='Also write unbound potential source records grouped by native room.')
     parser.add_argument('--room-source-review', type=Path,
                         help='Write a human-readable static and encounter source inventory by native room.')
+    parser.add_argument('--encounter-readiness', type=Path,
+                        help='Write prioritized encounter evidence and exact witness references as JSON.')
     parser.add_argument('--slot-policy', type=Path,
                         help='Optional single generated KirbyAM slot_data JSON for the room review.')
     args = parser.parse_args()
     if args.slot_policy is not None and args.room_source_review is None:
         parser.error('--slot-policy requires --room-source-review')
     inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+    wants_readiness = args.encounter_readiness is not None or args.room_source_review is not None
     result = audit(inventory, json.loads((ROOT / 'data/regions/rooms.json').read_text(encoding='utf-8')),
-                   include_references=args.acquisition_backlog is not None)
+                   include_references=args.acquisition_backlog is not None or wants_readiness)
+    enemies = json.loads((ROOT / 'data/enemies.json').read_text(encoding='utf-8')) if wants_readiness else None
+    readiness = encounter_readiness(inventory, result, enemies) if enemies is not None else None
+    if args.encounter_readiness is not None:
+        args.encounter_readiness.write_text(json.dumps(readiness, indent=2) + '\n', encoding='utf-8')
     if args.acquisition_backlog is not None:
         backlog = acquisition_backlog(inventory, result)
         args.acquisition_backlog.write_text(json.dumps(backlog, indent=2) + '\n')
-        del result['inventory_references']
+    result.pop('inventory_references', None)
     if args.room_source_review is not None:
         resolver = None
         if args.slot_policy is not None:
@@ -324,7 +443,8 @@ def main():
             if not isinstance(slot, dict):
                 parser.error('--slot-policy must contain one KirbyAM slot_data object')
             resolver = slot_source_policy(slot)
-        args.room_source_review.write_text(room_source_review(inventory, resolver), encoding='utf-8')
+        args.room_source_review.write_text(room_source_review(inventory, resolver, enemies=enemies,
+                                                            readiness=readiness), encoding='utf-8')
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     print(f"{result['reviewed_inventory_references']} references, "
           f"{result['distinct_referenced_placements']} distinct placements; issue remains incomplete")
