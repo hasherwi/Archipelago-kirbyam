@@ -34145,7 +34145,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Native 140, stationary Wheelie pocket on the hub approach",
+        "gate_side": "Before exit (1,8) to native 108 lower-right; reached from Normal hub arrival (43,9)",
+        "evidence": "dev-docs/priority-obstacle-source-compartments.md"
+      }
     },
     {
       "template_address": "0x088B7680",
@@ -39312,7 +39318,13 @@
           ],
           "evidence": "src/object.c:ObjectDestroy"
         }
-      ]
+      ],
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Native 149, stationary Giant Rocky source pocket",
+        "gate_side": "Before peg (35,18); same-room viewport retreat and return reinstantiate this template in the reviewed stock loop",
+        "evidence": "dev-docs/priority-obstacle-source-compartments.md"
+      }
     },
     {
       "template_address": "0x088BC458",
@@ -43874,7 +43886,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Rainbow Route Hub 1, reachable native 190 Stone statue platform",
+        "gate_side": "Before door (14,8) to native 143 on the six-crossing carrier to native 537",
+        "evidence": "dev-docs/priority-obstacle-source-compartments.md"
+      }
     },
     {
       "template_address": "0x088B7D10",
@@ -103895,7 +103913,13 @@
         "status": "unresolved",
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
-      "repeatability": "retouch"
+      "repeatability": "retouch",
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Cabbage Hub 3, native 592 Stone statue platform",
+        "gate_side": "Before door (1,6) to native 620 on the three-crossing east approach to the native 605 peg",
+        "evidence": "dev-docs/priority-obstacle-source-compartments.md"
+      }
     },
     {
       "template_address": "0x088D2FD4",
@@ -105600,7 +105624,13 @@
         "reason": "Presence does not prove compartment access, acquisition, carry or repeatability."
       },
       "repeatability": "unresolved",
-      "can_be_swallowed": true
+      "can_be_swallowed": true,
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Native 604, lower-west Wheelie pocket",
+        "gate_side": "Before the F4 and concealed F1 (49,8) on the approach to the native 623 upper entrance; not the eastern Wheelie",
+        "evidence": "dev-docs/priority-obstacle-source-compartments.md"
+      }
     },
     {
       "template_address": "0x088CF728",
@@ -112357,6 +112387,12 @@
         ],
         "predicate_evidence": "https://github.com/jiangzhengwenjz/katam/blob/7d969fbce14fdc838d2c1ea01389717fb96c3189/asm/code_08032E98.s#L12052-L12108",
         "access_certified": false
+      },
+      "reviewed_source_compartment": {
+        "status": "verified_physical_side",
+        "compartment": "Native 623, upper Bonkers encounter compartment",
+        "gate_side": "Defeated parent in the upper compartment, before door (34,7) to native 606 lower-west; not a projectile grant",
+        "evidence": "dev-docs/priority-obstacle-source-compartments.md"
       }
     },
     {

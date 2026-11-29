@@ -561,6 +561,9 @@ def test_encounter_projectile_audit_cannot_be_attached_to_parent_or_used_in_stan
 def test_reviewed_physical_sides_are_exact_and_do_not_replace_access_unknown():
     reviewed = {r['id']: r for r in source_inventory().values() if 'reviewed_source_compartment' in r}
     assert set(reviewed) == {
+        'room:140/template:0x088B765C', 'room:149/template:0x088BC434',
+        'room:190/template:0x088B7CEC', 'room:592/template:0x088CEFEC',
+        'room:604/template:0x088CF704', 'room:623/template:0x088D0330',
         'room:310/template:0x088C3FEC', 'room:517/template:0x088CA04C',
         'room:590/template:0x088B6908', 'room:591/template:0x088CB010', 'room:591/template:0x088CB034',
         'room:730/template:0x088D4FC0', 'room:730/template:0x088D4F9C',
@@ -580,6 +583,16 @@ def test_reviewed_physical_sides_are_exact_and_do_not_replace_access_unknown():
     assert 'not the west metal wall' in reviewed['room:702/template:0x088BDE80']['reviewed_source_compartment']['gate_side']
     assert 'west-bank door' in reviewed['room:195/template:0x088BC580']['reviewed_source_compartment']['gate_side']
     assert 'Defeated parent' in reviewed['room:539/template:0x088C2914']['reviewed_source_compartment']['gate_side']
+    # Priority obstacles distinguish physical side from seed reachability.
+    for identity, side in {
+        'room:140/template:0x088B765C': 'native 108 lower-right',
+        'room:149/template:0x088BC434': 'Before peg (35,18)',
+        'room:190/template:0x088B7CEC': 'six-crossing carrier',
+        'room:592/template:0x088CEFEC': 'three-crossing east approach',
+        'room:604/template:0x088CF704': 'native 623 upper entrance',
+        'room:623/template:0x088D0330': 'native 606 lower-west',
+    }.items():
+        assert side in reviewed[identity]['reviewed_source_compartment']['gate_side']
 
 
 @pytest.mark.parametrize('mode', [
@@ -610,7 +623,7 @@ def test_room_source_review_cli_from_generated_slot(tmp_path, mode):
         '--output', str(coverage), '--room-source-review', str(report), '--slot-policy', str(slot_json),
     ], check=True)
     markdown = report.read_text(encoding='utf-8')
-    assert '19 reviewed physical sides;' in markdown
+    assert '25 reviewed physical sides;' in markdown
     assert 'before permission and unlock filtering' in markdown
     assert '## Native room 730' in markdown
     assert 'Conditional native slot choice, not a fixed grant' in markdown
