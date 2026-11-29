@@ -1194,7 +1194,7 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_09`.
 **Routes.**
 
 - From: 509 via spawn4,6 upper; To: chest0x088C9114 at96,456; Alternatives: (peg_510_7_7) OR (ordinary blocks x24..26,y10..26, then bomb_510_21_28, then metal x8..17,y28); Status: peg shaft and metal barrier verified; alternate route movement untested.
-- From: 501 via spawn24,29 lower-right; To: same chest; Alternatives: (bomb_510_21_28, then metal x8..17,y28) OR (bomb_510_21_28, then peg_510_7_7); Status: static action-graph alternatives; traversal untested.
+- From: 501 via spawn24,29 lower-right; To: same chest; Alternatives: (bomb_510_21_28, then metal x8..17,y28) OR (bomb_510_21_28, then peg_510_7_7); Status: the dry lower Burning metal route is now replayed below; the lower-to-peg alternative remains unverified.
 - From: upper; To: exit24,28 to501; Requires: ordinary block shaft, independent of peg; Status: collision route verified, movement untested.
 
 **Source observations.**
