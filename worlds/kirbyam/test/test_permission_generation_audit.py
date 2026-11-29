@@ -51,6 +51,34 @@ assert {(mode, gating) for _, mode, gating in REQUIRED_MINIMAL_ARCHIVES} == {
 ROOM16_SOURCE_REFUSALS = frozenset({(2, 1)})
 
 
+def test_standard_shuffle_checks_progression_during_fill_only():
+    from Options import Accessibility
+    from test.general import setup_multiworld
+    from worlds.AutoWorld import AutoWorldRegister
+
+    foreign = AutoWorldRegister.world_types["APQuest"]
+    mw = setup_multiworld([KirbyAmWorld] * 4 + [foreign], steps=(), seed=105100)
+    cases = ((1, 0, "minimal"), (1, 1, "minimal"), (2, 0, "minimal"), (1, 0, "full"))
+    for player, (mode, advanced, accessibility) in enumerate(cases, 1):
+        options = mw.worlds[player].options
+        options.ability_randomization_mode.value = mode
+        options.advanced_logic.value = advanced
+        options.accessibility = Accessibility.from_text(accessibility)
+    mw.worlds[5].options.accessibility = Accessibility.from_text("minimal")
+    original = tuple(world.options.accessibility for world in mw.worlds.values())
+
+    for world in mw.worlds.values():
+        if isinstance(world, KirbyAmWorld):
+            world.fill_hook([], [], [], [])
+    assert mw.worlds[1].options.accessibility == "full"
+    assert all(mw.worlds[player].options.accessibility is original[player - 1] for player in (2, 3, 4, 5))
+
+    for world in mw.worlds.values():
+        if isinstance(world, KirbyAmWorld):
+            world.post_fill()
+    assert all(world.options.accessibility is original[player - 1] for player, world in mw.worlds.items())
+
+
 def assert_generation_contract(
     multiworld: MultiWorld, decoded: dict[str, Any], archive: Path, player: int,
 ) -> tuple[LocalCheckAudit, float]:
@@ -167,7 +195,7 @@ def test_generated_all_check_smoke_matrix(
     record_property("inventory_unreachable", audit.inventory_unreachable)
     record_property("progression_unreachable", audit.progression_unreachable)
     assert audit.inventory_unreachable == audit.progression_unreachable == ()
-    if (profile, mode, gating, accessibility) == (1, 0, 1, "minimal"):
+    if (profile, mode, gating, accessibility) in ((1, 0, 1, "minimal"), (0, 1, 1, "minimal")):
         # Regression: this exact archive used to fail closed. Independently
         # replay AP's placed-item spheres and verify every serialized location.
         reached = set()
@@ -176,6 +204,7 @@ def test_generated_all_check_smoke_matrix(
                 break
             reached.update(loc.address for loc in sphere if loc.player == 1 and loc.address is not None)
         assert reached == set(decoded["locations"][1])
+        assert multiworld.worlds[1].options.accessibility == "minimal"
 
 
 def test_seed105101_is_now_safe_after_source_backed_goal_reconstruction(

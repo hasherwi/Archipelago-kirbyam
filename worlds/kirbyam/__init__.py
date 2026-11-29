@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, TextIO
 
 import settings
 from Options import Accessibility, OptionError
-from BaseClasses import CollectionState, Item, ItemClassification, LocationProgressType, MultiWorld, Tutorial
+from BaseClasses import CollectionState, Item, ItemClassification, Location, LocationProgressType, MultiWorld, Tutorial
 from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
@@ -150,6 +150,7 @@ class KirbyAmWorld(World):
     _resolved_starting_kirby_color_name: str
     _resolved_configured_area_boss_goal_key: str | None
     _flag_location_id: int | None = None
+    _requested_fill_accessibility: Accessibility | None = None
 
     # Generation stages
     # Keep the historical public test-facing views derived from the policy.
@@ -205,6 +206,23 @@ class KirbyAmWorld(World):
             # is beatable. Use AP's ordinary early fill for this permission;
             # don't change accessibility, locality, or locked/planned items.
             early[stone] = 1
+
+    def fill_hook(self, progitempool: list[Item], usefulitempool: list[Item],
+                  filleritempool: list[Item], fill_locations: list[Location]) -> None:
+        # The Standard Shuffle source solver guarantees physical checks even
+        # when the selected goal can be reached without them. Match that
+        # contract during restrictive fill so Minimal cannot self-lock the
+        # optional area keys or permissions needed to reach those checks.
+        if (self.options.accessibility == Accessibility.option_minimal
+                and not self.options.advanced_logic.value
+                and self.options.ability_randomization_mode == AbilityRandomizationMode.option_shuffled):
+            self._requested_fill_accessibility = self.options.accessibility
+            self.options.accessibility = Accessibility(Accessibility.option_full)
+
+    def post_fill(self) -> None:
+        if self._requested_fill_accessibility is not None:
+            self.options.accessibility = self._requested_fill_accessibility
+            self._requested_fill_accessibility = None
 
     @classmethod
     def stage_pre_output(cls, multiworld: MultiWorld) -> None:
