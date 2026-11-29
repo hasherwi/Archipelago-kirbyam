@@ -163,6 +163,8 @@ outputs still require their unlock items.
 
 ## Where traversal facts belong
 
+For a contributor walkthrough, see [Fix a KirbyAM logic bug after 1.0.0](../dev-docs/fixing-logic-bugs.md).
+
 | To change | Edit |
 | --- | --- |
 | A route, obstacle, compartment, or check requirement | The owning room in `data/regions/rooms.json`; keep shared graph parts and source sets there, referenced by ID. |
