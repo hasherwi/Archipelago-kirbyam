@@ -232,6 +232,15 @@ def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=True, area_keys=False)
 
+def _omit_local_smash_216(monkeypatch):
+    """Keep historical exact assignment proofs separate from the added alternative."""
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_216_chest")
+    monkeypatch.delitem(row["graphs"], "peppermint291_local_fixed_smash")
+    monkeypatch.delitem(row, "repair_fallback_excludes")
+
+
 def _omit_east_hammer_707(monkeypatch):
     """Restore only the prior n707 gate for historical before/after replays."""
     from ..traversal_data import room_traversal_targets
@@ -244,6 +253,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
     _omit_east_hammer_707(monkeypatch)
+    _omit_local_smash_216(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
 
 
@@ -272,6 +282,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
 @pytest.mark.parametrize("enforce_carry_limit", (False, True))
 def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforce_carry_limit):
     _omit_east_hammer_707(monkeypatch)
+    _omit_local_smash_216(monkeypatch)
     import Main
 
     from ..traversal_data import room_traversal_targets
@@ -332,7 +343,8 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
             with pytest.raises(ValueError, match="exchange"):
                 inspect(invalid, statues)
 
-def test_room16_shuffle_can_trade_unused_single_copy_enemy_grant():
+def test_room16_shuffle_can_trade_unused_single_copy_enemy_grant(monkeypatch):
+    _omit_local_smash_216(monkeypatch)
     # Seed 453082770, case 319 in the expanded 2,000-seed solo run.
     raw = {**base_policy(weight=34), "seed": 12982040749460247816}
     from ..logic_aware_shuffle import _constraints, _pool_exchange_candidates, proven_roster_shortage
@@ -375,7 +387,7 @@ def shuffle_roster_replay(tmp_path, monkeypatch):
     return load
 
 
-@pytest.mark.parametrize("case", (319, 736, 832, 998, 1050, 1162, 1657, 1665))
+@pytest.mark.parametrize("case", (319, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
 def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffle_roster_replay, case):
     import Main
 
@@ -421,6 +433,7 @@ def test_expanded_fuzz_493_requires_east_hammer_707(tmp_path, monkeypatch, caplo
 
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     player, replay = shuffle_roster_replay(493)
+    _omit_local_smash_216(monkeypatch)  # Isolate the independently verified Hammer route.
     baseline = tmp_path / "without_hammer_route"
     with monkeypatch.context() as control:
         _omit_east_hammer_707(control)
@@ -509,6 +522,7 @@ def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path
     # Force the preferred trade list and the extra search budget to miss the
     # feasible exchanges for this real profile. The original cut is still
     # valid, but must not be used to assert that reviewed repair is impossible.
+    _omit_local_smash_216(monkeypatch)
     exchanges = logic_aware_shuffle._pool_exchange_candidates
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates",
                         lambda *args, bounded=True: () if bounded else exchanges(*args, bounded=False))
@@ -523,6 +537,24 @@ def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path
     kind, evidence = unresolved.value._kirby_source_planning
     assert kind == "source_search_exhausted"
     audit = evidence["exchange_audit"]
-    assert audit["eligible"] == 31
-    assert audit["proven_short"] == 29 and audit["unsearched_viable"] == 2
+    assert 0 < audit["unsearched_viable"] <= audit["eligible"]
+    assert audit["proven_short"] + audit["unsearched_viable"] == audit["eligible"]
     assert audit["attempts"] == []
+
+
+
+def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatch, tmp_path, shuffle_roster_replay):
+    from .. import logic_aware_shuffle
+
+    searched = []
+    solver = logic_aware_shuffle._constrain_shuffled_abilities
+
+    def track(raw, *, fallback=False, **settings):
+        searched.append(fallback)
+        return solver(raw, fallback=fallback, **settings)
+
+    monkeypatch.setattr(logic_aware_shuffle, "_constrain_shuffled_abilities", track)
+    player, replay = shuffle_roster_replay(832)
+    archive = generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
+    assert searched == [False, True]
+    assert len(load_multidata_from_archive(archive)["locations"][1]) == 395

@@ -200,3 +200,25 @@ qualified access route, but was not responsible for these six recoveries.
 Sixteen reviewed Shuffle roster shortages and three unsupported Room 4-16
 profiles remained in this replay. This is the original failure subset, not
 a rerun of the 1,967 previously accepted profiles.
+
+### Preserve earlier repairs when adding a new reviewed alternative
+
+The original same-room Sir Kibble Smash route is a separate Standard
+alternative for Peppermint 7-19. New OR routes can change the order of a
+bounded source search, even though they cannot invalidate a previously
+valid assignment. Standard Shuffle searches the complete catalog first.
+Only if it cannot resolve the search and has no proved cut does it make a
+second bounded pass that omits explicitly marked additive witnesses from
+the candidate search. The second pass can propose assignments; it cannot
+reject a world or prove a shortage. Every proposed repair is validated
+against the full catalog before fill and the final all-check audit. It
+does not reroll or change the number of cross-pool exchanges.
+
+
+Replaying the original 33 failures after the Moonlight Hammer and local
+Peppermint Smash additions yields 24 archives, five reviewed roster
+shortages, three unsupported Room 4-16 profiles, and one unresolved
+bounded source search (case 1418, seed 314579376). All earlier rescued
+profiles still generate. The unresolved seed was already rejected; it is
+not now classified as a proved shortage. The 1,967 originally accepted
+profiles were not part of this replay.

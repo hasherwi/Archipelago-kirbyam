@@ -122,3 +122,29 @@ while the reviewed native 141 left-forward and native 176 Goal 2 drink routes
 require Burning on disjoint Flamer and Batafire source families. The generation
 audit reconstructs this conservative shared-roster capacity conflict rather
 than counting bounded-search exhaustion or a rejected seed as success.
+
+## Local fixed Sir Kibble Smash
+
+Seed 191 (Standard fixed Shuffle, gating and Area Keys off) twice reached
+the original n212 east feeder, entered n216 and swallowed original Sir
+Kibble body 0x088C13EC. Smash equipped at f1606. No ability is carried
+between rooms after acquiring it. Grounded side attacks broke the actual
+six F5 cells by f2382; Up at original chest 0x088C1380 set native flag 36
+at f2703, still Smash and 6 HP. Omitting inhale leaves Normal; omitting
+the strikes leaves the six cells intact; omitting Up leaves the cleared
+chest unopened. The only P1 hurt guard was on the initial Normal approach
+[f1206, f1403); it did not affect swallow, terrain, or the reward.
+Controller trace SHA-256:
+`fe23f1b840ac472e8ae3366c9c62262d520df9c197ec4b6e0b8f9a782afefbef`.
+
+The exact route reuses the existing independent Peppermint Hub 2 feeder,
+tests the actual fixed source and permission (when gated), and does not
+assume a modern live random draw, AP server credit, or a projectile grant.
+The independent Hub 2 feeder was also replayed twice in full from the n291
+west arrival, with original mirrors into n215 (f1152), n212 (f4485), and the
+exact n216 east landing (f5825). The source then equips Smash at f6334,
+clears the six F5s by f7110 and awards the exact native chest at f7431.
+The omitted actions remain negative; approach hurt prevention is off during
+mirrors, swallow, the bank and the award. This does not grant n291 access.
+Full-source trace SHA-256
+`fc9769adb17ace4ede6aec6b2acc3fda0bf1749a0e95dde9bc7dcb07e4d85f3e`.

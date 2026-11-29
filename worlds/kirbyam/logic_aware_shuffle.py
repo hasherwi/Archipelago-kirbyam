@@ -85,10 +85,12 @@ def _graph_constraint(
     return Constraint(name, frozenset(keys), frozenset(wanted), accepts, graphs if applies is None else ())
 
 
-def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_keys: bool) -> tuple[Constraint, ...]:
+def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_keys: bool,
+                 *, fallback: bool = False) -> tuple[Constraint, ...]:
     from .peg_traversal import short_peg_graphs
     from .traversal_rules import (extra_traversal_targets, target_applies, target_graphs,
                                   target_uses_standard_carry_limit)
+    from .traversal_data import room_traversal_graph
 
     results: list[Constraint] = []
     if room16:
@@ -104,7 +106,12 @@ def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_ke
             condition = row.get("requires_guaranteed_source")
             alternatives = row.get("requires_any_guaranteed_source", (condition,) if condition else ())
             keys = frozenset(source["source_key"] for source in alternatives)
-            graphs = target_graphs(row, area_keys, advanced=False) + short_peg_graphs(row["id"], area_keys)
+            if fallback and (excluded := row.get("repair_fallback_excludes")):
+                graphs = tuple(room_traversal_graph(row["id"], name, area_keys) for name in row["graphs"]
+                               if name not in excluded and name not in row.get("advanced_graphs", ()))
+            else:
+                graphs = target_graphs(row, area_keys, advanced=False)
+            graphs += short_peg_graphs(row["id"], area_keys)
             applies = lambda policy, target=row: target_applies(target, policy)
             # Once a bounded, source-backed target works, never deliberately
             # disable its scope and let legacy permissive fallback count as a fix.
@@ -316,16 +323,45 @@ class Assignment:
 def constrain_shuffled_abilities(
         raw: dict[str, Any], *, include_statues: bool, require_all: bool, room16: bool, area_keys: bool,
 ) -> dict[str, Any]:
-    """Select a deterministic repair; never draw another seed.
+    """Select a deterministic repair; never draw another seed."""
+    settings = dict(include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys)
+    try:
+        return _constrain_shuffled_abilities(raw, **settings)
+    except ValueError as error:
+        if (getattr(error, "_kirby_source_planning", (None,))[0] != "source_search_exhausted"
+                or not require_all
+                or not any(row.get("repair_fallback_excludes") for row in room_traversal_targets("metal"))):
+            raise
+        # More OR routes can change the bounded neighbor order. Try the stable
+        # subset only as a second search; its failure is not proof for the world.
+        try:
+            result = _constrain_shuffled_abilities(raw, **settings, fallback=True)
+        except ValueError as backup:
+            if not hasattr(backup, "_kirby_source_planning"):
+                raise
+            raise error from None
+        initial = SourcePolicy(raw, include_statues)
+        policy = SourcePolicy(result, include_statues)
+        if not all(rule.accepts(policy) for rule in _constraints(initial, require_all, room16, area_keys)):
+            raise error from None
+        logging.getLogger("Kirby & The Amazing Mirror").info(
+            "KirbyAM Standard Shuffle reused the base route search and validated all current routes",
+        )
+        return result
 
-    Prefer the drawn rosters. After a proven enemy capacity cut, try at most
+
+def _constrain_shuffled_abilities(
+        raw: dict[str, Any], *, include_statues: bool, require_all: bool, room16: bool, area_keys: bool,
+        fallback: bool = False,
+) -> dict[str, Any]:
+    """Prefer the drawn rosters. After a proven enemy capacity cut, try at most
     one enemy/world-statue exchange. When only statues can grant abilities
     (enemy weight 100), allow the existing missing-ability reservation instead.
     """
     if raw.get("mode") != 1 or _REPAIR_FIELDS & raw.keys():
         raise ValueError("Logic-aware shuffle requires an unmodified Shuffled policy")
     initial = SourcePolicy(raw, include_statues)
-    constraints = _constraints(initial, require_all, room16, area_keys)
+    constraints = _constraints(initial, require_all, room16, area_keys, fallback=fallback)
     assignments = shuffled_source_grants(raw, include_statues)
     original_statue_abilities = {grant for key, grant in assignments.items() if key.startswith("STATUE:")}
     reserve_pool = (set(raw["allowed_abilities"]) - {"Mini"} - original_statue_abilities
@@ -421,8 +457,12 @@ def constrain_shuffled_abilities(
         selected = search(start, failures, base, reserve=True)
         reserve_evaluated = _MAX_CANDIDATES - remaining
     if selected is None:
-        shortage = proven_roster_shortage(
-            raw, include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys)
+        if fallback:
+            if include_statues and require_all and 0 <= raw.get("ability_randomization_no_ability_weight", 100) < 100:
+                shortage = _assignment_roster_shortage(constraints, initial, assignments)
+        else:
+            shortage = proven_roster_shortage(
+                raw, include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys)
         if shortage:
             eligible = _pool_exchange_candidates(shortage, assignments, degree, bounded=False)
             preferred = _pool_exchange_candidates(shortage, assignments, degree)
@@ -480,9 +520,10 @@ def constrain_shuffled_abilities(
         # A cut on the original roster does not prove that a changed roster
         # failed for the same reason. Never certify an unproven trade failure.
         if shortage and not viable_exchanges:
-            logging.getLogger("Kirby & The Amazing Mirror").info(ROSTER_EVIDENCE + json.dumps({
-                "source_policy": raw, "shortage": shortage,
-            }, sort_keys=True))
+            if not fallback:
+                logging.getLogger("Kirby & The Amazing Mirror").info(ROSTER_EVIDENCE + json.dumps({
+                    "source_policy": raw, "shortage": shortage,
+                }, sort_keys=True))
             raise source_planning_failure(
                 KirbyAmShuffleRosterError(ROSTER_REJECTION), "reviewed_roster_shortage",
                 roster_shortage=shortage, exchange_audit=exchange_audit,

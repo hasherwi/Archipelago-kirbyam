@@ -336,6 +336,12 @@ def _validate_graphs(row: Mapping[str, Any], source_sets: Mapping[str, Any], gra
     if (not isinstance(advanced, list) or any(not isinstance(name, str) for name in advanced)
             or len(set(advanced)) != len(advanced) or any(name not in row["graphs"] for name in advanced)):
         raise ValueError(f"Invalid advanced traversal graph list: {row['id']}")
+    fallback = row.get("repair_fallback_excludes", [])
+    if (not isinstance(fallback, list) or any(not isinstance(name, str) for name in fallback)
+            or len(set(fallback)) != len(fallback)
+            or any(name not in row["graphs"] or name in advanced for name in fallback)
+            or fallback and (row["kind"] != "metal" or not (set(row["graphs"]) - set(fallback) - set(advanced)))):
+        raise ValueError(f"Invalid Shuffle repair fallback graph list: {row['id']}")
     renewable = row.get("renewable_applicability_graphs", [])
     if (not isinstance(renewable, list) or any(not isinstance(name, str) for name in renewable)
             or len(set(renewable)) != len(renewable)

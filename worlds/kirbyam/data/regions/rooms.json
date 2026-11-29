@@ -18757,6 +18757,9 @@
           "kind": "metal",
           "native_room": 216,
           "location": "MINOR_CHEST_PEPPERMINT_PALACE_7_19",
+          "repair_fallback_excludes": [
+            "peppermint291_local_fixed_smash"
+          ],
           "graphs": {
             "peppermint291_local_missile": {
               "version": 1,
@@ -18842,6 +18845,95 @@
                   ],
                   "metal_evidence": {
                     "Missile": "Ability Trials row 187: local Sir Kibble grants Missile; rocket clears all six native F5 metal tiles (28–30,5–6) and Kirby opens exact chest 0x088C1380, flag 36 mask 16. 6 HP retained; no other equipment, helpers, or AP acknowledgement."
+                  }
+                }
+              ]
+            },
+            "peppermint291_local_fixed_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_2"
+              },
+              "nodes": [
+                {
+                  "id": "metal_216_smash:hub291",
+                  "native_room": 291
+                },
+                {
+                  "id": "metal_216_smash:arrival215",
+                  "native_room": 215
+                },
+                {
+                  "id": "metal_216_smash:arrival212",
+                  "native_room": 212
+                },
+                {
+                  "id": "metal_216_smash:arrival216_right",
+                  "native_room": 216
+                },
+                {
+                  "id": "metal_216_smash:kibble",
+                  "native_room": 216
+                },
+                {
+                  "id": "metal_216_smash:chest",
+                  "native_room": 216
+                }
+              ],
+              "starts": [
+                "metal_216_smash:hub291"
+              ],
+              "required_targets": [
+                "metal_216_smash:chest"
+              ],
+              "sources": [
+                {
+                  "id": "0x088C13EC",
+                  "node": "metal_216_smash:kibble",
+                  "source_key": "SIR_KIBBLE",
+                  "acquisition_evidence": "dev-docs/ordinary-216-source-carrier-contract.md native local Smash: swallow the original Sir Kibble body, 0x088C13EC, from the reviewed east arrival. The observed finite output in fixed Shuffle seed 191 is Smash; not a projectile or retry proof."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "SIR_KIBBLE",
+                "ability": "Smash",
+                "fixed": true
+              },
+              "routes": [
+                {
+                  "from": "metal_216_smash:hub291",
+                  "to": "metal_216_smash:arrival215",
+                  "room_transition": true,
+                  "evidence": "Reviewed ordinary Hub 2 feeder with ordinary block clearing and no 7-19 chest dependency; docs/traversal-logic.md#rope_217_6_5 and dev-docs/ordinary-216-source-carrier-contract.md. This predecessor is not part of the seed 1074 replay. Actual 291 to 215 entrance lands at (27,29)."
+                },
+                {
+                  "from": "metal_216_smash:arrival215",
+                  "to": "metal_216_smash:arrival212",
+                  "room_transition": true,
+                  "evidence": "Reviewed ordinary Hub 2 feeder with ordinary block clearing and no 7-19 chest dependency; docs/traversal-logic.md#rope_217_6_5 and dev-docs/ordinary-216-source-carrier-contract.md. This predecessor is not part of the seed 1074 replay. Actual 215 to 212 entrance lands at (74,9)."
+                },
+                {
+                  "from": "metal_216_smash:arrival212",
+                  "to": "metal_216_smash:arrival216_right",
+                  "room_transition": true,
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native local Smash: take original n212 door to n216 east. No other arrival is credited."
+                },
+                {
+                  "from": "metal_216_smash:arrival216_right",
+                  "to": "metal_216_smash:kibble",
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native local Smash: Normal reaches the original Sir Kibble on the east approach. The P1 hurt guard used for approach only is off before the original back-inhale and swallow."
+                },
+                {
+                  "from": "metal_216_smash:kibble",
+                  "to": "metal_216_smash:chest",
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native local Smash: grounded side Hammer move clears all six native F5 (28\u201330,5\u20136) and Up opens original chest 0x088C1380, native flag 36. Omit strikes or Up and the chest does not open.",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "metal_evidence": {
+                    "Smash": "dev-docs/ordinary-216-source-carrier-contract.md native local Smash: grounded side Hammer move clears all six native F5 (28\u201330,5\u20136) and Up opens original chest 0x088C1380, native flag 36. Omit strikes or Up and the chest does not open."
                   }
                 }
               ]

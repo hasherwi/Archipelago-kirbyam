@@ -70,6 +70,8 @@
 '493':
   seed: 361512893
   policy_seed: 6511953855151131244
+  checks: 140
+  exchange: null
   player_yaml:
     description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
     game: Kirby & The Amazing Mirror

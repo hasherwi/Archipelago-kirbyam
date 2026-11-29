@@ -533,3 +533,22 @@ def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
                 has=state.has, can_reach_region=lambda name, player: name == hub and hub_access,
             )
             assert peg.access_rule(state_at_peg) is expected
+
+
+
+@pytest.mark.parametrize("fallback,advanced", [
+    ("new", []),
+    (["absent"], []),
+    (["new", "new"], []),
+    (["new"], ["new"]),
+    (["local", "new"], []),
+])
+def test_shuffle_search_fallback_never_excludes_an_unknown_or_all_standard_graphs(
+        rooms, payload, fallback, advanced):
+    from ..traversal_data import _validate_graphs
+
+    row = rooms[OWNER]["traversal"]["targets"][0]
+    row.update(kind="metal", repair_fallback_excludes=fallback, advanced_graphs=advanced)
+    row["graphs"]["new"] = deepcopy(payload)
+    with pytest.raises(ValueError, match="Invalid Shuffle repair fallback graph list"):
+        _validate_graphs(row, {}, {})

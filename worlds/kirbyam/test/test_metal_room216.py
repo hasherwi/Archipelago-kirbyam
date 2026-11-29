@@ -330,3 +330,38 @@ def test_guaranteed_peppermint_missile_is_an_independent_generation_alternative(
         world, "Missile", rules._progression_permissions()[0]["peppermint_7_19_local_kibble"],
         rules._progression_permissions()[0],
     )
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
+def test_local_smash_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 191, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (frozenset(decoded["locations"][1]), True)
+    graph = room_traversal_graph(TARGET, "peppermint291_local_fixed_smash", bool(keys))
+    wanted, = graph.required_targets
+    owned = frozenset({"Smash Ability"})
+    for multiworld in (original, tracker):
+        kirby = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert resolver.grant("SIR_KIBBLE", lambda _: True).guaranteed == {"Smash"}
+        assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(wanted)
+        assert not graph.evaluate(resolver, frozenset(), True).reaches(wanted)
+        route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        state = SimpleNamespace(has=lambda item, player: item in owned,
+                                can_reach_region=lambda region, player: region == OWNER)
+        assert not route(state)
+        state.can_reach_region = lambda region, player: region == PEPPERMINT
+        assert route(state)
+    source, = graph.placements
+    assert source.identity == "0x088C13EC"
+    assert not graph.routes[-1].room_transition
+    for bad in (policy(), policy(1, pool=["Missile"]), policy(2, pool=["Smash"], weight=0)):
+        assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)
