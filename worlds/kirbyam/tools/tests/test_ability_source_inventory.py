@@ -230,6 +230,13 @@ class BombarNativeContractTests(unittest.TestCase):
         self.assertEqual(bomb['constructor_calls_per_helper_invocation'], 1)
         self.assertEqual(missile['constructor_calls_per_helper_invocation'], 2)
         self.assertIn('simultaneous', missile['output_relationship'])
+        self.assertIn('unk83 == 0 and x >> 8 <= unkA0', bomb['branch'])
+        self.assertIn('x >> 8 >= unkA0', bomb['branch'])
+        self.assertEqual(bomb['spawn_offset'], '(x >> 8, (y >> 8) + 8)')
+        self.assertIn('either branch attempts both missiles', missile['branch'])
+        self.assertEqual(missile['spawn_offsets'], {
+            'facing_flag1_set': [[-12, 10], [16, 10]], 'facing_flag1_clear': [[12, 10], [-16, 10]],
+        })
         self.assertFalse(missile['behavior_counter_is_expiry'])
         self.assertEqual(missile['behavior_counter_initial'], 256)
         self.assertEqual(missile['homing_speed_caps'], {'subtype0': 416, 'subtype1': 512})
@@ -255,6 +262,25 @@ class BombarNativeContractTests(unittest.TestCase):
             self.assertEqual(row['logic'], 'advanced')
             self.assertEqual(generation_contract_before_shared_expiry(row, inventory), extract.bombar_output_contract(
                 inventory['decomp_file_sha256']['src/bombar.c'], row['type_id']))
+
+
+class BoundedEncounterEvidenceTests(unittest.TestCase):
+    def test_frosty_large_cube_checks_exact_control_without_claiming_renewal(self):
+        import json
+
+        inventory = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+        identity = 'room:825/template:0x088CD3F0/encounter:56/src/mr_frosty.c:765/type:167'
+        row = next(r for r in inventory['encounter_sources'] if r['id'] == identity)
+        evidence = row['bounded_native_evidence']
+        controls = json.loads((extract.ROOT / evidence['record']).read_text(encoding='utf-8'))
+        self.assertEqual(controls['inventory_id'], identity)
+        self.assertEqual(len(controls['cases']), 7)
+        self.assertEqual({case['intake_type'] for case in controls['cases']}, {167})
+        self.assertEqual({case['intake_parent_template'] for case in controls['cases']}, {'0x088CD3F0'})
+        self.assertEqual({case['final']['ability'] for case in controls['cases']}, {0, 2, 7})
+        self.assertEqual(row['access']['status'], 'unresolved')
+        self.assertEqual(row['repeatability'], 'unresolved')
+        self.assertIn('No joined chest replay', evidence['scope'])
 
 
 class MinibossActivationContractTests(unittest.TestCase):

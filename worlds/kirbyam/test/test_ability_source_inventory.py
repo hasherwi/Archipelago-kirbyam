@@ -630,7 +630,7 @@ def test_room_source_review_cli_from_generated_slot(tmp_path, mode):
     assert 'Conditional native slot choice, not a fixed grant' in markdown
     assert 'unknown side' in markdown
     missile = next(line for line in markdown.splitlines()
-                   if '`room:539/template:0x088C2914/encounter:63/src/bombar.c:1260/type:179`' in line)
+                   if line.startswith('- `room:539/template:0x088C2914/encounter:63/src/bombar.c:1260/type:179`'))
     assert 'Swallowable; vanilla copy: Missile' in missile
     assert 'unknown side; acquisition unproven' in missile
     spark = next(line for line in markdown.splitlines() if '`room:591/template:0x088CB010`' in line)
@@ -705,7 +705,7 @@ def test_room_source_review_cli_reports_all_conditional_outputs_without_slot(tmp
     assert 'spawned parent body:' in rows[boss_endurance]
     assert rows[boss_endurance].endswith('[outside Adventure]')
 
-def test_encounter_readiness_cli_distinguishes_physical_witness_from_linked_alternative(tmp_path):
+def test_encounter_readiness_cli_distinguishes_bounded_alternatives_from_repeatability(tmp_path):
     import subprocess
     import sys
 
@@ -738,9 +738,11 @@ def test_encounter_readiness_cli_distinguishes_physical_witness_from_linked_alte
     evidence = small_row['acquisition_evidence']
     assert json.loads((ROOT / evidence['record']).read_text(encoding='utf-8'))['inventory_id'] == small
     large_kind, large_row = rows[large]
-    assert large_kind == 'linked_witness_review' and large_row['acquisition_evidence'] is None
+    assert large_kind == 'bounded_acquisition'
+    large_evidence = large_row['acquisition_evidence']
+    assert json.loads((ROOT / large_evidence['record']).read_text(encoding='utf-8'))['inventory_id'] == large
     assert large_row['branch'] != small_row['branch']
-    assert large_row['side_status'] == 'unknown' and large_row['acquisition_status'] == 'unresolved'
+    assert large_row['side_status'] == large_row['acquisition_status'] == 'bounded_fixture'
     assert small_row['exclusive_spawn_group'] == large_row['exclusive_spawn_group'] == parent + '/choice:mr_frosty_cube_size'
     assert small_row['exact_witness_references'] == large_row['exact_witness_references'] == [{
         'path': 'rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/traversal/targets/0/graphs/generated_ice/sources/0',

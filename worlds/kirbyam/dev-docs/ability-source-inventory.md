@@ -233,15 +233,14 @@ evidence, independent of the optional slot policy. Its counts are inventory
 rows, not distinct encounters, completed playthroughs, or newly usable routes.
 
 For example, the Olive Goal Game 2 `generated_ice` graph lists both n825
-Frosty cube sizes as exclusive alternatives. The small cube has an exact
-bounded acquisition fixture from a configured lower arrival; the large cube
-has the graph reference but no matching acquisition witness. Neither result
-proves retry, arbitrary arrival, or carry clearance. The n955 small-cube
-fixture has evidence too, but remains outside Adventure and is not queued
-as another candidate. Complete the missing branch and source-side evidence
-before reusing the witness. A fixed non-Normal child with a documented
-trigger and branch is a more useful next acquisition test than a child
-missing those basics. Normal-only, immune, roulette and unknown outcomes
+Frosty cube sizes as exclusive alternatives. Both cubes have exact bounded
+acquisition fixtures: the small cube from a configured lower arrival and the
+large cube from seven matched native intake controls in the upper arena.
+Neither result proves retry, arbitrary arrival, or carry clearance. The n955
+small-cube fixture has evidence too, but remains outside Adventure and is not
+queued as another candidate. Keep each witness within its demonstrated scope.
+A fixed non-Normal child with a documented trigger and branch is a more useful
+next acquisition test than a child missing those basics. Normal-only, immune, roulette and unknown outcomes
 stay separate in the export.
 
 The ROM extractor preserves authored side evidence only when the canonical

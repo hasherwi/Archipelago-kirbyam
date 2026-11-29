@@ -252,7 +252,11 @@ def bombar_output_contract(source_hash: str, type_id: int) -> dict | None:
     if type_id == 178:
         result.update(
             generation_function='sub_080D95A4', attack_callback='sub_080D8F34',
-            activation='direction/subtype-specific horizontal threshold during bomb attack',
+            activation='sub_080D8F34 bomb-run callback after its early-exit check',
+            branch=('template subtype1 nonzero: x >> 8 >= unkA0; '
+                    'template subtype1 zero: unk83 == 0 and x >> 8 <= unkA0'),
+            threshold_spacing='unk9E selects 0x24 when nonzero or 0x30 when zero; add for rightward, subtract for leftward',
+            spawn_offset='(x >> 8, (y >> 8) + 8)',
             constructor_calls_per_helper_invocation=1,
             collision_expiry='sub_080D9708: collision mask0x4 triggers destruction',
             native_grant_source_key='BOMBAR_BOMB',
@@ -261,6 +265,11 @@ def bombar_output_contract(source_hash: str, type_id: int) -> dict | None:
         result.update(
             generation_function='sub_080D9764', attack_callback='sub_080D9388',
             activation='animation6 and header.unk1 == 3',
+            branch='Rand16() & 1 selects constructor argument 0 when nonzero, 1 otherwise; either branch attempts both missiles',
+            spawn_offsets={
+                'facing_flag1_set': [[-12, 10], [16, 10]],
+                'facing_flag1_clear': [[12, 10], [-16, 10]],
+            },
             constructor_calls_per_helper_invocation=2,
             output_relationship='two simultaneous objects at separate offsets, not alternative outputs',
             native_subtype_branch='Rand16() & 1 selects subtype0; otherwise subtype1; same subtype for both missiles',
@@ -993,6 +1002,13 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                 'record': 'dev-docs/generated-frosty825-native-acceptance.json',
                 'compartment': 'room825 lower arrival to upper arena, live original Frosty',
                 'scope': 'Nine matched 1 HP cases; conditional small-cube acquisition only. Other attack timings and safe combat/carry suffix remain uncertified.'}
+        if record['id'] == 'room:825/template:0x088CD3F0/encounter:56/src/mr_frosty.c:765/type:167':
+            record['bounded_native_evidence'] = {
+                'record': 'dev-docs/frosty825-large-cube-controls.json',
+                'compartment': 'room825 upper arena, released large cube from the live original Frosty',
+                'scope': ('Seven matched finite intake controls, including native Normal, wrong grant, '
+                          'permission held or omitted, and singleton live Ice. No joined chest replay, '
+                          'arbitrary arrival, guaranteed attack entry, renewal or carry is certified.')}
         if record['id'] == 'room:955/template:0x088D5CD0/encounter:56/src/mr_frosty.c:762/type:166':
             record['bounded_native_evidence'] = {
                 'record': 'dev-docs/generated-frosty-native-acceptance.json',
@@ -1031,12 +1047,17 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
     by_template = {(p['native_room'], p['template_address'].lower()): p for p in placements}
 
     def bind(source, native_room):
+        # Explicit inventory bindings and source choices need not have a single
+        # legacy source_key; leave those to the authored witness.
+        source_key = source.get('source_key')
+        if source_key is None:
+            return
         matches = re.findall(r'(?:0x)?(08[89][0-9a-fA-F]{5}|8[89][0-9a-fA-F]{5})', source.get('id', ''))
         if not matches:
             return
         address = f"0x{int(matches[-1], 16):08x}"
         placement = by_template.get((native_room, address))
-        if placement is not None and placement['source_key'] == source['source_key']:
+        if placement is not None and placement['source_key'] == source_key:
             bindings[f"{native_room}:{source['id']}"] = placement['id']
 
     for traversal in iter_traversals(rooms):
@@ -1101,11 +1122,11 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     result = build_inventory(args.rom.read_bytes(), args.decomp,
-                             json.loads((ROOT / 'data/regions/rooms.json').read_text()),
-                             json.loads((ROOT / 'data/enemies.json').read_text()))
+                             json.loads((ROOT / 'data/regions/rooms.json').read_text(encoding='utf-8')),
+                             json.loads((ROOT / 'data/enemies.json').read_text(encoding='utf-8')))
     previous = json.loads((ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
     preserve_reviewed_compartments(previous, result)
-    args.output.write_text(json.dumps(result, indent=2) + '\n')
+    args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(f"{len(result['rooms'])} rooms, {len(result['placements'])} placements, "
           f"{len(result['encounter_calls'])} controller/call-site candidate pairs")
 
