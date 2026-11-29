@@ -27,6 +27,7 @@ from .traversal_data import graph_items, room_traversal_targets
 _MAX_CANDIDATES = 640
 _MAX_DONORS_PER_GRANT = 3
 _BRANCH_WIDTH = 4
+_MAX_ROSTER_CUT_CAPACITY = 3
 ROSTER_EVIDENCE = "KirbyAM Standard Shuffle roster evidence: "
 ROSTER_REJECTION = (
     "KirbyAM Standard Shuffle cannot supply a required reviewed route from this seed's fixed grant rosters. "
@@ -193,12 +194,12 @@ def _shared_roster_cut(
     for statue in (False, True):
         counts = Counter(value for key, value in movable.items() if key.startswith("STATUE:") == statue)
         singletons = [frozenset({ability}) for ability, count in sorted(counts.items())
-                      if ability != "Normal" and count in (1, 2)]
+                      if ability != "Normal" and 1 <= count <= _MAX_ROSTER_CUT_CAPACITY]
         # Use the graph's accepted equipment families, not a hard-coded list
         # of pegs or abilities. Bound the capacity certificate to four demands.
         families = {rule.wanted & (pools[statue] - {"Normal"}) for rule in constraints}
         groups = singletons + sorted((group for group in families if 2 <= len(group) <= 3
-                                      and sum(counts[ability] for ability in group) <= 3),
+                                      and sum(counts[ability] for ability in group) <= _MAX_ROSTER_CUT_CAPACITY),
                                      key=lambda group: tuple(sorted(group)))
         for group in groups:
             capacity = sum(counts[ability] for ability in group)

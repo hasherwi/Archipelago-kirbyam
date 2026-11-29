@@ -230,3 +230,28 @@ def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
     }
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=True, area_keys=False)
+
+def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog):
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
+
+    caplog.set_level("INFO", logger=KirbyAmWorld.game)
+    fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_63.yaml"
+    with pytest.raises(KirbyAmShuffleRosterError):
+        generate_archive_from_fixture(fixture, tmp_path, seed=98094939, player_filename="63-0.yaml")
+    assert not list(tmp_path.glob("*.zip"))
+    line, = (record.message for record in caplog.records if record.message.startswith(ROSTER_EVIDENCE))
+    proof = json.loads(line[len(ROSTER_EVIDENCE):])
+    raw = proof["source_policy"]
+    assert raw["seed"] == 6888569353697909288
+    assert counts_by_pool(raw, True)[0]["Missile"] == 3
+    assert proof["shortage"] == {
+        "ability": "Missile", "pool": "enemy", "available": 3,
+        "targets": {
+            "metal_216_chest": ["SIR_KIBBLE"],
+            "metal_537_beginning_notes": ["BOMBAR"],
+            "metal_707_to_712": ["WADDLE_DOO"],
+            "metal_708_743_dead_end": ["GOLEM"],
+        },
+    }
+    assert proof["shortage"] == proven_roster_shortage(
+        raw, include_statues=True, require_all=True, room16=False, area_keys=False)
