@@ -1956,6 +1956,67 @@
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_07"
               }
             },
+            "local_fixed_hot_head_wheel": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_07"
+              },
+              "nodes": [
+                {
+                  "id": "east_140",
+                  "native_room": 140
+                },
+                {
+                  "id": "east_108",
+                  "native_room": 108
+                },
+                {
+                  "id": "chest",
+                  "native_room": 108
+                }
+              ],
+              "starts": [
+                "east_140"
+              ],
+              "required_targets": [
+                "chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "HOT_HEAD",
+                "ability": "Wheel",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088B7144",
+                  "inventory_id": "room:108/template:0x088B7144",
+                  "source_key": "HOT_HEAD",
+                  "node": "east_108",
+                  "acquisition_evidence": "docs/traversal-logic.md#local-fixed-hot-head-wheel-route; Directly swallow original east n108 Hot Head after the independent Normal mirror entry."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "east_140",
+                  "to": "east_108",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "docs/traversal-logic.md#local-fixed-hot-head-wheel-route; Original west n140 (1,8) to east n108 (58,12) with Normal, no n110 reset."
+                },
+                {
+                  "from": "east_108",
+                  "to": "chest",
+                  "capability": "wheel_race",
+                  "allowed_abilities": [
+                    "Wheel"
+                  ],
+                  "evidence": "docs/traversal-logic.md#local-fixed-hot-head-wheel-route; Original local Hot Head fixed Wheel, zero carry, original two-launch gate sequence to exact #3960567."
+                }
+              ]
+            },
             "statues": {
               "version": 1,
               "status": "reviewed",

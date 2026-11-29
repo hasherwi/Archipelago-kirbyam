@@ -1815,6 +1815,25 @@ actual grant and Wheel unlock policy. The existing reset route remains a
 separate option. This proof does not establish a direct statue start or
 enable a carry cap for the whole Wheel Race check.
 
+
+### Local fixed Hot Head Wheel route
+
+Standard fixed Shuffle seed 473 began at a prepared canonical east n140
+arrival at 6 HP. The graph uses the existing independently reachable
+Rainbow Route Room 1-07 (n140), not a new Central-to-room route. Kirby stays
+Normal through original n140 (1,8) → east n108 (58,12) at frame 2949, at
+4 HP after two ordinary feeder hits. Directly swallow original Hot Head
+`0x088B7144` at frame 3116 to equip that seed's fixed Wheel at 3191. No
+n140 Wheelie, fixture grant, room reset, or post-copy crossing is used.
+The stock two-launch race reaches event `0x088B7288` at frame 3754 and
+sets the native chest flag for exact lower chest `3960567`, with 4 HP
+throughout n108. Two cold replays match, and omitting the inhale, final
+Wheel launch, or chest Up prevents the award. Sealed trace SHA-256
+`2f35235eeb860f11d9b9e72940eb71f378efa355ae29d578e9b16f43c1135e95`.
+No AP acknowledgment or One-Hit claim. Require the exact fixed grant and
+Wheel permission when gating is enabled. The other Wheel witnesses,
+unverified profiles, and the production carry cutoff are unchanged.
+
 ### Direct west n190 live statue route
 
 The reviewed live-statue profile is Completely Random, randomized statues,

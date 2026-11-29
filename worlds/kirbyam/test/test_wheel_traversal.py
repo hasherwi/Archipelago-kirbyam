@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from contextlib import ExitStack
+from dataclasses import replace
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,7 +12,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..traversal import STANDARD_CARRY_LIMIT, SourcePolicy
+from ..traversal import STANDARD_CARRY_LIMIT, Grant, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph
 from ..wheel_traversal import (
     CENTRAL_REGION, COPY_ROOM_REGION, HUB_SWITCH_LABELS, LOCAL_SOURCE_REGION, RACE, RACE_ENTRANCE, wheel_graph,
@@ -32,7 +33,7 @@ def test_all_mode_statue_fallback_uses_actual_assignment(mode: int, statues: boo
         graph = room_traversal_graph(RACE["id"], witness, True)
         # Source feasibility resampling may put Wheel on a970-only statue
         # (for example Smash). The statues toggle does not guarantee that the
-        # ordinary hub graph has a provider; production ORs all three graphs.
+        # ordinary hub graph has a provider; production ORs the graph alternatives.
         providers = []
         for source in graph.placements:
             grant = policy.grant(source.source_key, lambda _: True)
@@ -47,6 +48,84 @@ def test_all_mode_statue_fallback_uses_actual_assignment(mode: int, statues: boo
                               allow_documented_retries=True).reaches("chest") == (expected and not gating)
         reachable.append(actual)
     assert any(reachable)
+
+
+@pytest.mark.parametrize("gating", [0, 1], ids=["native-profile", "gated-control"])
+def test_exact_fixed_hot_head_wheel_route_matches_generator_and_tracker(monkeypatch, tmp_path, gating):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal="defeat_any_area_boss",
+                   area_keys=0, ability_gating=gating, ability_randomization_mode=1,
+                   ability_randomization_no_ability_weight=0, ability_randomization_statues=0,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 473, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960567 in locations
+
+    local = room_traversal_graph(RACE["id"], "local_fixed_hot_head_wheel")
+    assert local.access_region == LOCAL_SOURCE_REGION == "REGION_RAINBOW_ROUTE/ROOM_1_07"
+    assert not RACE.get("enforce_standard_carry_limit") and not graph_items(local)
+    source, = local.placements
+    assert (source.identity, source.source_key, source.renewable) == ("0x088B7144", "HOT_HEAD", False)
+    assert local.required_guaranteed_source == ("HOT_HEAD", "Wheel") and local.requires_fixed_grant
+    rooms = {node.key: node.room for node in local.nodes}
+    approach, race = local.routes
+    assert approach.room_transition and approach.required_equipment == {"Normal"}
+    assert (rooms[approach.source], rooms[approach.target]) == (140, 108)
+    assert rooms[source.node] == rooms[race.source] == rooms[race.target] == 108
+    assert race.capability == "wheel_race" and race.allowed_abilities == {"Wheel"}
+    assert not any(edge.resets_room_instance for edge in local.routes)
+
+    def probe(items, region=LOCAL_SOURCE_REGION):
+        return SimpleNamespace(has=lambda name, player: name in items,
+                               can_reach_region=lambda name, player: name == region)
+
+    owned = frozenset({"Wheel Ability"})
+    original_grant = SourcePolicy.grant
+
+    def hot_head_only(self, key, permit, native_grants=(), *, native_room=None):
+        if key == "HOT_HEAD":
+            return original_grant(self, key, permit, native_grants, native_room=native_room)
+        return Grant(frozenset())
+
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        state, checks, goal = _swept_state(multiworld)
+        assert (checks, goal) == (locations, True)
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("HOT_HEAD", lambda _: True).guaranteed == {"Wheel"}
+        entrance = multiworld.get_entrance(RACE_ENTRANCE, 1)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960567)
+        assert entrance.can_reach(state) and chest.can_reach(state)
+        result = local.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(position.node == "chest" and position.equipped == "Wheel"
+                   and position.carried_room_transitions == 0 for position in result.positions)
+        assert not replace(local, placements=()).evaluate(
+            resolver, owned, bool(gating), advanced_logic=False).reaches("chest")
+
+        with monkeypatch.context() as isolated:
+            isolated.setattr(SourcePolicy, "grant", hot_head_only)
+            assert entrance.access_rule(probe(owned))
+            assert not entrance.access_rule(probe(owned, RACE["region"]))
+            assert entrance.access_rule(probe(frozenset())) is not bool(gating)
+            isolated.setattr(SourcePolicy, "grant", lambda *args, **kwargs: Grant(frozenset()))
+            assert not entrance.access_rule(probe(owned))
+
+        with monkeypatch.context() as cut:
+            cut.setattr(entrance, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(LOCAL_SOURCE_REGION, 1)
+            assert 3960567 not in checks and not chest.can_reach(independent)
+
+    for wrong in (policy(0), policy(1, pool=["Fire"]), policy(1, pool=["Wheel"], weight=100),
+                  policy(2, pool=["Wheel"])):
+        assert not local.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches("chest")
+    assert wheel_graph(False).evaluate(policy(0), owned, bool(gating),
+                                      advanced_logic=False).reaches("chest")
 
 
 def test_only_audited_return_resets_room_and_retains_wheel() -> None:
