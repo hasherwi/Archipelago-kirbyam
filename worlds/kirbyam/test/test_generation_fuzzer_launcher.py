@@ -697,17 +697,23 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
 
 
 @pytest.mark.parametrize("mutation", ["none", "budget", "advanced", "wrong_roster", "wrong_cut", "omitted_proof", "retired_burning", "retired_missile"])
-def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str) -> None:
+def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str, monkeypatch) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
     from ..logic_aware_shuffle import ROSTER_EVIDENCE, ROSTER_REJECTION
     from ..options import Goal
     import random
 
     launcher = load_launcher()
-    # Case 210 retains four disjoint Hammer/Smash/Stone demands. The old
-    # Burning and Missile examples are not proofs once their new routes exist.
+    # Reconstruct the case 210 catalog before the short Sparky and Rocky
+    # alternatives. The explicitly retired examples use the current catalog.
     old_burning = mutation == "retired_burning"
     old_missile = mutation == "retired_missile"
+    if not (old_burning or old_missile):
+        from ..traversal_data import room_traversal_targets
+
+        goal1 = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_557_goal1_tomato")
+        monkeypatch.delitem(goal1["graphs"], "short_sparky_burning")
+        monkeypatch.delitem(goal1["graphs"], "short_first_rocky_hammer")
     weight, case, seed, policy_seed = (
         (65, 141, 313799105, 8307571545629204188) if old_burning else
         (61, 493, 361512893, 6511953855151131244) if old_missile else

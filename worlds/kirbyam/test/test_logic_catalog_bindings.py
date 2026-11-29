@@ -63,9 +63,15 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
         {"guaranteed_source": "BANG_BANG"},
         {"physical_minor_check": "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER"},
     ]}
-    routes = {name: rule for name, rule in routes.items() if name not in {key, race}}
+    ufo = "peppermint_7_19_east_statue_ufo"
+    throw = "rainbow_goal_2_giant_rocky_throw"
+    routes = {name: rule for name, rule in routes.items() if name not in {key, race, ufo, throw}}
     code = next(code for code, item in data.items.items() if item.label == "Missile Ability")
     items = dict(items)
+    ufo_code = next(code for code, item in data.items.items() if item.label == "UFO Ability")
+    assert items.pop(ufo_code) == (ufo,)
+    throw_code = next(code for code, item in data.items.items() if item.label == "Throw Ability")
+    assert items.pop(throw_code) == (throw,)
     assert key in items[code] and race in items[code]
     items[code] = tuple(name for name in items[code] if name not in {key, race})
     # Canonical semantic projection of the deleted standalone catalog.

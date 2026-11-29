@@ -325,6 +325,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     _omit_east_hammer_707(monkeypatch)
     _omit_short_batty_707(monkeypatch)
     _omit_local_smash_216(monkeypatch)
+    _omit_fixed_ufo_216(monkeypatch)
     _omit_local_stone_537(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
 
@@ -356,6 +357,7 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
     _omit_east_hammer_707(monkeypatch)
     _omit_short_batty_707(monkeypatch)
     _omit_local_smash_216(monkeypatch)
+    _omit_fixed_ufo_216(monkeypatch)
     _omit_local_stone_537(monkeypatch)
     import Main
 
@@ -435,7 +437,8 @@ def test_room16_shuffle_can_trade_unused_single_copy_enemy_grant(monkeypatch):
         assert degree[enemy] == 0 or counts_by_pool(raw, True)[0][initial[enemy]] > 1
         assert initial[statue] == "Missile"
     selected = constrain_shuffled_abilities(raw, **settings)
-    assert selected[SHUFFLE_POOL_EXCHANGE] == ("METAL_GUARDIAN", "STATUE:35390D")
+    assert selected[SHUFFLE_POOL_EXCHANGE] in candidates
+    assert selected[SHUFFLE_POOL_EXCHANGE][1] == "STATUE:35390D"
     assert Counter(shuffled_source_grants(selected, True).values()) == Counter(initial.values())
     assert static_room16_witness(SourcePolicy(selected, True))
 
@@ -511,6 +514,7 @@ def test_expanded_fuzz_493_historical_east_hammer_707(tmp_path, monkeypatch, cap
     _omit_short_batty_707(monkeypatch)
     player, replay = shuffle_roster_replay(493)
     _omit_local_smash_216(monkeypatch)  # Isolate the independently verified Hammer route.
+    _omit_fixed_ufo_216(monkeypatch)
     baseline = tmp_path / "without_hammer_route"
     with monkeypatch.context() as control:
         _omit_east_hammer_707(control)
@@ -693,6 +697,7 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
 
     row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
     with monkeypatch.context() as omitted:
+        _omit_fixed_ufo_216(omitted)
         omitted.delitem(row["graphs"], "short_giant_rocky_throw")
         with pytest.raises(ValueError, match="bounded assignment search") as refusal:
             generate_archive_from_fixture(archive_input, tmp_path / "without_throw", seed=replay["seed"],
@@ -734,9 +739,27 @@ def test_archived_fuzz_2_removes_goal1_cut_but_remains_unresolved(tmp_path, monk
 
 
 
-def test_archived_fuzz_498_still_has_four_families_for_three_grants(
+def _omit_fixed_ufo_216(monkeypatch):
+    from .. import traversal_rules
+    from ..data import data
+    from ..traversal_data import room_traversal_targets
+
+    routes, permissions = traversal_rules._progression_permissions()
+    code = data.item_key_to_id["ABILITY_UNLOCK_UFO"]
+    monkeypatch.setattr(traversal_rules, "_progression_permissions", lambda: (
+        {name: rule for name, rule in routes.items() if name != "peppermint_7_19_east_statue_ufo"},
+        {item: bindings for item, bindings in permissions.items() if item != code},
+    ))
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_216_chest")
+    monkeypatch.delitem(row["graphs"], "peppermint291_east_fixed_ufo")
+
+
+def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    import Main
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
+    from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     player, replay = shuffle_roster_replay(498)
     target_id = "metal_707_to_712"
@@ -752,6 +775,11 @@ def test_archived_fuzz_498_still_has_four_families_for_three_grants(
         return details["roster_shortage"]
 
     with monkeypatch.context() as prior:
+        _omit_fixed_ufo_216(prior)
+        assert shortage("without_ufo") == {
+            "abilities": ["Burning", "Missile", "Smash"], "pool": "enemy", "available": 3,
+            "targets": {**shared_families, "metal_708_743_dead_end": ["GOLEM"]},
+        }
         _omit_short_rocky_557(prior)
         assert shortage("after_batty_before_rocky") == {
             "abilities": ["Burning", "Missile", "Smash"], "pool": "enemy", "available": 3,
@@ -763,11 +791,40 @@ def test_archived_fuzz_498_still_has_four_families_for_three_grants(
             "targets": {target_id: ["WADDLE_DOO"], "metal_708_743_dead_end": ["GOLEM"]},
         }
 
-    assert shortage("both_witnesses") == {
-        "abilities": ["Burning", "Missile", "Smash"], "pool": "enemy", "available": 3,
-        "targets": {**shared_families, "metal_708_743_dead_end": ["GOLEM"]},
-    }
     assert not list(tmp_path.rglob("*.zip"))
+    worlds = []
+    run_main = Main.main
+
+    def capture(*args, **kwargs):
+        world = run_main(*args, **kwargs)
+        worlds.append(world)
+        return world
+
+    monkeypatch.setattr(Main, "main", capture)
+    archive = generate_archive_from_fixture(player, tmp_path / "with_ufo", seed=replay["seed"],
+                                            player_filename=player.name)
+    original, = worlds
+    decoded = load_multidata_from_archive(archive)
+    tracker = _rebuild_filled_archive(decoded, original)
+    checks = frozenset(decoded["locations"][1])
+    assert len(checks) == 395 and 3960572 in checks
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == 11356048271808969069 and SHUFFLE_POOL_EXCHANGE not in raw
+    assert shuffled_source_grants(raw, True)["STATUE:3538FD"] == "UFO"
+    before = shuffled_source_grants({k: v for k, v in raw.items() if k != SHUFFLE_SOURCE_SWAPS}, True)
+    assert Counter(shuffled_source_grants(raw, True).values()) == Counter(before.values())
+    for multiworld in (original, tracker):
+        state, reached, goal = _swept_state(multiworld)
+        assert (reached, goal) == (checks, True)
+        world = multiworld.worlds[1]
+        graph = room_traversal_graph("metal_216_chest", "peppermint291_east_fixed_ufo",
+                                     world._area_keys_enabled())
+        owned = frozenset(item for item in graph_items(graph) | {"UFO Ability"} if state.has(item, 1))
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert has_graph_access(world, state, graph)
+        result = graph.evaluate(resolver, owned, world._ability_gating_enabled(), advanced_logic=False)
+        assert any(p.node in graph.required_targets and p.carried_room_transitions == 3
+                   for p in result.positions)
 
 
 @pytest.mark.parametrize("case", [86, 1837])
@@ -779,6 +836,7 @@ def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypat
 
     player, replay = shuffle_roster_replay(case)
     with monkeypatch.context() as prior:
+        _omit_fixed_ufo_216(prior)
         _omit_short_rocky_557(prior)
         with pytest.raises(KirbyAmShuffleRosterError):
             generate_archive_from_fixture(player, tmp_path / "without_rocky", seed=replay["seed"],

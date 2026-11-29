@@ -148,3 +148,30 @@ The omitted actions remain negative; approach hurt prevention is off during
 mirrors, swallow, the bank and the award. This does not grant n291 access.
 Full-source trace SHA-256
 `fc9769adb17ace4ede6aec6b2acc3fda0bf1749a0e95dde9bc7dcb07e4d85f3e`.
+
+## Peppermint Hub 2 east statue, fixed UFO
+
+Seed 279, Standard fixed Shuffle with randomized statues and gating/keys off,
+starts at the exact canonical Normal n291 arrival (136,40.996), not at the
+statue. Original east statue 0x088C263C at (200,48), STATUE:3538FD, equips UFO
+at f1454. D-pad flight and the original mirrors carry it n291(1,8) to
+n215(27,29) at f1671, n215(1,2) to n212(74,9) at f2987, and n212(1,2) to the
+n216 east landing (44,18) at f4019. This takes exactly three carried room
+transitions, no ladder climbing or weight-dependent floor, and leaves the
+two ordinary F0 blocks intact.
+
+At x416, Kirby releases fully charged horizontal UFO beams at y104.996 and
+y88.996 on dry ground. The six original F5 tiles (x28–30, y5–6) clear by
+f4622/f4915. Up opens original chest 0x088C1380, check #3960572, native flag 36
+mask 16/event 1 at f5180. Approach/charge hurt prevention is off before
+each release, bank contact and the award. Two cold replays match; no statue
+contact, no charge, and low charge each fail to open the bank, while omitting
+Up leaves the bank clear but earns no award. No AP receipt or One-Hit claim.
+Controller SHA-256 `1ce90f6eb6af2fdbf138a8a3504edcd38ed258705a482708790c5433a63c905b`.
+
+The route starts only when the existing Peppermint Hub 2 region is reachable
+and respects the Peppermint key and UFO permission when enabled. A fixed
+grant on the exact east statue is required; a live roll, the other statue,
+or reachability of the target room is not a substitute. The fixture does
+not assert AP synchronization or independently verify opening the n290
+connector. No other route or UFO movement rule changes.

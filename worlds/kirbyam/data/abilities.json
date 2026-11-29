@@ -161,7 +161,13 @@
   },
   "UFO": {
     "runtime_ability_id": 14,
-    "safe_to_gate": true
+    "safe_to_gate": true,
+    "progression_permission": {
+      "item": "ABILITY_UNLOCK_UFO",
+      "routes": [
+        "peppermint_7_19_east_statue_ufo"
+      ]
+    }
   },
   "Wheel": {
     "runtime_ability_id": 4,

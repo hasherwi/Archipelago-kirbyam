@@ -225,6 +225,7 @@ def test_disabled_location_category_does_not_install_a_different_gate(monkeypatc
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy={"mode": 0}, _ability_gating_enabled=lambda: True,
         options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        _area_keys_enabled=lambda: False,
         multiworld=SimpleNamespace(get_location=missing_location),
     )
     rules.install_extra_traversal_rules(world)
@@ -364,4 +365,58 @@ def test_local_smash_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
     assert source.identity == "0x088C13EC"
     assert not graph.routes[-1].room_transition
     for bad in (policy(), policy(1, pool=["Missile"]), policy(2, pool=["Smash"], weight=0)):
+        assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)
+
+
+UFO_WITNESS = "peppermint291_east_fixed_ufo"
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
+def test_east_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 279, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (frozenset(decoded["locations"][1]), True)
+    assert data.locations[LOCATION].location_id == 3960572
+    graph = room_traversal_graph(TARGET, UFO_WITNESS, bool(keys))
+    wanted, = graph.required_targets
+    source, = graph.placements
+    assert (source.identity, source.source_key) == ("0x088C263C", "STATUE:3538FD")
+    assert graph.access_region == PEPPERMINT
+    assert [route.room_transition for route in graph.routes] == [True, True, True, False]
+    assert all(route.required_equipment == {"UFO"} and route.movement is None for route in graph.routes)
+    assert graph.routes[-1].water_state == "dry"
+    assert graph.routes[-1].allowed_abilities == {"UFO"}
+    owned = frozenset({"UFO Ability"}) | (KEYS if keys else frozenset())
+    ufo_code = next(code for code, item in data.items.items() if item.label == "UFO Ability")
+
+    for multiworld in (original, tracker):
+        kirby = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert resolver.grant(source.source_key, lambda _: True).guaranteed == {"UFO"}
+        assert rules.permission_is_progression(kirby, ufo_code) is bool(gating)
+        reaches = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(p.node == wanted and p.carried_room_transitions == 3 for p in reaches.positions)
+        for missing in owned:
+            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(wanted)
+        for edge in graph.routes:
+            assert not replace(graph, routes=tuple(r for r in graph.routes if r != edge)).evaluate(
+                resolver, owned, bool(gating), advanced_logic=False).reaches(wanted)
+        route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        state = SimpleNamespace(has=lambda item, player: item in owned,
+                                can_reach_region=lambda region, player: region == OWNER)
+        assert not route(state)
+        state.can_reach_region = lambda region, player: region == PEPPERMINT
+        assert route(state)
+
+    fixed = policy(1, statues=True, pool=["UFO"])
+    assert graph.evaluate(fixed, owned, True).reaches(wanted)
+    for bad in (policy(), policy(1, statues=True, pool=["Burning"]),
+                policy(1, statues=False, pool=["UFO"]), policy(2, statues=True, pool=["UFO"], weight=0)):
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)

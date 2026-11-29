@@ -19414,6 +19414,21 @@
             }
           }
         ]
+      },
+      "peppermint_7_19_east_statue_ufo": {
+        "all_of": [
+          {
+            "physical_minor_check": "MINOR_CHEST_PEPPERMINT_PALACE_7_19"
+          },
+          {
+            "reviewed_graph_sources": {
+              "target": "metal_216_chest",
+              "witnesses": [
+                "peppermint291_east_fixed_ufo"
+              ]
+            }
+          }
+        ]
       }
     },
     "locations": {
@@ -19664,6 +19679,103 @@
                   "metal_evidence": {
                     "Smash": "dev-docs/ordinary-216-source-carrier-contract.md native local Smash: grounded side Hammer move clears all six native F5 (28\u201330,5\u20136) and Up opens original chest 0x088C1380, native flag 36. Omit strikes or Up and the chest does not open."
                   }
+                }
+              ]
+            },
+            "peppermint291_east_fixed_ufo": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_2"
+              },
+              "nodes": [
+                {
+                  "id": "metal_216_ufo:hub291_east",
+                  "native_room": 291
+                },
+                {
+                  "id": "metal_216_ufo:arrival215",
+                  "native_room": 215
+                },
+                {
+                  "id": "metal_216_ufo:arrival212",
+                  "native_room": 212
+                },
+                {
+                  "id": "metal_216_ufo:arrival216_right",
+                  "native_room": 216
+                },
+                {
+                  "id": "metal_216_ufo:chest",
+                  "native_room": 216
+                }
+              ],
+              "starts": [
+                "metal_216_ufo:hub291_east"
+              ],
+              "required_targets": [
+                "metal_216_ufo:chest"
+              ],
+              "sources": [
+                {
+                  "id": "0x088C263C",
+                  "node": "metal_216_ufo:hub291_east",
+                  "source_key": "STATUE:3538FD",
+                  "renewable": true,
+                  "renewable_evidence": "Permanent statue retouch without consumption: ability_objects.c:sub_080AA588",
+                  "acquisition_evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 279 fixed UFO: touch the original east statue in native 291 for the actual fixed grant. Other statues and live random rolls are not credited."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "STATUE:3538FD",
+                "ability": "UFO",
+                "fixed": true
+              },
+              "routes": [
+                {
+                  "from": "metal_216_ufo:hub291_east",
+                  "to": "metal_216_ufo:arrival215",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 279 fixed UFO: take n291(1,8) to n215(27,29) by ordinary D-pad flight. No ladder climb, weight block or target check is needed.",
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ]
+                },
+                {
+                  "from": "metal_216_ufo:arrival215",
+                  "to": "metal_216_ufo:arrival212",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 279 fixed UFO: take n215(1,2) to n212(74,9) by ordinary D-pad flight. No ladder climb, weight block or target check is needed."
+                },
+                {
+                  "from": "metal_216_ufo:arrival212",
+                  "to": "metal_216_ufo:arrival216_right",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 279 fixed UFO: take n212(1,2) to n216(44,18) by ordinary D-pad flight. No ladder climb, weight block or target check is needed."
+                },
+                {
+                  "from": "metal_216_ufo:arrival216_right",
+                  "to": "metal_216_ufo:chest",
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "UFO"
+                  ],
+                  "metal_evidence": {
+                    "UFO": "dev-docs/ordinary-216-source-carrier-contract.md native seed 279 fixed UFO: from the original east arrival, fly clear of the F0 blocks and align at x416 on each dry row (y104.996 and y88.996). Two fully charged horizontal releases break exactly all six F5 tiles x28\u201330/y5\u20136. Open original chest 0x088C1380 with Up for native flag 36 mask 16; no AP acknowledgement."
+                  },
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 279 fixed UFO: from the original east arrival, fly clear of the F0 blocks and align at x416 on each dry row (y104.996 and y88.996). Two fully charged horizontal releases break exactly all six F5 tiles x28\u201330/y5\u20136. Open original chest 0x088C1380 with Up for native flag 36 mask 16; no AP acknowledgement."
                 }
               ]
             },
