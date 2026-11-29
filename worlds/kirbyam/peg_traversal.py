@@ -38,24 +38,49 @@ def short_peg_graphs(target_id: str, area_keys: bool) -> tuple[TraversalGraph, .
     record = SPECIAL_ROUTE_PROFILES["short_peg_witnesses"].get(target_id)
     if record is None:
         return ()
-    def compile_witness(entry: dict[str, Any]) -> TraversalGraph:
-        witness = entry["witness"]
-        for alternative in entry.get("equipment_alternatives", ()):
-            if area_keys is not alternative["area_keys"]:
+    def apply_equipment_alternative(witness: dict[str, Any], alternative: dict[str, Any], *, fixed: bool) -> None:
+        old, new = alternative["replaces"], alternative["ability"]
+        changed = 0
+        for route in witness["routes"]:
+            equipment = route.get("required_equipment", ())
+            if old not in equipment or new in equipment:
                 continue
-            witness = deepcopy(witness)
-            old, new = alternative["replaces"], alternative["ability"]
-            changed = False
-            for route in witness["routes"]:
-                equipment = route.get("required_equipment", ())
-                if old in equipment and new not in equipment:
-                    route["required_equipment"] = [*equipment, new]
-                    changed = True
-            if not changed:
-                raise ValueError(f"Equipment alternative {new} has no matching carried {old} route")
-        return compile_room_graph(witness, {}, area_keys=area_keys, require_inventory=True)
+            if fixed:
+                route["required_equipment"] = [new if ability == old else ability for ability in equipment]
+                route["evidence"] = alternative["evidence"]
+            else:
+                route["required_equipment"] = [*equipment, new]
+            changed += 1
+        if not changed or fixed and changed != 1:
+            raise ValueError(f"Equipment alternative {new} does not identify a reviewed {old} edge")
 
-    return tuple(compile_witness(entry) for entry in (record, *record.get("alternatives", ())))
+    def compile_witness(entry: dict[str, Any]) -> tuple[TraversalGraph, ...]:
+        witness = deepcopy(entry["witness"])
+        alternatives = [alternative for alternative in entry.get("equipment_alternatives", ())
+                        if area_keys is alternative.get("area_keys", area_keys)]
+        for alternative in alternatives:
+            if "requires_guaranteed_source" not in alternative:
+                apply_equipment_alternative(witness, alternative, fixed=False)
+
+        fixed_witnesses = []
+        for alternative in alternatives:
+            if "requires_guaranteed_source" not in alternative:
+                continue
+            guard = alternative["requires_guaranteed_source"]
+            evidence = alternative.get("evidence")
+            if ("requires_guaranteed_source" in witness
+                    or not isinstance(guard, dict) or guard.get("ability") != alternative["ability"]
+                    or guard.get("fixed") is not True or not isinstance(evidence, str) or not evidence.strip()):
+                raise ValueError("Guarded equipment alternatives need a fixed source and evidence")
+            variant = deepcopy(witness)
+            apply_equipment_alternative(variant, alternative, fixed=True)
+            variant["requires_guaranteed_source"] = guard
+            fixed_witnesses.append(variant)
+
+        return tuple(compile_room_graph(graph, {}, area_keys=area_keys, require_inventory=True)
+                     for graph in (witness, *fixed_witnesses))
+
+    return tuple(graph for entry in (record, *record.get("alternatives", ())) for graph in compile_witness(entry))
 
 
 def carry_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalGraph, ...]:

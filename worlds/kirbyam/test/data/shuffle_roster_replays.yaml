@@ -1193,3 +1193,49 @@
       options:
         Kirby & The Amazing Mirror:
           maximum_health: random-range-10-10
+'463':
+  seed: 827363793
+  checks: 395
+  policy_seed: 62644275000542453
+  exchange: null
+  player_yaml:
+    game: Kirby & The Amazing Mirror
+    Kirby & The Amazing Mirror:
+      progression_balancing: 34
+      accessibility: full
+      shards: completely_random
+      goal: defeat_area_boss_count
+      configured_area_boss: master_hand_crazy_hand_pair
+      required_area_bosses: 1
+      start_with_all_maps: 'false'
+      random_starting_abilities: 24
+      area_keys: 'true'
+      minimum_health: 2
+      maximum_health: 9
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 62
+      exclude_trap_types:
+      - Battery Drain Trap
+      - Random Teleport Trap
+      - Life Down Trap
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 345
+      death_link: 'false'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 23
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: marx
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6

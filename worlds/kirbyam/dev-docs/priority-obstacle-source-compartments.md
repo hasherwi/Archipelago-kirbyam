@@ -109,6 +109,53 @@ other approaches or arbitrary ability assignments is inferred. See
 [`peg_605_12_24`](../docs/traversal-logic.md#peg_605_12_24) and the exact
 [existing source profiles](../data/traversal_source_scopes.json).
 
+### Fixed Wheelie Beam alternative
+
+Beam replaces Wheel only to reveal the same concealed n604 mirror. The
+source is the original lower-west Wheelie; a live Beam roll, an unrelated
+Beam source, or a permission without reaching that enemy is not enough.
+Both variants discard the first ability before entering n623 as Normal.
+The original defeated Bonkers supplies Hammer for the two carries and
+the grounded peg strike. Beam cannot drive the peg.
+
+The replay starts at the canonical Normal n601 arrival (4,9) from n611;
+it does not replay the preceding n611 mirror. A Normal slide opens the
+F1 at (5,8), while the eastern
+F1 at (109,8) is avoided. The n601 (112,3) mirror leads to n605 (3,18);
+the ordinary n605 (7,16) mirror, separate from the peg, lands below the
+F7 rocks at n606 (16,44). Normal bypasses the rocks via the column 7
+and 13 ladders, the west zigzag, and the column 11 ladder. The original n606 (2,4) mirror reaches
+n604 lower (78,9). Neither rock changes and this leg needs no ability.
+Direct flight up the rock shaft is not that route.
+
+The unguarded lower n604 replay identifies original Wheelie 0x088CF704,
+actual fixed Beam equipped, the dry F4/concealed F1 opening, and the exact
+upper n623 arrival. Two cold runs match; omitting the copy, the Beam
+attacks, or mirror Up fails. Segment SHA-256
+`28661f3304b66e1d352620ad9b00f6d2f3a8898f2e4ca44baea66c39951f09a5`.
+
+A matching fixed-Shuffle seed 176 replay equips Beam from the Wheelie
+at f6749, then enters n623 as Normal. Four real Bonkers nut spits defeat
+the original boss. Swallowing the body equips Hammer at f10717. Two
+native crossings lead to n605 (7,17) before the west peg strike. The
+exact n605 (11,28) mirror opens n610, and original Vitality chest
+0x088CFD64 sets native award bit 2 at f13022 (final f13130, HP4).
+The two cold runs match. Omitting the source copy, nut attacks, peg
+strike, or final Up each suppresses the award. The P1 hurt guard is
+active only in n601 after clearing the F1 (f1417–4143), the n623 fight
+and body capture (f8227–10906), and parts of the n606 return
+(f11427–11530, f11587–11626, f11683–12037). No guard in the upstream
+n606 ladder bypass, the Beam gate, peg swing, or chest. No AP receipt
+or One-Hit claim. Whole controller SHA-256
+`4ab6d8dbac24ff347b537ba0d97a9dc5a37b43312b883ce6162aa839fc90741c`.
+
+In the exact archived Shuffle case 463 (generation seed 827363793), the
+newly admitted branch reproduces all 395 checks and the selected goal in
+both Generator and Tracker with gates and Area Keys enabled. Omitting
+it restores a certified Radish source shortage. The native controller
+proof uses a separate fixed-Shuffle seed with matching Wheelie and
+Bonkers grants, not a physical replay of that entire archived seed.
+
 ## Cabbage Cavern 3-09 peg and chest
 
 The existing native 528 east-shaft Rocky (`0x088C93A0`) has a separately

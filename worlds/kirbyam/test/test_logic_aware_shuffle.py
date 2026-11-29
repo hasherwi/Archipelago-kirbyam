@@ -928,3 +928,82 @@ def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypat
         owned = frozenset({"Hammer Ability"}) if state.has("Hammer Ability", 1) else frozenset()
         assert graph.evaluate(resolver, owned, kirby._ability_gating_enabled(),
                               advanced_logic=False).reaches("metal_557_goal1_tomato:chest")
+
+
+def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
+        tmp_path, monkeypatch, shuffle_roster_replay):
+    import Main
+
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError
+    from ..peg_traversal import short_peg_graphs
+    from ..special_route_data import SPECIAL_ROUTE_PROFILES
+    from ..traversal_data import graph_items, has_graph_access
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    player, replay = shuffle_roster_replay(463)
+    target_id = "peg_605_12_24"
+    wheel = SPECIAL_ROUTE_PROFILES["short_peg_witnesses"][target_id]["alternatives"][0]
+    with monkeypatch.context() as prior:
+        prior.delitem(wheel, "equipment_alternatives")
+        short_peg_graphs.cache_clear()
+        try:
+            output = tmp_path / "without_beam"
+            with pytest.raises(KirbyAmShuffleRosterError) as refusal:
+                generate_archive_from_fixture(player, output, seed=replay["seed"], player_filename=player.name)
+            kind, evidence = refusal.value._kirby_source_planning
+            assert kind == "reviewed_roster_shortage" and evidence["exchange_audit"]["eligible"] == 0
+            assert evidence["roster_shortage"] == {
+                "target": target_id, "abilities": ["Hammer", "Master", "Smash", "Stone", "Wheel"],
+            }
+            assert not list(output.glob("*.zip"))
+        finally:
+            short_peg_graphs.cache_clear()
+
+    originals = []
+    run_main = Main.main
+
+    def capture(*args, **kwargs):
+        world = run_main(*args, **kwargs)
+        originals.append(world)
+        return world
+
+    monkeypatch.setattr(Main, "main", capture)
+    archive = generate_archive_from_fixture(player, tmp_path / "with_beam", seed=replay["seed"],
+                                            player_filename=player.name)
+    original, = originals
+    decoded = load_multidata_from_archive(archive)
+    tracker = _rebuild_filled_archive(decoded, original)
+    checks = frozenset(decoded["locations"][1])
+    assert len(checks) == replay["checks"] and {3960302, 3961206} <= checks
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == replay["policy_seed"] and SHUFFLE_POOL_EXCHANGE not in raw
+    before = shuffled_source_grants({k: v for k, v in raw.items() if k != SHUFFLE_SOURCE_SWAPS}, True)
+    assert Counter(shuffled_source_grants(raw, True).values()) == Counter(before.values())
+    graph, = (graph for graph in short_peg_graphs(target_id, True)
+              if graph.required_guaranteed_source == ("WHEELIE", "Beam"))
+    for multiworld in (original, tracker):
+        state, reached, goal = _swept_state(multiworld)
+        assert (reached, goal) == (checks, True)
+        world = multiworld.worlds[1]
+        policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert policy.grant("WHEELIE", lambda _: True).guaranteed == {"Beam"}
+        assert policy.grant("BONKERS", lambda _: True).guaranteed == {"Hammer"}
+        assert world._ability_gating_enabled() and world._area_keys_enabled()
+        owned = graph_items(graph) | {"Beam Ability", "Hammer Ability"}
+        assert all(state.has(item, 1) for item in owned) and has_graph_access(world, state, graph)
+        result = graph.evaluate(policy, owned, True, advanced_logic=False)
+        assert any(p.node == "target" and p.equipped == "Hammer" and p.carried_room_transitions == 2
+                   for p in result.positions)
+        # The proposed carrier does not bootstrap from the prize. Separate
+        # test: removing the only untyped lower n606 ingress loses the source.
+        target_entrance = multiworld.get_entrance(
+            "REGION_RADISH_RUINS/ROOM_8_03 -> REGION_RADISH_RUINS/ROOM_8_CHEST_1", 1)
+        inlet = multiworld.get_entrance(
+            "REGION_RADISH_RUINS/ROOM_8_03 -> REGION_RADISH_RUINS/ROOM_8_08", 1)
+        with monkeypatch.context() as cut:
+            cut.setattr(target_entrance, "access_rule", lambda _: False)
+            pre_peg, _, _ = _swept_state(multiworld)
+            assert has_graph_access(world, pre_peg, graph)
+            cut.setattr(inlet, "access_rule", lambda _: False)
+            no_below_rocks, _, _ = _swept_state(multiworld)
+            assert not has_graph_access(world, no_below_rocks, graph)

@@ -464,6 +464,19 @@
       "peg_605_12_24": {
         "alternatives": [
           {
+            "equipment_alternatives": [
+              {
+                "replaces": "Wheel",
+                "ability": "Beam",
+                "requires_guaranteed_source": {
+                  "source_key": "WHEELIE",
+                  "ability": "Beam",
+                  "fixed": true
+                },
+                "controller_trace_sha256": "4ab6d8dbac24ff347b537ba0d97a9dc5a37b43312b883ce6162aa839fc90741c",
+                "evidence": "dev-docs/priority-obstacle-source-compartments.md: same stock lower n604 F4 and concealed F1 switch bank (49,8), opened by ordinary dry Beam attacks using the exact original west Wheelie grant. Discard Beam at the revealed door and use the existing Normal n623 approach and Hammer peg suffix. Beam does not touch the peg."
+              }
+            ],
             "verified_checks": [
               3961206,
               3960302

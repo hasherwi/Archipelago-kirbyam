@@ -402,8 +402,9 @@ def test_radish_bonkers_is_an_independent_standard_wheel_then_hammer_route():
     from ..traversal_data import graph_items
 
     target_id = "peg_605_12_24"
-    stone, hammer = short_peg_graphs(target_id, area_keys=True)
+    stone, hammer, beam = short_peg_graphs(target_id, area_keys=True)
     assert stone.access_region != hammer.access_region
+    assert beam.access_region == hammer.access_region
     assert [(r.source, r.target) for r in stone.routes if r.movement == "standing_crumble_floor"] == [
         ("east_621", "east_605")]
     assert [(r.source, r.target) for r in hammer.routes if r.movement == "standing_crumble_floor"] == [
@@ -590,3 +591,47 @@ def test_cabbage_smash_witness_needs_the_independent_rocky_grant_and_permission(
     assert not reaches(SourcePolicy({"mode": 0}))
     if area_keys:
         assert not reaches(policy(1, pool=["Smash"]), frozenset({"Smash Ability"}))
+
+
+@pytest.mark.parametrize("area_keys", [False, True])
+def test_radish_wheelie_beam_only_opens_the_concealed_door(area_keys):
+    import random
+    from dataclasses import replace
+
+    from ..ability_randomization import build_enemy_copy_ability_policy
+    from ..peg_traversal import short_peg_graphs
+    from ..traversal import Position, SourcePolicy
+    from ..traversal_data import graph_items
+
+    _, wheel, beam = short_peg_graphs("peg_605_12_24", area_keys)
+    assert beam.required_guaranteed_source == ("WHEELIE", "Beam") and beam.requires_fixed_grant
+    assert beam.placements == wheel.placements
+    assert beam.starts == wheel.starts and beam.required_targets == wheel.required_targets
+    changed = [(old, new) for old, new in zip(wheel.routes, beam.routes) if old != new]
+    (old, new), = changed
+    assert (old.source, old.target) == ("wheelie", "concealed_door_open")
+    assert old.required_equipment == {"Wheel"} and new.required_equipment == {"Beam"}
+    assert not new.capability and not new.room_transition
+    peg, = [edge for edge in beam.routes if edge.target == "target"]
+    assert peg.required_equipment == {"Hammer"} and peg.movement == "standing_crumble_floor"
+    assert not any(edge.room_transition and edge.required_equipment == {"Beam"} for edge in beam.routes)
+
+    raw = build_enemy_copy_ability_policy(random.Random(427), 1, True, False,
+                                         no_ability_weight=0, whitelist=["Beam"])
+    resolver = SourcePolicy(raw, True)
+    assert resolver.grant("WHEELIE", lambda _: True).guaranteed == {"Beam"}
+    assert resolver.grant("BONKERS", lambda _: True).guaranteed == {"Hammer"}
+    keys = graph_items(beam)
+    unlocked = keys | {"Beam Ability", "Hammer Ability"}
+    assert beam.evaluate(resolver, unlocked, True, advanced_logic=False).reaches("target")
+    for missing in unlocked:
+        assert not beam.evaluate(resolver, unlocked - {missing}, True, advanced_logic=False).reaches("target")
+    assert not wheel.evaluate(resolver, unlocked, True, advanced_logic=False).reaches("target")
+    assert not beam.evaluate(SourcePolicy({"mode": 0}), unlocked, True).reaches("target")
+    live = SourcePolicy({**raw, "mode": 2}, True)
+    assert live.grant("WHEELIE", lambda _: True).guaranteed == {"Beam"}
+    assert live.grant("WHEELIE", lambda _: True).randomized
+    assert not beam.evaluate(live, unlocked, True, allow_documented_retries=True).reaches("target")
+    assert not replace(beam, placements=beam.placements[1:]).evaluate(resolver, unlocked, True).reaches("target")
+    wrong_start = replace(beam, starts=(Position("west_605", "Beam"),))
+    assert not wrong_start.evaluate(resolver, unlocked, True).reaches("target")
