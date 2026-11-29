@@ -32,6 +32,51 @@ See [Wheel Race evidence](../docs/traversal-logic.md#wheel-evidence-rainbow108-r
 and the [room-owned witnesses](../data/regions/rooms.json) `wheel_108_chest`
 and `peg_149_35_18`.
 
+### Wheel Race: source-side cutoff at 100% No Ability Weight
+
+In the [generated-archive/Tracker replay](standard-carry-seed-replay.md#wheel-race-fill-fixed-carry-rollout-held),
+all three existing source approaches were reachable. Isolating each source in
+its existing graph and varying only the carry ceiling identifies where the
+candidate fails:
+
+| Source at acquisition | Completely Random 1197, randomized statues | Shuffle 105100, fixed / randomized statues | Crossings on the reviewed Wheel route |
+| --- | --- | --- | ---: |
+| n140 Wheelie `0x088B765C`, pocket before exit `(1,8)` | No copy outcome; the live enemy pool is empty | Normal / Normal | 3 if it gives Wheel |
+| n190 east statue `0x088B7CEC`, `STATUE:353900` | Wheel is possible on repeat touch | Stone / Stone | 4 |
+| n190 west statue `0x088B7DA0`, `STATUE:3538FC` | Wheel is possible on repeat touch | Beam / Smash | 4 |
+| n970 fixed Wheel statue `0x088D6078`, `STATUE:353904` | Wheel | Wheel / Wheel | 6 |
+
+The first failure is at acquisition, before carrying: retrying the n140
+Wheelie cannot roll Wheel from an empty pool. The n190 alternatives do not
+fail because of ownership or fill: the first legal race position on their
+reviewed path appears after `190 -> 140 -> 108 -> 110 -> 108`. Shuffle 105100
+has a separate useful distinction: moving or reserving Wheel on an n190
+world statue in randomized-statue mode would still leave that path at four
+crossings. A reservation cannot change a fixed statue, and the n970 statue
+cannot be moved by world-statue shuffle. A grant override on the enemy would
+contradict the configured 100% No Ability Weight.
+
+The [directed native tile-door inventory](native-tile-door-inventory.json)
+gives these rooms within three raw crossings into n108, including n108:
+101, 106, 107, 108, 110, 140, 143, 190, 503, 507, 554, 801. This is a
+tile-door superset, not a compartment or traversal proof. The canonical
+ability-source inventory lists only the two n190 statues within that set;
+neither gives vanilla Wheel. The other stock Wheelie, n503 `0x088B8FF0`
+at `(80,760)`, is a separate unverified source approach via n110 but uses
+the same `WHEELIE` grant. It cannot solve the 100% profile.
+
+**Next native test (randomized world statues only):** acquire Wheel from
+the n190 west statue `0x088B7DA0` on its actual Wheel outcome. Carry it
+through n190 exit `(1,8)` to n140 `(43,9)`, then n140 exit `(1,8)` to a
+fresh n108 at `(58,12)`. From this lower-right arrival, try the n108
+`(44,17)` opening and `(36,18)` race directly, **without** using the
+`(34,18)` door to n110. Record which side of the closing pillars Wheel
+starts on, Wheel retention, and the n108 chest `0x088B7288` / AP
+`3960567`. The existing witness resets via n110 and returns on the race
+side at `(34,19)`; tile adjacency cannot prove that reset is avoidable.
+A direct success would help randomized statues, not fixed statues where
+that landing has no known short Wheel source.
+
 ## Rainbow Route 1-39 Beginning Notes
 
 - **Native 190 Stone statue**, `0x088B7CEC` at pixel `(200,48)`, is on the
