@@ -22,12 +22,14 @@ from .traversal_data import (
     room_traversal_graph, room_traversal_targets,
 )
 from .traversal_rules import (
-    advanced_traversal_enabled, graph_succeeds, register_witness_dependencies, witness_access_rule, witness_items,
+    advanced_traversal_enabled, fixed_source_profile_enabled, graph_succeeds, register_witness_dependencies,
+    witness_access_rule, witness_items,
 )
 
 RACE = room_traversal_targets("wheel")[0]
 RACE_ENTRANCE = f"{RACE['region']} -> {RACE['exit']}"
 WEST_LIVE_STATUE = "rainbow_wheel_race_west_live_statue"
+MISSILE_PROFILE = "rainbow_wheel_race_missile"
 
 
 def wheel_graph(statue_room: bool) -> TraversalGraph:
@@ -49,16 +51,15 @@ def static_wheel_witness(policy: SourcePolicy) -> bool:
 
 @cache
 def missile_graph() -> TraversalGraph:
-    """The independent, stock Bang-Bang carry and named Advanced exception."""
-    profile = SPECIAL_ROUTE_PROFILES["rainbow_wheel_race_missile"]
+    """The independent Bang-Bang carry and named Advanced exception."""
+    profile = SPECIAL_ROUTE_PROFILES[MISSILE_PROFILE]
     return compile_room_graph(profile["witness"], {}, advanced=True, require_inventory=True)
 
 
 def missile_allowed(world: Any, policy: SourcePolicy) -> bool:
-    profile = SPECIAL_ROUTE_PROFILES["rainbow_wheel_race_missile"]
-    return (advanced_traversal_enabled(world) and policy.mode == profile["mode"]
-            and world._area_keys_enabled() is profile["area_keys"]
-            and world._ability_gating_enabled() is profile["ability_gating"])
+    # The graph resolves the actual Bang-Bang grant and permission; an
+    # unlock is not equipment and a live draw is not a fixed assignment.
+    return advanced_traversal_enabled(world) and fixed_source_profile_enabled(world, MISSILE_PROFILE, policy.mode)
 
 
 def install_wheel_rules(world: Any) -> None:

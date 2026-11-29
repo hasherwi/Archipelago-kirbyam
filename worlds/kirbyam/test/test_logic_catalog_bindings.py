@@ -50,18 +50,24 @@ def _permission_catalogs():
 
 def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
     routes, items = traversal_rules._progression_permissions()
-    # Reconstruct the exact migration baseline without this later addition.
+    # Reconstruct the exact migration baseline without the later additions.
     key = "peppermint_7_19_local_kibble"
     assert routes[key] == {"all_of": [
         {"physical_minor_check": "MINOR_CHEST_PEPPERMINT_PALACE_7_19"},
         {"reviewed_graph_sources": {"target": "metal_216_chest", "witnesses": ["peppermint291_local_missile"]}},
     ]}
-    routes = dict(routes)
-    routes.pop(key)
+    race = "rainbow_wheel_race_missile"
+    assert routes[race] == {"all_of": [
+        "advanced_logic",
+        {"fixed_source_profile": race},
+        {"guaranteed_source": "BANG_BANG"},
+        {"physical_minor_check": "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER"},
+    ]}
+    routes = {name: rule for name, rule in routes.items() if name not in {key, race}}
     code = next(code for code, item in data.items.items() if item.label == "Missile Ability")
     items = dict(items)
-    assert items[code][-1] == key
-    items[code] = items[code][:-1]
+    assert key in items[code] and race in items[code]
+    items[code] = tuple(name for name in items[code] if name not in {key, race})
     # Canonical semantic projection of the deleted standalone catalog.
     normalized = json.dumps([routes, items], sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(normalized).hexdigest() == (
@@ -72,6 +78,7 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
 @pytest.mark.parametrize("clause", [
     {"route": "olive_goal_2_ice"},
     {"guaranteed_source": "not_an_enemy"},
+    {"fixed_source_profile": "not_a_profile"},
     {"entrance_exists": {"from_region": "REGION_GAME_START", "to_region": "REGION_WRONG"}},
     {"reviewed_graph_sources": {"target": "bomb_517_chocolate", "witnesses": ["not_a_witness"]}},
 ])

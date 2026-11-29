@@ -707,9 +707,8 @@
       }
     },
     "rainbow_wheel_race_missile": {
-      "mode": 0,
+      "fixed_source_modes": [0, 1],
       "area_keys": true,
-      "ability_gating": false,
       "check": "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER",
       "location_id": 3960567,
       "replay_sha256": "3d24ad6ac18b1e9744b66ab9034a53a8b6427ae8e44f52b866c0cb410ac7c99a",

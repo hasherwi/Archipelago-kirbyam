@@ -1392,6 +1392,17 @@ not a bounded result. This graph does not qualify fixed or Shuffle statues,
 the east statue, Copy Ability Room, or other profile/timer variants.
 The production carry cutoff is still off for Wheel Race as a whole.
 
+### Advanced Missile alternative
+
+The exact Bang-Bang in native503 (`0x088B8E64`) can supply an independent
+route through n110 to the lower n108 race entrance. This route is Advanced-only,
+even though it uses just two equipped native room crossings. In the reviewed
+Area Keys-on layout, Off and fixed Shuffle can use it only when the original
+Bang-Bang actually grants Missile. Ability Gating additionally requires the
+Missile unlock; permission alone never supplies the ability. A completely
+random draw and Area Keys-off layout are not admitted by this witness.
+The normal Wheel routes are unchanged.
+
 ### Local Wheelie and Giant Rocky retries
 
 Two additional original-template sources have reviewed local renewal evidence.

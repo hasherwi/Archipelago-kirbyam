@@ -8,6 +8,7 @@ from typing import Any, Callable
 from .data import LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
 from .generation_diagnostics import log_generation_diagnostic
+from .special_route_data import SPECIAL_ROUTE_PROFILES
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
     _room_catalog, graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
@@ -25,6 +26,12 @@ def advanced_traversal_enabled(world: Any) -> bool:
     """Missing settings in old fixtures/slots retain the safe standard baseline."""
     option = getattr(getattr(world, "options", None), "advanced_logic", None)
     return getattr(option, "value", 0) == 1
+
+
+def fixed_source_profile_enabled(world: Any, profile_name: str, mode: int) -> bool:
+    """Match the option scope shared by an exact witness and its permission item."""
+    profile = SPECIAL_ROUTE_PROFILES[profile_name]
+    return mode in profile["fixed_source_modes"] and world._area_keys_enabled() is profile["area_keys"]
 
 
 def target_graphs(row: dict[str, Any], area_keys: bool, *, advanced: bool = False) -> tuple[TraversalGraph, ...]:
@@ -155,6 +162,10 @@ def _compile_progression_permissions(
             return
         if kind == "guaranteed_source" and isinstance(value, str) and value in sources:
             return
+        if kind == "fixed_source_profile" and isinstance(value, str):
+            profile = SPECIAL_ROUTE_PROFILES.get(value, {})
+            if profile.get("fixed_source_modes") and type(profile.get("area_keys")) is bool:
+                return
         if kind in ("check_exists", "physical_minor_check") and isinstance(value, str):
             loc = data.locations.get(value)
             if loc is not None and (kind == "check_exists" or loc.category == LocationCategory.MINOR_CHEST):
@@ -218,6 +229,8 @@ def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[st
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
         return False
+    if kind == "fixed_source_profile":
+        return fixed_source_profile_enabled(world, value, int(raw.get("mode", 0)))
     if kind == "guaranteed_source":
         return SourcePolicy(raw).grant(value, lambda _: True).guaranteed == frozenset({ability})
     if kind == "reviewed_graph_sources":

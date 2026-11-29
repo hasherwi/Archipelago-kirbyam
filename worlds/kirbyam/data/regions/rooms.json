@@ -1413,6 +1413,22 @@
     }
   },
   "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID": {
+    "permission_progression_routes": {
+      "rainbow_wheel_race_missile": {
+        "all_of": [
+          "advanced_logic",
+          {
+            "fixed_source_profile": "rainbow_wheel_race_missile"
+          },
+          {
+            "guaranteed_source": "BANG_BANG"
+          },
+          {
+            "physical_minor_check": "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER"
+          }
+        ]
+      }
+    },
     "locations": {},
     "exits": {
       "REGION_RAINBOW_ROUTE/ROOM_1_06_UPPER": "can_fly",

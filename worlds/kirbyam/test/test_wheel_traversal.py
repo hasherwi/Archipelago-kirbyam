@@ -168,14 +168,19 @@ def test_missile_alternative_requires_advanced_and_independent_source_side():
             assert entrance.access_rule(state)  # Existing Wheel alternative stays Standard.
 
 
-@pytest.mark.parametrize(("keys", "gating"), [(0, False), (1, True)])
-def test_missile_does_not_widen_beyond_verified_stock_option_profile(keys, gating):
+@pytest.mark.parametrize(("mode", "advanced", "keys", "expected_with_permission"), [
+    (0, 1, 1, True), (0, 0, 1, False), (0, 1, 0, False), (2, 1, 1, False),
+])
+def test_missile_gating_requires_permission_in_supported_profiles(mode, advanced, keys, expected_with_permission):
     from ..wheel_traversal import missile_graph
 
-    world = make_world(0, gating, advanced_logic=1, area_keys=keys)
+    world = make_world(mode, True, advanced_logic=advanced, area_keys=keys)
     state = CollectionState(world.multiworld)
+    entrance = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
     with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == missile_graph().access_region):
-        assert not world.multiworld.get_entrance(RACE_ENTRANCE, 1).access_rule(state)
+        assert not entrance.access_rule(state)
+        state.collect(world.create_item("Missile Ability"), prevent_sweep=True)
+        assert entrance.access_rule(state) is expected_with_permission
 
 
 def test_missile_witness_depends_on_real_equipment_and_award():

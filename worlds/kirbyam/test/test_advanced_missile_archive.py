@@ -16,17 +16,18 @@ from .support.integration_generation import generate_archive_from_fixture, load_
 from .test_universal_tracker import reconstruct
 
 
-@pytest.mark.parametrize(("mode", "advanced", "keys", "gating", "missile_allowed"), [
-    pytest.param(0, 0, 1, 0, False, id="standard-stock"),
-    pytest.param(0, 1, 1, 0, True, id="advanced-reviewed-stock"),
-    pytest.param(0, 1, 0, 0, False, id="advanced-without-area-keys"),
-    pytest.param(0, 1, 1, 1, False, id="advanced-with-ability-gating"),
-    pytest.param(1, 1, 1, 0, False, id="advanced-shuffle"),
-    pytest.param(2, 1, 1, 0, False, id="advanced-completely-random"),
+@pytest.mark.parametrize(("seed", "mode", "advanced", "keys", "gating", "missile_route"), [
+    pytest.param(1097, 0, 0, 1, 0, False, id="standard-stock"),
+    pytest.param(1097, 0, 1, 1, 0, True, id="advanced-stock"),
+    pytest.param(1097, 0, 1, 0, 0, False, id="advanced-without-area-keys"),
+    pytest.param(1097, 0, 1, 1, 1, True, id="advanced-stock-gated"),
+    pytest.param(1097, 1, 1, 1, 1, False, id="advanced-shuffle-wrong-grant"),
+    pytest.param(1169, 1, 1, 1, 1, True, id="advanced-shuffle-missile-gated"),
+    pytest.param(1097, 2, 1, 1, 1, False, id="advanced-live-random"),
 ])
 def test_generated_archive_and_tracker_respect_missile_race_exception(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: int, advanced: int, keys: int, gating: int,
-    missile_allowed: bool,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, seed: int, mode: int, advanced: int, keys: int, gating: int,
+    missile_route: bool,
 ) -> None:
     exact_location = data.locations["MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER"]
     assert exact_location.location_id == 3960567 and exact_location.source_rom_offset == 0x008B7288
@@ -58,7 +59,7 @@ def test_generated_archive_and_tracker_respect_missile_race_exception(
         "accessibility": "full",
         "random_starting_mirror": 0,
     }}), encoding="utf-8")
-    archive = generate_archive_from_fixture(player, tmp_path / "output", seed=1097)
+    archive = generate_archive_from_fixture(player, tmp_path / "output", seed=seed)
     payload = load_multidata_from_archive(archive)
     assert exact_location.location_id in payload["locations"][1]
     original, = generated
@@ -74,9 +75,20 @@ def test_generated_archive_and_tracker_respect_missile_race_exception(
 
         # Restrict independent reachability to one feeder at a time so the
         # unmodified Wheel or Copy Room OR branches cannot mask the Missile result.
+        world = multiworld.worlds[1]
+        if mode == 1:
+            policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+            grant = policy.grant(source.source_key, lambda _: True)
+            assert grant.guaranteed == ({"Missile"} if missile_route else {"Ice"})
+
         state = CollectionState(multiworld)
         probe = SimpleNamespace(has=state.has, can_reach_region=lambda name, player: name == missile.access_region)
-        assert gate.access_rule(probe) is missile_allowed
+        assert gate.access_rule(probe) is (missile_route and not gating)
+        unlock = world.create_item("Missile Ability")
+        if missile_route and gating:
+            assert unlock.advancement, "fill and Tracker must both account for the gated route"
+        state.collect(unlock, prevent_sweep=True)
+        assert gate.access_rule(probe) is missile_route
         probe.can_reach_region = lambda name, player: name == RACE["region"]
         assert not gate.access_rule(probe), "reaching the gate does not reach the source"
         if mode == 0:
