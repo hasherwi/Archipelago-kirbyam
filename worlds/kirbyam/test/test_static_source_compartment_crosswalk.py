@@ -131,3 +131,11 @@ def test_reviewed_graph_cannot_lose_exact_source_identity(inputs):
                         source.pop("inventory_id")
     with pytest.raises(ValueError, match="Unsupported reviewed physical pocket"):
         tool.build_crosswalk(inventory, topology, altered)
+
+def test_authored_physical_side_requires_existing_evidence(inputs):
+    inventory, topology, rooms = inputs
+    altered = deepcopy(inventory)
+    row = next(row for row in altered["placements"] if row.get("reviewed_source_compartment"))
+    row["reviewed_source_compartment"]["evidence"] = "dev-docs/missing-source-side.md"
+    with pytest.raises(ValueError, match="unsupported physical-side evidence"):
+        tool.build_crosswalk(altered, topology, rooms)

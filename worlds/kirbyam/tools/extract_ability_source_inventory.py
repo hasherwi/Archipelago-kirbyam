@@ -806,7 +806,10 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
             offset = int(address, 0) if isinstance(address, str) else address
             delta = offset - 0x35164E
             if delta >= 0 and delta % 24 == 0:
-                source_types[delta // 24] = (key, spec)
+                typ = delta // 24
+                if typ in source_types:
+                    raise ValueError(f'Duplicate native grant table slot: {key} and {source_types[typ][0]}')
+                source_types[typ] = (key, spec)
 
     ability_names = {value['runtime_ability_id']: key for key, value in
                      json.loads((ROOT / 'data/abilities.json').read_text()).items()}
@@ -1178,18 +1181,50 @@ def preserve_reviewed_compartments(previous: dict, current: dict) -> None:
         row['reviewed_source_compartment'] = dict(review)
 
 
+def verify_inventory_matches(reviewed: dict, rebuilt: dict) -> None:
+    """Identify drift without editing the catalog or accepting new assumptions."""
+    for section in sorted(reviewed.keys() | rebuilt.keys()):
+        if section not in reviewed or section not in rebuilt:
+            raise ValueError(f'Source inventory section drift: {section}')
+        expected, actual = reviewed[section], rebuilt[section]
+        if expected == actual:
+            continue
+        if isinstance(expected, list) and isinstance(actual, list):
+            for index, (before, after) in enumerate(zip(expected, actual)):
+                if before != after:
+                    identity = before.get('id', before.get('evidence', index)) if isinstance(before, dict) else index
+                    if isinstance(before, dict) and isinstance(after, dict):
+                        fields = sorted(k for k in before.keys() | after.keys()
+                                        if k not in before or k not in after or before[k] != after[k])
+                        raise ValueError(f'Source inventory drift: {section}[{identity}], fields: {", ".join(fields)}')
+                    raise ValueError(f'Source inventory drift: {section}[{identity}]')
+            raise ValueError(f'Source inventory count drift: {section}, catalog {len(expected)}, native {len(actual)}')
+        if isinstance(expected, dict) and isinstance(actual, dict):
+            keys = sorted(k for k in expected.keys() | actual.keys()
+                          if k not in expected or k not in actual or expected[k] != actual[k])
+            raise ValueError(f'Source inventory drift: {section}, first differing key: {keys[0]}')
+        raise ValueError(f'Source inventory drift: {section}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rom', type=Path, required=True)
     parser.add_argument('--decomp', type=Path, required=True)
-    parser.add_argument('--output', type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output', type=Path)
+    mode.add_argument('--verify', action='store_true',
+                      help='Compare a complete native rebuild against the checked-in inventory without writing.')
     args = parser.parse_args()
     result = build_inventory(args.rom.read_bytes(), args.decomp,
                              json.loads((ROOT / 'data/regions/rooms.json').read_text(encoding='utf-8')),
                              json.loads((ROOT / 'data/enemies.json').read_text(encoding='utf-8')))
     previous = json.loads((ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
     preserve_reviewed_compartments(previous, result)
-    args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+    if args.verify:
+        verify_inventory_matches(previous, result)
+        print('Native rebuild matches the checked-in source inventory.')
+    else:
+        args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(f"{len(result['rooms'])} rooms, {len(result['placements'])} placements, "
           f"{len(result['encounter_calls'])} controller/call-site candidate pairs")
 

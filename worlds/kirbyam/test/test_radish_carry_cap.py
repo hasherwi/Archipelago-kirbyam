@@ -24,6 +24,7 @@ class Profile:
     accessibility: str = "minimal"
     goal: str = "dark_mind"
     rooms: int = 0
+    advanced: int = 0
 
 
 PROFILES = {
@@ -46,16 +47,21 @@ PROFILES = {
     "random-100-live": Profile(1197, 2, 0, 100),
     "random-100-fixed": Profile(1197, 2, 1, 100, 0),
     "random-100-completion": Profile(1197, 2, 1, 100, goal="full_completion"),
+    # Short goals exercise the current restrictive-fill hook, including optional
+    # progression. The paired Advanced runs must ignore the Radish flag.
+    "off-capture-the-flag": Profile(517, 0, 1, goal="capture_the_flag", rooms=1),
+    "shuffle-area-boss": Profile(105100, 1, 1, goal="defeat_any_area_boss"),
+    "random-capture-the-flag": Profile(517, 2, 1, goal="capture_the_flag"),
+    "advanced-off": Profile(105100, 0, 0, advanced=1),
+    "advanced-shuffle": Profile(105100, 1, 1, advanced=1),
+    "advanced-random": Profile(517, 2, 1, accessibility="full", advanced=1),
 }
 
 
-# These inputs were already refused without the Radish cap; pin their
-# refusal category and compare the whole diagnostic on both sides.
-EXPECTED_REFUSALS = {
-    "random-99": KirbyAmCheckAccessibilityError,
-    "random-100-fixed": KirbyAmCheckAccessibilityError,
-    "random-100-completion": OptionError,
-}
+# This option combination is refused before generation, independently of
+# the Radish cap. The formerly refused Minimal 99% and fixed 100% profiles
+# now generate; they are regular archive/Tracker cases above.
+UNSUPPORTED_COMPLETION = "random-100-completion"
 
 
 @pytest.mark.parametrize("case", PROFILES)
@@ -74,7 +80,7 @@ def test_radish_cap_generation_and_tracker(monkeypatch, tmp_path, case):
 
     monkeypatch.setattr(TraversalGraph, "evaluate", evaluate)
     options = {
-        "random_starting_mirror": 0, "advanced_logic": 0, "goal": profile.goal,
+        "random_starting_mirror": 0, "advanced_logic": profile.advanced, "goal": profile.goal,
         "ability_randomization_mode": profile.mode, "area_keys": profile.keys,
         "ability_randomization_no_ability_weight": profile.weight,
         "ability_randomization_statues": profile.statues, "ability_gating": profile.gating,
@@ -85,6 +91,7 @@ def test_radish_cap_generation_and_tracker(monkeypatch, tmp_path, case):
         directory = tmp_path / ("capped" if cap else "baseline")
         directory.mkdir()
         observed.clear()
+        expected_graph_modes = {bool(profile.advanced) or not cap}
         with monkeypatch.context() as patch:
             if not cap:
                 patch.setitem(row, "enforce_standard_carry_limit", False)
@@ -93,14 +100,14 @@ def test_radish_cap_generation_and_tracker(monkeypatch, tmp_path, case):
             except (OptionError, KirbyAmCheckAccessibilityError) as error:
                 assert not list(directory.glob("output/*.zip"))
                 return None, (type(error).__name__, str(error))
-            assert observed == {not cap}, "Generation did not exercise the intended Radish cap"
+            assert observed == expected_graph_modes, "Generation did not exercise the intended Radish cap"
             observed.clear()
             generated = _target_reach(original, row, _swept_state(original))
-            assert observed == {not cap}
+            assert observed == expected_graph_modes
             observed.clear()
             rebuilt = _rebuild_filled_archive(decoded, original)
             tracker = _target_reach(rebuilt, row, _swept_state(rebuilt))
-            assert observed == {not cap}, "Tracker did not exercise the intended Radish cap"
+            assert observed == expected_graph_modes, "Tracker did not exercise the intended Radish cap"
             assert tracker == generated
             assert generated.target and generated.goal
             assert generated.checks == frozenset(decoded["locations"][1])
@@ -111,8 +118,8 @@ def test_radish_cap_generation_and_tracker(monkeypatch, tmp_path, case):
 
     baseline, baseline_error = generate(False)
     candidate, candidate_error = generate(True)
-    if case in EXPECTED_REFUSALS:
-        assert baseline_error is not None and baseline_error[0] == EXPECTED_REFUSALS[case].__name__
+    if case == UNSUPPORTED_COMPLETION:
+        assert baseline_error is not None and baseline_error[0] == OptionError.__name__
         assert candidate_error == baseline_error
     else:
         assert baseline_error is None and candidate_error is None, (baseline_error, candidate_error)

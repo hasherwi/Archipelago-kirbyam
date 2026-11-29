@@ -141,9 +141,20 @@ def build_crosswalk(
         else:
             status = "unknown_no_ap_alias"
 
-        reviewed = placement.get("reviewed_source_compartment") or pockets.get(identity)
-        if reviewed is not None and (reviewed["status"] != "verified_physical_side" or not reviewed["evidence"]):
-            raise ValueError(f"Missing or unsupported physical-side evidence: {identity}")
+        authored = placement.get("reviewed_source_compartment")
+        derived = pockets.get(identity)
+        if authored is not None:
+            evidence = authored.get("evidence")
+            if (authored.get("status") != "verified_physical_side"
+                    or not isinstance(authored.get("compartment"), str) or not authored["compartment"].strip()
+                    or not isinstance(authored.get("gate_side"), str) or not authored["gate_side"].strip()
+                    or not isinstance(evidence, str) or not evidence.startswith("dev-docs/")
+                    or not (ROOT / evidence).resolve().is_relative_to(ROOT / "dev-docs")
+                    or not (ROOT / evidence).is_file()):
+                raise ValueError(f"Missing or unsupported physical-side evidence: {identity}")
+            if derived and authored["compartment"] != derived["compartment"]:
+                raise ValueError(f"Conflicting authored and reviewed graph physical side: {identity}")
+        reviewed = authored or derived
         if ((native_rooms and native not in native_rooms)
                 or (unresolved_only and status not in UNRESOLVED)):
             continue

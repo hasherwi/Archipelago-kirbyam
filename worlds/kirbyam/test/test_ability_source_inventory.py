@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from ..ability_randomization import build_enemy_copy_ability_policy
-from ..ability_source_inventory import resolve_inventory_source, source_inventory
+from ..ability_source_inventory import _validate_encounter_links, resolve_inventory_source, source_inventory
 from ..enemy_ability_data import ABILITY_NAME_TO_ID
 from ..enemy_ability_runtime_patch import (
     _STATUE_TABLES, build_enemy_copy_runtime_patch_writes, build_statue_runtime_allowed_mask,
@@ -50,6 +50,34 @@ def test_native_census_has_explicit_rooms_and_unique_placements():
     for row in inventory['encounter_calls'] + inventory['dynamic_grant_types']:
         assert row['logic'] == 'advanced'
     assert all(row['status'] == 'unresolved' for row in inventory['encounter_calls'])
+
+
+@pytest.mark.parametrize(('field', 'value', 'error'), [
+    ('parent_placement', 'room:0/template:0x08000000', 'parent/room mismatch'),
+    ('native_room', 0, 'parent/room mismatch'),
+    ('logic', 'standard', 'parent/room mismatch'),
+    ('source_key', 'BOMBAR_MISSILE', 'grant/type mismatch'),
+    ('native_grant', 'Missile', 'grant/type mismatch'),
+    ('generation', {'controller_type': 0}, 'callsite mismatch'),
+])
+def test_native_encounter_link_drift_fails_closed(field, value, error):
+    inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text())
+    records = dict(source_inventory())
+    identity = inventory['encounter_sources'][0]['id']
+    records[identity] = {**records[identity], field: value}
+    with pytest.raises(ValueError, match=error):
+        _validate_encounter_links(inventory, records)
+
+
+
+def test_encounter_room_reference_cannot_be_moved_to_another_room():
+    inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text())
+    start = next(room for room in inventory['rooms'] if room['encounter_sources'])
+    displaced = start['encounter_sources'].pop()
+    inventory['rooms'][0]['encounter_sources'].append(displaced)
+    with pytest.raises(ValueError, match='Invalid native room encounter output reference'):
+        _validate_encounter_links(inventory, source_inventory())
+
 
 
 def test_dedicated_boss_endurance_records_remain_in_census_but_not_adventure_logic():

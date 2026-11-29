@@ -342,3 +342,94 @@ def test_room16_shuffle_can_trade_unused_single_copy_enemy_grant():
     assert selected[SHUFFLE_POOL_EXCHANGE] == ("METAL_GUARDIAN", "STATUE:35390D")
     assert Counter(shuffled_source_grants(selected, True).values()) == Counter(initial.values())
     assert static_room16_witness(SourcePolicy(selected, True))
+
+
+@pytest.fixture
+def shuffle_roster_replay(tmp_path, monkeypatch):
+    import settings
+    import Utils
+    import yaml
+
+    monkeypatch.setattr(settings, "skip_autosave", True)
+    monkeypatch.setattr(settings, "no_gui", True)
+    monkeypatch.setattr(Utils, "init_logging", lambda *args, **kwargs: None)
+    fixtures = Path(__file__).with_name("data") / "shuffle_roster_replays.yaml"
+    replays = yaml.safe_load(fixtures.read_text(encoding="utf-8"))
+
+    def load(case):
+        replay = replays[str(case)]
+        player = tmp_path / f"{case}-0.yaml"
+        player.write_text(yaml.safe_dump(replay["player_yaml"], sort_keys=False), encoding="utf-8")
+        return player, replay
+
+    return load
+
+
+@pytest.mark.parametrize("case", (319, 736, 1162))
+def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffle_roster_replay, case):
+    import Main
+
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    originals = []
+    generate = Main.main
+
+    def capture(*args, **kwargs):
+        originals.append(generate(*args, **kwargs))
+
+    monkeypatch.setattr(Main, "main", capture)
+    player, replay = shuffle_roster_replay(case)
+    archive = generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
+    original, = originals
+    decoded = load_multidata_from_archive(archive)
+    locations = frozenset(decoded["locations"][1])
+    assert len(locations) == replay["checks"]
+    tracker = _rebuild_filled_archive(decoded, original)
+    assert _swept_state(tracker)[1:] == _swept_state(original)[1:] == (locations, True)
+    policy = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert policy["seed"] == replay["policy_seed"]
+    assert list(policy.get(SHUFFLE_POOL_EXCHANGE, ())) == (replay["exchange"] or [])
+    raw = {k: v for k, v in policy.items() if k not in (SHUFFLE_SOURCE_SWAPS, SHUFFLE_POOL_EXCHANGE)}
+    before, after = shuffled_source_grants(raw, True), shuffled_source_grants(policy, True)
+    assert Counter(before.values()) == Counter(after.values())
+    assert counts_by_pool(raw, True)[0]["Normal"] == counts_by_pool(policy, True)[0]["Normal"]
+
+
+def test_expanded_fuzz_493_remains_a_proven_missile_shortage(tmp_path, caplog, shuffle_roster_replay):
+    from ..logic_aware_shuffle import (
+        KirbyAmShuffleRosterError, ROSTER_EVIDENCE, _constraints, _pool_exchange_candidates, _shared_roster_cut,
+    )
+
+    caplog.set_level("INFO", logger=KirbyAmWorld.game)
+    player, replay = shuffle_roster_replay(493)
+    with pytest.raises(KirbyAmShuffleRosterError):
+        generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
+    assert not list(tmp_path.glob("*.zip"))
+    line, = (record.message for record in caplog.records if record.message.startswith(ROSTER_EVIDENCE))
+    proof = json.loads(line[len(ROSTER_EVIDENCE):])
+    raw = proof["source_policy"]
+    assert raw["seed"] == replay["policy_seed"]
+    assert proof["shortage"]["ability"] == "Missile"
+    assert proof["shortage"]["available"] == 1
+
+    rules = _constraints(SourcePolicy(raw, True), True, True, True)
+    grants = shuffled_source_grants(raw, True)
+    assert Counter(grants.values())["Missile"] == 2
+    degree = Counter(key for rule in rules for key in rule.source_keys)
+    candidates = _pool_exchange_candidates(proof["shortage"], grants, degree)
+    assert candidates
+    for exchange in candidates:
+        repaired = {**raw, SHUFFLE_POOL_EXCHANGE: exchange}
+        moved = shuffled_source_grants(repaired, True)
+        pools = {statue: {v for k, v in moved.items() if k.startswith("STATUE:") == statue}
+                 for statue in (False, True)}
+        assert _shared_roster_cut(rules, SourcePolicy(repaired, True), moved, pools) == {
+            "ability": "Missile",
+            "pool": "enemy",
+            "available": 2,
+            "targets": {
+                "metal_216_chest": ["SIR_KIBBLE"],
+                "metal_707_to_712": ["WADDLE_DOO"],
+                "metal_708_743_dead_end": ["GOLEM"],
+            },
+        }

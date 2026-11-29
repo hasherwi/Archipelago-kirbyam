@@ -126,3 +126,27 @@ The default strict launcher still returns failure on those raw artifacts.
 Only the explicit, evidence-checked CI classification accepts the batch as a
 successful safeguard test. Starting Stone/Burning, source filtering, final
 all-check validation, and native traversal rules remain unchanged.
+
+## Exact replays from the 2,000-seed PR #1170 sweep
+
+The original sweep rejected 33 profiles: 30 reviewed Standard Shuffle roster
+shortages and three unsupported 100%-No-Ability Room 4-16 profiles. Replaying
+the 33 original player YAMLs and generation seeds after the Cabbage short
+routes and the count-preserving exchange recovered three cases. The other 30
+still exited at source planning: 27 reviewed Shuffle shortages and three
+unsupported Room 4-16 profiles. No placement failure recurred in this subset.
+The 1,967 previously passing profiles were not rerun in this replay.
+
+| Case | Generation seed | Repaired outcome |
+| --- | --- | --- |
+| 319 | 453082770 | 395 checks and the goal; move the statue's Missile grant to the enemy roster by exchanging it for the unused Metal Guardian grant. |
+| 736 | 4609340 | 140 checks and the goal; the Cabbage upper-peg alternate removes the original source cut without a cross-pool exchange. |
+| 1162 | 719313998 | 140 checks and the goal; same upper-peg source cut, no cross-pool exchange. |
+
+The focused CI unit suite now generates these actual archives, reconstructs
+their Tracker reachability, and checks that the starting source-policy seed,
+combined copy roster, and number of Normal enemy grants are unchanged by
+repair. It also pins case 493 (seed 361512893) as a genuine remaining
+shortage: the combined roster contains two Missile grants; after each
+eligible exchange, three distinct enemy-source demands still require Missile.
+This test uses the production source planner and expects no archive.

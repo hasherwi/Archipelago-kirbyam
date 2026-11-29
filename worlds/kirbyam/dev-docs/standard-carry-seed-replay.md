@@ -54,7 +54,7 @@ were already reviewed. The old four-crossing carry remains available in
 Advanced Logic.
 
 The [Radish test](../test/test_radish_carry_cap.py) generates and fills with the
-cap on and off before comparing the real archives. Sixteen sampled profile
+cap on and off before comparing the real archives. Twenty-four sampled profile
 pairs generated, with every enabled check and the selected goal reachable in
 both generation and Tracker reconstruction. The Radish entrance, Vitality
 chest `3960302` and Room Sanity visit `3961206` (when enabled) agree. The
@@ -62,12 +62,16 @@ paired archives have identical placements, slot data, and precollected items.
 This includes Off, Shuffle and Completely Random; both Area Keys settings;
 Full and Minimal accessibility; Dark Mind and supported Full Completion;
 and 99%/100% No Ability Weight with fixed and randomized statue settings.
+The additional Standard samples use Capture the Flag or an area-boss goal;
+the additional Advanced sample in each mode verifies that the target flag
+is ignored, with identical archives whether it is present or absent.
 
-Three Completely Random profile pairs were refused identically before an
-archive: two 99%/100% Minimal cases hit the existing all-check guard, and
-100% Full Completion hit its existing option guard. They do not count as
-successful Radish playthroughs or generated archives. These finite samples
-test the model, not universal seed coverage or new physical routes.
+Two previously refused Completely Random Minimal profiles (99% and fixed
+100% No Ability Weight) now emit archives on this branch and are tested
+like other successful profiles. The Completely Random 100% Full
+Completion profile still hits its existing option guard identically
+before an archive. These finite samples test the model, not universal
+seed coverage or new physical routes.
 
 ## Wheel Race: fill fixed, carry rollout held
 
@@ -126,3 +130,22 @@ Tracker replays actual placed locations, slot data, and precollected items only
 for emitted archives. Candidate refusals verify that no archive was written;
 there is no candidate Tracker state to reconstruct in those cases. The
 separate Advanced regression checks bypass and archive equivalence.
+
+
+## Candy Sound Player staged rollout
+
+The existing original Rocky/Stone and east Hub statue/Smash routes remain
+unchanged. Staging the same cap only on `peg_401_28_30` kept the peg entrance,
+Sound Player chest `3960304`, every enabled check, and the goal reachable in
+fresh generation and reconstructed Tracker for five samples: Off, fixed
+Shuffle, 100% Shuffle with randomized statues, Completely Random at 0%,
+and Completely Random at 100% with live statues.
+
+In contrast, uncapped seed 1197 with Standard Completely Random, 100% enemy
+No Ability Weight, fixed statues, Area Keys and gating on, and Minimal
+accessibility succeeded. Capping only this peg made the final audit reject
+exactly the Sound Player chest even with all inventory (no item-placement
+stranding and no archive). The original east n490 statue is Cupid under
+fixed grants, not Smash; no enemy can roll a copy ability in this profile.
+Existing uncapped traversal remains available. No new cap or route is
+enabled; close the source gap before proposing that rollout.

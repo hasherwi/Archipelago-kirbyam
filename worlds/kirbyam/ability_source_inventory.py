@@ -61,6 +61,48 @@ def encounter_copy_audit_for_placement(placement: Mapping[str, Any]) -> Encounte
     return audit
 
 
+def _validate_encounter_links(payload: Mapping[str, Any], records: Mapping[str, Mapping[str, Any]]) -> None:
+    """Validate the root/call/output join without treating it as a spawn guarantee."""
+    calls = {(row['controller_type'], row['evidence']): row for row in payload['encounter_calls']}
+    if len(calls) != len(payload['encounter_calls']):
+        raise ValueError('Duplicate native encounter callsite identity')
+    expected = set()
+    for (controller, callsite), call in calls.items():
+        for root_id in call['candidate_root_encounters']:
+            parent = records.get(root_id)
+            if parent is None or parent['source_type'] not in ('boss', 'miniboss'):
+                raise ValueError(f'Unknown or non-encounter root: {root_id}')
+            # A call may belong to a spawned controller, not the room's root.
+            outputs = call['possible_outputs']
+            for output in outputs:
+                identity = f"{root_id}/encounter:{controller}/{callsite}/type:{output['type_id']}"
+                child = records.get(identity)
+                expected.add(identity)
+                if (child is None or child['source_type'] != 'encounter_spawn'
+                        or child['parent_placement'] != root_id or child['native_room'] != parent['native_room']
+                        or child['logic'] != 'advanced'):
+                    raise ValueError(f'Encounter source parent/room mismatch: {identity}')
+                fields = ('type_id', 'native_name', 'source_key', 'native_grant_id', 'native_grant')
+                if any(child[field] != output[field] for field in fields):
+                    raise ValueError(f'Encounter source grant/type mismatch: {identity}')
+                generation = child['generation']
+                if (generation['controller_type'] != controller or generation['callsite'] != callsite
+                        or generation['candidate_types'] != [row['type_id'] for row in outputs]):
+                    raise ValueError(f'Encounter source callsite mismatch: {identity}')
+    if expected != {row['id'] for row in payload['encounter_sources']}:
+        raise ValueError('Unexpected physical encounter output(s) outside native call census')
+
+    room_references = set()
+    for room in payload['rooms']:
+        for identity in room['encounter_sources']:
+            if (identity in room_references or identity not in expected
+                    or records[identity]['native_room'] != room['native_room']):
+                raise ValueError(f'Invalid native room encounter output reference: {identity}')
+            room_references.add(identity)
+    if room_references != expected:
+        raise ValueError('Native room encounter output references are incomplete')
+
+
 @lru_cache(maxsize=1)
 def source_inventory() -> Mapping[str, Mapping[str, Any]]:
     payload = _inventory_payload()
@@ -72,6 +114,7 @@ def source_inventory() -> Mapping[str, Mapping[str, Any]]:
     result = {row['id']: row for row in records}
     if len(result) != len(records):
         raise ValueError('Duplicate physical ability placement identity')
+    _validate_encounter_links(payload, result)
     return result
 
 

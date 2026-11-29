@@ -104,6 +104,24 @@ python worlds/kirbyam/tools/audit_ability_source_coverage.py \
   --output worlds/kirbyam/dev-docs/ability-source-coverage.json
 ```
 
+To audit the checked-in inventory without changing it, substitute `--verify`
+for `--output`. The full native rebuild matches all 983 slots and 3,476
+templates, including 1,841 ordinary enemies, 37 minibosses, 15 bosses and
+95 fixed statues. It also matches 37 spawner outputs, the two generated
+statue slots, 126 native call-site candidate records, and 731 indexed
+encounter outputs. A mismatch reports the section and first differing
+identity or count. Run `audit_source_compartments.py` separately for the
+read-only AP ownership crosswalk: authored sides must cite an existing
+developer evidence record and cannot contradict an independently reviewed
+graph pocket. The audit checks the 27 reviewed sides without assigning the
+other 1,961 placements a physical side.
+
+The ROM-free loader also validates every encounter output against its native
+root, call site, candidate type, grant, and per-room index. This checks the
+integrity of the candidate census, not whether any attack occurs in play.
+Unknown spawn/acquisition, access and repeatability stay unresolved. Neither
+audit adds a route, alters timing, or changes what Generator or Tracker admits.
+
 The extractor checks the ROM size/SHA-1, bounds, table namespace, record sizes,
 and terminators. It does not start an emulator or read/write any playthrough
 save. The #1059 playthrough remains paused.

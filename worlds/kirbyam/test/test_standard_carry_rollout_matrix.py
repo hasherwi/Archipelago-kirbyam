@@ -1,4 +1,4 @@
-"""Staged carry rollout for Wheel Race and the n742 lower-to-Warp entrance."""
+"""Staged carry rollout for Wheel Race, Moonlight Warp, and Candy Sound Player."""
 
 import json
 import logging
@@ -8,11 +8,12 @@ import pytest
 from .. import KirbyAmWorld, conditional_routes, wheel_traversal
 from ..check_accessibility import KirbyAmCheckAccessibilityError
 from ..generation_diagnostics import GENERATION_DIAGNOSTIC
+from ..peg_traversal import PEG_ROUTES
 from ..traversal import SourcePolicy, TraversalGraph
 from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
 from ..wheel_traversal import RACE, WEST_LIVE_STATUE
 from .test_cutter_progression import _generate
-from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state, _target_reach
+from .test_standard_carry_seed_replay import _candidate_graphs, _rebuild_filled_archive, _swept_state, _target_reach
 
 from .test_warp742_carry_replay import (
     warp_positive_control, warp_random_full_source_gap, warp_random_minimal_entrance_loss,
@@ -186,3 +187,59 @@ def test_standard_carry_rollout_matrix(monkeypatch, tmp_path, caplog, replay, in
             assert report["seed"] == 105100
             assert report["without_all_inventory_route"] == []
             assert "Area 4 - Hub Room" in report["stranded_by_placed_progression"]
+
+
+@pytest.mark.parametrize("mode,weight,keys,statues,needs_long_carry", [
+    pytest.param(0, 0, 0, 0, False, id="off"),
+    pytest.param(1, 0, 1, 0, False, id="shuffle-fixed"),
+    pytest.param(1, 100, 0, 1, False, id="shuffle-100-randomized-statues"),
+    pytest.param(2, 0, 1, 1, False, id="random-live"),
+    pytest.param(2, 100, 0, 1, False, id="random-100-live"),
+    pytest.param(2, 100, 1, 0, True, id="random-100-fixed"),
+])
+def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight, keys, statues, needs_long_carry):
+    row, = (row for row in PEG_ROUTES if row["id"] == "peg_401_28_30")
+    assert not row.get("enforce_standard_carry_limit")
+    options = _wheel_options(mode, weight, keys, statues)
+    seed = 1197 if weight == 100 else 517
+    graph_ids = _candidate_graphs(row, bool(keys)) | _candidate_graphs(row, False)
+    evaluate = TraversalGraph.evaluate
+    observed = set()
+
+    def observe(graph, *args, **kwargs):
+        if id(graph) in graph_ids:
+            observed.add(kwargs.get("advanced_logic", True))
+        return evaluate(graph, *args, **kwargs)
+
+    monkeypatch.setattr(TraversalGraph, "evaluate", observe)
+
+    def generate_and_replay(patch, directory, cap):
+        observed.clear()
+        original, decoded, _ = _generate(patch, directory, seed, [options])
+        assert observed == {not cap}
+        observed.clear()
+        reached = _target_reach(original, row, _swept_state(original))
+        assert observed == {not cap}
+        observed.clear()
+        rebuilt = _rebuild_filled_archive(decoded, original)
+        assert _target_reach(rebuilt, row, _swept_state(rebuilt)) == reached
+        assert observed == {not cap}
+        assert reached.checks == frozenset(decoded["locations"][1]) and reached.goal
+        assert reached.target and 3960304 in reached.checks
+
+    baseline = tmp_path / "baseline"
+    baseline.mkdir()
+    generate_and_replay(monkeypatch, baseline, cap=False)
+
+    capped = tmp_path / "capped"
+    capped.mkdir()
+    with monkeypatch.context() as patch:
+        patch.setitem(row, "enforce_standard_carry_limit", True)
+        if needs_long_carry:
+            with pytest.raises(KirbyAmCheckAccessibilityError) as error:
+                _generate(patch, capped, seed, [options])
+            assert ("unavailable even with all inventory=['Candy Constellation Sound Player - Big Chest']; "
+                    "unreachable from placed progression=[]") in str(error.value)
+            assert not list(capped.glob("output/*.zip"))
+        else:
+            generate_and_replay(patch, capped, cap=True)

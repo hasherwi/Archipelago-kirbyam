@@ -97,6 +97,18 @@ class InventoryDecoderTests(unittest.TestCase):
         calls = list(extract.macro_calls('CreateObjTemplateAndObj(a, f(1, 2), (x + y));'))
         self.assertEqual(calls, [(1, ['a', 'f(1, 2)', '(x + y)'])])
 
+    def test_inventory_verification_identifies_exact_drift_without_mutating_inputs(self):
+        original = {'placements': [{'id': 'source', 'native_room': 191, 'native_grant': 'Wheel'}]}
+        identical = {'placements': [dict(original['placements'][0])]}
+        extract.verify_inventory_matches(original, identical)
+        identical['placements'][0]['native_grant'] = 'Normal'
+        with self.assertRaisesRegex(ValueError, r'placements\[source\], fields: native_grant'):
+            extract.verify_inventory_matches(original, identical)
+        with self.assertRaisesRegex(ValueError, 'count drift: placements'):
+            extract.verify_inventory_matches(original, {'placements': []})
+        self.assertEqual(original['placements'][0]['native_grant'], 'Wheel')
+
+
     def test_wrong_rom_is_rejected_before_source_access(self):
         with self.assertRaisesRegex(ValueError, 'USA ROM'):
             extract.build_inventory(b'wrong', Path('/not-needed'), {}, {})
