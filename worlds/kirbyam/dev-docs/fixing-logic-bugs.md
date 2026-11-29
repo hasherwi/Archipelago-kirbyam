@@ -7,9 +7,13 @@ Keep original timers and geometry unless you are deliberately changing gameplay.
 
 ## 1. Reproduce the exact failure
 
-- Record the APWorld revision, numeric seed, player YAMLs, affected slot, exact
-  location ID or directed entrance, and the observed failure. For a multiworld,
-  retain all player YAMLs. Do not post auth tokens, ROMs, or saves.
+- Record the APWorld revision, numeric seed from the generation log (not the
+  archive name), affected slot, exact location ID or directed entrance, and the
+  observed failure. Keep the original player YAMLs and filenames; the generator
+  assigns slots in case-insensitive filename order. For a multiworld, keep all
+  player YAMLs. Record the relevant host or CLI settings, including plando,
+  race mode, player count, and weights or meta YAMLs where used. Do not post
+  auth tokens, ROMs, or saves.
 - Capture the specific arrival side, starting ability and HP, how the ability
   was acquired, the room transitions, and whether the native check fired. An
   Archipelago acknowledgment is separate. A switch press, room visit, and
@@ -18,6 +22,9 @@ Keep original timers and geometry unless you are deliberately changing gameplay.
   Use the same revision and player YAMLs, not a nearby sample with similar
   settings. If the current client rejects an obsolete slot, reproduce the old
   run at its recorded revision first, then use a new seed to verify the fix.
+  Race mode reseeds the weighted option roll, so the same number and YAMLs
+  may not reproduce a race. Preserve the rolled options; a fixed-options
+  replay is diagnostic unless you confirm the original item placements.
 
 From an Archipelago source checkout:
 
