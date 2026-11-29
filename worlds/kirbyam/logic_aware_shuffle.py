@@ -391,6 +391,7 @@ def _constrain_shuffled_abilities(
         return cache[values]
 
     failures = tuple(i for i in range(len(constraints)) if not passes(i, assignments, initial))
+    closest_pending = failures
 
     def neighbors(assignment: Assignment, index: int, reserve: bool):
         rule = constraints[index]
@@ -415,7 +416,7 @@ def _constrain_shuffled_abilities(
 
     def search(assignment: Assignment, unresolved: tuple[int, ...], base: dict[str, Any], *,
                reserve: bool) -> Assignment | None:
-        nonlocal remaining
+        nonlocal closest_pending, remaining
         if not unresolved:
             return assignment
         if remaining <= 0:
@@ -438,6 +439,10 @@ def _constrain_shuffled_abilities(
                 if not passes(index, candidate.grants, p):
                     continue
                 pending = tuple(i for i in range(len(constraints)) if not passes(i, candidate.grants, p))
+                # Failure evidence only: keep the first closest fully checked
+                # candidate without scoring any extra assignment.
+                if len(pending) < len(closest_pending):
+                    closest_pending = pending
                 if not pending:
                     return candidate
                 options.append((candidate, pending))
@@ -544,6 +549,7 @@ def _constrain_shuffled_abilities(
             f"({blocked}). Try another seed, lower No Ability Weight, or choose different settings. "
             "This does not prove unreviewed routes impossible."
         ), "source_search_exhausted", initial_unsatisfied_targets=targets,
+            closest_candidate_unsatisfied_targets=[constraints[i].name for i in closest_pending],
             candidate_limit_per_pass=_MAX_CANDIDATES, candidate_evaluations=primary_evaluated,
             reservation_candidate_evaluations=reserve_evaluated,
             initial_roster_shortage=shortage, exchange_audit=exchange_audit,

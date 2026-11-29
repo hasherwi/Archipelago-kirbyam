@@ -24,6 +24,27 @@ def test_generation_diagnostics_report_actual_profile_and_failure_stage(
     folder = tmp_path / "output"
     row = row_for(TARGET)
     error_class = KirbyAmCheckAccessibilityError if not cap else ValueError
+    if kind == "check_accessibility_failure":
+        from Fill import swap_location_item
+        from worlds.generic.Rules import add_rule
+        from .. import KirbyAmWorld
+
+        stage_pre_output = KirbyAmWorld.stage_pre_output
+
+        def strand_chest(cls, multiworld):
+            # Keep real generation/fill, then construct the placement
+            # counterfactual explicitly. The current seed no longer strands
+            # this chest without help, and should stay fixed in production.
+            chest = multiworld.get_location("Moonlight Mansion 2-15 - Small Chest #1", 1)
+            source, = (loc for loc in multiworld.get_filled_locations(1)
+                       if loc.item.name == "Hammer Ability")
+            assert source.item.advancement
+            if source is not chest:
+                swap_location_item(source, chest)
+            add_rule(chest, lambda state: state.has("Hammer Ability", 1))
+            return stage_pre_output(multiworld)
+
+        monkeypatch.setattr(KirbyAmWorld, "stage_pre_output", classmethod(strand_chest))
     with caplog.at_level(logging.INFO, logger="Kirby & The Amazing Mirror"):
         with pytest.raises(error_class) as failure:
             _pair_outcome(monkeypatch, folder, row, profile, cap, 0)
@@ -44,7 +65,7 @@ def test_generation_diagnostics_report_actual_profile_and_failure_stage(
     }
     if kind == "source_search_exhausted":
         assert report["stage"] == "source_planning"
-        assert report["initial_unsatisfied_targets"] == [TARGET]
+        assert report["initial_unsatisfied_targets"] == report["closest_candidate_unsatisfied_targets"] == [TARGET]
         assert 0 <= report["candidate_evaluations"] <= report["candidate_limit_per_pass"]
         assert report["reservation_candidate_evaluations"] is None
         assert "global" not in report and "unreviewed routes impossible" in str(failure.value)
@@ -58,3 +79,29 @@ def test_generation_diagnostics_report_actual_profile_and_failure_stage(
         assert "Moonlight Mansion 2-15 - Small Chest #1" in report["stranded_by_placed_progression"]
         assert "unreachable from placed progression=" in str(failure.value)
     assert GENERATION_DIAGNOSTIC not in str(failure.value)
+
+def test_bounded_shuffle_diagnostic_reports_missing_targets_of_closest_tested_assignment(monkeypatch):
+    from .. import logic_aware_shuffle as search
+    from ..enemy_ability_runtime_patch import shuffled_source_grants
+    from .test_traversal import policy
+
+    raw = policy(1).policy
+    grants = shuffled_source_grants(raw, include_statues=False)
+    key = "FOLEY"
+    alternative = next(value for value in grants.values() if value not in {"Normal", grants[key]})
+    unsolved = search.Constraint("untested_geometry", frozenset(), frozenset(), lambda _: False)
+    solvable = search.Constraint(
+        "misassigned_source", frozenset({key}), frozenset({alternative}),
+        lambda p: p.grant(key, lambda _: True).guaranteed == {alternative},
+    )
+    monkeypatch.setattr(search, "_constraints", lambda *args, **kwargs: (unsolved, solvable))
+    with pytest.raises(ValueError, match="untested_geometry, misassigned_source") as failure:
+        search._constrain_shuffled_abilities(
+            raw, include_statues=False, require_all=True, room16=False, area_keys=False,
+        )
+    kind, evidence = failure.value._kirby_source_planning
+    assert kind == "source_search_exhausted"
+    assert evidence["initial_unsatisfied_targets"] == ["untested_geometry", "misassigned_source"]
+    assert evidence["closest_candidate_unsatisfied_targets"] == ["untested_geometry"]
+    assert evidence["candidate_evaluations"] <= evidence["candidate_limit_per_pass"]
+    assert evidence["initial_roster_shortage"] is None and evidence["exchange_audit"] == {}
