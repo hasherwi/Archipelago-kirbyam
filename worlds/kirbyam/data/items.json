@@ -817,7 +817,7 @@
   },
   "ABILITY_UNLOCK_SLEEP": {
     "label": "Sleep Ability",
-    "classification": "USEFUL",
+    "classification": "FILLER",
     "item_id": 3860111,
     "tags": ["Abilities", "Unique"]
   },

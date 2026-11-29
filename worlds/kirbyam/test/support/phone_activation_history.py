@@ -50,6 +50,10 @@ RAINBOW_AREA_KEY_CATALOG_INSERTION = b'''  "AREA_KEY_1": {
 def items_before_phone(raw: bytes) -> bytes:
     """Reverse the reviewed battery classification, then the exact prior catalog additions."""
     raw = raw.replace(b'\r\n', b'\n')
+    # Sleep remains a unique gated unlock, but its AP classification changed.
+    sleep = b'"label": "Sleep Ability",\n    "classification": "FILLER",\n    "item_id": 3860111,'
+    assert raw.count(sleep) == 1
+    raw = raw.replace(sleep, sleep.replace(b'FILLER', b'USEFUL'), 1)
     # 36d9ebcd made the existing Beam item progression when ability gating is active.
     beam = b'"label": "Beam Ability",\n    "classification": "PROGRESSION",\n    "item_id": 3860107,'
     assert raw.count(beam) == 1

@@ -212,6 +212,42 @@ def test_hub_connection_items_are_in_the_randomized_progression_pool() -> None:
     assert STARTING_MIRROR_ITEM_ID not in pooled_ids
 
 
+@pytest.mark.parametrize("gating", [0, 1])
+@pytest.mark.parametrize("traps", [0, 1])
+def test_sleep_is_unique_filler_not_a_weighted_consumable(gating, traps):
+    sleep_id = 3860111
+    world, locations = _build_world_for_create_items(
+        RandomizeShards.option_completely_random, enable_traps=traps, trap_fill_percentage=100,
+    )
+    world.options.ability_gating = SimpleNamespace(value=gating)
+    world.create_items()
+
+    sleep = [item for item in world.multiworld.itempool if item.code == sleep_id]
+    assert len(sleep) == gating
+    if gating:
+        assert sleep[0].classification == ItemClassification.filler
+        assert sleep[0].tags == {"Abilities", "Unique"}
+    assert get_item_classification(sleep_id) == ItemClassification.filler
+    assert "Sleep Ability" not in world.ACTIVE_FILLER_POOL
+    assert len(world.multiworld.itempool) == sum(loc.item is None for loc in locations)
+
+
+def test_generated_seed_places_one_sleep_unlock(tmp_path):
+    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+
+    player = tmp_path / "Kirby.yaml"
+    player.write_text(
+        "name: Kirby\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+        "  ability_gating: true\n  random_starting_mirror: false\n  accessibility: full\n",
+        encoding="utf-8",
+    )
+    archive = generate_archive_from_fixture(player, tmp_path / "output", seed=1086)
+    payload = load_multidata_from_archive(archive)
+    sleep_id = 3860111
+    assert sum(code == sleep_id for code, *_ in payload["locations"][1].values()) == 1
+    assert sleep_id not in payload["precollected_items"][1]
+
+
 def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
     abilities_json = load_json_data("abilities.json")
     ability_items = sorted(
@@ -251,8 +287,13 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
         "Mini", "Wheel", "Hammer", "Smash", "Fire", "Bomb", "Laser", "UFO", "Sword", "Cupid", "Cutter",
         "Stone", "Burning", "Beam",
     )}
-    assert all(item.classification == (ItemClassification.progression if item.label in progression_abilities
-                                       else ItemClassification.useful) for item in ability_items)
+    def expected_classification(label):
+        if label == "Sleep Ability":
+            return "FILLER"
+        return "PROGRESSION" if label in progression_abilities else "USEFUL"
+
+    assert all(item.classification == ItemClassification[expected_classification(item.label).lower()]
+               for item in ability_items)
 
     # A tracker can read every unlock directly, without importing AP/Python.
     raw_items = load_json_data("items.json")
@@ -263,7 +304,7 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
         key = f"ABILITY_UNLOCK_{label.removesuffix(' Ability').upper()}"
         assert raw_abilities[key] == {
             "label": label,
-            "classification": ("PROGRESSION" if label in progression_abilities else "USEFUL"),
+            "classification": expected_classification(label),
             "item_id": 3860100 + runtime_id,
             "tags": ["Abilities", "Unique"],
         }
