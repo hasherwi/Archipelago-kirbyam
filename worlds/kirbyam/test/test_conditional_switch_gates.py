@@ -74,7 +74,12 @@ def test_mustard_conditional_policy_entry_and_permission_matrix(
     assert target.access_rule(state) is (qualified and not gating)
     state.base_rule = False
     assert not target.access_rule(state)
-    assert dependencies == ([UPSTREAM] if applies else [])
+    expected_dependencies = {UPSTREAM} if applies else set()
+    # Fixed Shuffle installs the separate Central-statue alternatives. The
+    # source grant and permissions are tested by their rule, not dependency registration.
+    if mode == 1:
+        expected_dependencies.add("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS")
+    assert set(dependencies) == expected_dependencies
     code = KirbyAmWorld.item_name_to_id[f'{ability} Ability']
     item = KirbyAmWorld.create_item_by_code(world, code)
     assert item.classification == (ItemClassification.useful if (ability in {"Crash", "Magic"} and not gating) or (ability in {"Crash", "Magic"} and not advanced)

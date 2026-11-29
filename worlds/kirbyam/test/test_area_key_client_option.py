@@ -35,7 +35,7 @@ async def test_disabled_keys_clear_stale_save_ownership_after_reconnect(
 def test_disabled_seed_cannot_reuse_previous_enabled_delivery_cache(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     mock_bizhawk_context.items_received = [Mock(item=3860041)]
     client._delivered_item_index = 1
     assert client._ap_owned_area_key_bits(mock_bizhawk_context) == 1 << 2

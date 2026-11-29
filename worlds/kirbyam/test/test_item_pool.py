@@ -25,6 +25,16 @@ class _DummyMultiWorld:
     def get_locations(self, player):
         return self._locations
 
+    def get_location(self, name, player):
+        for location in self.get_locations(player):
+            if location.player == player and location.name == name:
+                return location
+        raise KeyError((name, player))
+
+    def get_entrance(self, name, player):
+        # This fixture builds only checks/items, not the world topology.
+        raise KeyError((name, player))
+
     def get_player_name(self, player):
         return "KirbyAM-Test"
 

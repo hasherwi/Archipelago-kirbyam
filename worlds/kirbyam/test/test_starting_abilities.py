@@ -85,9 +85,11 @@ async def test_stock_history_and_unlock_restoration(synthetic_slot_admission, mo
     packet = server.send_msgs.call_args.args[1][0]
     assert packet["index"] == 0 and packet["items"] == starting + normal
     ctx.items_received = packet["items"]
-    ctx.slot_data = {"ability_gating": gating, "ability_unlock_items": {
-        name: f"{name} Ability" for name in EXPLICIT_ABILITIES
-    }}
+    ctx.slot_data = {
+        "enemy_copy_ability_policy": {"mode": 0},
+        "ability_gating": gating,
+        "ability_unlock_items": {name: f"{name} Ability" for name in EXPLICIT_ABILITIES},
+    }
     memory: dict[int, bytes] = {}
 
     async def read(_ctx: Any, requests: list[tuple[int, int, str]]) -> list[bytes]:

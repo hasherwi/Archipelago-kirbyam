@@ -306,7 +306,10 @@ def test_native_frosty_manifest_separates_projectile_from_boss_and_permission():
 def test_bounded_evidence_bindings_do_not_mark_unknown_world_access_reviewed():
     from ..ability_source_inventory import source_inventory
     bound = [record for record in source_inventory().values() if 'bounded_native_evidence' in record]
-    assert len(bound) == 4
+    assert len(bound) == 5
+    large_cube, = (record for record in bound
+                   if record['bounded_native_evidence']['record'] == 'dev-docs/frosty825-large-cube-controls.json')
+    assert large_cube['id'] == 'room:825/template:0x088CD3F0/encounter:56/src/mr_frosty.c:765/type:167'
     assert all(record['access']['status'] == 'unresolved' for record in bound)
     assert {r['native_room'] for r in bound if r.get('world_access', {}).get('status') == 'outside_adventure'} == {951, 955}
     assert {r['native_room'] for r in bound if 'world_access' not in r} == {825}

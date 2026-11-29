@@ -217,8 +217,8 @@ not which route was physically played or collection order within a sphere.
 
 | Seed / options | Accepted baseline sources | Actual generation with only Rainbow's cap requested |
 | --- | --- | --- |
-| Shuffle `105100`, keys off, 0% No Ability Weight, Minimal | Fixed Stone on n190 `0x088B7CEC` and n592 `0x088CEFEC`; Bombar gives Spark, not Missile | Existing logic-aware roster repair gives Bombar Missile. All checks and the goal pass; Tracker matches. |
-| Shuffle `105100`, keys on, 0%, Minimal | Same sources and grants | Same repair and result; the carried cross-area edge still requires the Rainbow key. |
+| Shuffle `105100`, keys off, 0% No Ability Weight, Minimal | Fixed Stone on n190 `0x088B7CEC` and n592 `0x088CEFEC`; Bombar gives Spark, not Missile | The current roster keeps Bombar's Spark and gives the local n537 Sparky UFO. All checks and the goal pass; Tracker matches. |
+| Shuffle `105100`, keys on, 0%, Minimal | Same sources and grants | Same source and result; the exact local feeder remains independently reachable with Area Keys enabled. |
 | Completely Random `517`, keys on, 0%, Full | Stone on documented hub statue retouch; all 30 cataloged placements in each shared hub witness resolve, including n190/n592. The accessible defeated Bombar can roll any of 25 copies but guarantees none. | Rejects before archive: no reviewed source witness for this target. |
 | Completely Random `1197`, keys off, 100%, Minimal | Same 30 reviewed retouch placements; the accessible defeated Bombar has no ability support. | Final safety audit rejects before archive: `3960514` alone is unavailable even with all inventory. |
 
@@ -227,11 +227,12 @@ reconstructions match the exact source trace. The shortest accepted baseline
 source is n190 at six crossings. The accepted n592 alternative adds two
 modeled crossings via n801 back to n190, then shares the left-arrival Stone
 carrier. In the temporarily capped Shuffle profiles, the accepted replacement
-is the original defeated n539 Bombar `0x088C2914` at two crossings:
-n539's eastern fight, same-native west return mirror, n538 horizontal,
-then n537 upper-right `(44,3)`. No projectile, fictional respawn, or
-retiming is needed for those two repaired rosters. This does not support
-enabling the cap for the two unchanged Completely Random cases.
+is the original n537 Sparky `0x088B5ED0` with a fixed UFO grant and zero
+crossings after acquisition. The earlier capped replay used the original
+defeated n539 Bombar with Missile; that witness remains valid when its grant
+matches, but is not selected in this current replay. Both Shuffle results
+exclude projectiles and do not support enabling the cap for the two
+unchanged Completely Random cases.
 
 ### Nearby candidates and next playtest
 

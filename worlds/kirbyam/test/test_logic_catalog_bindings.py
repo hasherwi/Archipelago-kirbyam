@@ -66,15 +66,25 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
     ufo = "peppermint_7_19_east_statue_ufo"
     bonkers_ufo = "peppermint_7_07_bonkers_ufo"
     throw = "rainbow_goal_2_giant_rocky_throw"
-    routes = {name: rule for name, rule in routes.items() if name not in {key, race, ufo, bonkers_ufo, throw}}
+    frosty = "moonlight_2_01_frosty_missile"
+    routes = {name: deepcopy(rule) for name, rule in routes.items()
+              if name not in {key, race, ufo, bonkers_ufo, throw, frosty}}
+    chocolate, = (rule["reviewed_graph_sources"] for rule in
+                  routes["cabbage_chocolate_carry"]["all_of"] if "reviewed_graph_sources" in rule)
+    assert chocolate["target"] == "bomb_517_chocolate"
+    assert chocolate["witnesses"] == [
+        "hub2_entry", "hub2_missile_entry", "hub2_parasol_entry", "hub2_spark_entry",
+        "hub2_ice_entry", "hub2_fighter_entry", "hub2_statues_entry",
+    ]
+    chocolate["witnesses"] = ["hub2_entry", "hub2_statues_entry"]
     code = next(code for code, item in data.items.items() if item.label == "Missile Ability")
     items = dict(items)
     ufo_code = next(code for code, item in data.items.items() if item.label == "UFO Ability")
     assert items.pop(ufo_code) == (ufo, bonkers_ufo)
     throw_code = next(code for code, item in data.items.items() if item.label == "Throw Ability")
     assert items.pop(throw_code) == (throw,)
-    assert key in items[code] and race in items[code]
-    items[code] = tuple(name for name in items[code] if name not in {key, race})
+    assert {key, race, frosty} <= set(items[code])
+    items[code] = tuple(name for name in items[code] if name not in {key, race, frosty})
     # Canonical semantic projection of the deleted standalone catalog.
     normalized = json.dumps([routes, items], sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(normalized).hexdigest() == (

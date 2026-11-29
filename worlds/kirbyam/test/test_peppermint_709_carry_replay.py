@@ -132,7 +132,7 @@ def test_peppermint_709_generation_and_tracker(
             lost = filled[1] - capped.checks
             assert CHECK in lost and not capped.target
             assert (len(lost), capped.goal) == (
-                (1, True) if mode == 1 else (3, False) if weight == 100 else (24, False)
+                (1, True) if mode == 1 else (3, False) if weight == 100 else (22, False)
             )
             patch.setattr(traversal, "STANDARD_CARRY_LIMIT", 10)
             assert _target_reach(world, row, _swept_state(world)) == _target_reach(world, row, filled)

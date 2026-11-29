@@ -803,6 +803,85 @@ bounds. Source-object positions in the source tables are pixels. Transition
 rows give the source-door tile and destination spawn tile separately. Hexadecimal
 addresses are native record/object addresses, not stable shuffled assignments.
 
+### Moonlight 2-17 local UFO swimming
+
+Real fixed Shuffle seed 252 takes the original mirror n143 (27,4) to
+n145 (3,7) at f1162 as Normal. The original near dry Sparky
+`0x088BB8B8` is swallowed at f1689 and equips UFO at f1820. UFO crosses
+the submerged corridor near y302 and rises through the east chimney
+by steering only; no post-copy attacks, ladders, or floor-weight
+interaction are used. Up opens original Music Sheet #8 chest
+`0x088BBAF8` (AP #3960521, native bit 11 and event) at f3033.
+
+Separate genuine 6 HP and fixed 1 HP builds both repeat the same cold
+hitless route without damage protection, healing, or writes during
+play. Source/approach, dive, chimney, and reward omissions were
+controlled. The fixture starts at the n143 mirror approach and
+does not prove upstream arrival, keys, or AP acknowledgement.
+The existing location remains unrestricted once its room is reached:
+this is safe movement with one possible local source, not a UFO
+unlock requirement or evidence of an underwater UFO attack.
+
+Controller SHA-256:
+`d6985742c5cff1d4cb364db38f450a4001a57b3992938acf08e925abec2b5887` (6 HP),
+`bcf570290323da1e6f050f5a05cce6afbd245a6ed46ae13bee688f6b90a82ead` (1 HP).
+
+### Moonlight Goal 2 upper RoomSanity visit as Normal
+
+Two matching cold US retail runs start at the n146 upper mirror and
+enter original n147 from the west. Normal climbs the west route, then
+drops through the centered upper ladder. Kirby actuates
+the original switch without Phone or a co-present helper (f2818).
+The stock 35-frame delay is unchanged: the shutter opens at f2908 and
+the route clears it at f2922. An ordinary puff hits east F1 (34,14),
+opening the linked lower floor to the original n147 (18,18) mirror.
+
+That mirror enters native n148 (19,6), the upper-right strip, at f3780.
+Native visit bit 15 rises at f3788 (AP RoomSanity #3961055). Omitting
+final Up leaves the exact bit clear; the ladder and shutter approach
+were separately controlled. The hitless prefix is not asserted: Kirby
+starts at 6 HP and finishes with 1 HP after ordinary damage. No guard,
+One-Hit certification, AP acknowledgement, Chalk chest #3960513, or
+Goal Game #3960704 is implied. If the route stops here, the AP upper-right passage grants only the shared
+visit; Chalk and the Goal Game retain separate compartments. Controller SHA-256
+`a4e8a85100aa49911e76202fd1a2288edb57593d2214e21a69d63caaee40025c`.
+
+#### Continuation to the separate Moonlight Goal Game
+
+A second retail witness continues from the upper strip through the
+original east mirror into n149 at f5282. Normal slides through the dry
+F0 pair (38,13)/(39,13), passes below the floor, and uses the underwater
+west seam into the lower-right n148 pocket at f7935. Four Normal puffs
+defeat the original Boxy by f15279. A P1 hurt guard is active only from
+f5391 through f15331 because the upper route had left Kirby at 1 HP.
+It does not supply equipment or attacks and is off before the later
+Normal puff triggers n148 F1 at f15661 (linked F2 clear f15679).
+The actual Goal Game mirror enters n981 at f16156; its result returns
+to n801 at f17775. Omit the Goal mirror input and the minigame is not
+entered. This proves the physical continuation of the existing
+upper-right → Room 2-20 → bottom-right → main route without Phone or
+copy equipment, not a hitless or One-Hit run, a requirement to fight every
+Boxy encounter, or a server acknowledgement for #3960704.
+Controller SHA-256
+`a7960006ea8e2f9c9cb30c73d2ffdc1cafaace4e3ac1d0da1bbfa2f1f342d896`.
+
+#### Separate Chalk chest with Normal and Phone
+
+A distinct retail replay starts from the n145 east approach and takes
+the real n145→146 entry f2293. One human Phone call consumes one charge
+(f2454, 3→2). The helpers are Normal and only help move the Heave-Ho;
+the original block shifts from x160 to x107.5 by f3675. The actual
+n146 (13,8) mirror lands in n148 (3,6) at f3715, separate from both the
+upper-right visit and lower-right Goal Game entry. The original
+`0x088BC114` Chalk chest's native bit 13 rises at f3897, with all four
+Kirbys Normal and the human still at 6 HP. Omitting the call neither
+moves the block nor awards Chalk; omitting the final Up reaches the
+chest without setting the bit. No guard, equipment change, or AP receipt is
+claimed, and this does not establish a refill or alternate entrance.
+The existing Phone and reachable Goal Game recharge requirement remain.
+Controller SHA-256
+`4d828b54e4b04c0212d952d7a64327029830d220b364ba2d44e9633c85950ed7`.
+
 ### Mini evidence: all four native 0x59 corridor rooms
 
 Native collision `0x59` / `sub_080088CC` requires actual Mini equipment. These
@@ -854,6 +933,20 @@ upward-only, not undirected flood-fill connections.
 - Alternate: Obstacle: F7; Tiles: (42,24), (43,24); Approach: underwater from below; Status: Ordinary underwater attacks lack F7-required0x800; environmental large-block/cannon alternatives unverified.
 - Source: Object: 0x88bc434; Kind: Giant Rocky; Vanilla: Stone; Before peg: yes.
 - Exit gated: no.
+
+**Local fixed Giant Rocky Hammer.** In genuine fixed Shuffle seed 191,
+Normal takes original n148 (59,5) to n149 (2,10) at f1162 and directly
+swallows original Giant Rocky `0x088BC434` before either obstacle, equipping
+Hammer at f1791. The dry F0 pair (38,13)/(39,13) opens at f2241, the exact
+F6 peg (35,18) at f2385, and its linked cell at f2391. No underwater F7 is
+broken or needed. The original chest `0x088BC4A0` (AP #3960569) sets native
+bit 14 at f2588. Separate genuine 6 HP and 1 HP builds each produce two
+identical cold hitless runs without damage guards or writes during play.
+Omitting the source, dry F0 attack, exact peg, or final Up defeats its
+matched control. This verifies the existing local graph without implying
+a carried crossing, new room access, or AP acknowledgement. SHA-256:
+`17716c6962337f0f3f7ec72d9a9c5666b1c58bdef3ae61f40cd557a5f339b67b` (6 HP),
+`1360165efeb0d711fe523580d797ea792b4a29e9d615552a4aa029ec37568fe3` (1 HP).
 
 **Reviewed carry evidence.**
 
@@ -1009,10 +1102,26 @@ AP region: `REGION_PEPPERMINT_PALACE/ROOM_7_22`.
 - Object: 0x088C192C; Type: GIANT_ROCKY; Pixel position: 816, 160; Ability: Stone; Prerequisite: Hold inhale until strength3 Super Inhale (about48 ticks). No multi-Kirby requirement.
 - Object: 0x088C1A4C; Type: GIANT_ROCKY; Pixel position: 768, 288; Ability: Stone; Prerequisite: Same. Lower-right chamber, outside peg-linked tunnel.
 
+**Local fixed upper Giant Rocky Smash.** Genuine fixed Shuffle seed 172
+takes the original n225 (4,88) mirror to n221 (58,5) at f1162. Normal directly
+inhales original upper Giant Rocky `0x088C192C` at f1476 and equips fixed
+Smash at f1566; the lower Giant Rocky is not needed. Grounded B activates
+the exact F1 at (49,10) at f1639 from x806/y168.996, before the original Batty
+dive. Down+B opens the exact peg at f2248; the linked tunnel opens by f2404
+and original chest `0x088C1ADC` (AP #3960500) sets native event 1 and bit 37
+at f3211. Both cold runs were hitless at 6 HP without guard, healing, or
+writes during play; four omission controls were replayed. The source is
+already represented by the local graph; no carried crossing, different
+arrival, or AP acknowledgement is implied. Trace SHA-256
+`9b782a269f18f1be0d72d579f72453bac1c117914982321ab6b0ab4df9561e68`.
+A separate build of seed 172 with 1 minimum/maximum HP produced the
+same native f3211 award with Smash and 1 HP, also hitless and unguarded.
+SHA-256 `05adc7ec1ae4ea2e9493fd33bb32c7c077e22c4f9b3290711ff0fcce02ba23ef`.
+
 **Caveats.**
 
 - Point connectivity allowing slopes passable and every OTHER mutation destroyed still leaves top chest disconnected until peg chain removed. This is a useful no-other-bomb-bypass proof under that model, not movement feasibility.
-- GiantRocky availability is native-vanilla; ability shuffling/randomization must use resolved source assignment, and Super Inhale reach geometry still needs testing.
+- GiantRocky availability is native-vanilla; ability shuffling/randomization must use the resolved source assignment. The exact upper route above confirms Super Inhale from the n225 arrival; it does not validate every other approach or the lower sibling.
 
 **Reviewed carry contract.**
 
@@ -1494,6 +1603,27 @@ n527. Use airborne Down+B on the east peg (56,16), take the lower mirror to
 n515, then break the separate (7,23) bomb with Smash. The exact chest
 `0x088C9FFC` (#3960577) awarded at f17945 in two matching runs, still HP5.
 Omitting the east peg kept the lower exit blocked. The west peg was untouched.
+
+**Local Sword Knight Smash witness.** In fixed Shuffle seed 199 with Area
+Keys on, a cold fixture starts at the existing n528 lower approach and takes
+the actual (22,47) mirror to n527 (3,17) at f1162 as Normal. After a 44-frame
+wait in the safe upper alcove, descend and directly inhale the exact original
+lower Sword Knight `0x088CA6D0`: native callback f3548 and fixed Smash
+equipped f3620. No peg is required to reach this source. Airborne Down+B
+opens the east F6 and linked tiles at f4105/f4111/f4117 without touching the
+west peg. The actual lower n515 entry is f4470; clear the separate lower F1
+at f4652, and the exact `0x088C9FFC` chest (#3960577, native bit 56 and
+ring) awards at f5023 with Smash and all 6 HP. Two cold runs were identical,
+hitless, and did not use damage protection; the source, east peg, award,
+and safety-wait omissions were also replayed. The Area Key condition stays
+on the independently modeled entrance; the native fixture did not deliver
+a key or receive an AP acknowledgement. No carried crossing is needed
+before the east peg. Trace SHA-256
+`32ba85293567ddd8400b4a155a8ce4218f167c5c2e857d2c65ac04bb8519674d`.
+A separate genuine Area Keys-on build of seed 199 with 1 minimum/maximum
+HP also awards at f5023 with Smash and 1 HP after two cold hitless repeats
+and the same four omission controls. SHA-256
+`08509a3861d89f56ec331205c782b8789ba6d7d16798e328a82017db08e4d745`.
 
 **Upper Foley Hammer witness.** Same independently verified acquisition and
 two carried mirrors as the west branch. Jump and Down+B on east F6 (56,16)

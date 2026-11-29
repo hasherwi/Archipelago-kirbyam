@@ -161,6 +161,11 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
                 before_master719(before_green138(before_advanced_crash({'region': region, **row}))))
         for kind in ('graph_parts', 'source_sets'):
             for key, value in traversal.get(kind, {}).items():
+                if kind == 'graph_parts':
+                    from .support.stock_short_carrier_history import before_stock_short_part
+                    value = before_stock_short_part(key, value)
+                    if value is None:
+                        continue
                 assert key not in catalogs[kind]
                 catalogs[kind][key] = historical_main_raw(value, key, '') if kind == 'graph_parts' else value
     for kind, entries in catalogs.items():

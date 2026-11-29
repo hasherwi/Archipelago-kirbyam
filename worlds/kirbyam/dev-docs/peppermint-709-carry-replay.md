@@ -38,7 +38,7 @@ temporary cap gave the following results:
 | Completely Random `517` and `1197`, with miniboss randomization off | Both restored controls generate and agree with Tracker. The native parent preserves its Hammer even at 100%; those options are not equivalent to default randomized minibosses. |
 
 On **unchanged archived placements**, restricting this one chest loses only
-`3960571` in each Shuffle profile. It loses **24 checks and the goal** in
+`3960571` in each Shuffle profile. It loses **22 checks and the goal** in
 Completely Random `517`; Completely Random `1197` loses **three checks
 and the goal**. In each case Tracker agrees, and allowing ten crossings in
 this isolated replay restores the original results. This is not a claim

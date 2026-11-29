@@ -170,7 +170,7 @@ def test_cabbage_active_cap_probe(
 
 @pytest.mark.parametrize("name,seed,mode,source_id,family", [
     ("short_flamer_burning", 105100, 0, "0x088C95C4", "FLAMER"),
-    ("short_sparky_burning", 186, 1, "0x088C9654", "SPARKY"),
+    ("short_sparky_burning", 183, 1, "0x088C9654", "SPARKY"),
 ])
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
 def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(

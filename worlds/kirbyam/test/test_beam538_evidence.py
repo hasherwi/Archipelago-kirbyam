@@ -125,13 +125,18 @@ def test_exact_owner_native_rooms_and_unchanged_neighbor_contracts():
     # Compare physical neighbor records to their historical pins, not new logic metadata.
     from .support.advanced_crash_history import rooms_before_advanced_crash
     e, rooms = evidence(), rooms_before_advanced_crash(load_json_data('regions/rooms.json'))
-    from .support.stock_short_carrier_history import before_stock_short_target
+    from .support.stock_short_carrier_history import before_stock_short_part, before_stock_short_target
 
     # Reverse only the exact new room witnesses before checking preserved native pins.
     for region in rooms.values():
         if "targets" in region.get("traversal", {}):
             targets = [before_stock_short_target(row) for row in region["traversal"]["targets"]]
             region["traversal"]["targets"] = [row for row in targets if row is not None]
+        if "graph_parts" in region.get("traversal", {}):
+            region["traversal"]["graph_parts"] = {
+                key: old for key, part in region["traversal"]["graph_parts"].items()
+                if (old := before_stock_short_part(key, part)) is not None
+            }
 
     assert e['target'] == {
         'id': TARGET, 'owner': OWNER, 'exit': DESTINATION, 'native_room': 538,

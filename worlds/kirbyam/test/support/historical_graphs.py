@@ -30,6 +30,44 @@ LADDER_EDGES = {
 }
 
 
+# Native Batafire replay changed only these three precise annotations.
+_BATAFIRE_EVIDENCE = [('routes',
+  0,
+  'evidence',
+  'dev-docs/ordinary-176-burning-acceptance.json entry_approach and arena_release_contract: actual175 '
+  'door0x880934 arrives456,40.996; Normal controller descent reaches actual Batafire floor184.652,616.996. '
+  'Existing ordinary miniboss-combat assumption defeats Batafire; native shared state slot1 deletes '
+  'scroll-lock0x8BAEBC and restores boundaries. Actual defeat is source-established, not a completed '
+  'controller replay.',
+  'dev-docs/ordinary-176-burning-acceptance.json entry_approach and arena_release_contract: actual175 '
+  'door0x880934 arrives456,40.996; Normal controller descent reaches actual Batafire floor184.652,616.996. '
+  'Existing ordinary miniboss-combat assumption defeats Batafire; native shared state slot1 deletes '
+  'scroll-lock0x8BAEBC and restores boundaries. The separate native_defeat_and_swallow_replay defeats '
+  'actual Batafire after a lower-n176 startup, using local Beam and a P1 hurt guard for combat; it is not '
+  'a continuous n175-to-Beam replay.'),
+ ('routes',
+  2,
+  'evidence',
+  'dev-docs/ordinary-176-burning-acceptance.json Physical fixture replaces Batafire with a Burning essence '
+  'and relocates only the scroll lock to simulate source-proven post-defeat release. No terrain, attack or '
+  'chest edits; no actual acquisition or other provider proof.',
+  'dev-docs/ordinary-176-burning-acceptance.json The historical isolated fixture simulated post-defeat '
+  'release. The separate native_defeat_and_swallow_replay uses the actual defeated Batafire without an '
+  'essence or scroll-lock replacement, and the hurt guard is off during the F5 and chest sequence. Native '
+  'flag only; no AP acknowledgment or other provider proof.'),
+ ('sources',
+  0,
+  'acquisition_evidence',
+  'dev-docs/ordinary-176-burning-acceptance.json native_source_contract: actual type0x3B at40,544, '
+  'table0x351BD6=Burning3; shared defeated-miniboss inhale/swallow mechanism under actual source policy. '
+  'Normal entry and capture-to-launch floor/slopes precede F5. Ordinary boss-combat assumption, not a full '
+  'defeat/acquisition replay.',
+  'dev-docs/ordinary-176-burning-acceptance.json native_source_contract: actual type0x3B at40,544, '
+  'table0x351BD6=Burning3; shared defeated-miniboss inhale/swallow mechanism under actual source policy. '
+  'Normal entry and capture-to-launch floor/slopes precede F5. The separate '
+  'native_defeat_and_swallow_replay witnesses actual defeated-body inhale and Burning with a P1 hurt '
+  'guard; no randomized or One-Hit grant was tested.')]
+
 _DIRECT_WHEEL_EDGE = {
     "from": "step1", "to": "chest",
     "evidence": "docs/traversal-logic.md#direct-stock-wheelie-route", "capability": "wheel_race",
@@ -85,6 +123,10 @@ def historical_main_raw(payload: dict[str, Any], target: str, witness: str) -> d
     if (target, witness) == ('frozen_825_sound_effects', 'local'):
         assert result.get('requires_guaranteed_source') == {'source_key': 'MR_FROSTY', 'ability': 'Ice'}
         del result['requires_guaranteed_source']
+    if (target, witness) == ('metal_176_goal2_drink', 'local'):
+        for kind, index, key, historical, current in _BATAFIRE_EVIDENCE:
+            assert result[kind][index][key] == current
+            result[kind][index][key] = historical
     if (target, witness) == ('fuse_126', 'local'):
         assert result['routes'][0]['evidence'] == ACCEPTED_FUSE_EVIDENCE
         result['routes'][0]['evidence'] = HISTORICAL_FUSE_EVIDENCE

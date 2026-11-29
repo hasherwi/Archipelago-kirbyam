@@ -44,7 +44,7 @@ def _source_trace(world, state, row, area_keys, monkeypatch):
         for source in graph.placements:
             grant = resolver.grant(source.source_key, permitted, source.native_grants,
                                    native_room=rooms[source.node])
-            if not grant.abilities & {"Stone", "Missile"}:
+            if not grant.abilities & {"Stone", "Missile", "UFO", "Smash"}:
                 continue
             isolated = replace(graph, placements=(source,))
             reach = isolated.evaluate(resolver, owned, gating, allow_documented_retries=True)
@@ -133,8 +133,12 @@ def test_rainbow_diagnose_accepted_sources_and_active_cap(
         assert reach.target and reach.goal and reach.checks == frozenset(capped_data["locations"][1])
         trace = _source_trace(capped, capped_state[0], row, bool(keys), patch)
         assert trace == _source_trace(capped_tracker, rebuilt_capped_state[0], row, bool(keys), patch)
-        assert trace["bombar_guaranteed"] == ["Missile"]
-        assert trace["sources"]["stock_bombar_short_missile"] == [
-            ("0x088C2914", "BOMBAR", 539, 2, True, False),
-        ]
+        # The local Sparky witness now satisfies the staged cap without
+        # changing Bombar's grant. The remaining statue witnesses exceed it.
+        assert trace["bombar_guaranteed"] == ["Spark"]
+        assert "stock_bombar_short_missile" not in trace["sources"]
+        assert {name: sources for name, sources in trace["sources"].items()
+                if any(source[3] <= 3 for source in sources)} == {
+            "local_fixed_sparky_ufo": [("0x088B5ED0", "SPARKY", 537, 0, True, False)],
+        }
         record_property("candidate_source_trace", json.dumps(trace))

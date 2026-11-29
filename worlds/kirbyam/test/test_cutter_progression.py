@@ -266,6 +266,7 @@ async def test_client_cutter_gate_respects_seed_policy_and_received_history(synt
     ctx = mock_bizhawk_context
     client = await cast(Callable[[Any], Awaitable[KirbyAmClient]], validated_client)(ctx)
     ctx.slot_data = {
+        "enemy_copy_ability_policy": {"mode": 0},
         "ability_gating": True,
         "ability_gateable_abilities": [name for name in GATEABLE_ENEMY_COPY_ABILITIES
                                        if not legacy or name != "Cutter"],

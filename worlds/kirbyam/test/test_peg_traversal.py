@@ -998,3 +998,120 @@ def test_olive_map_uses_exact_local_bonkers_ufo_without_opening_its_peg(tmp_path
 
     for bad in (policy(), policy(1, pool=["Hammer"]), policy(2, pool=["UFO"], weight=0)):
         assert not graph.evaluate(bad, owns, False, allow_documented_retries=True).reaches(endpoint)
+
+
+@pytest.mark.parametrize("gating", [0, 1])
+def test_527_local_lower_sword_knight_smash_opens_only_the_east_peg(tmp_path, monkeypatch, gating):
+    from dataclasses import replace
+
+    from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, area_keys=1, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=0, ability_randomization_passive_enemies=0,
+                   ability_randomization_minibosses=1, room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 199, [options])
+    expected = frozenset(decoded["locations"][1])
+    assert {3960507, 3960577} <= expected
+    target_id, graph_name = "peg_527_56_16", "local_lower_sword_knight_smash"
+    key, permission = "Cabbage Cavern - Area Key", "Smash Ability"
+    graph = room_traversal_graph(target_id, graph_name, area_keys=True)
+    assert graph.access_region == "REGION_CABBAGE_CAVERN/ROOM_3_12_LOWER"
+    assert graph_items(graph) == {key}
+    assert not graph_items(room_traversal_graph(target_id, graph_name, area_keys=False))
+    assert graph.required_guaranteed_source == ("SWORD_KNIGHT", "Smash") and graph.requires_fixed_grant
+    source, = graph.placements
+    assert (source.identity, source.renewable, source.source_key) == ("0x088CA6D0", False, "SWORD_KNIGHT")
+    peg, = (edge for edge in graph.routes if edge.capability == "peg")
+    assert peg.opens == target_id and peg.allowed_abilities == {"Smash"}
+    assert graph.required_targets == {peg.target}
+    chest = data.locations["MINOR_CHEST_CABBAGE_CAVERN_3_15"]
+    assert (chest.location_id, chest.source_rom_offset) == (3960577, 0x8C9FFC)
+
+    owns = frozenset({key, permission})
+    for multiworld in (original, _rebuild_filled_archive(decoded, original)):
+        world = multiworld.worlds[1]
+        state, checked, won = _swept_state(multiworld)
+        assert (checked, won) == (expected, True)
+        assert has_graph_access(world, state, graph)
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("SWORD_KNIGHT", lambda _: True).guaranteed == {"Smash"}
+        result = graph.evaluate(resolver, owns, bool(gating), advanced_logic=False)
+        assert any(p.node == peg.target and p.carried_room_transitions == 0 for p in result.positions)
+        assert not graph.evaluate(resolver, owns - {key}, bool(gating)).reaches(peg.target)
+        assert graph.evaluate(resolver, owns - {permission}, bool(gating)).reaches(peg.target) is not bool(gating)
+        assert not replace(graph, placements=()).evaluate(resolver, owns, bool(gating)).reaches(peg.target)
+
+        with monkeypatch.context() as closed:
+            source_region = "REGION_CABBAGE_CAVERN/ROOM_3_14"
+            gate = multiworld.get_entrance(f"{source_region} -> REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY", 1)
+            assert gate.can_reach(state)
+            closed.setattr(gate, "access_rule", lambda _: False)
+            isolated, reached, _ = _swept_state(multiworld)
+            assert has_graph_access(world, isolated, graph)
+            assert 3960577 not in reached and 3960507 in reached
+
+    for wrong in (policy(), policy(1, pool=["Hammer"]), policy(2, pool=["Smash"])):
+        assert not graph.evaluate(wrong, owns, bool(gating), allow_documented_retries=True).reaches(peg.target)
+
+
+@pytest.mark.parametrize("gating", [0, 1])
+@pytest.mark.parametrize("seed,room,target_id,actor,equipment,check_key,address,chest_actor,owner,upstream", [
+    (191, 149, "peg_149_35_18", "0x088BC434", "Hammer", "MINOR_CHEST_MOONLIGHT_MANSION_2_20",
+     3960569, 0x8BC4A0, "REGION_MOONLIGHT_MANSION/ROOM_2_20", "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_RIGHT"),
+    (172, 221, "peg_221_41_12", "0x088C192C", "Smash", "MINOR_CHEST_SPRAY_PAINT_01",
+     3960500, 0x8C1ADC, "REGION_PEPPERMINT_PALACE/ROOM_7_22", "REGION_PEPPERMINT_PALACE/ROOM_7_15"),
+], ids=["moonlight149-hammer", "peppermint221-smash"])
+def test_existing_local_giant_rocky_preserves_native_chest(
+        tmp_path, monkeypatch, gating, seed, room, target_id, actor, equipment, check_key, address,
+        chest_actor, owner, upstream):
+    from dataclasses import replace
+
+    from ..traversal_data import room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, area_keys=0, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, ability_randomization_passive_enemies=0,
+                   ability_randomization_minibosses=1, room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, seed, [options])
+    expected = frozenset(decoded["locations"][1])
+    graph = room_traversal_graph(target_id, "local")
+    source, = (placement for placement in graph.placements if placement.identity == actor)
+    assert source.source_key == "GIANT_ROCKY"
+    assert {n.room for n in graph.nodes} == {room}
+    # n221 has two original Giant Rockys. Verify the upper body on its own.
+    graph = replace(graph, placements=(source,))
+    edge, = graph.routes
+    assert edge.opens == target_id and not edge.room_transition
+    check = data.locations[check_key]
+    assert (check.location_id, check.source_rom_offset, check.parent_region) == (address, chest_actor, owner)
+    assert check.location_id in expected
+
+    permission_name = f"{equipment} Ability"
+    permission = frozenset({permission_name})
+    for multiworld in (original, _rebuild_filled_archive(decoded, original)):
+        world = multiworld.worlds[1]
+        state, checked, won = _swept_state(multiworld)
+        assert (checked, won) == (expected, True)
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        grant = resolver.grant("GIANT_ROCKY", lambda _: True)
+        assert grant.guaranteed == {equipment} and not grant.randomized
+        assert world.create_item(permission_name).advancement
+        result = graph.evaluate(resolver, permission, bool(gating), advanced_logic=False)
+        assert any(p.node == edge.target and p.carried_room_transitions == 0 for p in result.positions)
+        assert graph.evaluate(resolver, frozenset(), bool(gating)).reaches(edge.target) is not bool(gating)
+        assert not replace(graph, placements=()).evaluate(resolver, permission, bool(gating)).reaches(edge.target)
+        assert not graph.evaluate(policy(1, pool=["Spark"]), permission, bool(gating)).reaches(edge.target)
+        location = multiworld.get_location(check.label, 1)
+        ingress = multiworld.get_entrance(f"{upstream} -> {owner}", 1)
+        assert ingress.can_reach(state) and location.can_reach(state)
+        with monkeypatch.context() as isolated:
+            isolated.setattr(location, "access_rule", lambda _: False)
+            without_chest, checked, _ = _swept_state(multiworld)
+            assert ingress.can_reach(without_chest) and check.location_id not in checked

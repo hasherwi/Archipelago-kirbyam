@@ -11410,6 +11410,88 @@
                 "target"
               ]
             },
+            "local_lower_sword_knight_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_12_LOWER"
+              },
+              "nodes": [
+                {
+                  "id": "lower_528",
+                  "native_room": 528
+                },
+                {
+                  "id": "west_527",
+                  "native_room": 527
+                },
+                {
+                  "id": "lower_sword_knight",
+                  "native_room": 527
+                },
+                {
+                  "id": "target",
+                  "native_room": 527
+                }
+              ],
+              "starts": [
+                "lower_528"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "SWORD_KNIGHT",
+                "ability": "Smash",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "node": "lower_sword_knight",
+                  "id": "0x088CA6D0",
+                  "source_key": "SWORD_KNIGHT",
+                  "inventory_id": "room:527/template:0x088CA6D0",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_527_56_16: Normal directly inhales the exact original lower Sword Knight after the safe alcove wait, before the east peg."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "lower_528",
+                  "to": "west_527",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_527_56_16: take original n528 (22,47) to n527 (3,17) before copying the local Sword Knight.",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Observed the original lower mirror transition and n527 arrival as Normal.",
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "west_527",
+                  "to": "lower_sword_knight",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_527_56_16: pause in the safe upper alcove, then descend to the original lower Sword Knight without passing either peg."
+                },
+                {
+                  "from": "lower_sword_knight",
+                  "to": "target",
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "opens": "peg_527_56_16",
+                  "evidence": "docs/traversal-logic.md#peg_527_56_16: airborne Smash Stone opens the exact east peg and linked passage. Take the original n527 (69,17) lower mirror; the native n515 continuation separately needs its F1 removed."
+                }
+              ]
+            },
             "short_upper_foley_hammer": {
               "version": 1,
               "status": "reviewed",
