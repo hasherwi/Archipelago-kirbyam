@@ -255,6 +255,17 @@ local Hammer, and carried Burning witnesses, RoomSanity, Goal Game and
 the exiting portal are unchanged. This proves no live RNG drop, AP event
 receipt, One-Hit run, or exhaustive enemy-health profile.
 
+A separate generated seed 219 matched the archived settings and kept the fixed
+Throw grant (Area Keys on, gating off, 84% No Ability, 10 HP and 234% enemy HP).
+Two whole cold runs from n173 matched: after six successful hits the original
+Batafire's 70 HP reached zero at f57605, the hurt guard was off at f57786,
+and the original corpse throw cleared all six F5 cells at f57828. The exact
+chest set flag 9 at f58104 with Throw and 10 HP. Omitting the source, body
+capture, release or final Up left the chest unawarded. Controller SHA-256:
+`e10e94988c5bdc113ef7f302031f45a31d4461253fc49c4d056955d7ce4ead6c`.
+This is not a playthrough of archived seed 314579376 or proof of access before
+n173; the exact archive replay is verified in Generator and Tracker separately.
+
 Burning remains runtime-ungated/precollected at this checkpoint. Tests separately
 simulate later Burning gating to check missing permission, physical source and
 self-lock behavior without changing production inventory or classification.
