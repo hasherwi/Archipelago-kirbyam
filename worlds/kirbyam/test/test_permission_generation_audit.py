@@ -51,27 +51,37 @@ assert {(mode, gating) for _, mode, gating in REQUIRED_MINIMAL_ARCHIVES} == {
 ROOM16_SOURCE_REFUSALS = frozenset({(2, 1)})
 
 
-def test_standard_shuffle_checks_progression_during_fill_only():
+def test_kirby_minimal_checks_progression_during_fill_only():
     from Options import Accessibility
+    from ..options import Goal
     from test.general import setup_multiworld
     from worlds.AutoWorld import AutoWorldRegister
 
     foreign = AutoWorldRegister.world_types["APQuest"]
-    mw = setup_multiworld([KirbyAmWorld] * 4 + [foreign], steps=(), seed=105100)
-    cases = ((1, 0, "minimal"), (1, 1, "minimal"), (2, 0, "minimal"), (1, 0, "full"))
-    for player, (mode, advanced, accessibility) in enumerate(cases, 1):
+    mw = setup_multiworld([KirbyAmWorld] * 7 + [foreign], steps=(), seed=105100)
+    cases = (
+        (1, 0, "minimal", Goal.option_dark_mind),
+        (1, 1, "minimal", Goal.option_defeat_area_boss_count),
+        (2, 0, "minimal", Goal.option_capture_the_flag),
+        (1, 0, "full", Goal.option_defeat_any_area_boss),
+        (0, 0, "minimal", Goal.option_dark_mind),
+        (2, 0, "minimal", Goal.option_full_completion),
+        (0, 1, "minimal", Goal.option_defeat_area_boss),
+    )
+    for player, (mode, advanced, accessibility, goal) in enumerate(cases, 1):
         options = mw.worlds[player].options
         options.ability_randomization_mode.value = mode
         options.advanced_logic.value = advanced
         options.accessibility = Accessibility.from_text(accessibility)
-    mw.worlds[5].options.accessibility = Accessibility.from_text("minimal")
+        options.goal.value = goal
+    mw.worlds[8].options.accessibility = Accessibility.from_text("minimal")
     original = tuple(world.options.accessibility for world in mw.worlds.values())
 
     for world in mw.worlds.values():
         if isinstance(world, KirbyAmWorld):
             world.fill_hook([], [], [], [])
-    assert mw.worlds[1].options.accessibility == "full"
-    assert all(mw.worlds[player].options.accessibility is original[player - 1] for player in (2, 3, 4, 5))
+    assert all(mw.worlds[player].options.accessibility == "full" for player in (1, 2, 3, 7))
+    assert all(mw.worlds[player].options.accessibility is original[player - 1] for player in (4, 5, 6, 8))
 
     for world in mw.worlds.values():
         if isinstance(world, KirbyAmWorld):

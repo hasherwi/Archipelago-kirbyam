@@ -71,10 +71,17 @@ def _rebuild_filled_archive(decoded, original):
         item = placed[address]
         assert item is not None and (item.code, item.player, item.flags) == (code, recipient, flags)
         assert recipient == 1
-        restored = made.create_item(item.name)
-        assert restored.code == code
-        restored.classification = item.classification
-        by_address[address].place_locked_item(restored)
+        restored_location = by_address[address]
+        if restored_location.item is not None:
+            # Tracker may already have installed a vanilla boss reward or a
+            # fixed starting check. Match that intrinsic placement to the archive.
+            locked = restored_location.item
+            assert (locked.code, locked.player, locked.flags) == (code, recipient, flags)
+        else:
+            restored = made.create_item(item.name)
+            assert restored.code == code
+            restored.classification = item.classification
+            restored_location.place_locked_item(restored)
     return rebuilt
 
 

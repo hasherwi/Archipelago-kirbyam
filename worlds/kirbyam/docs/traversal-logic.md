@@ -50,20 +50,26 @@ remain separate from those results.
 
 Every enabled Kirby check must be reachable in a generated seed, including when
 `accessibility: minimal` is selected. Static source-assignment validation uses
-the same bounded search for full and minimal; it does not change the option
-value or force individual grants. The selected AP accessibility still controls
-normal fill. A Kirby-specific final audit therefore runs after every world's
-finalizer and progression balancing, before output, including `--skip-output`.
-It sweeps actual reachable progression across the whole multiworld and rejects
-stranded Kirby checks with their names and player. An all-inventory state is
-used only to distinguish source/graph failures from actual placement cycles.
-It is not accepted as proof that the player can acquire those items.
+the same bounded search for full and minimal; it does not force individual
+grants. During AP's restrictive fill, Kirby requests full reachability for
+Minimal slots with an area-boss or Capture the Flag goal, in addition to the
+existing Standard Shuffle guard. Kirby restores the selected option before
+balancing, validation and output. Other worlds keep their accessibility settings.
+Nothing is moved to starting inventory to break a placement cycle.
 
-This safety check does not make every minimal seed generate successfully. Use
-full accessibility for stronger fill guarantees; other players may keep their
-own selected accessibility. Unsupported source assignments or fills fail
-clearly rather than producing an unsafe archive. Missing native rules remain a
-separate coverage issue that neither state audit can detect. See the
+A Kirby-specific final audit still runs after progression balancing, before
+output, including `--skip-output`. It sweeps actual reachable progression across
+the multiworld and rejects stranded Kirby checks with their names and player.
+An all-inventory state separates missing logical routes from failed placement;
+it never counts as proof that players can acquire those items. For a placement
+failure, the structured `placed_progression_probe` reports items found at
+stranded checks that immediately open checks when granted individually. The
+probe is bounded, does not deliver any item, and does not prove a unique cycle
+or rule out a multi-item or remote dependency.
+
+Unsupported source assignments or failed fills still reject rather than
+producing unsafe archives. Missing native rules remain a separate coverage
+issue that neither state audit can detect. See the
 [starting-permission dependency audit](../dev-docs/starting-permission-removal-audit.md)
 for the exact baseline matrix, examples, benchmarks and remaining blockers.
 
@@ -90,7 +96,7 @@ the Copy Room integration, case 69 and case 95 both passed the configured AP
 accessibility and an all-inventory reachability check. That was not proof of
 actual progression accessibility. The later fresh-state audit finds 19 stranded
 checks in case 69's solo fill, and 16 or 2 in its default/95 mixed-world variants.
-Those exact fixtures now fail clearly before output. Case 95 full still passes.
+Those historical fills failed before output. Case 95 full passed.
 Case 69 retains its original live-random policy seed `4994526115634732429`; the
 failure is placement reachability, not a missing theoretical Copy Room source.
 The tests retain the per-player room-access negatives on the captured final

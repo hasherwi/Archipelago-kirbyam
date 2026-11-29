@@ -1,0 +1,193 @@
+# Compact replays from the 500-case Kirby generation fuzz run. The triggers affect option rolls.
+'50':
+  seed: 474145501
+  stranded_checks: 367
+  locked_placements:
+    3961115: 3860413
+    3960205: 3860409
+  player_yaml:
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 49
+      accessibility: minimal
+      shards: completely_random
+      goal: defeat_any_area_boss
+      configured_area_boss: dark_meta_knight
+      required_area_bosses: 8
+      start_with_all_maps: 'false'
+      random_starting_abilities: 12
+      area_keys: 'false'
+      minimum_health: 1
+      maximum_health: 5
+      room_sanity: 'true'
+      advanced_logic: 'true'
+      ability_gating: 'false'
+      enable_traps: 'true'
+      trap_fill_percentage: 33
+      exclude_trap_types:
+      - Health Down Trap
+      - Life Down Trap
+      - Random Teleport Trap
+      - Hub Teleport Trap
+      - Battery Drain Trap
+      - Life Wipeout Trap
+      - Bomb Trap
+      - Narcolepsy
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 74
+      death_link: 'true'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: 'off'
+      ability_randomization_statues: 'false'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 83
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: chalk
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+'232':
+  seed: 691349187
+  stranded_checks: 1
+  locked_placements:
+    3960567: 3860104
+  player_yaml:
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 21
+      accessibility: minimal
+      shards: vanilla
+      goal: defeat_area_boss
+      configured_area_boss: wiz
+      required_area_bosses: 3
+      start_with_all_maps: 'false'
+      random_starting_abilities: 10
+      area_keys: 'false'
+      minimum_health: 7
+      maximum_health: 5
+      room_sanity: 'false'
+      advanced_logic: 'true'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 65
+      exclude_trap_types:
+      - Hub Teleport Trap
+      - Random Teleport Trap
+      - Battery Drain Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 459
+      death_link: 'false'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: 'off'
+      ability_randomization_statues: 'false'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 9
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: ultra_mirror
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+'303':
+  seed: 586392987
+  stranded_checks: 1
+  locked_placements:
+    3960597: 3860408
+  player_yaml:
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 25
+      accessibility: minimal
+      shards: completely_random
+      goal: defeat_area_boss_count
+      configured_area_boss: wiz
+      required_area_bosses: 7
+      start_with_all_maps: 'false'
+      random_starting_abilities: 16
+      area_keys: 'true'
+      minimum_health: 9
+      maximum_health: 8
+      room_sanity: 'false'
+      advanced_logic: 'true'
+      ability_gating: 'false'
+      enable_traps: 'false'
+      trap_fill_percentage: 51
+      exclude_trap_types:
+      - Narcolepsy
+      - Hub Teleport Trap
+      - Life Down Trap
+      - Bomb Trap
+      - Life Wipeout Trap
+      - Battery Drain Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 106
+      death_link: 'true'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'true'
+      ability_randomization_no_ability_weight: 56
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: mogeko
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10

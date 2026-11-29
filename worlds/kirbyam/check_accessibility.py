@@ -7,7 +7,7 @@ import json
 import logging
 from typing import Any
 
-from BaseClasses import CollectionState, MultiWorld
+from BaseClasses import CollectionState, Location, MultiWorld
 from Fill import FillError
 
 from .generation_diagnostics import log_generation_diagnostic
@@ -61,6 +61,45 @@ def _room16_source_rejection_evidence(
             'room_sanity': 1, 'advanced_logic': advanced, 'source_policy': raw}
 
 
+def _probe_placed_progression(
+    state: CollectionState, stranded: tuple[Location, ...], inventory: CollectionState,
+) -> dict[str, Any]:
+    """Explain an effect of one placed item; do not diagnose a cycle from it."""
+    reachable_with_inventory = [location for location in stranded if location.can_reach(inventory)]
+    # Probe distinct item/owner pairs. Duplicate placements grant the same
+    # permission, but keeping their check names is useful to the developer.
+    placements: dict[tuple[int, str], list[Location]] = {}
+    for location in sorted(reachable_with_inventory, key=lambda loc: loc.name):
+        item = location.item
+        if item is not None and item.advancement:
+            placements.setdefault((item.player, item.name), []).append(location)
+
+    evidence = []
+    tested = 0
+    for locations in list(placements.values())[:32]:
+        item = locations[0].item
+        assert item is not None
+        tested += 1
+        with_item = state.copy()
+        if not with_item.collect(item, prevent_sweep=True):
+            continue
+        opened = [loc.name for loc in reachable_with_inventory if loc.can_reach(with_item)]
+        if not opened:
+            continue
+        own = [loc.name for loc in locations if loc.name in opened]
+        evidence.append({
+            "item": item.name, "owner": item.player,
+            "placement_checks": [loc.name for loc in locations[:5]],
+            "opens_own_placement": own[:5], "immediate_check_count": len(opened),
+            "immediate_checks": sorted(opened)[:5],
+        })
+
+    evidence.sort(key=lambda row: (not row["opens_own_placement"], -row["immediate_check_count"],
+                                   row["owner"], row["item"]))
+    return {"scope": "stranded_kirby_checks_for_this_player", "candidate_count": len(placements),
+            "tested": tested, "matched": len(evidence), "immediate_unlocks": evidence[:5]}
+
+
 def validate_all_checks(multiworld: MultiWorld, players: Iterable[int]) -> None:
     """Audit final placements once, without importing the pool into progression.
 
@@ -96,6 +135,7 @@ def validate_all_checks(multiworld: MultiWorld, players: Iterable[int]) -> None:
             multiworld.worlds[player], "check_accessibility_failure", stage="final_check_audit",
             unfilled_checks=unfilled, without_all_inventory_route=infeasible,
             stranded_by_placed_progression=fill_locked,
+            placed_progression_probe=_probe_placed_progression(progression, locations, inventory),
         )
         evidence = _room16_source_rejection_evidence(multiworld, player, unfilled, infeasible, fill_locked)
         if evidence is not None:

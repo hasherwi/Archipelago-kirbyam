@@ -444,7 +444,15 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
     assert "Room 1-09" in expected["beam_ice_goal_game_counterfactual_stranded_checks"]
     assert "Room 1-09" not in expected["beam_ice_goal_game_hub_restored_stranded_checks"]
     use_historical_room16_fallback(monkeypatch)
-    multiworld = replay_rejected_fuzz_case(monkeypatch, tmp_path, 1)
+    with monkeypatch.context() as historical_fill:
+        historical_fill.setattr(KirbyAmWorld, "fill_hook", lambda self, *args: None)
+        multiworld = replay_rejected_fuzz_case(historical_fill, tmp_path, 1)
+    fixed_dir = tmp_path / "fixed"
+    fixed_dir.mkdir()
+    fixed = replay_fuzz_case(monkeypatch, fixed_dir, 1)
+    fixed_audit = audit_local_checks(fixed, 1)
+    assert fixed_audit.inventory_unreachable == fixed_audit.progression_unreachable == fixed_audit.unfilled == ()
+    assert fixed.worlds[1].options.accessibility.value == Accessibility.option_minimal
     assert multiworld.worlds[1].options.accessibility.value == Accessibility.option_minimal
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     audit = audit_local_checks(multiworld, 1)
