@@ -235,3 +235,36 @@ stock timed slider and upper F5 wall and used `707 (72,2) → 712`. This is the
 native room visit for AP check 3961066, not a live server acknowledgement; the
 test had RoomSanity off. No ability carry is needed before the obstacle.
 Trace SHA-256 `2f2699d2e194f8f0547a8d4b054bfbb953d830a3cdaf5d7735350fd6847d622a`.
+
+
+## Fixed Shuffle east Hammer
+
+The new alternatives require an independent Central Circle start with the
+Moonlight Mansion Hub Connection and, if enabled, its Area Key. The native
+801 (28,11) mirror enters n790 at (9,3). A separate genuine AP-owned Central
+entry was observed in seed 517. In a startup-only seed 174 replay starting at
+that exact n790 landing, Normal Kirby reached the original east statue
+(0x088BDE14, STATUE:353901) and acquired the assigned Hammer at frame 1196,
+HP6, with standard controls and no memory writes. The route does not assume
+that a lower n706 arrival can reach the upper passage to n790, or that n790
+can be reached through an n708 target that itself needs Hammer.
+
+The seed 174 carrier replay, with Standard fixed Shuffle and randomized
+statues, starts separately beside the east statue. Actual n790 to n740 to
+n708-west gives two carried room transitions. A P1 hurt guard was used during
+the named approach portions only, not for the metal or either door suffix.
+Hammer clears the two original F5 tiles at (36-37,23) at frame 5893. In two
+matched trials, the exact C switch triggered at frame 6605 before the
+(28,28) door reached n743 DEAD_END at frame 6951 (x184, y40.996). The
+separate forward suffix takes (43,2) to n706 LOWER at frame 6816
+(x40, y296.996). Omitting the corresponding attack or doorway interaction
+leaves the expected obstacle intact or Kirby in n708. Trace SHA-256:
+87c0aa39170c2096da83d53f5936e0a633de105bd4900a239f9d6f036d4bd78e;
+combined endpoint trace:
+6e1bda550cf62fd7355f358bcf9df34879968863c9928d7d37a9f2583c5d8610.
+
+The production requirements are exact fixed Hammer, permission when gated,
+and the guarded Central feeder. Physical replay was ungated, Area Keys off.
+This says nothing about live draws, a C-free route, n743 MAIN, its lever or
+any chest, persistence or reverse traversal, or an AP acknowledgment.
+Exact fuzz seed 361512893 still rejects: Hammer replaces the DEAD_END demand but not the separate n743 MAIN Golem Missile demand. The original two-grant cut still falls one grant short after every legal exchange.

@@ -174,12 +174,16 @@ def test_exact_arrival_and_return_edges_do_not_cross_c_divider() -> None:
     assert not data.regions[DEAD743].events
     assert set(rooms[MAIN743]["locations"]) == {"room_sanity", "LEVER_MOONLIGHT_MANSION_2_11"}
     assert rooms[MAIN743]["locations"]["room_sanity"] == {
-        "included": True, "location_id": 3961072, "bit_index": 82}
+        "included": True, "location_id": 3961072, "bit_index": 82,
+        "additional_visit_compartments": [DEAD743, MAIN743 + "_AFTER_LEVER"],
+    }
     assert rooms[MAIN743]["events"] == ["Activate Lever - Moonlight Mansion 2-11"]
     assert rooms[MAIN743 + "_AFTER_LEVER"]["locations"] == {}
     assert LEFT not in data.regions[RIGHT].exits
     assert rooms[LEFT]["locations"]["room_sanity"] == {
-        "included": True, "location_id": 3961062, "bit_index": 72}
+        "included": True, "location_id": 3961062, "bit_index": 72,
+        "additional_visit_compartments": [BOTTOM_LEFT, BOTTOM_RIGHT, RIGHT, UPPER],
+    }
 
 
 @pytest.mark.parametrize("start", [MAIN743, MAIN743 + "_AFTER_LEVER"])
@@ -402,3 +406,65 @@ def test_right_c_dead_end_carry_cap_preserves_generated_seed_and_tracker(
     assert capped == original
     for field in ("locations", "slot_data", "precollected_items"):
         assert base[field] == verified[field], field
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
+def test_east_statue_hammer_generation_and_tracker(monkeypatch, tmp_path, gating, keys) -> None:
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 174, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = (frozenset(decoded["locations"][1]), True)
+    for world in (original, tracker):
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        state, checks, goal = _swept_state(world)
+        assert (checks, goal) == expected
+        assert state.can_reach_region(CENTRAL, 1)
+        assert resolver.grant("STATUE:353901", lambda _: True).guaranteed == {"Hammer"}
+
+        for name in ("metal_708_forward", "metal_708_743_dead_end"):
+            graph = room_traversal_graph(name, "east_statue_hammer", bool(keys))
+            assert graph.access_region == CENTRAL
+            source, = graph.placements
+            assert source.identity == "0x088BDE14"
+            assert sum(route.room_transition for route in graph.routes) == 3  # 2 after the statue
+            target, = graph.required_targets
+            owned = graph_items(graph) | {"Hammer Ability"}
+            rule = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+            assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(target)
+            access = {LEFT, RIGHT, BOTTOM_RIGHT, DEAD743}
+            control = SimpleNamespace(has=lambda item, _: item in owned,
+                                      can_reach_region=lambda region, _: region in access)
+            assert not rule(control)
+            access.add(CENTRAL)
+            assert rule(control)
+            blocked = graph_items(graph) | {"Hammer Ability"}
+            for missing in blocked:
+                assert not graph.evaluate(resolver, blocked - {missing}, True, advanced_logic=False).reaches(target)
+            assert not replace(graph, placements=(replace(source, node=target),)).evaluate(
+                resolver, owned, False).reaches(target)
+            no_capability = replace(graph, routes=tuple(route for route in graph.routes if route.capability != "metal"))
+            assert not no_capability.evaluate(resolver, owned, False).reaches(target)
+            if name == "metal_708_743_dead_end":
+                omit_c = replace(graph, routes=tuple(route for route in graph.routes
+                                                     if route.target != "metal_708:east_hammer_c_right"))
+                assert not omit_c.evaluate(resolver, owned, False).reaches(target)
+
+    assert "east_statue_hammer" not in target_row("metal_708_743_main")["graphs"]
+
+
+@pytest.mark.parametrize("mode,statues,pool", [(0, False, ["Hammer"]), (1, True, ["Sword"]),
+                                              (2, False, ["Hammer"]), (2, True, ["Hammer"])])
+def test_east_statue_hammer_fails_for_wrong_or_live_grant(mode, statues, pool) -> None:
+    resolver = policy(mode, statues=statues, pool=pool, weight=0)
+    grant = resolver.grant("STATUE:353901", lambda _: True)
+    assert grant.randomized or grant.guaranteed != {"Hammer"}
+    graph = room_traversal_graph("metal_708_743_dead_end", "east_statue_hammer")
+    target, = graph.required_targets
+    assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(target)

@@ -254,7 +254,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
             "metal_216_chest": ["SIR_KIBBLE"],
             "metal_537_beginning_notes": ["BOMBAR"],
             "metal_707_to_712": ["WADDLE_DOO"],
-            "metal_708_743_dead_end": ["GOLEM"],
+            "metal_708_743_main": ["GOLEM"],
         },
     }
     assert proof["shortage"] == proven_roster_shortage(
@@ -427,7 +427,7 @@ def test_expanded_fuzz_493_remains_a_proven_missile_shortage(tmp_path, caplog, s
             "targets": {
                 "metal_216_chest": ["SIR_KIBBLE"],
                 "metal_707_to_712": ["WADDLE_DOO"],
-                "metal_708_743_dead_end": ["GOLEM"],
+                "metal_708_743_main": ["GOLEM"],
             },
         }
 
