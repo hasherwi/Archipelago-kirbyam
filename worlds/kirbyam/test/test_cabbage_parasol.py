@@ -366,3 +366,21 @@ def test_uncertain_sources_do_not_promote_pre_region_start_inventory(monkeypatch
     world.create_regions()
     assert item.classification == ItemClassification.useful
     assert not multiworld.state.has(item.name, 1) and not CollectionState(multiworld).has(item.name, 1)
+
+
+@pytest.mark.parametrize("mode,pool,weight,gating,chest_enabled,expected", [
+    (1, ["Parasol"], 0, True, True, True),
+    (1, ["Parasol"], 0, False, True, False),
+    (1, ["Parasol"], 0, True, False, False),
+    (1, ["Beam"], 0, True, True, False),
+    (2, ["Parasol", "Beam"], 0, True, True, False),
+    (2, ["Parasol"], 50, True, True, False),
+])
+def test_finite_doo_parasol_permission_is_not_granted_by_wrong_or_live_source(
+        mode, pool, weight, gating, chest_enabled, expected):
+    source = policy(mode, pool=pool, weight=weight)
+    world = SimpleNamespace(player=1, ENABLE_MINOR_CHESTS=chest_enabled, _enemy_copy_ability_policy=source.policy,
+                            _ability_gating_enabled=lambda: gating)
+    # Leave statues unshuffled: their native Spark/Fighter grants cannot
+    # satisfy this Parasol-specific control.
+    assert rules.cabbage_parasol_is_progression(world) is expected

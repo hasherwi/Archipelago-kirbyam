@@ -1041,3 +1041,64 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
             cut.setattr(inlet, "access_rule", lambda _: False)
             no_below_rocks, _, _ = _swept_state(multiworld)
             assert not has_graph_access(world, no_below_rocks, graph)
+
+
+def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, shuffle_roster_replay):
+    import Main
+
+    from .. import traversal_rules
+    from ..check_accessibility import KirbyAmCheckAccessibilityError
+    from ..data import data
+    from ..traversal import SourcePolicy
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    player, replay = shuffle_roster_replay(387)
+    original = []
+    run = Main.main
+
+    def capture(*args, **kwargs):
+        result = run(*args, **kwargs)
+        original.append(result)
+        return result
+
+    monkeypatch.setattr(Main, "main", capture)
+    archive = generate_archive_from_fixture(player, tmp_path / "fixed", seed=replay["seed"],
+                                            player_filename=player.name)
+    decoded = load_multidata_from_archive(archive)
+    generated, = original
+    tracker = _rebuild_filled_archive(decoded, generated)
+    assert len(decoded["locations"][1]) == replay["checks"]
+    chest_id = 3960511
+    code = data.item_key_to_id["ABILITY_UNLOCK_PARASOL"]
+    for multiworld in (generated, tracker):
+        world = multiworld.worlds[1]
+        raw = world._enemy_copy_ability_policy
+        state, checks, goal = _swept_state(multiworld)
+        assert raw["seed"] == replay["policy_seed"]
+        policy = SourcePolicy.for_world(world, raw)
+        assert policy.grant("WADDLE_DOO", lambda _: True).guaranteed == {"Parasol"}
+        assert policy.grant("STATUE:353906", lambda _: True).guaranteed == {"Hammer"}
+        assert policy.grant("STATUE:353901", lambda _: True).guaranteed == {"Cupid"}
+        assert traversal_rules.permission_is_progression(world, code)
+        assert state.has("Parasol Ability", 1)
+        assert (checks, goal) == (frozenset(decoded["locations"][1]), True)
+        assert chest_id in checks
+
+    # Remove only the new permission binding. The source and the existing
+    # physical graph remain untouched and all-check validation stays active.
+    routes, permission_codes = traversal_rules._progression_permissions()
+    updated = dict(routes)
+    chocolate = routes["cabbage_chocolate_carry"]["all_of"]
+    graph_clause = chocolate[1]["reviewed_graph_sources"]
+    updated["cabbage_chocolate_carry"] = {
+        "all_of": [chocolate[0], {"reviewed_graph_sources": {
+            **graph_clause, "witnesses": [name for name in graph_clause["witnesses"] if name != "hub2_parasol_entry"],
+        }}],
+    }
+    monkeypatch.setattr(traversal_rules, "_progression_permissions", lambda: (updated, permission_codes))
+    with pytest.raises(KirbyAmCheckAccessibilityError) as failure:
+        generate_archive_from_fixture(player, tmp_path / "missing_parasol", seed=replay["seed"],
+                                      player_filename=player.name)
+    assert ("unavailable even with all inventory=['Cabbage Cavern 3-06 - Spray Paint #12 Chest']"
+            in str(failure.value))
+    assert not list((tmp_path / "missing_parasol").rglob("*.zip"))

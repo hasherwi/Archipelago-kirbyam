@@ -8773,6 +8773,7 @@
               "target": "bomb_517_chocolate",
               "witnesses": [
                 "hub2_entry",
+                "hub2_parasol_entry",
                 "hub2_statues_entry"
               ]
             }
