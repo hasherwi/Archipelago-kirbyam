@@ -120,9 +120,33 @@ def test_obstacle_fallback_cli_distinguishes_catalog_mapping_from_approval(monke
     assert "single tile candidate; not a verified physical port" in pending
     assert "declared normal alternative" in report.lower() and "no physical proof claimed" in report
     policy = report.split("## Policy-scoped permissive fallbacks", 1)[1]
-    for target, address in (("bomb_517_chocolate", 3960511), ("switch_310_mustard_map", 3960205),
-                            ("bomb_733_yellow", 3960501)):
-        assert any(target in row and f"({address})" in row for row in policy.splitlines())
+    for target, label, address, room in (
+        ("bomb_517_chocolate", "Cabbage Cavern 3-06 - Spray Paint #12 Chest", 3960511, "n517"),
+        ("switch_310_mustard_map", "Mustard Mountain Map - Big Chest", 3960205, "n310"),
+        ("bomb_733_yellow", "Carrot Castle 5-16 - Spray Paint #2 Chest", 3960501, "n733"),
+    ):
+        line, = (row for row in policy.splitlines() if target in row and f"({address})" in row)
+        assert label in line and f"| {room} |" in line
+        assert "Retained when no reviewed scope applies" in line
+    assert "`hub4_crash_entry` (Advanced-only)" in policy
+    scopes = policy.split("### Admission scopes and evidence needed", 1)[1]
+    chocolate, = (row for row in scopes.splitlines() if row.startswith("| `bomb_517_chocolate`"))
+    assert all(term in chocolate for term in (
+        "`WADDLE_DOO`", "`STATUE:353906`", "Completely Random with enabled world-statue mask",
+        "`hub2_statues_entry`", "shielded Bomb Block", "repeatable legal acquisition",
+    ))
+    mustard, = (row for row in scopes.splitlines() if row.startswith("| `switch_310_mustard_map`"))
+    assert all(term in mustard for term in (
+        "`SIR_KIBBLE`: Cutter", "`mustard_map_hub4_live_cutter`", "0x088B6908",
+        "`ability_randomization_no_ability_weight=100`", "`minimum_health=6`", "before it closes",
+    ))
+    yellow, = (row for row in scopes.splitlines() if row.startswith("| `bomb_733_yellow`"))
+    assert all(term in yellow for term in (
+        "`SPARKY`: UFO", "`carrot_yellow_cupid`", "guaranteed `SPARKY`: Cupid",
+        "exact source-policy SHA-256", "`ability_gating=0 or 1`", "both shielded triggers",
+    ))
+    assert "`minimum_health=6`" not in yellow  # Historical fixture HP, not a Yellow admission guard.
+    assert "baseline rule remains; it is not an" in policy
     assert "switch_533_room16" not in policy
     assert "Generation / Tracker agreement: Not evaluated" in report
 

@@ -195,9 +195,22 @@ At the reviewed baseline, 145 compact surfaces (136 directed entrances and
 9 AP checks) have a pending action and no direct overlay. Five have a declared
 Normal alternative, not new physical proof. Another 26 have exact overlay
 bindings; these aren't classified as universally enforced. Separately, the
-Chocolate n517 (3960511), Mustard Map n310 (3960205), and Yellow n733 (3960501)
-policy fallbacks are indexed with their existing catalog source conditions.
+report joins the exact AP labels and IDs for Cabbage Cavern 3-06 - Spray Paint
+#12 Chest (Chocolate, n517, 3960511), Mustard Mountain Map - Big Chest (n310,
+3960205), and Carrot Castle 5-16 - Spray Paint #2 Chest (Yellow, n733, 3960501).
 Those categories count different layers and should not be added together.
+
+For those three checks, the report separates the guaranteed grants, any
+reviewed live retry, and exact conditional profile from the retained baseline
+rule. It reads the options and source-policy conditions from the compiled room
+catalog; it does not maintain its own admission list. The follow-up for each
+check names what still needs a replay: stock Bomb Block geometry and an
+obtainable grant for Chocolate; switch-to-gate timing and exact map award for
+Mustard; and the independent feeder, two acquisitions or a demonstrated
+substitute, Normal ladder, both triggers, and exact award for Yellow. A
+successful replay under one scope is not approval for the fallback settings.
+Before replacing a fallback, pin the source and entry for the newly covered
+scope, retain negative controls, and verify generation and Tracker parity.
 
 The report quotes the authored Boolean expression and joins the *same directed*
 AP edge to the existing native port reconciliation. A pinned trigger and

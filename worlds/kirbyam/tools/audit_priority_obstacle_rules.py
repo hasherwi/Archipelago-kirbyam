@@ -157,6 +157,59 @@ def audit_generic_blocks() -> str:
     return "\n".join(output) + "\n"
 
 
+
+# Review instructions only. Locations, IDs, grants, profiles and graph names
+# come from the production catalogs; this does not install or qualify a rule.
+_FALLBACK_EVIDENCE_NEEDED = {
+    "bomb_517_chocolate": (
+        "For an uncovered assignment, independently reach the n517 attack side, "
+        "acquire the usable grant under that policy (or prove a Normal bypass), and trigger "
+        "the shielded Bomb Block and award this chest with stock geometry. For a live draw, "
+        "show a repeatable legal acquisition rather than one lucky grant."
+    ),
+    "switch_310_mustard_map": (
+        "For the uncovered source and settings, show the native n310 switch hit, travel "
+        "through the gate before it closes at stock timing, and award the map. Pin the "
+        "independent approach, acquisition, any carry, and relevant HP/enemy-health limits; "
+        "a switch hit without the timed crossing is not enough."
+    ),
+    "bomb_733_yellow": (
+        "Before admitting another profile, show the independent 5-14 feeder and the actual "
+        "grants at both required acquisitions (or an evidenced substitute path); replay the "
+        "Normal ladder segment, both shielded triggers, and the exact chest award with the "
+        "new settings. Matching one Sparky grant is not profile equivalence."
+    ),
+}
+
+
+def _source_contract(source: dict) -> str:
+    abilities = source["abilities"] if "abilities" in source else [source["ability"]]
+    template = f" ({source['inventory_id']})" if "inventory_id" in source else ""
+    return f"`{source['source_key']}`{template}: {', '.join(abilities)}"
+
+
+def _profile_scope(profile: dict) -> str:
+    activation = profile["activation"]
+    scope = []
+    if "source_region" in activation:
+        scope.append("entry `" + activation["source_region"].removeprefix("REGION_") + "`")
+    if "live_statue" in activation:
+        scope.append("live statue " + _source_contract(activation["live_statue"]))
+    if "guaranteed_source" in activation:
+        scope.append("guaranteed " + _source_contract(activation["guaranteed_source"]))
+    if "policy_sha256" in activation:
+        scope.append(f"exact source-policy SHA-256 `{activation['policy_sha256']}`")
+    if activation.get("physical_minor_check"):
+        scope.append("enabled physical minor chest")
+    fixture_only = set(activation.get("fixture_only_options", ()))
+    either = set(activation.get("any_boolean_options", ()))
+    options = [f"`{key}={'0 or 1' if key in either else value}`"
+               for key, value in sorted(activation.get("fixture_options", {}).items()) if key not in fixture_only]
+    if options:
+        scope.append(", ".join(options))
+    return f"`{profile['contract']}`: " + "; ".join(scope)
+
+
 def audit_pending_fallbacks() -> str:
     """Identify exact solver fallback surfaces without certifying their physical routes."""
     coverage = build_coverage()
@@ -230,25 +283,43 @@ def audit_pending_fallbacks() -> str:
         output.append("")
 
     output.extend(["## Policy-scoped permissive fallbacks", "",
-                   "These exact targets can retain their baseline rule when no reviewed source policy or profile",
-                   "applies. Listed witnesses are existing evidence, not proof for unsupported settings.", "",
-                   "| Door / check | AP-to-native room mapping | Reviewed target and witnesses | Applicability contract |",
+                   "A guaranteed-grant, live-retry, or exact profile activates a reviewed witness only",
+                   "in its declared scope. Once active, independent route access and the witness are",
+                   "still required. Outside all scopes the baseline rule remains; it is not an",
+                   "admitted physical solution.", "",
+                   "| Door / check | Native room | Existing catalog witnesses | Baseline fallback |",
                    "| --- | --- | --- | --- |"])
     fallback_ids = set(legacy["policy_fallback_targets"])
-    for row in sorted(all_targets, key=lambda item: item["id"]):
-        if row["id"] not in fallback_ids:
-            continue
+    fallback_rows = [row for row in sorted(all_targets, key=lambda item: item["id"])
+                     if row["id"] in fallback_ids]
+    for row in fallback_rows:
         identity = _target_identity(row)
-        graphs = ", ".join(f"`{name}`" for name in sorted(row["graphs"]))
-        source_rules = row.get("requires_any_guaranteed_source") or [row["requires_guaranteed_source"]]
-        contract = ", ".join(
-            f"`{entry['source_key']}`: {', '.join(entry.get('abilities', [entry.get('ability')]))}"
-            for entry in source_rules
-        )
-        if alternatives := row.get("renewable_applicability_graphs"):
-            contract += "; renewable applicability: " + ", ".join(f"`{name}`" for name in alternatives)
+        advanced = set(row.get("advanced_graphs", ()))
+        graphs = ", ".join(f"`{name}`" + (" (Advanced-only)" if name in advanced else "")
+                           for name in sorted(row["graphs"]))
         output.append(f"| {_target_name(identity)} | {native_label(identity)} | "
-                      f"`{row['id']}`: {graphs} | {contract} |")
+                      f"`{row['id']}`: {graphs} | Retained when no reviewed scope applies |")
+
+    output.extend(["", "### Admission scopes and evidence needed before replacing the fallback", "",
+                   "Option numbers below are the compiled option values; "
+                   "`ability_randomization_mode=1` is Shuffle and `=2` is Completely Random.", "",
+                   "| Target | Guaranteed source or reviewed retry scope | Additional exact profile | "
+                   "Evidence still needed for uncovered configurations |",
+                   "| --- | --- | --- | --- |"])
+    for row in fallback_rows:
+        source_rules = row.get("requires_any_guaranteed_source") or [row["requires_guaranteed_source"]]
+        contract = "Any of: " + "; ".join(_source_contract(entry) for entry in source_rules)
+        if alternatives := row.get("renewable_applicability_graphs"):
+            contract += "; or Completely Random with enabled world-statue mask and a successful reviewed retry in " + (
+                ", ".join(f"`{name}`" for name in alternatives)
+            )
+        profiles = "; ".join(_profile_scope(profile) for profile in row.get("conditional_routes", ())) or "None"
+        evidence = _FALLBACK_EVIDENCE_NEEDED.get(
+            row["id"], "Show independent entry, source and complete obstacle-to-check replay under the missing scope.")
+        output.append(f"| `{row['id']}` | {contract} | {profiles} | {evidence} |")
+    output.extend(["", "For each replacement candidate, retain negative controls for missing grants,",
+                   "items and applicable settings, and verify generation plus Tracker slot-data",
+                   "reconstruction on the exact check before upgrading the baseline rule."])
     output.extend(["", "Room 4-16 is not a permissive policy fallback (fails closed).",
                    "Candy 9-12’s conditional linked-fuse route is tracked on the exact block target",
                    "in the base obstacle report, not as a second generic fuse gate.", ""])
