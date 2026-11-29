@@ -158,3 +158,72 @@ class CandyFuseContract:
 
 
 CANDY_FUSE = CandyFuseContract()
+
+
+class Room16TimerContract:
+    """Exact Completely Random ROM timer; historical slots keep native timing."""
+
+    CONTRACT = "mustard_room_4_16_timer"
+    _TARGET, _AUTHORED = contract(CONTRACT)
+    TARGET = _TARGET["id"]
+    POLICY_KEY = "room16_switch_timer_frames"
+    TIMER_FRAMES = _AUTHORED["activation"]["source_policy_values"][POLICY_KEY]
+    ROM_OFFSET = 0x008C2708  # native533 switch0x088C26F0, template+0x18
+
+    @classmethod
+    def configure_policy(cls, raw: dict) -> dict:
+        return policy_with_contract(cls.CONTRACT, raw, runtime_key=cls.POLICY_KEY)
+
+    @classmethod
+    def enabled(cls, policy: SourcePolicy) -> bool:
+        return policy_has_contract(cls.CONTRACT, policy)
+
+    @classmethod
+    def timer_bytes(cls, raw: dict) -> bytes:
+        enabled = cls.enabled(SourcePolicy(raw))
+        if cls.POLICY_KEY in raw and not enabled:
+            raise ValueError("Invalid Room16 switch timer patch contract")
+        return (cls.TIMER_FRAMES if enabled else 0).to_bytes(2, "little")
+
+    @classmethod
+    def graph(cls) -> TraversalGraph:
+        return graph(cls.CONTRACT)
+
+    @classmethod
+    def target_graphs(cls, row: dict, policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
+        return active_graphs(row, frozenset({cls.CONTRACT}) if cls.enabled(policy) else frozenset(), policy)
+
+
+class YellowCupidContract:
+    """Exact-profile Yellow Paint witness; no generic Cupid or Phone grant."""
+
+    CONTRACT = "carrot_yellow_cupid"
+    _TARGET, _AUTHORED = contract(CONTRACT)
+    TARGET = _TARGET["id"]
+    LOCATION = _TARGET["location"]
+    OWNER = _TARGET["region"]
+    SOURCE_REGION = _AUTHORED["activation"]["source_region"]
+    POLICY_SHA256 = _AUTHORED["activation"]["policy_sha256"]
+    PROFILE = _AUTHORED["activation"]["fixture_options"]
+
+    @classmethod
+    def validate_profile(cls, world: Any, *, install: bool = False) -> bool:
+        """Refuse stale installed rules before validation, slot or ROM publication."""
+        qualified, signature = signed_world_profile(cls.CONTRACT, world)
+        installed = getattr(world, "_yellow_cupid_signature", None)
+        if installed is not None and (installed[0] or qualified) and installed != (qualified, signature):
+            raise ValueError("Yellow Cupid profile changed after rule installation")
+        if install:
+            world._yellow_cupid_signature = (qualified, signature)
+        return qualified
+
+    @classmethod
+    def graph(cls) -> TraversalGraph:
+        return graph(cls.CONTRACT)
+
+    @classmethod
+    def target_graphs(cls, world: Any, row: dict[str, Any]) -> tuple[TraversalGraph, ...]:
+        """Join the existing target's OR witnesses, never install another AND gate."""
+        if not matches_target(cls.CONTRACT, row) or not cls.validate_profile(world):
+            return ()
+        return active_graphs(row, frozenset({cls.CONTRACT}), SourcePolicy(world._enemy_copy_ability_policy))

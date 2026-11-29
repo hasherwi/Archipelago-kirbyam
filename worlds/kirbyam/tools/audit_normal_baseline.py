@@ -39,7 +39,8 @@ def compare(*, area_keys: bool, randomize: int) -> dict:
     from BaseClasses import CollectionState
     from test.general import setup_multiworld
 
-    from .. import KirbyAmWorld, room16_timer
+    from .. import KirbyAmWorld
+    from ..conditional_routes import Room16TimerContract
     from ..traversal import SourcePolicy
 
     raw = read_baseline()
@@ -62,7 +63,7 @@ def compare(*, area_keys: bool, randomize: int) -> dict:
     reachable = {loc.address for loc in mw.get_locations(1) if loc.address is not None and loc.can_reach(state)}
     patch_state = {
         "candy_linked_west_fuse": world._candy912_linked_west_fuse,
-        "mustard_room_16_timer_600": room16_timer.enabled(SourcePolicy(world._enemy_copy_ability_policy)),
+        "mustard_room_16_timer_600": Room16TimerContract.enabled(SourcePolicy(world._enemy_copy_ability_policy)),
     }
     with_patch = [row["id"] for row in areas["proven_with_patch"] if patch_state[row["patch_condition"]]]
     without_patch = [row["id"] for row in areas["proven_with_patch"] if not patch_state[row["patch_condition"]]]

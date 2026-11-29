@@ -129,7 +129,7 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         ROOM16_FOLEY_SWAP, build_enemy_copy_spoiler_rows,
     )
     from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch
-    from ..room16_timer import ROM_OFFSET
+    from ..conditional_routes import Room16TimerContract as timer
     from ..traversal import SourcePolicy
     from ..traversal_rules import graph_succeeds, static_extra_witness, static_room16_witness, target_graphs
     from ..traversal_data import graph_items, room_traversal_targets
@@ -220,7 +220,7 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         source, = (row for row in ABILITY_SOURCES if row.key == source_key)
         patched_id = ABILITY_NAME_TO_ID[new[source.kind, source_key]]
         assert all(patched[address] == patched_id for address in source.addresses)
-    assert patched[ROM_OFFSET:ROM_OFFSET + 2] == b'\x00\x00'
+    assert patched[timer.ROM_OFFSET:timer.ROM_OFFSET + 2] == b'\x00\x00'
 
 
 @pytest.mark.parametrize("existing", ["none", "local request", "global request", "precollected", "planned", "not needed"])

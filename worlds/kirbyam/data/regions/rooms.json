@@ -159,7 +159,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961000,
-        "bit_index": 0
+        "bit_index": 0,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+        ]
       }
     },
     "exits": {
@@ -1345,7 +1348,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961016,
-        "bit_index": 25
+        "bit_index": 25,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_03_LOWER"
+        ]
       }
     },
     "exits": {
@@ -1387,7 +1393,12 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961017,
-        "bit_index": 26
+        "bit_index": 26,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_RIGHT",
+          "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID",
+          "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST"
+        ]
       }
     },
     "exits": {
@@ -2088,7 +2099,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961028,
-        "bit_index": 38
+        "bit_index": 38,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER"
+        ]
       }
     },
     "exits": {
@@ -2138,7 +2152,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961023,
-        "bit_index": 33
+        "bit_index": 33,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_15_LOWER"
+        ]
       }
     },
     "exits": {
@@ -2164,7 +2181,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961027,
-        "bit_index": 37
+        "bit_index": 37,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_16_MID",
+          "REGION_RAINBOW_ROUTE/ROOM_1_16_UPPER"
+        ]
       }
     },
     "exits": {
@@ -2221,7 +2242,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961043,
-        "bit_index": 53
+        "bit_index": 53,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER"
+        ]
       }
     },
     "exits": {
@@ -2320,7 +2344,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961036,
-        "bit_index": 46
+        "bit_index": 46,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER"
+        ]
       }
     },
     "exits": {
@@ -2455,7 +2482,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961040,
-        "bit_index": 50
+        "bit_index": 50,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_26_UPPER_RIGHT"
+        ]
       }
     },
     "exits": {
@@ -2484,7 +2514,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961001,
-        "bit_index": 10
+        "bit_index": 10,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT",
+          "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT"
+        ]
       }
     },
     "exits": {
@@ -3148,7 +3182,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961009,
-        "bit_index": 18
+        "bit_index": 18,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_33_LEFT"
+        ]
       }
     },
     "exits": {
@@ -3411,7 +3448,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961006,
-        "bit_index": 15
+        "bit_index": 15,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_36_HORIZONTAL"
+        ]
       }
     },
     "exits": {
@@ -3923,7 +3963,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961020,
-        "bit_index": 29
+        "bit_index": 29,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER"
+        ]
       }
     },
     "exits": {
@@ -4580,7 +4623,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961021,
-        "bit_index": 31
+        "bit_index": 31,
+        "additional_visit_compartments": [
+          "REGION_RAINBOW_ROUTE/ROOM_1_42_CUT"
+        ]
       }
     },
     "exits": {
@@ -4923,7 +4969,12 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961055,
-        "bit_index": 64
+        "bit_index": 64,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_RIGHT",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_BOTTOM_RIGHT"
+        ]
       },
       "MINOR_CHEST_MOONLIGHT_MANSION_2_GOAL_2_OBJECT_01": null,
       "GOAL_GAME_2_GOAL_2": {
@@ -5011,7 +5062,13 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961062,
-        "bit_index": 72
+        "bit_index": 72,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_LEFT",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_RIGHT",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_01_UPPER_PLATFORM"
+        ]
       }
     },
     "exits": {
@@ -5761,7 +5818,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961067,
-        "bit_index": 77
+        "bit_index": 77,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_02_ENTRY",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_02_RIGHT"
+        ]
       }
     },
     "exits": {
@@ -5793,7 +5854,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961060,
-        "bit_index": 70
+        "bit_index": 70,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_03_LOWER"
+        ]
       }
     },
     "exits": {
@@ -5820,7 +5884,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961061,
-        "bit_index": 71
+        "bit_index": 71,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_04_FROM_2_07"
+        ]
       }
     },
     "exits": {
@@ -6037,7 +6105,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961071,
-        "bit_index": 81
+        "bit_index": 81,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_05_UPPER_LEDGE",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_05_LOWER"
+        ]
       }
     },
     "exits": {
@@ -6088,7 +6160,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961063,
-        "bit_index": 73
+        "bit_index": 73,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER"
+        ]
       },
       "MINOR_CHEST_SPRAY_PAINT_11": null
     },
@@ -6113,7 +6189,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961059,
-        "bit_index": 68
+        "bit_index": 68,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_08_BOMB_ROOM"
+        ]
       }
     },
     "exits": {
@@ -6160,7 +6239,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961072,
-        "bit_index": 82
+        "bit_index": 82,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER"
+        ]
       },
       "LEVER_MOONLIGHT_MANSION_2_11": null
     },
@@ -6200,7 +6283,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961050,
-        "bit_index": 8
+        "bit_index": 8,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_12_RIGHT"
+        ]
       }
     },
     "exits": {
@@ -6233,7 +6319,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961068,
-        "bit_index": 78
+        "bit_index": 78,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_14_UPPER"
+        ]
       }
     },
     "exits": {
@@ -6686,7 +6775,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961053,
-        "bit_index": 62
+        "bit_index": 62,
+        "additional_visit_compartments": [
+          "REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT",
+          "REGION_MOONLIGHT_MANSION/ROOM_2_18_UPPER_LEFT"
+        ]
       }
     },
     "exits": {
@@ -7420,7 +7513,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961083,
-        "bit_index": 178
+        "bit_index": 178,
+        "additional_visit_compartments": [
+          "REGION_CABBAGE_CAVERN/ROOM_3_04_SUB"
+        ]
       }
     },
     "exits": {
@@ -8388,7 +8484,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961081,
-        "bit_index": 176
+        "bit_index": 176,
+        "additional_visit_compartments": [
+          "REGION_CABBAGE_CAVERN/ROOM_3_08_RIGHT"
+        ]
       }
     },
     "exits": {
@@ -8695,7 +8794,12 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961077,
-        "bit_index": 172
+        "bit_index": 172,
+        "additional_visit_compartments": [
+          "REGION_CABBAGE_CAVERN/ROOM_3_10_LEFT",
+          "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT",
+          "REGION_CABBAGE_CAVERN/ROOM_3_10_LOWER_RIGHT"
+        ]
       }
     },
     "exits": {
@@ -8769,7 +8873,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961080,
-        "bit_index": 175
+        "bit_index": 175,
+        "additional_visit_compartments": [
+          "REGION_CABBAGE_CAVERN/ROOM_3_12_UPPER",
+          "REGION_CABBAGE_CAVERN/ROOM_3_12_LOWER"
+        ]
       }
     },
     "exits": {
@@ -8797,7 +8905,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961084,
-        "bit_index": 179
+        "bit_index": 179,
+        "additional_visit_compartments": [
+          "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER"
+        ]
       }
     },
     "exits": {
@@ -9734,7 +9845,11 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961086,
-        "bit_index": 181
+        "bit_index": 181,
+        "additional_visit_compartments": [
+          "REGION_CABBAGE_CAVERN/ROOM_3_15_UPPER_ENTRY",
+          "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY"
+        ]
       }
     },
     "exits": {
@@ -12054,7 +12169,10 @@
       "room_sanity": {
         "included": true,
         "location_id": 3961112,
-        "bit_index": 133
+        "bit_index": 133,
+        "additional_visit_compartments": [
+          "REGION_MUSTARD_MOUNTAIN/ROOM_4_17_LEFT"
+        ]
       }
     },
     "exits": {
@@ -13007,7 +13125,10 @@
     "room_sanity": {
       "included": true,
       "location_id": 3961134,
-      "bit_index": 261
+      "bit_index": 261,
+      "additional_visit_compartments": [
+        "REGION_CARROT_CASTLE/ROOM_5_13_UPPER"
+      ]
     }
   },
   "REGION_CARROT_CASTLE/ROOM_5_13_UPPER": {
@@ -14537,7 +14658,10 @@
     "room_sanity": {
       "included": true,
       "location_id": 3961145,
-      "bit_index": 193
+      "bit_index": 193,
+      "additional_visit_compartments": [
+        "REGION_OLIVE_OCEAN/ROOM_6_05_SUBROOM"
+      ]
     }
   },
   "REGION_OLIVE_OCEAN/ROOM_6_05_SUBROOM": {

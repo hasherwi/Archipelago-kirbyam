@@ -12,6 +12,7 @@ from .. import KirbyAmWorld
 from ..data import data, load_json_data
 from ..rules import (
     _NORMAL_MOVEMENT_REQUIREMENTS, _ROOM_LEVER_WALL_ITEMS, _load_compact_room_logic, _load_lever_wall_items,
+    _read_room_requirement_catalog,
     evaluate_room_logic_requirement,
 )
 from .test_rules import _FakeState
@@ -116,8 +117,13 @@ def test_every_compiled_lever_edge_keeps_its_existing_wall_item() -> None:
         assert actual == {("REGION_" + source, "REGION_" + target) for source, target in edges}
 
 
+def test_room_requirement_catalog_rejects_noninteger_schema() -> None:
+    with patch("worlds.kirbyam.rules.load_json_data", return_value={"schema": True}):
+        with pytest.raises(ValueError, match="Unsupported Kirby room requirements schema"):
+            _read_room_requirement_catalog()
+
+
 @pytest.mark.parametrize(("payload", "message"), [
-    ({"schema": True}, "Unsupported"),
     ({"schema": 1, "required_item_by_wall_token": {}}, "must declare"),
     ({"schema": 1, "required_item_by_wall_token": {"can_fly": "not_a_key"}}, "Invalid"),
     ({"schema": 1, "required_item_by_wall_token": {"mm_lever": "not_a_key"}}, "catalog Lever Wall"),
@@ -126,9 +132,8 @@ def test_every_compiled_lever_edge_keeps_its_existing_wall_item() -> None:
         ["mm_lever", "oo_lever"], "LEVER_WALL_MOONLIGHT_MANSION_2_11")}, "Duplicate"),
 ])
 def test_lever_wall_loader_rejects_invalid_metadata(payload: dict, message: str) -> None:
-    with patch("worlds.kirbyam.rules.load_json_data", return_value=payload):
-        with pytest.raises(ValueError, match=message):
-            _load_lever_wall_items()
+    with pytest.raises(ValueError, match=message):
+        _load_lever_wall_items(payload)
 
 
 @pytest.mark.parametrize(("field", "value", "message"), [
@@ -139,12 +144,11 @@ def test_lever_wall_loader_rejects_invalid_metadata(payload: dict, message: str)
     ("legacy_stake_transition_gate", "unknown", "stake transition"),
 ])
 def test_compact_room_catalog_rejects_invalid_data(field, value, message) -> None:
-    payload = deepcopy(load_json_data("compact_room_logic.json"))
+    payload = deepcopy(load_json_data("room_requirements.json"))
     assert isinstance(payload, dict)
     payload[field] = value
-    with patch("worlds.kirbyam.rules.load_json_data", return_value=payload):
-        with pytest.raises(ValueError, match=message):
-            _load_compact_room_logic()
+    with pytest.raises(ValueError, match=message):
+        _load_compact_room_logic(payload)
 
 
 def test_unknown_tokens_still_fail_closed() -> None:

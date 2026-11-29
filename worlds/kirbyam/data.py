@@ -308,6 +308,7 @@ class LocationData(NamedTuple):
     tags: frozenset[str]
     # Exact ROM file offset of a source object for event-driven checks.
     source_rom_offset: int | None = None
+    big_switch_event: str | None = None
 
 
 class EventData(NamedTuple):
@@ -575,6 +576,7 @@ def _init() -> None:  # noqa: C901
             category=category,
             tags=tags,
             source_rom_offset=source_rom_offset,
+            big_switch_event=_parse_big_switch_event(loc_key, category, attrs),
         )
 
     # Load/merge region json files from data/regions/*.json
@@ -818,7 +820,7 @@ def _init() -> None:  # noqa: C901
             )
         room_sanity_by_region.setdefault(loc.parent_region, []).append(loc_key)
 
-    visit_aliases = _load_room_visit_aliases(room_sanity_by_region.keys(), merged_regions.keys())
+    visit_aliases = _load_room_visit_aliases(room_sanity_by_region.keys(), merged_regions)
     for region_name, loc_keys in sorted(room_sanity_by_region.items()):
         region = data.regions[region_name]
         extra = visit_aliases.get(region_name, [])
@@ -847,17 +849,22 @@ def _init() -> None:  # noqa: C901
         ):
             region.locations.append(loc_key)
             claimed_locations.add(loc_key)
-    _bind_check_events(load_json_data("check_event_logic.json"))
+    _bind_check_events(data)
     validate_check_placement(data)
 
 
-def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: Iterable[str]) -> dict[str, list[str]]:
-    """Top-level compartments explicitly verified to share the native room bit."""
-    payload = load_json_data("room_visit_compartments.json")
-    if (not isinstance(payload, dict) or type(payload.get("schema")) is not int or payload["schema"] != 1
-            or not isinstance(payload.get("additional_compartments"), dict)):
-        raise ValueError("Invalid Kirby room visit compartments schema")
-    mapping = payload["additional_compartments"]
+def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: dict[str, Any]) -> dict[str, list[str]]:
+    """RoomSanity owners list top-level compartments sharing their native bit."""
+    mapping = {}
+    for owner, definition in authored_regions.items():
+        if not isinstance(definition, dict):
+            continue
+        room_meta = definition.get("room_sanity")
+        if not isinstance(room_meta, dict):
+            locations = definition.get("locations")
+            room_meta = locations.get("room_sanity") if isinstance(locations, dict) else None
+        if isinstance(room_meta, dict) and "additional_visit_compartments" in room_meta:
+            mapping[owner] = room_meta["additional_visit_compartments"]
     canonical = set(visit_owners)
     authored = set(authored_regions)
     seen = set(canonical)
@@ -872,21 +879,25 @@ def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: Iter
     return mapping
 
 
-def _bind_check_events(payload: Any) -> None:
+def _parse_big_switch_event(loc_key: str, category: LocationCategory, attrs: dict[str, Any]) -> str | None:
+    """Every physical Big Switch declares one addressless event; other checks declare none."""
+    if category != LocationCategory.HUB_SWITCH:
+        if "big_switch_event" in attrs:
+            raise ValueError(f"Only Big Switch checks may declare big_switch_event: {loc_key}")
+        return None
+    label = attrs.get("big_switch_event")
+    prefix = "Activate Big Switch - "
+    if not isinstance(label, str) or not label.startswith(prefix) or not label[len(prefix):].strip():
+        raise ValueError(f"Invalid Big Switch event for {loc_key}: {label!r}")
+    return label
+
+
+def _bind_check_events(catalog: KirbyAmData) -> None:
     """Bind addressless switch facts to their physical check rather than an area visit."""
-    if (not isinstance(payload, dict) or set(payload) != {"schema", "hub_switches"}
-            or type(payload["schema"]) is not int or payload["schema"] != 1
-            or not isinstance(payload["hub_switches"], dict)):
-        raise ValueError("Invalid Kirby check-event schema")
-    hub_switches = payload["hub_switches"]
-    expected = {key for key, loc in data.locations.items() if loc.category == LocationCategory.HUB_SWITCH}
-    if hub_switches.keys() != expected:
-        raise ValueError("Kirby check-events must bind every physical Big Switch exactly once")
-    for key, name in hub_switches.items():
-        if not isinstance(name, str) or not name.startswith("Activate Big Switch - "):
-            raise ValueError(f"Invalid Kirby Big Switch event name for {key}: {name!r}")
-        region = data.regions[data.locations[key].parent_region]
-        region.events.append(EventData(name, region.name, key))
+    for key, loc in catalog.locations.items():
+        if loc.big_switch_event is not None:
+            region = catalog.regions[loc.parent_region]
+            region.events.append(EventData(loc.big_switch_event, region.name, key))
 
 
 def validate_check_placement(catalog: KirbyAmData) -> None:

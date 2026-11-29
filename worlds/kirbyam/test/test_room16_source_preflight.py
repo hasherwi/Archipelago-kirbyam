@@ -82,11 +82,11 @@ def test_only_admitted_profiles_are_eligible(advanced, ability, eligible):
 @pytest.mark.parametrize("goal", ["dark_mind", "full_completion"])
 @pytest.mark.parametrize("gating", [0, 1])
 def test_live_timer_patch_preserves_full_completion(accessibility, room_sanity, goal, gating):
-    from ..room16_timer import POLICY_KEY, TIMER_FRAMES, timer_bytes
+    from ..conditional_routes import Room16TimerContract as timer
     world = make_world(2, gating, goal=goal, room_sanity=room_sanity, accessibility=accessibility)
     raw = world._enemy_copy_ability_policy
-    assert raw[POLICY_KEY] == TIMER_FRAMES
-    assert timer_bytes(raw) == TIMER_FRAMES.to_bytes(2, "little")
+    assert raw[timer.POLICY_KEY] == timer.TIMER_FRAMES
+    assert timer.timer_bytes(raw) == timer.TIMER_FRAMES.to_bytes(2, "little")
     assert not SourcePolicy(raw).grant("FOLEY", lambda _: True).guaranteed
     assert static_room16_witness(SourcePolicy(raw))
     world.create_items()

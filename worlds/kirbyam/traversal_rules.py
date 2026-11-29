@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any
+from typing import Any, Callable
 
 from .data import LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
@@ -37,6 +37,46 @@ def graph_succeeds(graph: TraversalGraph, policy: SourcePolicy, owned: frozenset
                    *, retries: bool, advanced: bool = True) -> bool:
     result = graph.evaluate(policy, owned, gating, allow_documented_retries=retries, advanced_logic=advanced)
     return bool(graph.required_targets) and all(result.reaches(target) for target in graph.required_targets)
+
+
+_ABILITY_PERMISSION_ITEMS = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
+
+
+def witness_items(graphs: tuple[TraversalGraph, ...]) -> frozenset[str]:
+    """All permission and route items relevant to the supplied witnesses."""
+    return _ABILITY_PERMISSION_ITEMS.union(*(graph_items(graph) for graph in graphs))
+
+
+def witness_access_rule(
+    world: Any, policy: SourcePolicy, graphs: tuple[TraversalGraph, ...], gating: bool, *,
+    retries: bool, advanced: bool = True, shared_route_items: bool = False,
+) -> Callable[[Any], bool]:
+    """Compile an OR of independently reachable and satisfied JSON witnesses.
+
+    Some combined rules already expose the union of their route items to each
+    graph. Other installers isolate each witness's route items. Retain those
+    scopes explicitly while keeping the same read-only rule for generation and
+    Tracker reconstruction.
+    """
+    all_items = witness_items(graphs)
+    candidates = tuple(
+        (graph, all_items if shared_route_items else witness_items((graph,))) for graph in graphs
+    )
+
+    def rule(state: Any) -> bool:
+        owned = frozenset(item for item in all_items if state.has(item, world.player))
+        return any(
+            has_graph_access(world, state, graph)
+            and graph_succeeds(graph, policy, owned & relevant, gating, retries=retries, advanced=advanced)
+            for graph, relevant in candidates
+        )
+
+    return rule
+
+
+def register_witness_dependencies(world: Any, entrance: Any, graphs: tuple[TraversalGraph, ...]) -> None:
+    for name in {name for graph in graphs for name in graph_access_regions(graph)}:
+        world.multiworld.register_indirect_condition(world.multiworld.get_region(name, world.player), entrance)
 
 
 def target_uses_standard_carry_limit(row: dict[str, Any], *, advanced: bool) -> bool:
@@ -262,9 +302,9 @@ def mustard_ice_is_progression(world: Any) -> bool:
 
 def static_room16_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
     """Check source feasibility for the RoomSanity visit, not world reachability."""
-    from . import room16_timer
-    if room16_timer.enabled(policy):
-        return graph_succeeds(room16_timer.graph(), policy, frozenset(), False, retries=False)
+    from .conditional_routes import Room16TimerContract
+    if Room16TimerContract.enabled(policy):
+        return graph_succeeds(Room16TimerContract.graph(), policy, frozenset(), False, retries=False)
     row = next(row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16")
     return target_applies(row, policy) and any(
         graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
@@ -291,15 +331,16 @@ def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> boo
 
 def install_extra_traversal_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
-    from . import conditional_routes, yellow_cupid, room16_timer
+    from . import conditional_routes
+    from .conditional_routes import Room16TimerContract, YellowCupidContract
 
-    yellow_enabled = yellow_cupid.validate_profile(world, install=True)
+    yellow_enabled = YellowCupidContract.validate_profile(world, install=True)
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
         # Preserve legacy fallbacks except for new optional connections and
         # existing exits explicitly migrated to fail-closed source-backed logic.
         for row in extra_traversal_targets():
-            if (row.get("id"), row.get("location")) == (yellow_cupid.TARGET, yellow_cupid.LOCATION):
+            if (row.get("id"), row.get("location")) == (YellowCupidContract.TARGET, YellowCupidContract.LOCATION):
                 # Missing policy data is not a source-independent solution.
                 # Real unsupported policies retain their documented fallback.
                 try:
@@ -316,9 +357,9 @@ def install_extra_traversal_rules(world: Any) -> None:
     gating = world._ability_gating_enabled()
     active_contracts = frozenset(name for name, enabled in (
         (conditional_routes.CANDY_FUSE.CONTRACT, getattr(world, "_candy912_linked_west_fuse", False)),
-        (room16_timer.CONTRACT, room16_timer.enabled(policy)),
+        (Room16TimerContract.CONTRACT, Room16TimerContract.enabled(policy)),
         (conditional_routes.MUSTARD_MAP_LIVE_CUTTER, conditional_routes.mustard_map_live_cutter_enabled(world, policy)),
-        (yellow_cupid.CONTRACT, yellow_enabled),
+        (YellowCupidContract.CONTRACT, yellow_enabled),
     ) if enabled)
     advanced = advanced_traversal_enabled(world)
     for row in extra_traversal_targets():
@@ -339,8 +380,7 @@ def install_extra_traversal_rules(world: Any) -> None:
         graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
                    if applies else ()) + profile_graphs)
         unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
-        required_items = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
-        required_items |= frozenset(item for graph in graphs for item in graph_items(graph))
+        required_items = witness_items(graphs)
         if requires_all_traversal_witnesses(world) and row.get("required_for_generation", True) and not any(
             graph_succeeds(graph, policy, required_items, gating, retries=True, advanced=unrestricted) for graph in graphs
         ):
@@ -353,16 +393,7 @@ def install_extra_traversal_rules(world: Any) -> None:
                 "unreviewed alternatives are not declared impossible. Try another seed."
             )
 
-        def rule(state: Any, graphs: tuple[TraversalGraph, ...] = graphs,
-                 required_items: frozenset[str] = required_items, unrestricted: bool = unrestricted) -> bool:
-            owned = frozenset(item for item in required_items if state.has(item, world.player))
-            return any(
-                has_graph_access(world, state, graph)
-                and graph_succeeds(graph, policy, owned, gating, retries=True, advanced=unrestricted)
-                for graph in graphs
-            )
-
-        add_rule(target, rule)
+        add_rule(target, witness_access_rule(world, policy, graphs, gating,
+                                            retries=True, advanced=unrestricted, shared_route_items=True))
         if row.get("exit"):
-            for name in {name for graph in graphs for name in graph_access_regions(graph)}:
-                world.multiworld.register_indirect_condition(world.multiworld.get_region(name, world.player), target)
+            register_witness_dependencies(world, target, graphs)

@@ -19,7 +19,7 @@ Area Keys off and Advanced Logic off. Player health and One-Hit settings are not
 route prerequisites; the historical HP6 fixture remains unchanged. Room Sanity on and off
 were replayed separately. This is not native unshuffled ability assignment.
 
-`yellow_cupid.py` checks canonical option values and the full policy digest,
+`YellowCupidContract` in `conditional_routes.py` checks canonical option values and the full policy digest,
 then adds this graph as an OR alternative on the existing Yellow Paint target.
 It does not add a second AND gate or alter the UFO graph. Inventory permission,
 Phone ownership and entering native733 cannot replace independent access to

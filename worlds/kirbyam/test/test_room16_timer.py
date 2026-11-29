@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import pytest
 from BaseClasses import CollectionState
-from .. import room16_timer as timer
+from ..conditional_routes import Room16TimerContract as timer
 from ..rom import KirbyAmPatchExtension, write_tokens
 from ..traversal import SourcePolicy
 from ..traversal_data import has_graph_access

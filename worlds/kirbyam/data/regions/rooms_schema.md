@@ -85,6 +85,10 @@ Each room object contains:
     - `location_id`: `int | null`
     - `bit_index`: `int | null`
     - `core_landmark`: `bool` (optional; default `false`)
+    - `additional_visit_compartments`: `list[str]` (optional). These are separately
+      defined AP compartments that share this room's native visit bit. They may
+      reach the same one-way check sink, not the owner room or its other exits.
+      Logical subregions declared inside the owner already share its visit bit.
   - Meaning: room-sanity metadata for tracker/check integration.
   - Rooms marked `core_landmark` are stable area-hub visit checks that remain
     active when full Room Sanity is disabled. They reuse the same location ID

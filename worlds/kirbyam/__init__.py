@@ -231,10 +231,10 @@ class KirbyAmWorld(World):
         # progression balancing, including skip-output generation.
         from .check_accessibility import validate_all_checks
         players = (player for player in multiworld.player_ids if isinstance(multiworld.worlds[player], cls))
-        from .yellow_cupid import validate_profile as validate_yellow_cupid_profile
+        from .conditional_routes import YellowCupidContract
         players = tuple(players)
         for player in players:
-            validate_yellow_cupid_profile(multiworld.worlds[player])
+            YellowCupidContract.validate_profile(multiworld.worlds[player])
         validate_all_checks(multiworld, players)
 
     def _no_extra_lives_enabled(self) -> bool:
@@ -518,8 +518,8 @@ class KirbyAmWorld(World):
                 include_passive_enemies=randomize_non_ability,
                 no_ability_weight=no_ability_weight,
             )
-            from .room16_timer import configure_policy
-            self._enemy_copy_ability_policy = configure_policy(self._enemy_copy_ability_policy)
+            from .conditional_routes import Room16TimerContract
+            self._enemy_copy_ability_policy = Room16TimerContract.configure_policy(self._enemy_copy_ability_policy)
             # Standard Shuffled repairs the initial assignment without drawing a
             # new seed. Other modes and Advanced retain their existing policy.
             self._enemy_copy_ability_policy = validate_peg_assignment(
@@ -665,17 +665,16 @@ class KirbyAmWorld(World):
                 if (r.name, r.player) not in existing:
                     self.multiworld.regions.append(r)
 
-            # Main creates start_inventory before regions. Reclassify only the
-            # conditional permissions whose actual target could not exist yet.
-            # Useful items promoted here must now be collected.
+            # Main creates start_inventory before regions. A permission whose
+            # catalog predicate depends on an instantiated target may only
+            # become progression now; collect it once on that transition.
+            from .traversal_rules import permission_is_progression
+
             for item in self.multiworld.precollected_items[self.player]:
-                if item.name in {"Ice Ability", "Crash Ability", "Missile Ability",
-                                 "Parasol Ability", "Magic Ability", "Spark Ability"} \
-                        and not item.advancement:
-                    classification = self.create_item(item.name).classification
-                    if classification & ItemClassification.progression:
-                        item.classification = classification
-                        self.multiworld.state.collect(item, prevent_sweep=True)
+                if (not item.advancement and item.code is not None
+                        and permission_is_progression(self, item.code)):
+                    item.classification = ItemClassification.progression
+                    self.multiworld.state.collect(item, prevent_sweep=True)
 
             # Log region creation
             fillable_locations = len([
@@ -1313,8 +1312,8 @@ class KirbyAmWorld(World):
     def fill_slot_data(self) -> dict[str, Any]:
         from .phone_traversal import validate_phone_profile
         validate_phone_profile(self, require_policy=True)
-        from .yellow_cupid import validate_profile as validate_yellow_cupid_profile
-        validate_yellow_cupid_profile(self)
+        from .conditional_routes import YellowCupidContract
+        YellowCupidContract.validate_profile(self)
         # Slot data needed by client.
         # Pre-v0.1.0 policy: emit only canonical ability_randomization_* keys.
         # Legacy key aliases are intentionally not emitted before first public release.

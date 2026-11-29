@@ -103,7 +103,7 @@ class TestRangedTargetCoverage(unittest.TestCase):
     def test_provenance_hashes_cover_normalizer_and_region_inputs(self):
         hashes = self.coverage['input_sha256']
         for name in ('data.py', 'data/regions/rooms.json', 'data/regions/areas.json',
-                     'data/locations.json', 'data/room_visit_compartments.json',
+                     'data/locations.json',
                      'dev-docs/native-room-wikirby-map.json'):
             self.assertEqual(len(hashes[name]), 64)
             self.assertEqual(hashes[name], hashlib.sha256((ROOT / name).read_bytes()).hexdigest())

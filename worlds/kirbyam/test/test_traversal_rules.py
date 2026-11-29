@@ -151,3 +151,72 @@ def test_complete_alternatives_on_one_target_are_or_not_separate_and_rules(monke
     assert target.access_rule(state)  # No Bomb required for the other complete graph.
     items.clear()
     assert not target.access_rule(state)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_shared_witness_rule_keeps_access_permissions_and_item_scope(monkeypatch, graph, shared):
+    first = graph
+    second = replace(
+        graph, access_region="Other source",
+        placements=(replace(graph.placements[0], requirements=frozenset({"Other source item"})),),
+    )
+    seen = []
+    evaluate = TraversalGraph.evaluate
+
+    def record(candidate, policy, owned, gating, **flags):
+        seen.append((candidate.access_region, owned, gating, flags))
+        return evaluate(candidate, policy, owned, gating, **flags)
+
+    monkeypatch.setattr(TraversalGraph, "evaluate", record)
+    world = SimpleNamespace(player=1)
+    items = {"Fire Ability", "Source access item", "Other source item"}
+    state = SimpleNamespace(has=lambda name, _: name in items, can_reach_region=lambda name, _: name == "Other source")
+    rule = rules.witness_access_rule(world, SourcePolicy({"mode": 0}), (first, second), True,
+                                    retries=False, advanced=False, shared_route_items=shared)
+    assert rule(state)
+    expected = items if shared else {"Fire Ability", "Other source item"}
+    assert seen == [("Other source", expected, True, {"allow_documented_retries": False, "advanced_logic": False})]
+    items.remove("Fire Ability")
+    assert not rule(state)
+
+
+def test_region_dependent_permission_promotion_uses_catalog_not_item_whitelist(monkeypatch):
+    from argparse import Namespace
+
+    from BaseClasses import CollectionState, ItemClassification, MultiWorld
+
+    from .. import KirbyAmWorld
+
+    multiworld = MultiWorld(1)
+    multiworld.game[1] = KirbyAmWorld.game
+    multiworld.player_name = {1: "Permission lifecycle"}
+    multiworld.set_seed(773)
+    args = Namespace()
+    overrides = {"ability_randomization_mode": 0, "ability_gating": True, "accessibility": "minimal"}
+    for name, option in KirbyAmWorld.options_dataclass.type_hints.items():
+        setattr(args, name, {1: option.from_any(overrides.get(name, option.default))})
+    multiworld.set_options(args)
+    world = multiworld.worlds[1]
+    multiworld.state = CollectionState(multiworld)
+    world.generate_early()
+
+    # Exercise the documented region gate with an unlisted useful-by-default
+    # ability. Update the compiled declaration only, not the rule evaluator.
+    target = {"from_region": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID",
+              "to_region": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST"}
+    fighter_code = world.item_name_to_id["Fighter Ability"]
+    routes, by_code = rules._progression_permissions()
+    monkeypatch.setattr(rules, "_progression_permissions", lambda: (
+        {**routes, "test_fighter_region": {"entrance_exists": target}},
+        {**by_code, fighter_code: ("test_fighter_region",)},
+    ))
+    for _ in range(2):
+        fighter = world.create_item("Fighter Ability")
+        assert fighter.classification == ItemClassification.useful
+        multiworld.push_precollected(fighter)
+    assert multiworld.state.count("Fighter Ability", 1) == 0
+
+    world.create_regions()
+    world.set_rules()
+    assert multiworld.state.count("Fighter Ability", 1) == 2
+    assert all(item.advancement for item in multiworld.precollected_items[1] if item.code == fighter_code)

@@ -271,9 +271,9 @@ def test_actual_full_generation_seed8_at_one_hp(
     expected_ability = 'Spark' if mode == 0 else ('Cupid' if statues else 'UFO')
     assert SourcePolicy(raw).grant('SPARKY', lambda _: True).guaranteed == frozenset({expected_ability})
     if (mode, gating, area_keys, statues, room_sanity) == (1, 1, 1, 1, 1):
-        from .. import yellow_cupid
+        from ..conditional_routes import YellowCupidContract
 
-        assert not yellow_cupid.validate_profile(mw.worlds[1])
+        assert not YellowCupidContract.validate_profile(mw.worlds[1])
         assert builder_calls == 259
         assert hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
             '5ab3fe3fa14867ce5b7bdddfd8a50613ffef93f61e354a9ae6be745ef37303be'

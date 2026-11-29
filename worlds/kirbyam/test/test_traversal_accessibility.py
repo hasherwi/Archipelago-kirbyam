@@ -200,8 +200,8 @@ def test_generate_early_preserves_already_feasible_policy_under_minimal(
         mode, True, accessibility="minimal", ability_randomization_statues=False,
         ability_randomization_no_ability_weight=100,
     )
-    from ..room16_timer import configure_policy
-    assert [configure_policy(candidate) for candidate in drawn] == [world._enemy_copy_ability_policy]
+    from ..conditional_routes import Room16TimerContract
+    assert [Room16TimerContract.configure_policy(candidate) for candidate in drawn] == [world._enemy_copy_ability_policy]
     if mode:
         state = world.multiworld.get_all_state(False)
         for name in world.item_name_to_id:
@@ -231,8 +231,8 @@ def replay_fuzz_case(
 ) -> MultiWorld:
     """Replay historical artifacts, retaining native timing unless explicitly testing the new patch."""
     if native_room16_timing:
-        from .. import room16_timer
-        monkeypatch.setattr(room16_timer, "configure_policy", lambda raw: raw)
+        from ..conditional_routes import Room16TimerContract
+        monkeypatch.setattr(Room16TimerContract, "configure_policy", lambda raw: raw)
     from .. import validate_peg_assignment
     import worlds.kirbyam as kirby
 

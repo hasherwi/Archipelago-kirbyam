@@ -14,9 +14,12 @@ from .generation_diagnostics import source_planning_failure
 from .data import data
 from .special_route_data import SPECIAL_ROUTE_PROFILES
 from .traversal import SourcePolicy, TraversalGraph
-from .traversal_rules import advanced_traversal_enabled, target_uses_standard_carry_limit
+from .traversal_rules import (
+    advanced_traversal_enabled, graph_succeeds, register_witness_dependencies,
+    target_uses_standard_carry_limit, witness_access_rule, witness_items,
+)
 from .traversal_data import (
-    compile_room_graph, graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
+    compile_room_graph, graph_items, requires_all_traversal_witnesses,
     room_traversal_graph, room_traversal_targets,
 )
 
@@ -43,16 +46,6 @@ def carry_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalGraph, 
                  for name in row["graphs"] if name != "local") + short_peg_graphs(row["id"], area_keys)
 
 
-def carrier_reachable(world: Any, state: Any, policy: SourcePolicy, graph: TraversalGraph,
-                      owned: frozenset[str], gating: bool, *, unrestricted: bool) -> bool:
-    if not has_graph_access(world, state, graph):
-        return False
-    required = graph_items(graph)
-    owned |= frozenset(item for item in required if state.has(item, world.player))
-    return graph.evaluate(policy, owned, gating, allow_documented_retries=True,
-                          advanced_logic=unrestricted).reaches("target")
-
-
 def peg_graph(row: dict[str, Any]) -> TraversalGraph:
     return room_traversal_graph(row["id"], "local")
 
@@ -65,14 +58,9 @@ def peg_logic_enabled(policy: dict[str, Any]) -> bool:
 
 def _assignment_has_witness(row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False) -> bool:
     unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
-    local = peg_graph(row)
-    if local.evaluate(policy, graph_items(local), False, advanced_logic=unrestricted).reaches("target"):
-        return True
-    for graph in carry_graphs(row, False):
-        items = graph_items(graph)
-        if graph.evaluate(policy, items, False, advanced_logic=unrestricted).reaches("target"):
-            return True
-    return False
+    graphs = (peg_graph(row), *carry_graphs(row, False))
+    return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False, advanced=unrestricted)
+               for graph in graphs)
 
 
 class KirbyAmRoom16SourceError(ValueError):
@@ -227,7 +215,6 @@ def _assignment_search_failure(initial: dict[str, Any], attempts: int, wheel_val
 
 def install_peg_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
-    from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 
     raw_policy = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw_policy, dict):
@@ -237,45 +224,24 @@ def install_peg_rules(world: Any) -> None:
     advanced = advanced_traversal_enabled(world)
     for row in PEG_ROUTES:
         unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
-        graph = peg_graph(row)
-        carriers = carry_graphs(row, world._area_keys_enabled())
-        all_items = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
-        all_items |= frozenset(item for candidate in (graph, *carriers) for item in graph_items(candidate))
+        graphs = (peg_graph(row), *carry_graphs(row, world._area_keys_enabled()))
+        all_items = witness_items(graphs)
         if requires_all_traversal_witnesses(world) and not any(
-            candidate.evaluate(policy, all_items, gating, allow_documented_retries=True,
-                               advanced_logic=unrestricted).reaches("target")
-            for candidate in (graph, *carriers)
+            graph_succeeds(graph, policy, all_items, gating, retries=True, advanced=unrestricted)
+            for graph in graphs
         ):
             raise ValueError(
                 f"No reviewed source witness for {row['id']} in mode {policy.mode}; "
                 "unreviewed alternatives are not declared impossible. Try another seed."
             )
 
-        def rule(state: Any, graph: TraversalGraph = graph,
-                 carriers: tuple[TraversalGraph, ...] = carriers,
-                 unrestricted: bool = unrestricted) -> bool:
-            owned = frozenset(
-                f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES
-                if state.has(f"{name} Ability", world.player)
-            )
-            local_owned = owned | frozenset(item for item in graph_items(graph) if state.has(item, world.player))
-            if (has_graph_access(world, state, graph)
-                    and graph.evaluate(policy, local_owned, gating, allow_documented_retries=True,
-                                       advanced_logic=unrestricted).reaches("target")):
-                return True
-            return any(carrier_reachable(world, state, policy, carrier, owned, gating, unrestricted=unrestricted)
-                       for carrier in carriers)
-
         if row["exit"]:
             target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
-            for witness in (graph, *carriers):
-                for name in graph_access_regions(witness):
-                    dependency = world.multiworld.get_region(name, world.player)
-                    world.multiworld.register_indirect_condition(dependency, target)
+            register_witness_dependencies(world, target, graphs)
         else:
             location_data = data.locations[row["location"]]
             try:
                 target = world.multiworld.get_location(location_data.label, world.player)
             except KeyError:
                 continue
-        add_rule(target, rule)
+        add_rule(target, witness_access_rule(world, policy, graphs, gating, retries=True, advanced=unrestricted))

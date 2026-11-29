@@ -161,6 +161,20 @@ separate ordinary-enemy lifetime evidence; Boxy and Batafire remain finite defea
 random enemy outputs; statue output pools ignore that enemy weight. All gateable
 outputs still require their unlock items.
 
+## Where traversal facts belong
+
+| To change | Edit |
+| --- | --- |
+| A route, obstacle, compartment, or check requirement | The owning room in `data/regions/rooms.json`; keep shared graph parts and source sets there, referenced by ID. |
+| An ability or native enemy type | `data/abilities.json` or `data/enemies.json`. |
+| An exact native enemy, spawn, or statue placement | `data/ability_source_inventory.json`, reproduced with the extractor. Reference its stable ID from the route; do not duplicate the placement. |
+| An addressed check's identity | `data/locations.json`; keep access requirements with the owning room. |
+
+Keep native case facts in the owning data instead of adding a file per witness.
+Use Python for schema validation, option resolution, random selection, and graph
+evaluation. Keep historical traces and negative controls in developer evidence;
+a trace proves only what that trial observed and does not itself enable a route.
+
 ## Room-owned traversal schema
 
 `data/regions/rooms.json` stores executable traversal metadata alongside each
@@ -209,7 +223,10 @@ regions as indirect dependencies for entrance rules.
 Mini, peg, Wheel, rope, and fuse targets use room-owned witness metadata and the
 resolved source policy, rather than parallel route/source catalogs. Research-only
 non-AP pegs and rope platforms belong in the evidence censuses below, not
-executable AP targets. Burning, Stone, and Cutter are progression unlocks; only Beam is automatically precollected.
+executable AP targets. There are no hard-coded starting copy-ability permissions.
+With Ability Gating on, Beam and Ice follow the same grant and unlock rules as
+other gateable abilities. Explicit starting inventory and the opt-in Random
+Starting Abilities option can provide permissions, but neither equips Kirby.
 
 ## Ordinary hub statue network
 
@@ -1675,7 +1692,7 @@ cutting ability; ownership alone is not equipment.
 The complete native object inventory contains four fuse cannons and four fuse ends, in
 native rooms 126, 323, 502, and 827. The 57 rotating eight-direction cannons are a different
 object type and do not belong to this capability. This historical mechanism audit did not
-change starting abilities; the current source-backed release precollects only Beam.
+change starting abilities; use the current permission rules above for new seeds.
 
 ### Native attack capability
 

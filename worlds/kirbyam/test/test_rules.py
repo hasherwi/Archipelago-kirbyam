@@ -1010,12 +1010,33 @@ def test_hub_switch_locations_have_matching_big_switch_events() -> None:
     areas = load_json_data("regions/areas.json")
     assert not any(event.startswith("Activate Big Switch - ")
                    for area in areas.values() for event in area.get("events", []))
-    expected = load_json_data("check_event_logic.json")["hub_switches"]
+    locations = load_json_data("locations.json")
+    expected = {key: row["big_switch_event"] for key, row in locations.items()
+                if row["category"] == "HUB_SWITCH"}
     assert len(expected) == 15
     for key, name in expected.items():
         parent = data.locations[key].parent_region
         event, = [event for event in data.regions[parent].events if event.name == name]
         assert event.parent_region == parent and event.source_check == key
+
+
+@pytest.mark.parametrize("attrs", [
+    {}, {"big_switch_event": None}, {"big_switch_event": 123},
+    {"big_switch_event": "Activate Big Switch - "}, {"big_switch_event": "wrong event"},
+])
+def test_big_switch_requires_one_valid_event_label(attrs) -> None:
+    from ..data import LocationCategory, _parse_big_switch_event
+
+    with pytest.raises(ValueError, match="Invalid Big Switch event"):
+        _parse_big_switch_event("HUB_SWITCH_EXAMPLE", LocationCategory.HUB_SWITCH, attrs)
+
+
+def test_non_switch_rejects_big_switch_event() -> None:
+    from ..data import LocationCategory, _parse_big_switch_event
+
+    with pytest.raises(ValueError, match="Only Big Switch checks"):
+        _parse_big_switch_event("SHARD_EXAMPLE", LocationCategory.SHARD,
+                                {"big_switch_event": "Activate Big Switch - Example"})
 
 
 def test_lever_locations_have_matching_lever_events() -> None:

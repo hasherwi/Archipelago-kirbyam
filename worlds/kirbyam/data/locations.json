@@ -438,6 +438,7 @@
     ],
     "bit_index": 11,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Rainbow Route East",
     "location_id": 3960411
   },
   "HUB_SWITCH_MOONLIGHT": {
@@ -449,6 +450,7 @@
     ],
     "bit_index": 1,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Moonlight Mansion",
     "location_id": 3960401
   },
   "HUB_SWITCH_RAINBOW_ROUTE_SOUTH": {
@@ -460,6 +462,7 @@
     ],
     "bit_index": 2,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Rainbow Route South",
     "location_id": 3960402
   },
   "HUB_SWITCH_CABBAGE_CAVERN_CENTER": {
@@ -471,6 +474,7 @@
     ],
     "bit_index": 3,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Cabbage Cavern Center",
     "location_id": 3960403
   },
   "HUB_SWITCH_RAINBOW_ROUTE_WEST": {
@@ -482,6 +486,7 @@
     ],
     "bit_index": 4,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Rainbow Route West",
     "location_id": 3960404
   },
   "HUB_SWITCH_CARROT": {
@@ -493,6 +498,7 @@
     ],
     "bit_index": 5,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Carrot Castle",
     "location_id": 3960405
   },
   "HUB_SWITCH_RAINBOW_ROUTE_NORTH": {
@@ -504,6 +510,7 @@
     ],
     "bit_index": 6,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Rainbow Route North",
     "location_id": 3960406
   },
   "HUB_SWITCH_MUSTARD": {
@@ -515,6 +522,7 @@
     ],
     "bit_index": 7,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Mustard Mountain",
     "location_id": 3960407
   },
   "HUB_SWITCH_CABBAGE_CAVERN_WEST": {
@@ -526,6 +534,7 @@
     ],
     "bit_index": 8,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Cabbage Cavern West",
     "location_id": 3960408
   },
   "HUB_SWITCH_RADISH": {
@@ -537,6 +546,7 @@
     ],
     "bit_index": 9,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Radish Ruins",
     "location_id": 3960409
   },
   "HUB_SWITCH_PEPPERMINT_EAST": {
@@ -548,6 +558,7 @@
     ],
     "bit_index": 10,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Peppermint Palace East",
     "location_id": 3960410
   },
   "HUB_SWITCH_PEPPERMINT_WEST": {
@@ -559,6 +570,7 @@
     ],
     "bit_index": 0,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Peppermint Palace West",
     "location_id": 3960400
   },
   "HUB_SWITCH_CABBAGE_CAVERN_EAST": {
@@ -570,6 +582,7 @@
     ],
     "bit_index": 12,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Cabbage Cavern East",
     "location_id": 3960412
   },
   "HUB_SWITCH_OLIVE": {
@@ -581,6 +594,7 @@
     ],
     "bit_index": 13,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Olive Ocean",
     "location_id": 3960413
   },
   "HUB_SWITCH_CANDY": {
@@ -592,6 +606,7 @@
     ],
     "bit_index": 14,
     "category": "HUB_SWITCH",
+    "big_switch_event": "Activate Big Switch - Candy Constellation",
     "location_id": 3960414
   },
   "LEVER_MOONLIGHT_MANSION_2_11": {
@@ -1465,5 +1480,181 @@
     "source_rom_offset": "0x008D3E88",
     "category": "MINOR_CHEST",
     "location_id": 3960606
+  },
+  "GOAL_GAME_1_GOAL_1": {
+    "label": "Rainbow Route - Goal Game 1",
+    "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_RAINBOW_ROUTE"
+    ],
+    "bit_index": 0,
+    "location_id": 3960700
+  },
+  "GOAL_GAME_1_GOAL_2": {
+    "label": "Rainbow Route - Goal Game 2",
+    "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_RAINBOW_ROUTE"
+    ],
+    "bit_index": 1,
+    "location_id": 3960701
+  },
+  "GOAL_GAME_1_GOAL_3": {
+    "label": "Rainbow Route - Goal Game 3",
+    "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_RAINBOW_ROUTE"
+    ],
+    "bit_index": 2,
+    "location_id": 3960702
+  },
+  "GOAL_GAME_2_GOAL_1": {
+    "label": "Moonlight Mansion - Goal Game 1",
+    "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_MOONLIGHT_MANSION"
+    ],
+    "bit_index": 3,
+    "location_id": 3960703
+  },
+  "GOAL_GAME_2_GOAL_2": {
+    "label": "Moonlight Mansion - Goal Game 2",
+    "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_MOONLIGHT_MANSION"
+    ],
+    "bit_index": 4,
+    "location_id": 3960704
+  },
+  "GOAL_GAME_3_GOAL": {
+    "label": "Cabbage Cavern - Goal Game",
+    "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_GOAL",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_CABBAGE_CAVERN"
+    ],
+    "bit_index": 5,
+    "location_id": 3960705
+  },
+  "GOAL_GAME_4_GOAL_1": {
+    "label": "Mustard Mountain - Goal Game 1",
+    "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_1",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_MUSTARD_MOUNTAIN"
+    ],
+    "bit_index": 6,
+    "location_id": 3960706
+  },
+  "GOAL_GAME_4_GOAL_2": {
+    "label": "Mustard Mountain - Goal Game 2",
+    "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_MUSTARD_MOUNTAIN"
+    ],
+    "bit_index": 7,
+    "location_id": 3960707
+  },
+  "GOAL_GAME_6_GOAL_1": {
+    "label": "Olive Ocean - Goal Game 1",
+    "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_GOAL_1",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_OLIVE_OCEAN"
+    ],
+    "bit_index": 8,
+    "location_id": 3960708
+  },
+  "GOAL_GAME_6_GOAL_2": {
+    "label": "Olive Ocean - Goal Game 2",
+    "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_GOAL_2",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_OLIVE_OCEAN"
+    ],
+    "bit_index": 9,
+    "location_id": 3960709
+  },
+  "GOAL_GAME_7_GOAL_1": {
+    "label": "Peppermint Palace - Goal Game 1",
+    "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_PEPPERMINT_PALACE"
+    ],
+    "bit_index": 10,
+    "location_id": 3960710
+  },
+  "GOAL_GAME_7_GOAL_2": {
+    "label": "Peppermint Palace - Goal Game 2",
+    "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_2",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_PEPPERMINT_PALACE"
+    ],
+    "bit_index": 11,
+    "location_id": 3960711
+  },
+  "GOAL_GAME_8_GOAL_1": {
+    "label": "Radish Ruins - Goal Game 1",
+    "parent_region": "REGION_RADISH_RUINS/ROOM_8_GOAL_1",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_RADISH_RUINS"
+    ],
+    "bit_index": 12,
+    "location_id": 3960712
+  },
+  "GOAL_GAME_8_GOAL_2": {
+    "label": "Radish Ruins - Goal Game 2",
+    "parent_region": "REGION_RADISH_RUINS/ROOM_8_GOAL_2",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_RADISH_RUINS"
+    ],
+    "bit_index": 13,
+    "location_id": 3960713
+  },
+  "GOAL_GAME_9_GOAL_1": {
+    "label": "Candy Constellation - Goal Game 1",
+    "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_1",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_CANDY_CONSTELLATION"
+    ],
+    "bit_index": 14,
+    "location_id": 3960714
+  },
+  "GOAL_GAME_9_GOAL_2": {
+    "label": "Candy Constellation - Goal Game 2",
+    "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_2",
+    "category": "GOAL_GAME",
+    "tags": [
+      "Goal Games",
+      "MAP_CANDY_CONSTELLATION"
+    ],
+    "bit_index": 15,
+    "location_id": 3960715
   }
 }

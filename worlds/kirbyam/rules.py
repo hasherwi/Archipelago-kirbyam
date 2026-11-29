@@ -118,10 +118,14 @@ _GOAL_LOCATION_LABELS = {value: label for value, (label, _) in _GOAL_LOGIC.items
 
 _ABILITY_GATE_STATUS_VALUES = frozenset({"confirmed", "semantic_candidate", "unconfirmed"})
 
-def _load_compact_room_logic():
-    payload = load_json_data("compact_room_logic.json")
+def _read_room_requirement_catalog():
+    payload = load_json_data("room_requirements.json")
     if not isinstance(payload, dict) or type(payload.get("schema")) is not int or payload["schema"] != 1:
-        raise ValueError("Unsupported Kirby compact room logic schema")
+        raise ValueError("Unsupported Kirby room requirements schema")
+    return payload
+
+
+def _load_compact_room_logic(payload):
 
     def tokens(field):
         values = payload[field]
@@ -154,14 +158,7 @@ def _load_compact_room_logic():
     return normal, unreviewed, canonical_by_alias, providers_by_gate, stake
 
 
-(_NORMAL_MOVEMENT_REQUIREMENTS, _PENDING_ROOM_ABILITY_REQUIREMENTS, _ROOM_ABILITY_GATE_ALIASES,
- _ABILITY_GATE_PLACEHOLDER_SOURCES, _STAKE_TRANSITION_GATE_NAME) = _load_compact_room_logic()
-
-
-def _load_lever_wall_items() -> dict[str, str]:
-    payload = load_json_data("lever_wall_logic.json")
-    if not isinstance(payload, dict) or type(payload.get("schema")) is not int or payload["schema"] != 1:
-        raise ValueError("Unsupported Kirby lever wall logic schema")
+def _load_lever_wall_items(payload) -> dict[str, str]:
     mapping = payload.get("required_item_by_wall_token")
     if not isinstance(mapping, dict) or not mapping:
         raise ValueError("Kirby lever wall logic must declare required items")
@@ -179,8 +176,12 @@ def _load_lever_wall_items() -> dict[str, str]:
     return labels
 
 
+_ROOM_REQUIREMENT_CATALOG = _read_room_requirement_catalog()
+(_NORMAL_MOVEMENT_REQUIREMENTS, _PENDING_ROOM_ABILITY_REQUIREMENTS, _ROOM_ABILITY_GATE_ALIASES,
+ _ABILITY_GATE_PLACEHOLDER_SOURCES, _STAKE_TRANSITION_GATE_NAME) = _load_compact_room_logic(_ROOM_REQUIREMENT_CATALOG)
+
 # Physical lever events report checks; only received AP items unlock walls.
-_ROOM_LEVER_WALL_ITEMS = _load_lever_wall_items()
+_ROOM_LEVER_WALL_ITEMS = _load_lever_wall_items(_ROOM_REQUIREMENT_CATALOG)
 
 
 def _has_all_shards(state: CollectionState, player: int) -> bool:

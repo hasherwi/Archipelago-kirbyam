@@ -17,8 +17,11 @@ from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
     HUB_SWITCH_LABELS as HUB_SWITCH_LABELS,
     compile_room_graph,
-    graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
+    graph_items, requires_all_traversal_witnesses,
     room_traversal_graph, room_traversal_targets,
+)
+from .traversal_rules import (
+    advanced_traversal_enabled, graph_succeeds, register_witness_dependencies, witness_access_rule, witness_items,
 )
 
 RACE = room_traversal_targets("wheel")[0]
@@ -37,8 +40,7 @@ assert len(HUB_SWITCH_LABELS) == 15
 
 def static_wheel_witness(policy: SourcePolicy) -> bool:
     return any(
-        graph.evaluate(policy, graph_items(graph), False)
-        .reaches("chest")
+        graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
         for graph in (room_traversal_graph(RACE["id"], witness) for witness in RACE["graphs"])
     )
 
@@ -51,8 +53,6 @@ def missile_graph() -> TraversalGraph:
 
 
 def missile_allowed(world: Any, policy: SourcePolicy) -> bool:
-    from .traversal_rules import advanced_traversal_enabled
-
     profile = SPECIAL_ROUTE_PROFILES["rainbow_wheel_race_missile"]
     return (advanced_traversal_enabled(world) and policy.mode == profile["mode"]
             and world._area_keys_enabled() is profile["area_keys"]
@@ -61,7 +61,6 @@ def missile_allowed(world: Any, policy: SourcePolicy) -> bool:
 
 def install_wheel_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
-    from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
@@ -71,32 +70,15 @@ def install_wheel_rules(world: Any) -> None:
     if missile_allowed(world, policy):
         graphs += (missile_graph(),)
     gating = world._ability_gating_enabled()
-    all_items = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
-    all_items |= frozenset(item for graph in graphs for item in graph_items(graph))
+    all_items = witness_items(graphs)
     if requires_all_traversal_witnesses(world) and not any(
-        graph.required_targets <= {p.node for p in graph.evaluate(
-            policy, all_items, gating, allow_documented_retries=True).positions}
-        for graph in graphs
+        graph_succeeds(graph, policy, all_items, gating, retries=True) for graph in graphs
     ):
         raise ValueError(
             "No reviewed Wheel source witness for these options; "
             "unreviewed alternatives are not declared impossible. Try another seed."
         )
 
-    def rule(state: Any) -> bool:
-        owned = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES
-                          if state.has(f"{name} Ability", world.player))
-        for graph in graphs:
-            if not has_graph_access(world, state, graph):
-                continue
-            items = owned | frozenset(item for item in graph_items(graph)
-                                      if state.has(item, world.player))
-            result = graph.evaluate(policy, items, gating, allow_documented_retries=True)
-            if all(result.reaches(target) for target in graph.required_targets):
-                return True
-        return False
-
     entrance = world.multiworld.get_entrance(RACE_ENTRANCE, world.player)
-    add_rule(entrance, rule)
-    for name in {name for graph in graphs for name in graph_access_regions(graph)}:
-        world.multiworld.register_indirect_condition(world.multiworld.get_region(name, world.player), entrance)
+    add_rule(entrance, witness_access_rule(world, policy, graphs, gating, retries=True))
+    register_witness_dependencies(world, entrance, graphs)

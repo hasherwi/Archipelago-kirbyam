@@ -125,8 +125,8 @@ class KirbyAmPatchExtension(APPatchExtension):
 
     @staticmethod
     def validate_room16_timer_base(caller: APProcedurePatch, rom: bytes) -> bytes:
-        from .room16_timer import ROM_OFFSET
-        if rom[ROM_OFFSET:ROM_OFFSET + 2] != bytes(2):
+        from .conditional_routes import Room16TimerContract
+        if rom[Room16TimerContract.ROM_OFFSET:Room16TimerContract.ROM_OFFSET + 2] != bytes(2):
             raise ValueError("Room16 native switch timer differs from the expected base")
         return rom
 
@@ -235,8 +235,8 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
                  filled_locations: Iterable["Location"] = ()) -> None:
     from .phone_traversal import validate_phone_profile
     validate_phone_profile(world, require_policy=True)
-    from .yellow_cupid import validate_profile as validate_yellow_cupid_profile
-    validate_yellow_cupid_profile(world)
+    from .conditional_routes import YellowCupidContract
+    YellowCupidContract.validate_profile(world)
     config = phone_patch_config(True)
     patch.write_file(PHONE_CONFIG_FILE, config)
     patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, config[8:])
@@ -310,9 +310,9 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     patch.write_token(APTokenTypes.WRITE, candy912_fuse.ROM_OFFSET,
                       candy912_fuse.config_bytes(getattr(world, "_candy912_linked_west_fuse", False)))
 
-    from .room16_timer import ROM_OFFSET as ROOM16_TIMER_OFFSET, timer_bytes
-    patch.write_token(APTokenTypes.WRITE, ROOM16_TIMER_OFFSET,
-                      timer_bytes(policy if isinstance(policy, dict) else {"mode": 0}))
+    from .conditional_routes import Room16TimerContract
+    patch.write_token(APTokenTypes.WRITE, Room16TimerContract.ROM_OFFSET,
+                      Room16TimerContract.timer_bytes(policy if isinstance(policy, dict) else {"mode": 0}))
 
     patch.write_token(
         APTokenTypes.WRITE, ENEMY_SOURCE_CONFIG_ROM_OFFSET,
