@@ -1223,6 +1223,27 @@ A separate live BizHawk replay reproduced the award and the local AP server
 acknowledged `3960304`, sending a Cell Phone Battery (`3860027`). RoomSanity
 was disabled, so the native visit does not establish a RoomSanity server receipt.
 
+**Candy east-statue fixed Hammer route.** Standard fixed Shuffle seed
+175 started from the prepared canonical n490 Candy hub arrival. Independently
+reachable Candy Hub and a fixed Hammer grant from original east statue
+`0x088C8C60` (`STATUE:35390E`) are required; gating also requires Hammer
+permission. Kirby carries Hammer through n490 → n407 → n401, two crossings
+before the peg. Grounded Right+B opens n407 F1 (13,3) at frame 1767,
+with linked F2 and F1 (17,3) changes; the floor F3 at (39–40,6) remains
+intact. Omitting the separate Smash-style floor attack and subsequent
+standalone B still enters n401 at frame 2788 with the same position,
+Hammer, and 6 HP. The lower n401 corridor and central-right shaft lead
+to the original peg (28,30), driven by a grounded attack at frame 3625
+without using the separate lower-left F1. Kirby enters n406 and awards
+Sound Player chest `0x088C644C` (`3960304`) at frame 4292 with 6 HP.
+The native award flag, transport bit, and event were observed; no server
+acknowledgment or RoomSanity claim is made. Positive trace SHA-256
+`784f1154a188d4561418203e96e07991cf14ebc6b2cdcfa2f03dab46170e9ae5`;
+n407 omission control
+`5ead1359bc7e7a5fa81657d4df1d449c4c71f8dd841fae0fb6e16322fdc2ac60`.
+This Hammer branch is separate from Smash and does not grant access to
+the hub itself or admit a live-random Hammer draw.
+
 **Separate RoomSanity-only replay.** Standard fixed Shuffle seed 176 has
 RoomSanity on, Area Keys and ability gating off, and the original east
 n490 statue `0x088C8C60` actually equips Smash (raw22) at f1325. Retain

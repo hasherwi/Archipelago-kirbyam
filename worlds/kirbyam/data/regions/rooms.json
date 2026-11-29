@@ -23536,6 +23536,81 @@
                 "region": "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
               }
             },
+            "hub_490_east_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
+              },
+              "nodes": [
+                {
+                  "id": "east_statue",
+                  "native_room": 490
+                },
+                {
+                  "id": "entry_407",
+                  "native_room": 407
+                },
+                {
+                  "id": "lower_401",
+                  "native_room": 401
+                },
+                {
+                  "id": "target",
+                  "native_room": 401
+                }
+              ],
+              "starts": [
+                "east_statue"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "STATUE:35390E",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088C8C60",
+                  "inventory_id": "room:490/template:0x088C8C60",
+                  "source_key": "STATUE:35390E",
+                  "node": "east_statue",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_401_28_30; Original east statue supplied the fixed Hammer before either crossing in seed 175."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "east_statue",
+                  "to": "entry_407",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Take the original east n490 mirror into n407 carrying Hammer."
+                },
+                {
+                  "from": "entry_407",
+                  "to": "lower_401",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Grounded Right+B hits the F1 at (13,3), then continue through n407 (41,12) to lower n401; the floor F3 group remains intact."
+                },
+                {
+                  "from": "lower_401",
+                  "to": "target",
+                  "capability": "peg",
+                  "opens": "peg_401_28_30",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Grounded Hammer drives the original peg (28,30), not the lower-left F1. Its mirror leads to the verified n406 Sound Player chest."
+                }
+              ]
+            },
             "carry": {
               "version": 1,
               "status": "reviewed",

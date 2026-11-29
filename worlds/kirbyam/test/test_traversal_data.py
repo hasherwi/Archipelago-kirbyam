@@ -538,6 +538,80 @@ def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_candy_east_fixed_hammer_reaches_sound_player_side(tmp_path, monkeypatch, gating, keys):
+    from types import SimpleNamespace
+
+    from ..traversal import SourcePolicy
+    from ..traversal_data import graph_items, room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 175, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960304 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+
+    prefix = "REGION_CANDY_CONSTELLATION/"
+    hub = prefix + "ROOM_9_HUB"
+    target = "peg_401_28_30"
+    hammer = room_traversal_graph(target, "hub_490_east_hammer", area_keys=bool(keys))
+    smash = room_traversal_graph(target, "hub_490_east_smash", area_keys=bool(keys))
+    assert hammer.access_region == smash.access_region == hub
+    statue, = hammer.placements
+    assert (statue.identity, statue.source_key) == ("0x088C8C60", "STATUE:35390E")
+    assert hammer.required_guaranteed_source == (statue.source_key, "Hammer") and hammer.requires_fixed_grant
+    rooms = {node.key: node.room for node in hammer.nodes}
+    assert [(rooms[edge.source], rooms[edge.target], edge.required_equipment) for edge in hammer.routes
+            if edge.room_transition] == [(490, 407, {"Hammer"}), (407, 401, {"Hammer"})]
+    peg_press, = (edge for edge in hammer.routes if edge.capability)
+    assert peg_press.capability == "peg" and peg_press.allowed_abilities == {"Hammer"}
+    assert peg_press.opens == target and peg_press.target in hammer.required_targets
+    assert not graph_items(hammer)
+
+    def reach(items, room=hub):
+        return SimpleNamespace(has=lambda name, player: name in items,
+                               can_reach_region=lambda name, player: name == room)
+
+    owned = frozenset({"Hammer Ability"})
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        state, _, _ = _swept_state(multiworld)
+        raw = world._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(world, raw)
+        assert resolver.grant(statue.source_key, lambda _: True).guaranteed == {"Hammer"}
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960304)
+        assert chest.parent_region.name == prefix + "ROOM_9_CHEST_1"
+        peg = multiworld.get_entrance(prefix + "ROOM_9_06 -> " + chest.parent_region.name, 1)
+        assert peg.can_reach(state) and chest.can_reach(state)
+        assert peg.access_rule(reach(owned))
+        assert not peg.access_rule(reach(owned, chest.parent_region.name))
+        assert peg.access_rule(reach(frozenset())) is not bool(gating)
+        crossed = hammer.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(pos.node == peg_press.target and pos.equipped == "Hammer" and pos.carried_room_transitions == 2
+                   for pos in crossed.positions)
+
+        with monkeypatch.context() as cut:
+            cut.setattr(peg, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(hub, 1)
+            assert 3960304 not in checks and not chest.can_reach(independent)
+
+        for wrong in (SourcePolicy(raw, include_statues=False), policy(1, statues=True, pool=["Smash"]),
+                      policy(2, statues=True, pool=["Hammer"]), policy(2, statues=True, pool=["Hammer"], weight=100)):
+            assert not hammer.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(peg_press.target)
+
+    smash_policy = policy(1, statues=True, pool=["Smash"])
+    assert smash.evaluate(smash_policy, frozenset({"Smash Ability"}), bool(gating),
+                          advanced_logic=False).reaches("target")
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
 def test_candy_east_fixed_hammer_reaches_only_the_witnessed_vitality_side(tmp_path, monkeypatch, gating, keys):
     from types import SimpleNamespace
 

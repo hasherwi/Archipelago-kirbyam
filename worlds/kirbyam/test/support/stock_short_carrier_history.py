@@ -57,6 +57,7 @@ _LATER_GRAPHS = {'metal_141_left_forward': {'west_statue_smash': 'a94eab331dbd90
  'metal_708_forward': {'east_statue_hammer': '8511a55b69bc552b71b6a9f354e81e4757a934e973fe55a65e72e1d66b23aa96'},
  'peg_204_62_4': {'short_local_cookin_smash': 'bee28b3bd51340712f8903770f7f1b839135dfbab4c99c6919244c77d5e95cef'},
  'peg_221_41_12': {'short_ordinary_ufo_stone': 'c3f81649b015da6a87ad6eafef20e25088c4a6c75c2d2cedd42e2930a15b88ab'},
+ 'peg_401_28_30': {'hub_490_east_hammer': 'f6f47273606daf8ee98626907e3d777e6a07950aff255a0c330652d8a86fdf72'},
  'peg_411_4_3': {'hub_490_east_hammer': '2aae1dd3af1a33c8f1e7d4e12f159f1de3f5a2f8fcd37c4ef6749eb9e44ee13c'},
  'peg_510_7_7': {'short_flamer_burning': '842ff7aa3205e49d2656f6bdd1e29016008ec145dbf6324652fbde3aa3244643',
                  'short_sparky_burning': '92a60d0ef09ef9c8b966ab0e2753f4d07ed7f1e059ef08f7ac0ace702f672289'},
