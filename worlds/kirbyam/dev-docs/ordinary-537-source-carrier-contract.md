@@ -144,3 +144,68 @@ A proven nearby source for a valid attack, or a verified lawful way to
 reacquire the required grant, is needed before activating it. Do not infer
 repeatability from an enemy respawn alone or count Bombar's projectile in
 Standard. This audit does not change live logic or game timing.
+
+## Active-generation and Tracker comparison (#1170)
+
+The [four-profile replay](../test/test_rainbow_139_carry_replay.py) regenerates
+the original accepted seeds, restores their real placements and precollects
+in Tracker, and isolates each candidate source in the exact compiled
+witness. It uses owned permissions and independently reachable regions from
+the filled solver state. To measure a carry, it re-evaluates that same
+source at increasing Standard crossing ceilings; it does not use an inferred
+shortest walk through whole rooms. This reports model-accepted alternatives,
+not which route was physically played or collection order within a sphere.
+
+| Seed / options | Accepted baseline sources | Actual generation with only Rainbow's cap requested |
+| --- | --- | --- |
+| Shuffle `105100`, keys off, 0% No Ability Weight, Minimal | Fixed Stone on n190 `0x088B7CEC` and n592 `0x088CEFEC`; Bombar gives Spark, not Missile | Existing logic-aware roster repair gives Bombar Missile. All checks and the goal pass; Tracker matches. |
+| Shuffle `105100`, keys on, 0%, Minimal | Same sources and grants | Same repair and result; the carried cross-area edge still requires the Rainbow key. |
+| Completely Random `517`, keys on, 0%, Full | Stone on documented hub statue retouch; all 30 cataloged placements in each shared hub witness resolve, including n190/n592. The accessible defeated Bombar can roll any of 25 copies but guarantees none. | Rejects before archive: no reviewed source witness for this target. |
+| Completely Random `1197`, keys off, 100%, Minimal | Same 30 reviewed retouch placements; the accessible defeated Bombar has no ability support. | Final safety audit rejects before archive: `3960514` alone is unavailable even with all inventory. |
+
+All four unmodified seeds reach every check and the goal, and their Tracker
+reconstructions match the exact source trace. The shortest accepted baseline
+source is n190 at six crossings. The accepted n592 alternative adds two
+modeled crossings via n801 back to n190, then shares the left-arrival Stone
+carrier. In the temporarily capped Shuffle profiles, the accepted replacement
+is the original defeated n539 Bombar `0x088C2914` at two crossings:
+n539's eastern fight, same-native west return mirror, n538 horizontal,
+then n537 upper-right `(44,3)`. No projectile, fictional respawn, or
+retiming is needed for those two repaired rosters. This does not support
+enabling the cap for the two unchanged Completely Random cases.
+
+### Nearby candidates and next playtest
+
+A reverse search of the [native tile doors](native-tile-door-inventory.json)
+and [reviewed transition objects](native-object-transition-review.json) gives
+distance bands from n537 of **1**: n536/n538; **2**: n535/n539/n542; and
+**3**: n534/n540/n543. None of these rooms or n537 itself has a cataloged
+statue. The closest candidate statue room in this census is n590, four
+crossings away even before checking compartment geometry
+(`590 → 534 → 535 → 538 → 537`). This census is not proof that every native
+connector or approach on that sequence works. The static inventory has no
+other native Stone or Missile grant within those bands. Do not treat a
+possible randomized ordinary enemy as a guaranteed route.
+
+The next **source** trial is the real n539 Bombar repeat, for Completely Random
+at 0% only. Start Normal and use the existing upper-east arena entrance from
+the west. Defeat and naturally swallow the exact parent, decline any dropped
+star or projectile, use the existing same-room return mirror and actual
+n539 `(1,2)` exit to n538. On return to n539, verify a second original
+parent is alive, can be defeated again, and produces a new eligible draw.
+Only credit a full witness if the actual Missile draw can be repeated under
+the same configured seed and carried through n538 to the right-top n537
+arrival to open the exact chest. A room reset or an object appearing is
+not enough; 100% No Ability Weight still cannot produce Missile this way.
+
+A separate bounded **capability/source-side** trial is the upper-right n537
+Waddle Doo `0x088B5FCC` at pixel `(512,88)`: enter n537 from the actual
+n538 `(1,11)` door as Normal, then try swallowing that exact original
+body with a verified Shuffle Missile assignment and reproduce the existing
+downward Missile strike and native chest flag without leaving n537. This
+would establish a zero-crossing, assignment-dependent alternative, not
+solve the 100% Random case. Keep 100% Random uncapped unless there is a
+verified independent route that works without those enemy grants.
+
+Production still uses the preexisting flag and timing. No new route was
+admitted by the replay.
