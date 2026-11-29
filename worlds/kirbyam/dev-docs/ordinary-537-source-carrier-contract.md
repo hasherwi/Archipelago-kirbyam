@@ -268,3 +268,46 @@ verified independent route that works without those enemy grants.
 
 Production still uses the preexisting flag and timing. No new route was
 admitted by the replay.
+
+## Local fixed Sparky UFO
+
+Seed 252's fixed-Shuffle ROM was cold-booted twice from the n536 approach
+without writes during play or damage. Normal uses the actual n536 (20,2)
+mirror into n537 (3,9) and directly inhales original west Sparky
+`0x088B5ED0` (callback frame 1574). The graph needs that exact fixed grant,
+not merely a UFO unlock or a live roll.
+
+From x396.887/y100.992 a full dry right beam clears all four F5 cells
+(columns 30–31, rows 6–7) by frame 1804. A separate full right beam from
+x396.887/y122.555 defeats original lower Waddle Doo `0x088B5FCC` before
+descent. Omitting the second shot allows damage and equipment loss; it is
+not a second bank hit. Normal UFO flight below the ceiling reaches native
+chest `0x088B5FA8` (AP #3960514), exact bit 1 and event at frame 2265 with
+UFO and all six HP. Omitting acquisition, bank strike, or chest input
+prevents the respective milestone. No post-copy ladder, floor-weight
+interaction, carried mirror, other exit, or AP receipt is implied.
+Controller SHA-256:
+`10151d83cd39047e261c22899fe5786cac56b0c19784615f3ef877d468599bc7`.
+
+A separate genuine seed 252 build at 253% enemy health repeats the hitless
+route, including the second beam defeating the lower Waddle Doo from 10 HP
+(frame 1995), before the same award at frame 2265. This is a native health
+multiplier replay, not the exact case 399 seed.
+Controller SHA-256:
+`68a891112a9941b3f13d34f5287c7e9693de28212dc7351594695d17f720fdd0`.
+
+A separate genuine 253% build with 1 minimum/maximum HP also reaches the
+exact native award at frame 2265 with 1 HP and UFO retained. Both cold
+replays were hitless and unassisted. Controller SHA-256:
+`3c5265e9542e169ed0a4cc1bae8f66211e037bceeec8f62c732069519d76f6c5`.
+
+At the configured maximum 500% enemy health, a separate genuine fixed-
+Shuffle seed 252 build with 1 minimum/maximum HP used the same dry bank
+shot, then the same safety shot reduced the original Doo from 20 to 2 HP
+(frame 1995). The Doo survives: waiting 205 more frames on the west side
+before dropping to the original chest path avoids it. The precise native
+award occurs at frame 2470 with 1 HP and UFO retained, twice cold and hitless.
+Omitting the original source, bank shot, safety shot, or chest input fails
+the corresponding control. This does not change the model or assert that
+all paths to the chest are harmless. Controller SHA-256:
+`c969840d54a824f579cee67a6bcc01b7a32a6c9eed912073ea6ff8487f25b332`.

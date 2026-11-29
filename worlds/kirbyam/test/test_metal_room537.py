@@ -444,3 +444,56 @@ def test_fixed_local_cookin_smash_uses_only_the_west_feeder(tmp_path, monkeypatc
 
     for bad in (policy(), policy(1, pool=["Stone"]), policy(2, pool=["Smash"], weight=0)):
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(END)
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_local_sparky_ufo_checks_exact_beginning_notes_from_independent_west(tmp_path, monkeypatch, gating, keys):
+    from ..traversal_data import has_graph_access
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal="defeat_any_area_boss",
+                   area_keys=keys, ability_gating=gating, ability_randomization_mode=1,
+                   ability_randomization_no_ability_weight=0, ability_randomization_statues=0,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 252, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = frozenset(decoded["locations"][1])
+    assert 3960514 in expected
+    g = room_traversal_graph(TARGET, "local_fixed_sparky_ufo", bool(keys))
+    assert g.access_region == "REGION_RAINBOW_ROUTE/ROOM_1_38"
+    assert g.requires_fixed_grant and g.required_guaranteed_source == ("SPARKY", "UFO")
+    assert not graph_items(g)
+    src, = g.placements
+    assert (src.identity, src.source_key, src.renewable) == ("0x088B5ED0", "SPARKY", False)
+    assert g.routes[0].room_transition and g.routes[0].movement == "ladder"
+    assert g.routes[0].required_equipment == {"Normal"}
+    assert g.routes[1].required_equipment == {"Normal"}
+    bank = g.routes[-1]
+    assert bank.allowed_abilities == {"UFO"} and bank.water_state == "dry" and bank.target == END
+    assert all(edge.opens is None and edge.source != END for edge in g.routes)
+    assert not bank.room_transition and bank.movement is None
+    permission = frozenset({"UFO Ability"})
+
+    for multiworld in (original, tracker):
+        state, checks, goal = _swept_state(multiworld)
+        assert (checks, goal) == (expected, True)
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("SPARKY", lambda _: True).guaranteed == {"UFO"}
+        result = g.evaluate(resolver, permission, bool(gating))
+        assert any(p.node == END and p.equipped == "UFO" and p.carried_room_transitions == 0
+                   for p in result.positions)
+        assert not g.evaluate(resolver, frozenset(), True).reaches(END)
+        for route in g.routes:
+            scoped = replace(g, routes=tuple(edge for edge in g.routes if edge != route))
+            assert not scoped.evaluate(resolver, permission, False).reaches(END)
+        with monkeypatch.context() as no_target:
+            chest = multiworld.get_location(data.locations[LOCATION].label, 1)
+            no_target.setattr(chest, "access_rule", lambda _: False)
+            independent, without_chest, _ = _swept_state(multiworld)
+            assert has_graph_access(world, independent, g) and 3960514 not in without_chest
+
+    for wrong in (policy(), policy(1, pool=["Stone"]), policy(2, pool=["UFO"], weight=0)):
+        assert not g.evaluate(wrong, permission, False, allow_documented_retries=True).reaches(END)

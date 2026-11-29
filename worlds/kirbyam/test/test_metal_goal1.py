@@ -251,9 +251,8 @@ def test_short_fixed_sparky_burning_source_matches_generator_and_tracker(tmp_pat
                    ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
                    start_inventory={"Cabbage Cavern West - Hub Connection": 1})
     # The archived native seed 183 produced Burning; with the current complete
-    # route catalog a fresh draw of 183 is repaired differently. 186 naturally
-    # yields the same fixed source and exercises current Generator and Tracker.
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 186, [options])
+    # route catalog the fixed grant is read from the generated archive, not assumed from seed number.
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 183, [options])
     tracker = _rebuild_filled_archive(decoded, original)
     locations = frozenset(decoded["locations"][1])
     assert 3960581 in locations
@@ -367,3 +366,29 @@ def test_short_fixed_first_rocky_hammer_matches_generator_and_tracker(tmp_path, 
             cut.setattr(entry, "access_rule", lambda _: False)
             cut_state, _, _ = _swept_state(multiworld)
             assert not cut_state.can_reach_region(access, 1) and not rule(cut_state)
+
+
+def test_short_fixed_first_flamer_burning_shares_suffix_but_not_source():
+    flamer = room_traversal_graph(TARGET, "short_first_flamer_burning", area_keys=True)
+    sparky = room_traversal_graph(TARGET, "short_sparky_burning", area_keys=True)
+    assert flamer.nodes == sparky.nodes and flamer.routes == sparky.routes
+    assert flamer.access_region == sparky.access_region == "REGION_RAINBOW_ROUTE/ROOM_1_10"
+    assert flamer.requires_fixed_grant and flamer.required_guaranteed_source == ("FLAMER", "Burning")
+    source, = flamer.placements
+    assert (source.source_key, source.identity, source.renewable) == ("FLAMER", "0x088B9114", False)
+
+    stock = policy(0)
+    native = policy(1, pool=["Burning"])
+    assert native.grant("FLAMER", lambda _: True).guaranteed == {"Burning"}
+    target, = flamer.required_targets
+    permission = frozenset({"Burning Ability"})
+    evaluated = flamer.evaluate(native, permission, True, advanced_logic=False)
+    assert any(p.node == target and p.carried_room_transitions == 1 for p in evaluated.positions)
+    assert flamer.evaluate(stock, permission, True, advanced_logic=False).reaches(target)
+    for wrong in (policy(1, pool=["Fighter"]), policy(2, pool=["Burning"])):
+        assert not flamer.evaluate(wrong, permission, True, allow_documented_retries=True).reaches(target)
+    assert not flamer.evaluate(native, frozenset(), True).reaches(target)
+    # The local source only improves this target after the actual climb/fight and dry bank.
+    for route in flamer.routes[-2:]:
+        broken = replace(flamer, routes=tuple(other for other in flamer.routes if route != other))
+        assert not broken.evaluate(native, permission, True).reaches(target)

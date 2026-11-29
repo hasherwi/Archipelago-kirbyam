@@ -538,3 +538,27 @@ per-evaluation grants are cached, not the inventory-dependent fixed point. There
 is no existing post-guarantee output filter; permission-based pruning would be
 unsound for mixed finite grants. This bounded cost is disclosed rather than hidden
 behind a new kernel feature or duplicated source-specific paths.
+
+### Native 557 local Flamer Burning
+
+In genuine fixed Shuffle seed 182 at 253% enemy health, Normal takes the
+n555 to n556 west mirror (frame 1162) and directly swallows the first
+original west Flamer `0x088B9114` (callback 1529, Burning by 1567).
+The independent n554→n555 arrival is already witnessed by the shared west
+approach. Burning crosses one mirror, n556 (74,8)→n557 (2,5), by frame 2211.
+The same ladder, original Master Hand fight, and dry F5 bank as the Sparky
+alternative lead to the exact tomato `0x088B9280` (AP #3960581). Master Hand
+falls from 101 HP at frame 4477, the F5 bank is fully clear at 4825, and the
+native award event and bit 6 rise at 4915 with Burning and all six HP. Both
+cold replays were hitless without damage protection or writes during play;
+omitting the source, boss attack, final bank attack, or chest input
+prevents the corresponding milestone. The seal certifies this native
+source and enemy health multiplier, not the exact hosted case 399 native
+playthrough or an AP receipt. Controller SHA-256:
+`4c6fa7b1f9661dbe4934c574145d5e5dd85e8032c729217160a7e7b582d1700e`.
+
+A second genuine seed 182 build at 1 minimum/maximum HP and 253% enemy
+health also produces the exact hitless frame-4915 award with 1 HP and
+Burning retained. Both cold runs and the same omission controls pass.
+Controller SHA-256:
+`e403c0d22a0103ccd5feb915482097beecde8f4b95f94ab5a33110a3ee0443d2`.

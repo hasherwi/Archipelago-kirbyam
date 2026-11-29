@@ -1047,32 +1047,6 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_10"
               },
-              "nodes": [
-                {
-                  "id": "metal_557_goal1_tomato:short_burning_555",
-                  "native_room": 555
-                },
-                {
-                  "id": "metal_557_goal1_tomato:short_burning_556_west",
-                  "native_room": 556
-                },
-                {
-                  "id": "metal_557_goal1_tomato:short_burning_sparky",
-                  "native_room": 556
-                },
-                {
-                  "id": "metal_557_goal1_tomato:short_burning_557_entry",
-                  "native_room": 557
-                },
-                {
-                  "id": "metal_557_goal1_tomato:short_burning_arena_clear",
-                  "native_room": 557
-                },
-                {
-                  "id": "metal_557_goal1_tomato:chest",
-                  "native_room": 557
-                }
-              ],
               "starts": [
                 "metal_557_goal1_tomato:short_burning_555"
               ],
@@ -1089,56 +1063,42 @@
                   "id": "0x088B90F0",
                   "inventory_id": "room:556/template:0x088B90F0",
                   "source_key": "SPARKY",
-                  "node": "metal_557_goal1_tomato:short_burning_sparky",
+                  "node": "metal_557_goal1_tomato:short_burning_west_source",
                   "acquisition_evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: from the west arrival Normal swallows the exact original Sparky, receiving the assigned Burning."
                 }
               ],
-              "routes": [
+              "graph_parts": [
+                "metal_557_short_west_burning"
+              ]
+            },
+            "short_first_flamer_burning": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_10"
+              },
+              "starts": [
+                "metal_557_goal1_tomato:short_burning_555"
+              ],
+              "required_targets": [
+                "metal_557_goal1_tomato:chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "FLAMER",
+                "ability": "Burning",
+                "fixed": true
+              },
+              "sources": [
                 {
-                  "from": "metal_557_goal1_tomato:short_burning_555",
-                  "to": "metal_557_goal1_tomato:short_burning_556_west",
-                  "room_transition": true,
-                  "required_equipment": [
-                    "Normal"
-                  ],
-                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: from the canonical upper n555 arrival, descend as Normal, spray the original underwater Bomb cluster, and slide through the original lower F0 packing to native n555 (11,58), into n556 (2,6)."
-                },
-                {
-                  "from": "metal_557_goal1_tomato:short_burning_556_west",
-                  "to": "metal_557_goal1_tomato:short_burning_sparky",
-                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: approach exact Sparky from the original west landing."
-                },
-                {
-                  "from": "metal_557_goal1_tomato:short_burning_sparky",
-                  "to": "metal_557_goal1_tomato:short_burning_557_entry",
-                  "room_transition": true,
-                  "required_equipment": [
-                    "Burning"
-                  ],
-                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: verified native n556 (74,8) mirror to n557 (2,5), one crossing after the original acquisition."
-                },
-                {
-                  "from": "metal_557_goal1_tomato:short_burning_557_entry",
-                  "to": "metal_557_goal1_tomato:short_burning_arena_clear",
-                  "required_equipment": [
-                    "Burning"
-                  ],
-                  "movement": "ladder",
-                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: climb to the original arena and defeat the original Master Hand with Burning retained before approaching the metal."
-                },
-                {
-                  "from": "metal_557_goal1_tomato:short_burning_arena_clear",
-                  "to": "metal_557_goal1_tomato:chest",
-                  "capability": "metal",
-                  "allowed_abilities": [
-                    "Burning"
-                  ],
-                  "water_state": "dry",
-                  "metal_evidence": {
-                    "Burning": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: after authentic Master Hand defeat, retain Burning and use the verified dry horizontal charge through the fresh F5, then open native tomato chest 0x088B9280 (3960581)."
-                  },
-                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: after authentic Master Hand defeat, retain Burning and use the verified dry horizontal charge through the fresh F5, then open native tomato chest 0x088B9280 (3960581)."
+                  "id": "0x088B9114",
+                  "inventory_id": "room:556/template:0x088B9114",
+                  "source_key": "FLAMER",
+                  "node": "metal_557_goal1_tomato:short_burning_west_source",
+                  "acquisition_evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-flamer-burning: Normal directly swallows the exact first original west Flamer, receiving its fixed Burning grant."
                 }
+              ],
+              "graph_parts": [
+                "metal_557_short_west_burning"
               ]
             },
             "central_statues": {
@@ -1197,6 +1157,83 @@
         }
       ],
       "graph_parts": {
+        "metal_557_short_west_burning": {
+          "version": 1,
+          "status": "reviewed",
+          "nodes": [
+            {
+              "id": "metal_557_goal1_tomato:short_burning_555",
+              "native_room": 555
+            },
+            {
+              "id": "metal_557_goal1_tomato:short_burning_556_west",
+              "native_room": 556
+            },
+            {
+              "id": "metal_557_goal1_tomato:short_burning_west_source",
+              "native_room": 556
+            },
+            {
+              "id": "metal_557_goal1_tomato:short_burning_557_entry",
+              "native_room": 557
+            },
+            {
+              "id": "metal_557_goal1_tomato:short_burning_arena_clear",
+              "native_room": 557
+            },
+            {
+              "id": "metal_557_goal1_tomato:chest",
+              "native_room": 557
+            }
+          ],
+          "routes": [
+            {
+              "from": "metal_557_goal1_tomato:short_burning_555",
+              "to": "metal_557_goal1_tomato:short_burning_556_west",
+              "room_transition": true,
+              "required_equipment": [
+                "Normal"
+              ],
+              "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: from the canonical upper n555 arrival, descend as Normal, spray the original underwater Bomb cluster, and slide through the original lower F0 packing to native n555 (11,58), into n556 (2,6)."
+            },
+            {
+              "from": "metal_557_goal1_tomato:short_burning_556_west",
+              "to": "metal_557_goal1_tomato:short_burning_west_source",
+              "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: Normal approaches one of the separately verified original nearby bodies from the west landing."
+            },
+            {
+              "from": "metal_557_goal1_tomato:short_burning_west_source",
+              "to": "metal_557_goal1_tomato:short_burning_557_entry",
+              "room_transition": true,
+              "required_equipment": [
+                "Burning"
+              ],
+              "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: verified native n556 (74,8) mirror to n557 (2,5), one crossing after the original acquisition."
+            },
+            {
+              "from": "metal_557_goal1_tomato:short_burning_557_entry",
+              "to": "metal_557_goal1_tomato:short_burning_arena_clear",
+              "required_equipment": [
+                "Burning"
+              ],
+              "movement": "ladder",
+              "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: climb to the original arena and defeat the original Master Hand with Burning retained before approaching the metal."
+            },
+            {
+              "from": "metal_557_goal1_tomato:short_burning_arena_clear",
+              "to": "metal_557_goal1_tomato:chest",
+              "capability": "metal",
+              "allowed_abilities": [
+                "Burning"
+              ],
+              "water_state": "dry",
+              "metal_evidence": {
+                "Burning": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: after authentic Master Hand defeat, retain Burning and use the verified dry horizontal charge through the fresh F5, then open native tomato chest 0x088B9280 (3960581)."
+              },
+              "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: after authentic Master Hand defeat, retain Burning and use the verified dry horizontal charge through the fresh F5, then open native tomato chest 0x088B9280 (3960581)."
+            }
+          ]
+        },
         "metal_557_permanent_burning_carrier": {
           "version": 1,
           "status": "reviewed",
@@ -4431,6 +4468,84 @@
                     "Stone": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: From the dry west side, original Stone clears the four n537 F5 tiles (30-31,6-7); Up at native chest 0x088B5FA8 sets flag1 (AP3960514). No other room access exported."
                   },
                   "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: From the dry west side, original Stone clears the four n537 F5 tiles (30-31,6-7); Up at native chest 0x088B5FA8 sets flag1 (AP3960514). No other room access exported."
+                }
+              ]
+            },
+            "local_fixed_sparky_ufo": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_38"
+              },
+              "nodes": [
+                {
+                  "id": "metal_537:local_ufo_feeder",
+                  "native_room": 536
+                },
+                {
+                  "id": "metal_537:local_ufo_arrival",
+                  "native_room": 537
+                },
+                {
+                  "id": "metal_537:local_ufo_sparky",
+                  "native_room": 537
+                },
+                {
+                  "id": "metal_537:chest",
+                  "native_room": 537
+                }
+              ],
+              "starts": [
+                "metal_537:local_ufo_feeder"
+              ],
+              "required_targets": [
+                "metal_537:chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "SPARKY",
+                "ability": "UFO",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088B5ED0",
+                  "inventory_id": "room:537/template:0x088B5ED0",
+                  "source_key": "SPARKY",
+                  "node": "metal_537:local_ufo_sparky",
+                  "acquisition_evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-ufo: Normal swallows the original close west-side Sparky itself; fixed UFO grant and the same independent west arrival."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_537:local_ufo_feeder",
+                  "to": "metal_537:local_ufo_arrival",
+                  "room_transition": true,
+                  "movement": "ladder",
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-ufo: original n536 upper (20,2) mirror enters n537 (3,9) after the Normal-only ladder approach. No UFO climbs or weight-operated floor are part of this branch.",
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "metal_537:local_ufo_arrival",
+                  "to": "metal_537:local_ufo_sparky",
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-ufo: Normal approaches the exact original west-side Sparky, before the dry bank.",
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "metal_537:local_ufo_sparky",
+                  "to": "metal_537:chest",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "UFO"
+                  ],
+                  "water_state": "dry",
+                  "metal_evidence": {
+                    "UFO": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-ufo: A fully charged right beam from the witnessed dry west firing lane clears the exact (30\u201331,6\u20137) F5 bank. A separate dry charged shot defeats the original lower Waddle Doo 0x088B5FCC before the exposed descent. Then ordinary UFO flight reaches the original 0x088B5FA8 chest and awards #3960514. No other exit or floor/ladder mechanic is modeled."
+                  },
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-ufo: A fully charged right beam from the witnessed dry west firing lane clears the exact (30\u201331,6\u20137) F5 bank. A separate dry charged shot defeats the original lower Waddle Doo 0x088B5FCC before the exposed descent. Then ordinary UFO flight reaches the original 0x088B5FA8 chest and awards #3960514. No other exit or floor/ladder mechanic is modeled."
                 }
               ]
             },

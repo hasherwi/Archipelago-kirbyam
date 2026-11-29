@@ -204,6 +204,14 @@ def test_capacity_certificate_needs_disjoint_families_and_no_alternative(
         assert got is None
 
 
+def _omit_short_flamer_557(monkeypatch):
+    """Replay older route discoveries without the later fixed Flamer alternative."""
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_557_goal1_tomato")
+    monkeypatch.delitem(row["graphs"], "short_first_flamer_burning")
+
+
 def _omit_short_sparky_557(monkeypatch):
     """Restore the prior Goal 1 route family for the relevant archive controls."""
     from ..traversal_data import room_traversal_targets
@@ -220,6 +228,7 @@ def _omit_short_rocky_557(monkeypatch):
 
 
 def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path, caplog, monkeypatch):
+    _omit_short_flamer_557(monkeypatch)
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
     from ..traversal_data import room_traversal_targets
 
@@ -256,6 +265,7 @@ def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path,
         raw, include_statues=True, require_all=True, room16=True, area_keys=False)
 
 def test_hosted_fuzz_210_recovers_from_independent_short_sparky(tmp_path, monkeypatch):
+    _omit_short_flamer_557(monkeypatch)
     import Main
     from ..traversal_data import has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -324,6 +334,7 @@ def _omit_later_local_537(monkeypatch):
     row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_537_beginning_notes")
     monkeypatch.delitem(row["graphs"], "local_fixed_sparky_stone")
     monkeypatch.delitem(row["graphs"], "local_fixed_cookin_smash")
+    monkeypatch.delitem(row["graphs"], "local_fixed_sparky_ufo")
 
 
 def _omit_later_frosty_708(monkeypatch):
@@ -674,6 +685,7 @@ def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path
 
 
 def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatch, tmp_path, shuffle_roster_replay):
+    _omit_short_flamer_557(monkeypatch)
     from .. import logic_aware_shuffle
 
     # Case 832 now succeeds on the first search. Restore the prior route
@@ -698,6 +710,7 @@ def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatc
 
 def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_short_flamer_557(monkeypatch)
     from ..data import data
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
@@ -758,6 +771,7 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
 
 def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_short_flamer_557(monkeypatch)
     import Main
 
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
@@ -907,6 +921,7 @@ def _omit_fixed_foley_216(monkeypatch):
 
 def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_short_flamer_557(monkeypatch)
     import Main
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
@@ -981,6 +996,7 @@ def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
 
 @pytest.mark.parametrize("case", [86, 1837])
 def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypatch, shuffle_roster_replay, case):
+    _omit_short_flamer_557(monkeypatch)
     import Main
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph
@@ -1170,3 +1186,58 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
     assert ("unavailable even with all inventory=['Cabbage Cavern 3-06 - Spray Paint #12 Chest']"
             in str(failure.value))
     assert not list((tmp_path / "missing_parasol").rglob("*.zip"))
+
+
+def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monkeypatch, shuffle_roster_replay):
+    import Main
+    from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    player, replay = shuffle_roster_replay(399)
+    witnesses = (
+        ("metal_537_beginning_notes", "local_fixed_sparky_ufo", "SPARKY", "UFO", 3960514, 0),
+        ("metal_557_goal1_tomato", "short_first_flamer_burning", "FLAMER", "Burning", 3960581, 1),
+    )
+    rows = {row["id"]: row for row in room_traversal_targets("metal")}
+    for target, witness, source, ability, address, carry in witnesses:
+        with monkeypatch.context() as prior:
+            prior.delitem(rows[target]["graphs"], witness)
+            with pytest.raises(ValueError) as refusal:
+                generate_archive_from_fixture(player, tmp_path / f"without_{source}", seed=replay["seed"],
+                                              player_filename=player.name)
+            kind, details = refusal.value._kirby_source_planning
+            assert kind == "source_search_exhausted"
+            assert details["candidate_limit_reached"] and not details["initial_roster_shortage"]
+
+    worlds = []
+    run_main = Main.main
+
+    def capture(*args, **kwargs):
+        world = run_main(*args, **kwargs)
+        worlds.append(world)
+        return world
+
+    monkeypatch.setattr(Main, "main", capture)
+    archive = generate_archive_from_fixture(player, tmp_path / "with_both", seed=replay["seed"],
+                                            player_filename=player.name)
+    original, = worlds
+    decoded = load_multidata_from_archive(archive)
+    checks = frozenset(decoded["locations"][1])
+    assert len(checks) == replay["checks"]
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == replay["policy_seed"] and SHUFFLE_POOL_EXCHANGE not in raw
+    before = shuffled_source_grants({k: v for k, v in raw.items() if k != SHUFFLE_SOURCE_SWAPS}, True)
+    grants = shuffled_source_grants(raw, True)
+    assert Counter(grants.values()) == Counter(before.values())
+    for multiworld in (original, _rebuild_filled_archive(decoded, original)):
+        state, reached, goal = _swept_state(multiworld)
+        assert (reached, goal) == (checks, True)
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        for target, witness, source, ability, address, carry in witnesses:
+            assert address in checks and grants[source] == ability
+            graph = room_traversal_graph(target, witness, world._area_keys_enabled())
+            assert has_graph_access(world, state, graph)
+            result = graph.evaluate(resolver, frozenset(), False, advanced_logic=False)
+            assert any(p.node in graph.required_targets and p.carried_room_transitions == carry
+                       for p in result.positions)

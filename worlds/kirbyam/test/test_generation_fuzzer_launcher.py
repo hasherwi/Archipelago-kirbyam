@@ -717,6 +717,7 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         goal1 = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_557_goal1_tomato")
         monkeypatch.delitem(goal1["graphs"], "short_sparky_burning")
         monkeypatch.delitem(goal1["graphs"], "short_first_rocky_hammer")
+        monkeypatch.delitem(goal1["graphs"], "short_first_flamer_burning")
         top = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_205_to_209_top")
         monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_ufo")
         spray = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_221_41_12")
