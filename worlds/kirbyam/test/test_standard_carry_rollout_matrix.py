@@ -81,15 +81,20 @@ def wheel_shuffle_control(monkeypatch, tmp_path, keys):
     with_fill.mkdir()
     for world, state in _checked_archive(monkeypatch, with_fill, 105100, opts):
         kirby = world.worlds[1]
-        graph = room_traversal_graph(RACE["id"], "local", keys)
         policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
-        wheelie, = graph.placements
-        assert wheelie.source_key == "WHEELIE" and wheelie.identity.endswith("0x088B765C")
-        assert policy.grant("WHEELIE", lambda _: True, native_room=140).guaranteed == {"Wheel"}
+        wheelie = room_traversal_graph(RACE["id"], "local", keys)
+        hot_head = room_traversal_graph(RACE["id"], "local_fixed_hot_head_wheel", keys)
+        assert policy.grant("WHEELIE", lambda _: True, native_room=140).guaranteed == {"Fighter"}
+        provider, = hot_head.placements
+        assert (provider.source_key, provider.identity) == ("HOT_HEAD", "0x088B7144")
+        assert policy.grant(provider.source_key, lambda _: True, native_room=108).guaranteed == {"Wheel"}
         assert not conditional_routes.live_statue_enabled(WEST_LIVE_STATUE, kirby, policy)
-        assert has_graph_access(kirby, state, graph) and state.has("Wheel Ability", 1)
-        owned = graph_items(graph) | {"Wheel Ability"}
-        assert graph.evaluate(policy, owned, True, advanced_logic=False).reaches("chest")
+        assert has_graph_access(kirby, state, hot_head) and state.has("Wheel Ability", 1)
+        owned = graph_items(hot_head) | {"Wheel Ability"}
+        assert not wheelie.evaluate(policy, owned, True, advanced_logic=False).reaches("chest")
+        positions = hot_head.evaluate(policy, owned, True, advanced_logic=False).positions
+        assert {p.carried_room_transitions for p in positions
+                if p.node == "chest" and p.equipped == "Wheel"} == {0}
 
 
 def wheel_random_100_direct_statue(monkeypatch, tmp_path):

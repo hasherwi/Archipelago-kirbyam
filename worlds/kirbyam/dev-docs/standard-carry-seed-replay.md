@@ -79,11 +79,12 @@ A staged three-crossing cap on the Wheel Race made seed **105100** work
 with the current fill hook: Standard Shuffle, 0% No Ability Weight, fixed
 statues, passive enemies/minibosses/boss-spawn randomization off, ability
 gating on, RoomSanity off, Minimal accessibility, and Area Keys either on
-or off. The assignment solver moves Wheel from the BANG_BANG grant to the
-reviewed n140 Wheelie (0x088B765C). From that source, n140 → n108 → n110 →
-n108 is three directed room crossings, including the fresh-instance return.
-The actual generated placements and reconstructed Tracker both reach all
-checks and the goal. The requested Minimal option is restored after fill.
+or off. The first replay repaired Wheel onto the reviewed n140 Wheelie; the
+current catalog instead keeps Wheelie on Fighter and uses original east
+n108 Hot Head (0x088B7144) with the actual fixed Wheel grant. The native
+Normal n140 entry precedes acquisition; no carry or room reset follows it.
+Actual generated placements and reconstructed Tracker still reach all checks
+and the goal. The requested Minimal option is restored after fill.
 
 As a negative control, disabling only the existing temporary
 restrictive-fill upgrade under the capped Area Keys-on profile lets 26
@@ -119,7 +120,7 @@ prove that a rejected option set is globally impossible.
 
 | Target and profile under Standard | Candidate outcome |
 | --- | --- |
-| Wheel Race 3960567, Off or Shuffle 0%, seed 105100, keys off/on | Generated and rebuilt Tracker agree; exact local Wheelie qualifies. In the keys-on Shuffle control only, deliberately disabling restrictive fill strands placed progression but leaves a route with all inventory. |
+| Wheel Race 3960567, Off or Shuffle 0%, seed 105100, keys off/on | Generated and rebuilt Tracker agree; the original Wheelie qualifies in Off and local fixed Hot Head qualifies in Shuffle. In the keys-on Shuffle control only, deliberately disabling restrictive fill strands placed progression but leaves a route with all inventory. |
 | Wheel Race 3960567, Completely Random 100%, seed 1197, live statues | With the exact verified west n190 live-statue lane, candidate generation and Tracker reach the chest. Suppressing that lane reproduces the old final-audit source gap even with all inventory; no placed-fill stranding. |
 | Moonlight n742 lower-to-Warp entrance, Off and Shuffle 0–99% controls | Baseline and candidate generated/Tracker routes agree; capped candidate obtains Burning at the eligible short source. |
 | Moonlight n742, Shuffle 100%, seed 1197, fixed or live statues | Baseline reaches the entrance. Candidate source search cannot satisfy this reviewed target within its assignment search. |
