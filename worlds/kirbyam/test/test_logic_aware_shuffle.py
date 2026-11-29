@@ -796,6 +796,7 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
                                       player_filename=player.name)
 
     with monkeypatch.context() as historical:
+        historical.delitem(rows["peg_510_7_7"]["graphs"], "short_sparky_burning")
         _omit_short_rocky_557(historical)
         historical.delitem(rows[goal1]["graphs"], "short_sparky_burning")
         for target in witnesses:
@@ -819,9 +820,15 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
         assert details["initial_roster_shortage"] is None
         return set(details["initial_unsatisfied_targets"])
 
+    with monkeypatch.context() as no_olive:
+        omit(no_olive, olive_map)
+        current_without_olive = unresolved("without_olive_current")
+    # Keep the earlier catalog fixed while measuring what adding Olive did.
     with monkeypatch.context() as before_olive:
+        before_olive.delitem(rows["peg_510_7_7"]["graphs"], "short_sparky_burning")
         omit(before_olive, olive_map)
-        present = unresolved("without_olive")
+        present = unresolved("without_olive_historical")
+        assert current_without_olive == present - {"peg_510_7_7"}
         assert len(present) == 11 and olive_map in present
         earlier = witnesses.keys() - {olive_map}
         assert not ({goal1} | earlier) & present

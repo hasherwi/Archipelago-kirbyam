@@ -168,37 +168,47 @@ def test_cabbage_active_cap_probe(
 
 
 
+@pytest.mark.parametrize("name,seed,mode,source_id,family", [
+    ("short_flamer_burning", 105100, 0, "0x088C95C4", "FLAMER"),
+    ("short_sparky_burning", 186, 1, "0x088C9654", "SPARKY"),
+])
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(
+        tmp_path, monkeypatch, gating, keys, name, seed, mode, source_id, family):
     from types import SimpleNamespace
 
     from .test_traversal import policy
 
     options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=0, room_sanity=0, accessibility="minimal")
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 105100, [options])
+                   ability_randomization_mode=mode, room_sanity=0, accessibility="minimal")
+    if mode:
+        options.update(ability_randomization_no_ability_weight=0, ability_randomization_statues=1,
+                       start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, seed, [options])
     tracker = _rebuild_filled_archive(decoded, original)
     locations = frozenset(decoded["locations"][1])
     assert CHECK in locations
     assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
-    graph = room_traversal_graph(TARGET, "short_flamer_burning", bool(keys))
+    graph = room_traversal_graph(TARGET, name, bool(keys))
     feeder = "REGION_CABBAGE_CAVERN/ROOM_3_07"
     target_side = "REGION_CABBAGE_CAVERN/ROOM_3_09"
     permission = "Burning Ability"
     assert graph.access_region == feeder
-    assert [(s.source_key, s.identity, s.renewable) for s in graph.placements] == [("FLAMER", "0x088C95C4", False)]
-    assert graph.required_guaranteed_source == ("FLAMER", "Burning") and graph.requires_fixed_grant
+    assert [(s.source_key, s.identity, s.renewable) for s in graph.placements] == [(family, source_id, False)]
+    assert graph.required_guaranteed_source == (family, "Burning") and graph.requires_fixed_grant
     assert not graph_items(graph)  # The entire carrier lies within Cabbage after its entry/key.
     nodes = {n.key: n.room for n in graph.nodes}
-    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [(514, 501), (501, 510)]
-    assert graph.routes[-2].required_equipment == {"Burning"}
-    assert graph.routes[-1].water_state == "dry" and graph.routes[-1].capability == "metal"
+    transitions = {(nodes[r.source], nodes[r.target]): r for r in graph.routes if r.room_transition}
+    assert transitions.keys() == {(514, 501), (501, 510)}
+    assert transitions[(501, 510)].required_equipment == {"Burning"}
+    bank, = (r for r in graph.routes if r.capability == "metal")
+    assert bank.water_state == "dry" and bank.target in graph.required_targets
     assert not any(r.opens or r.source == "target" for r in graph.routes)
     for multiworld in (original, tracker):
         world = multiworld.worlds[1]
         raw = world._enemy_copy_ability_policy
         resolver = SourcePolicy.for_world(world, raw)
-        assert resolver.grant("FLAMER", lambda _: True).guaranteed == {"Burning"}
+        assert resolver.grant(family, lambda _: True).guaranteed == {"Burning"}
         carried = graph.evaluate(resolver, frozenset({permission}), bool(gating), advanced_logic=False)
         assert any(pos.node == "target" and pos.equipped == "Burning" and pos.carried_room_transitions == 1
                    for pos in carried.positions)

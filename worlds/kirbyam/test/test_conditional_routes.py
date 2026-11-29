@@ -11,6 +11,7 @@ from ..traversal_data import _validate_conditional_routes
     ("candy_9_12_linked_fuse", 2),
     ("mustard_room_4_16_timer", 1),
     ("mustard_room_4_16_stock_statue_bomb", 1),
+    ("mustard_room_4_16_stock_statue_ufo", 1),
     ("carrot_yellow_cupid", 1),
 ])
 def test_route_contracts_attached_and_validate_once(name, count):

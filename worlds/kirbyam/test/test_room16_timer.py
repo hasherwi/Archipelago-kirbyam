@@ -103,7 +103,7 @@ def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating,
         assert resolver.grant("FOLEY", lambda _: True).guaranteed == {"Hammer"}
         assert not target_applies(row, resolver)
         assert timer.timer_bytes(raw) == bytes(2)
-        assert mode_scoped_graphs(row, resolver, area_keys=bool(keys)) == (witness,)
+        assert witness in mode_scoped_graphs(row, resolver, area_keys=bool(keys))
         assert static_room16_witness(resolver)
         state = multiworld.get_all_state()
         entrance = multiworld.get_entrance(f"{owner} -> {destination}", 1)
@@ -128,3 +128,122 @@ def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating,
         assert not entrance.can_reach(independent)
         if rooms:
             assert multiworld.get_location("Room 4-16", 1).can_reach(state)
+
+
+@pytest.mark.parametrize("seed,gating,keys,rooms,weight,hp", [
+    (171, 0, 0, 0, 0, 6), (171, 1, 1, 0, 0, 6), (171, 0, 0, 1, 0, 6),
+    (218, 0, 0, 1, 100, 6), (171, 0, 0, 1, 0, 1),
+])
+def test_stock_west_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, seed, gating, keys, rooms, weight, hp):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .. import conditional_routes
+    from ..conditional_routes import graph, mode_scoped_graphs
+    from ..peg_traversal import KirbyAmRoom16SourceError
+    from ..traversal_data import graph_items, room_traversal_targets
+    from ..traversal_rules import graph_succeeds, witness_access_rule
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=weight,
+                   ability_randomization_statues=1, room_sanity=rooms, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    if hp == 1:
+        # Generator option test only. The native no-hit replay had 6 HP.
+        options.update(minimum_health=1, maximum_health=1)
+    original, decoded, _ = _generate(monkeypatch, tmp_path, seed, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    patch = _DummyPatch()
+    write_tokens(original.worlds[1], patch)
+    assert [data for _, address, data in patch.token_writes if address == timer.ROM_OFFSET] == [bytes(2)]
+    expected = (frozenset(decoded["locations"][1]), True)
+    witness = graph("mustard_room_4_16_stock_statue_ufo", area_keys=bool(keys))
+    source, = witness.placements
+    assert (source.identity, source.source_key) == ("0x088B6830", "STATUE:3538FC")
+    assert witness.required_guaranteed_source == ("STATUE:3538FC", "UFO") and witness.requires_fixed_grant
+    assert sum(edge.room_transition and edge.required_equipment == {"UFO"} for edge in witness.routes) == 3
+    terminal, = witness.required_targets
+    landing, = (node.key for node in witness.nodes if node.room == 325)
+    switch, = (edge for edge in witness.routes if edge.capability)
+    assert (switch.capability, switch.target, switch.water_state) == ("switch_533_ufo_top_charge", terminal, "dry")
+    assert all(edge.opens is None and edge.movement is None for edge in witness.routes)
+    items = graph_items(witness)
+    north = "Rainbow Route North - Hub Connection"
+    key = "Mustard Mountain - Area Key"
+    owned = items | {"UFO Ability"}
+    assert items == ({north, key} if keys else {north})
+
+    row = next(r for r in room_traversal_targets("switch") if r["id"] == timer.TARGET)
+    owner = "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
+    destination = "REGION_MUSTARD_MOUNTAIN/ROOM_4_16"
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        raw = world._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(world, raw)
+        assert timer.timer_bytes(raw) == bytes(2)
+        assert resolver.grant("STATUE:3538FC", lambda _: True).guaranteed == {"UFO"}
+        if weight == 100:
+            assert not resolver.grant("FOLEY", lambda _: True).guaranteed
+            assert resolver.grant("STATUE:353903", lambda _: True).guaranteed != {"Bomb"}
+        assert witness in mode_scoped_graphs(row, resolver, area_keys=bool(keys))
+        actual, checks, goal = _swept_state(multiworld)
+        assert (checks, goal) == expected
+        state = multiworld.get_all_state()
+        entrance = multiworld.get_entrance(f"{owner} -> {destination}", 1)
+        assert entrance.can_reach(state)
+        if rooms:
+            assert multiworld.get_location("Room 4-16", 1).can_reach(actual)
+        rule = witness_access_rule(world, resolver, (witness,), bool(gating), retries=False, advanced=False)
+        assert rule(SimpleNamespace(has=lambda item, _: item in owned,
+                                    can_reach_region=lambda region, _: region == witness.access_region))
+        assert not rule(SimpleNamespace(has=lambda item, _: item in owned,
+                                        can_reach_region=lambda region, _: region in {owner, destination}))
+        trace = witness.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(p.node == terminal and p.carried_room_transitions == 2 for p in trace.positions)
+        assert trace.reaches(landing)
+        for missing in owned:
+            assert not graph_succeeds(witness, resolver, owned - {missing}, True, retries=False)
+        for edge in witness.routes:
+            reduced = replace(witness, routes=tuple(route for route in witness.routes if route != edge))
+            assert not reduced.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(landing)
+            if edge.source != terminal:
+                assert not graph_succeeds(reduced, resolver, owned, bool(gating), retries=False)
+        assert not graph_succeeds(replace(witness, placements=()), resolver, owned, False, retries=False)
+        with monkeypatch.context() as locked:
+            locked.setattr(entrance, "access_rule", lambda _: False)
+            independent = multiworld.get_all_state()
+            assert has_graph_access(world, independent, witness)
+            assert not entrance.can_reach(independent)
+    if weight == 100:
+        # Only this stock branch lets the exact otherwise unsupported
+        # required-visit profile pass its ordinary source preflight.
+        omitted = tmp_path / "without_west_ufo"
+        omitted.mkdir()
+        with monkeypatch.context() as locked:
+            locked.setattr(conditional_routes, "mode_scoped_graphs", lambda *a, **k: tuple(
+                candidate for candidate in mode_scoped_graphs(*a, **k) if candidate != witness
+            ))
+            with pytest.raises(KirbyAmRoom16SourceError, match="100% no-ability weight"):
+                _generate(locked, omitted, seed, [options])
+        assert not list(omitted.rglob("*.zip"))
+
+
+def test_all_normal_enemy_shuffle_requires_real_fixed_west_statue_for_stock_ufo():
+    from ..conditional_routes import graph
+    from ..traversal_data import graph_items
+
+    witness = graph("mustard_room_4_16_stock_statue_ufo")
+    assert witness.requires_fixed_grant
+    owned = graph_items(witness) | {"UFO Ability"}
+    eligible = policy(1, statues=True, pool=["UFO"], weight=100)
+    assert not eligible.grant("FOLEY", lambda _: True).guaranteed
+    assert eligible.grant("STATUE:3538FC", lambda _: True).guaranteed == {"UFO"}
+    assert static_room16_witness(eligible) and witness.evaluate(eligible, owned, True).reaches(
+        next(iter(witness.required_targets)))
+    for other in (policy(1, statues=False, pool=["UFO"], weight=100),
+                  policy(1, statues=True, pool=["Sword"], weight=100),
+                  policy(2, statues=True, pool=["UFO"], weight=100)):
+        assert not static_room16_witness(other)
+    assert timer.timer_bytes(eligible.policy) == bytes(2)

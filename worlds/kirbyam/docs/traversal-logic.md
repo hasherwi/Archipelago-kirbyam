@@ -1306,6 +1306,26 @@ while approaching/retaining the ability in n501, f1251 through before f4299;
 doors, the n510 bank, and award were unguarded. The same tape with no guard
 did not survive the source approach, so it does not prove One-Hit completion.
 Controller SHA-256 `6436f3cef67852e70b5dd3f28d3e7e4449f3976e7f3b8ba89d123f9ecd0f86c4`.
+
+**Lower Sparky alternate.** Native Standard fixed-Shuffle seed 183 uses
+the same independent n514 (1,4) → n501 (28,12) arrival as Normal
+(f1162), but descends to the original lower Sparky `0x088C9654`.
+Directly inhale that parent (callback f2820); its actual fixed grant
+is Burning. No Flamer, projectile, or temporary equipment is assumed.
+Retain Burning through n501 (14,3) → n510 lower (24,29) at f5153, then
+the same dry leftward attack clears the ten F5 at f5395 and the exact
+native `0x088C9114` chest rings and sets bit53 at f5458, HP6. The
+upper F6 peg remains intact. Guard was limited to the n501 approach,
+not the carry mirror, F5, or award. Two cold repeats plus matching
+source, mirror, attack and award omission controls; no AP receipt.
+SHA-256 `78b30c74871c5f339367fa174ad1272d9a9f8bbf30ee791fead5423338e63b5a`.
+Keys and gating were off natively; the model keeps the existing
+independent Cabbage access prerequisite and gated Burning permission.
+The archived seed 831451984 still reaches its full 395-check archive
+and goal with the Olive alternative, now with four within-pool roster
+swaps instead of fourteen. Omitting Olive still produces the bounded
+rejection; this separate Cabbage route removes only the exact Cabbage
+3-09 initial gap in that omission control.
 An independent shorter-start corroboration used the other Flamer,
 `0x088C95E8`, not the source claimed by the main witness.
 

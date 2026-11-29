@@ -9868,6 +9868,51 @@
     },
     "traversal": {
       "version": 1,
+      "graph_parts": {
+        "cabbage_514_501_510_burning": {
+          "version": 1,
+          "status": "reviewed",
+          "nodes": [
+            {
+              "id": "peg_510:local_burning_feeder",
+              "native_room": 514
+            },
+            {
+              "id": "peg_510:local_burning_right",
+              "native_room": 501
+            },
+            {
+              "id": "peg_510:local_burning_lower",
+              "native_room": 510
+            },
+            {
+              "id": "target",
+              "native_room": 510
+            }
+          ],
+          "routes": [
+            {
+              "from": "peg_510:local_burning_feeder",
+              "to": "peg_510:local_burning_right",
+              "room_transition": true,
+              "evidence": "docs/traversal-logic.md#peg_510_7_7: native n514 (1,4) mirror to n501 right arrival (28,12) as Normal; independent of n510 and its peg."
+            },
+            {
+              "from": "peg_510:local_burning_lower",
+              "to": "target",
+              "capability": "metal",
+              "allowed_abilities": [
+                "Burning"
+              ],
+              "water_state": "dry",
+              "metal_evidence": {
+                "Burning": "docs/traversal-logic.md#peg_510_7_7: from n510 lower landing clear the actual ten dry F5 floor tiles at x8..17/y28 with Burning, then open exact chest 0x088C9114. Upper peg (7,7) remains intact."
+              },
+              "evidence": "docs/traversal-logic.md#peg_510_7_7: from n510 lower landing clear the actual ten dry F5 floor tiles at x8..17/y28 with Burning, then open exact chest 0x088C9114. Upper peg (7,7) remains intact."
+            }
+          ]
+        }
+      },
       "targets": [
         {
           "id": "peg_510_7_7",
@@ -9884,24 +9929,8 @@
               },
               "nodes": [
                 {
-                  "id": "peg_510:local_burning_feeder",
-                  "native_room": 514
-                },
-                {
-                  "id": "peg_510:local_burning_right",
-                  "native_room": 501
-                },
-                {
                   "id": "peg_510:local_burning_flamer",
                   "native_room": 501
-                },
-                {
-                  "id": "peg_510:local_burning_lower",
-                  "native_room": 510
-                },
-                {
-                  "id": "target",
-                  "native_room": 510
                 }
               ],
               "starts": [
@@ -9926,12 +9955,6 @@
               ],
               "routes": [
                 {
-                  "from": "peg_510:local_burning_feeder",
-                  "to": "peg_510:local_burning_right",
-                  "room_transition": true,
-                  "evidence": "docs/traversal-logic.md#peg_510_7_7: native n514 (1,4) mirror to n501 right arrival (28,12) as Normal; independent of n510 and its peg."
-                },
-                {
                   "from": "peg_510:local_burning_right",
                   "to": "peg_510:local_burning_flamer",
                   "evidence": "docs/traversal-logic.md#peg_510_7_7: cross the witnessed n501 branch as Normal to the actual first Flamer."
@@ -9944,20 +9967,65 @@
                     "Burning"
                   ],
                   "evidence": "docs/traversal-logic.md#peg_510_7_7: take exact n501 (14,3) mirror while retaining Burning to n510 lower (24,29)."
+                }
+              ],
+              "graph_parts": [
+                "cabbage_514_501_510_burning"
+              ]
+            },
+            "short_sparky_burning": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_07"
+              },
+              "nodes": [
+                {
+                  "id": "peg_510:local_burning_sparky",
+                  "native_room": 501
+                }
+              ],
+              "starts": [
+                "peg_510:local_burning_feeder"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "SPARKY",
+                "ability": "Burning",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088C9654",
+                  "inventory_id": "room:501/template:0x088C9654",
+                  "source_key": "SPARKY",
+                  "node": "peg_510:local_burning_sparky",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_510_7_7: Normal directly swallows the exact original lower Sparky after approaching from the n501 right entry; no projectile or Flamer."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_510:local_burning_right",
+                  "to": "peg_510:local_burning_sparky",
+                  "evidence": "docs/traversal-logic.md#peg_510_7_7: As Normal, descend from n501 right to the lower Sparky approach.",
+                  "required_equipment": [
+                    "Normal"
+                  ]
                 },
                 {
-                  "from": "peg_510:local_burning_lower",
-                  "to": "target",
-                  "capability": "metal",
-                  "allowed_abilities": [
+                  "from": "peg_510:local_burning_sparky",
+                  "to": "peg_510:local_burning_lower",
+                  "room_transition": true,
+                  "required_equipment": [
                     "Burning"
                   ],
-                  "water_state": "dry",
-                  "metal_evidence": {
-                    "Burning": "docs/traversal-logic.md#peg_510_7_7: from n510 lower landing clear the actual ten dry F5 floor tiles at x8..17/y28 with Burning, then open exact chest 0x088C9114. Upper peg (7,7) remains intact."
-                  },
-                  "evidence": "docs/traversal-logic.md#peg_510_7_7: from n510 lower landing clear the actual ten dry F5 floor tiles at x8..17/y28 with Burning, then open exact chest 0x088C9114. Upper peg (7,7) remains intact."
+                  "evidence": "docs/traversal-logic.md#peg_510_7_7: take exact n501 (14,3) mirror while retaining Burning to n510 lower (24,29)."
                 }
+              ],
+              "graph_parts": [
+                "cabbage_514_501_510_burning"
               ]
             },
             "local": {
@@ -13946,6 +14014,125 @@
             "hub4_magic_entry"
           ],
           "conditional_routes": [
+            {
+              "contract": "mustard_room_4_16_stock_statue_ufo",
+              "activation": {
+                "fixed_source_modes": [
+                  1
+                ]
+              },
+              "witnesses": [
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:stock_ufo_central",
+                        "native_room": 801
+                      },
+                      {
+                        "id": "switch_533_room16:stock_ufo_statue",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:stock_ufo_rainbow34",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:stock_ufo_arrival",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_ufo_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_ufo_destination",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:stock_ufo_central"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:stock_ufo_door"
+                    ],
+                    "requires_guaranteed_source": {
+                      "source_key": "STATUE:3538FC",
+                      "ability": "UFO",
+                      "fixed": true
+                    },
+                    "sources": [
+                      {
+                        "id": "0x088B6830",
+                        "inventory_id": "room:590/template:0x088B6830",
+                        "source_key": "STATUE:3538FC",
+                        "node": "switch_533_room16:stock_ufo_statue",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: actual original west statue acquired by Normal Kirby from the canonical lower Hub 4 landing."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:stock_ufo_central",
+                        "to": "switch_533_room16:stock_ufo_statue",
+                        "room_transition": true,
+                        "items": [
+                          "Rainbow Route North - Hub Connection"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Central mirror (15,4) to canonical lower n590 landing (8,8), then Normal approach to the exact original west statue.",
+                        "required_equipment": [
+                          "Normal"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:stock_ufo_statue",
+                        "to": "switch_533_room16:stock_ufo_rainbow34",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Use original n590 (14,6) to n534 (3,19) retaining UFO. No weight-operated floor or ladder is assumed."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_ufo_rainbow34",
+                        "to": "switch_533_room16:stock_ufo_arrival",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: UFO flies and clears only the verified dry F0/linked chain. Take original n534 (3,4) to n533 (39,17) retaining UFO."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_ufo_arrival",
+                        "to": "switch_533_room16:stock_ufo_door",
+                        "capability": "switch_533_ufo_top_charge",
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Fire the fully charged left shot on the original switch with stock timing, then enter the actual n325 mirror. No persistent switch opening.",
+                        "water_state": "dry",
+                        "allowed_abilities": [
+                          "UFO"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:stock_ufo_door",
+                        "to": "switch_533_room16:stock_ufo_destination",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Exact n533 (7,3) to n325 (4,20) with UFO; no AP acknowledgement."
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
             {
               "contract": "mustard_room_4_16_stock_statue_bomb",
               "activation": {

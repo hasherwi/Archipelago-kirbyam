@@ -95,3 +95,45 @@ Connection**. It respects the Mustard Area Key when enabled and requires the
 Bomb unlock under gating. This witness is for the Room 4-16 entrance only:
 no live statue rolls, no timer patch, no generic ranged-switch whitelist, no
 Mustard Map chest, and no AP acknowledgement in the controller trace.
+
+
+## West Hub4 stock timer UFO
+
+This fixed Shuffle alternative starts from the same independent Central
+upper-platform mirror, Rainbow Route North Hub Connection and Mustard
+Mountain Area Key if enabled. Standard seed 171 starts the seamless native
+replay at the exact canonical lower n590 landing (8,8), as Normal. The
+original west statue `0x088B6830`, `STATUE:3538FC`, equips fixed UFO. It
+takes n590 (14,6) → n534 (3,19) at f1769 and n534 (3,4) → n533 (39,17)
+at f3346. Clear the early Twister and dry F0/linked chain with UFO while
+flying; neither ladder climbing nor a weighted floor is used.
+
+At the reviewed dry shot lane, fully charge and fire left. The original
+switch `0x088C26F0` activates f4302 and the gate `0x088C26CC` opens f4303.
+Use actual n533 (7,3) → n325 (4,20) at f4525. The stock timer field remains
+zero: there is no retiming, standing-weight workaround, or exported open
+state. Kirby keeps UFO and 6 HP throughout without guard or runtime writes.
+Two matching cold runs and exact omissions of the west source, early
+Twister clearance, switch charge, and final Up were sealed together.
+Controller SHA-256:
+`6ffaf4cea5c6ccf15ce2756a4589bc84e1e2763b34bc2e83c2fc4eb40b2dea09`.
+
+The native replay did not collect AP access items or test One-Hit. The
+route is available only to fixed Shuffle with that exact original statue
+grant and UFO permission when gated. The enemy no-ability weight does
+not in itself supply or forbid a fixed statue grant. Unsupported,
+nonrandomized-west, or arbitrary live outcomes do not gain this route;
+the separate live Normal timer and local Foley logic stay unchanged.
+
+
+A separate generated seed 171 optional-visit policy at 100% enemy
+no-ability weight was replayed just as cleanly, with original Foley
+granting Normal and the fixed west statue still granting UFO. Its
+two cold runs and four omission controls are sealed as SHA-256
+`7373d66a0f1727e9c316a8a9ce1847119980065f61719f1e10a80f1b5af4afd7`.
+That does not make all required-visit profiles at that weight valid.
+Exact generation seed 218 with RoomSanity on and weight 100 starts with
+the qualifying fixed west grant, reaches the required Room 4-16 check
+in Generator and Tracker, and still emits a zero stock timer token.
+Removing only the west route makes that exact profile fail the unchanged
+source preflight. No cross-mode patch option changed.
