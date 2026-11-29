@@ -113,11 +113,12 @@ Important unresolved examples:
 ## Native 557 Goal 1 tomato: bounded conditional witness
 
 `metal_557_goal1_tomato` targets only
-`MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_1_OBJECT_01`. It applies only when the finalized
-`MASTER_HAND` source policy guarantees Smash, including native/excluded sources
-and a deterministic Smash assignment. A multi-outcome live-random source or
-possible Normal outcome does not qualify. Other policies retain prior rules
-and are explicitly unvalidated, not declared safe or impossible.
+`MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_1_OBJECT_01`. The original local witness
+applies when the finalized `MASTER_HAND` source policy guarantees Smash,
+including native/excluded sources and a deterministic Smash assignment.
+A multi-outcome live-random source or possible Normal outcome does not
+qualify for that witness. The independently reviewed Burning paths are
+separate alternatives; unsupported approaches are not declared impossible.
 
 [The acceptance record](ordinary-557-smash-acceptance.json) separates three layers:
 
@@ -157,6 +158,45 @@ contract was independently reread at native revision
 `7d969fbce14fdc838d2c1ea01389717fb96c3189` in
 [`object.c`](https://github.com/jiangzhengwenjz/katam/blob/7d969fbce14fdc838d2c1ea01389717fb96c3189/src/object.c):
 `InitObject`, `sub_0809C48C`, and `sub_0809D060`/`sub_0809D1E0`.
+
+### Native 557 local Sparky Burning
+
+A generated Standard Shuffle seed 183 physically equips Burning from the
+original n556 Sparky (`0x088B90F0`). It is a direct fixed copy grant, not a
+live roll, retryable source or projectile. The native route relies on
+independently reachable Rainbow Room 1-10. The actual n554 (44,26) mirror
+arrives in upper n555 (8,3), x120/y40.996. As Normal Kirby, descend and
+spray the original underwater Bomb cluster, then slide through the original
+lower F0 packing. The native n555 (11,58) mirror reaches n556 (2,6),
+x24/y88.996, as Normal. P1 hurt protection was used only on the hazard
+approach, frames [1251,3838), and was off at the native portals. The
+underwater Bomb cluster changes at f2737-f2749, the lower F0 breaks at
+f3576/f3673, and n556 arrives at f3915. Two cold repeats reproduce it;
+omitting the downward water attack, slides, or last mirror blocks that
+prefix. Controller SHA-256:
+`29ba170d6a9fe43304ec1190672d296e87fd9da5d20f1afa2e6905dc6835dc8b`.
+
+In the separate continuous lower-n555-to-chest replay, inhale the exact
+original Sparky (callback f1654, Burning f1724), retain Burning through the
+original n556 (74,8) mirror to n557 (2,5) at f2379, then defeat original
+Master Hand `0x088B9358` with Burning retained (zero HP f4305). The guard
+is off before the decisive dry bank attack at f4520. The bank is clear by
+f4555 and the exact tomato chest `0x088B9280` sets native bit 6/event 1
+(AP check `3960581`) at f4642, with 6 HP and Burning still equipped.
+Two cold repetitions match; omitting source, combat, final bank attack
+or Up yields no reward. Controller SHA-256:
+`ba32d8e6ed2fca962e19aaf7dc9861572ff63f6b1ae5c3f9f55af41ed0b8c62d`.
+
+The new chest-only path requires the exact fixed Sparky grant, permission
+when gated, and the independent n555 entrance. It has one room crossing
+while carrying Burning and all mirrors are within Rainbow Route. It neither
+exports any persistent arena/bank state nor changes the existing exits,
+visit check, local Smash or long Burning routes. The native replay is
+ungated and keys off; no AP acknowledgement, One-Hit or exhaustive
+enemy-health claim. Tracker reconstructs the saved seed 183 policy with
+Sparky set to Burning. Current Generator/Tracker archive verification uses
+seed 186, which naturally chooses the same fixed grant, rather than
+assuming that later source planning retains the saved seed 183 assignment.
 
 ## Native 176 Goal 2 drink: defeat boundary and Burning
 

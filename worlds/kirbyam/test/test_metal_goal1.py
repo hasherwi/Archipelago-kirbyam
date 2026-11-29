@@ -237,3 +237,66 @@ def test_generation_tracker_require_master_hand_before_the_metal(
         state.collect(world.create_item("Smash Ability"), prevent_sweep=True)
         assert not state.has("Burning Ability", 1)  # Do not enable the distinct statue witness.
         assert chest.can_reach(state) is (source_position == "before-obstacle")
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_fixed_sparky_burning_source_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from ..traversal_data import graph_items
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    # The archived native seed 183 produced Burning; with the current complete
+    # route catalog a fresh draw of 183 is repaired differently. 186 naturally
+    # yields the same fixed source and exercises current Generator and Tracker.
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 186, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960581 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "short_sparky_burning", bool(keys))
+    access = "REGION_RAINBOW_ROUTE/ROOM_1_10"
+    assert graph.access_region == access
+    assert not graph_items(graph)  # All mirror transitions stay within Rainbow Route.
+    source, = graph.placements
+    assert (source.source_key, source.identity, source.renewable) == ("SPARKY", "0x088B90F0", False)
+    assert graph.requires_fixed_grant and graph.required_guaranteed_source == ("SPARKY", "Burning")
+    nodes = {node.key: node.room for node in graph.nodes}
+    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [(555, 556), (556, 557)]
+    assert graph.routes[0].required_equipment == {"Normal"}
+    defeat, bank = graph.routes[-2:]
+    assert defeat.required_equipment == {"Burning"} and defeat.target == bank.source
+    assert bank.water_state == "dry" and bank.allowed_abilities == {"Burning"}
+    assert not any(route.opens or route.source == bank.target for route in graph.routes)
+    permission = "Burning Ability"
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("SPARKY", lambda _: True).guaranteed == {"Burning"}
+        owned = frozenset({permission})
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(pos.node == bank.target and pos.carried_room_transitions == 1 for pos in result.positions)
+        rule = rules.witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
+        state = SimpleNamespace(has=lambda name, player: name == permission,
+                                can_reach_region=lambda region, player: region == access)
+        assert rule(state)
+        state.can_reach_region = lambda name, player: name == OWNER
+        assert not rule(state)
+        state.can_reach_region = lambda name, player: name == access
+        state.has = lambda *args: False
+        assert rule(state) is not bool(gating)
+        for missing in (defeat, bank):
+            broken = replace(graph, routes=tuple(route for route in graph.routes if route != missing))
+            assert not broken.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(bank.target)
+        for wrong in (policy(0), policy(1, pool=["Spark"]), policy(2, pool=["Burning"]),
+                      policy(2, pool=["Burning"], weight=100)):
+            assert not graph.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(bank.target)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960581)
+        with monkeypatch.context() as cut:
+            cut.setattr(chest, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(access, 1) and 3960581 not in checks

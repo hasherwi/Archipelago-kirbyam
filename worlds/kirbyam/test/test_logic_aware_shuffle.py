@@ -204,9 +204,18 @@ def test_capacity_certificate_needs_disjoint_families_and_no_alternative(
         assert got is None
 
 
-def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
+def _omit_short_sparky_557(monkeypatch):
+    """Restore the prior Goal 1 route family for the relevant archive controls."""
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_557_goal1_tomato")
+    monkeypatch.delitem(row["graphs"], "short_sparky_burning")
+
+
+def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path, caplog, monkeypatch):
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
 
+    _omit_short_sparky_557(monkeypatch)
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
     with pytest.raises(KirbyAmShuffleRosterError):
@@ -231,6 +240,45 @@ def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
     }
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=True, area_keys=False)
+
+def test_hosted_fuzz_210_recovers_from_independent_short_sparky(tmp_path, monkeypatch):
+    import Main
+    from ..traversal_data import has_graph_access, room_traversal_graph
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    worlds = []
+    run = Main.main
+
+    def capture(*args, **kwargs):
+        worlds.append(run(*args, **kwargs))
+        return worlds[-1]
+
+    monkeypatch.setattr(Main, "main", capture)
+    fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
+    archive = generate_archive_from_fixture(fixture, tmp_path, seed=591143686)
+    original, = worlds
+    decoded = load_multidata_from_archive(archive)
+    tracker = _rebuild_filled_archive(decoded, original)
+    targets = frozenset(decoded["locations"][1])
+    assert len(targets) == 395 and 3960581 in targets
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == 412849140287264548 and SHUFFLE_POOL_EXCHANGE not in raw
+    original_grants = shuffled_source_grants({k: v for k, v in raw.items() if k != SHUFFLE_SOURCE_SWAPS}, True)
+    actual_grants = shuffled_source_grants(raw, True)
+    assert actual_grants.keys() == original_grants.keys()
+    assert Counter(actual_grants.values()) == Counter(original_grants.values())
+    assert actual_grants["SPARKY"] == "Burning" and actual_grants["MASTER_HAND"] == "Laser"
+    graph = room_traversal_graph("metal_557_goal1_tomato", "short_sparky_burning")
+    for multiworld in (original, tracker):
+        state, reached, goal = _swept_state(multiworld)
+        assert (reached, goal) == (targets, True)
+        world = multiworld.worlds[1]
+        policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert has_graph_access(world, state, graph) and state.has("Burning Ability", 1)
+        witness = graph.evaluate(policy, frozenset({"Burning Ability"}), world._ability_gating_enabled(),
+                                 advanced_logic=False)
+        assert witness.reaches("metal_557_goal1_tomato:chest")
+
 
 def _omit_local_smash_216(monkeypatch):
     """Keep historical exact assignment proofs separate from the added alternative."""
@@ -555,6 +603,9 @@ def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path
 def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatch, tmp_path, shuffle_roster_replay):
     from .. import logic_aware_shuffle
 
+    # Case 832 now succeeds on the first search. Restore the prior route
+    # catalog to keep exercising the literal, historically used fallback.
+    _omit_short_sparky_557(monkeypatch)
     searched = []
     solver = logic_aware_shuffle._constrain_shuffled_abilities
 
@@ -625,3 +676,35 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
             generate_archive_from_fixture(archive_input, tmp_path / "without_throw", seed=replay["seed"],
                                           player_filename=archive_input.name)
         assert not isinstance(refusal.value, KirbyAmShuffleRosterError)
+
+
+
+def test_archived_fuzz_2_removes_goal1_cut_but_remains_unresolved(tmp_path, monkeypatch, shuffle_roster_replay):
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError
+    from ..traversal_data import room_traversal_targets
+
+    player, replay = shuffle_roster_replay(2)
+    target_id = "metal_557_goal1_tomato"
+    row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
+    with monkeypatch.context() as historical:
+        historical.delitem(row["graphs"], "short_sparky_burning")
+        with pytest.raises(KirbyAmShuffleRosterError) as cut:
+            generate_archive_from_fixture(player, tmp_path / "without_short_burning", seed=replay["seed"],
+                                          player_filename=player.name)
+    kind, evidence = cut.value._kirby_source_planning
+    assert kind == "reviewed_roster_shortage"
+    assert evidence["roster_shortage"] == {
+        "abilities": ["Hammer", "Smash", "Stone"], "pool": "enemy", "available": 3,
+        "targets": {"metal_205_to_209_top": ["BONKERS"], target_id: ["MASTER_HAND"],
+                    "peg_221_41_12": ["GIANT_ROCKY"], "peg_513_4_7": ["FOLEY", "ROCKY"]},
+    }
+
+    with pytest.raises(ValueError, match="bounded assignment search") as current:
+        generate_archive_from_fixture(player, tmp_path / "with_short_burning", seed=replay["seed"],
+                                      player_filename=player.name)
+    assert not isinstance(current.value, KirbyAmShuffleRosterError)
+    kind, details = current.value._kirby_source_planning
+    assert kind == "source_search_exhausted" and details["candidate_limit_reached"]
+    assert details["initial_roster_shortage"] is None
+    assert target_id not in details["initial_unsatisfied_targets"]
+    assert not list(tmp_path.rglob("*.zip"))

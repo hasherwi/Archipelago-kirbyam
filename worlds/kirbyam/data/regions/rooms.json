@@ -925,6 +925,106 @@
                 "metal_557_goal1_tomato:chest"
               ]
             },
+            "short_sparky_burning": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_10"
+              },
+              "nodes": [
+                {
+                  "id": "metal_557_goal1_tomato:short_burning_555",
+                  "native_room": 555
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_burning_556_west",
+                  "native_room": 556
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_burning_sparky",
+                  "native_room": 556
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_burning_557_entry",
+                  "native_room": 557
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_burning_arena_clear",
+                  "native_room": 557
+                },
+                {
+                  "id": "metal_557_goal1_tomato:chest",
+                  "native_room": 557
+                }
+              ],
+              "starts": [
+                "metal_557_goal1_tomato:short_burning_555"
+              ],
+              "required_targets": [
+                "metal_557_goal1_tomato:chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "SPARKY",
+                "ability": "Burning",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088B90F0",
+                  "inventory_id": "room:556/template:0x088B90F0",
+                  "source_key": "SPARKY",
+                  "node": "metal_557_goal1_tomato:short_burning_sparky",
+                  "acquisition_evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: from the west arrival Normal swallows the exact original Sparky, receiving the assigned Burning."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_557_goal1_tomato:short_burning_555",
+                  "to": "metal_557_goal1_tomato:short_burning_556_west",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: from the canonical upper n555 arrival, descend as Normal, spray the original underwater Bomb cluster, and slide through the original lower F0 packing to native n555 (11,58), into n556 (2,6)."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_burning_556_west",
+                  "to": "metal_557_goal1_tomato:short_burning_sparky",
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: approach exact Sparky from the original west landing."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_burning_sparky",
+                  "to": "metal_557_goal1_tomato:short_burning_557_entry",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Burning"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: verified native n556 (74,8) mirror to n557 (2,5), one crossing after the original acquisition."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_burning_557_entry",
+                  "to": "metal_557_goal1_tomato:short_burning_arena_clear",
+                  "required_equipment": [
+                    "Burning"
+                  ],
+                  "movement": "ladder",
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: climb to the original arena and defeat the original Master Hand with Burning retained before approaching the metal."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_burning_arena_clear",
+                  "to": "metal_557_goal1_tomato:chest",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Burning"
+                  ],
+                  "water_state": "dry",
+                  "metal_evidence": {
+                    "Burning": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: after authentic Master Hand defeat, retain Burning and use the verified dry horizontal charge through the fresh F5, then open native tomato chest 0x088B9280 (3960581)."
+                  },
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-local-sparky-burning: after authentic Master Hand defeat, retain Burning and use the verified dry horizontal charge through the fresh F5, then open native tomato chest 0x088B9280 (3960581)."
+                }
+              ]
+            },
             "central_statues": {
               "version": 1,
               "status": "reviewed",

@@ -233,3 +233,21 @@ Tracker reaches all 140 filled checks and the goal, including native check
 3960583; removing only that witness reproduces the original unclassified
 bounded search failure. This is an archived-case replay, not a new full
 2,000-seed run.
+
+
+
+A later one-crossing native Sparky Burning alternative removes the old
+Goal 1 obligation from the Hammer/Smash/Stone capacity proof for archived
+CI case 2 (seed 831451984). This does not produce an archive: source planning
+still exhausts 640 candidates without a new impossibility proof, even
+though the initial Sparky already assigns Burning. Omitting only the new
+witness reproduces the old four-family/three-slot proof. Cases 86 and 1837
+still have three enemy Burning/Missile/Smash grants for four independent
+targets; the Goal 1 family now correctly includes either MASTER_HAND or
+SPARKY. No scheduler, planner budget, or error-label change is involved.
+The same short witness does recover hosted case 210 (seed 591143686):
+Generator and Tracker each clear all 395 checks and the selected goal.
+The fixed source assignment remains based on policy seed 412849140287264548,
+with Sparky set to Burning and the separate Master Hand set to Laser.
+Same-pool swaps preserve all ability counts; no cross-pool exchange is
+needed. Removing the short route restores the old Hammer/Smash/Stone cut.
