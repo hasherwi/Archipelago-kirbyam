@@ -427,9 +427,33 @@ def test_inventory_explicitly_covers_ap_rooms_and_declared_subrooms():
         owner = row['parent_region'] if row['parent_region'] is not None else region
         assert row['native_rooms'] == ([aliases[owner]] if owner in aliases else [])
         assert row['compartment_placement_membership'].startswith('unresolved')
+    for owner, room, compartments in (
+        ('REGION_PEPPERMINT_PALACE/ROOM_7_10', 229, ('CENTER_WARP', 'RIGHT_SPRAY')),
+        ('REGION_CANDY_CONSTELLATION/ROOM_9_13', 419, ('UPPER_WARP',)),
+    ):
+        native = next(native for native in inventory['rooms'] if native['native_room'] == room)
+        assert native['ap_room_keys'] == [owner]
+        for compartment in compartments:
+            row = rows[f'{owner}__LOGIC__{compartment}']
+            assert row['parent_region'] == owner and row['native_rooms'] == [room]
+            assert row['mapping_evidence'] == 'declared_logical_parent_door_alias'
+
     # Similar names do not establish physical membership or shared entry access.
     assert rows['REGION_RAINBOW_ROUTE/ROOM_1_24']['native_rooms'] == [117]
     assert rows['REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER']['native_rooms'] == []
+
+
+@pytest.mark.parametrize('room,object_id,source_key,vanilla', [
+    (402, '0x088C5BC8', 'WADDLE_DOO', 'Beam'),
+    (825, '0x088CD3A8', 'HOT_HEAD', 'Fire'),
+])
+def test_reextracted_legacy_binding_matches_the_exact_authored_source(room, object_id, source_key, vanilla):
+    identity = f'room:{room}/template:{object_id}'
+    row = source_inventory()[identity]
+    assert row['source_key'] == source_key and row['native_grant'] == vanilla
+    source = {'id': object_id, 'source_key': source_key}
+    assert resolve_inventory_source(source, room, require_inventory=True) == resolve_inventory_source(
+        dict(source, inventory_id=identity), room, require_inventory=True)
 
 
 def test_dark_mind_static_phase_selection_does_not_transfer_to_descendants():

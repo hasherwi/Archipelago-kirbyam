@@ -185,6 +185,23 @@ sources or the Hub3 entry merely because their names share a prefix. These
 coverage rows add no access rule, carry route, grant or renewable source.
 
 
+### Physical aliases and declared compartments
+
+The inventory's native room rows list the actual room-sanity/door-index aliases.
+Logical children remain separate in `ap_region_inventory`, inheriting only
+their parent's native room association. They do not inherit traversability or
+the sibling's exit. The [directional mirror records](native-door-reconciliation.json)
+separately pin Peppermint 7-10's n229 arrivals at (17,29), (23,29), and
+(29,29), and Candy 9-13's n419 arrivals at (3,4) and (3,15).
+
+Two witness IDs also resolve to their exact extracted template rows:
+Candy 9-12's [lower Waddle Doo](candy-room12-beam-witness.md) at
+`402:0x088C5BC8` (stock Beam), and Olive Goal Game 2's
+[lower Hot Head](olive-sound-effects-fire.md) at `825:0x088CD3A8`
+(stock Fire). Their graphs already name these exact physical placements.
+The legacy lookup is an identity join only; it establishes no new route,
+permission, or acquisition case.
+
 ### Reviewed physical sides and room-by-room source report
 
 The only authoritative record of a reviewed side is the placement's

@@ -4180,9 +4180,7 @@
     {
       "native_room": 229,
       "ap_room_keys": [
-        "REGION_PEPPERMINT_PALACE/ROOM_7_10",
-        "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP",
-        "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY"
+        "REGION_PEPPERMINT_PALACE/ROOM_7_10"
       ],
       "object_list_index": 100,
       "placements": [
@@ -7140,8 +7138,7 @@
     {
       "native_room": 419,
       "ap_room_keys": [
-        "REGION_CANDY_CONSTELLATION/ROOM_9_13",
-        "REGION_CANDY_CONSTELLATION/ROOM_9_13__LOGIC__UPPER_WARP"
+        "REGION_CANDY_CONSTELLATION/ROOM_9_13"
       ],
       "object_list_index": 160,
       "placements": [
@@ -146487,6 +146484,7 @@
     "390:0x088C56D4": "room:390/template:0x088C56D4",
     "401:0x088C5840": "room:401/template:0x088C5840",
     "401:0x088C5864": "room:401/template:0x088C5864",
+    "402:0x088C5BC8": "room:402/template:0x088C5BC8",
     "490:0x088C8C3C": "room:490/template:0x088C8C3C",
     "490:0x088C8C60": "room:490/template:0x088C8C60",
     "502:502:0x88d162c": "room:502/template:0x088D162C",
@@ -146523,6 +146521,7 @@
     "811:0x088CC904": "room:811/template:0x088CC904",
     "816:0x088CE8FC": "room:816/template:0x088CE8FC",
     "825:0x088CD318": "room:825/template:0x088CD318",
+    "825:0x088CD3A8": "room:825/template:0x088CD3A8",
     "825:0x088CD3F0": "room:825/template:0x088CD3F0",
     "827:827:0x88cd4d0": "room:827/template:0x088CD4D0",
     "827:827:0x88cd4f4": "room:827/template:0x088CD4F4",
