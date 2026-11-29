@@ -130,11 +130,12 @@ def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating,
             assert multiworld.get_location("Room 4-16", 1).can_reach(state)
 
 
-@pytest.mark.parametrize("seed,gating,keys,rooms,weight,hp", [
-    (171, 0, 0, 0, 0, 6), (171, 1, 1, 0, 0, 6), (171, 0, 0, 1, 0, 6),
-    (218, 0, 0, 1, 100, 6), (171, 0, 0, 1, 0, 1),
+@pytest.mark.parametrize("seed,gating,keys,rooms,weight,hp,east", [
+    (171, 0, 0, 0, 0, 6, False), (171, 1, 1, 0, 0, 6, False), (171, 0, 0, 1, 0, 6, False),
+    (218, 0, 0, 1, 100, 6, False), (171, 0, 0, 1, 0, 1, False),
+    (193, 0, 0, 1, 100, 6, True), (193, 1, 1, 1, 100, 6, True),
 ])
-def test_stock_west_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, seed, gating, keys, rooms, weight, hp):
+def test_stock_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, seed, gating, keys, rooms, weight, hp, east):
     from dataclasses import replace
     from types import SimpleNamespace
 
@@ -150,6 +151,10 @@ def test_stock_west_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, see
                    ability_randomization_mode=1, ability_randomization_no_ability_weight=weight,
                    ability_randomization_statues=1, room_sanity=rooms, accessibility="minimal",
                    start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    if east:
+        options.update(goal="defeat_any_area_boss", ability_randomization_passive_enemies=0,
+                       ability_randomization_minibosses=1)
+        options.pop("start_inventory")
     if hp == 1:
         # Generator option test only. The native no-hit replay had 6 HP.
         options.update(minimum_health=1, maximum_health=1)
@@ -159,10 +164,13 @@ def test_stock_west_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, see
     write_tokens(original.worlds[1], patch)
     assert [data for _, address, data in patch.token_writes if address == timer.ROM_OFFSET] == [bytes(2)]
     expected = (frozenset(decoded["locations"][1]), True)
-    witness = graph("mustard_room_4_16_stock_statue_ufo", area_keys=bool(keys))
+    contract = "mustard_room_4_16_stock_statue_ufo"
+    witness = graph(contract, int(east), area_keys=bool(keys))
+    other = graph(contract, int(not east), area_keys=bool(keys))
+    template, slot = ("0x088B6908", "STATUE:353903") if east else ("0x088B6830", "STATUE:3538FC")
     source, = witness.placements
-    assert (source.identity, source.source_key) == ("0x088B6830", "STATUE:3538FC")
-    assert witness.required_guaranteed_source == ("STATUE:3538FC", "UFO") and witness.requires_fixed_grant
+    assert (source.identity, source.source_key) == (template, slot)
+    assert witness.required_guaranteed_source == (slot, "UFO") and witness.requires_fixed_grant
     assert sum(edge.room_transition and edge.required_equipment == {"UFO"} for edge in witness.routes) == 3
     terminal, = witness.required_targets
     landing, = (node.key for node in witness.nodes if node.room == 325)
@@ -183,10 +191,11 @@ def test_stock_west_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, see
         raw = world._enemy_copy_ability_policy
         resolver = SourcePolicy.for_world(world, raw)
         assert timer.timer_bytes(raw) == bytes(2)
-        assert resolver.grant("STATUE:3538FC", lambda _: True).guaranteed == {"UFO"}
+        assert resolver.grant(slot, lambda _: True).guaranteed == {"UFO"}
         if weight == 100:
             assert not resolver.grant("FOLEY", lambda _: True).guaranteed
             assert resolver.grant("STATUE:353903", lambda _: True).guaranteed != {"Bomb"}
+            assert not graph_succeeds(other, resolver, owned, bool(gating), retries=False)
         assert witness in mode_scoped_graphs(row, resolver, area_keys=bool(keys))
         actual, checks, goal = _swept_state(multiworld)
         assert (checks, goal) == expected
@@ -219,11 +228,12 @@ def test_stock_west_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, see
     if weight == 100:
         # Only this stock branch lets the exact otherwise unsupported
         # required-visit profile pass its ordinary source preflight.
-        omitted = tmp_path / "without_west_ufo"
+        omitted = tmp_path / "without_qualifying_statue_ufo"
         omitted.mkdir()
         with monkeypatch.context() as locked:
             locked.setattr(conditional_routes, "mode_scoped_graphs", lambda *a, **k: tuple(
-                candidate for candidate in mode_scoped_graphs(*a, **k) if candidate != witness
+                candidate for candidate in mode_scoped_graphs(*a, **k)
+                if candidate.required_guaranteed_source != witness.required_guaranteed_source
             ))
             with pytest.raises(KirbyAmRoom16SourceError, match="100% no-ability weight"):
                 _generate(locked, omitted, seed, [options])

@@ -621,3 +621,84 @@ def test_shuffle_search_fallback_never_excludes_an_unknown_or_all_standard_graph
     row["graphs"]["new"] = deepcopy(payload)
     with pytest.raises(ValueError, match="Invalid Shuffle repair fallback graph list"):
         _validate_graphs(row, {}, {})
+
+
+@pytest.mark.parametrize("gating,keys,rooms", [(0, 0, 0), (0, 0, 1), (1, 1, 1)])
+def test_candy_east_fixed_smash_room_visit_does_not_require_sound_player_award(
+        tmp_path, monkeypatch, gating, keys, rooms):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from ..data import load_json_data
+    from ..traversal import SourcePolicy
+    from ..traversal_data import room_traversal_graph
+    from ..traversal_rules import witness_access_rule
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys,
+                   ability_gating=gating, ability_randomization_mode=1,
+                   ability_randomization_no_ability_weight=0, ability_randomization_statues=1,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   ability_randomization_minny=0, goal="defeat_any_area_boss",
+                   room_sanity=rooms, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    checks = frozenset(decoded["locations"][1])
+    visit_id, sound_id = 3961236, 3960304
+    assert (visit_id in checks) is bool(rooms)
+    assert sound_id in checks
+
+    hub = "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
+    approach = "REGION_CANDY_CONSTELLATION/ROOM_9_06"
+    destination = "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1"
+    metadata = load_json_data("regions/rooms.json")[destination]["locations"]
+    assert metadata["room_sanity"]["location_id"] == visit_id
+    assert metadata["room_sanity"]["bit_index"] == 148 and "SOUND_PLAYER_CHEST" in metadata
+    graph = room_traversal_graph("peg_401_28_30", "hub_490_east_smash", bool(keys))
+    node_rooms = {node.key: node.room for node in graph.nodes}
+    assert [(node_rooms[r.source], node_rooms[r.target]) for r in graph.routes if r.room_transition] == [
+        (490, 407), (407, 401),
+    ]
+    assert graph.access_region == hub
+    source, = graph.placements
+    assert (source.identity, source.source_key) == ("0x088C8C60", "STATUE:35390E")
+    terminal, = graph.required_targets
+
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert policy.grant(source.source_key, lambda _: True).guaranteed == {"Smash"}
+        state, reached, goal = _swept_state(multiworld)
+        assert (reached, goal) == (checks, True)
+        assert state.can_reach_region(hub, 1)
+        entrance = multiworld.get_entrance(f"{approach} -> {destination}", 1)
+        assert entrance.can_reach(state)
+        named = {loc.address: loc for loc in multiworld.get_locations(1)}
+        sound = named[sound_id]
+        assert sound.parent_region.name == destination
+        if rooms:
+            visit = named[visit_id]
+            assert visit.parent_region.name == destination and visit is not sound
+            with monkeypatch.context() as no_chest:
+                no_chest.setattr(sound, "access_rule", lambda _: False)
+                assert visit.can_reach(state) and not sound.can_reach(state)
+            with monkeypatch.context() as no_peg:
+                no_peg.setattr(entrance, "access_rule", lambda _: False)
+                separate, blocked, _ = _swept_state(multiworld)
+                assert separate.can_reach_region(hub, 1)
+                assert not {visit_id, sound_id} & blocked
+        rule = witness_access_rule(world, policy, (graph,), bool(gating), retries=False, advanced=False)
+        proxy = SimpleNamespace(has=lambda item, _: item == "Smash Ability",
+                                can_reach_region=lambda region, _: region == hub)
+        assert rule(proxy)
+        proxy.can_reach_region = lambda region, _: region == destination
+        assert not rule(proxy)
+        proxy.can_reach_region = lambda region, _: region == hub
+        proxy.has = lambda *_: False
+        assert rule(proxy) is not bool(gating)
+        for edge in graph.routes:
+            omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
+            assert not omitted.evaluate(policy, frozenset({"Smash Ability"}), bool(gating),
+                                        advanced_logic=False).reaches(terminal)

@@ -1114,6 +1114,20 @@ A separate live BizHawk replay reproduced the award and the local AP server
 acknowledged `3960304`, sending a Cell Phone Battery (`3860027`). RoomSanity
 was disabled, so the native visit does not establish a RoomSanity server receipt.
 
+**Separate RoomSanity-only replay.** Standard fixed Shuffle seed 176 has
+RoomSanity on, Area Keys and ability gating off, and the original east
+n490 statue `0x088C8C60` actually equips Smash (raw22) at f1325. Retain
+it on the same n490→n407→n401 feeder and exact peg route, then use the
+original entrance to n406 at f3657 (x104/y120.996). At f3664, the
+`gVisitedDoors[148]` word at `0x02028DC8` changes from 0x0000 to 0x8000:
+bit 15 of that word maps to Room 9 Chest 1 (#3961236). The Sound Player
+transport flag stays zero; no chest award, server receipt or new route
+is inferred. Two matching cold runs and three omission controls are
+sealed with SHA-256
+`e9b0eb7cd6399c151ffdb14ef6a8209dad6c5ee299064d44b5d7d764a58ab214`.
+The existing peg witness already covers this entrance. The generated
+room check remains separate from the Sound Player location.
+
 #### `peg_411_4_3`
 
 AP region: `REGION_CANDY_CONSTELLATION/ROOM_9_08`.

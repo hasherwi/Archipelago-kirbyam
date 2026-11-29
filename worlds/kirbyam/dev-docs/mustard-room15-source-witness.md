@@ -137,3 +137,29 @@ the qualifying fixed west grant, reaches the required Room 4-16 check
 in Generator and Tracker, and still emits a zero stock timer token.
 Removing only the west route makes that exact profile fail the unchanged
 source preflight. No cross-mode patch option changed.
+
+
+## East Hub4 stock timer UFO
+
+A second fixed Shuffle witness uses the original east n590 statue
+`0x088B6908` / `STATUE:353903`. This is not the east Bomb route:
+its qualifying immutable assignment is UFO. Generated seed 193 with
+100% enemy no-ability weight, unchanged stock timer, and optional
+Room 4-16 starts Normal at the canonical Central-to-Hub4 landing
+(x120/y136.996). The original east statue equips UFO at f1268;
+n590 (14,6) → n534 (3,19) occurs at f1405 and n534 (3,4) →
+n533 (39,17) at f2982. The same legal dry charge lane activates the
+original switch at f3938 (gate f3939) and n533 (7,3) → n325 (4,20)
+is observed at f4161. HP remains 6 without guard or memory writes;
+no ladder, floor-weight mechanic, west-statue grant, AP acknowledgment
+or native One-Hit qualification is implied.
+
+Two identical cold runs and matched omissions of the exact source,
+early Twister clearance, charged switch attack and final Up are sealed
+with SHA-256
+`0177ec9e740680ba6d9670e5269e3ed71971f1df455ab336c1eb92dd3795d96a`.
+The graph shares the existing Central/Hub4 and Area Key conditions,
+but matches the actual east fixed grant independently of the west.
+The native trace has keys/gating and RoomSanity off. The required-visit
+software replay turns RoomSanity on and checks Generator and Tracker
+without changing the zero stock timer token.

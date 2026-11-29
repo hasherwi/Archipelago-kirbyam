@@ -14130,6 +14130,115 @@
                       }
                     ]
                   }
+                },
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:stock_east_ufo_central",
+                        "native_room": 801
+                      },
+                      {
+                        "id": "switch_533_room16:stock_east_ufo_statue",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:stock_east_ufo_rainbow34",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:stock_east_ufo_arrival",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_east_ufo_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:stock_east_ufo_destination",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:stock_east_ufo_central"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:stock_east_ufo_door"
+                    ],
+                    "requires_guaranteed_source": {
+                      "source_key": "STATUE:353903",
+                      "ability": "UFO",
+                      "fixed": true
+                    },
+                    "sources": [
+                      {
+                        "id": "0x088B6908",
+                        "inventory_id": "room:590/template:0x088B6908",
+                        "source_key": "STATUE:353903",
+                        "node": "switch_533_room16:stock_east_ufo_statue",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Normal reaches the original east statue from the canonical lower Hub 4 landing and equips its exact fixed UFO at f1268."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:stock_east_ufo_central",
+                        "to": "switch_533_room16:stock_east_ufo_statue",
+                        "room_transition": true,
+                        "items": [
+                          "Rainbow Route North - Hub Connection"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Central mirror (15,4) to canonical lower n590 landing (8,8), then Normal approach to the exact original east statue.",
+                        "required_equipment": [
+                          "Normal"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:stock_east_ufo_statue",
+                        "to": "switch_533_room16:stock_east_ufo_rainbow34",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Use original n590 (14,6) to n534 (3,19) retaining UFO. No weight-operated floor or ladder is assumed."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_east_ufo_rainbow34",
+                        "to": "switch_533_room16:stock_east_ufo_arrival",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: UFO flies and clears only the verified dry F0/linked chain. Take original n534 (3,4) to n533 (39,17) retaining UFO."
+                      },
+                      {
+                        "from": "switch_533_room16:stock_east_ufo_arrival",
+                        "to": "switch_533_room16:stock_east_ufo_door",
+                        "capability": "switch_533_ufo_top_charge",
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Fire the fully charged left shot on the original switch with stock timing, then enter the actual n325 mirror. No persistent switch opening.",
+                        "water_state": "dry",
+                        "allowed_abilities": [
+                          "UFO"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:stock_east_ufo_door",
+                        "to": "switch_533_room16:stock_east_ufo_destination",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Exact n533 (7,3) to n325 (4,20) with UFO; no AP acknowledgement."
+                      }
+                    ]
+                  }
                 }
               ]
             },
