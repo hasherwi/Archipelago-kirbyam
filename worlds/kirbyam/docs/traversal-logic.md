@@ -1116,6 +1116,32 @@ AP server acknowledged `3960303`, sending Hunk of Meat (`3860031`). The logic re
 gated; the vanilla Cupid statue is not a Smash source. It does not infer an
 ability source from a permission, or add a connection to the other chest side.
 
+**Candy east-statue fixed Hammer route.** Fixed-Shuffle seed 175 starts from
+the canonical lower Candy hub (n490) landing x120/y136.996, with the original
+Central-to-Candy portal independently replayed in AP-owned seed 303. The
+seed 175 fixture changes only the startup presentation, then Kirby obtains
+Hammer from the original east statue `0x088C8C60` (`STATUE:35390E`) at f1325.
+Carry Hammer one crossing to n411, drive peg (4,3) at f2110, and take its
+native mirror to n405 at f2435. The witness ends at that peg-controlled
+entrance. The already-modeled downstream branch is n405 to the n403 Vitality
+side, not the n403 Spray Paint 06 side.
+
+Continuing with Hammer reaches n403 at f5214, defeats original Phan Phan at
+f5658, and opens exact big chest `0x088C5EC4` (native vitality bit 3,
+AP location `3960303`) at f6362. Peg, fight, and chest-input omission
+controls do not award it. The canonical run used a hurt guard only for
+the fight; a separate native east-presentation run cleared the full
+route with no guard. Public-safe controller SHA-256:
+`4128af3bbf3cec7a46045cf04cc71db88ae07f8f808d09f3ec4145a50afcb385`
+(canonical landing), `2299131dfabf7b39fc9f82874572f34a373c06f90302f2125c5546f8ed3418af`
+(east presentation). No AP acknowledgment in these Hammer runs.
+
+The new peg witness requires separately reachable Central upper platforms,
+the Candy Hub Connection, the Candy Area Key when enabled, and Hammer
+permission when gated. It does not require Hammer to fight Phan Phan on an
+otherwise valid approach. No live statue outcome, 100% no-ability profile,
+or other n403 compartment is inferred by this witness.
+
 #### `peg_509_32_2`
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_10`.

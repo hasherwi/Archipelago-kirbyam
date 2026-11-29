@@ -21313,6 +21313,94 @@
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1"
               }
             },
+            "hub_490_east_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+              },
+              "nodes": [
+                {
+                  "id": "peg_411:east_hammer_central",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_411:east_hammer_statue",
+                  "native_room": 490
+                },
+                {
+                  "id": "peg_411:east_hammer_arrival",
+                  "native_room": 411
+                },
+                {
+                  "id": "peg_411:east_hammer_peg",
+                  "native_room": 411
+                },
+                {
+                  "id": "peg_411:east_hammer_door",
+                  "native_room": 405
+                }
+              ],
+              "starts": [
+                "peg_411:east_hammer_central"
+              ],
+              "required_targets": [
+                "peg_411:east_hammer_peg"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "STATUE:35390E",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088C8C60",
+                  "inventory_id": "room:490/template:0x088C8C60",
+                  "source_key": "STATUE:35390E",
+                  "node": "peg_411:east_hammer_statue",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_411_4_3: acquire the original east statue Hammer from the canonical lower Candy hub arrival."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_411:east_hammer_central",
+                  "to": "peg_411:east_hammer_statue",
+                  "room_transition": true,
+                  "items": [
+                    "Candy Constellation - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Candy Constellation - Area Key"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_411_4_3: use the independently accessible Central mirror; original lower n490 Candy hub landing and east statue approach."
+                },
+                {
+                  "from": "peg_411:east_hammer_statue",
+                  "to": "peg_411:east_hammer_arrival",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_411_4_3: original n490 (14,5) to lower n411 (3,19), retaining Hammer."
+                },
+                {
+                  "from": "peg_411:east_hammer_arrival",
+                  "to": "peg_411:east_hammer_peg",
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "opens": "peg_411_4_3",
+                  "evidence": "docs/traversal-logic.md#peg_411_4_3: the original n411 peg (4,3) moves under Hammer and exposes the n405 mirror."
+                },
+                {
+                  "from": "peg_411:east_hammer_peg",
+                  "to": "peg_411:east_hammer_door",
+                  "room_transition": true,
+                  "evidence": "docs/traversal-logic.md#peg_411_4_3: exact revealed n411 (2,7) to n405, giving only the existing Room 9-09 approach to Candy Vitality."
+                }
+              ]
+            },
             "hub_490_east_smash": {
               "version": 1,
               "status": "reviewed",

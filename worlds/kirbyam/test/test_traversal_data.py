@@ -536,6 +536,75 @@ def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
 
 
 
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_candy_east_fixed_hammer_reaches_only_the_witnessed_vitality_side(tmp_path, monkeypatch, gating, keys):
+    from types import SimpleNamespace
+
+    from ..traversal import SourcePolicy
+    from ..traversal_data import graph_items, room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 175, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960303 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    prefix = "REGION_CANDY_CONSTELLATION/"
+    central = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+    graph = room_traversal_graph("peg_411_4_3", "hub_490_east_hammer", area_keys=bool(keys))
+    assert graph.access_region == central
+    statue, = graph.placements
+    assert (statue.identity, statue.source_key) == ("0x088C8C60", "STATUE:35390E")
+    assert graph.required_guaranteed_source == (statue.source_key, "Hammer") and graph.requires_fixed_grant
+    rooms = {node.key: node.room for node in graph.nodes}
+    after_copy = graph.routes[1:next(i for i, route in enumerate(graph.routes) if route.capability)]
+    assert [(rooms[r.source], rooms[r.target]) for r in after_copy] == [(490, 411)]
+    assert rooms[graph.routes[-1].target] == 405
+    items = graph_items(graph)
+    assert items == ({"Candy Constellation - Hub Connection", "Candy Constellation - Area Key"} if keys
+                     else {"Candy Constellation - Hub Connection"})
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        state, _, _ = _swept_state(multiworld)
+        raw = world._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(world, raw)
+        assert resolver.grant(statue.source_key, lambda _: True).guaranteed == {"Hammer"}
+        peg = multiworld.get_entrance(prefix + "ROOM_9_08 -> " + prefix + "ROOM_9_09", 1)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960303)
+        assert chest.parent_region.name == prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_09"
+        assert peg.can_reach(state) and chest.can_reach(state)
+        owned = items | {"Hammer Ability"}
+        reach = lambda items, room=central: SimpleNamespace(
+            has=lambda name, player: name in items,
+            can_reach_region=lambda name, player: name == room,
+        )
+        assert peg.access_rule(reach(owned))
+        for missing in items:
+            assert not peg.access_rule(reach(owned - {missing}))
+        assert not peg.access_rule(reach(owned, chest.parent_region.name))
+        if gating:
+            assert not peg.access_rule(reach(items))
+        for wrong in (
+            SourcePolicy(raw, include_statues=False), policy(0, statues=True),
+            policy(1, statues=True, pool=["Smash"]), policy(2, statues=True, pool=["Hammer"], weight=100),
+        ):
+            assert not graph.evaluate(wrong, owned, bool(gating),
+                                      allow_documented_retries=True).reaches(graph.routes[-1].target)
+        with monkeypatch.context() as cut:
+            cut.setattr(peg, "access_rule", lambda _: False)
+            isolated, checks, _ = _swept_state(multiworld)
+            assert isolated.can_reach_region(central, 1)
+            other_side = prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_01"
+            assert isolated.can_reach_region(other_side, 1)
+            assert 3960303 not in checks and not chest.can_reach(isolated)
+
+
 @pytest.mark.parametrize("fallback,advanced", [
     ("new", []),
     (["absent"], []),
