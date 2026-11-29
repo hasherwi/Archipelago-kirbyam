@@ -628,18 +628,77 @@ def test_room_source_review_cli_from_generated_slot(tmp_path, mode):
     assert '## Native room 730' in markdown
     assert 'Conditional native slot choice, not a fixed grant' in markdown
     assert 'unknown side' in markdown
+    missile = next(line for line in markdown.splitlines()
+                   if '`room:539/template:0x088C2914/encounter:63/src/bombar.c:1260/type:179`' in line)
+    assert 'Swallowable; vanilla copy: Missile' in missile
+    assert 'unknown side; acquisition unproven' in missile
     spark = next(line for line in markdown.splitlines() if '`room:591/template:0x088CB010`' in line)
     assert 'east statue platform' in spark
     if mode == AbilityRandomizationMode.option_off:
         assert 'fixed seed result: Spark;' in spark
+        assert 'fixed seed result: Missile;' in missile
     if mode == AbilityRandomizationMode.option_shuffled:
         writes = build_enemy_copy_runtime_patch_writes(slot['enemy_copy_ability_policy'], include_statues=True)
         expected, = [name for name, ability_id in ABILITY_NAME_TO_ID.items() if ability_id == writes[0x353906]]
         assert f'fixed seed result: {expected};' in spark
         assert str(slot['enemy_copy_ability_policy']['seed']) in markdown
+        missile_id = writes[0x352716]
+        expected, = [name for name, ability_id in ABILITY_NAME_TO_ID.items() if ability_id == missile_id]
+        assert f'fixed seed result: {expected};' in missile
     if mode == AbilityRandomizationMode.option_completely_random:
         mask = build_statue_runtime_allowed_mask(slot['enemy_copy_ability_policy'], include_statues=True)
         expected = sorted(name for name, ability_id in ABILITY_NAME_TO_ID.items() if mask & (1 << ability_id))
         assert len(expected) > 1 and 'Mini' not in expected
         assert 'eligible live pool: ' + ', '.join(expected) + ';' in spark
         assert 'fixed seed result' not in spark
+        expected = sorted(slot['enemy_copy_ability_policy']['allowed_abilities'])
+        assert 'eligible live pool: ' + ', '.join(expected) + ';' in missile
+        assert 'fixed seed result' not in missile
+
+def test_room_source_review_cli_reports_all_conditional_outputs_without_slot(tmp_path):
+    import subprocess
+    import sys
+
+    report = tmp_path / 'report.md'
+    coverage = tmp_path / 'coverage.json'
+    subprocess.run([
+        sys.executable, str(ROOT / 'tools/audit_ability_source_coverage.py'),
+        '--output', str(coverage), '--room-source-review', str(report),
+    ], check=True)
+    markdown = report.read_text(encoding='utf-8')
+    rows = {line.split('`')[1]: line for line in markdown.splitlines() if line.startswith('- `')}
+    physical = source_inventory()
+    encounter_ids = {identity for identity, row in physical.items() if row['source_type'] == 'encounter_spawn'}
+    assert set(rows) & encounter_ids == encounter_ids
+    assert all(markdown.count(f'- `{identity}`') == 1 for identity in encounter_ids)
+    assert all('unknown side; acquisition unproven' in rows[identity] for identity in encounter_ids)
+    assert json.loads(coverage.read_text(encoding='utf-8'))['encounter_source_candidates'] == len(encounter_ids)
+    assert 'Copy policy mode:' not in markdown
+
+    parent = 'room:539/template:0x088C2914'
+    bombar_heading = f'### Encounter outputs from `OBJ_BOMBAR` `{parent}`'
+    room_539 = markdown.split('## Native room 539\n', 1)[1].split('\n## Native room', 1)[0]
+    assert bombar_heading in room_539
+    assert 'parent body: Swallowable; vanilla copy: Missile (after defeat)' in rows[parent]
+    missile = next(rows[identity] for identity in sorted(encounter_ids)
+                   if identity.startswith(parent) and 'OBJ_BOMBAR_MISSILE' in rows[identity])
+    assert 'call site: `src/bombar.c:1260`' in missile
+    assert 'trigger: animation6' in missile and 'phase: paired missiles after launch' in missile
+    assert 'Swallowable; vanilla copy: Missile' in missile and 'parent body:' not in missile
+
+    examples = {
+        'MR_FROSTY_ICE_CUBE': 'Swallowable; vanilla copy: Normal',
+        'KING_GOLEM_GORDO': 'Cannot be swallowed',
+        'WIZ_BALLOON': 'Unknown swallow/copy result',
+        'DARK_MIND_STAR_MIX': 'Swallowable; random vanilla copy (roulette)',
+    }
+    for key, outcome in examples.items():
+        candidates = [rows[identity] for identity in encounter_ids
+                      if physical[identity].get('encounter_copy_audit_key') == key]
+        assert candidates and all(outcome in line for line in candidates)
+        if key == 'DARK_MIND_STAR_MIX':
+            assert any('candidate with mode flag 4 clear: not selected' in line for line in candidates)
+    boss_endurance = 'room:957/template:0x088D5E38/spawner-output'
+    assert f'### Encounter outputs from `OBJ_BOMBAR` `{boss_endurance}`' in markdown
+    assert 'spawned parent body:' in rows[boss_endurance]
+    assert rows[boss_endurance].endswith('[outside Adventure]')

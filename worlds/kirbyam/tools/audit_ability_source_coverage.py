@@ -136,58 +136,147 @@ def source_grant_summary(row: dict, resolver=None) -> str:
         stock = 'Conditional native slot choice, not a fixed grant'
     if resolver is None or not row.get('source_key'):
         return stock
+    return f'{stock}; {_seed_grant_summary(row, resolver)}'
+
+
+def _seed_grant_summary(row: dict, resolver) -> str:
     try:
         native_states = tuple(row.get('native_grant_states', {}).get('options', ()))
         grant = resolver.grant(row['source_key'], lambda _: True, native_states, native_room=row['native_room'])
     except KeyError:
-        return f'{stock}; seed grant not resolved'
+        return 'seed grant not resolved'
     if grant.randomized:
         pool = ', '.join(sorted(grant.abilities))
         live = f'eligible live pool: {pool}' if pool else 'no eligible copy result'
         if grant.can_fail:
             live += ' (Normal possible)'
-        return f'{stock}; {live}'
+        return live
     if native_states and grant.abilities != grant.guaranteed:
-        return f'{stock}; conditional seed results: {", ".join(sorted(grant.abilities))}'
+        return f'conditional seed results: {", ".join(sorted(grant.abilities))}'
     if grant.guaranteed:
-        names = ', '.join(sorted(grant.guaranteed))
-        return f'{stock}; fixed seed result: {names}'
-    return f'{stock}; no fixed copy result'
+        return f'fixed seed result: {", ".join(sorted(grant.guaranteed))}'
+    return 'no fixed copy result'
+
+def _encounter_copy_summary(audit_row: dict) -> str:
+    status = audit_row.get('swallow_status')
+    if status == 'not_swallowable':
+        return 'Cannot be swallowed'
+    if status != 'swallowable':
+        return 'Unknown swallow/copy result'
+    if audit_row.get('copy_result') == 'random':
+        return 'Swallowable; random vanilla copy (roulette)'
+    return f"Swallowable; vanilla copy: {audit_row['vanilla_copy']}"
 
 
-def room_source_review(inventory: dict, resolver=None) -> str:
-    """Render a room-by-room source view from the single inventory."""
+def _source_side(row: dict) -> str:
+    review = row.get('reviewed_source_compartment')
+    if review is None:
+        return 'unknown side'
+    return f"{review['compartment']}; {review['gate_side']} ({review['evidence']})"
+
+
+def _encounter_line(row: dict, enemies: dict, resolver=None) -> str:
+    audit_row = next((entry for entry in enemies.get(row.get('encounter_copy_audit_key'), {}).get(
+        'encounter_copy_audit', ()) if entry['native_type'] == row['type_id']), {})
+    contract = row.get('native_contract', {})
+    generation = row.get('generation', {})
+    phase = row.get('native_phase_selection', {})
+    states = row.get('native_grant_states', {})
+    details = [f"call site: `{generation['callsite']}`" if generation.get('callsite') else 'unknown call site']
+    for label, value in (
+        ('trigger', contract.get('activation') or contract.get('attack_selection')),
+        ('constructor', contract.get('generation_function')),
+        ('branch', contract.get('branch')),
+        ('phase', audit_row.get('phase') or states.get('state_selection')),
+        ('selection', phase.get('selection') or contract.get('selection')),
+    ):
+        if value:
+            details.append(f'{label}: {value}')
+    if 'candidate_possible_when_mode_flag4_clear' in phase:
+        possible = phase['candidate_possible_when_mode_flag4_clear']
+        details.append(f"candidate with mode flag 4 clear: {'possible' if possible else 'not selected'}")
+    results = states.get('options', ())
+    if results:
+        details.append(f"documented native-state copy possibilities: {', '.join(results)}")
+    details.append(_encounter_copy_summary(audit_row))
+    if not audit_row and row.get('native_grant') is not None:
+        details.append(f"native table value: {row['native_grant']} (not an acquisition result)")
+    if resolver is not None and audit_row.get('swallow_status') == 'swallowable' and row.get('source_key'):
+        details.append(_seed_grant_summary(row, resolver))
+    group = row.get('exclusive_generation_group')
+    if group is not None:
+        details.append(f"exclusive spawn group: `{group['id']}`")
+    details.extend((_source_side(row), 'acquisition unproven'))
+    outside = ' [outside Adventure]' if row.get('world_access', {}).get('status') == 'outside_adventure' else ''
+    return f"- `{row['id']}` `{row['native_name']}`: {'; '.join(details)}.{outside}"
+
+
+def room_source_review(inventory: dict, resolver=None, *, enemies: dict | None = None) -> str:
+    """Render static sources and conditional encounter outputs without granting access."""
+    if enemies is None:
+        enemies = json.loads((ROOT / 'data/enemies.json').read_text(encoding='utf-8'))
     by_room: dict[int, list[dict]] = {}
-    kinds = {'enemy', 'statue', 'random_statue', 'master_stand', 'miniboss', 'boss'}
-    for row in inventory['placements'] + inventory.get('generated_statue_slots', []):
+    body_kinds = {'miniboss', 'boss'}
+    kinds = {'enemy', 'statue', 'random_statue', 'master_stand'} | body_kinds
+    spawned_bodies = [row for row in inventory.get('spawner_outputs', []) if row['source_type'] in body_kinds]
+    for row in inventory['placements'] + inventory.get('generated_statue_slots', []) + spawned_bodies:
         if row['source_type'] in kinds:
             by_room.setdefault(row['native_room'], []).append(row)
+    parents = {row['id']: row for row in inventory['placements'] + inventory.get('spawner_outputs', [])}
+    encounters: dict[int | None, dict[str | None, list[dict]]] = {}
+    for row in inventory.get('encounter_sources', []):
+        identity = row.get('parent_placement')
+        parent = parents.get(identity, {})
+        native_room = parent.get('native_room', row.get('native_room'))
+        encounters.setdefault(native_room, {}).setdefault(identity, []).append(row)
     lines = [
         '# KirbyAM physical ability-source review',
         '',
-        'Placement evidence only. No route, source access, carried ability or check is granted.',
-        'Unknown means that the exact physical side of the gate has not been reviewed.',
+        'Inventory evidence only. No route, source access, carried ability or check is granted.',
+        'Unknown means that the relevant physical side or copy evidence has not been reviewed.',
         'Seed results are before permission and unlock filtering. Live pools are possibilities, not guarantees.',
-        'Rooms with no listed source records are omitted. The report does not enumerate encounter outputs.',
+        'Encounter children (including projectiles and spawned enemies) are separate from parent bodies.',
+        'A native call does not establish activation, allocation, acquisition, repeatability or route logic.',
+        'Rooms with no listed source records are omitted.',
         '',
     ]
     if resolver is not None:
         lines.extend([f"Copy policy mode: {resolver.mode}; seed: {resolver.policy.get('seed', 'not randomized')}.", ''])
     reviewed_count = sum('reviewed_source_compartment' in row for rows in by_room.values() for row in rows)
     lines += [f'{reviewed_count} reviewed physical sides; '
-              f'{sum(map(len, by_room.values())) - reviewed_count} unknown.', '']
-    for native_room, rows in sorted(by_room.items()):
-        lines += [f'## Native room {native_room}', '']
-        for row in sorted(rows, key=lambda r: r['id']):
-            review = row.get('reviewed_source_compartment')
+              f'{sum(map(len, by_room.values())) - reviewed_count} unknown.',
+              f"{len(inventory.get('encounter_sources', []))} conditional encounter output candidates.", '']
+    spawned_body_ids = {row['id'] for row in spawned_bodies}
+    rooms = by_room.keys() | encounters.keys()
+    for native_room in sorted(rooms, key=lambda room: (room is None, room if room is not None else 0)):
+        title = f'Native room {native_room}' if native_room is not None else 'Unknown native room'
+        lines += [f'## {title}', '']
+        for row in sorted(by_room.get(native_room, ()), key=lambda r: r['id']):
             source = row.get('source_key') or row['source_type']
             grant = source_grant_summary(row, resolver)
-            side = 'unknown side'
-            if review is not None:
-                side = f"{review['compartment']}; {review['gate_side']} ({review['evidence']})"
+            side = _source_side(row)
             outside = ' [outside Adventure]' if row.get('world_access', {}).get('status') == 'outside_adventure' else ''
+            if row['source_type'] in body_kinds:
+                source = row['native_name']
+                audit = enemies.get(row.get('parent_copy_audit_key'), {}).get('parent_copy_audit', {})
+                context = 'spawned parent body' if row['id'] in spawned_body_ids else 'parent body'
+                grant = f'{context}: {_encounter_copy_summary(audit)}'
+                if audit.get('when'):
+                    grant += f" ({audit['when'].replace('_', ' ')})"
+                if resolver is not None and audit.get('swallow_status') == 'swallowable' and row.get('source_key'):
+                    grant += f'; {_seed_grant_summary(row, resolver)}'
             lines.append(f"- `{row['id']}` `{source}`: {grant}; {side}.{outside}")
         lines.append('')
+        for identity, rows in sorted(encounters.get(native_room, {}).items(), key=lambda group: group[0] or ''):
+            parent = parents.get(identity)
+            label = f"`{identity}`" if identity is not None else 'unknown identity'
+            if parent is not None:
+                label = f"`{parent['native_name']}` {label}"
+            else:
+                label += ' (parent not resolved)'
+            lines += [f'### Encounter outputs from {label}', '']
+            lines.extend(_encounter_line(row, enemies, resolver) for row in sorted(rows, key=lambda row: row['id']))
+            lines.append('')
     return '\n'.join(lines)
 
 
@@ -208,14 +297,14 @@ def main():
     parser.add_argument('--acquisition-backlog', type=Path,
                         help='Also write unbound potential source records grouped by native room.')
     parser.add_argument('--room-source-review', type=Path,
-                        help='Write a human-readable physical source inventory grouped by native room.')
+                        help='Write a human-readable static and encounter source inventory by native room.')
     parser.add_argument('--slot-policy', type=Path,
                         help='Optional single generated KirbyAM slot_data JSON for the room review.')
     args = parser.parse_args()
     if args.slot_policy is not None and args.room_source_review is None:
         parser.error('--slot-policy requires --room-source-review')
-    inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text())
-    result = audit(inventory, json.loads((ROOT / 'data/regions/rooms.json').read_text()),
+    inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+    result = audit(inventory, json.loads((ROOT / 'data/regions/rooms.json').read_text(encoding='utf-8')),
                    include_references=args.acquisition_backlog is not None)
     if args.acquisition_backlog is not None:
         backlog = acquisition_backlog(inventory, result)

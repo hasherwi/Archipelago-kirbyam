@@ -215,6 +215,16 @@ Room statues retain the resolver's fixed grants; Boss Endurance sources remain
 outside Adventure. Generated statue selections are not mapped to an arbitrary
 fixed slot.
 
+The room report groups encounter-generated objects under the exact parent
+identity, including an object-spawned parent when the inventory records one.
+A parent body grant (for example, a defeated Bombar) is distinct from that
+parent's projectile grants. Child rows include the native call site, available
+trigger and phase details, and audited swallow/copy results. Normal, immunity
+to swallowing, native roulette, and unknown are separate outcomes. A source
+policy changes the candidate copy result, not whether the child is present,
+can be reached, can be acquired at that location, or qualifies as a route.
+The JSON coverage totals and acquisition backlog are unchanged.
+
 The ROM extractor preserves authored side evidence only when the canonical
 source identity, type, native room, template and coordinates still match.
 If a source moves or is missing, extraction stops for revalidation. The report
