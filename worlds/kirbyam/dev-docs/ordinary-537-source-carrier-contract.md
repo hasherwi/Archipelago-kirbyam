@@ -23,10 +23,43 @@ Two OR witnesses reuse `ordinary_hub_statues` without pruning sources or outcome
 Other actual hub sources substitute only when their real policy grants Stone and
 the existing guarded hub carry reaches190. That source/geometry-level layer is
 separate from this newly replayed actual190 source. No generic room visit or
-permission equips Stone, and no local carrier enemy is invented as another source.
+permission equips Stone. The two statue witnesses do not acquire from a local carrier enemy.
 Live included statues use the existing documented permanent-retouch fairness;
 finite positive-probability outcomes are not guarantees. Unsupported policies
 remain closed, with existing whole-policy feasibility/resampling unchanged.
+
+## Local fixed Sparky Stone
+
+Fixed-Shuffle seed 171 enters the actual n536 upper mirror (20,2) and
+arrives at n537's covered west landing (3,9). The original close-side
+Sparky (SPARKY, 0x088B5ED0) is on the approach side of the bank. Kirby
+inhales at f1611 and obtains Stone at f1757. The Stone drop clears the
+native dry F5 group (30-31,6-7), and Up at the original chest
+0x088B5FA8 sets flag 1 at f2359 (native mask 2, AP 3960514). The hurt
+guard was off before the bank and award. This is a native award, not an AP
+acknowledgment or a standalone One-Hit validation.
+
+The fixed grant is required from the exact parent placement. From the
+canonical n536 right landing x664/y216.996, a separate native Normal replay
+descends the right ladder, flies left across the pits, and follows the
+west shaft before taking the same n537 exit at f2637. P1 hurt protection is
+confined to the hostile approach and is off before the mirror; there is no
+movement, geometry, switch or portal edit. Two cold runs match, and
+omitting Up stays in n536. Feeder controller SHA-256:
+`aa4756fd141d5b431cd457942458278b436f0d6601f5d8ec0c5b92c047e8209c`.
+This joins independent n536 access, not the n542 upstream Bomb approach
+or n537 chest access. The witness uses one Normal
+mirror and zero carried crossings, respects active Stone permission, and
+does not infer equipment from live rolls. Both longer Stone and original
+Bombar witnesses remain; the new route does not change the global carry
+limit or the n537 RoomSanity and exits. Canonical public-safe controller
+digest: 4ce236be3c4ecc52a08dab85453990a42ef0c3a0357fe722f3481f05c42e3e9c.
+
+The Shuffle planner tries the full route list first. If the enlarged bounded
+search exhausts, the existing legacy-candidate search may omit this option
+while finding a roster, then still checks that roster against the full rules.
+This preserves previously solvable assignments without claiming the old
+four-location Missile shortage is still necessary under all current routes.
 
 ## Exact directed route
 

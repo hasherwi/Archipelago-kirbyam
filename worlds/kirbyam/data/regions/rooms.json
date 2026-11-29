@@ -3975,6 +3975,9 @@
           "kind": "metal",
           "native_room": 537,
           "location": "MINOR_CHEST_MUSIC_NOTE_01",
+          "repair_fallback_excludes": [
+            "local_fixed_sparky_stone"
+          ],
           "graphs": {
             "central_statues": {
               "version": 1,
@@ -4026,6 +4029,78 @@
               ],
               "required_targets": [
                 "metal_537:chest"
+              ]
+            },
+            "local_fixed_sparky_stone": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_38"
+              },
+              "nodes": [
+                {
+                  "id": "metal_537:local_stone_feeder",
+                  "native_room": 536
+                },
+                {
+                  "id": "metal_537:local_stone_arrival",
+                  "native_room": 537
+                },
+                {
+                  "id": "metal_537:local_stone_sparky",
+                  "native_room": 537
+                },
+                {
+                  "id": "metal_537:chest",
+                  "native_room": 537
+                }
+              ],
+              "starts": [
+                "metal_537:local_stone_feeder"
+              ],
+              "required_targets": [
+                "metal_537:chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "SPARKY",
+                "ability": "Stone",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088B5ED0",
+                  "inventory_id": "room:537/template:0x088B5ED0",
+                  "source_key": "SPARKY",
+                  "node": "metal_537:local_stone_sparky",
+                  "acquisition_evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: actual near-side parent Sparky inhaled as Normal before bank; no projectile, item-only acquisition, or restart."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_537:local_stone_feeder",
+                  "to": "metal_537:local_stone_arrival",
+                  "room_transition": true,
+                  "movement": "ladder",
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: from n536 canonical right landing descend the right ladder, pulse flight across pits, and use the west shaft to the upper mirror (20,2), entering n537 western covered landing (3,9) as Normal."
+                },
+                {
+                  "from": "metal_537:local_stone_arrival",
+                  "to": "metal_537:local_stone_sparky",
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: approach original west-side Sparky before the dry bank."
+                },
+                {
+                  "from": "metal_537:local_stone_sparky",
+                  "to": "metal_537:chest",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Stone"
+                  ],
+                  "water_state": "dry",
+                  "metal_evidence": {
+                    "Stone": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: From the dry west side, original Stone clears the four n537 F5 tiles (30-31,6-7); Up at native chest 0x088B5FA8 sets flag1 (AP3960514). No other room access exported."
+                  },
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: From the dry west side, original Stone clears the four n537 F5 tiles (30-31,6-7); Up at native chest 0x088B5FA8 sets flag1 (AP3960514). No other room access exported."
+                }
               ]
             },
             "stock_bombar_short_missile": {

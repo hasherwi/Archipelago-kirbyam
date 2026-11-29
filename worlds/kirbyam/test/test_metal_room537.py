@@ -341,3 +341,59 @@ def test_random_defaults_need_a_new_standard_witness_before_enforcing_rainbow_ca
     enable_candidate_carry_limit(monkeypatch)
     with pytest.raises(ValueError, match=f"No reviewed source witness for {TARGET} in mode 2"):
         setup_multiworld(KirbyAmWorld, seed=517, options=options)
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_fixed_local_sparky_stone_uses_the_west_feeder_generation_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 171, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960514 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "local_fixed_sparky_stone", bool(keys))
+    expected_access = "REGION_RAINBOW_ROUTE/ROOM_1_38"
+    assert graph.access_region == expected_access
+    assert not graph_items(graph)  # Both native rooms are in Rainbow Route.
+    assert [(source.source_key, source.identity, source.renewable) for source in graph.placements] == [
+        ("SPARKY", "0x088B5ED0", False)]
+    assert graph.required_guaranteed_source == ("SPARKY", "Stone") and graph.requires_fixed_grant
+    nodes = {node.key: node.room for node in graph.nodes}
+    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [(536, 537)]
+    assert not any(r.room_transition and r.source == graph.placements[0].node for r in graph.routes)
+    assert not any(r.opens or r.source == END for r in graph.routes)
+    assert graph.routes[-1].water_state == "dry" and graph.required_targets == {END}
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        raw = world._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(world, raw)
+        assert resolver.grant("SPARKY", lambda _: True).guaranteed == {"Stone"}
+        assert graph.evaluate(resolver, frozenset({PERMISSION}), bool(gating),
+                              advanced_logic=False).reaches(END)
+        state, _, _ = _swept_state(multiworld)
+        chest = multiworld.get_location(data.locations[LOCATION].label, 1)
+        assert chest.can_reach(state) and state.can_reach_region(expected_access, 1)
+        near = SimpleNamespace(has=lambda name, player: name == PERMISSION,
+                               can_reach_region=lambda name, player: name == expected_access)
+        assert chest.access_rule(near)
+        near.can_reach_region = lambda name, player: name == OWNER
+        assert not chest.access_rule(near)
+        near.can_reach_region = lambda name, player: name == expected_access
+        near.has = lambda *args: False
+        assert chest.access_rule(near) is not bool(gating)
+        for wrong in (policy(0), policy(1, pool=["Spark"]), policy(2, pool=["Stone"]),
+                      policy(2, pool=["Stone"], weight=100)):
+            assert not graph.evaluate(wrong, frozenset({PERMISSION}), bool(gating),
+                                      allow_documented_retries=True).reaches(END)
+        with monkeypatch.context() as withheld:
+            withheld.setattr(chest, "access_rule", lambda _: False)
+            separate, checks, _ = _swept_state(multiworld)
+            assert separate.can_reach_region(expected_access, 1)
+            assert 3960514 not in checks

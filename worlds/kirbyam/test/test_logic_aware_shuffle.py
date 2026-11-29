@@ -249,11 +249,19 @@ def _omit_east_hammer_707(monkeypatch):
     monkeypatch.delitem(row["graphs"], "east_statue_hammer")
 
 
+def _omit_local_stone_537(monkeypatch):
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_537_beginning_notes")
+    monkeypatch.delitem(row["graphs"], "local_fixed_sparky_stone")
+
+
 def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog, monkeypatch):
     from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
     _omit_east_hammer_707(monkeypatch)
     _omit_local_smash_216(monkeypatch)
+    _omit_local_stone_537(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
 
 
@@ -283,6 +291,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
 def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforce_carry_limit):
     _omit_east_hammer_707(monkeypatch)
     _omit_local_smash_216(monkeypatch)
+    _omit_local_stone_537(monkeypatch)
     import Main
 
     from ..traversal_data import room_traversal_targets
