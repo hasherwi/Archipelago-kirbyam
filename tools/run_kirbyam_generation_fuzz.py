@@ -400,10 +400,20 @@ def _shuffle_roster_rejection_evidence(message: str, log: str) -> dict[str, Any]
 
     if message != ROSTER_REJECTION:
         raise ValueError("not the exact Standard Shuffle roster rejection")
+    frames = ("generate_early", "validate_peg_assignment", "constrain_shuffled_abilities")
+    files = ("__init__.py", "peg_traversal.py", "logic_aware_shuffle.py")
+    # The current planner wraps its implementation to retry reviewed fallback
+    # catalogs. Accept only that exact extra frame, not arbitrary re-logging.
+    terminal_frames = TRACEBACK_FRAME.findall(log.rsplit(TRACEBACK_HEADER, 1)[-1])
+    if terminal_frames and terminal_frames[-1][2] == "_constrain_shuffled_abilities":
+        frames += ("_constrain_shuffled_abilities",)
+        files += ("logic_aware_shuffle.py",)
+    if tuple(frame[0].replace("\\", "/").rsplit("/", 1)[-1]
+             for frame in terminal_frames[-len(files):]) != files:
+        raise ValueError("missing expected Shuffle validation files")
     context = _rejection_context(
         message, log, error_type="worlds.kirbyam.logic_aware_shuffle.KirbyAmShuffleRosterError",
-        frames=("generate_early", "validate_peg_assignment", "constrain_shuffled_abilities"),
-        early_files=("__init__.py", "peg_traversal.py", "logic_aware_shuffle.py"),
+        frames=frames, early_files=files,
     )
     proof_lines = [line for line in log.splitlines() if line.startswith(ROSTER_EVIDENCE)]
     if len(proof_lines) != 1 or log.index(proof_lines[0]) > log.index(TRACEBACK_HEADER):

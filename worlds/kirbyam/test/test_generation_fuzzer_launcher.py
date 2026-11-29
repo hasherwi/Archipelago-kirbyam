@@ -696,7 +696,10 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
     assert bool(classified["unclassified"]) is (mutation != "none")
 
 
-@pytest.mark.parametrize("mutation", ["none", "budget", "advanced", "wrong_roster", "wrong_cut", "omitted_proof", "retired_burning", "retired_missile"])
+@pytest.mark.parametrize("mutation", [
+    "none", "wrapper", "different_wrapper", "foreign_wrapper", "budget", "advanced", "wrong_roster",
+    "wrong_cut", "omitted_proof", "retired_burning", "retired_missile",
+])
 def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str, monkeypatch) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
     from ..logic_aware_shuffle import ROSTER_EVIDENCE, ROSTER_REJECTION
@@ -760,13 +763,25 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         f'Generating for 1 player, 123 Seed {seed} with plando: items, connections\n'
         f'P1 Rolled options ({case}-0/Kirby & The Amazing Mirror): ' + json.dumps(options) + "\n"
     )
+    stage_trace = terminal_trace = trace
+    if mutation in {"wrapper", "different_wrapper", "foreign_wrapper"}:
+        frame = ('  File "/repo/worlds/kirbyam/logic_aware_shuffle.py", '
+                 'line 536, in _constrain_shuffled_abilities\n')
+        exception = "worlds.kirbyam.logic_aware_shuffle.KirbyAmShuffleRosterError:"
+        terminal_frame = frame
+        if mutation == "different_wrapper":
+            terminal_frame = frame.replace("536", "537")
+        if mutation == "foreign_wrapper":
+            frame = terminal_frame = frame.replace("logic_aware_shuffle.py", "unrelated.py")
+        stage_trace = trace.replace(exception, frame + exception)
+        terminal_trace = trace.replace(exception, terminal_frame + exception)
     if mutation != "omitted_proof":
         log += ROSTER_EVIDENCE + json.dumps({"source_policy": raw, "shortage": cut}) + "\n"
     log += (
         f"[P1] Generation stage 'generate_early' failed after 0.70s: KirbyAmShuffleRosterError: {message}\n"
         'Traceback (most recent call last):\n'
         '  File "/repo/worlds/kirbyam/generation_logging.py", line 62, in generation_stage\n'
-        + trace + 'Traceback (most recent call last):\n' + trace
+        + stage_trace + 'Traceback (most recent call last):\n' + terminal_trace
     )
     case_dir = tmp_path / "error/kirbyam" / str(case)
     case_dir.mkdir(parents=True)
@@ -776,10 +791,11 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
     report["stats"].update(success=3, failure=1)
     report["errors"] = {"kirbyam": {message: [case]}}
     outcomes = launcher.classify_minimal_rejections(report, tmp_path, shuffle_roster=True)
-    assert bool(outcomes["unsafe_rejected"]) is (mutation == "none")
-    assert bool(outcomes["unclassified"]) is (mutation != "none")
+    is_reviewed_shortage = mutation in {"none", "wrapper"}
+    assert bool(outcomes["unsafe_rejected"]) is is_reviewed_shortage
+    assert bool(outcomes["unclassified"]) is not is_reviewed_shortage
     assert report["stats"]["failure"] == 1
-    if mutation == "none":
+    if is_reviewed_shortage:
         assert outcomes["unsafe_rejected"][0]["source_proof"]["shortage"] == cut
         assert launcher.classify_minimal_rejections(report, tmp_path)["unclassified"]
 
