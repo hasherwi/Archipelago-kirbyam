@@ -239,6 +239,11 @@ def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path,
     _omit_ufo_witness(monkeypatch, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
     spray = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_221_41_12")
     monkeypatch.delitem(spray["graphs"], "short_ordinary_ufo_stone")
+    # The frozen cut predates both Hammer lanes to Candy Sound Player.
+    # Leave those witnesses in place for the current recovery replay below.
+    candy = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_401_28_30")
+    monkeypatch.delitem(candy["graphs"], "hub_490_east_hammer")
+    monkeypatch.delitem(candy["graphs"], "lower_401_fixed_cupie_hammer")
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
     with pytest.raises(KirbyAmShuffleRosterError):

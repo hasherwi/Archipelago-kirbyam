@@ -698,7 +698,7 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
 
 @pytest.mark.parametrize("mutation", [
     "none", "wrapper", "different_wrapper", "foreign_wrapper", "budget", "advanced", "wrong_roster",
-    "wrong_cut", "omitted_proof", "retired_burning", "retired_missile",
+    "wrong_cut", "omitted_proof", "retired_burning", "retired_missile", "retired_pegs",
 ])
 def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str, monkeypatch) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
@@ -707,11 +707,11 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
     import random
 
     launcher = load_launcher()
-    # Reconstruct the case 210 catalog before the short Sparky and Rocky
+    # Reconstruct the case 210 catalog before the later short metal and peg
     # alternatives. The explicitly retired examples use the current catalog.
     old_burning = mutation == "retired_burning"
     old_missile = mutation == "retired_missile"
-    if not (old_burning or old_missile):
+    if not (old_burning or old_missile or mutation == "retired_pegs"):
         from ..traversal_data import room_traversal_targets
 
         goal1 = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_557_goal1_tomato")
@@ -722,6 +722,9 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_ufo")
         spray = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_221_41_12")
         monkeypatch.delitem(spray["graphs"], "short_ordinary_ufo_stone")
+        candy = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_401_28_30")
+        monkeypatch.delitem(candy["graphs"], "hub_490_east_hammer")
+        monkeypatch.delitem(candy["graphs"], "lower_401_fixed_cupie_hammer")
     weight, case, seed, policy_seed = (
         (65, 141, 313799105, 8307571545629204188) if old_burning else
         (61, 493, 361512893, 6511953855151131244) if old_missile else
