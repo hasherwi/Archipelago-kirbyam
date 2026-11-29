@@ -283,6 +283,7 @@ def test_right_top_c_branches_use_exact_local_finite_flamer(
     assert not target.access_rule(state)
 
 
+@pytest.mark.parametrize("identity", ["bomb_708_right_c_main", "bomb_708_right_c_dead_end"])
 @pytest.mark.parametrize("advanced", [False, True])
 @pytest.mark.parametrize(("mode", "pool", "weight", "allowed"), [
     (0, None, 0, True),
@@ -290,14 +291,15 @@ def test_right_top_c_branches_use_exact_local_finite_flamer(
     (2, ["Burning"], 0, True), (2, ["Burning", "Fire"], 0, False),
     (2, ["Burning"], 100, False),
 ])
-def test_installed_right_c_main_carry_cap(
-    monkeypatch: pytest.MonkeyPatch, advanced: bool, mode: int,
+def test_installed_right_c_copy_carry_cap(
+    monkeypatch: pytest.MonkeyPatch, identity: str, advanced: bool, mode: int,
     pool: list[str] | None, weight: int, allowed: bool,
 ) -> None:
-    identity = "bomb_708_right_c_main"
     rows = tuple(row for row in rules.extra_traversal_targets() if row["native_room"] == 708)
     row = next(row for row in rows if row["id"] == identity)
-    assert {r["id"] for r in rows if r.get("enforce_standard_carry_limit")} == {identity}
+    assert {r["id"] for r in rows if r.get("enforce_standard_carry_limit")} == {
+        "bomb_708_right_c_main", "bomb_708_right_c_dead_end"
+    }
     graph = room_traversal_graph(identity, "stock_west_flamer")
     assert len(graph.routes) == 3 and sum(r.room_transition for r in graph.routes) == 2
 
@@ -309,7 +311,9 @@ def test_installed_right_c_main_carry_cap(
                              replace(middle, source="detour-a", target="detour-b"),
                              replace(middle, source="detour-b"), action))
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
-    original = rules.target_graphs
+    # Isolate the copy witness here; the independent Normal witness is
+    # exercised by test_right_top_c_branches_use_exact_local_finite_flamer.
+    monkeypatch.setattr(rules, "target_graphs", lambda *args, **kwargs: (graph,))
     target = SimpleNamespace(access_rule=lambda state: True)
     world = SimpleNamespace(
         player=1,
@@ -333,9 +337,7 @@ def test_installed_right_c_main_carry_cap(
     assert not target.access_rule(state)
     state.can_reach_region = lambda name, player: name == graph.access_region
     target.access_rule = lambda state: True
-    monkeypatch.setattr(rules, "target_graphs", lambda row, keys, **kwargs: tuple(
-        detour if resolved == graph else resolved for resolved in original(row, keys, **kwargs)
-    ))
+    monkeypatch.setattr(rules, "target_graphs", lambda *args, **kwargs: (detour,))
     rules.install_extra_traversal_rules(world)
     assert target.access_rule(state) is (allowed and advanced)
 
@@ -356,3 +358,47 @@ def test_short_shuffled_golem_missile_distinguishes_all_three_destinations(ident
     assert not graph.evaluate(SourcePolicy({"mode": 0}), permission, True, advanced_logic=False).reaches(endpoint)
     assert sum(r.room_transition for r in graph.routes) == 1
     assert any(r.loses_equipment for r in graph.routes) is (identity == "metal_708_743_dead_end")
+
+
+@pytest.mark.parametrize("seed,mode,keys,weight,advanced,accessibility", [
+    (105100, 0, 0, 0, 0, "minimal"),
+    (105100, 1, 1, 0, 0, "minimal"),
+    (517, 2, 1, 0, 0, "full"),
+    (1197, 2, 0, 100, 0, "minimal"),
+    (105100, 0, 1, 0, 1, "full"),
+])
+def test_right_c_dead_end_carry_cap_preserves_generated_seed_and_tracker(
+    monkeypatch, tmp_path, seed, mode, keys, weight, advanced, accessibility,
+):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state, _target_reach
+
+    row = next(row for row in rules.extra_traversal_targets() if row["id"] == "bomb_708_right_c_dead_end")
+    assert row["region"] == RIGHT_TOP and row["exit"] == DEAD743
+    assert row["enforce_standard_carry_limit"] is True
+    options = {
+        "random_starting_mirror": 0, "ability_randomization_mode": mode,
+        "ability_randomization_no_ability_weight": weight, "ability_randomization_statues": 1,
+        "ability_gating": 1, "area_keys": keys, "room_sanity": 0,
+        "advanced_logic": advanced, "accessibility": accessibility,
+    }
+
+    def generate(cap):
+        run = tmp_path / ("capped" if cap else "baseline")
+        run.mkdir()
+        with monkeypatch.context() as patch:
+            if not cap:
+                patch.setitem(row, "enforce_standard_carry_limit", False)
+            original, decoded, _ = _generate(patch, run, seed, [options])
+            tracker = _rebuild_filled_archive(decoded, original)
+            generated = _target_reach(original, row, _swept_state(original))
+            assert generated == _target_reach(tracker, row, _swept_state(tracker))
+            assert generated.checks == frozenset(decoded["locations"][1]) and generated.goal
+            assert generated.target
+            return generated, decoded
+
+    original, base = generate(False)
+    capped, verified = generate(True)
+    assert capped == original
+    for field in ("locations", "slot_data", "precollected_items"):
+        assert base[field] == verified[field], field

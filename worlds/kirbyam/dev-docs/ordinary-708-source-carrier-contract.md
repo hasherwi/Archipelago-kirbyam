@@ -134,6 +134,24 @@ and remains available without Burning; the certified detached climb gives
 no new Metal or 707 route. No generic RIGHT_TOP descent or bottom-side join
 is granted.
 
+### Standard carry guard on the optional right C dead end
+
+The exact `bomb_708_right_c_dead_end` exit now uses the three-native-room
+Standard guard, matching the already capped optional right C main branch.
+Its two-crossing west Flamer witness is unchanged. The independent
+`normal_from_right_top` witness from the actual n706 lower arrival is also
+unchanged: Normal activates C and takes n708 `(28,28)` from the right bank.
+It gives neither the main branch nor a crossing through the metal divider.
+
+The [paired generation test](../test/test_metal_room708.py) compares the
+actual filled archive and Tracker with and without this one flag in Off,
+Shuffle, and Completely Random (including 100% No Ability Weight), and
+checks Advanced separately. The sampled check placements, slot settings,
+precollects, all-check reachability, and goal are identical. A synthetic
+four-crossing negative control for each copy witness is rejected in
+Standard and retained in Advanced; it is not a new physical route. No
+other n708 entrance, check, timing, or source roster changes.
+
 ## Remaining qualifications
 
 Fresh right-to-left metal passage, RIGHT_TOP descent, bottom-return ascent and

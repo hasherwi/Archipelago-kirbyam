@@ -38,8 +38,8 @@ _NEW_SOURCES = ('BOMBAR@0x088C2914', 'GOLEM@0x088BC580', 'WADDLE_DOO@0x088BCCDC'
 
 
 _CARRY_QUALIFIED_TARGETS = {
-    "fuse_126", "fuse_827", "bomb_708_right_c_main",
-    "peg_513_4_7", "peg_527_56_16", "peg_527_18_13",
+    "fuse_126", "fuse_827", "bomb_708_right_c_main", "bomb_708_right_c_dead_end",
+    "peg_513_4_7", "peg_527_56_16", "peg_527_18_13", "peg_605_12_24",
 }
 
 

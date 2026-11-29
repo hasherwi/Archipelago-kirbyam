@@ -5097,6 +5097,7 @@
             },
             {
               "id": "bomb_708_right_c_dead_end",
+              "enforce_standard_carry_limit": true,
               "kind": "block",
               "native_room": 708,
               "exit": "REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END",
