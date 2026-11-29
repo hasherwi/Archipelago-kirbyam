@@ -6,7 +6,7 @@ import json
 import pytest
 
 from .. import goal_reporting_data, rules, traversal_rules
-from ..data import data, load_json_data
+from ..data import _parse_address_catalog, data, load_json_data
 from ..options import Goal
 
 
@@ -107,3 +107,17 @@ def test_invalid_permission_binding_fails_validation(replacement) -> None:
     abilities["Ice"]["progression_permission"] = replacement
     with pytest.raises(ValueError, match="Invalid Kirby permission promotion"):
         traversal_rules._compile_progression_permissions(rooms, abilities)
+
+
+
+def test_addresses_require_the_current_transport_and_native_groups() -> None:
+    raw = load_json_data("addresses.json")
+    transport, native, rom = _parse_address_catalog(raw)
+    assert transport == data.transport_ram_addresses
+    assert native == data.native_ram_addresses
+    assert rom == data.rom_addresses
+    assert data.ram_addresses == transport | native
+    with pytest.raises(ValueError, match="transport and native maps"):
+        _parse_address_catalog({"ram": {"legacy": "0x02000000"}, "rom": {}})
+    with pytest.raises(ValueError, match="repeats a key"):
+        _parse_address_catalog({"ram": {"transport": {"a": 1}, "native": {"a": 2}}, "rom": {}})

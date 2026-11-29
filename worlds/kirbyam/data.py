@@ -423,40 +423,32 @@ def _parse_item_catalog(
     return items, key_to_id, tuple(traps)
 
 
+def _parse_address_catalog(raw: object) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+    if not isinstance(raw, dict) or set(raw) != {"ram", "rom"}:
+        raise ValueError("addresses.json must declare ram and rom maps")
+    ram, rom = raw["ram"], raw["rom"]
+    if not isinstance(ram, dict) or set(ram) != {"transport", "native"}:
+        raise ValueError("addresses.json ram must declare transport and native maps")
+
+    def parse_map(values: object) -> dict[str, int]:
+        if not isinstance(values, dict):
+            raise ValueError("addresses.json address maps must be objects")
+        return {name: _parse_int(value) for name, value in values.items()}
+
+    transport, native = parse_map(ram["transport"]), parse_map(ram["native"])
+    if transport.keys() & native.keys():
+        raise ValueError("addresses.json repeats a key in transport and native RAM")
+    normalized_rom = {name: _normalize_gba_rom_address(value) for name, value in parse_map(rom).items()}
+    return transport, native, normalized_rom
+
+
 def _init() -> None:  # noqa: C901
-    # Optional addresses.json.
-    # Supports both old flat schema:
-    #   {"ram": {"key": "0x..."}, "rom": {...}}
-    # and new grouped schema:
-    #   {"ram": {"transport": {...}, "native": {...}}, "rom": {...}}
-    addresses_json = _maybe_load_json_data("addresses.json")
-    if isinstance(addresses_json, dict):
-        ram = addresses_json.get("ram", {})
-        rom = addresses_json.get("rom", {})
-
-        def _load_addr_map(src: dict[str, Any], dst: dict[str, int]) -> None:
-            for k, v in src.items():
-                dst[k] = _parse_int(v)
-
-        if isinstance(ram, dict):
-            transport = ram.get("transport")
-            native = ram.get("native")
-            if isinstance(transport, dict) or isinstance(native, dict):
-                if isinstance(transport, dict):
-                    _load_addr_map(transport, data.transport_ram_addresses)
-                if isinstance(native, dict):
-                    _load_addr_map(native, data.native_ram_addresses)
-            else:
-                # Backward compatibility with flat ram schema.
-                _load_addr_map(ram, data.transport_ram_addresses)
-
-            # Preserve legacy access path while introducing grouped maps.
-            data.ram_addresses.update(data.transport_ram_addresses)
-            data.ram_addresses.update(data.native_ram_addresses)
-
-        if isinstance(rom, dict):
-            for k, v in rom.items():
-                data.rom_addresses[k] = _normalize_gba_rom_address(_parse_int(v))
+    transport, native, rom = _parse_address_catalog(load_json_data("addresses.json"))
+    data.transport_ram_addresses.update(transport)
+    data.native_ram_addresses.update(native)
+    data.ram_addresses.update(transport)
+    data.ram_addresses.update(native)
+    data.rom_addresses.update(rom)
 
     (
         data.items,
@@ -464,7 +456,7 @@ def _init() -> None:  # noqa: C901
         data.available_trap_item_labels,
     ) = _parse_item_catalog(load_json_data("items.json"))
 
-    # Load locations.json (+ optional locations_*.json fragments)
+    # Load physical checks from the single authored location catalog.
     # Expected forms:
     #   { "LOC_KEY": {"label":"...", "parent_region":"REGION_X", "default_item":"ITEM_KEY" or item_id,
     #                "category":"SHARD", "tags":[...], "location_id":123,
@@ -475,20 +467,6 @@ def _init() -> None:  # noqa: C901
         raise TypeError("locations.json must be a JSON object mapping location keys to attributes")
 
     merged_locations_json: dict[str, Any] = dict(locations_json)
-    for filename in _list_data_files(""):
-        if not isinstance(filename, str):
-            continue
-        if not filename.lower().startswith("locations_") or not filename.lower().endswith(".json"):
-            continue
-        fragment = load_json_data(filename)
-        if not isinstance(fragment, dict):
-            raise TypeError(f"{filename} must be a JSON object mapping location keys to attributes")
-        duplicate_keys = set(merged_locations_json.keys()) & set(fragment.keys())
-        if duplicate_keys:
-            dup_list = sorted(duplicate_keys)
-            raise ValueError(f"Location keys defined multiple times across location datasets: {dup_list}")
-        merged_locations_json.update(fragment)
-
     # Build Room Sanity locations from room topology metadata.
     room_sanity_locations = _load_room_sanity_locations_from_room_subareas()
     duplicate_room_sanity = set(merged_locations_json.keys()) & set(room_sanity_locations.keys())
