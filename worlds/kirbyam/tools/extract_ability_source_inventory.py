@@ -490,6 +490,65 @@ def other_encounter_contract(source_hashes: dict, type_id: int, callsite: str) -
     return result
 
 
+PROJECTILE_INHALE_HASHES = {
+    'asm/code_08032E98.s': 'e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a',
+    'data/object.s': '5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1',
+    'src/kirby.c': '041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722',
+    'src/object.c': OBJECT_REVIEW_SHA256,
+}
+
+
+def late_projectile_contract(rom: bytes, source_hashes: dict, type_id: int, callsite: str) -> dict | None:
+    if (type_id, callsite) not in {
+        (181, 'src/wiz.c:732'), (183, 'src/wiz.c:857'), (183, 'src/wiz.c:866'),
+        (212, 'src/dark_mind.c:11621'), (212, 'src/dark_mind.c:11638'),
+    }:
+        return None
+    native = callsite.split(':')[0]
+    expected = (DARK_MIND_REVIEW_SHA256 if type_id == 212 else OTHER_ENCOUNTER_REVIEW_SHA256['wiz'])
+    hashes = {native: expected, **PROJECTILE_INHALE_HASHES}
+    if any(source_hashes.get(path) != digest for path, digest in hashes.items()):
+        raise ValueError('Late encounter projectile contracts require the reviewed native source hashes')
+    address = 0x35164E + 24 * type_id
+    if rom[address] != 0:
+        raise ValueError('Late projectile native copy table does not match the reviewed Normal byte')
+    contract = {
+        'status': 'conditional_native_contract', 'source_sha256': expected,
+        'dependency_sha256': hashes, 'attack_entry_guaranteed': False,
+        'allocation_success_certified': False, 'acquisition': 'not_certified',
+        'repeatability': 'not_certified',
+    }
+    if type_id == 212:
+        first = callsite.endswith(':11621')
+        contract.update(
+            generation_function='sub_08117964' if first else 'sub_08117A9C',
+            activation='later DarkMindTrigger attack invokes the corresponding launch helper',
+            branch=('optional horizontal spread when a4 is nonzero' if first
+                    else 'facing-dependent horizontal offset and caller-specified vertical offset'),
+            parent_attachment=('launch helper explicitly assigns original parent' if first
+                               else 'launch helper does not explicitly assign a parent after construction'),
+            root_to_phase_lineage='unresolved for candidate controller contexts',
+            intake_gate=('sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale '
+                         'branch for type <= 0xD4. Both launch callbacks retain that mask.'),
+        )
+    else:
+        optional = callsite.endswith(':866')
+        contract.update(
+            generation_function='sub_080E9384' if type_id == 181 else 'sub_080E96F8',
+            activation='sub_080E9034: header.unk1 == 0x28 invokes the hat item selector',
+            branch=('selector0 or selector8 with the second binary draw nonzero' if type_id == 181 else
+                    'selector2 or selector9 with the second binary draw nonzero; ' +
+                    ('second balloon attempted only if a2 ? (Rand16() & 3) != 0 : (Rand16() & 3) == 0'
+                     if optional else 'first balloon attempted when helper runs')),
+            parent_attachment='creating Wiz', parent_expiry_callback='sub_0809F840',
+            output_relationship=('one football constructor call' if type_id == 181
+                                 else 'one first balloon plus a separate conditional second balloon'),
+            intake_gate=('native live object uses ordinary intake; constructor and flight callback do not set '
+                         'unk5C mask 0x20. The initialized copy byte is Normal, not a randomized source.'),
+        )
+    return contract
+
+
 def parent_expiry_predicate(contract, source_hashes):
     """Conditional shared callback semantics, never a guaranteed lifetime edge."""
     callbacks = (contract.get('parent_expiry_callback'), contract.get('initial_parent_expiry_callback'))
@@ -857,7 +916,8 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
     source_hashes = {'include/constants/object_types.h':
                      hashlib.sha256((decomp / 'include/constants/object_types.h').read_bytes()).hexdigest()}
     for relative in ('src/waddle_dee.c', 'src/waddle_doo.c', 'src/parasol.c', 'src/bronto_burt.c', 'src/golem.c', 'include/data.h', 'include/object.h', 'src/code_080023A4.c', 'src/ability_objects.c',
-                     'src/object.c', 'src/bonus.c', 'src/chest.c', 'src/level.c'):
+                     'src/object.c', 'src/bonus.c', 'src/chest.c', 'src/level.c',
+                     'src/kirby.c', 'asm/code_08032E98.s', 'data/object.s'):
         source_hashes[relative] = hashlib.sha256((decomp / relative).read_bytes()).hexdigest()
     calls = []
     pending_types = set(encounter_types)
@@ -945,6 +1005,9 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                 source_hashes.get('src/object.c', ''), record['type_id'], record['generation']['callsite'])
             if contract is not None:
                 record['native_contract'] = contract
+        contract = late_projectile_contract(rom, source_hashes, record['type_id'], record['generation']['callsite'])
+        if contract is not None:
+            record['native_contract'] = contract
         contract = other_encounter_contract(source_hashes, record['type_id'], record['generation']['callsite'])
         if contract is not None:
             record['native_contract'] = contract

@@ -14,7 +14,7 @@
     "worlds/kirbyam/phone_traversal.py": "2ca0753f419103a105ba3b564c23204a4208ab14052d92de841d77cce71b9233",
     "worlds/kirbyam/rules.py": "94924f50c3d295a529ff8e8b9f8fa94659915126720f8b7e9d5fc3194fbe1ecf",
     "worlds/kirbyam/ability_source_inventory.py": "f56391252ea884ec321af026cda4d11e7c3310f7a81e4d438a550d2def073e33",
-    "worlds/kirbyam/data/ability_source_inventory.json": "138d338f209dd96a89796ae5501e7d102df798296a8dcb8476e34d3c55eae69d"
+    "worlds/kirbyam/data/ability_source_inventory.json": "b19761d87bc8c16d3973a05e04ca3506993502bbce15e04da603b640f6218bd0"
   },
   "witnesses": 187,
   "variants": 374,

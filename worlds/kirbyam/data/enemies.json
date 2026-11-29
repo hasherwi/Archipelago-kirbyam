@@ -1174,11 +1174,11 @@
       {
         "native_type": 183,
         "native_name": "OBJ_WIZ_BALLOON",
-        "swallow_status": "unknown",
-        "vanilla_copy": null,
-        "copy_result": null,
-        "phase": "balloon approach and pop phases not fully verified",
-        "evidence": "src/wiz.c:872"
+        "swallow_status": "swallowable",
+        "vanilla_copy": "Normal",
+        "copy_result": "fixed",
+        "phase": "live native balloon flight; swallowing supplies no ability",
+        "evidence": "src/wiz.c:872-952; src/object.c:InitObject and sub_0809C48C; asm/code_08032E98.s:sub_080365C8; native copy byte 0x352776 is zero."
       }
     ]
   },
@@ -1398,11 +1398,11 @@
       {
         "native_type": 212,
         "native_name": "OBJ_UNKNOWN_D4",
-        "swallow_status": "unknown",
+        "swallow_status": "not_swallowable",
         "vanilla_copy": null,
         "copy_result": null,
-        "phase": "later-phase hazard; constructor and collision coverage not complete",
-        "evidence": "src/dark_mind.c:sub_08106508"
+        "phase": "live later-phase D4 hazard; constructor's reject bit stays set during flight",
+        "evidence": "data/object.s:sub_08117BBC constructor; src/dark_mind.c:11643-11663,11890-11901,12093-12117; asm/code_08032E98.s:_080367A6 rejects inhale with target unk5C mask 0x20 and type <= 0xD4."
       }
     ]
   }

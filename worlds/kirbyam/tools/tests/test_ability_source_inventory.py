@@ -553,7 +553,7 @@ class ParentExpiryPredicateTests(unittest.TestCase):
                 self.assertEqual(expected['parent_trigger'],{'any':[{'flags_mask_set':4096},{'hp_lte':0}]})
                 self.assertEqual(expected['child_protection'],{'field':'base.unkC','mask':1024,'must_be_clear':True})
                 self.assertIn('spawner slot reclamation',expected['not_certified'])
-        self.assertEqual(recorded,210)
+        self.assertEqual(recorded, 213)  # Includes the three exact Wiz output call sites.
 
     def test_parent_attachment_without_callback_has_no_expiry_predicate(self):
         self.assertIsNone(extract.parent_expiry_predicate({'parent_attachment':'Wiz','initial_parent_expiry_callback':None},{}))
@@ -595,3 +595,41 @@ def test_reviewed_compartments_survive_only_identical_physical_regeneration():
     row['position_pixels'][0] += 1
     with unittest.TestCase().assertRaisesRegex(ValueError, 'needs revalidation'):
         extract.preserve_reviewed_compartments(original, clean)
+
+class LateProjectileContractTests(unittest.TestCase):
+    def test_pinned_balloon_spawn_calls_and_d4_later_phase_are_distinct(self):
+        import json
+
+        inventory = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+        rows = [r for r in inventory['encounter_sources'] if r['type_id'] in {181, 183, 212}]
+        self.assertEqual(len(rows), 25)
+        hashes = inventory['decomp_file_sha256']
+        copy_table = bytes(0x352A2F)
+        for row in rows:
+            callsite = row['generation']['callsite']
+            contract = extract.late_projectile_contract(copy_table, hashes, row['type_id'], callsite)
+            self.assertEqual(generation_contract_before_shared_expiry(row, inventory), contract)
+            self.assertEqual(row['access']['status'], 'unresolved')
+            self.assertEqual(row['native_grant'], 'Normal')
+            self.assertIsNone(row['source_key'])
+            self.assertFalse(contract['attack_entry_guaranteed'])
+            self.assertEqual(contract['repeatability'], 'not_certified')
+            if row['type_id'] == 212:
+                self.assertIn('type <= 0xD4', contract['intake_gate'])
+                self.assertIn('unresolved', contract['root_to_phase_lineage'])
+            elif row['type_id'] == 183:
+                self.assertIn('second balloon attempted only if' if callsite.endswith(':866')
+                              else 'first balloon attempted', contract['branch'])
+
+    def test_changed_inhale_hook_or_copy_byte_invalidates_contract(self):
+        import json
+
+        inventory = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+        hashes = inventory['decomp_file_sha256']
+        copy_table = bytearray(0x352A2F)
+        with self.assertRaisesRegex(ValueError, 'reviewed native source hashes'):
+            extract.late_projectile_contract(
+                copy_table, dict(hashes, **{'asm/code_08032E98.s': 'changed'}), 212, 'src/dark_mind.c:11621')
+        copy_table[0x352776] = 1
+        with self.assertRaisesRegex(ValueError, 'native copy table'):
+            extract.late_projectile_contract(copy_table, hashes, 183, 'src/wiz.c:857')

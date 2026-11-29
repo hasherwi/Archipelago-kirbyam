@@ -17,6 +17,9 @@
     "src/bonus.c": "ba86c00c5cca79e3137e155985c8792372293c63e7a22c23dfe02865aac201c7",
     "src/chest.c": "6ac415dd5ba59ad5441b8e0c9f7d3b086b63b026cdb2e40eaa3e8fee4de5451f",
     "src/level.c": "fb2b396338b76e9d9c72e0a2a1ec245d2193818308c8746353212af52ddd0d85",
+    "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+    "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+    "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
     "src/mr_frosty.c": "6efd791e49aa53cc2b6c272007ecc1f2c69a28cb7e45193daa118a3871e0e209",
     "src/bonkers.c": "10f5a98389ba5760df3ce46ca0bcb22d4c27d86eb4a54c00f0b4096daeb92e97",
     "src/phan_phan.c": "647caf06d0880c4a7632f7c2e7b117c38b53b3ad02f1783f74cf805340822a09",
@@ -156019,6 +156022,61 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "850ead2af3f3eaaa092fa5e3647d18b6685c743eb0374e2eec87995bf0a14102",
+        "dependency_sha256": {
+          "src/wiz.c": "850ead2af3f3eaaa092fa5e3647d18b6685c743eb0374e2eec87995bf0a14102",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_080E9384",
+        "activation": "sub_080E9034: header.unk1 == 0x28 invokes the hat item selector",
+        "branch": "selector0 or selector8 with the second binary draw nonzero",
+        "parent_attachment": "creating Wiz",
+        "parent_expiry_callback": "sub_0809F840",
+        "output_relationship": "one football constructor call",
+        "intake_gate": "native live object uses ordinary intake; constructor and flight callback do not set unk5C mask 0x20. The initialized copy byte is Normal, not a randomized source.",
+        "parent_expiry_predicate": {
+          "function": "object.c:sub_0809F840",
+          "source_sha256": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645",
+          "requires_callback_execution": true,
+          "parent_trigger": {
+            "any": [
+              {
+                "flags_mask_set": 4096
+              },
+              {
+                "hp_lte": 0
+              }
+            ]
+          },
+          "child_protection": {
+            "field": "base.unkC",
+            "mask": 1024,
+            "must_be_clear": true
+          },
+          "effects": {
+            "child_hp": 0,
+            "child_flags_or": 4096,
+            "death_effect": "sub_0809DA30 only if child destruction flag was previously clear"
+          },
+          "scope": "When this callback executes with its original parent; neither parent HP0 alone nor attachment alone proves expiry.",
+          "not_certified": [
+            "callback retention in later phases",
+            "physical destruction timing",
+            "spawner slot reclamation",
+            "safe reacquisition",
+            "room reset or revival"
+          ]
+        }
+      },
       "encounter_copy_audit_key": "WIZ_FOOTBALL"
     },
     {
@@ -156126,6 +156184,61 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "850ead2af3f3eaaa092fa5e3647d18b6685c743eb0374e2eec87995bf0a14102",
+        "dependency_sha256": {
+          "src/wiz.c": "850ead2af3f3eaaa092fa5e3647d18b6685c743eb0374e2eec87995bf0a14102",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_080E96F8",
+        "activation": "sub_080E9034: header.unk1 == 0x28 invokes the hat item selector",
+        "branch": "selector2 or selector9 with the second binary draw nonzero; first balloon attempted when helper runs",
+        "parent_attachment": "creating Wiz",
+        "parent_expiry_callback": "sub_0809F840",
+        "output_relationship": "one first balloon plus a separate conditional second balloon",
+        "intake_gate": "native live object uses ordinary intake; constructor and flight callback do not set unk5C mask 0x20. The initialized copy byte is Normal, not a randomized source.",
+        "parent_expiry_predicate": {
+          "function": "object.c:sub_0809F840",
+          "source_sha256": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645",
+          "requires_callback_execution": true,
+          "parent_trigger": {
+            "any": [
+              {
+                "flags_mask_set": 4096
+              },
+              {
+                "hp_lte": 0
+              }
+            ]
+          },
+          "child_protection": {
+            "field": "base.unkC",
+            "mask": 1024,
+            "must_be_clear": true
+          },
+          "effects": {
+            "child_hp": 0,
+            "child_flags_or": 4096,
+            "death_effect": "sub_0809DA30 only if child destruction flag was previously clear"
+          },
+          "scope": "When this callback executes with its original parent; neither parent HP0 alone nor attachment alone proves expiry.",
+          "not_certified": [
+            "callback retention in later phases",
+            "physical destruction timing",
+            "spawner slot reclamation",
+            "safe reacquisition",
+            "room reset or revival"
+          ]
+        }
+      },
       "encounter_copy_audit_key": "WIZ_BALLOON"
     },
     {
@@ -156153,6 +156266,61 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "850ead2af3f3eaaa092fa5e3647d18b6685c743eb0374e2eec87995bf0a14102",
+        "dependency_sha256": {
+          "src/wiz.c": "850ead2af3f3eaaa092fa5e3647d18b6685c743eb0374e2eec87995bf0a14102",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_080E96F8",
+        "activation": "sub_080E9034: header.unk1 == 0x28 invokes the hat item selector",
+        "branch": "selector2 or selector9 with the second binary draw nonzero; second balloon attempted only if a2 ? (Rand16() & 3) != 0 : (Rand16() & 3) == 0",
+        "parent_attachment": "creating Wiz",
+        "parent_expiry_callback": "sub_0809F840",
+        "output_relationship": "one first balloon plus a separate conditional second balloon",
+        "intake_gate": "native live object uses ordinary intake; constructor and flight callback do not set unk5C mask 0x20. The initialized copy byte is Normal, not a randomized source.",
+        "parent_expiry_predicate": {
+          "function": "object.c:sub_0809F840",
+          "source_sha256": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645",
+          "requires_callback_execution": true,
+          "parent_trigger": {
+            "any": [
+              {
+                "flags_mask_set": 4096
+              },
+              {
+                "hp_lte": 0
+              }
+            ]
+          },
+          "child_protection": {
+            "field": "base.unkC",
+            "mask": 1024,
+            "must_be_clear": true
+          },
+          "effects": {
+            "child_hp": 0,
+            "child_flags_or": 4096,
+            "death_effect": "sub_0809DA30 only if child destruction flag was previously clear"
+          },
+          "scope": "When this callback executes with its original parent; neither parent HP0 alone nor attachment alone proves expiry.",
+          "not_certified": [
+            "callback retention in later phases",
+            "physical destruction timing",
+            "spawner slot reclamation",
+            "safe reacquisition",
+            "room reset or revival"
+          ]
+        }
+      },
       "encounter_copy_audit_key": "WIZ_BALLOON"
     },
     {
@@ -171916,6 +172084,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -171943,6 +172132,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -171970,6 +172180,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -171997,6 +172228,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -172024,6 +172276,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -172051,6 +172324,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -172078,6 +172372,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -172105,6 +172420,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -175419,6 +175755,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -175446,6 +175803,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195195,6 +195573,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195222,6 +195621,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195249,6 +195669,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195276,6 +195717,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195303,6 +195765,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195330,6 +195813,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117964",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "optional horizontal spread when a4 is nonzero",
+        "parent_attachment": "launch helper explicitly assigns original parent",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195357,6 +195861,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195384,6 +195909,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195411,6 +195957,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195438,6 +196005,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195465,6 +196053,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {
@@ -195492,6 +196101,27 @@
         "reason": "Requires branch/activation, acquisition and encounter-lifetime evidence."
       },
       "repeatability": "unresolved",
+      "native_contract": {
+        "status": "conditional_native_contract",
+        "source_sha256": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+        "dependency_sha256": {
+          "src/dark_mind.c": "841b204cd3edf9129b59207ff731cfc651917a529efede581569009bd3b7f158",
+          "asm/code_08032E98.s": "e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a",
+          "data/object.s": "5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1",
+          "src/kirby.c": "041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722",
+          "src/object.c": "a8dafe88feef039bf1e707a8f238283e9e753029198f7fb613fbe9837b9be645"
+        },
+        "attack_entry_guaranteed": false,
+        "allocation_success_certified": false,
+        "acquisition": "not_certified",
+        "repeatability": "not_certified",
+        "generation_function": "sub_08117A9C",
+        "activation": "later DarkMindTrigger attack invokes the corresponding launch helper",
+        "branch": "facing-dependent horizontal offset and caller-specified vertical offset",
+        "parent_attachment": "launch helper does not explicitly assign a parent after construction",
+        "root_to_phase_lineage": "unresolved for candidate controller contexts",
+        "intake_gate": "sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale branch for type <= 0xD4. Both launch callbacks retain that mask."
+      },
       "encounter_copy_audit_key": "UNKNOWN_D4"
     },
     {

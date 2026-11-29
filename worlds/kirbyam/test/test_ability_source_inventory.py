@@ -551,7 +551,8 @@ def test_encounter_output_audit_keeps_normal_immunity_unknown_and_mix_distinct()
     audit = {row['type_id']: encounter_copy_audit_for_placement(row) for row in audited}
     assert (audit[166].swallow_status, audit[166].vanilla_copy) == ('swallowable', 'Normal')
     assert (audit[156].swallow_status, audit[156].vanilla_copy) == ('not_swallowable', None)
-    assert (audit[183].swallow_status, audit[183].vanilla_copy) == ('unknown', None)
+    assert (audit[183].swallow_status, audit[183].vanilla_copy) == ('swallowable', 'Normal')
+    assert (audit[212].swallow_status, audit[212].vanilla_copy) == ('not_swallowable', None)
     assert (audit[206].swallow_status, audit[206].copy_result, audit[206].vanilla_copy) == (
         'swallowable', 'random', None)
     assert audit[178].vanilla_copy == 'Bomb'
@@ -715,7 +716,8 @@ def test_room_source_review_cli_reports_all_conditional_outputs_without_slot(tmp
     examples = {
         'MR_FROSTY_ICE_CUBE': 'Swallowable; vanilla copy: Normal',
         'KING_GOLEM_GORDO': 'Cannot be swallowed',
-        'WIZ_BALLOON': 'Unknown swallow/copy result',
+        'WIZ_BALLOON': 'Swallowable; vanilla copy: Normal',
+        'UNKNOWN_D4': 'Cannot be swallowed',
         'DARK_MIND_STAR_MIX': 'Swallowable; random vanilla copy (roulette)',
     }
     for key, outcome in examples.items():
@@ -724,6 +726,8 @@ def test_room_source_review_cli_reports_all_conditional_outputs_without_slot(tmp
         assert candidates and all(outcome in line for line in candidates)
         if key == 'DARK_MIND_STAR_MIX':
             assert any('candidate with mode flag 4 clear: not selected' in line for line in candidates)
+    unknown = next(rows[identity] for identity in encounter_ids if 'OBJ_SCROLL_LOCK' in rows[identity])
+    assert 'Unknown swallow/copy result' in unknown
     boss_endurance = 'room:957/template:0x088D5E38/spawner-output'
     assert f'### Encounter outputs from `OBJ_BOMBAR` `{boss_endurance}`' in markdown
     assert 'spawned parent body:' in rows[boss_endurance]
