@@ -321,3 +321,24 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
         for inspect in (build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows):
             with pytest.raises(ValueError, match="exchange"):
                 inspect(invalid, statues)
+
+def test_room16_shuffle_can_trade_unused_single_copy_enemy_grant():
+    # Seed 453082770, case 319 in the expanded 2,000-seed solo run.
+    raw = {**base_policy(weight=34), "seed": 12982040749460247816}
+    from ..logic_aware_shuffle import _constraints, _pool_exchange_candidates, proven_roster_shortage
+
+    settings = dict(include_statues=True, require_all=True, room16=True, area_keys=True)
+    initial = shuffled_source_grants(raw, True)
+    proof = proven_roster_shortage(raw, **settings)
+    assert proof is not None and proof["ability"] == "Missile"
+    degree = Counter(key for c in _constraints(SourcePolicy(raw, True), True, True, True)
+                     for key in c.source_keys)
+    candidates = _pool_exchange_candidates(proof, initial, degree)
+    assert ("METAL_GUARDIAN", "STATUE:35390D") in candidates
+    for enemy, statue in candidates:
+        assert degree[enemy] == 0 or counts_by_pool(raw, True)[0][initial[enemy]] > 1
+        assert initial[statue] == "Missile"
+    selected = constrain_shuffled_abilities(raw, **settings)
+    assert selected[SHUFFLE_POOL_EXCHANGE] == ("METAL_GUARDIAN", "STATUE:35390D")
+    assert Counter(shuffled_source_grants(selected, True).values()) == Counter(initial.values())
+    assert static_room16_witness(SourcePolicy(selected, True))

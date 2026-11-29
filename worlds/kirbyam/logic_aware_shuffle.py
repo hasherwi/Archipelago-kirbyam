@@ -29,6 +29,7 @@ _MAX_DONORS_PER_GRANT = 3
 _BRANCH_WIDTH = 4
 _MAX_ROSTER_CUT_CAPACITY = 3
 _MAX_POOL_EXCHANGES_TO_TRY = 4
+_MAX_UNREFERENCED_EXCHANGES_TO_TRY = 8
 _REPAIR_FIELDS = {SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS}
 ROSTER_EVIDENCE = "KirbyAM Standard Shuffle roster evidence: "
 ROSTER_REJECTION = (
@@ -266,11 +267,16 @@ def _pool_exchange_candidates(shortage: dict[str, Any], grants: dict[str, str],
     enemies = {key: grant for key, grant in grants.items() if not key.startswith("STATUE:")}
     counts = Counter(enemies.values())
     donors = sorted((key for key, grant in enemies.items()
-                     if key not in cut_keys and grant not in {"Normal", "Mini", needed} and counts[grant] > 1),
+                     if key not in cut_keys and grant not in {"Normal", "Mini", needed}),
                     key=lambda key: (degree[key], -counts[enemies[key]], key))
     statues = sorted((key for key, grant in grants.items() if key.startswith("STATUE:") and grant == needed),
                      key=lambda key: (degree[key], key))
-    return tuple(islice(product(donors, statues), _MAX_POOL_EXCHANGES_TO_TRY))
+    spare = [key for key in donors if counts[enemies[key]] > 1]
+    # A lone enemy grant can safely move to the statue pool if no enabled
+    # preflight constraint references that source. Full route and fill checks still apply.
+    unreferenced = [key for key in donors if counts[enemies[key]] == 1 and not degree[key]]
+    return (*islice(product(spare, statues), _MAX_POOL_EXCHANGES_TO_TRY),
+            *islice(product(unreferenced, statues), _MAX_UNREFERENCED_EXCHANGES_TO_TRY))
 
 
 @dataclass(frozen=True)
