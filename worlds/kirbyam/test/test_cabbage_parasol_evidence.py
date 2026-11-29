@@ -132,7 +132,7 @@ _ABILITY_PROGRESSIONS = {
     'Parasol': ('cabbage_chocolate_carry',),
     'Spark': ('cabbage_chocolate_carry', 'candy_9_12_local_source'),
     'Throw': ('rainbow_goal_2_giant_rocky_throw',),
-    'UFO': ('peppermint_7_19_east_statue_ufo',),
+    'UFO': ('peppermint_7_19_east_statue_ufo', 'peppermint_7_07_bonkers_ufo'),
 }
 
 

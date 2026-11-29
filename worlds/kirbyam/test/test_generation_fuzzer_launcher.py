@@ -714,6 +714,8 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         goal1 = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_557_goal1_tomato")
         monkeypatch.delitem(goal1["graphs"], "short_sparky_burning")
         monkeypatch.delitem(goal1["graphs"], "short_first_rocky_hammer")
+        top = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_205_to_209_top")
+        monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_ufo")
     weight, case, seed, policy_seed = (
         (65, 141, 313799105, 8307571545629204188) if old_burning else
         (61, 493, 361512893, 6511953855151131244) if old_missile else

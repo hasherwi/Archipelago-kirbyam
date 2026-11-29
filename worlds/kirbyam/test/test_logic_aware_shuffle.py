@@ -221,9 +221,13 @@ def _omit_short_rocky_557(monkeypatch):
 
 def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path, caplog, monkeypatch):
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
+    from ..traversal_data import room_traversal_targets
 
     _omit_short_sparky_557(monkeypatch)
     _omit_short_rocky_557(monkeypatch)
+
+    top = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_205_to_209_top")
+    _omit_ufo_witness(monkeypatch, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
     with pytest.raises(KirbyAmShuffleRosterError):
@@ -713,9 +717,12 @@ def test_archived_fuzz_2_removes_goal1_cut_but_remains_unresolved(tmp_path, monk
     player, replay = shuffle_roster_replay(2)
     target_id = "metal_557_goal1_tomato"
     row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
+    top_id = "metal_205_to_209_top"
+    top = next(r for r in room_traversal_targets("metal") if r["id"] == top_id)
     with monkeypatch.context() as historical:
         _omit_short_rocky_557(historical)
         historical.delitem(row["graphs"], "short_sparky_burning")
+        _omit_ufo_witness(historical, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
         with pytest.raises(KirbyAmShuffleRosterError) as cut:
             generate_archive_from_fixture(player, tmp_path / "without_short_burning", seed=replay["seed"],
                                           player_filename=player.name)
@@ -728,30 +735,48 @@ def test_archived_fuzz_2_removes_goal1_cut_but_remains_unresolved(tmp_path, monk
     }
 
     with pytest.raises(ValueError, match="bounded assignment search") as current:
-        generate_archive_from_fixture(player, tmp_path / "with_short_burning", seed=replay["seed"],
+        generate_archive_from_fixture(player, tmp_path / "with_short_burning_and_ufo", seed=replay["seed"],
                                       player_filename=player.name)
     assert not isinstance(current.value, KirbyAmShuffleRosterError)
     kind, details = current.value._kirby_source_planning
     assert kind == "source_search_exhausted" and details["candidate_limit_reached"]
     assert details["initial_roster_shortage"] is None
     assert target_id not in details["initial_unsatisfied_targets"]
+    assert top_id not in details["initial_unsatisfied_targets"]
+
+    with monkeypatch.context() as old_top:
+        _omit_ufo_witness(old_top, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
+        with pytest.raises(ValueError, match="bounded assignment search") as old:
+            generate_archive_from_fixture(player, tmp_path / "without_bonkers_ufo", seed=replay["seed"],
+                                          player_filename=player.name)
+    old_kind, old_details = old.value._kirby_source_planning
+    assert old_kind == "source_search_exhausted" and old_details["candidate_limit_reached"]
+    assert target_id not in old_details["initial_unsatisfied_targets"]
+    assert top_id in old_details["initial_unsatisfied_targets"]
     assert not list(tmp_path.rglob("*.zip"))
 
 
 
-def _omit_fixed_ufo_216(monkeypatch):
+def _omit_ufo_witness(monkeypatch, target, graph, permission_name):
     from .. import traversal_rules
     from ..data import data
-    from ..traversal_data import room_traversal_targets
 
     routes, permissions = traversal_rules._progression_permissions()
     code = data.item_key_to_id["ABILITY_UNLOCK_UFO"]
-    monkeypatch.setattr(traversal_rules, "_progression_permissions", lambda: (
-        {name: rule for name, rule in routes.items() if name != "peppermint_7_19_east_statue_ufo"},
-        {item: bindings for item, bindings in permissions.items() if item != code},
-    ))
+
+    def earlier_permissions():
+        return ({name: rule for name, rule in routes.items() if name != permission_name},
+                {**permissions, code: tuple(name for name in permissions[code] if name != permission_name)})
+
+    monkeypatch.setattr(traversal_rules, "_progression_permissions", earlier_permissions)
+    monkeypatch.delitem(target["graphs"], graph)
+
+
+def _omit_fixed_ufo_216(monkeypatch):
+    from ..traversal_data import room_traversal_targets
+
     row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_216_chest")
-    monkeypatch.delitem(row["graphs"], "peppermint291_east_fixed_ufo")
+    _omit_ufo_witness(monkeypatch, row, "peppermint291_east_fixed_ufo", "peppermint_7_19_east_statue_ufo")
 
 
 def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(

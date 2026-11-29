@@ -135,3 +135,33 @@ additional directed source/access and arrival records are documented in the
 linked implementation contract, with stable check identities, one physical
 room-check sink per room, and no sink-mediated crossings. Starting-inventory
 removal remains blocked.
+
+## Two-crossing fixed Bonkers UFO route
+
+On Standard fixed-Shuffle seed 196 (ability gating and Area Keys off),
+two cold controller runs entered the existing n205 outer approach as
+Normal. The original n205(10,18) mirror reaches the n210 upper arrival;
+the stock ladder is climbed before gaining UFO. Kirby catches and spits
+four actual native Bonkers nuts to reduce the original boss at
+0x088BF730 from 40 HP to 0 at f5198. The nuts are ammunition, not a copy
+source; Kirby then swallows the original defeated body for its fixed
+UFO grant. This never credits a live randomized grant or a retry.
+
+Kirby carries UFO through n210(15,2) to n205(10,19), then drills the
+exact dry F5 floor from the side without using a weight floor or climbing
+a ladder. A fully charged beam from (92,153) and following its camera
+opens (21,9) at f6421; the upper east shot from (402,136.996) clears
+(22,8) and (21,8) at f6970 and f6972; the final beam from (344,153)
+opens (22,9) at f7353. The upper beam uses the P1 hurt guard during
+charge and impact because the recorded unguarded execution lost UFO to
+a nearby Flamer. The first and last beam impacts, final mirror, and
+award were unguarded. No One-Hit claim is made.
+
+Ordinary UFO swimming around the shelf requires neither Bomb nor
+retiming. The original n205(29,17) mirror into n209(11,3) is the second
+crossing carrying UFO, and the exact upper chest 0x088BF3C8 (#3960587)
+sets event 1 and native bit 23 at f8778, still UFO/6 HP. Omitting the nut
+attacks, body intake, first beam's camera follow, upper beam, final
+lower beam, or final Up each fails. No AP receipt, bottom/side-door
+access, or reverse route is claimed. Controller SHA-256
+`4474ff04214f6b5969c981bb2d813ed84a1efa6230fbf22411d4472374313544`.

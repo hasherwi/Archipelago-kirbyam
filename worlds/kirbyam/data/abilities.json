@@ -165,7 +165,8 @@
     "progression_permission": {
       "item": "ABILITY_UNLOCK_UFO",
       "routes": [
-        "peppermint_7_19_east_statue_ufo"
+        "peppermint_7_19_east_statue_ufo",
+        "peppermint_7_07_bonkers_ufo"
       ]
     }
   },

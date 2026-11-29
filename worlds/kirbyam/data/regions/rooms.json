@@ -17770,6 +17770,26 @@
     }
   },
   "REGION_PEPPERMINT_PALACE/ROOM_7_06": {
+    "permission_progression_routes": {
+      "peppermint_7_07_bonkers_ufo": {
+        "all_of": [
+          {
+            "entrance_exists": {
+              "from_region": "REGION_PEPPERMINT_PALACE/ROOM_7_07",
+              "to_region": "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST"
+            }
+          },
+          {
+            "reviewed_graph_sources": {
+              "target": "metal_205_to_209_top",
+              "witnesses": [
+                "short_fixed_bonkers_ufo"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "locations": {
       "MINOR_CHEST_PEPPERMINT_PALACE_7_06_OBJECT_02": null,
       "MINOR_CHEST_PEPPERMINT_PALACE_7_06_OBJECT_03": null,
@@ -18217,6 +18237,85 @@
                   "node": "metal_205:defeated_bonkers_arena"
                 }
               ]
+            },
+            "short_fixed_bonkers_ufo": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_PEPPERMINT_PALACE/ROOM_7_07"
+              },
+              "graph_parts": [
+                "metal_205_bonkers_approach"
+              ],
+              "nodes": [
+                {
+                  "id": "metal_205_ufo:205_lower",
+                  "native_room": 205
+                },
+                {
+                  "id": "metal_205_ufo:205_upper_threshold",
+                  "native_room": 205
+                },
+                {
+                  "id": "metal_205_ufo:209_top",
+                  "native_room": 209
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_205:defeated_bonkers_arena",
+                  "to": "metal_205_ufo:205_lower",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ],
+                  "evidence": "dev-docs/ordinary-205-source-carrier-contract.md native seed 196 fixed Bonkers UFO: after the Normal boss fight using actual nuts as ammo and swallowing the original defeated body, take native n210(15,2) to n205(10,19)."
+                },
+                {
+                  "from": "metal_205_ufo:205_lower",
+                  "to": "metal_205_ufo:205_upper_threshold",
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "UFO"
+                  ],
+                  "metal_evidence": {
+                    "UFO": "dev-docs/ordinary-205-source-carrier-contract.md native seed 196 fixed Bonkers UFO: from dry left/right laser slots, use fully charged horizontal UFO shots at x92/y153, x402/y136.996, and x344/y153. Follow the first beam so the remaining contact stays active. These break exactly the four F5 cells x21\u201322/y8\u20139 without a floor attack; ordinary UFO swimming moves around the shelf without Bomb or a ladder climb."
+                  },
+                  "evidence": "dev-docs/ordinary-205-source-carrier-contract.md native seed 196 fixed Bonkers UFO: from dry left/right laser slots, use fully charged horizontal UFO shots at x92/y153, x402/y136.996, and x344/y153. Follow the first beam so the remaining contact stays active. These break exactly the four F5 cells x21\u201322/y8\u20139 without a floor attack; ordinary UFO swimming moves around the shelf without Bomb or a ladder climb."
+                },
+                {
+                  "from": "metal_205_ufo:205_upper_threshold",
+                  "to": "metal_205_ufo:209_top",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "evidence": "dev-docs/ordinary-205-source-carrier-contract.md native seed 196 fixed Bonkers UFO: native n205(29,17) to n209(11,3) top only, then original chest 0x088BF3C8. No other endpoint or return is credited."
+                }
+              ],
+              "starts": [
+                "metal_205:outer"
+              ],
+              "required_targets": [
+                "metal_205_ufo:209_top"
+              ],
+              "source_sets": [
+                {
+                  "id": "metal_210_bonkers",
+                  "node": "metal_205:defeated_bonkers_arena"
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "BONKERS",
+                "ability": "UFO",
+                "fixed": true
+              }
             },
             "central_statues": {
               "version": 1,

@@ -217,3 +217,63 @@ def test_native_arrival_routing_stable_check_ownership_and_omitted_joins() -> No
     for parent, number, bit in ((OUTER, 3961175, 89), (TOP, 3961178, 92), (MAIN, 3961179, 93)):
         room_check, = [data.locations[key] for key in data.regions[parent + "__ROOM_CHECK"].locations]
         assert (room_check.location_id, room_check.bit_index) == (number, bit)
+
+
+UFO_WITNESS = "short_fixed_bonkers_ufo"
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_bonkers_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 196, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (frozenset(decoded["locations"][1]), True)
+    assert data.locations[MINOR23].location_id == 3960587
+    graph = room_traversal_graph(TARGET, UFO_WITNESS, bool(keys))
+    source, = graph.placements
+    assert (source.identity, source.source_key, source.renewable) == ("0x088BF730", "BONKERS", False)
+    wanted, = graph.required_targets
+    assert graph.access_region == OUTER and wanted == "metal_205_ufo:209_top"
+    transitions = {(edge.source, edge.target) for edge in graph.routes if edge.room_transition}
+    assert transitions == {
+        ("metal_205:outer", "metal_205:210_upper"),
+        ("metal_205:defeated_bonkers_arena", "metal_205_ufo:205_lower"),
+        ("metal_205_ufo:205_upper_threshold", wanted),
+    }
+    approach = next(edge for edge in graph.routes if edge.target == "metal_205:defeated_bonkers_arena")
+    assert approach.movement == "ladder"  # Before reaching the copy source.
+    retained = [edge for edge in graph.routes if edge.target.startswith("metal_205_ufo:")]
+    assert all(edge.required_equipment == {"UFO"} and edge.movement is None for edge in retained)
+    bank, = (edge for edge in retained if edge.capability)
+    assert bank.water_state == "dry" and bank.allowed_abilities == {"UFO"}
+    owned = frozenset({"UFO Ability"} | ({"Peppermint Palace - Area Key"} if keys else set()))
+    item = data.item_key_to_id["ABILITY_UNLOCK_UFO"]
+    for world in (original, tracker):
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert resolver.grant("BONKERS", lambda _: True).guaranteed == {"UFO"}
+        route_promotion = rules._progression_permissions()[0]["peppermint_7_07_bonkers_ufo"]
+        assert rules._permission_predicate(kirby, "UFO", route_promotion, {})
+        assert rules.permission_is_progression(kirby, item) is bool(gating)
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(p.node == wanted and p.carried_room_transitions == 2 for p in result.positions)
+        for missing in owned:
+            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(wanted)
+        for edge in graph.routes:
+            isolated = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
+            assert not isolated.evaluate(resolver, owned, bool(gating)).reaches(wanted)
+        for side in (TOP, LOWER, BOTTOM, WATER, UPPER):
+            route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+            state = SimpleNamespace(has=lambda name, player: name in owned,
+                                    can_reach_region=lambda region, player: region == side)
+            assert not route(state)
+        state.can_reach_region = lambda region, player: region == OUTER
+        assert route(state)
+    for bad in (policy(), policy(1, pool=["Hammer"]), policy(2, pool=["UFO"], weight=0)):
+        assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)

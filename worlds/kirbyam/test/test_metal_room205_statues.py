@@ -130,13 +130,13 @@ def test_stone_suffix_is_continuous_and_cannot_start_transformation_underwater(a
 
 
 @pytest.mark.parametrize("access", [CENTRAL, RAINBOW, HUB, OUTER, None])
-def test_one_target_ors_four_source_access_alternatives_and_preserves_base_rule(
+def test_one_target_ors_reviewed_source_access_alternatives_and_preserves_base_rule(
     monkeypatch: pytest.MonkeyPatch, access: str | None,
 ) -> None:
     simulate_stone_gating(monkeypatch)
     row = metal_row()
     assert "requires_guaranteed_source" not in row
-    assert set(row["graphs"]) == set(WITNESSES) | {"bonkers_carry"}
+    assert set(row["graphs"]) == set(WITNESSES) | {"bonkers_carry", "short_fixed_bonkers_ufo"}
     assert len([r for r in room_traversal_targets("metal") if r.get("exit") == TOP]) == 1
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     target = SimpleNamespace(access_rule=lambda state: state.base)
