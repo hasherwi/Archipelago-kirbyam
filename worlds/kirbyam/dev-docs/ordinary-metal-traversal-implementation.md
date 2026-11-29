@@ -208,6 +208,37 @@ Sparky set to Burning. Current Generator/Tracker archive verification uses
 seed 186, which naturally chooses the same fixed grant, rather than
 assuming that later source planning retains the saved seed 183 assignment.
 
+### Native 557 first Rocky Hammer
+
+In fixed-Shuffle seed 205, the actual native n110 lower mirror (12,68)
+takes Normal Kirby to n554 (4,4) at f1162. This begins at the same landing
+obtained from the existing n110 gate, not at a presumed unrestricted n110
+start. The independently reachable AP source region is Rainbow Room 1-09;
+its only incoming edge is the existing Room 1-08 exit. The source or chest
+cannot supply that entrance's requirements.
+
+Normal swallows the exact first original Rocky `0x088B8AF8` (callback f1218,
+Hammer f1323) before the first equipped crossing. Keep Hammer through
+n554 (44,26) to upper n555 (8,3) at f2025, use the ordinary underwater
+Down+B and original low F0 sequence while retaining Hammer, then take
+n555 (11,58) to n556 (2,6) at f4778. The exact n556 (74,8) mirror arrives
+at n557 (2,5) at f5849. Three crossings carry Hammer; no other grant is used.
+
+Kirby defeats the original Master Hand with Hammer retained (zero HP
+f7783). The P1 hurt guard is off by f8068; an unguarded approach trial
+lost Hammer near the arena, so this is not a no-hit combat proof. Three
+ordinary grounded left-facing hammer swings clear all 14 original F5 by
+f8195; Up at the
+original `0x088B9280` sets native bit 6 and event 1 at f8383 for exact
+check `3960581`, with 6 HP. Two cold runs match. Omitting source, combat,
+bank swings, or Up yields no reward. Controller SHA-256:
+`f5a2d523195551b4c0e88be437f8ddcb1786888a740ec45b094e9eb4afa22336`.
+
+The witness only adds a chest alternative for a matching fixed Rocky
+grant, with Hammer permission when gated. The original mirrors and
+upstream gating remain authoritative. No live roll, reverse path, new
+exit, AP acknowledgment, or One-Hit/high-health guarantee is claimed.
+
 ## Native 176 Goal 2 drink: defeat boundary and Burning
 
 `metal_176_goal2_drink` binds only

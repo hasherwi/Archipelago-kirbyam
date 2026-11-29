@@ -300,3 +300,70 @@ def test_short_fixed_sparky_burning_source_matches_generator_and_tracker(tmp_pat
             cut.setattr(chest, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)
             assert independent.can_reach_region(access, 1) and 3960581 not in checks
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_fixed_first_rocky_hammer_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from ..traversal_data import graph_items
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 205, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960581 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "short_first_rocky_hammer", bool(keys))
+    access = "REGION_RAINBOW_ROUTE/ROOM_1_09"
+    assert graph.access_region == access
+    assert not graph_items(graph)  # Keys are already honored by the cross-area entrances.
+    source, = graph.placements
+    assert (source.source_key, source.identity, source.renewable) == ("ROCKY", "0x088B8AF8", False)
+    assert graph.requires_fixed_grant and graph.required_guaranteed_source == ("ROCKY", "Hammer")
+    nodes = {node.key: node.room for node in graph.nodes}
+    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [
+        (554, 555), (555, 556), (556, 557),
+    ]
+    assert graph.routes[0].required_equipment == {"Normal"}
+    defeat, bank = graph.routes[-2:]
+    assert defeat.required_equipment == {"Hammer"} and defeat.target == bank.source
+    assert bank.water_state == "dry" and bank.allowed_abilities == {"Hammer"}
+    assert not any(route.opens or route.source == bank.target for route in graph.routes)
+    permission = "Hammer Ability"
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("ROCKY", lambda _: True).guaranteed == {"Hammer"}
+        owned = frozenset({permission})
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(pos.node == bank.target and pos.carried_room_transitions == 3 for pos in result.positions)
+        rule = rules.witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
+        state = SimpleNamespace(has=lambda name, player: name == permission,
+                                can_reach_region=lambda region, player: region == access)
+        assert rule(state)
+        state.can_reach_region = lambda region, player: region in {OWNER, "REGION_RAINBOW_ROUTE/ROOM_1_08"}
+        assert not rule(state)
+        state.can_reach_region = lambda region, player: region == access
+        state.has = lambda *args: False
+        assert rule(state) is not bool(gating)
+        for missing in (defeat, bank):
+            broken = replace(graph, routes=tuple(route for route in graph.routes if route != missing))
+            assert not broken.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(bank.target)
+        for wrong in (policy(0), policy(1, pool=["Stone"]), policy(2, pool=["Hammer"]),
+                      policy(2, pool=["Hammer"], weight=100)):
+            assert not graph.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(bank.target)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960581)
+        entry = multiworld.get_entrance("REGION_RAINBOW_ROUTE/ROOM_1_08 -> " + access, 1)
+        with monkeypatch.context() as cut:
+            cut.setattr(chest, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(access, 1) and 3960581 not in checks
+        with monkeypatch.context() as cut:
+            cut.setattr(entry, "access_rule", lambda _: False)
+            cut_state, _, _ = _swept_state(multiworld)
+            assert not cut_state.can_reach_region(access, 1) and not rule(cut_state)

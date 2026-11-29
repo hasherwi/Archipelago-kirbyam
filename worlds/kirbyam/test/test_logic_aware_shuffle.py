@@ -212,10 +212,18 @@ def _omit_short_sparky_557(monkeypatch):
     monkeypatch.delitem(row["graphs"], "short_sparky_burning")
 
 
+def _omit_short_rocky_557(monkeypatch):
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_557_goal1_tomato")
+    monkeypatch.delitem(row["graphs"], "short_first_rocky_hammer")
+
+
 def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path, caplog, monkeypatch):
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
 
     _omit_short_sparky_557(monkeypatch)
+    _omit_short_rocky_557(monkeypatch)
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
     with pytest.raises(KirbyAmShuffleRosterError):
@@ -618,6 +626,7 @@ def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatc
     # Case 832 now succeeds on the first search. Restore the prior route
     # catalog to keep exercising the literal, historically used fallback.
     _omit_short_sparky_557(monkeypatch)
+    _omit_short_rocky_557(monkeypatch)
     searched = []
     solver = logic_aware_shuffle._constrain_shuffled_abilities
 
@@ -658,7 +667,8 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
     assert len(expected) == replay["checks"] and 3960583 in expected
     raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
     assert raw["seed"] == replay["policy_seed"]
-    assert tuple(raw[SHUFFLE_POOL_EXCHANGE]) == tuple(replay["exchange"])
+    enemy, statue = raw[SHUFFLE_POOL_EXCHANGE]
+    assert statue == replay["exchange"][1] and not enemy.startswith("STATUE:")
     original_grants = shuffled_source_grants({k: v for k, v in raw.items()
                                               if k not in (SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS)}, True)
     grants = shuffled_source_grants(raw, True)
@@ -699,6 +709,7 @@ def test_archived_fuzz_2_removes_goal1_cut_but_remains_unresolved(tmp_path, monk
     target_id = "metal_557_goal1_tomato"
     row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
     with monkeypatch.context() as historical:
+        _omit_short_rocky_557(historical)
         historical.delitem(row["graphs"], "short_sparky_burning")
         with pytest.raises(KirbyAmShuffleRosterError) as cut:
             generate_archive_from_fixture(player, tmp_path / "without_short_burning", seed=replay["seed"],
@@ -723,33 +734,85 @@ def test_archived_fuzz_2_removes_goal1_cut_but_remains_unresolved(tmp_path, monk
 
 
 
-def test_archived_fuzz_498_changes_missile_cut_but_still_has_a_joint_shortage(
+def test_archived_fuzz_498_still_has_four_families_for_three_grants(
         tmp_path, monkeypatch, shuffle_roster_replay):
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
-    from ..traversal_data import room_traversal_targets
 
     player, replay = shuffle_roster_replay(498)
     target_id = "metal_707_to_712"
-    row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
-    with monkeypatch.context() as historical:
-        historical.delitem(row["graphs"], "short_upper_batty_smash")
-        with pytest.raises(KirbyAmShuffleRosterError) as omitted:
-            generate_archive_from_fixture(player, tmp_path / "before_batty", seed=replay["seed"],
+    shared_families = {"metal_141_left_reverse": ["FLAMER"], "metal_216_chest": ["SIR_KIBBLE"],
+                       target_id: ["BATTY", "WADDLE_DOO"]}
+
+    def shortage(selected_dir):
+        with pytest.raises(KirbyAmShuffleRosterError) as refusal:
+            generate_archive_from_fixture(player, tmp_path / selected_dir, seed=replay["seed"],
                                           player_filename=player.name)
-    assert omitted.value._kirby_source_planning[1]["roster_shortage"] == {
-        "ability": "Missile", "pool": "enemy", "available": 1,
-        "targets": {target_id: ["WADDLE_DOO"], "metal_708_743_dead_end": ["GOLEM"]},
-    }
-    with pytest.raises(KirbyAmShuffleRosterError) as current:
-        generate_archive_from_fixture(player, tmp_path / "with_batty", seed=replay["seed"],
-                                      player_filename=player.name)
-    kind, detail = current.value._kirby_source_planning
-    assert kind == "reviewed_roster_shortage"
-    assert detail["roster_shortage"] == {
+        kind, details = refusal.value._kirby_source_planning
+        assert kind == "reviewed_roster_shortage" and details["exchange_audit"]["eligible"] == 0
+        return details["roster_shortage"]
+
+    with monkeypatch.context() as prior:
+        _omit_short_rocky_557(prior)
+        assert shortage("after_batty_before_rocky") == {
+            "abilities": ["Burning", "Missile", "Smash"], "pool": "enemy", "available": 3,
+            "targets": {**shared_families, "metal_557_goal1_tomato": ["MASTER_HAND", "SPARKY"]},
+        }
+        _omit_short_batty_707(prior)
+        assert shortage("before_batty") == {
+            "ability": "Missile", "pool": "enemy", "available": 1,
+            "targets": {target_id: ["WADDLE_DOO"], "metal_708_743_dead_end": ["GOLEM"]},
+        }
+
+    assert shortage("both_witnesses") == {
         "abilities": ["Burning", "Missile", "Smash"], "pool": "enemy", "available": 3,
-        "targets": {"metal_141_left_reverse": ["FLAMER"], "metal_216_chest": ["SIR_KIBBLE"],
-                    "metal_557_goal1_tomato": ["MASTER_HAND", "SPARKY"],
-                    target_id: ["BATTY", "WADDLE_DOO"]},
+        "targets": {**shared_families, "metal_708_743_dead_end": ["GOLEM"]},
     }
-    assert detail["exchange_audit"]["eligible"] == 0
     assert not list(tmp_path.rglob("*.zip"))
+
+
+@pytest.mark.parametrize("case", [86, 1837])
+def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypatch, shuffle_roster_replay, case):
+    import Main
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError
+    from ..traversal_data import has_graph_access, room_traversal_graph
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    player, replay = shuffle_roster_replay(case)
+    with monkeypatch.context() as prior:
+        _omit_short_rocky_557(prior)
+        with pytest.raises(KirbyAmShuffleRosterError):
+            generate_archive_from_fixture(player, tmp_path / "without_rocky", seed=replay["seed"],
+                                          player_filename=player.name)
+
+    worlds = []
+    run = Main.main
+
+    def capture(*args, **kwargs):
+        worlds.append(run(*args, **kwargs))
+        return worlds[-1]
+
+    monkeypatch.setattr(Main, "main", capture)
+    archive = generate_archive_from_fixture(player, tmp_path / "with_rocky", seed=replay["seed"],
+                                            player_filename=player.name)
+    original, = worlds
+    decoded = load_multidata_from_archive(archive)
+    tracker = _rebuild_filled_archive(decoded, original)
+    targets = frozenset(decoded["locations"][1])
+    assert len(targets) == replay["checks"] and 3960581 in targets
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == replay["policy_seed"] and SHUFFLE_POOL_EXCHANGE not in raw
+    original_grants = shuffled_source_grants({k: v for k, v in raw.items() if k != SHUFFLE_SOURCE_SWAPS}, True)
+    actual_grants = shuffled_source_grants(raw, True)
+    assert actual_grants.keys() == original_grants.keys()
+    assert Counter(actual_grants.values()) == Counter(original_grants.values())
+    assert actual_grants["ROCKY"] == "Hammer"
+    graph = room_traversal_graph("metal_557_goal1_tomato", "short_first_rocky_hammer")
+    for multiworld in (original, tracker):
+        state, reached, goal = _swept_state(multiworld)
+        assert (reached, goal) == (targets, True)
+        kirby = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert has_graph_access(kirby, state, graph)
+        owned = frozenset({"Hammer Ability"}) if state.has("Hammer Ability", 1) else frozenset()
+        assert graph.evaluate(resolver, owned, kirby._ability_gating_enabled(),
+                              advanced_logic=False).reaches("metal_557_goal1_tomato:chest")

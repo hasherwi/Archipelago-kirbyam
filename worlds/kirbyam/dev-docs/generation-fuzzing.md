@@ -261,3 +261,22 @@ for four independent required families: n141 reverse Flamer, n216
 Sir Kibble, n557 Master Hand or Sparky, and n707 Waddle Doo or Batty.
 No cross-pool trade is eligible. The exact generated replay remains a
 reviewed roster shortage in both cases; no archive is published.
+
+
+The separate three-crossing first Rocky Hammer witness subsequently
+recovers archived cases 86 and 1837 (seeds 713084401 and 2847381).
+Each generated archive and Tracker reconstruction reaches all 140 checks
+and the selected goal; the final Rocky grant is Hammer, with no cross-pool
+trade, and the exact n554 landing is independently reachable. Omitting
+only the Rocky route restores the proved shortage. Case 210 still
+generates, and case 2 remains unresolved rather than proved short.
+Case 1418 still reaches all 140 checks with the same Giant Rocky Throw
+and exchanged statue; the now-preferred enemy donor is BOXIN rather than
+BANG_BANG. The source roster, not the donor ordering, remains invariant.
+
+The Rocky witness removes Goal 1 from the current joint cut in archived
+case 498, but n708-to-743 Dead End takes its place. The three enemy
+Burning/Missile/Smash copies still cannot cover four separate families:
+n141 reverse Flamer, n216 Sir Kibble, n707 Batty or Waddle Doo, and
+n708-to-743 Dead End Golem. There are no eligible exchanges and no archive
+is produced. This does not undo the Batty or Rocky route evidence.

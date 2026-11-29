@@ -925,6 +925,122 @@
                 "metal_557_goal1_tomato:chest"
               ]
             },
+            "short_first_rocky_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_09"
+              },
+              "nodes": [
+                {
+                  "id": "metal_557_goal1_tomato:short_hammer_554_entry",
+                  "native_room": 554
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_hammer_rocky",
+                  "native_room": 554
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_hammer_555_upper",
+                  "native_room": 555
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_hammer_556_west",
+                  "native_room": 556
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_hammer_557_entry",
+                  "native_room": 557
+                },
+                {
+                  "id": "metal_557_goal1_tomato:short_hammer_arena_clear",
+                  "native_room": 557
+                },
+                {
+                  "id": "metal_557_goal1_tomato:chest",
+                  "native_room": 557
+                }
+              ],
+              "starts": [
+                "metal_557_goal1_tomato:short_hammer_554_entry"
+              ],
+              "required_targets": [
+                "metal_557_goal1_tomato:chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "ROCKY",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088B8AF8",
+                  "inventory_id": "room:554/template:0x088B8AF8",
+                  "source_key": "ROCKY",
+                  "node": "metal_557_goal1_tomato:short_hammer_rocky",
+                  "acquisition_evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: from exact n110-origin n554 west entry Normal swallows the first original Rocky; only the assigned fixed Hammer is credited."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_557_goal1_tomato:short_hammer_554_entry",
+                  "to": "metal_557_goal1_tomato:short_hammer_rocky",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: use the native n110 (12,68) landing into n554 (4,4) already reached through Room 1-09's entrance; this graph does not bypass the upstream n110 gate."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_hammer_rocky",
+                  "to": "metal_557_goal1_tomato:short_hammer_555_upper",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: retain the first Rocky Hammer through native n554 (44,26) to upper n555 (8,3)."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_hammer_555_upper",
+                  "to": "metal_557_goal1_tomato:short_hammer_556_west",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: use the verified ordinary water attack and F0 passage without dropping Hammer, then native n555 (11,58) to n556 west (2,6)."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_hammer_556_west",
+                  "to": "metal_557_goal1_tomato:short_hammer_557_entry",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: retain Hammer through exact n556 (74,8) to n557 (2,5), without using the regional Sparky."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_hammer_557_entry",
+                  "to": "metal_557_goal1_tomato:short_hammer_arena_clear",
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "movement": "ladder",
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: reach and defeat original Master Hand with Hammer still equipped before approaching the bank."
+                },
+                {
+                  "from": "metal_557_goal1_tomato:short_hammer_arena_clear",
+                  "to": "metal_557_goal1_tomato:chest",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "water_state": "dry",
+                  "metal_evidence": {
+                    "Hammer": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: after original Master Hand defeat, retain Hammer and make the three grounded left-facing swings through all 14 F5, then open exact native tomato 0x088B9280."
+                  },
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-557-first-rocky-hammer: after original Master Hand defeat, retain Hammer and make the three grounded left-facing swings through all 14 F5, then open exact native tomato 0x088B9280."
+                }
+              ]
+            },
             "short_sparky_burning": {
               "version": 1,
               "status": "reviewed",
