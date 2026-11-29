@@ -26,7 +26,9 @@ def case_options(rng: random.Random, index: int) -> dict[str, dict[str, str | in
     advanced = (index // 3) % 2
     return {
         KIRBY: {
-            "accessibility": "full",
+            # Keep the first pass Full; the second Standard Shuffle case
+            # exercises Kirby's all-check contract with Minimal requested.
+            "accessibility": "minimal" if index % 12 == 7 else "full",
             "ability_randomization_mode": mode,
             "ability_randomization_no_ability_weight": 0,
             "ability_randomization_statues": rng.randrange(2),

@@ -17,7 +17,10 @@ def test_case_matrix_covers_all_source_modes_and_logic_tiers() -> None:
             for row in cases} == {
         (mode, tier) for mode in ("off", "shuffled", "completely_random") for tier in (0, 1)
     }
-    assert {row[mixed.KIRBY]["accessibility"] for row in cases} == {"full"}
+    assert [
+        (row[mixed.KIRBY]["ability_randomization_mode"], row[mixed.KIRBY]["advanced_logic"])
+        for row in cases if row[mixed.KIRBY]["accessibility"] == "minimal"
+    ] == [("shuffled", 0)]
     assert {row[mixed.APQUEST]["accessibility"] for row in cases} == {"full"}
 
 
