@@ -40,7 +40,16 @@ class _Client:
         self.remote_start_inventory = bool(value & 0b100)
 
 
-async def _standard_connect_batch(received_items=()):
+@pytest.fixture
+def kirby_slot_data() -> dict:
+    from worlds.kirbyam.test.test_mini_traversal import make_world
+
+    # Exercise the real client handshake with the same contract that generation
+    # sends, rather than disabling slot validation for this integration test.
+    return make_world(mode=0, gating=False).fill_slot_data()
+
+
+async def _standard_connect_batch(slot_data: dict, received_items=()):
     server_client = _Client()
     server_ctx = SimpleNamespace(
         password=None,
@@ -51,7 +60,7 @@ async def _standard_connect_batch(received_items=()):
         clients={0: {0: []}},
         client_ids={},
         slot_info={},
-        slot_data={0: {"test": True}},
+        slot_data={0: slot_data},
         start_inventory={},
         received_items={(0, 0, False): list(received_items)},
         send_msgs=AsyncMock(),
@@ -116,9 +125,9 @@ def _game_client_context(game_client, socket, items_received):
 
 
 @pytest.mark.asyncio
-async def test_standard_empty_connect_batch_marks_reconnect_inventory_empty() -> None:
+async def test_standard_empty_connect_batch_marks_reconnect_inventory_empty(kirby_slot_data) -> None:
     """An empty standard-server Connect has Connected and no ReceivedItems packet."""
-    connect_batch = await _standard_connect_batch()
+    connect_batch = await _standard_connect_batch(kirby_slot_data)
     assert [packet["cmd"] for packet in connect_batch] == ["Connected"]
 
     # Model reconnecting with stale items still held by CommonClient. The new
@@ -158,10 +167,10 @@ async def test_standard_empty_connect_batch_marks_reconnect_inventory_empty() ->
 
 
 @pytest.mark.asyncio
-async def test_received_items_in_connect_batch_cancels_empty_fallback() -> None:
+async def test_received_items_in_connect_batch_cancels_empty_fallback(kirby_slot_data) -> None:
     """The standard non-empty Connect batch replays items before the fallback."""
     item = MultiServer.NetworkItem(3860042, -1, 1)
-    connect_batch = await _standard_connect_batch([item])
+    connect_batch = await _standard_connect_batch(kirby_slot_data, [item])
     assert [packet["cmd"] for packet in connect_batch] == ["Connected", "ReceivedItems"]
     item_packet = connect_batch[1]
     assert item_packet["index"] == 0
