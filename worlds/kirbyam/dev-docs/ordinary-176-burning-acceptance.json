@@ -1519,5 +1519,68 @@
     "No server acknowledgement or battery-save reload tested",
     "Existing goal exit and nine scattered upper-left F5 tiles are outside this bounded chest proof",
     "No ROM bytes, graphics, or save states published"
-  ]
+  ],
+  "fixed_shuffle_hammer": {
+    "controller_trace_sha256": "a06ec964f8483e985e961100c04949dc7346a42e031323e6755a3fc71f3f0a67",
+    "fixed_shuffle_seed": 105100,
+    "native_room": 176,
+    "template": "0x088BAE50",
+    "table_address": "0x351BD6",
+    "grant": "Hammer",
+    "defeated_frame": 4587,
+    "swallow_frame": 4754,
+    "guard_disabled_frame": 4764,
+    "cleared_cells": [
+      [
+        16,
+        35
+      ],
+      [
+        17,
+        35
+      ],
+      [
+        18,
+        35
+      ],
+      [
+        16,
+        36
+      ],
+      [
+        17,
+        36
+      ],
+      [
+        18,
+        36
+      ]
+    ],
+    "tile_change_frames": [
+      4874,
+      4875,
+      4938,
+      4939
+    ],
+    "chest_template": "0x088BAEE0",
+    "native_flag": 9,
+    "chest_frame": 5231,
+    "positive_repeats_identical": true,
+    "omission_controls": {
+      "omit_all_hammer_swings": {
+        "remaining_metal": 6,
+        "chest": false
+      },
+      "omit_chest_up": {
+        "remaining_metal": 0,
+        "chest": false
+      }
+    },
+    "limitations": [
+      "Stock 100% native boss HP. Startup-only fixture in native176 near lower Waddle Doo. Natural n175 entry and combat-source access not continuous with the fixture.",
+      "Ability gating and Area Keys OFF. No One-Hit, live grant RNG, permission receipt, or server ACK inference.",
+      "Local Beam happened in this native offline fixture; do not model an unconditional Waddle Doo Beam provider on generated live configurations.",
+      "Only the P1 hurt guard was active for the recorded combat/inhale segments; it was restored before facing, swinging or opening the chest."
+    ]
+  }
 }

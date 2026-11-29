@@ -820,6 +820,7 @@ class TraversalGraph:
     requires_all_hub_switches: bool = False
     unavailable_reason: str | None = None
     required_guaranteed_source: tuple[str, str] | None = None
+    requires_fixed_grant: bool = False
 
     def evaluate(self, policy: SourcePolicy, owned: frozenset[str], gating: bool,
                  allow_documented_retries: bool = False, *, advanced_logic: bool = True) -> TraversalResult:
@@ -834,7 +835,8 @@ class TraversalGraph:
             return TraversalResult(frozenset(), frozenset())
         if self.required_guaranteed_source is not None:
             source, ability = self.required_guaranteed_source
-            if policy.grant(source, lambda _: True).guaranteed != frozenset({ability}):
+            grant = policy.grant(source, lambda _: True)
+            if grant.guaranteed != frozenset({ability}) or (self.requires_fixed_grant and grant.randomized):
                 return TraversalResult(frozenset(), frozenset())
         return reachable_positions(
             self.nodes, self.routes, self.placements, self.starts, policy, owned, gating,
@@ -1051,7 +1053,9 @@ def compile_traversal_graph(payload: Mapping[str, Any], *, area_keys: bool = Fal
     condition = payload.get("requires_guaranteed_source")
     required_source = None
     if condition is not None:
-        if (not isinstance(condition, dict) or set(condition) != {"source_key", "ability"}
+        if (not isinstance(condition, dict) or set(condition) not in (
+                {"source_key", "ability"}, {"source_key", "ability", "fixed"})
+                or type(condition.get("fixed", False)) is not bool
                 or not isinstance(condition["source_key"], str)
                 or not isinstance(condition["ability"], str)
                 or condition["ability"] not in _NATIVE_EQUIPMENT - {"Normal"}
@@ -1061,7 +1065,7 @@ def compile_traversal_graph(payload: Mapping[str, Any], *, area_keys: bool = Fal
     graph = TraversalGraph(
         nodes, tuple(routes), tuple(placements), starts, required_targets,
         access.get("region"), access.get("all_hub_switches", False), access.get("unavailable"),
-        required_source,
+        required_source, condition.get("fixed", False) if condition else False,
     )
     _validate_central_master_metadata(payload, graph)
     # Validate all endpoints even when this reviewed geometry is currently

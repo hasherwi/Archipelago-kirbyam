@@ -179,3 +179,55 @@ def test_actual_batafire_replay_binds_native_chest_not_randomized_grants() -> No
         "omit_burning_attack": {"remaining_tiles": 6, "native_flag_set": False},
         "omit_chest_up": {"remaining_tiles": 0, "native_flag_set": False},
     }
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_fixed_batafire_hammer_generation_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 105100, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "local_fixed_hammer", bool(keys))
+    owned = frozenset({"Hammer Ability"})
+    end = TARGET + ":chest"
+    assert 3960583 in locations
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("BATAFIRE", lambda _: True).guaranteed == {"Hammer"}
+        assert not room_traversal_graph(TARGET, "local").evaluate(resolver, owned, bool(gating)).reaches(end)
+        assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(end)
+        assert not graph.evaluate(resolver, frozenset(), True).reaches(end)
+        assert not replace(graph, placements=()).evaluate(resolver, owned, False).reaches(end)
+    source, = graph.placements
+    assert source.identity == "0x088BAE50"
+    assert graph.required_targets == {end}
+    assert all(not edge.room_transition for edge in graph.routes)
+
+
+@pytest.mark.parametrize("mode,pool", [(0, ["Hammer"]), (1, ["Smash"]), (2, ["Hammer"])])
+def test_hammer_alternative_does_not_infer_a_live_or_other_grant(mode, pool):
+    resolver = policy(mode, minibosses=True, pool=pool, weight=0)
+    graph = room_traversal_graph(TARGET, "local_fixed_hammer")
+    assert not graph.evaluate(resolver, frozenset(), False, allow_documented_retries=True).reaches(TARGET + ":chest")
+
+
+def test_fixed_hammer_native_reward_and_omissions() -> None:
+    path = Path(__file__).parents[1] / "dev-docs/ordinary-176-burning-acceptance.json"
+    row = json.loads(path.read_text(encoding="utf-8"))["fixed_shuffle_hammer"]
+    assert row["positive_repeats_identical"] and row["native_room"] == 176
+    assert row["fixed_shuffle_seed"] == 105100 and row["grant"] == "Hammer"
+    assert row["defeated_frame"] < row["swallow_frame"] < row["guard_disabled_frame"] < min(row["tile_change_frames"])
+    assert max(row["tile_change_frames"]) < row["chest_frame"] and row["native_flag"] == 9
+    assert row["omission_controls"] == {
+        "omit_all_hammer_swings": {"remaining_metal": 6, "chest": False},
+        "omit_chest_up": {"remaining_metal": 0, "chest": False},
+    }

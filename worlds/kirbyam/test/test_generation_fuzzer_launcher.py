@@ -696,7 +696,7 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
     assert bool(classified["unclassified"]) is (mutation != "none")
 
 
-@pytest.mark.parametrize("mutation", ["none", "budget", "advanced", "wrong_roster", "wrong_cut", "omitted_proof"])
+@pytest.mark.parametrize("mutation", ["none", "budget", "advanced", "wrong_roster", "wrong_cut", "omitted_proof", "retired_burning"])
 def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
     from ..logic_aware_shuffle import ROSTER_EVIDENCE, ROSTER_REJECTION
@@ -704,22 +704,26 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
     import random
 
     launcher = load_launcher()
-    # Hosted case 141: Peppermint can use Missile, but two other targets
-    # still require separate copies of the sole movable enemy Burning grant.
-    raw = build_enemy_copy_ability_policy(random.Random(0), 1, True, True,
-                                         include_passive_enemies=False, no_ability_weight=65)
-    raw["seed"] = 8307571545629204188
+    # Case 493 genuinely lacks Missile; the old Flamer/Batafire Burning
+    # cut from case 141 is no longer proof after the west statue Smash witness.
+    historical = mutation == "retired_burning"
+    weight, case, seed = (65, 141, 313799105) if historical else (61, 493, 361512893)
+    raw = build_enemy_copy_ability_policy(random.Random(0), 1, True, historical,
+                                         include_passive_enemies=not historical, no_ability_weight=weight)
+    raw["seed"] = 8307571545629204188 if historical else 6511953855151131244
     options = {"game": "Kirby & The Amazing Mirror", "accessibility": 2, "area_keys": 1, "room_sanity": 0,
-               "goal": Goal.option_dark_mind, "advanced_logic": 0, "ability_randomization_mode": 1,
-               "ability_randomization_statues": 1, "ability_randomization_no_ability_weight": 65,
-               "ability_randomization_boss_spawns": 1, "ability_randomization_minibosses": 1,
-               "ability_randomization_passive_enemies": 0}
-    cut = {"ability": "Burning", "pool": "enemy", "available": 1,
-           "targets": {"metal_141_left_forward": ["FLAMER"], "metal_176_goal2_drink": ["BATAFIRE"]}}
+               "goal": Goal.option_dark_mind if historical else Goal.option_full_completion, "advanced_logic": 0,
+               "ability_randomization_mode": 1,
+               "ability_randomization_statues": 1, "ability_randomization_no_ability_weight": weight,
+               "ability_randomization_boss_spawns": 1, "ability_randomization_minibosses": int(historical),
+               "ability_randomization_passive_enemies": int(not historical)}
+    ability, targets = ("Burning", {"metal_141_left_forward": ["FLAMER"], "metal_176_goal2_drink": ["BATAFIRE"]}) \
+        if historical else ("Missile", {"metal_216_chest": ["SIR_KIBBLE"], "metal_707_to_712": ["WADDLE_DOO"]})
+    cut = {"ability": ability, "pool": "enemy", "available": 1, "targets": targets}
     if mutation == "advanced":
         options["advanced_logic"] = 1
     if mutation == "wrong_roster":
-        raw["ability_randomization_no_ability_weight"] = 66
+        raw["ability_randomization_no_ability_weight"] = weight + 1
     if mutation == "wrong_cut":
         cut["ability"] = "Fire"
     message = ROSTER_REJECTION if mutation != "budget" else "KirbyAM bounded assignment search exhausted"
@@ -730,8 +734,8 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         f"worlds.kirbyam.logic_aware_shuffle.KirbyAmShuffleRosterError: {message}\n"
     )
     log = (
-        'Generating for 1 player, 123 Seed 313799105 with plando: items, connections\n'
-        'P1 Rolled options (141-0/Kirby & The Amazing Mirror): ' + json.dumps(options) + "\n"
+        f'Generating for 1 player, 123 Seed {seed} with plando: items, connections\n'
+        f'P1 Rolled options ({case}-0/Kirby & The Amazing Mirror): ' + json.dumps(options) + "\n"
     )
     if mutation != "omitted_proof":
         log += ROSTER_EVIDENCE + json.dumps({"source_policy": raw, "shortage": cut}) + "\n"
@@ -741,13 +745,13 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         '  File "/repo/worlds/kirbyam/generation_logging.py", line 62, in generation_stage\n'
         + trace + 'Traceback (most recent call last):\n' + trace
     )
-    case = tmp_path / "error/kirbyam/141"
-    case.mkdir(parents=True)
-    (case / "141.log").write_text(log)
-    (case / "141-0.yaml").write_text("game: Kirby & The Amazing Mirror\n")
+    case_dir = tmp_path / "error/kirbyam" / str(case)
+    case_dir.mkdir(parents=True)
+    (case_dir / f"{case}.log").write_text(log)
+    (case_dir / f"{case}-0.yaml").write_text("game: Kirby & The Amazing Mirror\n")
     report = successful_report(4)
     report["stats"].update(success=3, failure=1)
-    report["errors"] = {"kirbyam": {message: [141]}}
+    report["errors"] = {"kirbyam": {message: [case]}}
     outcomes = launcher.classify_minimal_rejections(report, tmp_path, shuffle_roster=True)
     assert bool(outcomes["unsafe_rejected"]) is (mutation == "none")
     assert bool(outcomes["unclassified"]) is (mutation != "none")

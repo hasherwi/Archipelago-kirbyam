@@ -184,3 +184,18 @@ is reported as an unresolved assignment search, not a proven shortage.
 These claims are limited to existing reviewed routes and the current
 one-exchange rules; they do not rule out an untested physical alternative
 or a different future trade policy.
+
+### Exact Rainbow alternatives
+
+With the two fixed-grant Rainbow witnesses added, 14 of the 33 previously
+rejected seeds emitted valid archives. Six newly recovered seeds were
+715703492, 522747909, 775079648, 730109096, 262213361, and 706334309.
+All six reached every addressed check and the goal in the Generator and
+in Tracker reconstructed from the generated archive. Suppressing only the
+native 176 Hammer witness made all six reject again; suppressing only the
+native 141 Smash witness did not. The Smash witness is independently
+covered by concrete Generator/Tracker archives and provides a different
+qualified access route, but was not responsible for these six recoveries.
+Sixteen reviewed Shuffle roster shortages and three unsupported Room 4-16
+profiles remained in this replay. This is the original failure subset, not
+a rerun of the 1,967 previously accepted profiles.

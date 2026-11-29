@@ -49,6 +49,7 @@ def historical_main_compiled(graph: TraversalGraph, target: str, witness: str) -
     expected = ('MR_FROSTY', 'Ice') if (target, witness) == ('frozen_825_sound_effects', 'local') else None
     assert payload['required_guaranteed_source'] == expected
     del payload['required_guaranteed_source']
+    assert payload.pop('requires_fixed_grant') is False
     if (target, witness) == ('wheel_108_chest', 'local'):
         routes = payload['routes']
         assert routes[-1] == {**routes[-2], 'source': 'step1'}

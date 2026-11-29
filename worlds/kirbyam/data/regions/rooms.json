@@ -1154,6 +1154,71 @@
                 "metal_176_goal2_drink:chest"
               ]
             },
+            "local_fixed_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "requires_guaranteed_source": {
+                "source_key": "BATAFIRE",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "nodes": [
+                {
+                  "id": "metal_176_goal2_drink:entry",
+                  "native_room": 176
+                },
+                {
+                  "id": "metal_176_goal2_drink:defeated_arena",
+                  "native_room": 176
+                },
+                {
+                  "id": "metal_176_goal2_drink:hammer_stance",
+                  "native_room": 176
+                },
+                {
+                  "id": "metal_176_goal2_drink:chest",
+                  "native_room": 176
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_176_goal2_drink:entry",
+                  "to": "metal_176_goal2_drink:defeated_arena",
+                  "evidence": "Same original entry, arena and defeat release as local Burning: dev-docs/ordinary-176-burning-acceptance.json fixed_shuffle_hammer. No new combat-source assumption."
+                },
+                {
+                  "from": "metal_176_goal2_drink:defeated_arena",
+                  "to": "metal_176_goal2_drink:hammer_stance",
+                  "evidence": "dev-docs/ordinary-176-burning-acceptance.json fixed_shuffle_hammer: after actual P1 swallow, restore the hurt guard, then follow the ordinary floor to the grounded right-facing stance. Combat uses the existing ordinary-miniboss assumption; Beam is not guaranteed by this witness."
+                },
+                {
+                  "from": "metal_176_goal2_drink:hammer_stance",
+                  "to": "metal_176_goal2_drink:chest",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "metal_evidence": {
+                    "Hammer": "dev-docs/ordinary-176-burning-acceptance.json fixed_shuffle_hammer: grounded forward Hammer clears (16\u201318,35\u201336) and Up opens original chest 0x088BAEE0."
+                  },
+                  "evidence": "Exact dry forward path and native flag 9 only. Omit Hammer and the bank stays intact; omit Up and the chest remains closed. No ranged, live-random, or reverse route."
+                }
+              ],
+              "starts": [
+                "metal_176_goal2_drink:entry"
+              ],
+              "required_targets": [
+                "metal_176_goal2_drink:chest"
+              ],
+              "sources": [
+                {
+                  "id": "0x088BAE50",
+                  "node": "metal_176_goal2_drink:defeated_arena",
+                  "source_key": "BATAFIRE",
+                  "acquisition_evidence": "dev-docs/ordinary-176-burning-acceptance.json fixed_shuffle_hammer: original defeated Batafire 0x088BAE50 was swallowed and actually granted Hammer. Matching fixed grant and permission are required."
+                }
+              ]
+            },
             "central_statues": {
               "version": 1,
               "status": "reviewed",
@@ -4107,6 +4172,85 @@
     "traversal": {
       "version": 1,
       "graph_parts": {
+        "metal_141_west_statue_smash": {
+          "version": 1,
+          "status": "reviewed",
+          "nodes": [
+            {
+              "id": "metal_141:143_west_approach",
+              "native_room": 143
+            },
+            {
+              "id": "metal_141:190_west_statue",
+              "native_room": 190
+            },
+            {
+              "id": "metal_141:143_smash",
+              "native_room": 143
+            },
+            {
+              "id": "metal_141:141_smash",
+              "native_room": 141
+            },
+            {
+              "id": "metal_141:141_smash_launch",
+              "native_room": 141
+            },
+            {
+              "id": "metal_141:inner",
+              "native_room": 141
+            }
+          ],
+          "routes": [
+            {
+              "from": "metal_141:143_west_approach",
+              "to": "metal_141:190_west_statue",
+              "evidence": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Normal uses n143 (1,18) to n190 right arrival, flies over the east statue, and approaches the original west statue.",
+              "room_transition": true
+            },
+            {
+              "from": "metal_141:190_west_statue",
+              "to": "metal_141:143_smash",
+              "evidence": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Original n190 (14,8) door to lower n143, carrying Smash.",
+              "room_transition": true
+            },
+            {
+              "from": "metal_141:143_smash",
+              "to": "metal_141:141_smash",
+              "evidence": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Original n143 lower door to the n141 lower-right arrival, carrying Smash.",
+              "room_transition": true
+            },
+            {
+              "from": "metal_141:141_smash",
+              "to": "metal_141:141_smash_launch",
+              "evidence": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Continuous lower route to the left launch. P1 hurt guard used on this approach only.",
+              "required_equipment": [
+                "Smash"
+              ]
+            },
+            {
+              "from": "metal_141:141_smash_launch",
+              "to": "metal_141:inner",
+              "evidence": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Stock timing and original F5 bank; forward direction only.",
+              "capability": "metal",
+              "allowed_abilities": [
+                "Smash"
+              ],
+              "metal_evidence": {
+                "Smash": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Four F5 cells at (5\u20136,7\u20138) clear and Kirby crosses x112; guard off."
+              }
+            }
+          ],
+          "sources": [
+            {
+              "id": "0x088B7DA0",
+              "inventory_id": "room:190/template:0x088B7DA0",
+              "node": "metal_141:190_west_statue",
+              "source_key": "STATUE:3538FC",
+              "acquisition_evidence": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Original west statue grants Smash under the matching fixed source assignment."
+            }
+          ]
+        },
         "metal_141_lower_burning_carry": {
           "version": 1,
           "status": "reviewed",
@@ -4204,6 +4348,27 @@
           "native_room": 141,
           "exit": "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER",
           "graphs": {
+            "west_statue_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_42"
+              },
+              "requires_guaranteed_source": {
+                "source_key": "STATUE:3538FC",
+                "ability": "Smash",
+                "fixed": true
+              },
+              "graph_parts": [
+                "metal_141_west_statue_smash"
+              ],
+              "starts": [
+                "metal_141:143_west_approach"
+              ],
+              "required_targets": [
+                "metal_141:inner"
+              ]
+            },
             "local": {
               "version": 1,
               "status": "reviewed",
@@ -4449,6 +4614,47 @@
           "native_room": 141,
           "exit": "REGION_RAINBOW_ROUTE/ROOM_1_41__LOGIC__EAST_MOONLIGHT",
           "graphs": {
+            "west_statue_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_42"
+              },
+              "requires_guaranteed_source": {
+                "source_key": "STATUE:3538FC",
+                "ability": "Smash",
+                "fixed": true
+              },
+              "graph_parts": [
+                "metal_141_west_statue_smash"
+              ],
+              "starts": [
+                "metal_141:143_west_approach"
+              ],
+              "required_targets": [
+                "metal_141:east"
+              ],
+              "nodes": [
+                {
+                  "id": "metal_141:east",
+                  "native_room": 141
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_141:inner",
+                  "to": "metal_141:east",
+                  "evidence": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Stock timing and original F5 bank; forward direction only.",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "metal_evidence": {
+                    "Smash": "dev-docs/carried-burning-source-contract.md#native-141-fixed-shuffle-smash: Continue with the same Smash to clear (27\u201328,9\u201310) and cross x464. No separate door or reverse route is inferred."
+                  }
+                }
+              ]
+            },
             "lower_carry": {
               "version": 1,
               "status": "reviewed",

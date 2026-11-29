@@ -163,7 +163,7 @@ contract was independently reread at native revision
 `metal_176_goal2_drink` binds only
 `MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01`, when finalized `BATAFIRE`
 guarantees Burning. Its four nodes distinguish entry, defeated arena, launch and
-chest. Other source assignments remain unvalidated. The nine upper-left F5
+chest. A separate fixed-Hammer route is supported below; other source assignments remain unvalidated. The nine upper-left F5
 singletons and the existing goal exit are not gated by this witness.
 
 [The acceptance record](ordinary-176-burning-acceptance.json) keeps these layers
@@ -209,6 +209,18 @@ simulate later Burning gating to check missing permission, physical source and
 self-lock behavior without changing production inventory or classification.
 The fixture does not prove randomized unlock handling, server acknowledgement,
 battery reload, or a full actual-source playthrough.
+
+
+An exact fixed-Shuffle Hammer alternative also works. In seed 105100 with
+gating and keys off, native Batafire produced Hammer from the original
+defeated body (table 0x351BD6). Two identical controller replays cleared the
+six F5 cells using grounded forward Hammer and opened the same native flag-9
+chest. The P1-only hurt guard was removed before the stance, bank and reward.
+Omitting Hammer left all six tiles intact; omitting Up left the chest unopened.
+The recorded offline Beam-assisted combat does not prove Beam availability in
+every generated profile and is not an added logic prerequisite. The alternate
+requires the exact fixed grant and ability permission if gated. A live roll,
+other grant, or ownership of Hammer by itself does not qualify.
 
 Source release logic was independently checked at native revision
 `7d969fbce14fdc838d2c1ea01389717fb96c3189` in `src/object.c` and
