@@ -44,3 +44,27 @@ prove a short source for the supported options, then generate and reconstruct
 seeds with the policy active.
 
 Reproduce: `python -m pytest -q -s worlds/kirbyam/test/test_standard_carry_seed_replay.py`.
+
+## Radish: generation with the cap active
+
+The follow-up enabled the three-native-crossing Standard cap only for
+`peg_605_12_24` at the Radish Chest 1 entrance. The three-crossing Stone
+route and the separate two-crossing Hammer leg of the Wheel-to-Bonkers route
+were already reviewed. The old four-crossing carry remains available in
+Advanced Logic.
+
+The [Radish test](../test/test_radish_carry_cap.py) generates and fills with the
+cap on and off before comparing the real archives. Sixteen sampled profile
+pairs generated, with every enabled check and the selected goal reachable in
+both generation and Tracker reconstruction. The Radish entrance, Vitality
+chest `3960302` and Room Sanity visit `3961206` (when enabled) agree. The
+paired archives have identical placements, slot data, and precollected items.
+This includes Off, Shuffle and Completely Random; both Area Keys settings;
+Full and Minimal accessibility; Dark Mind and supported Full Completion;
+and 99%/100% No Ability Weight with fixed and randomized statue settings.
+
+Three Completely Random profile pairs were refused identically before an
+archive: two 99%/100% Minimal cases hit the existing all-check guard, and
+100% Full Completion hit its existing option guard. They do not count as
+successful Radish playthroughs or generated archives. These finite samples
+test the model, not universal seed coverage or new physical routes.

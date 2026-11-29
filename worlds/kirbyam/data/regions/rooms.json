@@ -18912,6 +18912,7 @@
       "targets": [
         {
           "id": "peg_605_12_24",
+          "enforce_standard_carry_limit": true,
           "exit": "REGION_RADISH_RUINS/ROOM_8_CHEST_1",
           "location": null,
           "kind": "peg",

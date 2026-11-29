@@ -35,7 +35,6 @@ _UNCAPPED_STOCK_WITNESSES = {
     "peg_221_41_12": ("carry",),
     "peg_401_28_30": ("carry",),
     "peg_510_7_7": ("carry",),
-    "peg_605_12_24": ("carry",),
     "peg_816_26_3": ("carry",),
     "rope_217_6_5": ("hub_statues", "statues_290"),
     "rope_316_35_5": ("hub_statues", "statues_194_left_upper"),
@@ -45,6 +44,7 @@ _UNCAPPED_STOCK_WITNESSES = {
 _ACTIVE_STOCK_CONTROLS = {
     ("fuse_126", "rainbow_hub592_burning"),
     ("fuse_827", "olive_hub592_burning"),
+    ("peg_605_12_24", "carry"),
 }
 
 
