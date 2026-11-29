@@ -187,6 +187,16 @@ Two cold repetitions match; omitting source, combat, final bank attack
 or Up yields no reward. Controller SHA-256:
 `ba32d8e6ed2fca962e19aaf7dc9861572ff63f6b1ae5c3f9f55af41ed0b8c62d`.
 
+A stronger uninterrupted replay from n554 also reproduces the whole route.
+The original Sparky equips Burning at f4478; n557 is entered at f5133.
+Master Hand has zero HP at f6638, the final external guard is cleared at
+f6883, the bank is fully open at f6925, and the exact native chest awards
+at f7005. Both cold runs matched; four controlled omissions did not award
+the chest. Whole controller SHA-256:
+`b95088c2cbff7df06955c8c189fe909e0235208ffce4c4e7a70dddcc3985a45d`.
+The shorter feeder replay separately records the physical Bomb and F0
+omissions in finer detail.
+
 The new chest-only path requires the exact fixed Sparky grant, permission
 when gated, and the independent n555 entrance. It has one room crossing
 while carrying Burning and all mirrors are within Rainbow Route. It neither

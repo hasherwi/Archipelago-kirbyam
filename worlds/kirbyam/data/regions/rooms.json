@@ -6772,6 +6772,133 @@
           "native_room": 707,
           "exit": "REGION_MOONLIGHT_MANSION/ROOM_2_13",
           "graphs": {
+            "short_upper_batty_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "metal_707:batty_smash_central",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_707:batty_smash_hub",
+                  "native_room": 790
+                },
+                {
+                  "id": "metal_707:batty_smash_706_upper",
+                  "native_room": 706
+                },
+                {
+                  "id": "metal_707:batty_smash_batty",
+                  "native_room": 706
+                },
+                {
+                  "id": "metal_707:batty_smash_707_west",
+                  "native_room": 707
+                },
+                {
+                  "id": "metal_707:batty_smash_timed_passage",
+                  "native_room": 707
+                },
+                {
+                  "id": "metal_707:batty_smash_after_bank",
+                  "native_room": 707
+                },
+                {
+                  "id": "metal_707:batty_smash_712_door",
+                  "native_room": 707
+                }
+              ],
+              "starts": [
+                "metal_707:batty_smash_central"
+              ],
+              "required_targets": [
+                "metal_707:batty_smash_712_door"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "BATTY",
+                "ability": "Smash",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088BCA2C",
+                  "inventory_id": "room:706/template:0x088BCA2C",
+                  "source_key": "BATTY",
+                  "node": "metal_707:batty_smash_batty",
+                  "acquisition_evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: exact original upper-west Batty swallowed from the independently accessible hub entry; assignment grants Smash."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_707:batty_smash_central",
+                  "to": "metal_707:batty_smash_hub",
+                  "room_transition": true,
+                  "items": [
+                    "Moonlight Mansion - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Moonlight Mansion - Area Key"
+                  ],
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: use the actual independent Central mirror (28,11) to original n790 (9,3) arrival, no n707 or n712 prerequisites."
+                },
+                {
+                  "from": "metal_707:batty_smash_hub",
+                  "to": "metal_707:batty_smash_706_upper",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: as Normal use the native n790 (14,8) mirror to n706 upper-west (4,3), not the lower room compartment."
+                },
+                {
+                  "from": "metal_707:batty_smash_706_upper",
+                  "to": "metal_707:batty_smash_batty",
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: reach the exact upper Batty as Normal before the east door."
+                },
+                {
+                  "from": "metal_707:batty_smash_batty",
+                  "to": "metal_707:batty_smash_707_west",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: retain the original Smash grant through n706 (72,18) to n707 west, one crossing after copy."
+                },
+                {
+                  "from": "metal_707:batty_smash_707_west",
+                  "to": "metal_707:batty_smash_timed_passage",
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: follow the witnessed stock center attacks and timed slider with Smash; omission of the center attacks leaves Kirby in n707. No persistent opened switch state."
+                },
+                {
+                  "from": "metal_707:batty_smash_timed_passage",
+                  "to": "metal_707:batty_smash_after_bank",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "water_state": "dry",
+                  "metal_evidence": {
+                    "Smash": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: after the original timed passage, climb the dry upper shaft and use native Smash to clear F5 (69,4) and (70,4)."
+                  },
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: after the original timed passage, climb the dry upper shaft and use native Smash to clear F5 (69,4) and (70,4)."
+                },
+                {
+                  "from": "metal_707:batty_smash_after_bank",
+                  "to": "metal_707:batty_smash_712_door",
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-upper-batty-smash: take the exact native n707 (72,2) mirror into n712 (2,29); no other direction or n743 access exported."
+                }
+              ]
+            },
             "east_statue_hammer": {
               "version": 1,
               "status": "reviewed",

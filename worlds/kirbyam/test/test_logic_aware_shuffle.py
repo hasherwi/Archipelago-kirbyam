@@ -297,6 +297,13 @@ def _omit_east_hammer_707(monkeypatch):
     monkeypatch.delitem(row["graphs"], "east_statue_hammer")
 
 
+def _omit_short_batty_707(monkeypatch):
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_707_to_712")
+    monkeypatch.delitem(row["graphs"], "short_upper_batty_smash")
+
+
 def _omit_local_stone_537(monkeypatch):
     from ..traversal_data import room_traversal_targets
 
@@ -308,6 +315,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
     _omit_east_hammer_707(monkeypatch)
+    _omit_short_batty_707(monkeypatch)
     _omit_local_smash_216(monkeypatch)
     _omit_local_stone_537(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
@@ -338,6 +346,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
 @pytest.mark.parametrize("enforce_carry_limit", (False, True))
 def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforce_carry_limit):
     _omit_east_hammer_707(monkeypatch)
+    _omit_short_batty_707(monkeypatch)
     _omit_local_smash_216(monkeypatch)
     _omit_local_stone_537(monkeypatch)
     import Main
@@ -481,7 +490,7 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffl
     assert counts_by_pool(raw, True)[0]["Normal"] == counts_by_pool(policy, True)[0]["Normal"]
 
 
-def test_expanded_fuzz_493_requires_east_hammer_707(tmp_path, monkeypatch, caplog, shuffle_roster_replay):
+def test_expanded_fuzz_493_historical_east_hammer_707(tmp_path, monkeypatch, caplog, shuffle_roster_replay):
     import Main
 
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE
@@ -489,6 +498,9 @@ def test_expanded_fuzz_493_requires_east_hammer_707(tmp_path, monkeypatch, caplo
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
+    # The new independent Batty route is covered in current catalog replay
+    # above. Reproduce the historic before/after proof of the Hammer route.
+    _omit_short_batty_707(monkeypatch)
     player, replay = shuffle_roster_replay(493)
     _omit_local_smash_216(monkeypatch)  # Isolate the independently verified Hammer route.
     baseline = tmp_path / "without_hammer_route"
@@ -707,4 +719,37 @@ def test_archived_fuzz_2_removes_goal1_cut_but_remains_unresolved(tmp_path, monk
     assert kind == "source_search_exhausted" and details["candidate_limit_reached"]
     assert details["initial_roster_shortage"] is None
     assert target_id not in details["initial_unsatisfied_targets"]
+    assert not list(tmp_path.rglob("*.zip"))
+
+
+
+def test_archived_fuzz_498_changes_missile_cut_but_still_has_a_joint_shortage(
+        tmp_path, monkeypatch, shuffle_roster_replay):
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError
+    from ..traversal_data import room_traversal_targets
+
+    player, replay = shuffle_roster_replay(498)
+    target_id = "metal_707_to_712"
+    row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
+    with monkeypatch.context() as historical:
+        historical.delitem(row["graphs"], "short_upper_batty_smash")
+        with pytest.raises(KirbyAmShuffleRosterError) as omitted:
+            generate_archive_from_fixture(player, tmp_path / "before_batty", seed=replay["seed"],
+                                          player_filename=player.name)
+    assert omitted.value._kirby_source_planning[1]["roster_shortage"] == {
+        "ability": "Missile", "pool": "enemy", "available": 1,
+        "targets": {target_id: ["WADDLE_DOO"], "metal_708_743_dead_end": ["GOLEM"]},
+    }
+    with pytest.raises(KirbyAmShuffleRosterError) as current:
+        generate_archive_from_fixture(player, tmp_path / "with_batty", seed=replay["seed"],
+                                      player_filename=player.name)
+    kind, detail = current.value._kirby_source_planning
+    assert kind == "reviewed_roster_shortage"
+    assert detail["roster_shortage"] == {
+        "abilities": ["Burning", "Missile", "Smash"], "pool": "enemy", "available": 3,
+        "targets": {"metal_141_left_reverse": ["FLAMER"], "metal_216_chest": ["SIR_KIBBLE"],
+                    "metal_557_goal1_tomato": ["MASTER_HAND", "SPARKY"],
+                    target_id: ["BATTY", "WADDLE_DOO"]},
+    }
+    assert detail["exchange_audit"]["eligible"] == 0
     assert not list(tmp_path.rglob("*.zip"))

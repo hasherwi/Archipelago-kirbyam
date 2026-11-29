@@ -251,3 +251,13 @@ The fixed source assignment remains based on policy seed 412849140287264548,
 with Sparky set to Burning and the separate Master Hand set to Laser.
 Same-pool swaps preserve all ability counts; no cross-pool exchange is
 needed. Removing the short route restores the old Hammer/Smash/Stone cut.
+
+
+The upper Batty Smash witness changes archived case 498 (seed 544068596)
+without rescuing it. Before the witness, one enemy Missile must cover
+both the n707 Waddle Doo path and the n708-to-743 Golem path. Afterward,
+there are still only three eligible enemy Burning/Missile/Smash copies
+for four independent required families: n141 reverse Flamer, n216
+Sir Kibble, n557 Master Hand or Sparky, and n707 Waddle Doo or Batty.
+No cross-pool trade is eligible. The exact generated replay remains a
+reviewed roster shortage in both cases; no archive is published.

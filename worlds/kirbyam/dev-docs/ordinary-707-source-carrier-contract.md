@@ -151,3 +151,43 @@ Controller trace SHA-256:
 
 Only the existing post-switch-wall-to-2-13 target gains this alternative.
 No unrelated timer, door, item award, reverse, or AP receipt was inferred.
+
+
+## Fixed Shuffle upper Batty Smash
+
+This native seed 183 witness joins at the independent, already verified
+n790 Central landing (the same Moonlight mirror used for the Hammer
+proof) but acquires no statue. From the exact landing
+x136/y40.996, Normal uses the actual n790 (14,8) mirror to n706 upper-west
+(4,3), x56/y40.996 at f1275, with 6 HP. No guard, attack or source is used
+in this feeder; two cold repeats match and omitting Up stays at n790.
+This feeder fixture starts at the already verified landing and does not
+claim an AP Hub Connection receipt in seed 183. Controller SHA-256:
+`ddeaca4f9c74969762ad9716d047297002cccd83cba9f379a2a573de45e4ce17`.
+
+In the matching seed 183 n706-to-n712 replay, the original upper Batty
+(`0x088BCA2C`) is swallowed as Normal (callback f3429); its fixed grant
+equips Smash at f3545. This is the only copied source. Carry Smash once
+through n706 (72,18) to n707 west at f4886. Follow the stock center attack
+and timed-slider sequence. The P1 hurt guard used on the approach is
+off by f7702; ascend and clear the original F5
+(69,4)/(70,4) at f7717/f7831. The actual n707 (72,2) mirror arrives at n712
+(2,29) at f8054, with 6 HP and Smash. Two cold repeats match; omitting the
+source, center attacks, upper bank attack, or final Up leaves the exact
+n712 visit unearned. This proves the witnessed center approach, not a
+persistent button event or a general timer bypass. Controller SHA-256:
+`f7aa5c38e5cc9d0b57bb1d087dc1c2a15730f7fe1353ec86a0a8400ccb424970`.
+
+The canonical continuous replay from the n790 landing confirms the complete
+sequence without changing inputs at a save-state boundary. It enters n706
+as Normal at f1275, swallows Batty at f3638 and receives Smash at f3754.
+The n707 entry is at f5095, the unguarded F5 clears are f7926/f8040, and the
+actual n712 visit is f8263 at 6 HP. Two cold repetitions match and four
+omission controls stay short. Continuous controller SHA-256:
+`66d9282815cf004a9deb86c27ddacee35d4ec5d797045345669455c562fb58dc`.
+
+The exact alternative requires independent Central access, the Moonlight
+Hub Connection and its Area Key when enabled, the actual fixed Batty Smash
+grant, and Smash permission when gated. No new n706 lower join, n743
+route, reverse endpoint, alternate metal attack, live roll, One-Hit
+claim, or AP acknowledgement is inferred.
