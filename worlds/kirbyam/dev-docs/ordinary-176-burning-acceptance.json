@@ -1355,6 +1355,163 @@
       }
     ]
   },
+  "native_defeat_and_swallow_replay": {
+    "controller_evidence_sha256": "c2379feec71af634110c84351634b7ba7bc0cdf144dea73f05089055f714b93a",
+    "location_id": 3960583,
+    "fixture": {
+      "startup_room_array": {
+        "offset": "0x2D8CB8",
+        "players": [
+          176,
+          101,
+          101,
+          101
+        ]
+      },
+      "startup_position_array": {
+        "offset": "0x2D8CD0",
+        "players": [
+          [
+            108,
+            368
+          ],
+          [
+            48,
+            80
+          ],
+          [
+            48,
+            80
+          ],
+          [
+            48,
+            80
+          ]
+        ]
+      },
+      "no_enemy_terrain_timer_reward_or_scroll_lock_edits": true
+    },
+    "damage_guard": {
+      "address": "0x02020EE9",
+      "mask": "0x80",
+      "purpose": "Existing P1 hurt guard, not Invincible Candy. No offensive damage or edits to health/death or stock timing. Restored separately before exact bank and chest.",
+      "enabled_intervals": [
+        [
+          1382,
+          1502
+        ],
+        [
+          1812,
+          8333
+        ],
+        [
+          8333,
+          8471
+        ]
+      ],
+      "all_writes": [
+        [
+          1382,
+          33689321,
+          43,
+          171
+        ],
+        [
+          1502,
+          33689321,
+          128,
+          0
+        ],
+        [
+          1812,
+          33689321,
+          0,
+          128
+        ],
+        [
+          8333,
+          33689321,
+          128,
+          0
+        ],
+        [
+          8333,
+          33689321,
+          0,
+          128
+        ],
+        [
+          8471,
+          33689321,
+          171,
+          43
+        ]
+      ]
+    },
+    "source": {
+      "batafire_template": "0x088BAE50",
+      "combat_ability": "Beam",
+      "copy_result": "Burning",
+      "hit_count": 15,
+      "starting_hp": 30,
+      "ending_hp": 0,
+      "defeat_frame": 8333,
+      "swallow_frame": 8461,
+      "local_beam_note": "Original lower Waddle Doo, x120/y360. Local startup room/pose is fixture-only; no continuous original n175 entry-to-Waddle Doo proof."
+    },
+    "endpoint": {
+      "chest_template": "0x088BAEE0",
+      "native_flag": 9,
+      "ap_ack": false,
+      "attack_cells": [
+        [
+          16,
+          35
+        ],
+        [
+          17,
+          35
+        ],
+        [
+          18,
+          35
+        ],
+        [
+          16,
+          36
+        ],
+        [
+          17,
+          36
+        ],
+        [
+          18,
+          36
+        ]
+      ],
+      "remaining_tiles_by_frame": {
+        "8547": 4,
+        "8554": 2,
+        "8561": 0
+      },
+      "award_frame": 8702
+    },
+    "repeat_equal": true,
+    "controls": {
+      "omit_burning_attack": {
+        "remaining_tiles": 6,
+        "native_flag_set": false
+      },
+      "omit_chest_up": {
+        "remaining_tiles": 0,
+        "native_flag_set": false
+      }
+    },
+    "limitations": [
+      "Stock 100% enemy HP, in-game equipment/attacks and native chest only. No One-Hit or randomized live grant inference.",
+      "Existing generation rule already requires a matching Batafire Burning assignment; this replay does not broaden it."
+    ]
+  },
   "limitations": [
     "Actual Batafire defeat and swallowing not replayed end-to-end",
     "Arena-unlocked post-defeat condition is source-established and separately simulated in physical fixture",

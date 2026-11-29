@@ -30,6 +30,7 @@ _BRANCH_WIDTH = 4
 _MAX_ROSTER_CUT_CAPACITY = 3
 _MAX_POOL_EXCHANGES_TO_TRY = 4
 _MAX_UNREFERENCED_EXCHANGES_TO_TRY = 8
+_MAX_ADDITIONAL_FEASIBLE_EXCHANGES = 8
 _REPAIR_FIELDS = {SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS}
 ROSTER_EVIDENCE = "KirbyAM Standard Shuffle roster evidence: "
 ROSTER_REJECTION = (
@@ -232,18 +233,12 @@ def _shared_roster_cut(
     return None
 
 
-def proven_roster_shortage(raw: dict[str, Any], *, include_statues: bool, require_all: bool,
-                          room16: bool, area_keys: bool) -> dict[str, Any] | None:
-    """Prove an equipment cut or disjoint demand on the fixed grant rosters."""
-    if (raw.get("mode") != 1 or not include_statues or not require_all
-            or not 0 <= raw.get("ability_randomization_no_ability_weight", 100) < 100
-            or _REPAIR_FIELDS & raw.keys()):
-        return None
-    policy = SourcePolicy(raw, include_statues)
-    movable = shuffled_source_grants(raw, include_statues)
+def _assignment_roster_shortage(
+        constraints: tuple[Constraint, ...], policy: SourcePolicy, movable: dict[str, str],
+) -> dict[str, Any] | None:
+    """Prove a cut after fixing the pool counts, but allow any same-pool arrangement."""
     pools = {statue: {value for key, value in movable.items() if key.startswith("STATUE:") == statue}
              for statue in (False, True)}
-    constraints = _constraints(policy, require_all, room16, area_keys)
     for rule in sorted(constraints, key=lambda row: len(row.wanted)):
         if not rule.unconditional_graphs or not rule.wanted:
             continue
@@ -257,8 +252,20 @@ def proven_roster_shortage(raw: dict[str, Any], *, include_statues: bool, requir
     return _shared_roster_cut(constraints, policy, movable, pools)
 
 
+def proven_roster_shortage(raw: dict[str, Any], *, include_statues: bool, require_all: bool,
+                          room16: bool, area_keys: bool) -> dict[str, Any] | None:
+    """Prove an equipment cut or disjoint demand on the original fixed grant rosters."""
+    if (raw.get("mode") != 1 or not include_statues or not require_all
+            or not 0 <= raw.get("ability_randomization_no_ability_weight", 100) < 100
+            or _REPAIR_FIELDS & raw.keys()):
+        return None
+    policy = SourcePolicy(raw, include_statues)
+    movable = shuffled_source_grants(raw, include_statues)
+    return _assignment_roster_shortage(_constraints(policy, require_all, room16, area_keys), policy, movable)
+
+
 def _pool_exchange_candidates(shortage: dict[str, Any], grants: dict[str, str],
-                              degree: Counter[str]) -> tuple[tuple[str, str], ...]:
+                              degree: Counter[str], *, bounded: bool = True) -> tuple[tuple[str, str], ...]:
     """Try one additional enemy grant for a proven singleton enemy capacity cut."""
     needed = shortage.get("ability")
     if shortage.get("pool") != "enemy" or not needed:
@@ -275,6 +282,8 @@ def _pool_exchange_candidates(shortage: dict[str, Any], grants: dict[str, str],
     # A lone enemy grant can safely move to the statue pool if no enabled
     # preflight constraint references that source. Full route and fill checks still apply.
     unreferenced = [key for key in donors if counts[enemies[key]] == 1 and not degree[key]]
+    if not bounded:
+        return (*product(spare, statues), *product(unreferenced, statues))
     return (*islice(product(spare, statues), _MAX_POOL_EXCHANGES_TO_TRY),
             *islice(product(unreferenced, statues), _MAX_UNREFERENCED_EXCHANGES_TO_TRY))
 
@@ -402,6 +411,8 @@ def constrain_shuffled_abilities(
     primary_evaluated = _MAX_CANDIDATES - remaining
     reserve_evaluated = None
     shortage = None
+    exchange_audit: dict[str, Any] = {}
+    viable_exchanges: list[tuple[str, str]] = []
     if selected is None and reserve_pool:
         # Keep existing copies if they can satisfy the constraints. A separate,
         # bounded phase admits missing roster abilities only in the agreed mode.
@@ -413,7 +424,33 @@ def constrain_shuffled_abilities(
         shortage = proven_roster_shortage(
             raw, include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys)
         if shortage:
-            for exchange in _pool_exchange_candidates(shortage, assignments, degree):
+            eligible = _pool_exchange_candidates(shortage, assignments, degree, bounded=False)
+            preferred = _pool_exchange_candidates(shortage, assignments, degree)
+            proofs: dict[tuple[str, str], dict[str, Any] | None] = {}
+
+            def cut_after(exchange: tuple[str, str]) -> dict[str, Any] | None:
+                # The optimistic proof lends the entire corresponding pool at
+                # each movable key. Which key donated a grant cannot change
+                # the proof; it matters only to the concrete assignment search.
+                pair = (assignments[exchange[0]], assignments[exchange[1]])
+                if pair not in proofs:
+                    plan = {**raw, SHUFFLE_POOL_EXCHANGE: exchange}
+                    moved = shuffled_source_grants(plan, include_statues)
+                    proofs[pair] = _assignment_roster_shortage(
+                        constraints, SourcePolicy(plan, include_statues), moved,
+                    )
+                return proofs[pair]
+
+            viable_exchanges = [exchange for exchange in eligible if cut_after(exchange) is None]
+            viable = set(viable_exchanges)
+            preferred_set = set(preferred)
+            # Preserve existing candidate order, then consider different donor
+            # grants whose revised counts have not already been proved short.
+            kept = [exchange for exchange in preferred if exchange in viable]
+            additional = islice((x for x in viable_exchanges if x not in preferred_set),
+                                _MAX_ADDITIONAL_FEASIBLE_EXCHANGES)
+            attempts = []
+            for exchange in (*kept, *additional):
                 base = {**raw, SHUFFLE_POOL_EXCHANGE: exchange}
                 exchanged = shuffled_source_grants(base, include_statues)
                 policy = SourcePolicy(base, include_statues)
@@ -423,14 +460,32 @@ def constrain_shuffled_abilities(
                 selected = search(Assignment(exchanged, start.origins), pending, base, reserve=False)
                 if selected is not None:
                     break
+                attempts.append({
+                    "exchange": list(exchange),
+                    "candidate_evaluations": _MAX_CANDIDATES - remaining,
+                    "candidate_limit_reached": remaining <= 0,
+                })
+            if selected is None:
+                exchange_audit = {
+                    "eligible": len(eligible),
+                    "proven_short": len(eligible) - len(viable_exchanges),
+                    "unsearched_viable": len(viable_exchanges) - len(attempts),
+                    "attempts": attempts,
+                    "post_exchange_cuts": [
+                        {"enemy_grant_moved": pair[0], "statue_grant_moved": pair[1], "shortage": cut}
+                        for pair, cut in proofs.items() if cut is not None
+                    ],
+                }
     if selected is None:
-        if shortage:
+        # A cut on the original roster does not prove that a changed roster
+        # failed for the same reason. Never certify an unproven trade failure.
+        if shortage and not viable_exchanges:
             logging.getLogger("Kirby & The Amazing Mirror").info(ROSTER_EVIDENCE + json.dumps({
                 "source_policy": raw, "shortage": shortage,
             }, sort_keys=True))
             raise source_planning_failure(
                 KirbyAmShuffleRosterError(ROSTER_REJECTION), "reviewed_roster_shortage",
-                roster_shortage=shortage,
+                roster_shortage=shortage, exchange_audit=exchange_audit,
             )
         targets = [constraints[i].name for i in failures]
         blocked = ", ".join(targets)
@@ -441,7 +496,9 @@ def constrain_shuffled_abilities(
         ), "source_search_exhausted", initial_unsatisfied_targets=targets,
             candidate_limit_per_pass=_MAX_CANDIDATES, candidate_evaluations=primary_evaluated,
             reservation_candidate_evaluations=reserve_evaluated,
-            candidate_limit_reached=max(primary_evaluated, reserve_evaluated or 0) == _MAX_CANDIDATES)
+            initial_roster_shortage=shortage, exchange_audit=exchange_audit,
+            candidate_limit_reached=(max(primary_evaluated, reserve_evaluated or 0) == _MAX_CANDIDATES
+                                     or any(row["candidate_limit_reached"] for row in exchange_audit.get("attempts", ()))))
     final = selected.policy(base)
     repaired = SourcePolicy(final, include_statues)
     if not all(rule.accepts(repaired) for rule in constraints):

@@ -235,7 +235,7 @@ def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
 def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog, monkeypatch):
     from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
-    monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_: ())
+    monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
 
 
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
@@ -365,7 +365,7 @@ def shuffle_roster_replay(tmp_path, monkeypatch):
     return load
 
 
-@pytest.mark.parametrize("case", (319, 736, 1162))
+@pytest.mark.parametrize("case", (319, 736, 832, 998, 1050, 1162, 1657, 1665))
 def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffle_roster_replay, case):
     import Main
 
@@ -396,13 +396,11 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffl
 
 
 def test_expanded_fuzz_493_remains_a_proven_missile_shortage(tmp_path, caplog, shuffle_roster_replay):
-    from ..logic_aware_shuffle import (
-        KirbyAmShuffleRosterError, ROSTER_EVIDENCE, _constraints, _pool_exchange_candidates, _shared_roster_cut,
-    )
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE
 
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     player, replay = shuffle_roster_replay(493)
-    with pytest.raises(KirbyAmShuffleRosterError):
+    with pytest.raises(KirbyAmShuffleRosterError) as rejected:
         generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
     assert not list(tmp_path.glob("*.zip"))
     line, = (record.message for record in caplog.records if record.message.startswith(ROSTER_EVIDENCE))
@@ -412,18 +410,17 @@ def test_expanded_fuzz_493_remains_a_proven_missile_shortage(tmp_path, caplog, s
     assert proof["shortage"]["ability"] == "Missile"
     assert proof["shortage"]["available"] == 1
 
-    rules = _constraints(SourcePolicy(raw, True), True, True, True)
     grants = shuffled_source_grants(raw, True)
     assert Counter(grants.values())["Missile"] == 2
-    degree = Counter(key for rule in rules for key in rule.source_keys)
-    candidates = _pool_exchange_candidates(proof["shortage"], grants, degree)
-    assert candidates
-    for exchange in candidates:
-        repaired = {**raw, SHUFFLE_POOL_EXCHANGE: exchange}
-        moved = shuffled_source_grants(repaired, True)
-        pools = {statue: {v for k, v in moved.items() if k.startswith("STATUE:") == statue}
-                 for statue in (False, True)}
-        assert _shared_roster_cut(rules, SourcePolicy(repaired, True), moved, pools) == {
+    kind, evidence = rejected.value._kirby_source_planning
+    assert kind == "reviewed_roster_shortage"
+    audit = evidence["exchange_audit"]
+    assert audit["proven_short"] == audit["eligible"] == 31
+    assert audit["unsearched_viable"] == 0 and audit["attempts"] == []
+    assert audit["post_exchange_cuts"]
+    for row in audit["post_exchange_cuts"]:
+        assert row["statue_grant_moved"] == "Missile"
+        assert row["shortage"] == {
             "ability": "Missile",
             "pool": "enemy",
             "available": 2,
@@ -433,3 +430,29 @@ def test_expanded_fuzz_493_remains_a_proven_missile_shortage(tmp_path, caplog, s
                 "metal_708_743_dead_end": ["GOLEM"],
             },
         }
+
+
+def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path, monkeypatch, caplog,
+                                                              shuffle_roster_replay):
+    from .. import logic_aware_shuffle
+
+    # Force the preferred trade list and the extra search budget to miss the
+    # feasible exchanges for this real profile. The original cut is still
+    # valid, but must not be used to assert that reviewed repair is impossible.
+    exchanges = logic_aware_shuffle._pool_exchange_candidates
+    monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates",
+                        lambda *args, bounded=True: () if bounded else exchanges(*args, bounded=False))
+    monkeypatch.setattr(logic_aware_shuffle, "_MAX_ADDITIONAL_FEASIBLE_EXCHANGES", 0)
+    caplog.set_level("INFO", logger=KirbyAmWorld.game)
+    player, replay = shuffle_roster_replay(832)
+    with pytest.raises(ValueError, match="bounded assignment search") as unresolved:
+        generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
+    assert not isinstance(unresolved.value, logic_aware_shuffle.KirbyAmShuffleRosterError)
+    assert not any(record.message.startswith(logic_aware_shuffle.ROSTER_EVIDENCE) for record in caplog.records)
+    assert not list(tmp_path.glob("*.zip"))
+    kind, evidence = unresolved.value._kirby_source_planning
+    assert kind == "source_search_exhausted"
+    audit = evidence["exchange_audit"]
+    assert audit["eligible"] == 31
+    assert audit["proven_short"] == 29 and audit["unsearched_viable"] == 2
+    assert audit["attempts"] == []

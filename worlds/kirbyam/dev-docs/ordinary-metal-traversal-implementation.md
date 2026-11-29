@@ -188,6 +188,22 @@ separate:
    control stayed clamped at x248 despite clearing the first column, showing why
    the defeat boundary cannot be omitted.
 
+A separate [actual-source replay](ordinary-176-burning-acceptance.json) now
+verifies the same route using the original objects. Two identical runs start
+beside the lower n176 Waddle Doo using only a startup-position fixture. Kirby
+gets Beam from Waddle Doo, lands 15 two-damage hits against the original
+Batafire, drops Beam, and inhales the defeated body to copy Burning at frame
+8461. The P1 hurt guard used during acquisition and combat is removed before
+the Burning launch. The original six F5 tiles clear at frames 8547, 8554 and
+8561; Up opens the original chest at frame 8702 and sets native flag 9
+(AP check 3960583). Omitting Right+B leaves all six tiles and the reward
+unchanged; omitting Up clears the tiles without awarding the chest.
+
+This complements, rather than replaces, the historical split fixture. It does
+not join the older n175 entry trace to the lower Beam acquisition, establish
+an AP server acknowledgment, validate One-Hit Mode or live grants, or add a
+generation route.
+
 Burning remains runtime-ungated/precollected at this checkpoint. Tests separately
 simulate later Burning gating to check missing permission, physical source and
 self-lock behavior without changing production inventory or classification.

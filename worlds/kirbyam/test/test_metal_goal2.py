@@ -160,3 +160,22 @@ def test_acceptance_discloses_post_defeat_boundary_substitute() -> None:
     chest = isolated["observations"][-1]
     assert chest["native_flag"] == 9 and chest["event_counter"] == 1
     assert chest["event_ring_first"] == "0x088BAEE0"
+
+
+
+def test_actual_batafire_replay_binds_native_chest_not_randomized_grants() -> None:
+    path = Path(__file__).parents[1] / "dev-docs/ordinary-176-burning-acceptance.json"
+    replay = json.loads(path.read_text(encoding="utf-8"))["native_defeat_and_swallow_replay"]
+    source, endpoint = replay["source"], replay["endpoint"]
+    assert (source["batafire_template"], source["copy_result"]) == ("0x088BAE50", "Burning")
+    assert (source["starting_hp"], source["ending_hp"], source["hit_count"]) == (30, 0, 15)
+    assert (replay["location_id"], endpoint["chest_template"], endpoint["native_flag"]) == (
+        3960583, "0x088BAEE0", 9,
+    )
+    assert replay["repeat_equal"] and not endpoint["ap_ack"]
+    assert replay["damage_guard"]["enabled_intervals"][-1][1] < int(next(iter(endpoint["remaining_tiles_by_frame"])))
+    assert list(endpoint["remaining_tiles_by_frame"].values()) == [4, 2, 0]
+    assert replay["controls"] == {
+        "omit_burning_attack": {"remaining_tiles": 6, "native_flag_set": False},
+        "omit_chest_up": {"remaining_tiles": 0, "native_flag_set": False},
+    }

@@ -116,6 +116,20 @@ def test_obstacle_fallback_cli_distinguishes_catalog_mapping_from_approval(monke
     pending = report.split("## Declared Normal alternative", 1)[0]
     assert "no exact overlay (145)" in pending
     assert "Cabbage Cavern Map - Big Chest (3960200)" in pending
+    assert "| exit | Pinned retail tile port | 11 |" in pending
+    assert "| exit | Reviewed non-tile/parallel record | 10 |" in pending
+    assert "| exit | Single retail tile candidate | 89 |" in pending
+    assert "| exit | Multiple retail tile candidates | 2 |" in pending
+    assert "| exit | Same native room; no directed port reviewed here | 24 |" in pending
+    assert "| location | Chest template | 1 |" in pending
+    assert "| location | Goal Game door | 8 |" in pending
+    cabbage_goal, = [line for line in pending.splitlines() if "(3960705)" in line]
+    assert "Goal bit 5" in cabbage_goal and "n981 (3, 74)" in cabbage_goal
+    assert "(2, 28)" in cabbage_goal and "(3, 28)" in cabbage_goal
+    assert "Chest template" not in cabbage_goal
+    cabbage_map, = [line for line in pending.splitlines() if "(3960200)" in line]
+    assert "Chest template 0x088CAD10 at (184, 80) px; native flag 59" in cabbage_map
+    assert "Goal bit" not in cabbage_map
     assert "n512 → n529" in pending and "(23, 18) → (24, 3); ordinary-529-directional-topology.md" in pending
     assert "single tile candidate; not a verified physical port" in pending
     assert "declared normal alternative" in report.lower() and "no physical proof claimed" in report
@@ -163,3 +177,15 @@ def test_pending_audit_has_explicit_missing_native_mapping(monkeypatch):
         "surfaces": [{"owner": owner, "kind": "exit", "target": target, "requirement": "can_break_block"}],
     })
     assert "n512 → unresolved" in tool.audit_pending_fallbacks()
+
+def test_obstacle_check_mapping_refuses_a_same_room_wrong_check_and_the_wrong_rom():
+    from ..tools import audit_priority_obstacle_rules as tool
+
+    rom_sha1 = json.loads(tool.DOOR_INVENTORY.read_text(encoding="utf-8"))["rom_sha1"]
+    chests, goals = tool._index_check_records(rom_sha1)
+    assert tool._physical_check_endpoint("MAJOR_CHEST_CABBAGE_CAVERN", 531, chests, goals)[0] == "Chest template"
+    assert tool._physical_check_endpoint("GOAL_GAME_3_GOAL", 531, chests, goals)[0] == "Goal Game door"
+    assert tool._physical_check_endpoint("GOAL_GAME_1_GOAL_2", 531, chests, goals)[0] == "No exact award record"
+    assert tool._physical_check_endpoint("MAJOR_CHEST_CABBAGE_CAVERN", 176, chests, goals)[0] == "No exact award record"
+    with pytest.raises(ValueError, match="retail ROM"):
+        tool._index_check_records("0" * 40)

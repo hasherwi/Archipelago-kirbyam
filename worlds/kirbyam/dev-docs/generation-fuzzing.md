@@ -150,3 +150,37 @@ repair. It also pins case 493 (seed 361512893) as a genuine remaining
 shortage: the combined roster contains two Missile grants; after each
 eligible exchange, three distinct enemy-source demands still require Missile.
 This test uses the production source planner and expects no archive.
+
+### Post-exchange audit and count-preserving recovery
+
+Of the 27 remaining Standard Shuffle rejections in that replay, 19 had no
+eligible one-for-one statue trade under the existing donor protection. The
+other eight had 212 eligible pairs. The original prioritized list contained
+86 pairs, all still short. A relaxed route check proved insufficiency for
+203 of the 212 pairs, including all 31 for seed 361512893. It did not prove
+the other nine pairs impossible; those were spread across five seeds. The
+bounded assignment search found a valid assignment for each of those five:
+
+| Case | Generation seed | Enemy source ↔ world statue | Checks |
+| --- | --- | --- | --- |
+| 832 | 507329131 | BOMBER ↔ 353905 | 395 |
+| 998 | 268481217 | PARASOL_OBJECT ↔ 3538FE | 395 |
+| 1050 | 810510492 | PARASOL_OBJECT ↔ 353900 | 140 |
+| 1657 | 444917797 | MOLEY_LARGE_ROCK ↔ 353903 | 140 |
+| 1665 | 515330527 | NODDY ↔ 353903 | 140 |
+
+Each replay preserves its source-policy seed, total grant counts, and Normal
+enemy count. Generator and reconstruction of the actual archive agree on
+every enabled check and the goal. Standard Shuffle still performs at most
+one cross-pool swap per seed. After the original prioritized pairs, search
+at most eight additional candidates that lack a capacity proof against
+them. This does not introduce a fallback in other modes or change world
+geometry, slot format, Normal enemy counts, or the global carry limit.
+
+Generation diagnostics now report post-exchange cuts, eligible donor count
+and actual bounded search attempts. A cut on the original roster is not
+enough to classify a failed attempt on a viable changed roster: that case
+is reported as an unresolved assignment search, not a proven shortage.
+These claims are limited to existing reviewed routes and the current
+one-exchange rules; they do not rule out an untested physical alternative
+or a different future trade policy.

@@ -213,11 +213,24 @@ Before replacing a fallback, pin the source and entry for the newly covered
 scope, retain negative controls, and verify generation and Tracker parity.
 
 The report quotes the authored Boolean expression and joins the *same directed*
-AP edge to the existing native port reconciliation. A pinned trigger and
-landing is not a proof that its approach or obstacle can be cleared. Unmapped
-native rooms, candidate ports, and missing physical approach evidence are kept
-distinct; an exact AP check ID does not identify a native attack object.
-Room 4-16's fail-closed behavior is not a permissive fallback.
+AP edge to the existing native port reconciliation. Of the 136 pending
+entrances, 11 use pinned retail tile ports and 10 have separately reviewed
+non-tile or parallel records; 89 have a single retail tile candidate, two
+have multiple candidates, and 24 are same-room links without a separately
+reviewed port in this audit. Candidate trigger and landing tiles are printed
+but do not identify a particular AP compartment as reachable.
+
+All nine pending check endpoints can be resolved without guessing from the
+same room. The exact AP key and its native owner join to eight Goal Game
+door records (including native completion bit, doorway tiles, destination
+and landing) and the original n531 Cabbage Map chest (3960200, template
+`0x088CAD10`, native flag 59). The Cabbage Goal Game in n531 is a distinct
+check and maps to a door, not the chest. All evidence catalogs must use the
+same retail ROM hash.
+
+These are endpoint identifications, not proofs of the as-yet unspecified
+obstacle, approach, ability source, activation or clear. Room 4-16's
+fail-closed behavior is not a permissive fallback.
 
 Generation and Tracker parity are not implied by the inventory. Separately,
 three real archives agreed with the Kirby Tracker world reconstructed from
