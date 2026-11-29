@@ -1441,6 +1441,17 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 - Vanilla: Normal takes n528 (22,47), record `0x0889CBC8`, into n527 (3,17), then crosses with flight and ordinary block attacks to swallow original Giant Rocky (`0x088CA568`). With Stone, hit the timed switch, clear the upper F1 at (38,8), and drive (18,13); the other peg stays intact. The replay includes one recovery of Kirby's own dropped Stone star, not a required damage boost. Exact Sapphire chest `0x088CA520` awarded; no AP acknowledgment. Zero rooms carrying Stone. Controller trace SHA-256: `988699207f1f8d934c3ea6349066bae0d8fdadfb8fb7ac17e369c60e9ccd78fc`.
 - Hammer: from the same west arrival, use n527's upper door (69,5) as Normal, before activating either peg. In n515 defeat and swallow the original Bonkers (`0x088C9FB4`). Carry Hammer through n515 (10,2) → n513 (27,19), n513 (2,5) → n528 (21,32), and n528 (22,47) → n527 (3,17). This is three native transitions to the peg. The Hammer branch passed the original timed route and earned the same Sapphire chest.
 
+- Upper Foley Hammer: independently return through n528 (21,31) to n513
+  (4,6), swallow the original upper Foley at `0x088C9B50`, and carry its
+  fixed Hammer through n513 (2,5) to n528 (21,32) at f1491 and n528
+  (22,47) to n527 (3,17) at f3394. The native gate opens f4752 and starts
+  closing f4891 after crossing, with its separate F1 cleared. Hammer Flip
+  (Up+B) opens the exact west peg f5502 and chest `0x088CA520` (#3960507)
+  sets bit58 f5987. East peg untouched. Two identical cold runs plus
+  source, switch, peg and final award omission controls, SHA-256
+  `998e5e258e5567236faf4ff96ac894e102daf3b8943916b6cd59b958ebcdfcee`.
+  Physical seed 176 had gating and area keys off; no AP receipt.
+
 #### `peg_527_56_16`
 
 **Short Smash witness.** From the independent n513 west entry, copy the
@@ -1449,6 +1460,19 @@ n527. Use airborne Down+B on the east peg (56,16), take the lower mirror to
 n515, then break the separate (7,23) bomb with Smash. The exact chest
 `0x088C9FFC` (#3960577) awarded at f17945 in two matching runs, still HP5.
 Omitting the east peg kept the lower exit blocked. The west peg was untouched.
+
+**Upper Foley Hammer witness.** Same independently verified acquisition and
+two carried mirrors as the west branch. Jump and Down+B on east F6 (56,16)
+(f4765), clearing linked F2 (f4771/f4777), and use n527 (69,17) to
+n515 (5,24) at f5142. Without guard, stand x105.996/y376.996, press Right+B
+(f5322), and clear the original separate n515 F1 (7,23) at f5332. The exact
+`0x088C9FFC` chest (#3960577) sets bit56 f5695 at 6 HP, still Hammer.
+The west switch and peg are not prerequisites. Two identical cold runs;
+omitting the original source, east peg or pickup suppresses the award.
+Trace SHA-256 `140ca91e5ac6c7d291a2e5d861de2a9f234e0539e6f73c75c0c4ad639fb62a38`.
+The runtime production gate uses only the exact peg/exit, not a synthetic
+chest rule or a second visit credit. Fixed grant and relevant unlock/Area
+Key are checked; no live retry or AP acknowledgement implied.
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 
@@ -1511,6 +1535,36 @@ Shares arrivals, exits, Giant Rocky, timed-gate observations, and route alternat
 
 592 ->801 ->191 ->890 ->811 ->830 ->810 ->802 ->816; resolved Stone from either592 regular statue. Avoids rock bodies and opposing currents; ordinary underwater puff activates811/802 bombs while retainingStone. Requires CabbageWest/East andOliveHub connections, Cabbage/OliveAreaKeys whenenabled. No full emulator carry replay claimed.
 
+
+**Local fixed Bonkers UFO alternative.** In generated Standard Shuffle
+seed 196, Normal starts at the canonical n802→n816 water-inlet landing
+(2,4), swims to the original upper Bonkers, and uses its original nuts as
+Normal ammunition. Directly swallowing the defeated original parent
+`0x088CE8FC` (callback f4171) gives the authorized fixed UFO assignment.
+Without further guard, UFO flies around the outside and fires a full
+left shot from the dry lane at x822/y212.992. This clears original F1
+(44,13) at f4928 and its linked wall at f4964, leaving F6 (26,3) unchanged.
+Fly west and take the original Map chest `0x088CE86C` (#3960201), whose
+ring event and transport bit6 change at f5140. UFO remains equipped and
+HP6; the route never uses a ladder or a weight-operated floor. No
+persistent obstacle opening or AP acknowledgment is inferred.
+
+Two matching cold runs plus source, charge and Up omissions are sealed
+with SHA-256
+`6c234a98a8e3787839bdc329abaac2d260df8c71ea470c9421aff15e4dc8f242`.
+The same artifact independently repeats the late n802 current entrance:
+the six automatic exit cells (29–30,43–45) lead to the exact n816 inlet
+as Normal at f1144, from the canonical lower stream. Earlier n802 cannon
+and area access are not claimed; the AP alternative starts from existing
+reachable Room 6-20. Native replay was keys/gating off. The game logic
+still requires independent approach and the actual fixed source and
+equipment unlock when enabled.
+
+Archived solo fuzz seed 831451984 now produces its complete 395-check
+archive and goal in Generator and Tracker, retaining Bonkers UFO; the
+fixed Shuffle solver uses 14 within-pool swaps, not a pool exchange.
+Removing this exact alternative alone restores the prior bounded-search
+rejection. The solver budget and gating policy are unchanged.
 
 ### Wheel evidence: Rainbow108 race and source carry
 

@@ -468,3 +468,87 @@ def test_east_statue_hammer_fails_for_wrong_or_live_grant(mode, statues, pool) -
     graph = room_traversal_graph("metal_708_743_dead_end", "east_statue_hammer")
     target, = graph.required_targets
     assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(target)
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_frosty_missile_generation_and_tracker(monkeypatch, tmp_path, gating, keys) -> None:
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    identity = "metal_708_743_main"
+    name = "short_frosty_missile"
+    graph = room_traversal_graph(identity, name, bool(keys))
+    endpoint, = graph.required_targets
+    assert endpoint == TARGETS[identity][2]
+    assert graph.access_region == CENTRAL
+    source, = graph.placements
+    assert (source.identity, source.source_key) == ("0x088BD6F8", "MR_FROSTY")
+    assert sum(route.room_transition for route in graph.routes) == 3  # one after the parent
+    assert all(name not in target_row(other)["graphs"] for other in TARGETS if other != identity)
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 283, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    owned = graph_items(graph) | {"Missile Ability"}
+    for world in (original, tracker):
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        state, checks, goal = _swept_state(world)
+        assert (checks, goal) == (frozenset(decoded["locations"][1]), True)
+        assert resolver.grant("MR_FROSTY", lambda _: True).guaranteed == {"Missile"}
+        code = data.item_key_to_id["ABILITY_UNLOCK_MISSILE"]
+        assert rules.permission_is_progression(kirby, code) is bool(gating)
+        rule = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        assert state.can_reach_region(MAIN743, 1)
+        # Minimal can finish with another MAIN route and skip Missile. Test
+        # this exact route on each reconstructed world independently of fill.
+        if gating and not state.has("Missile Ability", 1):
+            assert not rule(state)
+            unlock = kirby.create_item("Missile Ability")
+            assert unlock.advancement
+            state.collect(unlock, prevent_sweep=True)
+        assert rule(state)
+        blocked = SimpleNamespace(has=lambda item, _: item in owned,
+                                  can_reach_region=lambda region, _: region in SIDES | {MAIN743, DEAD743})
+        assert not rule(blocked)
+        for missing in owned:
+            assert not graph.evaluate(resolver, owned - {missing}, True, advanced_logic=False).reaches(endpoint)
+        for omitted in graph.routes:
+            reduced = replace(graph, routes=tuple(route for route in graph.routes if route is not omitted))
+            assert not reduced.evaluate(resolver, owned, False, advanced_logic=False).reaches(endpoint)
+        assert not replace(graph, placements=()).evaluate(resolver, owned, False).reaches(endpoint)
+
+
+@pytest.mark.parametrize("resolver", [policy(0), policy(1, minibosses=False, pool=["Missile"]),
+                                       policy(1, pool=["Hammer"]), policy(2, pool=["Missile"])])
+def test_short_frosty_missile_rejects_stock_wrong_and_live_source(resolver) -> None:
+    graph = room_traversal_graph("metal_708_743_main", "short_frosty_missile")
+    endpoint, = graph.required_targets
+    assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(endpoint)
+
+@pytest.mark.parametrize("mode,minibosses,grant,gating,main_exists,expected", [
+    (1, True, "Missile", True, True, True),
+    (1, True, "Missile", False, True, False),
+    (1, True, "Missile", True, False, False),
+    (1, False, "Missile", True, True, False),
+    (1, True, "Hammer", True, True, False),
+    (2, True, "Missile", True, True, False),
+    (0, True, "Missile", True, True, False),
+])
+def test_frosty_missile_promotion_is_exact(mode, minibosses, grant, gating, main_exists, expected):
+    resolver = policy(mode, minibosses=minibosses, pool=[grant])
+    called = []
+
+    def get_entrance(name, player):
+        called.append((name, player))
+        if not main_exists:
+            raise KeyError(name)
+
+    world = SimpleNamespace(player=1, _enemy_copy_ability_policy=resolver.policy,
+                            _ability_gating_enabled=lambda: gating,
+                            multiworld=SimpleNamespace(get_entrance=get_entrance))
+    assert rules._route_is_progression(world, "Missile", "moonlight_2_01_frosty_missile",
+                                       require_binding=True) is expected
+    assert called == ([(f"{RIGHT} -> {BOTTOM_LEFT}", 1)] if gating else [])

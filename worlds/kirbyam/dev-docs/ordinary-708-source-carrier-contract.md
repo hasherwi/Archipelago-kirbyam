@@ -271,3 +271,41 @@ This n708 proof alone did not recover exact fuzz seed 361512893: it replaces
 the DEAD_END demand but not the separate n743 MAIN Golem Missile demand.
 The independent n707 Hammer proof then relieved the Waddle Doo demand,
 allowing the retained Golem Missile route to serve MAIN.
+
+## Fixed Shuffle Frosty Missile
+
+An independent Central Circle Moonlight landing uses the same Hub Connection
+and optional Area Key as the east statue branch, but does not use the statue.
+In generated seed 283, Normal Kirby takes n790 (1,8) to n740 (44,6), clears
+the original east F0 by crouch-slide and the upper F1 by puff, defeats the
+original Mr. Frosty (0x088BD6F8) with spat ice as ammunition, and directly
+inhales the defeated parent to get its fixed Missile. Ice projectiles are
+never used to copy an ability. The only equipped room carry is n740 (1,8)
+to n708 (32,3).
+
+Retain Missile down the n708 ladders, slide through the approach F1, and
+use Missile on the original west F5 bank. Drop into the east pit, slide
+through the original outer F1, and launch Left+B from x568, crossing the
+stock closing C divider. Cancel Missile and take the actual (22,28) mirror
+to n743 MAIN, distinct from DEAD_END. Production accepts only a fixed
+parent grant of Missile and, when enabled, its equipment permission. The
+Missile unlock participates in fill for this witness only with gating on,
+the exact MAIN entrance defined, and that fixed source actually granting
+Missile. Native
+replay did not deliver AP items, exercise keys/gating, touch the lever, or
+establish an exit, reverse opening, persistent C state, or AP receipt.
+
+Two identical cold runs from the canonical n790 landing plus three matched
+omissions verify the F5 attack, C rocket and final Up are each necessary for
+this controller sequence. Defeated parent callback at f5035, n708 arrival
+f5483, two F5 clears f7491/f7500, stock C activation f8020 and divider
+crossing f8049 before closure f8050/f8056, then n743 (6,3) f8120 with
+Missile and 6 HP. The P1 hurt guard was limited to f1338-1714, f1768-5224
+and f5542-7408; off at the carry mirror, F5 bank, C crossing and MAIN
+endpoint. Native trace SHA-256
+`dcab6d63e243c1768d2a0a626867c2955a031f3a5b4638e3e21e4488e9939832`.
+
+Archived fuzz case 2 (831451984) now satisfies the initial MAIN route with
+its fixed Frosty Missile. The bounded assignment search still reaches its
+unchanged 640-evaluation limit with 13 other initial targets unresolved; no
+archive or Tracker result exists for that input.

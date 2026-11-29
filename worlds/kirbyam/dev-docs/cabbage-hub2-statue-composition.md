@@ -63,3 +63,13 @@ Harrison's final scope for PR #1116 ends with this Chocolate work. Remaining
 unsupported policies and other encounter/action contexts are consolidated in
 [v1.0.0 issue #1122](https://github.com/hasherwi/Archipelago-kirbyam/issues/1122).
 The shared audit deliberately continues to report incomplete overall coverage.
+
+
+The fill classifier must inspect both source types, not only the statue
+path. Exact case 387 proved this for the finite Parasol Doo. Four further
+fixed policy controls each select one of Missile, Ice, Fighter or Spark on
+the finite Doo while neither Hub2 statue supplies a qualified attack.
+The same reviewed provider-specific graph now classifies its unlock for
+fill in each case. Fire, Smash, Sword, Beam and UFO already have base
+progression classification. This changes neither the native source or
+attack rules nor the no-retry guarantee for the finite Doo.

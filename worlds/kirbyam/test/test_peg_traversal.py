@@ -485,7 +485,7 @@ def test_bounded_cabbage_peg_graphs_preserve_all_reviewed_source_suffixes(identi
         assert len(forward) == len(witness.routes)
         for source in witness.placements:
             node, transitions, visited = source.node, 0, set()
-            while node != "target":
+            while node not in witness.required_targets:
                 assert node not in visited
                 visited.add(node)
                 edge = forward[node]
@@ -864,3 +864,137 @@ def test_short_lower_foley_hammer_checks_radish_source_and_carry(tmp_path, monke
             assert check.location_id not in checks
     for bad in (policy(), policy(1, pool=["Stone"]), policy(2, pool=["Hammer"], weight=0)):
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(peg.target)
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_upper_foley_hammer_keeps_the_two_cabbage_pegs_independent(tmp_path, monkeypatch, gating, keys):
+    from dataclasses import replace
+
+    from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = frozenset(decoded["locations"][1])
+    endpoints = [
+        ("peg_527_56_16", "MINOR_CHEST_CABBAGE_CAVERN_3_15", 3960577, 0x8C9FFC),
+        ("peg_527_18_13", "MINOR_CHEST_SPRAY_PAINT_08", 3960507, 0x8CA520),
+    ]
+    for target_id, chest_key, check_id, actor in endpoints:
+        row = next(r for r in PEG_ROUTES if r["id"] == target_id)
+        graph = room_traversal_graph(target_id, "short_upper_foley_hammer", bool(keys))
+        assert graph.access_region == "REGION_CABBAGE_CAVERN/ROOM_3_13"
+        assert graph.required_guaranteed_source == ("FOLEY", "Hammer") and graph.requires_fixed_grant
+        source, = graph.placements
+        assert (source.identity, source.renewable) == ("room:513/template:0x088C9B50", False)
+        assert {n.room for n in graph.nodes} == {513, 528, 527}
+        assert sum(edge.room_transition and edge.required_equipment == {"Hammer"} for edge in graph.routes) == 2
+        peg, = (edge for edge in graph.routes if edge.capability == "peg")
+        assert peg.opens == target_id and peg.allowed_abilities == {"Hammer"}
+        assert graph.required_targets == {peg.target}
+        assert not any(edge.source == peg.target for edge in graph.routes)
+        owns = graph_items(graph) | {"Hammer Ability"}
+        label = data.locations[chest_key].label
+        assert data.locations[chest_key].source_rom_offset == actor
+        assert data.locations[chest_key].location_id == check_id and check_id in expected
+        for world in (original, tracker):
+            k = world.worlds[1]
+            resolver = SourcePolicy.for_world(k, k._enemy_copy_ability_policy)
+            assert resolver.grant("FOLEY", lambda _: True).guaranteed == {"Hammer"}
+            state, checks, goal = _swept_state(world)
+            assert (checks, goal) == (expected, True)
+            assert has_graph_access(k, state, graph)
+            result = graph.evaluate(resolver, owns, bool(gating), advanced_logic=False)
+            assert any(p.node == peg.target and p.carried_room_transitions == 2 for p in result.positions)
+            for item in owns:
+                assert not graph.evaluate(resolver, owns - {item}, True).reaches(peg.target)
+            for edge in graph.routes:
+                omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
+                assert not omitted.evaluate(resolver, owns, bool(gating)).reaches(peg.target)
+            assert not replace(graph, placements=()).evaluate(resolver, owns, bool(gating)).reaches(peg.target)
+            with monkeypatch.context() as locked:
+                check = world.get_location(label, 1)
+                if row["exit"]:
+                    check = world.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+                assert check.can_reach(state)
+                locked.setattr(check, "access_rule", lambda _: False)
+                independent, reached, _ = _swept_state(world)
+                assert has_graph_access(k, independent, graph)
+                assert check_id not in reached
+                assert next(i for _, _, i, _ in endpoints if i != check_id) in reached
+
+        for bad in (policy(), policy(1, pool=["Stone"]), policy(2, pool=["Hammer"], weight=0)):
+            assert not graph.evaluate(bad, owns, False, allow_documented_retries=True).reaches(peg.target)
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_olive_map_uses_exact_local_bonkers_ufo_without_opening_its_peg(tmp_path, monkeypatch, gating, keys):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from .. import traversal_rules
+    from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, ability_randomization_passive_enemies=1,
+                   ability_randomization_minibosses=1, ability_randomization_minny=0,
+                   room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 196, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = frozenset(decoded["locations"][1])
+    target = "peg_816_26_3"
+    row = next(r for r in PEG_ROUTES if r["id"] == target)
+    graph = room_traversal_graph(target, "local_bonkers_ufo_bomb", bool(keys))
+    assert graph.access_region == "REGION_OLIVE_OCEAN/ROOM_6_20"
+    assert row["location"] == "MAJOR_CHEST_OLIVE_OCEAN" and row["exit"] is None
+    assert graph.required_guaranteed_source == ("BONKERS", "UFO") and graph.requires_fixed_grant
+    source, = graph.placements
+    assert (source.identity, source.renewable) == ("room:816/template:0x088CE8FC", False)
+    assert sum(edge.room_transition for edge in graph.routes) == 1
+    assert all(edge.opens is None and edge.capability != "peg" for edge in graph.routes)
+    assert not any(edge.source in graph.required_targets for edge in graph.routes)
+    attack = graph.routes[-1]
+    assert attack.required_equipment == {"UFO"} and attack.water_state == "dry" and not attack.room_transition
+    location = data.locations[row["location"]]
+    assert location.location_id == 3960201 and location.location_id in expected
+    owns = graph_items(graph) | {"UFO Ability"}
+    endpoint, = graph.required_targets
+
+    for world in (original, tracker):
+        k = world.worlds[1]
+        resolver = SourcePolicy.for_world(k, k._enemy_copy_ability_policy)
+        assert resolver.grant("BONKERS", lambda _: True).guaranteed == {"UFO"}
+        state, checks, goal = _swept_state(world)
+        assert (checks, goal) == (expected, True)
+        assert has_graph_access(k, state, graph)
+        rule = traversal_rules.witness_access_rule(k, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        assert rule(SimpleNamespace(has=lambda item, _: item in owns,
+                                    can_reach_region=lambda region, _: region == graph.access_region))
+        assert not rule(SimpleNamespace(has=lambda item, _: item in owns,
+                                        can_reach_region=lambda region, _: region == row["region"]))
+        result = graph.evaluate(resolver, owns, bool(gating))
+        assert any(p.node == endpoint and p.carried_room_transitions == 0 for p in result.positions)
+        assert not graph.evaluate(resolver, frozenset(), True).reaches(endpoint)
+        for edge in graph.routes:
+            reduced = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
+            assert not reduced.evaluate(resolver, owns, False).reaches(endpoint)
+        assert not replace(graph, placements=()).evaluate(resolver, owns, False).reaches(endpoint)
+        with monkeypatch.context() as locked:
+            locked.setattr(world.get_location(location.label, 1), "access_rule", lambda _: False)
+            independent, reached, _ = _swept_state(world)
+            assert has_graph_access(k, independent, graph)
+            assert location.location_id not in reached
+
+    for bad in (policy(), policy(1, pool=["Hammer"]), policy(2, pool=["UFO"], weight=0)):
+        assert not graph.evaluate(bad, owns, False, allow_documented_retries=True).reaches(endpoint)

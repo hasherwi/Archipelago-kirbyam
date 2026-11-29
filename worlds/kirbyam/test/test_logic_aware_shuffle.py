@@ -326,6 +326,14 @@ def _omit_later_local_537(monkeypatch):
     monkeypatch.delitem(row["graphs"], "local_fixed_cookin_smash")
 
 
+def _omit_later_frosty_708(monkeypatch):
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_708_743_main")
+    _omit_permission_witness(monkeypatch, row, "short_frosty_missile",
+                             "moonlight_2_01_frosty_missile", "ABILITY_UNLOCK_MISSILE")
+
+
 def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog, monkeypatch):
     from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
@@ -335,6 +343,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     _omit_fixed_ufo_216(monkeypatch)
     _omit_fixed_foley_216(monkeypatch)
     _omit_later_local_537(monkeypatch)
+    _omit_later_frosty_708(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
 
 
@@ -368,6 +377,7 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
     _omit_fixed_ufo_216(monkeypatch)
     _omit_fixed_foley_216(monkeypatch)
     _omit_later_local_537(monkeypatch)
+    _omit_later_frosty_708(monkeypatch)
     import Main
 
     from ..traversal_data import room_traversal_targets
@@ -746,10 +756,13 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
 
 
 
-def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unresolved(
+def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    import Main
+
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
-    from ..traversal_data import room_traversal_targets
+    from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     player, replay = shuffle_roster_replay(2)
     rows = {row["id"]: row for kind in ("metal", "peg") for row in room_traversal_targets(kind)}
@@ -761,18 +774,25 @@ def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unreso
         "peg_204_62_4": "short_local_cookin_smash",
         "peg_605_12_24": "short_lower_foley_hammer",
         "metal_537_beginning_notes": "local_fixed_cookin_smash",
+        "metal_708_743_main": "short_frosty_missile",
+        "peg_527_56_16": "short_upper_foley_hammer",
+        "peg_527_18_13": "short_upper_foley_hammer",
+        "peg_816_26_3": "local_bonkers_ufo_bomb",
     }
     goal1 = "metal_557_goal1_tomato"
+    olive_map = "peg_816_26_3"
 
     def omit(patch, target):
         graph = witnesses[target]
         if target == "metal_205_to_209_top":
             _omit_ufo_witness(patch, rows[target], graph, "peppermint_7_07_bonkers_ufo")
+        elif target == "metal_708_743_main":
+            _omit_later_frosty_708(patch)
         else:
             patch.delitem(rows[target]["graphs"], graph)
 
     def generate(directory):
-        generate_archive_from_fixture(player, tmp_path / directory, seed=replay["seed"],
+        return generate_archive_from_fixture(player, tmp_path / directory, seed=replay["seed"],
                                       player_filename=player.name)
 
     with monkeypatch.context() as historical:
@@ -799,21 +819,62 @@ def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unreso
         assert details["initial_roster_shortage"] is None
         return set(details["initial_unsatisfied_targets"])
 
-    present = unresolved("with_short_routes")
-    assert not ({goal1} | witnesses.keys()) & present
-    for target, name in witnesses.items():
-        with monkeypatch.context() as patch:
-            omit(patch, target)
-            assert unresolved(f"without_{name}") == present | {target}
+    with monkeypatch.context() as before_olive:
+        omit(before_olive, olive_map)
+        present = unresolved("without_olive")
+        assert len(present) == 11 and olive_map in present
+        earlier = witnesses.keys() - {olive_map}
+        assert not ({goal1} | earlier) & present
+        for target in earlier:
+            with monkeypatch.context() as patch:
+                omit(patch, target)
+                assert unresolved(f"without_olive_and_{target}") == present | {target}
     assert not list(tmp_path.rglob("*.zip"))
+
+    originals = []
+    run = Main.main
+
+    def capture(*args, **kwargs):
+        result = run(*args, **kwargs)
+        originals.append(result)
+        return result
+
+    monkeypatch.setattr(Main, "main", capture)
+    decoded = load_multidata_from_archive(generate("with_olive"))
+    original, = originals
+    tracker = _rebuild_filled_archive(decoded, original)
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == replay["policy_seed"]
+    assert not raw.get(SHUFFLE_POOL_EXCHANGE)
+    assert raw.get(SHUFFLE_SOURCE_SWAPS)
+    assert shuffled_source_grants(raw, True)["BONKERS"] == "UFO"
+    olive = room_traversal_graph(olive_map, witnesses[olive_map], area_keys=True)
+    assert len(decoded["locations"][1]) == 395
+    for multiworld in (original, tracker):
+        state, checks, goal = _swept_state(multiworld)
+        assert (checks, goal) == (frozenset(decoded["locations"][1]), True)
+        assert 3960201 in checks
+        world = multiworld.worlds[1]
+        assert has_graph_access(world, state, olive)
+        assert state.has("UFO Ability", 1)
+        policy = SourcePolicy.for_world(world, raw)
+        assert olive.evaluate(policy, frozenset({"UFO Ability"}), world._ability_gating_enabled(),
+                              advanced_logic=False).reaches("olive816:map")
+
+
+
 
 
 def _omit_ufo_witness(monkeypatch, target, graph, permission_name):
+    _omit_permission_witness(monkeypatch, target, graph, permission_name, "ABILITY_UNLOCK_UFO")
+
+
+def _omit_permission_witness(monkeypatch, target, graph, permission_name, item_key):
     from .. import traversal_rules
     from ..data import data
 
     routes, permissions = traversal_rules._progression_permissions()
-    code = data.item_key_to_id["ABILITY_UNLOCK_UFO"]
+    code = data.item_key_to_id[item_key]
 
     def earlier_permissions():
         return ({name: rule for name, rule in routes.items() if name != permission_name},

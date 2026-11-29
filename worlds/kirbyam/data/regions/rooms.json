@@ -6392,6 +6392,26 @@
     }
   },
   "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS": {
+    "permission_progression_routes": {
+      "moonlight_2_01_frosty_missile": {
+        "all_of": [
+          {
+            "entrance_exists": {
+              "from_region": "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS",
+              "to_region": "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_LEFT"
+            }
+          },
+          {
+            "reviewed_graph_sources": {
+              "target": "metal_708_743_main",
+              "witnesses": [
+                "short_frosty_missile"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "locations": {},
     "exits": {
       "REGION_MOONLIGHT_MANSION/ROOM_2_03_LOWER": "can_fly",
@@ -6492,6 +6512,112 @@
               ],
               "required_targets": [
                 "metal_708:743_main_door"
+              ]
+            },
+            "short_frosty_missile": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "requires_guaranteed_source": {
+                "source_key": "MR_FROSTY",
+                "ability": "Missile",
+                "fixed": true
+              },
+              "nodes": [
+                {
+                  "id": "frosty740:central",
+                  "native_room": 801
+                },
+                {
+                  "id": "frosty740:790_arrival",
+                  "native_room": 790
+                },
+                {
+                  "id": "frosty740:source",
+                  "native_room": 740
+                },
+                {
+                  "id": "frosty740:708_west",
+                  "native_room": 708
+                },
+                {
+                  "id": "frosty740:708_right_bank",
+                  "native_room": 708
+                },
+                {
+                  "id": "metal_708:743_main_door",
+                  "native_room": 708
+                }
+              ],
+              "starts": [
+                "frosty740:central"
+              ],
+              "required_targets": [
+                "metal_708:743_main_door"
+              ],
+              "routes": [
+                {
+                  "from": "frosty740:central",
+                  "to": "frosty740:790_arrival",
+                  "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-frosty-missile: Independent Central Moonlight mirror lands at n790 (9,3). No n708 entrance or target required.",
+                  "room_transition": true,
+                  "items": [
+                    "Moonlight Mansion - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Moonlight Mansion - Area Key"
+                  ]
+                },
+                {
+                  "from": "frosty740:790_arrival",
+                  "to": "frosty740:source",
+                  "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-frosty-missile: Normal takes n790 (1,8) to n740 (44,6) and reaches the original Frosty encounter without n708.",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "frosty740:source",
+                  "to": "frosty740:708_west",
+                  "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-frosty-missile: Carry Missile one room through n740 (1,8) to n708 (32,3).",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Missile"
+                  ]
+                },
+                {
+                  "from": "frosty740:708_west",
+                  "to": "frosty740:708_right_bank",
+                  "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-frosty-missile: Clear the original west F5 and drop into the east pit; use a crouch-slide on the ordinary outer F1.",
+                  "capability": "metal",
+                  "water_state": "dry",
+                  "allowed_abilities": [
+                    "Missile"
+                  ],
+                  "metal_evidence": {
+                    "Missile": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-frosty-missile: Actual original F5 cleared with Missile, not a writable timer or floor-state assumption."
+                  }
+                },
+                {
+                  "from": "frosty740:708_right_bank",
+                  "to": "metal_708:743_main_door",
+                  "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-frosty-missile: Launch Left+B at x568 through the stock C divider before it closes. Cancel then take the original main door (22,28); no lever, reverse crossing, or persistent switch state.",
+                  "required_equipment": [
+                    "Missile"
+                  ]
+                }
+              ],
+              "sources": [
+                {
+                  "id": "0x088BD6F8",
+                  "inventory_id": "room:740/template:0x088BD6F8",
+                  "node": "frosty740:source",
+                  "source_key": "MR_FROSTY",
+                  "acquisition_evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-frosty-missile: Defeat the original Mr. Frosty with Normal ammunition and directly inhale the defeated parent. Ice objects are ammunition only; no projectile copy."
+                }
               ]
             },
             "short_golem_missile": {
@@ -8773,7 +8899,11 @@
               "target": "bomb_517_chocolate",
               "witnesses": [
                 "hub2_entry",
+                "hub2_missile_entry",
                 "hub2_parasol_entry",
+                "hub2_spark_entry",
+                "hub2_ice_entry",
+                "hub2_fighter_entry",
                 "hub2_statues_entry"
               ]
             }
@@ -10224,6 +10354,94 @@
     "traversal": {
       "version": 1,
       "graph_parts": {
+        "cabbage_513_528_527_hammer": {
+          "version": 1,
+          "status": "reviewed",
+          "nodes": [
+            {
+              "id": "north_513",
+              "native_room": 513
+            },
+            {
+              "id": "east_528_arrival",
+              "native_room": 528
+            },
+            {
+              "id": "upper_foley",
+              "native_room": 513
+            },
+            {
+              "id": "hammer_east_528",
+              "native_room": 528
+            },
+            {
+              "id": "hammer_west_527",
+              "native_room": 527
+            }
+          ],
+          "routes": [
+            {
+              "from": "north_513",
+              "to": "east_528_arrival",
+              "evidence": "Normal takes n513 west (2,5) to n528 (21,32), arrival (328,505).",
+              "room_transition": true,
+              "room_instance": "reset",
+              "reset_evidence": "Observed native entry in the controller trace.",
+              "area_key_items": [
+                "Cabbage Cavern - Area Key"
+              ],
+              "required_equipment": [
+                "Normal"
+              ]
+            },
+            {
+              "from": "east_528_arrival",
+              "to": "upper_foley",
+              "evidence": "Normal takes the observed n528 (21,31) return to n513 (4,6); the original upper Foley is just ahead.",
+              "room_transition": true,
+              "room_instance": "reset",
+              "reset_evidence": "Observed native entry in the controller trace.",
+              "area_key_items": [
+                "Cabbage Cavern - Area Key"
+              ],
+              "required_equipment": [
+                "Normal"
+              ]
+            },
+            {
+              "from": "upper_foley",
+              "to": "hammer_east_528",
+              "evidence": "docs/traversal-logic.md#peg_527_56_16: Exactly retain Hammer through original n513 (2,5) to n528 (21,32), frame 1491.",
+              "room_transition": true,
+              "required_equipment": [
+                "Hammer"
+              ],
+              "area_key_items": [
+                "Cabbage Cavern - Area Key"
+              ]
+            },
+            {
+              "from": "hammer_east_528",
+              "to": "hammer_west_527",
+              "evidence": "docs/traversal-logic.md#peg_527_56_16: Keep Hammer through the witnessed n528 lower east shaft and exact n528 (22,47) to n527 (3,17), frame 3394.",
+              "room_transition": true,
+              "required_equipment": [
+                "Hammer"
+              ],
+              "area_key_items": [
+                "Cabbage Cavern - Area Key"
+              ]
+            }
+          ],
+          "sources": [
+            {
+              "node": "upper_foley",
+              "inventory_id": "room:513/template:0x088C9B50",
+              "renewable": false,
+              "acquisition_evidence": "docs/traversal-logic.md#peg_513_4_7 native seed 176: the original upper n513 Foley (0x088C9B50) is swallowed as Normal at f1253 and gives fixed Hammer. The fallen parent retains its initialized fixed grant; leaves are not copy sources."
+            }
+          ]
+        },
         "cabbage_513_528_rocky": {
           "version": 1,
           "status": "reviewed",
@@ -11009,6 +11227,48 @@
                 "target"
               ]
             },
+            "short_upper_foley_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_13"
+              },
+              "graph_parts": [
+                "cabbage_513_528_527_hammer"
+              ],
+              "nodes": [
+                {
+                  "id": "hammer_527_56_16",
+                  "native_room": 527
+                }
+              ],
+              "starts": [
+                "north_513"
+              ],
+              "required_targets": [
+                "hammer_527_56_16"
+              ],
+              "routes": [
+                {
+                  "from": "hammer_west_527",
+                  "to": "hammer_527_56_16",
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "opens": "peg_527_56_16",
+                  "evidence": "docs/traversal-logic.md#peg_527_56_16: Jump and Down+B on the exact east F6, opening linked F2. Resume via native n527 (69,17) to n515 (5,24); no west-switch or west-peg prerequisite."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "FOLEY",
+                "ability": "Hammer",
+                "fixed": true
+              }
+            },
             "short_rocky_smash": {
               "version": 1,
               "status": "reviewed",
@@ -11370,6 +11630,60 @@
               "required_targets": [
                 "target"
               ]
+            },
+            "short_upper_foley_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_13"
+              },
+              "graph_parts": [
+                "cabbage_513_528_527_hammer"
+              ],
+              "nodes": [
+                {
+                  "id": "hammer_527_west_approach",
+                  "native_room": 527
+                },
+                {
+                  "id": "hammer_527_18_13",
+                  "native_room": 527
+                }
+              ],
+              "starts": [
+                "north_513"
+              ],
+              "required_targets": [
+                "hammer_527_18_13"
+              ],
+              "routes": [
+                {
+                  "from": "hammer_west_527",
+                  "to": "hammer_527_west_approach",
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_527_18_13: Independently trigger the stock timed gate and clear original F1 (38,8); while retaining Hammer cross during the opening. No persistent open state."
+                },
+                {
+                  "from": "hammer_527_west_approach",
+                  "to": "hammer_527_18_13",
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "opens": "peg_527_18_13",
+                  "evidence": "docs/traversal-logic.md#peg_527_18_13: Airborne Up+B Hammer Flip drives the exact west F6 (18,13) without using the east peg. The native western chest opens separately."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "FOLEY",
+                "ability": "Hammer",
+                "fixed": true
+              }
             },
             "short_rocky_smash": {
               "version": 1,
@@ -15490,6 +15804,78 @@
               "required_targets": [
                 "target"
               ]
+            },
+            "local_bonkers_ufo_bomb": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_OLIVE_OCEAN/ROOM_6_20"
+              },
+              "nodes": [
+                {
+                  "id": "olive816:802_lower_stream",
+                  "native_room": 802
+                },
+                {
+                  "id": "olive816:inlet",
+                  "native_room": 816
+                },
+                {
+                  "id": "olive816:bonkers",
+                  "native_room": 816
+                },
+                {
+                  "id": "olive816:map",
+                  "native_room": 816
+                }
+              ],
+              "starts": [
+                "olive816:802_lower_stream"
+              ],
+              "required_targets": [
+                "olive816:map"
+              ],
+              "routes": [
+                {
+                  "from": "olive816:802_lower_stream",
+                  "to": "olive816:inlet",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "room_transition": true,
+                  "evidence": "docs/traversal-logic.md#peg_816_26_3: Normal rides the actual native n802 lower current through the automatic exit (29-30,43-45) into n816 (2,4). This models no earlier n802 cannon or upstream access."
+                },
+                {
+                  "from": "olive816:inlet",
+                  "to": "olive816:bonkers",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_816_26_3: From the independent water inlet, swim to the upper arena and defeat the original Bonkers with his nuts as Normal. No peg interaction."
+                },
+                {
+                  "from": "olive816:bonkers",
+                  "to": "olive816:map",
+                  "required_equipment": [
+                    "UFO"
+                  ],
+                  "water_state": "dry",
+                  "evidence": "docs/traversal-logic.md#peg_816_26_3: With UFO, fly over and around into the dry x822/y213 firing lane, release a fully charged left shot into the original F1 bomb (44,13), then fly west and open the exact Map chest. No peg, ladder climbing, weight-floor, or exported obstacle state."
+                }
+              ],
+              "sources": [
+                {
+                  "node": "olive816:bonkers",
+                  "inventory_id": "room:816/template:0x088CE8FC",
+                  "renewable": false,
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_816_26_3: directly swallow the defeated original Bonkers parent (0x088CE8FC) to receive its fixed UFO grant. Nuts are ammunition, not an ability source."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "BONKERS",
+                "ability": "UFO",
+                "fixed": true
+              }
             },
             "carry": {
               "version": 1,

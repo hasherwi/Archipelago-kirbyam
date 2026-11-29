@@ -384,3 +384,48 @@ def test_finite_doo_parasol_permission_is_not_granted_by_wrong_or_live_source(
     # Leave statues unshuffled: their native Spark/Fighter grants cannot
     # satisfy this Parasol-specific control.
     assert rules.cabbage_parasol_is_progression(world) is expected
+
+
+@pytest.mark.parametrize("attempt,policy_seed,ability,witness,statues", [
+    (99, 7023646418445998953, "Missile", "hub2_missile_entry", ("Magic", "Stone")),
+    (124, 5124652533858810433, "Ice", "hub2_ice_entry", ("Hammer", "Cutter")),
+    (356, 761366841013582598, "Fighter", "hub2_fighter_entry", ("Laser", "Crash")),
+    (755, 9616130015094473092, "Spark", "hub2_spark_entry", ("Crash", "Bomb")),
+])
+def test_only_finite_doo_can_promote_each_reviewed_chocolate_ability(
+        attempt, policy_seed, ability, witness, statues):
+    import random
+
+    from ..ability_randomization import build_enemy_copy_ability_policy
+
+    raw = build_enemy_copy_ability_policy(random.Random(attempt), 1, True, False, False,
+                                          include_passive_enemies=True, no_ability_weight=89)
+    assert raw["seed"] == policy_seed
+    resolver = SourcePolicy(raw, True)
+    assert resolver.grant("WADDLE_DOO", lambda _: True).guaranteed == {ability}
+    statue = room_traversal_graph(TARGET, "hub2_statues_entry", area_keys=True)
+    assert tuple(next(iter(resolver.grant(p.source_key, lambda _: True).guaranteed))
+                 for p in statue.placements) == statues
+    graph = room_traversal_graph(TARGET, witness, area_keys=True)
+    assert graph.required_guaranteed_source == ("WADDLE_DOO", ability)
+    end, = graph.required_targets
+    exact_permission = frozenset({f"{ability} Ability"})
+    base_items = graph_items(graph)
+    assert graph.evaluate(resolver, base_items | exact_permission, True).reaches(end)
+    assert not graph.evaluate(resolver, base_items, True).reaches(end)
+    all_permissions = {f"{value} Ability" for value in GATEABLE_ENEMY_COPY_ABILITIES}
+    statue_end, = statue.required_targets
+    assert not statue.evaluate(resolver, graph_items(statue) | all_permissions, True).reaches(statue_end)
+
+    world = SimpleNamespace(player=1, ENABLE_MINOR_CHESTS=True, _enemy_copy_ability_policy=raw,
+                            _ability_gating_enabled=lambda: True,
+                            options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=1)))
+    optional = ("Missile", "Ice", "Fighter", "Spark", "Parasol")
+    assert {value for value in optional if rules._route_is_progression(
+        world, value, "cabbage_chocolate_carry", require_binding=True,
+    )} == {ability}
+    world.ENABLE_MINOR_CHESTS = False
+    assert not rules._route_is_progression(world, ability, "cabbage_chocolate_carry", require_binding=True)
+    world.ENABLE_MINOR_CHESTS = True
+    world._ability_gating_enabled = lambda: False
+    assert not rules._route_is_progression(world, ability, "cabbage_chocolate_carry", require_binding=True)
