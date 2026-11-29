@@ -91,3 +91,68 @@ Re-evaluating its unchanged placements with only this peg's carry cap active
 lost 95 checks and the goal. This is not a fresh generation result and does
 not invalidate the stock Rocky witness; a randomized source's grant and
 reachable entrance have to qualify separately.
+
+### Cabbage 3-09 active-generation comparison
+
+The [paired Cabbage test](../test/test_cabbage_309_carry_replay.py) preserves
+the original placed items in both the generator and Tracker, then separately
+generates fresh archives with **only** the Cabbage peg cap active. No new
+obstacle behavior or source placement is assumed.
+
+In unchanged Standard Shuffle seed `105100`, both short starting regions
+are independently reachable and the Cabbage Cavern Area Key is present
+when enabled. The blocker is the actual grants, not a missing key or inaccessible enemy:
+
+| Exact source | Seed grant | Why the witness does or doesn't count |
+| --- | --- | --- |
+| n528 east-shaft Rocky `0x088C93A0` | Smash | Three native transitions through n513 and n509 to n510. The current witness proves only Stone on this carry and peg, not Smash. |
+| n515 upper Bonkers `0x088C9FB4`, defeated parent | Spark | Three native transitions through the lower n513 arrival and n509 to n510. The current witness requires Hammer. Spark was also absent from the final swept progression inventory, but granting permission would not turn it into Hammer. |
+| n592 Stone statue `0x088CEFEC` | Stone | Existing accepted fallback: n592 → n528 → n513 → n509 → n510. Four crossings before the peg, so it fails at three. The sibling n592 statue gives Wheel in this seed. |
+
+The unchanged keys-on seed has Peppermint Palace East's Hub Connection in
+the target chest. With just the three-room cap applied to those archived
+placements, **95 checks and the selected goal** become unreachable.
+Tracker matches; raising just this probe's crossing ceiling to four restores
+every original check and the goal. This is a replay of old placements, not
+the result of fresh restricted generation.
+
+Fresh capped generation in Shuffle seed `105100` with keys on **or** off
+used existing roster repair to make Bonkers give Hammer; all checks and the
+goal were reachable, and Tracker reconstructed the same three-crossing
+source. Off passed with the stock Rocky and Bonkers short witnesses.
+Four previously supported samples still refuse under that isolated cap:
+
+- Completely Random `517` (0%, keys on, Full) lacks a reviewed short
+  guaranteed/repeatable source, so rule installation refuses. The finite
+  Rocky and Bonkers draws are not equivalent to the n592 statue retouch.
+- Completely Random `1197` (100%, keys off, Minimal) reaches the final
+  audit and refuses because just this chest is impossible even with all
+  inventory.
+- Fixed-statue Shuffle `1197` at 100% refuses in source assignment with
+  either sampled profile: keys on/Minimal or keys off/Full. The real n592
+  Stone statue still works uncapped; both short enemy grants are suppressed.
+
+The production cap therefore stays off. The 100% fixed-statue case will not
+be solved by a roster swap, an unlock reclassification, or a proof that
+Smash can pound this peg when granted.
+
+**Next exact playtest for the unchanged Shuffle seed:** approach the original
+n528 Rocky at `(248,312)` from the n513 west door `(2,5)` into the east
+shaft `(21,32)` as Normal. Naturally swallow it in seeded Shuffle and
+verify its actual Smash grant. Retain Smash through n528 `(21,31)` →
+n513 `(4,6)`, n513 `(8,2)` → n509 `(43,17)`, and n509 `(41,3)` →
+n510 `(4,6)`. From the dry left upper approach, try Smash's Down+B Stone
+move on peg `(7,7)` and verify the exact native chest `0x088C9114` opens.
+Record the unaltered three crossings, equipment before each crossing, the
+peg mutation, and native chest flag separately from any AP acknowledgment.
+A Stone-function similarity in another room or a cheat that bypasses the
+real acquisition is not a full witness for this seed.
+
+**Independent no-enemy candidate with randomized statues only:** test an
+actual Stone draw at a permanent n194 statue, then preserve Stone through
+n194 `(1,6)` → n127 `(44,12)`, n127 lower `(10,17)` → n509 `(21,8)`,
+and n509 `(41,3)` → n510 `(4,6)`, followed by the exact dry peg/chest.
+Tile records put this line at three crossings, but do not establish that
+the n127 lower entrance and n509 departure can be reached **while keeping**
+Stone. The n194 fixed grants are Cutter/Laser, not a solution for the
+fixed-statue profile. Do not promote this candidate from topology alone.
