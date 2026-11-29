@@ -1244,6 +1244,25 @@ n407 omission control
 This Hammer branch is separate from Smash and does not grant access to
 the hub itself or admit a live-random Hammer draw.
 
+**Candy local fixed Cupie Hammer route.** Standard fixed Shuffle seed
+460 starts at the prepared canonical lower n490 arrival, not a new
+Central-to-Hub witness. With the Candy Hub independently reachable, stay
+Normal and take the original n490 (1,5) mirror into n407 (12,4) at frame
+1237 without touching any statue. A grounded slide opens F1 (13,3) at
+1314 while the floor F3 stays intact. The original n407 (41,12) door
+lands in lower n401 (3,49) at 2238, still Normal at 6 HP. Directly inhale
+original lower Cupie `0x088C5A80`: the seed's fixed Hammer is pending at
+2591 and equipped at 2677, at 5 HP after one pre-copy hit. Grounded B
+drives peg (28,30) at 3336 with zero post-copy room crossings. The
+original n401 (28,48) exit enters n406 at 3755, and exact Sound Player
+chest `0x088C644C` (`3960304`) raises its native award flag and transport
+bit at 4003. Two matching cold replays and separate omitted slide,
+source, peg, and award controls were verified; no server acknowledgment,
+RoomSanity, or One-Hit claim. Sealed trace SHA-256
+`44b42ea4d591591267a45cb9823d869bb416eb3bdd33097f06c70eba30bdf666`.
+The graph admits only the original Cupie's fixed Hammer with its
+permission when gated, not a live draw or a statue grant.
+
 **Separate RoomSanity-only replay.** Standard fixed Shuffle seed 176 has
 RoomSanity on, Area Keys and ability gating off, and the original east
 n490 statue `0x088C8C60` actually equips Smash (raw22) at f1325. Retain

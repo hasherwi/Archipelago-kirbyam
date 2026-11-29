@@ -23611,6 +23611,81 @@
                 }
               ]
             },
+            "lower_401_fixed_cupie_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
+              },
+              "nodes": [
+                {
+                  "id": "lower_hub",
+                  "native_room": 490
+                },
+                {
+                  "id": "entry_407",
+                  "native_room": 407
+                },
+                {
+                  "id": "lower_401",
+                  "native_room": 401
+                },
+                {
+                  "id": "target",
+                  "native_room": 401
+                }
+              ],
+              "starts": [
+                "lower_hub"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "CUPIE",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088C5A80",
+                  "inventory_id": "room:401/template:0x088C5A80",
+                  "source_key": "CUPIE",
+                  "node": "lower_401",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_401_28_30; After the independent Normal n407 approach, directly inhale the original lower n401 Cupie with fixed Hammer in seed 460."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "lower_hub",
+                  "to": "entry_407",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Enter n407 from the lower n490 mirror while Normal, without touching the east statue."
+                },
+                {
+                  "from": "entry_407",
+                  "to": "lower_401",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Normal slide opens F1 (13,3); take n407 (41,12) to n401 (3,49) with the floor F3 intact."
+                },
+                {
+                  "from": "lower_401",
+                  "to": "target",
+                  "capability": "peg",
+                  "opens": "peg_401_28_30",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Original local Cupie grants Hammer. Grounded B drives the peg (28,30); zero carry before the peg. The opened mirror leads to the verified n406 Sound Player chest."
+                }
+              ]
+            },
             "carry": {
               "version": 1,
               "status": "reviewed",

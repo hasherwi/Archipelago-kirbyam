@@ -611,6 +611,89 @@ def test_candy_east_fixed_hammer_reaches_sound_player_side(tmp_path, monkeypatch
                           advanced_logic=False).reaches("target")
 
 
+@pytest.mark.parametrize("gating", [0, 1], ids=["native-profile", "gated-control"])
+def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypatch, gating):
+    from ..traversal import SourcePolicy
+    from ..traversal_data import graph_items
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal="defeat_any_area_boss",
+                   area_keys=0, ability_gating=gating, ability_randomization_mode=1,
+                   ability_randomization_no_ability_weight=0, ability_randomization_statues=0,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 460, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960304 in locations
+
+    prefix = "REGION_CANDY_CONSTELLATION/"
+    hub = prefix + "ROOM_9_HUB"
+    target = "peg_401_28_30"
+    graph = room_traversal_graph(target, "lower_401_fixed_cupie_hammer")
+    assert graph.access_region == hub and not graph_items(graph)
+    source, = graph.placements
+    assert (source.identity, source.source_key, source.renewable) == ("0x088C5A80", "CUPIE", False)
+    assert graph.required_guaranteed_source == ("CUPIE", "Hammer") and graph.requires_fixed_grant
+    rooms = {node.key: node.room for node in graph.nodes}
+    assert [(rooms[edge.source], rooms[edge.target], edge.required_equipment) for edge in graph.routes
+            if edge.room_transition] == [(490, 407, {"Normal"}), (407, 401, {"Normal"})]
+    peg_press, = (edge for edge in graph.routes if edge.capability)
+    assert rooms[source.node] == rooms[peg_press.source] == rooms[peg_press.target] == 401
+    assert peg_press.capability == "peg" and peg_press.allowed_abilities == {"Hammer"}
+    assert peg_press.opens == target and peg_press.target in graph.required_targets
+
+    def reach(items, room=hub):
+        return SimpleNamespace(has=lambda name, player: name in items,
+                               can_reach_region=lambda name, player: name == room)
+
+    owned = frozenset({"Hammer Ability"})
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        state, checks, goal = _swept_state(multiworld)
+        assert (checks, goal) == (locations, True)
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("CUPIE", lambda _: True).guaranteed == {"Hammer"}
+        assert resolver.grant("STATUE:35390E", lambda _: True).guaranteed == {"Cupid"}
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960304)
+        assert chest.parent_region.name == prefix + "ROOM_9_CHEST_1"
+        peg = multiworld.get_entrance(prefix + "ROOM_9_06 -> " + chest.parent_region.name, 1)
+        assert peg.can_reach(state) and chest.can_reach(state)
+        # Seed 460 can also have a usable Rocky in the main room. Suppress
+        # other grants here to isolate the actual installed Cupie branch.
+        original_grant = SourcePolicy.grant
+
+        def cupie_only(self, key, permitted, native_grants=(), *, native_room=None):
+            if key == "CUPIE":
+                return original_grant(self, key, permitted, native_grants, native_room=native_room)
+            return Grant(frozenset())
+
+        with monkeypatch.context() as isolate:
+            isolate.setattr(SourcePolicy, "grant", cupie_only)
+            assert peg.access_rule(reach(owned))
+            assert not peg.access_rule(reach(owned, chest.parent_region.name))
+            assert peg.access_rule(reach(frozenset())) is not bool(gating)
+            isolate.setattr(SourcePolicy, "grant", lambda *args, **kwargs: Grant(frozenset()))
+            assert not peg.access_rule(reach(owned))
+
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(pos.node == peg_press.target and pos.equipped == "Hammer" and pos.carried_room_transitions == 0
+                   for pos in result.positions)
+        assert not replace(graph, placements=()).evaluate(
+            resolver, owned, bool(gating), advanced_logic=False).reaches(peg_press.target)
+        for wrong in (policy(0), policy(1, pool=["Smash"]), policy(1, pool=["Hammer"], weight=100),
+                      policy(2, pool=["Hammer"])):
+            assert not graph.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(peg_press.target)
+
+        with monkeypatch.context() as cut:
+            cut.setattr(peg, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(hub, 1)
+            assert 3960304 not in checks and not chest.can_reach(independent)
+
+
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
 def test_candy_east_fixed_hammer_reaches_only_the_witnessed_vitality_side(tmp_path, monkeypatch, gating, keys):
     from types import SimpleNamespace
