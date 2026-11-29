@@ -197,7 +197,7 @@ async def test_count_numeric_goal_waits_for_goal_acknowledgement(mock_bizhawk_co
     ctx.send_msgs.assert_awaited_once_with([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
 
 
-@pytest.mark.parametrize("goal", [0, 1, 2, 3])
+@pytest.mark.parametrize("goal", [0, 1, 2])
 @pytest.mark.parametrize("count", [None, 0, 8, "bad", "missing"])
 @pytest.mark.asyncio
 async def test_existing_goals_ignore_count(mock_bizhawk_context: Any, goal: int, count: Any) -> None:

@@ -57,12 +57,17 @@ def expanded_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(client_module, "GATEABLE_ENEMY_COPY_ABILITIES", EXPANDED_NAMES, raising=False)
 
 
-def _slot_data(structured: bool, gating: bool, raw: object) -> dict[str, object]:
+def _slot_data(randomized: bool, gating: bool, raw: object) -> dict[str, object]:
     slot: dict[str, object] = {"ability_gating": gating}
-    if structured:
+    if randomized:
         slot["enemy_copy_ability_policy"] = {
             "mode": 2, "seed": 0x100000002, "ability_randomization_no_ability_weight": 17,
             "allowed_abilities": ["Stone", "Burning"],
+        }
+    else:
+        slot["enemy_copy_ability_policy"] = {
+            "mode": 0, "seed": 0, "ability_randomization_no_ability_weight": 0,
+            "allowed_abilities": [],
         }
     if raw is not MISSING:
         slot["ability_gateable_abilities"] = raw
@@ -103,16 +108,16 @@ def test_slot_list_selection_precedes_filtering(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("raw,names,mask", GATE_CASES)
-@pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.parametrize("randomized", [False, True])
 @pytest.mark.parametrize("gating", [False, True])
 @pytest.mark.parametrize("received", [False, True])
 async def test_both_consumers_keep_seed_gates_after_catalog_expansion(
     mock_bizhawk_context: Any, expanded_catalog: None, raw: object, names: tuple[str, ...],
-    mask: int, structured: bool, gating: bool, received: bool,
+    mask: int, randomized: bool, gating: bool, received: bool,
 ) -> None:
     ctx = mock_bizhawk_context
     ctx.game = KirbyAmClient.game
-    ctx.slot_data = _slot_data(structured, gating, raw)
+    ctx.slot_data = _slot_data(randomized, gating, raw)
     # Historical useful flags are valid ownership, not equipment changes.
     ctx.items_received = [NetworkItem(code, -2, 0, 2) for code in (3860108, 3860103)] if received else []
     client = KirbyAmClient()
@@ -124,7 +129,7 @@ async def test_both_consumers_keep_seed_gates_after_catalog_expansion(
         requests = write.await_args.args[1]
         written = {address: int.from_bytes(value, "little") for address, value, domain in requests}
         expected_values = (
-            (2, 2, 1, 17, STONE_BURNING_MASK) if structured else (0, 0, 0, 0, 0)
+            (2, 2, 1, 17, STONE_BURNING_MASK) if randomized else (0, 0, 0, 0, 0)
         ) + (mask if gating else 0, STONE_BURNING_MASK if received else 0, 0)
         assert written == dict(zip((data.transport_ram_addresses[name] for name in RUNTIME_FIELDS), expected_values))
         assert all(len(value) == 4 and domain == "System Bus" for _, value, domain in requests)
@@ -134,17 +139,17 @@ async def test_both_consumers_keep_seed_gates_after_catalog_expansion(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.parametrize("randomized", [False, True])
 @pytest.mark.parametrize("gating", [False, True])
 @pytest.mark.parametrize("explicit", [False, True])
 async def test_seed_gates_and_receipts_survive_reconnect_reset_and_new_client(
-    mock_bizhawk_context: Any, expanded_catalog: None, structured: bool, gating: bool, explicit: bool,
+    mock_bizhawk_context: Any, expanded_catalog: None, randomized: bool, gating: bool, explicit: bool,
 ) -> None:
     ctx = mock_bizhawk_context
     ctx.game = KirbyAmClient.game
     names = EXPANDED_NAMES
     mask = EXPANDED_MASK if gating else 0
-    ctx.slot_data = _slot_data(structured, gating, list(names) if explicit else MISSING)
+    ctx.slot_data = _slot_data(randomized, gating, list(names) if explicit else MISSING)
     ctx.items_received = []
     client = KirbyAmClient()
     client.initialize_client()

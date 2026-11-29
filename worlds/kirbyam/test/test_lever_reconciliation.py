@@ -9,7 +9,7 @@ from ..data import data
 
 
 @pytest.fixture
-def lever_session(mock_bizhawk_context):
+def lever_session(synthetic_slot_admission, mock_bizhawk_context):
     ctx = mock_bizhawk_context
     client = KirbyAmClient()
     client.initialize_client()
@@ -45,7 +45,7 @@ def lever_session(mock_bizhawk_context):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('bit', range(4))
-async def test_reset_reconnect_and_duplicate_pulls(lever_session, bit):
+async def test_reset_reconnect_and_duplicate_pulls(synthetic_slot_admission, lever_session, bit):
     client, ctx, memory, lever, cookie, auth_addr, reads, writes = lever_session
     ctx.checked_locations = {3960415 + bit}
     await client._reconcile_lever_activations(ctx)
@@ -163,7 +163,7 @@ async def test_incomplete_or_foreign_state_does_not_write(lever_session, invalid
 
 
 @pytest.mark.asyncio
-async def test_new_slot_connected_does_not_reuse_previous_mask(lever_session):
+async def test_new_slot_connected_does_not_reuse_previous_mask(synthetic_slot_admission, lever_session):
     client, ctx, memory, lever, cookie, auth_addr, reads, writes = lever_session
     await client._reconcile_lever_activations(ctx)
     ctx.slot = 2

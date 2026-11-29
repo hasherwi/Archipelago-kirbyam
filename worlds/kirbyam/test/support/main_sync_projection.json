@@ -2128,6 +2128,273 @@
               "main": []
             }
           ]
+        },
+        {
+          "integrated_sha256": "38ca5ca8bd64f2bd0c51b5ad00707fab8a7b678f62e1a42858cc40555b0bf65b",
+          "previous_sha256": "947dbf6fd8778704941453d9e6bcd4b98a41984fae43e32f1ad708031faa6446",
+          "reverse_slices": [
+            {
+              "start": 265,
+              "stop": 298,
+              "current": [
+                "_REGENERATE_SEED_MESSAGE = \"KirbyAM: This seed is not compatible with this client. Regenerate the seed and ROM patch; game writes are paused.\"\n",
+                "\n",
+                "\n",
+                "def _current_seed_slot(slot: object) -> bool:\n",
+                "    \"\"\"Recognize slot contracts the current producer always exports.\"\"\"\n",
+                "    from .completion import PHYSICAL_CHECK_SAVE_VERSION\n",
+                "\n",
+                "    if not isinstance(slot, dict):\n",
+                "        return False\n",
+                "    protocols = {\n",
+                "        \"health_protocol_version\": 2,\n",
+                "        \"physical_check_save_version\": PHYSICAL_CHECK_SAVE_VERSION,\n",
+                "        \"goal_game_protocol_version\": 3,\n",
+                "        \"hub_connection_protocol_version\": 2,\n",
+                "        \"copy_ability_room_protocol_version\": 2,\n",
+                "        \"phone_protocol_version\": 1,\n",
+                "    }\n",
+                "    if any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items()):\n",
+                "        return False\n",
+                "    if (type(slot.get(\"goal\")) is not int or slot[\"goal\"] not in Goal.name_lookup\n",
+                "            or type(slot.get(\"area_keys\")) is not bool\n",
+                "            or type(slot.get(\"starting_area_key_bitfield\")) is not int\n",
+                "            or not 0 <= slot[\"starting_area_key_bitfield\"] <= _MANAGED_AREA_KEY_BITMASK\n",
+                "            or slot[\"starting_area_key_bitfield\"] & ~_MANAGED_AREA_KEY_BITMASK\n",
+                "            or not isinstance(slot.get(\"enemy_copy_ability_policy\"), dict)):\n",
+                "        return False\n",
+                "    try:\n",
+                "        resolve_health_range(slot.get(\"minimum_health\"), slot.get(\"maximum_health\"))\n",
+                "    except ValueError:\n",
+                "        return False\n",
+                "    return True\n",
+                "\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 361,
+              "stop": 366,
+              "current": [
+                "        if goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS:\n",
+                "            self.output(_REGENERATE_SEED_MESSAGE)\n",
+                "            return False\n",
+                "        hidden_boss = (goal == Goal.option_defeat_area_boss\n",
+                "                       and slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True)\n"
+              ],
+              "main": [
+                "        hidden_boss = (goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS\n",
+                "                       or (goal == Goal.option_defeat_area_boss\n",
+                "                           and slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True))\n"
+              ]
+            },
+            {
+              "start": 383,
+              "stop": 384,
+              "current": [
+                "            key = slot_data.get(\"goal_configured_area_boss_key\")\n"
+              ],
+              "main": [
+                "            key = slot_data.get(\"goal_hidden_area_boss_key\" if goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS\n",
+                "                                else \"goal_configured_area_boss_key\")\n"
+              ]
+            },
+            {
+              "start": 688,
+              "stop": 689,
+              "current": [
+                "        self._connected_slot_rejected = False\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1228,
+              "stop": 1229,
+              "current": [
+                "        \"\"\"Read the explicit Area Key option from an admitted slot.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"Older Area Key seeds omit the option and retain their enabled gates.\"\"\"\n"
+              ]
+            },
+            {
+              "start": 1232,
+              "stop": 1233,
+              "current": [
+                "        return self._coerce_bool(slot_data.get(\"area_keys\", False), False)\n"
+              ],
+              "main": [
+                "        return self._coerce_u32(slot_data.get(\"area_keys\", 1)) != 0\n"
+              ]
+            },
+            {
+              "start": 1290,
+              "stop": 1290,
+              "current": [],
+              "main": [
+                "            # Backward compatibility for seeds generated before Area Keys existed.\n"
+              ]
+            },
+            {
+              "start": 2359,
+              "stop": 2360,
+              "current": [
+                "        if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):\n"
+              ],
+              "main": [
+                "        if not await self._health_protocol_ready(ctx):\n"
+              ]
+            },
+            {
+              "start": 2584,
+              "stop": 2586,
+              "current": [
+                "        if not isinstance(policy, dict):\n",
+                "            return\n"
+              ],
+              "main": [
+                "        allowed_abilities_raw: object\n"
+              ]
+            },
+            {
+              "start": 2587,
+              "stop": 2591,
+              "current": [
+                "            mode = int(policy.get(\"mode\", 0)) & 0xFFFFFFFF\n",
+                "            seed = int(policy.get(\"seed\", 0)) & 0xFFFFFFFFFFFFFFFF\n",
+                "            no_ability_weight = int(policy.get(\"ability_randomization_no_ability_weight\", 0)) & 0xFFFFFFFF\n",
+                "            allowed_abilities_raw = policy.get(\"allowed_abilities\", [])\n"
+              ],
+              "main": [
+                "            if isinstance(policy, dict):\n",
+                "                mode = int(policy.get(\"mode\", 0)) & 0xFFFFFFFF\n",
+                "                seed = int(policy.get(\"seed\", 0)) & 0xFFFFFFFFFFFFFFFF\n",
+                "                no_ability_weight = int(\n",
+                "                    policy.get(\"ability_randomization_no_ability_weight\", 0)\n",
+                "                ) & 0xFFFFFFFF\n",
+                "                allowed_abilities_raw = policy.get(\"allowed_abilities\", [])\n",
+                "            else:\n",
+                "                # Compatibility for worlds generated before the structured\n",
+                "                # enemy_copy_ability_policy field existed.  Ability gating is\n",
+                "                # independent of randomization, so returning early here would\n",
+                "                # leave the payload gate/unlock masks at zero and let direct\n",
+                "                # statue grants bypass progression rules (Issue #874).\n",
+                "                legacy_config_keys = {\n",
+                "                    \"ability_gating\",\n",
+                "                    \"ability_gateable_abilities\",\n",
+                "                    \"ability_unlock_items\",\n",
+                "                    \"ability_randomization_mode\",\n",
+                "                    \"ability_randomization_no_ability_weight\",\n",
+                "                    \"enemy_copy_ability_whitelist\",\n",
+                "                }\n",
+                "                if not any(key in slot_data for key in legacy_config_keys):\n",
+                "                    return\n",
+                "                mode = int(slot_data.get(\"ability_randomization_mode\", 0)) & 0xFFFFFFFF\n",
+                "                seed = 0\n",
+                "                no_ability_weight = int(\n",
+                "                    slot_data.get(\"ability_randomization_no_ability_weight\", 0)\n",
+                "                ) & 0xFFFFFFFF\n",
+                "                allowed_abilities_raw = slot_data.get(\n",
+                "                    \"enemy_copy_ability_whitelist\", []\n",
+                "                )\n"
+              ]
+            },
+            {
+              "start": 5668,
+              "stop": 5668,
+              "current": [],
+              "main": [
+                "    def _hidden_area_boss_goal_signal_active(self, ctx: KirbyAmBizHawkClientContext, hidden_goal_key: str) -> bool:\n",
+                "        \"\"\"Return whether the selected hidden area boss has been acknowledged by the server.\"\"\"\n",
+                "        hidden_goal = data.locations.get(hidden_goal_key)\n",
+                "        if hidden_goal is None or hidden_goal.location_id is None:\n",
+                "            return False\n",
+                "\n",
+                "        checked_locations = getattr(ctx, \"checked_locations\", None)\n",
+                "        if not isinstance(checked_locations, set):\n",
+                "            return False\n",
+                "        return hidden_goal.location_id in checked_locations\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 5897,
+              "stop": 5897,
+              "current": [],
+              "main": [
+                "            _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,\n"
+              ]
+            },
+            {
+              "start": 5909,
+              "stop": 5909,
+              "current": [],
+              "main": [
+                "        hidden_goal_key: str | None = None\n"
+              ]
+            },
+            {
+              "start": 5923,
+              "stop": 5923,
+              "current": [],
+              "main": [
+                "        if slot_goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS:\n",
+                "            hidden_goal_key_raw = ctx.slot_data.get(\"goal_hidden_area_boss_key\")\n",
+                "            if isinstance(hidden_goal_key_raw, str):\n",
+                "                hidden_goal = data.locations.get(hidden_goal_key_raw)\n",
+                "                if hidden_goal is not None and hidden_goal.location_id is not None:\n",
+                "                    hidden_goal_key = hidden_goal_key_raw\n",
+                "            if goal_location_id is None or hidden_goal_key is None:\n",
+                "                self._log_client(\n",
+                "                    \"warning\",\n",
+                "                    \"KirbyAM: hidden goal target missing or invalid; goal reporting disabled.\",\n",
+                "                )\n",
+                "                return\n"
+              ]
+            },
+            {
+              "start": 5929,
+              "stop": 5930,
+              "current": [
+                "                \"KirbyAM: goal target trace (goal_option=%s, configured_key=%s, goal_location_id=%s)\",\n"
+              ],
+              "main": [
+                "                \"KirbyAM: goal target trace (goal_option=%s, configured_key=%s, hidden_key=%s, goal_location_id=%s)\",\n"
+              ]
+            },
+            {
+              "start": 5932,
+              "stop": 5932,
+              "current": [],
+              "main": [
+                "                hidden_goal_key if hidden_goal_key is not None else \"<none>\",\n"
+              ]
+            },
+            {
+              "start": 5948,
+              "stop": 5948,
+              "current": [],
+              "main": [
+                "            elif slot_goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS:\n",
+                "                self._native_goal_signal_seen = self._hidden_area_boss_goal_signal_active(ctx, hidden_goal_key)\n"
+              ]
+            },
+            {
+              "start": 6023,
+              "stop": 6030,
+              "current": [
+                "            rejected = not _current_seed_slot(getattr(ctx, \"slot_data\", None))\n",
+                "            if rejected and not self._connected_slot_rejected:\n",
+                "                self._log_client(\"error\", _REGENERATE_SEED_MESSAGE)\n",
+                "            self._connected_slot_rejected = rejected\n",
+                "        if self._connected_slot_rejected:\n",
+                "            return\n",
+                "        if cmd == \"Connected\":\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },

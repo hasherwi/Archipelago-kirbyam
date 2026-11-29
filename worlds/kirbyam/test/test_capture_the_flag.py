@@ -91,11 +91,9 @@ def test_flag_reveal_is_explicit_and_local() -> None:
     assert "unavailable" in run_command(ctx, "/goal reveal", False)[0]
 
 
-@pytest.mark.parametrize("legacy", [False, True])
-def test_random_boss_spoiler_requires_explicit_command(legacy) -> None:
-    fields = ({"goal_hidden_area_boss_key": "BOSS_DEFEAT_5"} if legacy else
-              {RANDOM_AREA_BOSS_SLOT_KEY: True, "goal_configured_area_boss_key": "BOSS_DEFEAT_5"})
-    ctx = make_context(3 if legacy else Goal.option_defeat_area_boss, {3960004}, set(), **fields)
+def test_random_boss_spoiler_requires_explicit_command() -> None:
+    ctx = make_context(Goal.option_defeat_area_boss, {3960004}, set(),
+                       **{RANDOM_AREA_BOSS_SLOT_KEY: True, "goal_configured_area_boss_key": "BOSS_DEFEAT_5"})
     plain = run_command(ctx)[0]
     assert "Wiz" not in plain and "Peppermint Palace" not in plain
     assert "/goal reveal" in plain and "spoiler" in plain

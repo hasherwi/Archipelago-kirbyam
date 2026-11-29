@@ -80,7 +80,6 @@ def _run_goal_command(slot_data: Any, game: str | None = KirbyAmClient.game, exp
 @pytest.mark.parametrize("goal,message", [
     (0, "Defeat Dark Mind."),
     (1, "Defeat any one area boss."),
-    (3, "Defeat the randomly selected hidden area boss. Use /goal reveal to see which boss (spoiler)."),
 ])
 def test_goal_command_modes(goal, message):
     assert _run_goal_command({"goal": goal}) == [f"Goal: {message}"]
@@ -119,12 +118,10 @@ def test_goal_command_prefers_authoritative_target_over_option():
     ]
 
 
-@pytest.mark.parametrize("option,key,boss", _GOAL_TARGET_CASES)
-def test_goal_command_does_not_disclose_legacy_hidden_boss(option, key, boss):
-    assert _run_goal_command({"goal": 3, "goal_hidden_area_boss_key": key,
-                              "goal_configured_area_boss_key": key, "configured_area_boss": option}) == [
-        "Goal: Defeat the randomly selected hidden area boss. Use /goal reveal to see which boss (spoiler).",
-    ]
+def test_goal_command_rejects_retired_hidden_boss():
+    from ..client import _REGENERATE_SEED_MESSAGE
+    assert _run_goal_command({"goal": 3, "goal_hidden_area_boss_key": "BOSS_DEFEAT_1"},
+                             expected=False) == [_REGENERATE_SEED_MESSAGE]
 
 
 @pytest.mark.parametrize("slot_data", [None, {}, [], "invalid", 0])
@@ -914,6 +911,7 @@ def test_area_key_client_mapping_follows_item_catalog_and_shared_label_contract(
 def test_ap_owned_area_key_bits_uses_starting_and_confirmed_delivery_prefix(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = (1 << 2) | (1 << 31)
     mock_bizhawk_context.items_received = [
         Mock(item=3860042, player=77),
@@ -939,6 +937,7 @@ def test_ap_owned_area_key_bits_never_reads_network_item_sender(mock_bizhawk_con
 
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
     mock_bizhawk_context.items_received = [ReceivedAreaKey()]
     client._delivered_item_index = 1
@@ -949,6 +948,7 @@ def test_ap_owned_area_key_bits_never_reads_network_item_sender(mock_bizhawk_con
 def test_ap_owned_area_key_bits_rebuilds_exact_mask_after_delivery_cursor_rewind(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 1 << 7
     mock_bizhawk_context.items_received = [
         Mock(item=3860041, player=9),
@@ -968,6 +968,7 @@ def test_ap_owned_area_key_bits_rebuilds_exact_mask_after_delivery_cursor_rewind
 def test_area_key_delivery_cache_resets_for_reconnect_rebuild(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
     mock_bizhawk_context.items_received = [
         Mock(item=3860041, player=1),
@@ -991,6 +992,7 @@ def test_area_key_delivery_cache_resets_for_reconnect_rebuild(mock_bizhawk_conte
 async def test_sync_area_key_runtime_config_writes_exact_confirmed_mask(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 1 << 2
     mock_bizhawk_context.items_received = [
         Mock(item=3860042, player=88),
@@ -1028,6 +1030,7 @@ async def test_sync_area_key_runtime_config_writes_exact_confirmed_mask(mock_biz
 async def test_sync_area_key_runtime_config_skips_write_when_mask_matches(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 1 << 2
     client._delivered_item_index = 0
     area_key_addr = 0x0203B0C0
@@ -3058,10 +3061,8 @@ async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_
 
 
 @pytest.mark.asyncio
-async def test_legacy_hidden_area_boss_goal_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Hidden random boss goal should wait for goal-location acknowledgement before sending CLIENT_GOAL."""
-    from NetUtils import ClientStatus
-
+async def test_retired_hidden_area_boss_never_reports_goal(mock_bizhawk_context):
+    """Retired random boss goal no longer sends an AP completion."""
     client = KirbyAmClient()
     client.initialize_client()
 
@@ -3070,43 +3071,7 @@ async def test_legacy_hidden_area_boss_goal_server_exposed_goal_reports_location
 
     mock_bizhawk_context.slot_data["goal"] = 3
     mock_bizhawk_context.slot_data["goal_hidden_area_boss_key"] = hidden_goal_key
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {hidden_goal_id}
-    mock_bizhawk_context.finished_game = False
-
-    client._native_goal_signal_seen = True
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [hidden_goal_id]}
-    ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(hidden_goal_id)
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
-async def test_legacy_hidden_area_boss_goal_does_not_trigger_for_non_target_boss(mock_bizhawk_context):
-    """Hidden random boss goal should ignore non-target boss defeats."""
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    hidden_goal_key = "BOSS_DEFEAT_3"
-    non_target_key = "BOSS_DEFEAT_1"
-    hidden_goal_id = data.locations["GOAL_HIDDEN_AREA_BOSS"].location_id
-
-    mock_bizhawk_context.slot_data["goal"] = 3
-    mock_bizhawk_context.slot_data["goal_hidden_area_boss_key"] = hidden_goal_key
-    mock_bizhawk_context.checked_locations = {data.locations[non_target_key].location_id}
+    mock_bizhawk_context.checked_locations = {data.locations[hidden_goal_key].location_id}
     mock_bizhawk_context.server_locations = {hidden_goal_id}
     mock_bizhawk_context.finished_game = False
 

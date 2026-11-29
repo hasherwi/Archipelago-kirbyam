@@ -73,8 +73,7 @@ def test_bootstrap_preserves_initial_access_without_any_received_items(gating: b
 @pytest.mark.asyncio
 @pytest.mark.parametrize("gating", [False, True])
 @pytest.mark.parametrize("normal_history", [False, True])
-async def test_stock_history_and_unlock_restoration(
-    mock_bizhawk_context: Any,
+async def test_stock_history_and_unlock_restoration(synthetic_slot_admission, mock_bizhawk_context: Any,
     gating: bool,
     normal_history: bool,
 ) -> None:

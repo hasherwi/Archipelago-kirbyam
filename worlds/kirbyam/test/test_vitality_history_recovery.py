@@ -48,7 +48,7 @@ async def test_history_repairs_inflated_save_without_replay_heal(mock_bizhawk_co
 
 
 @pytest.mark.asyncio
-async def test_history_waits_for_complete_packet_and_reauth(mock_bizhawk_context):
+async def test_history_waits_for_complete_packet_and_reauth(synthetic_slot_admission, mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context

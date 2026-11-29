@@ -260,8 +260,7 @@ def test_explicit_cutter_start_keeps_requested_count(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("legacy", [False, True])
-async def test_client_cutter_gate_respects_seed_policy_and_received_history(
-    mock_bizhawk_context: Any,
+async def test_client_cutter_gate_respects_seed_policy_and_received_history(synthetic_slot_admission, mock_bizhawk_context: Any,
     legacy: bool,
 ) -> None:
     from unittest.mock import patch

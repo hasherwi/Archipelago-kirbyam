@@ -91,6 +91,10 @@ play older seeds with their original patches.
 
 ## Connecting to a Server
 
+Use a seed and ROM patch generated with the current KirbyAM release. If the
+client says the seed is incompatible, regenerate the room and download its new
+patch; the client leaves emulator writes paused for that old slot.
+
 By default, opening a patch file will do steps 1-5 below for you automatically. Even so, keep them in your memory just
 in case you have to close and reopen a window mid-game for some reason.
 

@@ -343,3 +343,9 @@ def deathlink_clock(monkeypatch):
     clock.monotonic.return_value = 100.0
     monkeypatch.setattr(client_module, 'time', clock)
     return clock
+
+
+@pytest.fixture
+def synthetic_slot_admission(monkeypatch):
+    """Permit partial mock slots in connector tests that isolate post-admission behavior."""
+    monkeypatch.setattr("worlds.kirbyam.client._current_seed_slot", lambda _: True)

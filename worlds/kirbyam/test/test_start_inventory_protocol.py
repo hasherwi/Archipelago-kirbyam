@@ -82,7 +82,7 @@ def io(memory):
 
 
 @pytest.mark.asyncio
-async def test_stock_server_starting_vitality_reaches_authoritative_mask(mock_bizhawk_context):
+async def test_stock_server_starting_vitality_reaches_authoritative_mask(synthetic_slot_admission, mock_bizhawk_context):
     ctx = mock_bizhawk_context
     client = await validated_client(ctx)
     server, _ = await server_history(ctx, [NetworkItem(3860018, -2, 0)], [NetworkItem(3860026, 3960566, 1)])
@@ -119,7 +119,7 @@ async def test_stock_server_includes_every_starting_item_type(mock_bizhawk_conte
 
 
 @pytest.mark.asyncio
-async def test_truly_empty_stock_history_does_not_authorize_migration(mock_bizhawk_context):
+async def test_truly_empty_stock_history_does_not_authorize_migration(synthetic_slot_admission, mock_bizhawk_context):
     ctx = mock_bizhawk_context
     client = await validated_client(ctx)
     server, _ = await server_history(ctx, [], [])
