@@ -262,7 +262,7 @@ def test_phone_data_rejects_display_names_and_wrong_item_kinds(monkeypatch, fiel
         scope.setattr(p, "load_json_data", lambda _: {**source, field: bad_key})
         with pytest.raises(ValueError, match=tag):
             p._charge_data()
-    assert p._charge_data()[-1] == p.PHONE_CHECK
+    assert p._charge_data().check == p.PHONE_CHECK
 
 
 def test_phone_data_rejects_a_check_in_another_compartment(monkeypatch):
@@ -275,7 +275,7 @@ def test_phone_data_rejects_a_check_in_another_compartment(monkeypatch):
         scope.setattr(p, "load_json_data", lambda _: bad)
         with pytest.raises(ValueError, match="must belong"):
             p._charge_data()
-    assert p._charge_data()[-1] == "MINOR_CHEST_SPRAY_PAINT_14"
+    assert p._charge_data().check == "MINOR_CHEST_SPRAY_PAINT_14"
 
 
 def test_phone_data_rejects_a_route_hop_without_a_door(monkeypatch):
@@ -289,7 +289,7 @@ def test_phone_data_rejects_a_route_hop_without_a_door(monkeypatch):
         scope.setattr(p, "load_json_data", lambda _: bad)
         with pytest.raises(ValueError, match="directed exits"):
             p._charge_data()
-    assert p._charge_data()[-1] == p.PHONE_CHECK
+    assert p._charge_data().check == p.PHONE_CHECK
 
 
 def test_seed_respects_excluded_locations_with_useful_batteries():
@@ -305,3 +305,39 @@ def test_seed_respects_excluded_locations_with_useful_batteries():
     distribute_items_restrictive(mw)
     assert all(loc.item is not None and not (loc.item.useful or loc.item.advancement) for loc in excluded)
     assert any(loc.item.name == p.BATTERY and loc.item.useful for loc in mw.get_filled_locations(1))
+
+
+def test_phone_cooperation_contract_describes_the_exact_reviewed_scope():
+    contract = p._charge_data().witness
+    assert contract.source_region == p.SOURCE_REGION == "REGION_RAINBOW_ROUTE/ROOM_1_42"
+    assert (contract.source_key, contract.ability) == ("SIR_KIBBLE", "Cutter")
+    assert dict(contract.options) == {
+        "ability_randomization_mode": 0, "ability_gating": 0, "enemy_health_multiplier": 100,
+    }
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    ({"source_region": "unknown room"}, "source_region"),
+    ({"source_region": []}, "source_region"),
+    ({"options": {}}, "exact stock profile"),
+    ({"options": {"ability_randomization_mode": 1, "ability_gating": 0, "enemy_health_multiplier": 100}},
+     "exact stock profile"),
+    ({"options": {"ability_randomization_mode": 0, "ability_gating": True, "enemy_health_multiplier": 100}},
+     "exact stock profile"),
+    ({"options": {"ability_randomization_mode": 0, "ability_gating": False, "enemy_health_multiplier": 100}},
+     "exact stock profile"),
+    ({"options": {"ability_randomization_mode": 0, "ability_gating": 0, "enemy_health_multiplier": 50}},
+     "exact stock profile"),
+    ({"guaranteed_source": {"source_key": "SIR_KIBBLE", "ability": "Beam"}}, "canonical native copy grant"),
+    ({"guaranteed_source": {"source_key": "not a source", "ability": "Cutter"}}, "canonical native copy grant"),
+    ({"ambient_helpers": True}, "witness fields"),
+])
+def test_phone_cooperation_data_rejects_unwitnessed_profiles(monkeypatch, change, message):
+    source = p.load_json_data("phone_logic.json")
+    bad = {**source, "cooperation_witness": {**source["cooperation_witness"], **change}}
+    p._charge_data.cache_clear()
+    with monkeypatch.context() as scope:
+        scope.setattr(p, "load_json_data", lambda _: bad)
+        with pytest.raises(ValueError, match=message):
+            p._charge_data()
+    assert p._charge_data().check == p.PHONE_CHECK

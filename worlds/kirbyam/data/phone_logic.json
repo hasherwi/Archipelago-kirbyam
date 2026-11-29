@@ -2,9 +2,19 @@
   "schema": 1,
   "phone_item": "PHONE_A_FRIEND",
   "battery_item": "BATTERY",
-  "cooperation_witness_items": {
+  "cooperation_witness": {
     "hub_connection": "HUB_CONNECTION_RAINBOW_ROUTE_EAST",
-    "area_key": "AREA_KEY_2"
+    "area_key": "AREA_KEY_2",
+    "source_region": "REGION_RAINBOW_ROUTE/ROOM_1_42",
+    "options": {
+      "ability_randomization_mode": 0,
+      "ability_gating": 0,
+      "enemy_health_multiplier": 100
+    },
+    "guaranteed_source": {
+      "source_key": "SIR_KIBBLE",
+      "ability": "Cutter"
+    }
   },
   "repeatable_refill_category": "GOAL_GAME",
   "phone_required_checks": [
