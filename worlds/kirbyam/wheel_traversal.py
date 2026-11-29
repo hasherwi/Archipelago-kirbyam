@@ -11,6 +11,7 @@ from __future__ import annotations
 from functools import cache
 from typing import Any
 
+from .conditional_routes import active_graphs, live_statue_enabled
 from .special_route_data import SPECIAL_ROUTE_PROFILES
 
 from .traversal import SourcePolicy, TraversalGraph
@@ -26,6 +27,7 @@ from .traversal_rules import (
 
 RACE = room_traversal_targets("wheel")[0]
 RACE_ENTRANCE = f"{RACE['region']} -> {RACE['exit']}"
+WEST_LIVE_STATUE = "rainbow_wheel_race_west_live_statue"
 
 
 def wheel_graph(statue_room: bool) -> TraversalGraph:
@@ -67,6 +69,8 @@ def install_wheel_rules(world: Any) -> None:
         return
     policy = SourcePolicy.for_world(world, raw)
     graphs = tuple(room_traversal_graph(RACE["id"], witness, world._area_keys_enabled()) for witness in RACE["graphs"])
+    if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
+        graphs += active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy)
     if missile_allowed(world, policy):
         graphs += (missile_graph(),)
     gating = world._ability_gating_enabled()

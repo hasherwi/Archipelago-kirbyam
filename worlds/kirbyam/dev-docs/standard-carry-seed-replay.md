@@ -88,23 +88,23 @@ all inventory. The final safety audit rejects the seed before archiving it.
 That control is a fill problem, not evidence the local Wheelie is unusable.
 The Area Keys-off sample did not need the upgrade for that particular fill.
 
-A separate case still blocks activation across modes: Standard Completely
-Random **1197** at 100% No Ability Weight with randomized statues, gating
-on, Area Keys and RoomSanity off, and Minimal accessibility. Its current
-uncapped archive and Tracker reach all checks and the goal. Applying only
-the Wheel cap makes the n108 lower chest (3960567) unavailable even with
-all inventory; there is no Wheel outcome from the reviewed n140 enemy.
-The already verified statue paths exceed the limit (four crossings from
-n190 and six from n970), and different fill cannot fix an absent short
-source. The matched Off control with fixed statues still passed with the
-cap, but Shuffle 105100 at 100% newly rejects at Wheel-source selection
-with either statue setting. This is an option compatibility blocker,
-not a reason to weaken the final audit or treat an unreviewed route as
-available.
+Standard Completely Random **1197** at 100% No Ability Weight with
+randomized statues, gating on, Area Keys and RoomSanity off, and Minimal
+accessibility formerly failed the isolated cap with no all-inventory
+route to the n108 lower chest `3960567`. The n140 enemy is still unable
+to give Wheel at this weight. The newly verified western n190 live statue
+now supplies a two-crossing direct lane in this exact profile; the staged
+cap succeeds and Tracker reaches the same enabled checks and goal.
+Suppressing only the new lane reproduces the original source rejection.
+
+The old n190 detour (four crossings) and n970 fallback (six crossings) are
+unchanged. The matched fixed-statue Off control passed; Shuffle 105100 at
+100% formerly newly rejected with either statue setting. The live-profile
+proof is not a Shuffle or fixed-statue proof. The cap is not live across modes.
 
 The [Wheel fill replay](../test/test_standard_carry_rollout_matrix.py) stages
-the cap only in the test. Production entrance rules, Advanced Missile,
-timing, and seed acceptance are unchanged.
+the cap only in the test. Production retains the independently verified west lane without applying
+the cap. Advanced Missile and native timing are unchanged.
 
 ## Wheel and Moonlight Warp staged rollout matrix
 
@@ -116,7 +116,7 @@ prove that a rejected option set is globally impossible.
 | Target and profile under Standard | Candidate outcome |
 | --- | --- |
 | Wheel Race 3960567, Off or Shuffle 0%, seed 105100, keys off/on | Generated and rebuilt Tracker agree; exact local Wheelie qualifies. In the keys-on Shuffle control only, deliberately disabling restrictive fill strands placed progression but leaves a route with all inventory. |
-| Wheel Race 3960567, Completely Random 100%, seed 1197, live statues | Baseline archive and Tracker reach chest. Candidate final audit finds this exact check unavailable even with all inventory; no placed-fill stranding. |
+| Wheel Race 3960567, Completely Random 100%, seed 1197, live statues | With the exact verified west n190 live-statue lane, candidate generation and Tracker reach the chest. Suppressing that lane reproduces the old final-audit source gap even with all inventory; no placed-fill stranding. |
 | Moonlight n742 lower-to-Warp entrance, Off and Shuffle 0–99% controls | Baseline and candidate generated/Tracker routes agree; capped candidate obtains Burning at the eligible short source. |
 | Moonlight n742, Shuffle 100%, seed 1197, fixed or live statues | Baseline reaches the entrance. Candidate source search cannot satisfy this reviewed target within its assignment search. |
 | Moonlight n742, Completely Random 0% Minimal (517) or 100% live-statue Minimal (1197) | Both archives and Trackers keep all checks and the goal, but the candidate loses the exact directed entrance. |

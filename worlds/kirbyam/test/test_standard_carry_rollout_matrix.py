@@ -5,12 +5,12 @@ import logging
 
 import pytest
 
-from .. import KirbyAmWorld
+from .. import KirbyAmWorld, conditional_routes, wheel_traversal
 from ..check_accessibility import KirbyAmCheckAccessibilityError
 from ..generation_diagnostics import GENERATION_DIAGNOSTIC
 from ..traversal import SourcePolicy, TraversalGraph
 from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
-from ..wheel_traversal import RACE
+from ..wheel_traversal import RACE, WEST_LIVE_STATUE
 from .test_cutter_progression import _generate
 from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state, _target_reach
 
@@ -27,6 +27,7 @@ def _stage_wheel_only_cap(monkeypatch, keys):
     assert not RACE.get("enforce_standard_carry_limit")
     monkeypatch.setitem(RACE, "enforce_standard_carry_limit", True)
     capped = [room_traversal_graph(RACE["id"], witness, keys) for witness in RACE["graphs"]]
+    capped.append(conditional_routes.graph(WEST_LIVE_STATUE))
     evaluate = TraversalGraph.evaluate
 
     def apply_cap(graph, *args, **kwargs):
@@ -84,26 +85,45 @@ def wheel_shuffle_control(monkeypatch, tmp_path, keys):
         wheelie, = graph.placements
         assert wheelie.source_key == "WHEELIE" and wheelie.identity.endswith("0x088B765C")
         assert policy.grant("WHEELIE", lambda _: True, native_room=140).guaranteed == {"Wheel"}
+        assert not conditional_routes.live_statue_enabled(WEST_LIVE_STATUE, kirby, policy)
         assert has_graph_access(kirby, state, graph) and state.has("Wheel Ability", 1)
         owned = graph_items(graph) | {"Wheel Ability"}
         assert graph.evaluate(policy, owned, True, advanced_logic=False).reaches("chest")
 
 
-def wheel_random_100_source_gap(monkeypatch, tmp_path):
+def wheel_random_100_direct_statue(monkeypatch, tmp_path):
     opts = _wheel_options(2, 100, 0, 1)
-    baseline = tmp_path / "baseline"
-    baseline.mkdir()
-    for world, _ in _checked_archive(monkeypatch, baseline, 1197, opts):
+    _stage_wheel_only_cap(monkeypatch, 0)
+    with_statue = tmp_path / "capped_with_west_statue"
+    with_statue.mkdir()
+    for world, state in _checked_archive(monkeypatch, with_statue, 1197, opts):
         kirby = world.worlds[1]
         policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
-        grant = policy.grant("WHEELIE", lambda _: True, native_room=140)
-        assert not grant.abilities and grant.can_fail
+        assert not policy.grant("WHEELIE", lambda _: True, native_room=140).abilities
+        assert conditional_routes.live_statue_enabled(WEST_LIVE_STATUE, kirby, policy)
+        graph = conditional_routes.graph(WEST_LIVE_STATUE)
+        statue, = graph.placements
+        assert statue.source_key == "STATUE:3538FC" and statue.identity.endswith("0x088B7DA0")
+        assert has_graph_access(kirby, state, graph) and state.has("Wheel Ability", 1)
+        owned = graph_items(graph) | {"Wheel Ability"}
+        result = graph.evaluate(policy, owned, True, allow_documented_retries=True, advanced_logic=False)
+        assert {p.carried_room_transitions for p in result.positions
+                if p.node == "chest" and p.equipped == "Wheel"} == {2}
+        for missing in ("Wheel Ability", "Rainbow Route East - Hub Connection"):
+            assert not graph.evaluate(policy, owned - {missing}, True, allow_documented_retries=True).reaches("chest")
+        no_wheel = SourcePolicy({**policy.policy, "allowed_abilities": ["Sword"]}, True)
+        assert not conditional_routes.live_statue_enabled(WEST_LIVE_STATUE, kirby, no_wheel)
+        assert not graph.evaluate(no_wheel, owned, True, allow_documented_retries=True).reaches("chest")
+        fixed = SourcePolicy(policy.policy, False)
+        assert not conditional_routes.live_statue_enabled(WEST_LIVE_STATUE, kirby, fixed)
+        assert not graph.evaluate(fixed, owned, True, allow_documented_retries=True).reaches("chest")
 
-    candidate = tmp_path / "capped"
+    candidate = tmp_path / "capped_without_west_statue"
     candidate.mkdir()
-    _stage_wheel_only_cap(monkeypatch, 0)
-    with pytest.raises(KirbyAmCheckAccessibilityError) as error:
-        _generate(monkeypatch, candidate, 1197, [opts])
+    with monkeypatch.context() as control:
+        control.setattr(wheel_traversal, "live_statue_enabled", lambda *_: False)
+        with pytest.raises(KirbyAmCheckAccessibilityError) as error:
+            _generate(control, candidate, 1197, [opts])
     assert ("unavailable even with all inventory=['Rainbow Route 1-06 (Lower) - Small Chest']; "
             "unreachable from placed progression=[]") in str(error.value)
     assert not list(candidate.glob("output/*.zip"))
@@ -116,6 +136,7 @@ def wheel_stock_control(monkeypatch, tmp_path, keys):
     for world, state in _checked_archive(monkeypatch, tmp_path, 105100, opts):
         kirby = world.worlds[1]
         policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert not conditional_routes.live_statue_enabled(WEST_LIVE_STATUE, kirby, policy)
         graph = room_traversal_graph(RACE["id"], "local", keys)
         assert has_graph_access(kirby, state, graph)
         assert state.has("Wheel Ability", 1)
@@ -130,7 +151,7 @@ def wheel_stock_control(monkeypatch, tmp_path, keys):
     pytest.param(wheel_stock_control, (1,), None, id="wheel-off-keys-on-pass"),
     pytest.param(wheel_shuffle_control, (0,), None, id="wheel-shuffle-keys-off-pass"),
     pytest.param(wheel_shuffle_control, (1,), "placed_fill", id="wheel-shuffle-keys-on-fill-control"),
-    pytest.param(wheel_random_100_source_gap, (), "source", id="wheel-random-100-live-source-gap"),
+    pytest.param(wheel_random_100_direct_statue, (), "source", id="wheel-random-100-live-west-statue"),
     pytest.param(warp_positive_control, ("off-keys-off", "Burning"), None, id="warp-off-keys-off-pass"),
     pytest.param(warp_positive_control, ("off-completion", "Burning"), None, id="warp-off-full-completion-pass"),
     pytest.param(warp_positive_control, ("shuffle-keys-off", "Stone"), None, id="warp-shuffle-keys-off-pass"),

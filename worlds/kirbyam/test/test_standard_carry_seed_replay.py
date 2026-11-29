@@ -148,7 +148,8 @@ def test_replay_stock_carry_candidates_on_filled_seed(monkeypatch, tmp_path, rec
     wheel = results["wheel_108_chest"]
     rainbow = results["metal_537_beginning_notes"]
     assert wheel["evaluated"] and rainbow["evaluated"]
-    wheel_lost = mode == 1 or weight == 100
+    # The exact 1197 live-profile west statue now supplies the two-crossing lane.
+    wheel_lost = mode == 1
     assert wheel["lost_target"] is wheel_lost
     assert (3960567 in wheel["lost"]) is wheel_lost
     assert wheel["lost_goal"] is (mode == 1)

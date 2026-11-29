@@ -51,3 +51,18 @@ def test_authoring_rejects_ambiguous_or_detached_conditions(mutation, match):
         activation["fixture_only_options"].extend(activation["any_boolean_options"])
     with pytest.raises(ValueError, match=match):
         _validate_conditional_routes(bad, set())
+
+
+@pytest.mark.parametrize("mutation", ["east_statue", "remove_hub_approach", "reroute"])
+def test_wheel_live_statue_keeps_exact_physical_scope(mutation):
+    row, _ = rules.contract("rainbow_wheel_race_west_live_statue")
+    bad = deepcopy(row)
+    graph = bad["conditional_routes"][0]["witnesses"][0]["graph"]
+    if mutation == "east_statue":
+        graph["sources"][0]["inventory_id"] = "room:190/template:0x088B7CEC"
+    elif mutation == "remove_hub_approach":
+        graph["routes"].pop(0)
+    else:
+        graph["nodes"][2]["native_room"] = 110
+    with pytest.raises(ValueError, match="Invalid conditional statue"):
+        _validate_conditional_routes(bad, set())

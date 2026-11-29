@@ -1678,7 +1678,111 @@
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
               }
             }
-          }
+          },
+          "conditional_routes": [
+            {
+              "contract": "rainbow_wheel_race_west_live_statue",
+              "activation": {
+                "source_region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
+                "live_statue": {
+                  "source_key": "STATUE:3538FC",
+                  "ability": "Wheel",
+                  "inventory_id": "room:190/template:0x088B7DA0"
+                },
+                "fixture_options": {
+                  "ability_randomization_mode": 2,
+                  "ability_randomization_statues": 1,
+                  "ability_randomization_no_ability_weight": 100,
+                  "area_keys": 0,
+                  "ability_gating": 1,
+                  "room_sanity": 0,
+                  "enemy_health_multiplier": 100,
+                  "minimum_health": 6,
+                  "one_hit_mode": 0
+                }
+              },
+              "witnesses": [
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+                    },
+                    "nodes": [
+                      {
+                        "id": "central",
+                        "native_room": 801
+                      },
+                      {
+                        "id": "west_statue",
+                        "native_room": 190
+                      },
+                      {
+                        "id": "room_1_07",
+                        "native_room": 140
+                      },
+                      {
+                        "id": "lower_arrival",
+                        "native_room": 108
+                      },
+                      {
+                        "id": "chest",
+                        "native_room": 108
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "central",
+                        "to": "west_statue",
+                        "items": [
+                          "Rainbow Route East - Hub Connection"
+                        ],
+                        "room_transition": true,
+                        "evidence": "docs/traversal-logic.md#direct-west-n190-live-statue-route"
+                      },
+                      {
+                        "from": "west_statue",
+                        "to": "room_1_07",
+                        "room_transition": true,
+                        "evidence": "docs/traversal-logic.md#direct-west-n190-live-statue-route"
+                      },
+                      {
+                        "from": "room_1_07",
+                        "to": "lower_arrival",
+                        "room_transition": true,
+                        "evidence": "docs/traversal-logic.md#direct-west-n190-live-statue-route"
+                      },
+                      {
+                        "from": "lower_arrival",
+                        "to": "chest",
+                        "capability": "wheel_race",
+                        "evidence": "docs/traversal-logic.md#direct-west-n190-live-statue-route"
+                      }
+                    ],
+                    "sources": [
+                      {
+                        "id": "0x088B7DA0",
+                        "inventory_id": "room:190/template:0x088B7DA0",
+                        "node": "west_statue",
+                        "source_key": "STATUE:3538FC",
+                        "acquisition_evidence": "docs/traversal-logic.md#direct-west-n190-live-statue-route",
+                        "renewable": true,
+                        "renewable_evidence": "Same west statue selected Sword and then Wheel without leaving n190; docs/traversal-logic.md#direct-west-n190-live-statue-route",
+                        "retry_evidence": "In-place retouch can roll Wheel if live statue policy and unlock permit it; docs/traversal-logic.md#direct-west-n190-live-statue-route"
+                      }
+                    ],
+                    "starts": [
+                      "central"
+                    ],
+                    "required_targets": [
+                      "chest"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }

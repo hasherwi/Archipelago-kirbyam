@@ -1336,6 +1336,28 @@ actual grant and Wheel unlock policy. The existing reset route remains a
 separate option. This proof does not establish a direct statue start or
 enable a carry cap for the whole Wheel Race check.
 
+### Direct west n190 live statue route
+
+The reviewed live-statue profile is Completely Random, randomized statues,
+100% No Ability Weight, ability gating on, Area Keys and RoomSanity off,
+stock enemy HP and ordinary six-HP start (not One Hit Mode). The exact west
+statue `room:190/template:0x088B7DA0` (`STATUE:3538FC`) produced Sword and
+then Wheel on a repeat touch at f21428, with Wheel equipped at f21450.
+The route crossed native190 → 140 at f21588 and native140 → 108 at f22846,
+then collected native chest `3960567` at f23472. Two independent same-ROM
+traces have SHA-256
+`2524ba1ba2d3aa32b3afd8cfabdc8f91b350bb36edf477c9b213dae96e33e398`;
+a separate live replay confirmed the AP server recorded the check.
+
+The acquisition starts from independently reachable Central Circle with
+the Rainbow Route East Hub Connection. Two directed crossings are carried
+with Wheel, no native110 detour, timer modification, reset, or new grant.
+The base rule still requires the player's Wheel unlock and the randomized
+west statue to have Wheel support. Retouch is an eventual-draw assumption,
+not a bounded result. This graph does not qualify fixed or Shuffle statues,
+the east statue, Copy Ability Room, or other profile/timer variants.
+The production carry cutoff is still off for Wheel Race as a whole.
+
 ### Local Wheelie and Giant Rocky retries
 
 Two additional original-template sources have reviewed local renewal evidence.

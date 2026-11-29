@@ -244,6 +244,25 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str]) -> None
                                 "ability_gating": 0, "room_sanity": 0, "enemy_health_multiplier": 100,
                                 "minimum_health": 6, "one_hit_mode": 0}
                 and all(type(value) is int for value in options.values()))
+            if profile["contract"] == "rainbow_wheel_race_west_live_statue":
+                valid = (
+                    (row["id"], row.get("kind"), row.get("native_room"), row.get("region"), row.get("exit"))
+                    == ("wheel_108_chest", "wheel", 108, "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID",
+                        "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST")
+                    and condition["source_region"] == "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+                    and condition["live_statue"] == {
+                        "source_key": "STATUE:3538FC", "ability": "Wheel",
+                        "inventory_id": "room:190/template:0x088B7DA0",
+                    }
+                    and isinstance(options := condition["fixture_options"], dict)
+                    and set(options) == {
+                        "ability_randomization_mode", "ability_randomization_statues",
+                        "ability_randomization_no_ability_weight", "area_keys", "ability_gating",
+                        "room_sanity", "enemy_health_multiplier", "minimum_health", "one_hit_mode",
+                    }
+                    and options["ability_randomization_mode"] == 2
+                    and options["ability_randomization_statues"] == 1
+                    and all(type(value) is int for value in options.values()))
         elif set(condition) == {"source_region", "guaranteed_source", "policy_sha256", "fixture_options",
                                 "fixture_only_options", "any_boolean_options", "physical_minor_check"}:
             verify_grant(condition["guaranteed_source"])
@@ -284,7 +303,9 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str]) -> None
             node_rooms = {node.key: node.room for node in graph.nodes}
             if "live_statue" in condition and (
                 [(node_rooms[route.source], node_rooms[route.target])
-                 for route in graph.routes if route.room_transition] != [(590, 534), (534, 310)]
+                 for route in graph.routes if route.room_transition] != (
+                     [(801, 190), (190, 140), (140, 108)] if row["kind"] == "wheel" else [(590, 534), (534, 310)]
+                 )
                 or any(route.resets_room_instance or route.recover_dropped_ability or route.opens is not None
                        for route in graph.routes)
             ):

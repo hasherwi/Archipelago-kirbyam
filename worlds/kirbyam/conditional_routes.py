@@ -5,6 +5,7 @@ import hashlib
 import json
 from typing import Any
 
+from .ability_source_inventory import source_inventory
 from .traversal import SourcePolicy, TraversalGraph, compile_traversal_graph
 from .traversal_data import _room_catalog, compile_room_graph
 
@@ -74,8 +75,8 @@ def signed_world_profile(name: str, world: Any) -> tuple[bool, tuple]:
 MUSTARD_MAP_LIVE_CUTTER = "mustard_map_hub4_live_cutter"
 
 
-def mustard_map_live_cutter_enabled(world: Any, policy: SourcePolicy) -> bool:
-    condition = contract(MUSTARD_MAP_LIVE_CUTTER)[1]["activation"]
+def live_statue_enabled(name: str, world: Any, policy: SourcePolicy) -> bool:
+    condition = contract(name)[1]["activation"]
     options = getattr(world, "options", None)
 
     def matches_option(name: str, expected: int) -> bool:
@@ -90,8 +91,13 @@ def mustard_map_live_cutter_enabled(world: Any, policy: SourcePolicy) -> bool:
             == fixture["ability_randomization_no_ability_weight"]):
         return False
     source = condition["live_statue"]
-    grant = policy.grant(source["source_key"], lambda _: True)
+    native_room = source_inventory()[source["inventory_id"]]["native_room"]
+    grant = policy.grant(source["source_key"], lambda _: True, native_room=native_room)
     return grant.randomized and source["ability"] in grant.abilities
+
+
+def mustard_map_live_cutter_enabled(world: Any, policy: SourcePolicy) -> bool:
+    return live_statue_enabled(MUSTARD_MAP_LIVE_CUTTER, world, policy)
 
 
 @lru_cache(maxsize=None)
