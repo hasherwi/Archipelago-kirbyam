@@ -222,6 +222,14 @@
   "special_route_profiles": {
     "short_peg_witnesses": {
       "peg_510_7_7": {
+        "equipment_alternatives": [
+          {
+            "replaces": "Stone",
+            "ability": "Smash",
+            "area_keys": false,
+            "evidence": "docs/traversal-logic.md#peg_510_7_7"
+          }
+        ],
         "verified_checks": [
           3960576
         ],

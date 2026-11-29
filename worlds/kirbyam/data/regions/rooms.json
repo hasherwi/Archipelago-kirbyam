@@ -8624,6 +8624,21 @@
     }
   },
   "REGION_CABBAGE_CAVERN/ROOM_3_09": {
+    "permission_progression_routes": {
+      "cabbage_3_09_rocky_smash": {
+        "all_of": [
+          {
+            "area_keys": false
+          },
+          {
+            "guaranteed_source": "ROCKY"
+          },
+          {
+            "physical_minor_check": "MINOR_CHEST_CABBAGE_CAVERN_3_09"
+          }
+        ]
+      }
+    },
     "locations": {
       "MINOR_CHEST_CABBAGE_CAVERN_3_09": null,
       "room_sanity": {

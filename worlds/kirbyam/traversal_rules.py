@@ -162,6 +162,8 @@ def _compile_progression_permissions(
             return
         if kind == "guaranteed_source" and isinstance(value, str) and value in sources:
             return
+        if kind == "area_keys" and type(value) is bool:
+            return
         if kind == "fixed_source_profile" and isinstance(value, str):
             profile = SPECIAL_ROUTE_PROFILES.get(value, {})
             if profile.get("fixed_source_modes") and type(profile.get("area_keys")) is bool:
@@ -215,6 +217,8 @@ def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[st
         return all(checks) if kind == "all_of" else any(checks)
     if kind == "route":
         return _permission_predicate(world, ability, routes[value], routes)
+    if kind == "area_keys":
+        return world._area_keys_enabled() is value
     if kind == "physical_minor_check":
         return bool(getattr(world, "ENABLE_MINOR_CHESTS", False)) and data.locations[value].source_rom_offset is not None
     if kind in ("check_exists", "entrance_exists"):

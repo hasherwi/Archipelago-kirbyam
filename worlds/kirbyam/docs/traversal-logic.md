@@ -1170,6 +1170,23 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_09`.
 
 **Natural Hammer alternative.** From the proved n527 upper exit (not the lower chest door), enter n515 as Normal, defeat Bonkers and swallow the original parent (`0x088C9FB4`). Retain Hammer across n515→n513 lower; clear (5,18) and climb back up to n513 (8,2)→n509; then take n509 (41,3)→n510. Low aerial Hammer opens peg (7,7); the exact chest `0x088C9114` raised the native ring 5→6 at 9 HP. Three carries, no AP acknowledgment. Matched no-attack leaves peg and award unchanged. Controller SHA-256 `991ebf58a6de29742027cc99c4aea068b97454f0b4d5ecb96bbb757aaa353dac`; Ability Trials row 118.
 
+**Shuffle Rocky-to-Smash alternative (Area Keys off).** Seed 105100 used
+Standard Logic, fixed Shuffle at 0% No Ability Weight, randomized world statues,
+gating on, RoomSanity off and Minimal accessibility. The West Hub and Smash
+permission were precollected for setup, not equipment. Enter n528 from n513's
+west door as Normal, slide through the two F0 blocks and inhale the exact
+original Rocky (`0x088C93A0`) across the shaft wall. The fixed grant equipped
+Smash. Keep it for all three directed crossings (n528 to n513 to n509 to n510),
+swimming the n509 shaft. From the dry n510 ledge use airborne Down+B on peg
+(7,7), then open exact chest `0x088C9114` (`3960576`) at frame 15760.
+Two uninterrupted traces matched (SHA-256
+`bd71dbf2e75143f349c96c079ceffc7565453f72f0a6bddd8bf695e08d97a89a`);
+omitting the peg input left the peg idle and the chest unawarded. A separate
+live AP replay confirmed the chest and awarded Music Sheet #7 (`3860220`).
+The route reuses the same three-crossing Rocky graph; only the witnessed
+keys-off equipment substitution is enabled. The existing Stone and Hammer
+paths and production carry cutoff are unchanged.
+
 #### `peg_513_4_7`
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_13`.

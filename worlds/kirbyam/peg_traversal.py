@@ -7,6 +7,7 @@ never credit a source behind its own peg. Other peg routes await a reviewed carr
 
 from __future__ import annotations
 
+from copy import deepcopy
 from functools import lru_cache
 from typing import Any, Callable
 
@@ -37,8 +38,24 @@ def short_peg_graphs(target_id: str, area_keys: bool) -> tuple[TraversalGraph, .
     record = SPECIAL_ROUTE_PROFILES["short_peg_witnesses"].get(target_id)
     if record is None:
         return ()
-    return tuple(compile_room_graph(entry["witness"], {}, area_keys=area_keys, require_inventory=True)
-                 for entry in (record, *record.get("alternatives", ())))
+    def compile_witness(entry: dict[str, Any]) -> TraversalGraph:
+        witness = entry["witness"]
+        for alternative in entry.get("equipment_alternatives", ()):
+            if area_keys is not alternative["area_keys"]:
+                continue
+            witness = deepcopy(witness)
+            old, new = alternative["replaces"], alternative["ability"]
+            changed = False
+            for route in witness["routes"]:
+                equipment = route.get("required_equipment", ())
+                if old in equipment and new not in equipment:
+                    route["required_equipment"] = [*equipment, new]
+                    changed = True
+            if not changed:
+                raise ValueError(f"Equipment alternative {new} has no matching carried {old} route")
+        return compile_room_graph(witness, {}, area_keys=area_keys, require_inventory=True)
+
+    return tuple(compile_witness(entry) for entry in (record, *record.get("alternatives", ())))
 
 
 def carry_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalGraph, ...]:
@@ -56,9 +73,11 @@ def peg_logic_enabled(policy: dict[str, Any]) -> bool:
     return mode in (0, 1)
 
 
-def _assignment_has_witness(row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False) -> bool:
+def _assignment_has_witness(
+    row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False, area_keys: bool = False,
+) -> bool:
     unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
-    graphs = (peg_graph(row), *carry_graphs(row, False))
+    graphs = (peg_graph(row), *carry_graphs(row, area_keys))
     return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False, advanced=unrestricted)
                for graph in graphs)
 
@@ -156,7 +175,7 @@ def validate_peg_assignment(
         wheel_valid = room16_valid and (not validate_static or static_wheel_witness(policy))
         if wheel_valid and wheel_valid_candidate is None:
             wheel_valid_candidate = candidate
-        if wheel_valid and (not validate_static or all(_assignment_has_witness(row, policy, advanced=advanced) for row in PEG_ROUTES)):
+        if wheel_valid and (not validate_static or all(_assignment_has_witness(row, policy, advanced=advanced, area_keys=area_keys) for row in PEG_ROUTES)):
             peg_valid_candidate = candidate
             if not validate_static or static_extra_witness(policy, advanced=advanced):
                 extra_valid = True
@@ -174,7 +193,7 @@ def validate_peg_assignment(
         def other_witnesses(policy: SourcePolicy) -> bool:
             return not validate_static or (
                 static_wheel_witness(policy)
-                and all(_assignment_has_witness(row, policy, advanced=advanced) for row in PEG_ROUTES)
+                and all(_assignment_has_witness(row, policy, advanced=advanced, area_keys=area_keys) for row in PEG_ROUTES)
                 and static_extra_witness(policy, advanced=advanced)
             )
 

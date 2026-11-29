@@ -120,7 +120,13 @@
   },
   "Smash": {
     "runtime_ability_id": 22,
-    "safe_to_gate": true
+    "safe_to_gate": true,
+    "progression_permission": {
+      "item": "ABILITY_UNLOCK_SMASH",
+      "routes": [
+        "cabbage_3_09_rocky_smash"
+      ]
+    }
   },
   "Sleep": {
     "runtime_ability_id": 11,

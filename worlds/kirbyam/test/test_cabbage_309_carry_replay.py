@@ -32,7 +32,7 @@ def _trace(world, state, keys):
     policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
     gating = kirby._ability_gating_enabled()
     graphs = {name: room_traversal_graph(TARGET, name, keys) for name in ("carry", "short_bonkers_hammer")}
-    graphs["short_rocky_stone"], = short_peg_graphs(TARGET, keys)
+    graphs["short_rocky"], = short_peg_graphs(TARGET, keys)
     trace = {}
     for name, graph in graphs.items():
         owned = frozenset(item for item in graph_items(graph) |
@@ -81,14 +81,26 @@ def test_cabbage_active_cap_probe(
     assert all(route["access"] and not route["missing_items"] for route in trace.values())
     assert trace["carry"]["unlimited"] and not trace["carry"]["capped"]
     assert trace["carry"]["sources"][0][:2] == ("0x088CEFEC", "STATUE:353900")
-    assert trace["short_rocky_stone"]["sources"][0][:2] == ("room:528/template:0x088C93A0", "ROCKY")
+    assert trace["short_rocky"]["sources"][0][:2] == ("room:528/template:0x088C93A0", "ROCKY")
     assert trace["short_bonkers_hammer"]["sources"][0][:2] == ("room:515/template:0x088C9FB4", "BONKERS")
     record_property("baseline_source_trace", json.dumps(trace))
     if mode == 1 and weight == 0:
         assert trace["carry"]["sources"][0][-1] == ["Stone"]
-        assert trace["short_rocky_stone"]["sources"][0][-1] == ["Smash"]
+        assert trace["short_rocky"]["sources"][0][-1] == ["Smash"]
         assert trace["short_bonkers_hammer"]["sources"][0][-1] == ["Spark"]
-        assert not trace["short_rocky_stone"]["unlimited"] and not trace["short_bonkers_hammer"]["unlimited"]
+        assert trace["short_rocky"]["unlimited"] is (keys == 0)
+        assert trace["short_rocky"]["capped"] is (keys == 0)
+        assert not trace["short_bonkers_hammer"]["unlimited"]
+        if keys == 0:
+            for multiworld in (original, tracker):
+                kirby = multiworld.worlds[1]
+                assert kirby.create_item("Smash Ability").advancement
+                policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+                graph, = short_peg_graphs(TARGET, False)
+                assert not graph.evaluate(policy, frozenset(), True, advanced_logic=False).reaches("target")
+                result = graph.evaluate(policy, frozenset({"Smash Ability"}), True, advanced_logic=False)
+                assert any(pos.node == "target" and pos.equipped == "Smash" and pos.carried_room_transitions == 3
+                           for pos in result.positions)
     if seed == 105100 and mode == keys == 1:
         chest = next(loc for loc in original.get_locations(1) if loc.address == CHECK)
         assert chest.item is not None and chest.item.name == "Peppermint Palace East - Hub Connection"
@@ -136,7 +148,14 @@ def test_cabbage_active_cap_probe(
         assert candidate_state[1:] == rebuilt_state[1:] == (frozenset(decoded_candidate["locations"][1]), True)
         trace = _trace(regenerated, candidate_state[0], bool(keys))
         assert trace == _trace(rebuilt, rebuilt_state[0], bool(keys))
-        assert trace["short_bonkers_hammer"]["access"] and trace["short_bonkers_hammer"]["capped"]
-        assert trace["short_bonkers_hammer"]["sources"][0][-1] == ["Hammer"]
-        assert trace["short_rocky_stone"]["capped"] is (mode == 0)
+        assert trace["short_bonkers_hammer"]["access"] and trace["short_rocky"]["access"]
+        # When the proved n528 source already grants Smash in a keys-off seed,
+        # fill need not repair Bonkers into Hammer to satisfy the carry cap.
+        if mode == 1 and keys == 0:
+            assert trace["short_rocky"]["capped"]
+            assert trace["short_rocky"]["sources"][0][-1] == ["Smash"]
+        else:
+            assert trace["short_bonkers_hammer"]["capped"]
+            assert trace["short_bonkers_hammer"]["sources"][0][-1] == ["Hammer"]
+            assert trace["short_rocky"]["capped"] is (mode == 0)
         record_property("capped_source_trace", json.dumps(trace))
