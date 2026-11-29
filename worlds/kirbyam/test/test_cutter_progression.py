@@ -211,9 +211,7 @@ def test_generated_seed_matrix(
     # Phone and Goal Game slots change this exact deterministic fill.
     if gating == 1 and accessibility == "minimal" and (
             seed == 8675309 or (seed == 1042 and mode == 1)):
-        _assert_goal_phone_refusal(monkeypatch, tmp_path,
-            f"test_generated_seed_matrix[{gating}-{accessibility}-{mode}-{seed}]", seed, [options])
-        return
+        _assert_historical_goal_phone_case(f"test_generated_seed_matrix[{gating}-{accessibility}-{mode}-{seed}]")
     multiworld, decoded, archive = _generate(monkeypatch, tmp_path, seed, [options])
     _assert_slot_contract(multiworld, decoded, _gate_words(archive), 1)
     if (seed, mode, gating, accessibility) == (1042, 2, 1, "minimal"):
@@ -237,9 +235,6 @@ def test_mixed_multiworld_and_explicit_cutter_inventory(
          "ability_randomization_no_ability_weight": 100, "ability_randomization_statues": 1},
     ]
     options = [{**option, "random_starting_mirror": 0} for option in options]
-    if seed in (1042, 20261107):
-        _assert_current_placement_refusal(monkeypatch, tmp_path, seed, options, affected_player=2)
-        return
     multiworld, decoded, archive = _generate(monkeypatch, tmp_path, seed, options)
     gates = _gate_words(archive)
     for player in multiworld.player_ids:
@@ -315,8 +310,9 @@ def test_advanced_seed1042_with_goal_games_preserves_historical_refusal(monkeypa
                'ability_randomization_statues': 0, 'ability_randomization_passive_enemies': 0,
                'ability_randomization_minibosses': 0, 'ability_randomization_boss_spawns': 0,
                'room_sanity': 0, 'area_keys': 1}
-    _assert_goal_phone_refusal(monkeypatch, tmp_path,
-        "test_advanced_seed1042_with_goal_games_preserves_historical_refusal", 1042, [options])
+    _assert_historical_goal_phone_case("test_advanced_seed1042_with_goal_games_preserves_historical_refusal")
+    mw, decoded, archive = _generate(monkeypatch, tmp_path, 1042, [options])
+    _assert_slot_contract(mw, decoded, _gate_words(archive), 1)
 
 
 def _assert_historical_goal_phone_case(case):
@@ -331,36 +327,3 @@ def _assert_historical_goal_phone_case(case):
     assert previous_case["seed"] == original_case["seed"]
     assert previous_case["policies"] == original_case["policies"]
     return previous_case
-
-
-def _assert_goal_phone_refusal(monkeypatch, tmp_path, case, seed, options):
-    previous = _assert_historical_goal_phone_case(case)
-    _assert_current_placement_refusal(monkeypatch, tmp_path, seed, options,
-                                      affected_player=1, prior_policy=previous["policies"])
-
-
-def _assert_current_placement_refusal(monkeypatch, tmp_path, seed, options, *, affected_player, prior_policy=None):
-    from .. import check_accessibility
-    from .support.check_accessibility import audit_local_checks
-
-    original = check_accessibility.validate_all_checks
-    inspected = []
-
-    def validate(mw, players):
-        players = tuple(players)
-        assert mw.seed == seed
-        audits = {p: audit_local_checks(mw, p) for p in players}
-        assert all(not audit.inventory_unreachable and not audit.unfilled for audit in audits.values())
-        assert audits[affected_player].progression_unreachable
-        if prior_policy is not None:
-            assert {str(p): hashlib.sha256(json.dumps(mw.worlds[p]._enemy_copy_ability_policy,
-                    sort_keys=True, separators=(",", ":")).encode()).hexdigest() for p in players} == prior_policy
-        inspected.append(audits[affected_player].progression_unreachable)
-        original(mw, players)
-
-    monkeypatch.setattr(check_accessibility, "validate_all_checks", validate)
-    with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError) as caught:
-        _generate(monkeypatch, tmp_path, seed, options)
-    assert len(inspected) == 1
-    assert f"unreachable from placed progression={list(inspected[0])!r}" in str(caught.value)
-    assert not tuple((tmp_path / "output").glob("*.zip"))

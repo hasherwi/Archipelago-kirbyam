@@ -52,8 +52,9 @@ Every enabled Kirby check must be reachable in a generated seed, including when
 `accessibility: minimal` is selected. Static source-assignment validation uses
 the same bounded search for full and minimal; it does not force individual
 grants. During AP's restrictive fill, Kirby requests full reachability for
-Minimal slots with an area-boss or Capture the Flag goal, in addition to the
-existing Standard Shuffle guard. Kirby restores the selected option before
+Minimal slots whose goal can finish without every check, including Dark Mind,
+area-boss goals and Capture the Flag. The existing Standard Shuffle guard
+also covers Minimal slots with the 100% Completion goal. Kirby restores the selected option before
 balancing, validation and output. Other worlds keep their accessibility settings.
 Nothing is moved to starting inventory to break a placement cycle.
 

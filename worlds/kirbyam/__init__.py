@@ -213,17 +213,16 @@ class KirbyAmWorld(World):
 
     def fill_hook(self, progitempool: list[Item], usefulitempool: list[Item],
                   filleritempool: list[Item], fill_locations: list[Location]) -> None:
-        # Short goals can be beaten with whole branches unopened. Keep their
-        # optional progression reachable during fill, just as the Standard
-        # Shuffle source solver already requires. The final all-check audit
-        # still covers every profile. Other worlds keep their own settings.
+        # Beating Dark Mind or a short goal can leave optional progression
+        # behind itself. Kirby requires all checks even on Minimal, so enforce
+        # reachability during fill, not just in the post-generation audit.
         options = self.options
         if options.accessibility != Accessibility.option_minimal:
             return
-        early_goal = options.goal.value not in (Goal.option_dark_mind, Goal.option_full_completion)
+        goal_allows_unchecked_locations = options.goal.value != Goal.option_full_completion
         standard_shuffle = (not options.advanced_logic.value
                             and options.ability_randomization_mode == AbilityRandomizationMode.option_shuffled)
-        if early_goal or standard_shuffle:
+        if goal_allows_unchecked_locations or standard_shuffle:
             self._requested_fill_accessibility = self.options.accessibility
             self.options.accessibility = Accessibility(Accessibility.option_full)
 
