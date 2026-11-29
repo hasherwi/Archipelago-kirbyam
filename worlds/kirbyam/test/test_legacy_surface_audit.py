@@ -189,3 +189,125 @@ def test_obstacle_check_mapping_refuses_a_same_room_wrong_check_and_the_wrong_ro
     assert tool._physical_check_endpoint("MAJOR_CHEST_CABBAGE_CAVERN", 176, chests, goals)[0] == "No exact award record"
     with pytest.raises(ValueError, match="retail ROM"):
         tool._index_check_records("0" * 40)
+
+
+
+def test_generated_location_scope_skips_are_audited_without_claiming_normal(monkeypatch, tmp_path):
+    from BaseClasses import CollectionState
+
+    from .. import traversal_rules
+    from ..conditional_routes import CANDY_FUSE
+    from ..data import data
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    # Discover from the live installer, not the historical markdown fallback
+    # list. Enabling a source-dependent target must not silently add a new
+    # owner-only baseline to this exact generator and tracker test profile.
+    rows = {r["location"]: r for r in traversal_rules.extra_traversal_targets() if r.get("location")}
+    sightings = {}
+    original_install = traversal_rules.install_extra_traversal_rules
+
+    def observe(world):
+        checks = {loc.key: loc for loc in world.multiworld.get_locations(world.player)
+                  if getattr(loc, "key", None) in rows}
+        before = {key: loc.access_rule for key, loc in checks.items()}
+        original_install(world)
+        results = {}
+        for key, loc in checks.items():
+            row = rows[key]
+            owner_only = CollectionState(world.multiworld)
+            owner_only.can_reach_region = lambda name, player: name == loc.parent_region.name
+            retained = loc.access_rule is before[key]
+            open_to_owner = loc.access_rule(owner_only)
+            if not retained:
+                kind = "installed witness"
+            elif open_to_owner and (row.get("requires_guaranteed_source")
+                                    or row.get("requires_any_guaranteed_source")):
+                kind = "unverified owner-only fallback"
+            else:
+                kind = "existing baseline"
+            results[data.locations[key].location_id] = (kind, open_to_owner)
+        sightings[world.multiworld] = results
+
+    from .. import logic_aware_shuffle
+    from functools import partial
+
+    monkeypatch.setattr(traversal_rules, "install_extra_traversal_rules", observe)
+    historical = partial(_historical_shuffle, logic_aware_shuffle.constrain_shuffled_abilities)
+    monkeypatch.setattr(logic_aware_shuffle, "constrain_shuffled_abilities", historical)
+    profiles = (
+        (1062, 0, 0, 55, 1, {3960501}),
+        (252, 2, 0, 100, 1, {3960205, 3960501}),
+        (1062, 1, 1, 80, 0, {3960205, 3960501, 3960511}),
+    )
+    for seed, mode, statues, weight, rooms, expected_fallbacks in profiles:
+        out = tmp_path / f"{seed}-{mode}"
+        out.mkdir()
+        original, decoded, archive = _generate(monkeypatch, out, seed, [{
+            "ability_randomization_mode": mode, "ability_randomization_no_ability_weight": weight,
+            "ability_randomization_statues": statues, "ability_gating": 0, "area_keys": 0,
+            "random_starting_mirror": 0, "room_sanity": rooms, "goal": 1, "advanced_logic": 0,
+            "minimum_health": 6, "maximum_health": 6, "enemy_health_multiplier": 100,
+            "accessibility": "minimal",
+        }])
+        assert archive.is_file()
+        for mw in (original, _rebuild_filled_archive(decoded, original)):
+            assert _swept_state(mw)[1:] == (frozenset(decoded["locations"][1]), True)
+            coverage = sightings[mw]
+            assert set(k for k, (kind, _) in coverage.items() if kind == "unverified owner-only fallback") == (
+                expected_fallbacks
+            )
+            assert coverage[3960511] == (
+                ("unverified owner-only fallback", True) if mode == 1 else ("installed witness", False)
+            )
+            # Candidate/replay uses a real persisted ROM fuse marker, not a
+            # permissive owner-only fallback masquerading as Normal.
+            if seed == 252:
+                assert getattr(mw.worlds[1], "_candy912_linked_west_fuse")
+                assert CANDY_FUSE.LOCATION in rows
+                assert coverage[3960575] == ("installed witness", True)
+
+
+
+def _historical_shuffle(select, *args, **kwargs):
+    return select(*args, **{**kwargs, "repair_chocolate": False})
+
+
+def test_diagnostic_only_chocolate_closure_refuses_otherwise_beatable_archive(monkeypatch, tmp_path):
+    from .. import check_accessibility, traversal_rules
+    from .test_cutter_progression import _generate
+
+    checked_goal = []
+    original_install = traversal_rules.install_extra_traversal_rules
+    original_audit = check_accessibility.validate_all_checks
+
+    def omit_legacy_fallback(world):
+        original_install(world)
+        check = world.multiworld.get_location("Cabbage Cavern 3-06 - Spray Paint #12 Chest", world.player)
+        assert check.address == 3960511
+        check.access_rule = lambda state: False
+
+    def observe_audit(multiworld, players):
+        checked_goal.append(multiworld.can_beat_game())
+        return original_audit(multiworld, players)
+
+    from .. import logic_aware_shuffle
+    from functools import partial
+
+    original_select = logic_aware_shuffle.constrain_shuffled_abilities
+    monkeypatch.setattr(logic_aware_shuffle, "constrain_shuffled_abilities", partial(_historical_shuffle, original_select))
+    monkeypatch.setattr(traversal_rules, "install_extra_traversal_rules", omit_legacy_fallback)
+    monkeypatch.setattr(check_accessibility, "validate_all_checks", observe_audit)
+    options = dict(ability_randomization_mode=1, ability_randomization_statues=1,
+                   ability_randomization_no_ability_weight=80, ability_gating=0, area_keys=0,
+                   random_starting_mirror=0, room_sanity=0, goal=1, advanced_logic=0,
+                   accessibility="minimal")
+    with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError) as rejection:
+        _generate(monkeypatch, tmp_path, 1062, [options])
+    assert "unfilled=[]; unavailable even with all inventory=['Cabbage Cavern 3-06 - Spray Paint #12 Chest']" in (
+        str(rejection.value)
+    )
+    assert "unreachable from placed progression=[]" in str(rejection.value)
+    assert checked_goal == [True]
+    assert not list((tmp_path / "output").glob("*.zip"))

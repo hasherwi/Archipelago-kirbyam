@@ -1241,3 +1241,115 @@ def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monke
             result = graph.evaluate(resolver, frozenset(), False, advanced_logic=False)
             assert any(p.node in graph.required_targets and p.carried_room_transitions == carry
                        for p in result.positions)
+
+
+
+@pytest.mark.parametrize("seed,statues,weight,rooms", [
+    (1062, 1, 80, 0), (340, 1, 0, 1), (252, 1, 0, 1),
+])
+def test_post_selection_chocolate_repair_preserves_supported_raw_rosters(monkeypatch, tmp_path,
+                                                                       seed, statues, weight, rooms):
+    from collections import Counter
+
+    from BaseClasses import CollectionState
+    from .. import logic_aware_shuffle, traversal_rules
+    from ..enemy_ability_runtime_patch import shuffled_source_grants
+    from ..traversal import SourcePolicy
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    source = "Cabbage Cavern 3-06 - Spray Paint #12 Chest"
+    row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
+    opts = dict(ability_randomization_mode=1, ability_randomization_statues=statues,
+                ability_randomization_no_ability_weight=weight, ability_randomization_minibosses=1,
+                ability_gating=0, area_keys=0, room_sanity=rooms, goal=1, advanced_logic=0,
+                accessibility="minimal", random_starting_mirror=0)
+    older, current = tmp_path / "older", tmp_path / "current"
+    older.mkdir()
+    current.mkdir()
+    select = logic_aware_shuffle.constrain_shuffled_abilities
+    with monkeypatch.context() as legacy:
+        legacy.setattr(logic_aware_shuffle, "constrain_shuffled_abilities",
+                       lambda policy, **kw: select(policy, **{**kw, "repair_chocolate": False}))
+        _, before, _ = _generate(legacy, older, seed, [opts])
+    world, after, archive = _generate(monkeypatch, current, seed, [opts])
+    prior, settled = (data["slot_data"][1]["enemy_copy_ability_policy"] for data in (before, after))
+
+    supported = traversal_rules.target_applies(row, SourcePolicy(prior, bool(statues)))
+    assert supported == (seed == 252)
+    assert (prior == settled) is supported
+    assert traversal_rules.target_applies(row, SourcePolicy(settled, bool(statues)))
+
+    def buckets(policy):
+        grants = shuffled_source_grants(policy, bool(statues))
+        return tuple(Counter(value for key, value in grants.items() if key.startswith("STATUE:") == statue)
+                     for statue in (False, True))
+
+    assert buckets(prior) == buckets(settled)
+    exact = frozenset(after["locations"][1])
+    assert 3960511 in exact and archive.is_file()
+    for multiworld in (world, _rebuild_filled_archive(after, world)):
+        assert _swept_state(multiworld)[1:] == (exact, True)
+        location = multiworld.get_location(source, 1)
+        empty = CollectionState(multiworld)
+        empty.can_reach_region = lambda name, player: name == location.parent_region.name
+        assert not location.access_rule(empty)
+
+
+
+def test_post_selection_chocolate_reports_actual_finite_roster_cut(monkeypatch):
+    from .. import logic_aware_shuffle, traversal_rules
+    from .test_traversal import policy
+
+    row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
+    raw = policy(1, minny=False, statues=True, weight=80, pool=["Burning", "Tornado"]).policy
+    graph_constraint = logic_aware_shuffle._graph_constraint(
+        row["id"], traversal_rules.target_graphs(row, False),
+        lambda candidate: traversal_rules.target_applies(row, candidate),
+    )
+    # Isolate Chocolate so other guarantees do not report the shortage first.
+    monkeypatch.setattr(logic_aware_shuffle, "_constraints", lambda *a, **kw: (graph_constraint,))
+    assert constrain_shuffled_abilities(raw, include_statues=True, require_all=True,
+                                        room16=False, area_keys=False) == raw
+    with pytest.raises(logic_aware_shuffle.KirbyAmShuffleRosterError) as failure:
+        constrain_shuffled_abilities(raw, include_statues=True, require_all=True,
+                                     room16=False, area_keys=False, repair_chocolate=True)
+    reason, evidence = failure.value._kirby_source_planning
+    assert reason == "reviewed_roster_shortage"
+    cut = evidence["roster_shortage"]
+    assert cut["target"] == row["id"] and {"Smash", "Fighter", "Fire"} <= set(cut["abilities"])
+
+
+
+def test_post_selection_chocolate_does_not_reset_exhausted_assignment_budget(monkeypatch):
+    from .. import logic_aware_shuffle, traversal_rules
+    from ..traversal import SourcePolicy
+    from .test_traversal import policy
+
+    row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
+    template = policy(1, minny=False, statues=True, weight=80, pool=["Smash", "Tornado"]).policy
+    graph_constraint = logic_aware_shuffle._graph_constraint(
+        row["id"], traversal_rules.target_graphs(row, False),
+        lambda candidate: traversal_rules.target_applies(row, candidate),
+    )
+    raw = next(candidate for seed in range(128) if not traversal_rules.target_applies(
+        row, SourcePolicy(candidate := {**template, "seed": seed}, True))
+        and "Smash" in shuffled_source_grants(candidate, True).values())
+    monkeypatch.setattr(logic_aware_shuffle, "_constraints", lambda *a, **kw: (graph_constraint,))
+    original = logic_aware_shuffle._constrain_shuffled_abilities
+    passes = []
+
+    def observe(*args, **kwargs):
+        passes.append(kwargs.get("fallback", False))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(logic_aware_shuffle, "_constrain_shuffled_abilities", observe)
+    monkeypatch.setattr(logic_aware_shuffle, "_MAX_CANDIDATES", 0)
+    with pytest.raises(ValueError, match="remaining Standard Shuffle") as failure:
+        constrain_shuffled_abilities(raw, include_statues=True, require_all=True,
+                                     room16=False, area_keys=False, repair_chocolate=True)
+    reason, evidence = failure.value._kirby_source_planning
+    assert reason == "source_search_exhausted"
+    assert evidence["post_selection_target"] == row["id"]
+    assert evidence["candidate_evaluations"] == evidence["candidate_limit_per_pass"] == 0
+    assert passes == [False]

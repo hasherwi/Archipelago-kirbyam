@@ -83,3 +83,22 @@ recipe after the actual551 door arrival. Independent815 access remains required;
 no upstream551 access, generic block capability or persistent latch is inferred.
 This removes one further block fallback, leaving143 unresolved action tokens
 and156 physical witnesses across65 targets. See `normal815-traversal-witness.md`.
+
+
+### Cabbage Chocolate: Standard Shuffle reservation
+
+The legacy Chocolate fallback is not a physical Normal route. In Standard
+Shuffle, keep the previously accepted assignment unchanged when it already
+has a reviewed Chocolate source. If it does not, the same deterministic
+assignment search uses only the remaining evaluations in its current pass
+to obtain one of the existing witnesses. It never draws another seed. The
+proven source and entry rules are unchanged. A bounded search failure is
+not an impossibility proof; a finite roster rejection requires the
+existing shortage proof. Advanced Shuffle and other modes are unchanged.
+
+In the original Standard seed1062 comparison, Hub 2's east statue carried
+Tornado, the west one Cutter and Waddle Doo no grant. The old archive
+advertised the chest anyway. The continued pass moves an existing Smash
+grant to the east statue instead. Another pressure case (seed340) can
+repair through a valid existing source; the final archive and Tracker
+must agree on exact #3960511 access and retain an owner-only negative.

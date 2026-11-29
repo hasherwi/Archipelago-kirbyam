@@ -179,7 +179,7 @@ def validate_peg_assignment(
 
         return constrain_shuffled_abilities(
             initial, include_statues=include_statues, require_all=validate_static,
-            room16=require_room16, area_keys=area_keys,
+            room16=require_room16, area_keys=area_keys, repair_chocolate=True,
         )
 
     repair_candidates: list[dict[str, Any]] | None = (

@@ -7,7 +7,7 @@ particular seed: Archipelago fill and Kirby's final accessibility audit do that.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 from itertools import combinations, islice, product
 import json
@@ -25,6 +25,7 @@ from .traversal_data import graph_items, room_traversal_targets
 
 # Search assignments, not world seeds. Keep work bounded even for custom pools.
 _MAX_CANDIDATES = 640
+_CHOCOLATE_TARGET = "bomb_517_chocolate"
 _MAX_DONORS_PER_GRANT = 3
 _BRANCH_WIDTH = 4
 _MAX_ROSTER_CUT_CAPACITY = 3
@@ -331,13 +332,16 @@ class Assignment:
 
 def constrain_shuffled_abilities(
         raw: dict[str, Any], *, include_statues: bool, require_all: bool, room16: bool, area_keys: bool,
+        repair_chocolate: bool = False,
 ) -> dict[str, Any]:
     """Select a deterministic repair; never draw another seed."""
-    settings = dict(include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys)
+    settings = dict(include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys,
+                    repair_chocolate=repair_chocolate)
     try:
         return _constrain_shuffled_abilities(raw, **settings)
     except ValueError as error:
-        if (getattr(error, "_kirby_source_planning", (None,))[0] != "source_search_exhausted"
+        reason, evidence = getattr(error, "_kirby_source_planning", (None, {}))
+        if (reason != "source_search_exhausted" or evidence.get("post_selection_target") == _CHOCOLATE_TARGET
                 or not require_all
                 or not any(row.get("repair_fallback_excludes") for row in room_traversal_targets("metal"))):
             raise
@@ -361,7 +365,7 @@ def constrain_shuffled_abilities(
 
 def _constrain_shuffled_abilities(
         raw: dict[str, Any], *, include_statues: bool, require_all: bool, room16: bool, area_keys: bool,
-        fallback: bool = False,
+        fallback: bool = False, repair_chocolate: bool = False,
 ) -> dict[str, Any]:
     """Prefer the drawn rosters. After a proven enemy capacity cut, try at most
     one enemy/world-statue exchange. When only statues can grant abilities
@@ -555,6 +559,53 @@ def _constrain_shuffled_abilities(
             initial_roster_shortage=shortage, exchange_audit=exchange_audit,
             candidate_limit_reached=(max(primary_evaluated, reserve_evaluated or 0) == _MAX_CANDIDATES
                                      or any(row["candidate_limit_reached"] for row in exchange_audit.get("attempts", ()))))
+    if repair_chocolate:
+        index = next((i for i, rule in enumerate(constraints) if rule.name == _CHOCOLATE_TARGET), None)
+        if index is not None:
+            from .traversal_rules import target_applies, target_graphs
+
+            row = next(row for row in room_traversal_targets("block") if row["id"] == _CHOCOLATE_TARGET)
+            current = SourcePolicy(selected.policy(base), include_statues)
+            if not target_applies(row, current):
+                # Preserve the first historical result whenever it already
+                # installs a witness. Otherwise continue the SAME bounded
+                # assignment pass with its remaining evaluations, not a reroll.
+                previous = constraints[index]
+                reviewed = replace(previous, accepts=lambda policy:
+                                   target_applies(row, policy) and previous.accepts(policy),
+                                   unconditional_graphs=target_graphs(row, area_keys, advanced=False))
+                constraints = (*constraints[:index], reviewed, *constraints[index + 1:])
+                signature_cache[index].clear()
+                seen.clear()
+                closest_pending = (index,)
+                from_selected = remaining
+                selected = search(selected, (index,), base, reserve=bool(reserve_pool))
+                if selected is None and remaining:
+                    same_roster = shuffled_source_grants(base, include_statues)
+                    root = Assignment(same_roster, start.origins)
+                    root_policy = SourcePolicy(base, include_statues)
+                    pending = tuple(i for i in range(len(constraints)) if not passes(i, same_roster, root_policy))
+                    selected = search(root, pending, base, reserve=bool(reserve_pool))
+                if selected is None:
+                    cut = (_assignment_roster_shortage((reviewed,), initial, assignments)
+                           if base is raw and not reserve_pool else None)
+                    if cut and not _pool_exchange_candidates(cut, assignments, degree, bounded=False):
+                        logger = logging.getLogger("Kirby & The Amazing Mirror")
+                        logger.info(ROSTER_EVIDENCE + json.dumps({"source_policy": raw, "shortage": cut},
+                                                                sort_keys=True))
+                        raise source_planning_failure(KirbyAmShuffleRosterError(ROSTER_REJECTION),
+                                                      "reviewed_roster_shortage", roster_shortage=cut)
+                    raise source_planning_failure(ValueError(
+                        "KirbyAM could not preserve a reviewed Cabbage Chocolate route within the "
+                        "remaining Standard Shuffle assignment search. This does not prove every route impossible."
+                    ), "source_search_exhausted", post_selection_target=_CHOCOLATE_TARGET,
+                        initial_unsatisfied_targets=[_CHOCOLATE_TARGET],
+                        closest_candidate_unsatisfied_targets=[constraints[i].name for i in closest_pending],
+                        candidate_limit_per_pass=_MAX_CANDIDATES,
+                        candidate_evaluations=_MAX_CANDIDATES - remaining,
+                        post_selection_candidate_evaluations=from_selected - remaining,
+                        candidate_limit_reached=remaining <= 0)
+
     final = selected.policy(base)
     repaired = SourcePolicy(final, include_statues)
     if not all(rule.accepts(repaired) for rule in constraints):
