@@ -1,10 +1,5 @@
-"""Regenerate the current compiled catalog without changing historical provenance.
-
-Run with AP_TEST_WORLDS=kirbyam and import unittest before importing this module.
-This enumerates structure only; it does not generate seeds or certify gameplay.
-"""
-from copy import deepcopy
-import hashlib
+"""Report current compiled source-policy structure without a checked-in snapshot."""
+import argparse
 import json
 from pathlib import Path
 from typing import Any
@@ -13,16 +8,10 @@ from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES, VALID_ENEMY_COPY
 from ..traversal import CAPABILITY_ABILITIES, attack_provider
 from ..traversal_data import _room_catalog, room_traversal_graph
 
-ROOT = Path(__file__).resolve().parents[3]
-CATALOG = ROOT / 'worlds/kirbyam/dev-docs/supported-source-monotonicity-catalog.json'
-
-
-def build_catalog(previous: dict[str, Any]) -> dict[str, Any]:
-    result: dict[str, Any] = deepcopy(previous)
-    # Canonical LF hashes tolerate Git's Windows checkout conversion only.
-    # Do not strip whitespace or normalize bare CR: every other byte is evidence.
-    result['source_sha256'] = {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
-                               for name in previous['source_sha256']}
+def build_catalog() -> dict[str, Any]:
+    result: dict[str, Any] = {
+        'scope': 'Current supported public generation, not custom narrowed policy safety or native gameplay.',
+    }
     result['valid_pool'] = sorted(VALID_ENEMY_COPY_ABILITIES)
     result['ungated_pool_abilities'] = sorted(set(VALID_ENEMY_COPY_ABILITIES) - set(GATEABLE_ENEMY_COPY_ABILITIES))
     result['capability_providers'] = {key: sorted(values) for key, values in CAPABILITY_ABILITIES.items()}
@@ -66,16 +55,19 @@ def build_catalog(previous: dict[str, Any]) -> dict[str, Any]:
                                  {'from': route.source, 'to': route.target,
                                   'required_equipment': sorted(route.required_equipment)}
                                  for route in graph.routes if route.required_equipment is not None]})
-    # Preserve historical enumeration order; newly introduced variants append.
-    order = {(row['target'], row['witness'], row['area_keys']): index
-             for index, row in enumerate(previous['graphs'])}
-    rows.sort(key=lambda row: order.get((row['target'], row['witness'], row['area_keys']), len(order)))
+    rows.sort(key=lambda row: (row['target'], row['witness'], row['area_keys']))
     result.update(witnesses=len(rows) // 2, variants=len(rows), sources=sources, graphs=rows)
     return result
 
 
 def main() -> None:
-    CATALOG.write_text(json.dumps(build_catalog(json.loads(CATALOG.read_text())), indent=2) + '\n')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    report = build_catalog()
+    with args.output.open('x', encoding='utf-8', newline='\n') as stream:
+        json.dump(report, stream, indent=2, sort_keys=True)
+        stream.write('\n')
 
 
 if __name__ == '__main__':

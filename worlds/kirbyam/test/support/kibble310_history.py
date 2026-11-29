@@ -23,21 +23,3 @@ def before_kibble310(row):
     added = result['graphs'].pop(WITNESS)
     assert digest(added) == '1639d0335b8e55335c3b0ac6aaf803661ab54e17989de0025e81ea334359016f'
     return result
-
-
-def catalog_before_kibble310(catalog):
-    result = deepcopy(catalog)
-    assert (result['witnesses'], result['variants']) == (149, 298)
-    added = [r for r in result['graphs'] if r['witness'] == WITNESS]
-    assert digest(added) == '1a36d8b7b7f601e1773647546ee6d25e749294d8dac715f68308f3f6669bff6d'
-    assert result['capability_providers'].pop('switch_310_kibble_cutter_roof_returns') == ['Cutter']
-    assert result['sources'].pop('SIR_KIBBLE@0x088C3FEC') == [
-        {'source_key': 'SIR_KIBBLE', 'identity': '0x088C3FEC', 'renewable': False, 'documented_retry': False}]
-    result['graphs'] = [r for r in result['graphs'] if r['witness'] != WITNESS]
-    for r in result['graphs']:
-        if r['target'] == TARGET:
-            assert r['target_source_condition'] is None and r['target_source_alternatives'] == NEW_CONDITIONS
-            r['target_source_condition'] = deepcopy(OLD_CONDITION)
-            r['target_source_alternatives'] = None
-    result['witnesses'], result['variants'] = 148, 296
-    return result

@@ -1,13 +1,15 @@
 # Supported source-policy monotonicity boundary
 
-The general traversal evaluator is **not monotone for arbitrary narrowed live
-ability pools**. With a finite Hammer/Stone pool, owning only Hammer can filter
-its support to a guaranteed Hammer. Adding Stone can remove that guarantee.
-The equivalent Smash/Burning example affects a finite Master Hand witness.
-AP region caching assumes monotone reachability, so injecting these custom
-policies into installed rules can cache a now-invalid crossing and even collect
-an item that unlocks an independent alternative. Permanent OR alternatives do
-not, by themselves, repair that problem.
+Earlier traversal code was **not monotone for arbitrary narrowed live
+ability pools**. With a finite Hammer/Stone pool, owning only Hammer could
+filter its support to a guaranteed Hammer. Adding Stone could remove that
+guarantee. AP region caching assumes monotone reachability, so a cached
+crossing could let a checker acquire an item needed by another route.
+
+Current finite acquisition requires the permitted outcomes to match the raw
+outcomes and the raw grant not to fail. Renewable sources with reviewed retry
+evidence are a distinct case. The supported public pool and cache regressions
+below do not certify arbitrary custom policies.
 
 ## Why the current supported options do not permit that example
 
@@ -15,11 +17,12 @@ not, by themselves, repair that problem.
    whitelist for both the initial draw and whole-policy redraw. There is no
    public whitelist/ability-pool option. Source-category switches change which
    native objects are randomized, not the live pool. Beam is in this default
-   pool and is not gateable, independently of its automatic inventory item.
-2. A nonempty live randomized enemy grant therefore always includes Beam.
+   raw pool and follows Ability Gating like the other copy abilities. It is not
+   automatically granted; the permission filter may remove it.
+2. A nonempty live randomized enemy grant includes Beam before permission filtering.
    Positive Normal weight can additionally prevent certainty; weight 100 gives
    no live enemy ability. Randomized statues ignore enemy Normal weight and
-   exclude Mini, but retain Beam. A finite live source cannot become a
+   exclude Mini, but retain Beam before filtering. A finite live source cannot become a
    guaranteed metal, peg, fuse, rope, Wheel, Mini or frozen-enemy provider just
    because only one such permission is owned.
 3. The combined catalog has three dry Beam-accepting witnesses: the optional
@@ -63,29 +66,32 @@ connection behind its own target. Neither state may bootstrap that connection;
 independently obtaining it must enable the real permanent Stone alternative.
 These are structural/logical tests, not new native gameplay or full-seed proofs.
 
-A future custom-pool option, Beam gate, unguarded Beam-dependent route, new
+A future custom-pool option, change to Beam permissions, unguarded Beam-dependent route, new
 recovery edge or different finite-source semantics requires a new soundness review and
 may require evaluator redesign. The narrowed custom-policy issue must not be
 silently treated as fixed by this release's public-option invariant.
 
-## Complete enumerated catalog
+## On-demand compiled report
 
-`supported-source-monotonicity-catalog.json` records all 146 installed witnesses,
-292 compiled Area Key variants and 109 distinct physical source/key identities.
-The fifth 719 witness is the exact fixed post-clear Central stand, whose
-conditional output does not depend on the ordinary pool or permissions. Its
-modeled event and carrier items remain mandatory. This catalog records code
-structure, not native acceptance or placement closure.
-Green138 adds a source-free, target-scoped Normal lower-slide alternative; its finite Spark condition is graph-local.
-It includes logical subregions, per-witness finite/renewable variants, capability providers,
-water dispatch, raw target/graph source conditions, carried-equipment guards,
-and every capability/recovery edge. Source hashes identify the
-reviewed code/data. Tests compare the saved enumeration against the authoritative
-compiled catalog rather than counting only raw top-level room definitions.
+Generate the current structural census from the repository root; the output
+must not exist, so the tool cannot overwrite evidence or source files.
+
+```sh
+python -c "import os; os.environ['AP_TEST_WORLDS']='kirbyam'; import unittest; from worlds.kirbyam.tools.build_supported_source_monotonicity_catalog import main; main()" --output supported-source-audit.json
+```
+
+The report enumerates each installed witness with Area Keys off and on, and
+records exact source identities, finite/renewable variants, capability providers,
+water dispatch, source conditions, carried-equipment guards and recovery edges.
+It is not native acceptance or placement closure. Live invariant tests inspect the
+compiled graph and the supported public source policies, including the cached
+state regression. A small fixture preserves exact compiled fingerprints for
+selected historical witnesses. There is no checked-in generated census or broad
+source-file hash map to refresh when unrelated code changes.
 
 ## Installed custom-policy counterexample, outside supported generation
 
-Independent bounded AP replay installed the complete production room 205 target
+A historical, independently bounded AP replay installed the complete production room 205 target
 with all its OR alternatives and the actual 205/209/210 compartment edges. It
 then replaced the generated policy with a custom live Hammer/Stone whitelist.
 Starting with Hammer permission and Rainbow East connection made the finite
@@ -102,7 +108,7 @@ no-bootstrap contrast and its independently enabled positive control.
 
 A second custom Master Hand Smash/Burning replay made the installed chest rule
 true with Smash alone and false after Burning was added. The supported generated
-pool was false in both states. These are actual installed-rule counterexamples
-to general custom-pool monotonicity, not generated seeds, and not evidence of a
-supported public-option exploit. Client compatibility with custom/older slot
+pool was false in both states. These were counterexamples in the
+earlier installed rules, not generated seeds or evidence of a supported
+public-option failure. Client compatibility with custom/older slot
 policies does not turn those policies into supported generation configurations.

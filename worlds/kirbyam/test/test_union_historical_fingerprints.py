@@ -113,53 +113,6 @@ def test_green_projection_rejects_changes_to_removed_semantics(mutation: str) ->
         before_green138(row)
 
 
-@pytest.mark.parametrize('mutation', ['source', 'route', 'access', 'owner', 'location'])
-def test_green_projection_keeps_original_spark_and_ownership_mutations(mutation: str) -> None:
-    from .support.green138_history import before_green138
-    row = deepcopy(next(r for r in room_traversal_targets('block') if r['id'] == 'bomb_138_green'))
-    spark = row['graphs']['upper_left_entry']
-    if mutation == 'source':
-        spark['sources'][0]['id'] = 'wrong-source'
-    elif mutation == 'route':
-        spark['routes'][-1]['to'] = 'wrong-chest'
-    elif mutation == 'access':
-        spark['access']['region'] = 'REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT'
-    elif mutation == 'owner':
-        row['region'] = 'wrong-owner'
-    else:
-        row['location'] = 'wrong-location'
-    original = deepcopy(row)
-    projected = before_green138(row)
-    pins = json.loads((Path(__file__).parents[1] / 'dev-docs/main-ranged-union-catalog.json').read_text())
-    digest = hashlib.sha256(json.dumps(projected, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    assert digest != pins['targets']['bomb_138_green']
-    assert row == original
-
-
-@pytest.mark.parametrize('mutation', ['source', 'equipment', 'condition', 'provider', 'count'])
-def test_compiled_green_catalog_projection_rejects_removed_semantic_mutations(mutation: str) -> None:
-    from .support.green138_history import catalog_before_green138
-    from .support.radish617_history import catalog_before_radish617
-    catalog = json.loads((Path(__file__).parents[1]
-                          / 'dev-docs/supported-source-monotonicity-catalog.json').read_text())
-    catalog = catalog_before_radish617(catalog)
-    row = next(row for row in catalog['graphs'] if row['witness'] == 'upper_left_normal_slide')
-    if mutation == 'source':
-        row['source_ids'] = ['unreviewed']
-    elif mutation == 'equipment':
-        row['equipment_routes'] = []
-    elif mutation == 'condition':
-        old = next(row for row in catalog['graphs'] if row['target'] == 'bomb_138_green'
-                   and row['witness'] == 'upper_left_entry')
-        old['graph_source_condition'] = ['SPARKY', 'Beam']
-    elif mutation == 'provider':
-        catalog['capability_providers']['bomb_138_green_normal_lower_slide'] = ['Normal', 'Spark']
-    else:
-        catalog['witnesses'] += 1
-    with pytest.raises(AssertionError):
-        catalog_before_green138(catalog)
-
-
 @pytest.mark.parametrize('field,value', [
     ('loses_equipment', True), ('ends_lifetimes', frozenset({'encounter'})),
     ('revives_lifetimes', frozenset({'encounter'})),
@@ -181,45 +134,15 @@ def test_compiled_projection_rejects_source_lifetime_and_expired_start():
         historical_main_compiled(replace(graph, starts=starts), 'fuse_126', 'local')
 
 
-@pytest.mark.parametrize('mutation', ['count', 'provider', 'source', 'equipment'])
-def test_radish_catalog_projection_rejects_semantic_changes(mutation):
-    from .support.radish617_history import catalog_before_radish617
-    catalog = json.loads((Path(__file__).parents[1]
-                          / 'dev-docs/supported-source-monotonicity-catalog.json').read_text())
-    row = next(r for r in catalog['graphs'] if r['target'] == 'bomb_617_radish_map')
-    if mutation == 'count':
-        catalog['witnesses'] += 1
-    elif mutation == 'provider':
-        catalog['capability_providers']['bomb_617_normal_puff_slide'].append('Spark')
-    elif mutation == 'source':
-        row['source_ids'] = ['unreviewed']
-    else:
-        row['equipment_routes'] = []
-    with pytest.raises(AssertionError):
-        catalog_before_radish617(catalog)
+def test_small_historical_witness_fingerprints_match_current_compiled_facts():
+    """Pin exact reviewed witnesses, not unrelated future routes or source files."""
+    from ..tools.build_supported_source_monotonicity_catalog import build_catalog
+    from .support.kibble310_history import digest
 
-
-
-@pytest.mark.parametrize('mutation', ['count', 'provider', 'missing_provider', 'source', 'equipment'])
-def test_candy_catalog_projection_rejects_semantic_changes(mutation: str) -> None:
-    from .support.candy912_history import TARGET, before_candy912_catalog
-
-    catalog = json.loads((Path(__file__).parents[1]
-                          / 'dev-docs/supported-source-monotonicity-catalog.json').read_text())
-    projected = before_candy912_catalog(catalog)
-    assert (projected['witnesses'], projected['variants']) == (159, 318)
-    assert all(row['target'] != TARGET for row in projected['graphs'])
-    provider = f'{TARGET}_spark'
-    row = next(r for r in catalog['graphs'] if r['target'] == TARGET and r['witness'] == 'local_spark')
-    if mutation == 'count':
-        catalog['witnesses'] += 1
-    elif mutation == 'provider':
-        catalog['capability_providers'][provider].append('Normal')
-    elif mutation == 'missing_provider':
-        del catalog['capability_providers'][provider]
-    elif mutation == 'source':
-        catalog['sources']['WADDLE_DOO@0x088C5BC8'][0]['renewable'] = True
-    else:
-        row['equipment_routes'] = []
-    with pytest.raises(AssertionError):
-        before_candy912_catalog(catalog)
+    fixtures = json.loads((Path(__file__).parent / 'support/supported_source_witness_fingerprints.json').read_text())
+    rows = build_catalog()['graphs']
+    for target, witnesses in fixtures.items():
+        for witness, fingerprint in witnesses.items():
+            pair = [row for row in rows if row['target'] == target and row['witness'] == witness]
+            assert [row['area_keys'] for row in pair] == [False, True], (target, witness)
+            assert digest(pair) == fingerprint, (target, witness)

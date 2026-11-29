@@ -2,7 +2,7 @@
 from copy import deepcopy
 from .kibble310_history import digest
 from .frosty825_history import before_frosty825_generated
-from .cabbage_statue_history import before_cabbage_statues_target, before_cabbage_statues_catalog
+from .cabbage_statue_history import before_cabbage_statues_target
 
 EAST_TARGET = 'mirra_141_east_moonlight'
 EAST_OWNER = 'REGION_RAINBOW_ROUTE/ROOM_1_41__LOGIC__EAST_MOONLIGHT'
@@ -67,47 +67,4 @@ def before_mirra141_surfaces(rows):
         if (row['owner'], row['kind'], row['target']) == (OWNER, 'exit', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_07'):
             assert row['requirement'] is None
             row['requirement'] = 'can_mirra'
-    return result
-
-
-def catalog_before_mirra141(catalog):
-    result = before_cabbage_statues_catalog(catalog)
-    assert (result['witnesses'], result['variants']) == (157, 314)
-    generated = [r for r in result['graphs'] if (r['target'], r['witness']) == ('frozen_825_sound_effects', 'generated_ice')]
-    assert digest(generated) == '5c2e2db654b1aa51ff7db9c97c1f058b2fa24c8444afed75914cc3364742eb0a'
-    result['graphs'] = [r for r in result['graphs'] if (r['target'], r['witness']) != ('frozen_825_sound_effects', 'generated_ice')]
-    assert result['sources'].pop('MR_FROSTY_ICE_CUBE@room:825/template:0x088CD3F0/choice:mr_frosty_cube_size') == [{'source_key': 'MR_FROSTY_ICE_CUBE', 'identity': 'room:825/template:0x088CD3F0/choice:mr_frosty_cube_size', 'renewable': False, 'documented_retry': False}]
-    normal815 = [r for r in result['graphs'] if r['target'] == 'normal_815_vitality']
-    assert digest(normal815) == '7e61b2b084c7826fa2e46dbe6e25beeca1a19f1baa5e3a0ae62aa091980ebda9'
-    result['graphs'] = [r for r in result['graphs'] if r['target'] != 'normal_815_vitality']
-    assert result['capability_providers'].pop('normal_815_vitality_sequence') == ['Normal']
-    prefix533 = [r for r in result['graphs'] if r['target'] == 'normal_534_room15_entry']
-    assert digest(prefix533) == '32463a805c69b9957be9e243137ec4d9cdd95d18a6165a1425fee8c0c132f8be'
-    result['graphs'] = [r for r in result['graphs'] if r['target'] != 'normal_534_room15_entry']
-    prefix534 = [r for r in result['graphs'] if r['target'] == 'normal_534_mustard_entry']
-    assert digest(prefix534) == '57b08f4dc6003ee3fdeab99ca6c235822fe0c260a8ff986291bb6f62abd0269a'
-    result['graphs'] = [r for r in result['graphs'] if r['target'] != 'normal_534_mustard_entry']
-    for capability in ('normal_534_twister_payload', 'normal_534_dee_payload'):
-        assert result['capability_providers'].pop(capability) == ['Normal']
-    assert result['sources'].pop('WADDLE_DEE@0x088B596C') == [{'source_key': 'WADDLE_DEE', 'identity': '0x088B596C', 'renewable': False, 'documented_retry': False}]
-    added811 = [r for r in result['graphs'] if r['target'] == 'mirra_811_olive']
-    assert digest(added811) == '944ebdddbfcc9881bfd9a219e5d30f4e2d258436a0252c9c9d836bc6270e9509'
-    result['graphs'] = [r for r in result['graphs'] if r['target'] != 'mirra_811_olive']
-    assert result['capability_providers'].pop('mirra_811_normal_puff') == ['Normal']
-    added117 = [r for r in result['graphs'] if r['target'] == 'mirra_117_carrot']
-    assert digest(added117) == 'cfb56b1b78ab4a4e97379176dd68b4c3317e695a81b76584736a3de1e9328297'
-    result['graphs'] = [r for r in result['graphs'] if r['target'] != 'mirra_117_carrot']
-    for capability in ('mirra_117_upper_payload', 'mirra_117_lower_payload', 'mirra_117_normal_clearance'):
-        assert result['capability_providers'].pop(capability) == ['Normal']
-    assert result['sources'].pop('WADDLE_DOO@0x088B9904') == [{'source_key': 'WADDLE_DOO', 'identity': '0x088B9904', 'renewable': False, 'documented_retry': False}]
-    assert result['sources'].pop('WADDLE_DEE@0x088B9874') == [{'source_key': 'WADDLE_DEE', 'identity': '0x088B9874', 'renewable': False, 'documented_retry': False}]
-    east = [r for r in result['graphs'] if r['target'] == EAST_TARGET]
-    assert digest(east) == '506e57b0add54cc3ca9049108938910ba86320ef50c50ffe5c9fc9ae9e6e7bf8'
-    assert result['capability_providers'].pop('mirra_141_east_normal_puff') == ['Normal']
-    result['graphs'] = [r for r in result['graphs'] if r['target'] != EAST_TARGET]
-    added = [r for r in result['graphs'] if r['target'] == TARGET]
-    assert digest(added) == '587a1664dc805138ba2b4134a49743e7c040e264ccb0594a98150b5e4f65e055'
-    assert result['capability_providers'].pop('mirra_141_top_normal_puff') == ['Normal']
-    result['graphs'] = [r for r in result['graphs'] if r['target'] != TARGET]
-    result['witnesses'], result['variants'] = 149, 298
     return result

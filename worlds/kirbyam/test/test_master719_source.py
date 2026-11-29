@@ -235,62 +235,6 @@ def test_unknown_special_graph_effects_fail_closed(field: str, value: str) -> No
         compile_traversal_graph(raw)
 
 
-def test_current_catalog_changes_only_exact_master719_contract() -> None:
-    import hashlib
-    import json
-    from pathlib import Path
-
-    catalog = json.loads((Path(__file__).parents[1]
-                          / 'dev-docs/supported-source-monotonicity-catalog.json').read_text())
-    # Compare a strict reverse projection to the complete baseline structure.
-    # Source hashes are separately derived from current files; native evidence
-    # bytes are never refreshed by this structural projection.
-    from .support.green138_history import catalog_before_green138
-    from .support.phone_activation_history import catalog_scope_before_phone
-    # The separately guarded Mustard and Yellow profiles add providers, not
-    # global graphs. Reverse only the exact additions; retain the old hash.
-    assert catalog['capability_providers'].pop('switch_310_hub4_live_cutter_return') == ['Cutter']
-    for capability in ('bomb_733_cupid_upper_from_below',
-                       'bomb_733_cupid_lower_from_corridor'):
-        assert catalog['capability_providers'].pop(capability) == ['Cupid']
-    from .support.radish617_history import catalog_before_radish617
-    catalog = catalog_before_radish617(catalog)
-    catalog = catalog_scope_before_phone(catalog)
-    catalog = catalog_before_green138(catalog)
-    catalog.pop('source_sha256')
-    # Preserve and separately pin the pre-integration source provenance; it is
-    # metadata added by this branch, not part of the historical graph catalog.
-    prior_sources = catalog.pop('prior_main_sync_source_sha256')
-    assert hashlib.sha256(json.dumps(prior_sources, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
-        '6cbacd675eda529909818ba763a4c37df27350e90fbf6fd6b82443008c62cf25')
-    assert catalog['witnesses'] == 145 and catalog['variants'] == 290
-    catalog['witnesses'], catalog['variants'] = 144, 288
-    assert catalog['capability_providers'].pop(MASTER719_CAPABILITY) == ['Master']
-    source = catalog['sources'].pop(CENTRAL_MASTER_SOURCE + '@' + CENTRAL_MASTER_IDENTITY)
-    assert source == [{'source_key': CENTRAL_MASTER_SOURCE, 'identity': CENTRAL_MASTER_IDENTITY,
-                       'renewable': False, 'documented_retry': False}]
-    new = [row for row in catalog['graphs'] if row['witness'] == 'central_master']
-    assert len(new) == 2 and {row['area_keys'] for row in new} == {False, True}
-    assert all(row['target'] == TARGET for row in new)
-    catalog['graphs'] = [row for row in catalog['graphs'] if row['witness'] != 'central_master']
-    for row in catalog['graphs']:
-        if row['target'] != TARGET:
-            continue
-        assert row['target_source_condition'] is None
-        row['target_source_condition'] = {
-            'source_key': 'WADDLE_DOO', 'abilities': ['Beam', 'Fighter', 'Sword', 'Fire']}
-        if row['witness'] in {'room5_entry', 'room5_fighter_entry'}:
-            ability = 'Beam' if row['witness'] == 'room5_entry' else 'Fighter'
-            assert row['graph_source_condition'] == ['WADDLE_DOO', ability]
-            row['graph_source_condition'] = None
-    # Reconstruct the earlier ability catalog after 36d9ebcd made Beam gateable.
-    # This was the only remaining change to the historical Master scope census.
-    assert catalog['ungated_pool_abilities'] == []
-    catalog['ungated_pool_abilities'] = ['Beam']
-    assert hashlib.sha256(json.dumps(catalog, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
-        "dd5eec552fce4ecc410c3c7f14508ed84b6e7ada6d7c9ab931937a491fc45fb8")
-
-
 @pytest.mark.parametrize('route_index', range(7))
 def test_every_contact_and_carrier_edge_has_exact_equipment_guard(route_index: int) -> None:
     graph = master_graph()
