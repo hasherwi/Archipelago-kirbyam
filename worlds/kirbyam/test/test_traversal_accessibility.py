@@ -443,7 +443,11 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
     # necessarily the current partial placement counterfactual.
     assert "Room 1-09" in expected["beam_ice_goal_game_counterfactual_stranded_checks"]
     assert "Room 1-09" not in expected["beam_ice_goal_game_hub_restored_stranded_checks"]
-    use_historical_room16_fallback(monkeypatch)
+    # Compare fill algorithms under the same historical Room 16 fallback.
+    # The current fail-closed Room 16 policy is tested separately above.
+    targets = tuple(row for row in traversal_rules.extra_traversal_targets()
+                    if row["id"] != "switch_533_room16")
+    monkeypatch.setattr(traversal_rules, "extra_traversal_targets", lambda: targets)
     with monkeypatch.context() as historical_fill:
         historical_fill.setattr(KirbyAmWorld, "fill_hook", lambda self, *args: None)
         multiworld = replay_rejected_fuzz_case(historical_fill, tmp_path, 1)
