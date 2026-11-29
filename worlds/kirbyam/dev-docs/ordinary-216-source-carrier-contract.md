@@ -175,3 +175,29 @@ grant on the exact east statue is required; a live roll, the other statue,
 or reachability of the target room is not a substitute. The fixture does
 not assert AP synchronization or independently verify opening the n290
 connector. No other route or UFO movement rule changes.
+
+## Two-crossing fixed Foley Hammer route
+
+On Standard fixed-Shuffle seed 176 with gating and Area Keys off, two cold
+controller runs took original n291(1,8) to n215(27,29) at f1152 as Normal.
+At the upper feeder Kirby directly inhaled original Foley 0x088C125C after
+its fall (callback f3532), and equipped Hammer at f3644. The original Foley
+changes from type 0x22 to 0x2E without overwriting its initialized grant.
+The fixed-Shuffle patch for this seed includes the original type, not the
+fall phase. The separate type 0x9D leaves are not a copy source. The proof
+covers the original parent's stable Hammer result, not a live roll or
+renewal.
+
+Kirby retained Hammer via n215(1,2) to n212(74,9) at f4472 and n212(1,2) to
+the n216 east landing (44,18) at f5812. Hammer clears the two lower dry
+ordinary blocks at f6024/f6138, then two unguarded grounded side swings
+clear the six upper stock F5 tiles by f7060. Up at original chest
+0x088C1380 sets event 1 and the native flag 36 mask 16 at f7368 with
+6 HP. The omission controls stop at the expected step without the source,
+the lower ordinary-block hits, upper F5 hits, or final Up. No other n216
+arrival or AP receipt is claimed. Controller SHA-256
+`dcbd5c1c10c3750d880572abf5f260f036b7fffb65f585e03541dcd77af674db`.
+
+The generator starts from independently reachable Peppermint Hub 2 and
+requires the Peppermint key and Hammer permission when enabled. Only this
+exact two-crossing route is added.

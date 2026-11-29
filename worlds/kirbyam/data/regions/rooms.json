@@ -19878,6 +19878,112 @@
                 }
               ]
             },
+            "peppermint291_short_fixed_foley_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_2"
+              },
+              "nodes": [
+                {
+                  "id": "metal_216_foley_hammer:hub291",
+                  "native_room": 291
+                },
+                {
+                  "id": "metal_216_foley_hammer:arrival215",
+                  "native_room": 215
+                },
+                {
+                  "id": "metal_216_foley_hammer:upper_foley",
+                  "native_room": 215
+                },
+                {
+                  "id": "metal_216_foley_hammer:arrival212",
+                  "native_room": 212
+                },
+                {
+                  "id": "metal_216_foley_hammer:arrival216_east",
+                  "native_room": 216
+                },
+                {
+                  "id": "metal_216_foley_hammer:chest",
+                  "native_room": 216
+                }
+              ],
+              "starts": [
+                "metal_216_foley_hammer:hub291"
+              ],
+              "required_targets": [
+                "metal_216_foley_hammer:chest"
+              ],
+              "sources": [
+                {
+                  "inventory_id": "room:215/template:0x088C125C",
+                  "node": "metal_216_foley_hammer:upper_foley",
+                  "acquisition_evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 176 Foley Hammer: directly inhale the original fallen upper Foley body. The fixed Shuffle grant Hammer, not the falling leaves or a live retry, equips Kirby."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "FOLEY",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "routes": [
+                {
+                  "from": "metal_216_foley_hammer:hub291",
+                  "to": "metal_216_foley_hammer:arrival215",
+                  "room_transition": true,
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ],
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 176 Foley Hammer: take original n291(1,8) to n215(27,29), Normal, before acquisition."
+                },
+                {
+                  "from": "metal_216_foley_hammer:arrival215",
+                  "to": "metal_216_foley_hammer:upper_foley",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 176 Foley Hammer: cross the reviewed original n215 feeder and approach the upper Foley as Normal; wait for the original body to descend and swallow it directly, not its leaves."
+                },
+                {
+                  "from": "metal_216_foley_hammer:upper_foley",
+                  "to": "metal_216_foley_hammer:arrival212",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 176 Foley Hammer: retain Hammer through original n215(1,2) to n212(74,9)."
+                },
+                {
+                  "from": "metal_216_foley_hammer:arrival212",
+                  "to": "metal_216_foley_hammer:arrival216_east",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 176 Foley Hammer: retain Hammer through original n212(1,2) to n216(44,18)."
+                },
+                {
+                  "from": "metal_216_foley_hammer:arrival216_east",
+                  "to": "metal_216_foley_hammer:chest",
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "metal_evidence": {
+                    "Hammer": "dev-docs/ordinary-216-source-carrier-contract.md native seed 176 Foley Hammer: use Hammer to clear the reviewed lower dry ordinary blocks and reach the east shaft; two grounded unguarded side swings break exactly all six upper F5 tiles x28\u201330/y5\u20136. Open native chest 0x088C1380 with Up for native flag 36 mask 16; no other branch or AP acknowledgement is credited."
+                  },
+                  "evidence": "dev-docs/ordinary-216-source-carrier-contract.md native seed 176 Foley Hammer: use Hammer to clear the reviewed lower dry ordinary blocks and reach the east shaft; two grounded unguarded side swings break exactly all six upper F5 tiles x28\u201330/y5\u20136. Open native chest 0x088C1380 with Up for native flag 36 mask 16; no other branch or AP acknowledgement is credited."
+                }
+              ]
+            },
             "central_statues": {
               "version": 1,
               "status": "reviewed",

@@ -83,7 +83,9 @@ def test_exact_statue_policy_and_documented_retouch_only(
     # This target is unconditional: unsupported policies cannot fall back to a
     # legacy ungated check. Mode1 feasibility may resample whole policies.
     assert rules.target_applies(target_row(), resolver)
-    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
+    row = target_row()
+    statue_only = {**row, "graphs": {name: row["graphs"][name] for name in WITNESSES}}
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (statue_only,))
     assert rules.static_extra_witness(resolver) is finite
 
 
@@ -261,7 +263,7 @@ def test_unsupported_statue_policy_rejects_or_stays_closed_without_fallback(
     from Options import Accessibility
 
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
-    resolver = policy(1, statues=True, pool=["Hammer"])  # type: ignore[no-untyped-call]
+    resolver = policy(1, statues=True, pool=["Spark"])  # type: ignore[no-untyped-call]
     target = SimpleNamespace(access_rule=lambda state: True)
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy=resolver.policy,
@@ -419,4 +421,56 @@ def test_east_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, gating, k
     assert graph.evaluate(fixed, owned, True).reaches(wanted)
     for bad in (policy(), policy(1, statues=True, pool=["Burning"]),
                 policy(1, statues=False, pool=["UFO"]), policy(2, statues=True, pool=["UFO"], weight=0)):
+        assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)
+
+
+FOLEY_HAMMER_WITNESS = "peppermint291_short_fixed_foley_hammer"
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_foley_hammer_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (frozenset(decoded["locations"][1]), True)
+    check = data.locations[LOCATION]
+    assert check.location_id == 3960572 and check.source_rom_offset == 0x8C1380
+    graph = room_traversal_graph(TARGET, FOLEY_HAMMER_WITNESS, bool(keys))
+    source, = graph.placements
+    assert (source.source_key, source.identity, source.renewable) == ("FOLEY", "room:215/template:0x088C125C", False)
+    assert graph.access_region == PEPPERMINT
+    assert graph.required_guaranteed_source == ("FOLEY", "Hammer") and graph.requires_fixed_grant
+    wanted, = graph.required_targets
+    assert sum(edge.room_transition for edge in graph.routes) == 3
+    assert sum(edge.room_transition and edge.required_equipment == {"Hammer"} for edge in graph.routes) == 2
+    bank, = (edge for edge in graph.routes if edge.capability)
+    assert bank.target == wanted and bank.allowed_abilities == {"Hammer"} and bank.water_state == "dry"
+    assert not any(edge.source == wanted for edge in graph.routes)
+    owned = frozenset({"Hammer Ability"}) | (KEYS if keys else frozenset())
+    for world in (original, tracker):
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert resolver.grant("FOLEY", lambda _: True).guaranteed == {"Hammer"}
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(p.node == wanted and p.carried_room_transitions == 2 for p in result.positions)
+        for missing in owned:
+            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(wanted)
+        assert not replace(graph, placements=()).evaluate(resolver, owned, bool(gating)).reaches(wanted)
+        for edge in graph.routes:
+            cut = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
+            assert not cut.evaluate(resolver, owned, bool(gating)).reaches(wanted)
+        route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        for side in (OWNER, "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_1"):
+            state = SimpleNamespace(has=lambda name, player: name in owned,
+                                    can_reach_region=lambda region, player: region == side)
+            assert not route(state)
+        state.can_reach_region = lambda region, player: region == PEPPERMINT
+        assert route(state)
+    for bad in (policy(), policy(1, pool=["Burning"]), policy(2, pool=["Hammer"], weight=0)):
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)
