@@ -455,3 +455,78 @@ def test_sheet_verified_short_carriers_require_exact_source_and_unlock(target, w
     assert not graph.evaluate(stock, keys, gating=True, advanced_logic=False).reaches(goal)
     assert not replace(graph, placements=()).evaluate(
         stock, owned, gating=True, advanced_logic=False).reaches(goal)
+
+
+
+def test_candy_east_smash_witness_requires_real_statue_and_independent_hub():
+    from types import SimpleNamespace
+
+    from ..traversal import SourcePolicy
+    from ..traversal_data import room_traversal_graph
+    from ..traversal_rules import witness_access_rule
+
+    hub = "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
+    graph = room_traversal_graph("peg_411_4_3", "hub_490_east_smash")
+    statue, = graph.placements
+    assert (statue.identity, statue.source_key, graph.access_region) == ("0x088C8C60", "STATUE:35390E", hub)
+    rooms = {node.key: node.room for node in graph.nodes}
+    assert [(rooms[route.source], rooms[route.target]) for route in graph.routes if route.room_transition] == [
+        (490, 411)
+    ]
+    policy = {"mode": 2, "allowed_abilities": ["Smash"], "ability_randomization_no_ability_weight": 100}
+    for sources, statues, permission, hub_access, expected in (
+        (policy, True, True, True, True),
+        (policy, True, False, True, False),
+        (policy, True, True, False, False),
+        (policy, False, True, True, False),
+        ({"mode": 0}, True, True, True, False),
+        (policy | {"allowed_abilities": ["Hammer"]}, True, True, True, False),
+    ):
+        state = SimpleNamespace(
+            has=lambda item, player: permission and item == "Smash Ability",
+            can_reach_region=lambda name, player: hub_access and name == hub,
+        )
+        rule = witness_access_rule(
+            SimpleNamespace(player=1), SourcePolicy(sources, include_statues=statues),
+            (graph,), True, retries=True, advanced=False,
+        )
+        assert rule(state) is expected
+
+
+
+
+def test_candy_east_smash_peg_matches_tracker():
+    import json
+    from types import SimpleNamespace
+
+    from BaseClasses import CollectionState
+    from test.general import setup_multiworld
+    from .. import KirbyAmWorld
+    from .test_universal_tracker import reconstruct
+
+    prefix = "REGION_CANDY_CONSTELLATION/"
+    hub = prefix + "ROOM_9_HUB"
+    approach = prefix + "ROOM_9_08"
+    generated = setup_multiworld(KirbyAmWorld, seed=303, options={
+        "ability_randomization_mode": 2, "ability_randomization_statues": 1,
+        "ability_randomization_no_ability_weight": 100, "ability_gating": 1,
+        "advanced_logic": 0, "room_sanity": 0, "random_starting_mirror": 0,
+    }).worlds[1]
+    rebuilt = reconstruct(json.loads(json.dumps(generated.fill_slot_data()))).worlds[1]
+
+    for world in (generated, rebuilt):
+        peg = next(entrance for entrance in world.multiworld.get_region(approach, 1).exits
+                   if entrance.connected_region.name == prefix + "ROOM_9_09")
+        for items, hub_access, expected in (
+            (("Smash Ability",), True, True),
+            ((), True, False),
+            (("Smash Ability",), False, False),
+        ):
+            state = CollectionState(world.multiworld)
+            for item in items:
+                state.collect(world.create_item(item), prevent_sweep=True)
+            # Isolate the witnessed Candy source from external Stone/Hub routes.
+            state_at_peg = SimpleNamespace(
+                has=state.has, can_reach_region=lambda name, player: name == hub and hub_access,
+            )
+            assert peg.access_rule(state_at_peg) is expected

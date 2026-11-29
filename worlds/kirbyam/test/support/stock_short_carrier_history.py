@@ -1,4 +1,4 @@
-"""Project the exact new stock carriers out of frozen historical evidence."""
+"""Project the exact later carrier witnesses out of frozen historical evidence."""
 from copy import deepcopy
 
 from .kibble310_history import digest
@@ -27,6 +27,7 @@ _NEW_ROUTES = {
     ('peg_527_56_16', 'short_bonkers_hammer'): 'ea03e381e5b690a9e31a0db4124cc2c372798c3cd69d0b88033b9584b66d7e66',
     ('peg_527_18_13', 'local_giant_rocky_stone'): '65d463316d44dd532255a75561d3efd75eb293c564bd1271311c71ac2ec6f250',
     ('peg_527_18_13', 'short_bonkers_hammer'): '5dccf00e44202bc11db6ae9a8422a372112fbf2bca41c6a68e46a20a64059fbf',
+    ('peg_411_4_3', 'hub_490_east_smash'): 'c53df49484a4cd9431499b4e8fc0f403104401d0de3e7cb8150e2431f02770be',
     ('peg_411_4_3', 'short_401_rocky'): 'b874e05a48f4cb97b517e8e12a116f6de7a0bed5bd3fc220f75a8942836bd08a',
     ('peg_510_7_7', 'short_bonkers_hammer'): 'be70fa057dff0925e51e7c3d7dfde30a8a26755c63b32614eab1b2e6595cc7db',
     ('rope_217_6_5', 'short_225_sword_knight'): '8c23a9ccd2ea61a911c952fe6d43c0a2bbbdc9413fa9177a7c76e8d5ca31c999',

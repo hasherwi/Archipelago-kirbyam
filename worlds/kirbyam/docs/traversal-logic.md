@@ -1070,6 +1070,22 @@ Actual resolved statue slots STATUE:353900 and STATUE:3538FC; independently reac
 
 **Shorter natural Stone route.** Start at n408 and take its top entrance to n401 as Normal. Swallow the original lower Rocky (`0x088C5864`), then carry Stone through n401 (1,48) → n407, n407 (10,3) → n490, and n490 (14,5) → n411. Preserve the n407 temporary ceiling until crossing. Drive peg (4,3), discard Stone, and use the actual n411 (2,7) → n405 door (native bit 147). The later Vitality chest (`0x088C5EC4`) also completed as Normal after the n403 Phan Phan fight; this is not a separate Stone or helper requirement. Ability Trials rows 72 and 122; controller SHA-256 `abe3291af3bdcc5534084d5b5d17d5e6507dc452d748afe930db9dca281167bd`. No AP acknowledgment.
 
+**Candy east-statue Smash route.** With access to the Candy hub, seed 303
+(Standard, Completely Random, randomized world statues, 100% enemy no-ability
+weight, gating on, keys and RoomSanity off) obtained Smash from the east statue
+(`STATUE:35390E`, `0x088C8C60`). Only the hub connection and Smash permission were
+precollected; the statue equipped the ability. Carry Smash one crossing through
+n490 (14,5) to n411, then use airborne Down+B at peg (4,3). Discard Smash and take
+the revealed door to n405. Continue to n403, defeat Phan Phan with three Normal
+spit stars, and open the Vitality Chest (`0x088C5EC4`, AP location `3960303`).
+Two 1 HP runs from the same seed checkpoint matched (trace SHA-256
+`0fe94c52072f5c84c6c7c3323874a14157b4228ecf7f43500338301868bdc6b9`); omitting
+Down+B left the peg shut and the chest unawarded. The native award bit rose at
+frame 18170. A separate live BizHawk replay reproduced the award and the local
+AP server acknowledged `3960303`, sending Hunk of Meat (`3860031`). The logic requires the actual statue grant and Smash permission when
+gated; the vanilla Cupid statue is not a Smash source. It does not infer an
+ability source from a permission, or add a connection to the other chest side.
+
 #### `peg_509_32_2`
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_10`.

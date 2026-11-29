@@ -20337,6 +20337,65 @@
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1"
               }
             },
+            "hub_490_east_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "nodes": [
+                {
+                  "id": "east_statue",
+                  "native_room": 490
+                },
+                {
+                  "id": "lower_411",
+                  "native_room": 411
+                },
+                {
+                  "id": "target",
+                  "native_room": 411
+                }
+              ],
+              "routes": [
+                {
+                  "from": "east_statue",
+                  "to": "lower_411",
+                  "evidence": "docs/traversal-logic.md#peg_411_4_3; Normal contact with the exact east statue supplied Smash before using n490 (14,5) to n411 (3,19).",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Smash"
+                  ]
+                },
+                {
+                  "from": "lower_411",
+                  "to": "target",
+                  "evidence": "docs/traversal-logic.md#peg_411_4_3; Airborne Down+B drove the original peg at (4,3), revealing the door to n405.",
+                  "capability": "peg",
+                  "opens": "peg_411_4_3",
+                  "allowed_abilities": [
+                    "Smash"
+                  ]
+                }
+              ],
+              "sources": [
+                {
+                  "node": "east_statue",
+                  "id": "0x088C8C60",
+                  "source_key": "STATUE:35390E",
+                  "renewable": true,
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_411_4_3; Seed 303 equipped Smash from the east statue with the unlock received and no equipment on arrival.",
+                  "renewable_evidence": "Permanent statue retouch without consumption: ability_objects.c:sub_080AA588",
+                  "retry_evidence": "Permanent east hub statue can be retouched before carry; eventual eligible draw assumed."
+                }
+              ],
+              "starts": [
+                "east_statue"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "access": {
+                "region": "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
+              }
+            },
             "short_401_rocky": {
               "version": 1,
               "status": "reviewed",
