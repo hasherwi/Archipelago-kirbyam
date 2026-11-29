@@ -2,7 +2,7 @@
 from copy import deepcopy
 
 from .kibble310_history import digest
-from .historical_graphs import historical_main_raw
+from .historical_graphs import historical_main_raw, without_direct_wheel_edge
 from .conditional_route_history import before_conditional_routes_target
 
 _PEP = {
@@ -46,6 +46,9 @@ _CARRY_QUALIFIED_TARGETS = {
 def before_stock_short_target(row):
     row = before_conditional_routes_target(row)
     target = row["id"]
+    if target == "wheel_108_chest":
+        row = deepcopy(row)
+        row["graphs"]["local"] = without_direct_wheel_edge(row["graphs"]["local"])
     if target == "metal_557_goal1_tomato":
         row = deepcopy(row)
         row["graphs"]["local"] = historical_main_raw(row["graphs"]["local"], target, "local")
@@ -86,6 +89,12 @@ def before_stock_short_targets(rows):
 
 def before_stock_short_catalog(catalog):
     projected = deepcopy(catalog)
+    wheel = [row for row in projected["graphs"]
+             if (row["target"], row["witness"]) == ("wheel_108_chest", "local")]
+    assert len(wheel) == 2
+    for row in wheel:
+        routes = row["capability_routes"]
+        assert routes.pop() == {**routes[-1], "from": "step1"}
     added = [row for row in projected["graphs"]
              if (row["target"], row["witness"]) == ("metal_216_chest", "peppermint291_local_missile")]
     assert len(added) == 2 and digest(added) == "7dfbf54ecd25a22145be06962b30dcc8817b1a5959488bff938e93eba5ec914b"

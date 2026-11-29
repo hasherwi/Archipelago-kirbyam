@@ -249,9 +249,15 @@ def test_wheel_exact_directed_topology_and_access(witness, rooms, access, switch
     graph = room_traversal_graph("wheel_108_chest", witness)
     names = [f"step{i}" for i in range(len(rooms))] + ["chest"]
     assert [(node.key, node.room) for node in graph.nodes] == list(zip(names, rooms + [108]))
-    assert [(r.source, r.target) for r in graph.routes] == list(zip(names, names[1:]))
-    assert [r.capability for r in graph.routes] == [None] * (len(rooms) - 1) + ["wheel_race"]
-    assert [r.resets_room_instance for r in graph.routes] == [False] * (len(rooms) - 2) + [True, False]
+    detour = graph.routes
+    if witness == "local":
+        direct = graph.routes[-1]
+        assert (direct.source, direct.target, direct.capability) == ("step1", "chest", "wheel_race")
+        assert not direct.room_transition and not direct.resets_room_instance
+        detour = graph.routes[:-1]
+    assert [(r.source, r.target) for r in detour] == list(zip(names, names[1:]))
+    assert [r.capability for r in detour] == [None] * (len(rooms) - 1) + ["wheel_race"]
+    assert [r.resets_room_instance for r in detour] == [False] * (len(rooms) - 2) + [True, False]
     assert graph.required_targets == {"chest"}
     assert graph.access_region == access
     assert graph.requires_all_hub_switches is switches

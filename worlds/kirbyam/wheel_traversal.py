@@ -1,6 +1,7 @@
 """Rainbow108 closing-chain route with local and item-gated statue sources.
 
-The carry detour uses a fresh, unoccupied108 reset. This is an explicit
+The local Wheelie also has a direct native140-to-108 race witness. The
+separate carry detour uses a fresh, unoccupied108 reset. This is an explicit
 single-player opportunity assumption, not every door transition or a bounded
 AI-vacancy guarantee. Native level.c318-358 rebuilds collision only for a fresh
 slot. The race itself has a Wheel emulator witness from110 arrival34,19.

@@ -1467,6 +1467,12 @@
                   "to": "chest",
                   "evidence": "docs/traversal-logic.md#destructive-chains-and-remaining-acceptance",
                   "capability": "wheel_race"
+                },
+                {
+                  "from": "step1",
+                  "to": "chest",
+                  "evidence": "docs/traversal-logic.md#direct-stock-wheelie-route",
+                  "capability": "wheel_race"
                 }
               ],
               "sources": [

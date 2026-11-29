@@ -98,3 +98,19 @@ def test_random_100_wheel_candidate_is_a_source_gap_not_fill(monkeypatch, tmp_pa
     assert ("unavailable even with all inventory=['Rainbow Route 1-06 (Lower) - Small Chest']; "
             "unreachable from placed progression=[]") in str(error.value)
     assert not list(candidate.glob("output/*.zip"))
+
+
+
+@pytest.mark.parametrize("keys", [0, 1])
+def test_proven_direct_stock_wheelie_generation_and_tracker(monkeypatch, tmp_path, keys):
+    opts = _wheel_options(0, 0, keys, 0)
+    for world, state in _checked_archive(monkeypatch, tmp_path, 105100, opts):
+        kirby = world.worlds[1]
+        policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        graph = room_traversal_graph(RACE["id"], "local", keys)
+        assert has_graph_access(kirby, state, graph)
+        assert state.has("Wheel Ability", 1)
+        owned = graph_items(graph) | {"Wheel Ability"}
+        positions = graph.evaluate(policy, owned, True, advanced_logic=False).positions
+        assert {p.carried_room_transitions for p in positions if p.node == "chest" and p.equipped == "Wheel"} == {1, 3}
+        assert not graph.evaluate(policy, owned - {"Wheel Ability"}, True).reaches("chest")

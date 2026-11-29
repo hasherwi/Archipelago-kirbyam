@@ -1305,6 +1305,20 @@ play is assumed able to obtain the opportunity. It is not guaranteed on every do
 use, under adversarial AI occupancy, or within bounded attempts; unlimited phone
 battery is not assumed.
 
+### Direct stock Wheelie route
+
+Stock native140 Wheelie `0x088B765C` supplies Wheel, followed by a single
+direct native140 → native108 crossing at frame 13380. From that first
+lower approach the player won the stock-timing race and set native
+chest check `3960567` at frame 14014, with no native110 detour or reload.
+Canonical trace SHA-256:
+`27757bc58bd9c7badaf2f8529570caa586feae2b552d60c23a59ab5663169dc4`.
+
+The local graph starts unequipped and still applies the current source's
+actual grant and Wheel unlock policy. The existing reset route remains a
+separate option. This proof does not establish a direct statue start or
+enable a carry cap for the whole Wheel Race check.
+
 ### Local Wheelie and Giant Rocky retries
 
 Two additional original-template sources have reviewed local renewal evidence.

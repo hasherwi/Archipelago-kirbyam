@@ -30,12 +30,29 @@ LADDER_EDGES = {
 }
 
 
+_DIRECT_WHEEL_EDGE = {
+    "from": "step1", "to": "chest",
+    "evidence": "docs/traversal-logic.md#direct-stock-wheelie-route", "capability": "wheel_race",
+}
+
+
+def without_direct_wheel_edge(payload: dict[str, Any]) -> dict[str, Any]:
+    """Remove only the independently tested direct arrival from pre-proof pins."""
+    result = deepcopy(payload)
+    assert result["routes"].pop() == _DIRECT_WHEEL_EDGE
+    return result
+
+
 def historical_main_compiled(graph: TraversalGraph, target: str, witness: str) -> dict[str, Any]:
     """Call only for identities enumerated by the historical main fixtures."""
     payload = asdict(graph)
     expected = ('MR_FROSTY', 'Ice') if (target, witness) == ('frozen_825_sound_effects', 'local') else None
     assert payload['required_guaranteed_source'] == expected
     del payload['required_guaranteed_source']
+    if (target, witness) == ('wheel_108_chest', 'local'):
+        routes = payload['routes']
+        assert routes[-1] == {**routes[-2], 'source': 'step1'}
+        payload['routes'] = routes[:-1]
     for route in payload['routes']:
         assert route['required_equipment'] is None
         del route['required_equipment']
@@ -59,7 +76,8 @@ def historical_main_compiled(graph: TraversalGraph, target: str, witness: str) -
 
 def historical_main_raw(payload: dict[str, Any], target: str, witness: str) -> dict[str, Any]:
     """Keep every physical field except explicitly reviewed additions."""
-    result = deepcopy(payload)
+    result = (without_direct_wheel_edge(payload) if (target, witness) == ('wheel_108_chest', 'local')
+              else deepcopy(payload))
     for route in result.get("routes", ()):
         if (route["from"], route["to"]) in LADDER_EDGES:
             assert route.pop("movement") == "ladder"
