@@ -57,7 +57,7 @@ def test_minimal_real592_route_and_exact_missing_guards(
     (0, False, None, 0, True, True),
     (1, False, ["Hammer"], 0, True, True),
     (1, True, ["Burning"], 0, True, True),
-    (1, True, ["Hammer"], 0, False, False),
+    (1, True, ["Smash"], 0, False, False),
     (2, False, ["Hammer"], 100, True, True),
     (2, True, ["Burning"], 100, True, True),
     (2, True, ["Burning", "Hammer"], 0, False, True),
@@ -215,7 +215,7 @@ def test_unsupported_statue_policy_rejects_or_stays_closed_without_fallback(
     from Options import Accessibility
 
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
-    resolver = policy(1, statues=True, pool=["Hammer"])  # type: ignore[no-untyped-call]
+    resolver = policy(1, statues=True, pool=["Smash"])  # type: ignore[no-untyped-call]
     target = SimpleNamespace(access_rule=lambda state: True)
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy=resolver.policy,
@@ -247,3 +247,64 @@ def test_local_shuffled_doo_missile_reaches_exact_712_with_permission() -> None:
     assert graph.evaluate(resolver, owned, True, advanced_logic=False).reaches(endpoint)
     assert not graph.evaluate(resolver, frozenset(), True, advanced_logic=False).reaches(endpoint)
     assert not graph.evaluate(SourcePolicy({"mode": 0}), owned, True, advanced_logic=False).reaches(endpoint)
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
+def test_east_statue_hammer_exact_712_generator_and_tracker(monkeypatch, tmp_path, gating, keys):
+    from ..traversal_rules import witness_access_rule
+    from ..traversal_data import graph_items, room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    opts = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 174, [opts])
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = (frozenset(decoded["locations"][1]), True)
+    graph = room_traversal_graph(TARGET, "east_statue_hammer", bool(keys))
+    assert graph.access_region == CENTRAL
+    source, = graph.placements
+    target, = graph.required_targets
+    transitions = [route for route in graph.routes if route.room_transition]
+    assert source.identity == "0x088BDE14" and len(transitions) == 3  # two after acquisition
+    timed = next(route for route in graph.routes if route.target == "metal_707:east_hammer_timed_passage")
+    metal = next(route for route in graph.routes if route.capability == "metal")
+    assert timed.capability is None and metal.source == timed.target
+    owned = graph_items(graph) | {"Hammer Ability"}
+
+    for world in (original, tracker):
+        _, checks, goal = _swept_state(world)
+        assert (checks, goal) == expected
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert resolver.grant("STATUE:353901", lambda _: True).guaranteed == {"Hammer"}
+        assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(target)
+        for missing in owned:
+            assert not graph.evaluate(resolver, owned - {missing}, True, advanced_logic=False).reaches(target)
+        for omitted in (timed, metal):
+            blocked = replace(graph, routes=tuple(route for route in graph.routes if route != omitted))
+            assert not blocked.evaluate(resolver, owned, False).reaches(target)
+
+        # An entrance after the timed wall cannot satisfy independent Central access.
+        access = {"REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
+                  "REGION_MOONLIGHT_MANSION/ROOM_2_13"}
+        state = SimpleNamespace(has=lambda item, _: item in owned,
+                                can_reach_region=lambda region, _: region in access)
+        witness = witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        assert not witness(state)
+        access.add(CENTRAL)
+        assert witness(state)
+
+
+@pytest.mark.parametrize("mode,statues,pool", [(0, False, ["Hammer"]), (1, True, ["Sword"]),
+                                              (2, False, ["Hammer"]), (2, True, ["Hammer"])])
+def test_east_statue_hammer_707_rejects_wrong_and_live_grants(mode, statues, pool):
+    graph = room_traversal_graph(TARGET, "east_statue_hammer")
+    resolver = policy(mode, statues=statues, pool=pool, weight=0)
+    grant = resolver.grant("STATUE:353901", lambda _: True)
+    assert grant.randomized or grant.guaranteed != {"Hammer"}
+    target, = graph.required_targets
+    assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(target)

@@ -5592,7 +5592,7 @@
     "traversal": {
       "version": 1,
       "graph_parts": {
-        "metal_708_east_hammer_carrier": {
+        "moonlight_east_hammer_feeder": {
           "version": 1,
           "status": "reviewed",
           "nodes": [
@@ -5603,18 +5603,6 @@
             {
               "id": "metal_708:east_hammer_statue",
               "native_room": 790
-            },
-            {
-              "id": "metal_708:east_hammer_740",
-              "native_room": 740
-            },
-            {
-              "id": "metal_708:east_hammer_708_west",
-              "native_room": 708
-            },
-            {
-              "id": "metal_708:east_hammer_past_bank",
-              "native_room": 708
             }
           ],
           "routes": [
@@ -5629,16 +5617,36 @@
               "area_key_items": [
                 "Moonlight Mansion - Area Key"
               ]
+            }
+          ],
+          "sources": [
+            {
+              "id": "0x088BDE14",
+              "inventory_id": "room:790/template:0x088BDE14",
+              "node": "metal_708:east_hammer_statue",
+              "source_key": "STATUE:353901",
+              "acquisition_evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-east-hammer: actual east placement grants Hammer under the matching fixed policy."
+            }
+          ]
+        },
+        "metal_708_east_hammer_carrier": {
+          "version": 1,
+          "status": "reviewed",
+          "nodes": [
+            {
+              "id": "metal_708:east_hammer_740",
+              "native_room": 740
             },
             {
-              "from": "metal_708:east_hammer_statue",
-              "to": "metal_708:east_hammer_740",
-              "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-east-hammer: Carry Hammer from the native east statue across n790, take original left door to n740.",
-              "room_transition": true,
-              "required_equipment": [
-                "Hammer"
-              ]
+              "id": "metal_708:east_hammer_708_west",
+              "native_room": 708
             },
+            {
+              "id": "metal_708:east_hammer_past_bank",
+              "native_room": 708
+            }
+          ],
+          "routes": [
             {
               "from": "metal_708:east_hammer_740",
               "to": "metal_708:east_hammer_708_west",
@@ -5660,15 +5668,6 @@
               "metal_evidence": {
                 "Hammer": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-east-hammer: Exact bank is cleared without the P1 hurt guard; omit Hammer attack leaves both F5 intact."
               }
-            }
-          ],
-          "sources": [
-            {
-              "id": "0x088BDE14",
-              "inventory_id": "room:790/template:0x088BDE14",
-              "node": "metal_708:east_hammer_statue",
-              "source_key": "STATUE:353901",
-              "acquisition_evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-east-hammer: actual east placement grants Hammer under the matching fixed policy."
             }
           ]
         },
@@ -5715,6 +5714,7 @@
                 "fixed": true
               },
               "graph_parts": [
+                "moonlight_east_hammer_feeder",
                 "metal_708_east_hammer_carrier"
               ],
               "nodes": [
@@ -5724,6 +5724,15 @@
                 }
               ],
               "routes": [
+                {
+                  "from": "metal_708:east_hammer_statue",
+                  "to": "metal_708:east_hammer_740",
+                  "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-east-hammer: Carry Hammer from the native east statue across n790, take original left door to n740.",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ]
+                },
                 {
                   "from": "metal_708:east_hammer_past_bank",
                   "to": "metal_708:706_lower_door",
@@ -6078,6 +6087,7 @@
                 "fixed": true
               },
               "graph_parts": [
+                "moonlight_east_hammer_feeder",
                 "metal_708_east_hammer_carrier"
               ],
               "nodes": [
@@ -6091,6 +6101,15 @@
                 }
               ],
               "routes": [
+                {
+                  "from": "metal_708:east_hammer_statue",
+                  "to": "metal_708:east_hammer_740",
+                  "evidence": "dev-docs/ordinary-708-source-carrier-contract.md#fixed-shuffle-east-hammer: Carry Hammer from the native east statue across n790, take original left door to n740.",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ]
+                },
                 {
                   "from": "metal_708:east_hammer_past_bank",
                   "to": "metal_708:east_hammer_c_right",
@@ -6463,6 +6482,97 @@
           "native_room": 707,
           "exit": "REGION_MOONLIGHT_MANSION/ROOM_2_13",
           "graphs": {
+            "east_statue_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "graph_parts": [
+                "moonlight_east_hammer_feeder"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "STATUE:353901",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "nodes": [
+                {
+                  "id": "metal_707:east_hammer_706_upper",
+                  "native_room": 706
+                },
+                {
+                  "id": "metal_707:east_hammer_707_west",
+                  "native_room": 707
+                },
+                {
+                  "id": "metal_707:east_hammer_timed_passage",
+                  "native_room": 707
+                },
+                {
+                  "id": "metal_707:east_hammer_after_bank",
+                  "native_room": 707
+                },
+                {
+                  "id": "metal_707:east_hammer_712_door",
+                  "native_room": 707
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_708:east_hammer_statue",
+                  "to": "metal_707:east_hammer_706_upper",
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-east-hammer: Retain exact east-statue Hammer through n790 (14,8) into n706 UPPER.",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ]
+                },
+                {
+                  "from": "metal_707:east_hammer_706_upper",
+                  "to": "metal_707:east_hammer_707_west",
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-east-hammer: Take original n706 upper passage to n707 west without borrowing the lower n706 arrival.",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ]
+                },
+                {
+                  "from": "metal_707:east_hammer_707_west",
+                  "to": "metal_707:east_hammer_timed_passage",
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-east-hammer: Complete the actual n707 engine button and its timed passage with Hammer retained. This is distinct from metal and exposes no persistent switch state.",
+                  "required_equipment": [
+                    "Hammer"
+                  ]
+                },
+                {
+                  "from": "metal_707:east_hammer_timed_passage",
+                  "to": "metal_707:east_hammer_after_bank",
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-east-hammer: Climb the upper shaft and use Hammer on the exact original bank. P1 hurt guard off throughout this suffix.",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "metal_evidence": {
+                    "Hammer": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-east-hammer: both original F5 cells (69,4) and (70,4) clear; omit Hammer attack leaves both intact."
+                  }
+                },
+                {
+                  "from": "metal_707:east_hammer_after_bank",
+                  "to": "metal_707:east_hammer_712_door",
+                  "evidence": "dev-docs/ordinary-707-source-carrier-contract.md#fixed-shuffle-east-hammer: Take exact n707 (72,2) mirror, arriving at n712 (2,29) at f7922; omission stays n707.",
+                  "required_equipment": [
+                    "Hammer"
+                  ]
+                }
+              ],
+              "starts": [
+                "metal_708:east_hammer_central"
+              ],
+              "required_targets": [
+                "metal_707:east_hammer_712_door"
+              ]
+            },
             "central_statues": {
               "version": 1,
               "status": "reviewed",

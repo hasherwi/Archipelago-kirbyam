@@ -126,3 +126,28 @@ post-guarantee source filter can prune irrelevant equipment safely. Filtering
 through the permission callback would incorrectly turn mixed finite grants into
 certainty. The bounded full-prefix cost is retained instead of adding a broad
 kernel feature, changing source policy, or duplicating selected statue paths.
+
+
+## Fixed Shuffle east Hammer
+
+The verified independent Central Circle feeder from the n708 audit is
+reused here: actual Moonlight Hub Connection and (when enabled) Moonlight
+Area Key, exact east n790 statue 0x088BDE14 / STATUE:353901 assigned fixed
+Hammer, and permission if gating is enabled. This is not generic AP region
+access to n790, nor a live draw. The physical seed-174 witness used Standard
+fixed Shuffle, randomized statues, keys off and gating off.
+
+The Hammer carrier takes the n790 (14,8) door to n706 UPPER and the
+original n706 upper passage to n707 west. That is two room transitions
+before the bank. The actual engine button and timed wall are traversed
+before the shaft; the timer passage is separate from the Hammer metal
+predicate and adds no reusable or persistent state. P1 hurt protection was
+used only for the earlier enemy approach, and was off for the shaft,
+the exact F5 bank at (69,4)/(70,4), and the original (72,2) mirror.
+Two matching runs reach native n712 (2,29) at frame 7922. Omitting Hammer
+leaves the bank intact, and omitting the final interaction stays in n707.
+Controller trace SHA-256:
+1628788dcd92aba3db70aa951ce73188924a8792ec71c199abcaed8e65da6670.
+
+Only the existing post-switch-wall-to-2-13 target gains this alternative.
+No unrelated timer, door, item award, reverse, or AP receipt was inferred.

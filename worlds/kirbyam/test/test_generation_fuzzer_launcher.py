@@ -696,7 +696,7 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
     assert bool(classified["unclassified"]) is (mutation != "none")
 
 
-@pytest.mark.parametrize("mutation", ["none", "budget", "advanced", "wrong_roster", "wrong_cut", "omitted_proof", "retired_burning"])
+@pytest.mark.parametrize("mutation", ["none", "budget", "advanced", "wrong_roster", "wrong_cut", "omitted_proof", "retired_burning", "retired_missile"])
 def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
     from ..logic_aware_shuffle import ROSTER_EVIDENCE, ROSTER_REJECTION
@@ -704,28 +704,43 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
     import random
 
     launcher = load_launcher()
-    # Case 493 genuinely lacks Missile; the old Flamer/Batafire Burning
-    # cut from case 141 is no longer proof after the west statue Smash witness.
-    historical = mutation == "retired_burning"
-    weight, case, seed = (65, 141, 313799105) if historical else (61, 493, 361512893)
-    raw = build_enemy_copy_ability_policy(random.Random(0), 1, True, historical,
-                                         include_passive_enemies=not historical, no_ability_weight=weight)
-    raw["seed"] = 8307571545629204188 if historical else 6511953855151131244
-    options = {"game": "Kirby & The Amazing Mirror", "accessibility": 2, "area_keys": 1, "room_sanity": 0,
-               "goal": Goal.option_dark_mind if historical else Goal.option_full_completion, "advanced_logic": 0,
-               "ability_randomization_mode": 1,
-               "ability_randomization_statues": 1, "ability_randomization_no_ability_weight": weight,
-               "ability_randomization_boss_spawns": 1, "ability_randomization_minibosses": int(historical),
-               "ability_randomization_passive_enemies": int(not historical)}
-    ability, targets = ("Burning", {"metal_141_left_forward": ["FLAMER"], "metal_176_goal2_drink": ["BATAFIRE"]}) \
-        if historical else ("Missile", {"metal_216_chest": ["SIR_KIBBLE"], "metal_707_to_712": ["WADDLE_DOO"]})
-    cut = {"ability": ability, "pool": "enemy", "available": 1, "targets": targets}
+    # Case 210 retains four disjoint Hammer/Smash/Stone demands. The old
+    # Burning and Missile examples are not proofs once their new routes exist.
+    old_burning = mutation == "retired_burning"
+    old_missile = mutation == "retired_missile"
+    weight, case, seed, policy_seed = (
+        (65, 141, 313799105, 8307571545629204188) if old_burning else
+        (61, 493, 361512893, 6511953855151131244) if old_missile else
+        (18, 210, 591143686, 412849140287264548)
+    )
+    raw = build_enemy_copy_ability_policy(random.Random(0), 1, True, not old_missile,
+                                         include_passive_enemies=old_missile, no_ability_weight=weight)
+    raw["seed"] = policy_seed
+    goal = (Goal.option_dark_mind if old_burning else Goal.option_full_completion if old_missile else
+            Goal.option_defeat_area_boss_count)
+    historical = old_burning or old_missile
+    options = {"game": "Kirby & The Amazing Mirror", "accessibility": 2, "area_keys": int(historical),
+               "room_sanity": int(not historical), "goal": goal, "advanced_logic": 0,
+               "ability_randomization_mode": 1, "ability_randomization_statues": 1,
+               "ability_randomization_no_ability_weight": weight, "ability_randomization_boss_spawns": 1,
+               "ability_randomization_minibosses": int(not old_missile),
+               "ability_randomization_passive_enemies": int(old_missile)}
+    if old_burning:
+        cut = {"ability": "Burning", "pool": "enemy", "available": 1,
+               "targets": {"metal_141_left_forward": ["FLAMER"], "metal_176_goal2_drink": ["BATAFIRE"]}}
+    elif old_missile:
+        cut = {"ability": "Missile", "pool": "enemy", "available": 1,
+               "targets": {"metal_216_chest": ["SIR_KIBBLE"], "metal_707_to_712": ["WADDLE_DOO"]}}
+    else:
+        cut = {"abilities": ["Hammer", "Smash", "Stone"], "pool": "enemy", "available": 3,
+               "targets": {"metal_205_to_209_top": ["BONKERS"], "metal_557_goal1_tomato": ["MASTER_HAND"],
+                           "peg_221_41_12": ["GIANT_ROCKY"], "peg_401_28_30": ["ROCKY"]}}
     if mutation == "advanced":
         options["advanced_logic"] = 1
     if mutation == "wrong_roster":
         raw["ability_randomization_no_ability_weight"] = weight + 1
     if mutation == "wrong_cut":
-        cut["ability"] = "Fire"
+        cut["available"] = 2
     message = ROSTER_REJECTION if mutation != "budget" else "KirbyAM bounded assignment search exhausted"
     trace = (
         '  File "/repo/worlds/kirbyam/__init__.py", line 475, in generate_early\n'

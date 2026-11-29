@@ -146,10 +146,11 @@ The 1,967 previously passing profiles were not rerun in this replay.
 The focused CI unit suite now generates these actual archives, reconstructs
 their Tracker reachability, and checks that the starting source-policy seed,
 combined copy roster, and number of Normal enemy grants are unchanged by
-repair. It also pins case 493 (seed 361512893) as a genuine remaining
-shortage: the combined roster contains two Missile grants; after each
-eligible exchange, three distinct enemy-source demands still require Missile.
-This test uses the production source planner and expects no archive.
+repair. The paired control for case 493 (seed 361512893) omits only the
+new n707 Hammer alternative and recovers the prior genuine shortage: two
+Missile grants cannot serve three distinct enemy-source demands, so no
+archive is emitted. With the verified Hammer alternative, the same seed
+now reaches all 140 checks and the goal in generation and Tracker.
 
 ### Post-exchange audit and count-preserving recovery
 
@@ -157,7 +158,7 @@ Of the 27 remaining Standard Shuffle rejections in that replay, 19 had no
 eligible one-for-one statue trade under the existing donor protection. The
 other eight had 212 eligible pairs. The original prioritized list contained
 86 pairs, all still short. A relaxed route check proved insufficiency for
-203 of the 212 pairs, including all 31 for seed 361512893. It did not prove
+203 of the 212 pairs, including all 31 for seed 361512893 before the n707 Hammer route. It did not prove
 the other nine pairs impossible; those were spread across five seeds. The
 bounded assignment search found a valid assignment for each of those five:
 

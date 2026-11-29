@@ -267,4 +267,7 @@ The production requirements are exact fixed Hammer, permission when gated,
 and the guarded Central feeder. Physical replay was ungated, Area Keys off.
 This says nothing about live draws, a C-free route, n743 MAIN, its lever or
 any chest, persistence or reverse traversal, or an AP acknowledgment.
-Exact fuzz seed 361512893 still rejects: Hammer replaces the DEAD_END demand but not the separate n743 MAIN Golem Missile demand. The original two-grant cut still falls one grant short after every legal exchange.
+This n708 proof alone did not recover exact fuzz seed 361512893: it replaces
+the DEAD_END demand but not the separate n743 MAIN Golem Missile demand.
+The independent n707 Hammer proof then relieved the Waddle Doo demand,
+allowing the retained Golem Missile route to serve MAIN.

@@ -232,9 +232,18 @@ def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=True, area_keys=False)
 
+def _omit_east_hammer_707(monkeypatch):
+    """Restore only the prior n707 gate for historical before/after replays."""
+    from ..traversal_data import room_traversal_targets
+
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_707_to_712")
+    monkeypatch.delitem(row["graphs"], "east_statue_hammer")
+
+
 def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog, monkeypatch):
     from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
+    _omit_east_hammer_707(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
 
 
@@ -262,6 +271,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
 
 @pytest.mark.parametrize("enforce_carry_limit", (False, True))
 def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforce_carry_limit):
+    _omit_east_hammer_707(monkeypatch)
     import Main
 
     from ..traversal_data import room_traversal_targets
@@ -388,21 +398,35 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffl
     assert _swept_state(tracker)[1:] == _swept_state(original)[1:] == (locations, True)
     policy = decoded["slot_data"][1]["enemy_copy_ability_policy"]
     assert policy["seed"] == replay["policy_seed"]
-    assert list(policy.get(SHUFFLE_POOL_EXCHANGE, ())) == (replay["exchange"] or [])
+    exchange = policy.get(SHUFFLE_POOL_EXCHANGE)
+    if replay["exchange"] is None:
+        assert exchange is None  # Native routes in these cases never required a trade.
+    if exchange is not None:
+        donor, statue = exchange
+        assert not donor.startswith("STATUE:") and statue.startswith("STATUE:")
+    # Newly verified alternatives can remove or change a formerly needed
+    # trade; the archive and unchanged combined roster remain the contract.
     raw = {k: v for k, v in policy.items() if k not in (SHUFFLE_SOURCE_SWAPS, SHUFFLE_POOL_EXCHANGE)}
     before, after = shuffled_source_grants(raw, True), shuffled_source_grants(policy, True)
     assert Counter(before.values()) == Counter(after.values())
     assert counts_by_pool(raw, True)[0]["Normal"] == counts_by_pool(policy, True)[0]["Normal"]
 
 
-def test_expanded_fuzz_493_remains_a_proven_missile_shortage(tmp_path, caplog, shuffle_roster_replay):
+def test_expanded_fuzz_493_requires_east_hammer_707(tmp_path, monkeypatch, caplog, shuffle_roster_replay):
+    import Main
+
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE
+    from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     player, replay = shuffle_roster_replay(493)
-    with pytest.raises(KirbyAmShuffleRosterError) as rejected:
-        generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
-    assert not list(tmp_path.glob("*.zip"))
+    baseline = tmp_path / "without_hammer_route"
+    with monkeypatch.context() as control:
+        _omit_east_hammer_707(control)
+        with pytest.raises(KirbyAmShuffleRosterError) as rejected:
+            generate_archive_from_fixture(player, baseline, seed=replay["seed"], player_filename=player.name)
+    assert not list(baseline.glob("*.zip"))
     line, = (record.message for record in caplog.records if record.message.startswith(ROSTER_EVIDENCE))
     proof = json.loads(line[len(ROSTER_EVIDENCE):])
     raw = proof["source_policy"]
@@ -430,6 +454,52 @@ def test_expanded_fuzz_493_remains_a_proven_missile_shortage(tmp_path, caplog, s
                 "metal_708_743_main": ["GOLEM"],
             },
         }
+
+    # The same archived input now fills, with no Missile on the old n707
+    # feeder, and the only moved Missile comes from an existing statue grant.
+    originals = []
+    generate = Main.main
+
+    def capture(*args, **kwargs):
+        originals.append(generate(*args, **kwargs))
+
+    monkeypatch.setattr(Main, "main", capture)
+    archive = generate_archive_from_fixture(
+        player, tmp_path / "with_hammer_route", seed=replay["seed"], player_filename=player.name)
+    decoded = load_multidata_from_archive(archive)
+    original, = originals
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert len(locations) == 140
+    policy = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert policy["seed"] == replay["policy_seed"]
+    assert policy[SHUFFLE_POOL_EXCHANGE][1] == "STATUE:353903"
+    before, after = shuffled_source_grants(raw, True), shuffled_source_grants(policy, True)
+    assert before.keys() == after.keys() and Counter(before.values()) == Counter(after.values())
+    assert counts_by_pool(raw, True)[0]["Normal"] == counts_by_pool(policy, True)[0]["Normal"]
+    assert after["STATUE:353901"] == "Hammer"
+    assert after["WADDLE_DOO"] == "Normal"
+    assert after["SIR_KIBBLE"] == after["GOLEM"] == "Missile"
+
+    graph = room_traversal_graph("metal_707_to_712", "east_statue_hammer", True)
+    for world in (original, tracker):
+        state, checks, goal = _swept_state(world)
+        assert (checks, goal) == (locations, True)
+        kirby = world.worlds[1]
+        assert has_graph_access(kirby, state, graph)
+        owned = frozenset(item for item in graph_items(graph) if state.has(item, 1))
+        assert owned == {"Moonlight Mansion - Hub Connection", "Moonlight Mansion - Area Key"}
+        assert graph.evaluate(SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy),
+                              owned, False, advanced_logic=False).reaches(next(iter(graph.required_targets)))
+        # Source access must not be derived from the very entrance repaired.
+        name = ("REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL"
+                " -> REGION_MOONLIGHT_MANSION/ROOM_2_13")
+        with monkeypatch.context() as no_destination:
+            no_destination.setattr(world.get_entrance(name, 1), "access_rule", lambda _: False)
+            pre_target, _, _ = _swept_state(world)
+            assert has_graph_access(kirby, pre_target, graph)
+            assert all(pre_target.has(item, 1) for item in owned)
+
 
 
 def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path, monkeypatch, caplog,
