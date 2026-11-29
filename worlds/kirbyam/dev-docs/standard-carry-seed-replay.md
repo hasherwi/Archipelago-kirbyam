@@ -68,3 +68,40 @@ archive: two 99%/100% Minimal cases hit the existing all-check guard, and
 100% Full Completion hit its existing option guard. They do not count as
 successful Radish playthroughs or generated archives. These finite samples
 test the model, not universal seed coverage or new physical routes.
+
+## Wheel Race: fill fixed, carry rollout held
+
+A staged three-crossing cap on the Wheel Race made seed **105100** work
+with the current fill hook: Standard Shuffle, 0% No Ability Weight, fixed
+statues, passive enemies/minibosses/boss-spawn randomization off, ability
+gating on, RoomSanity off, Minimal accessibility, and Area Keys either on
+or off. The assignment solver moves Wheel from the BANG_BANG grant to the
+reviewed n140 Wheelie (0x088B765C). From that source, n140 → n108 → n110 →
+n108 is three directed room crossings, including the fresh-instance return.
+The actual generated placements and reconstructed Tracker both reach all
+checks and the goal. The requested Minimal option is restored after fill.
+
+As a negative control, disabling only the existing temporary
+restrictive-fill upgrade under the capped Area Keys-on profile lets 26
+checks strand behind placed progression. All checks remain feasible with
+all inventory. The final safety audit rejects the seed before archiving it.
+That control is a fill problem, not evidence the local Wheelie is unusable.
+The Area Keys-off sample did not need the upgrade for that particular fill.
+
+A separate case still blocks activation across modes: Standard Completely
+Random **1197** at 100% No Ability Weight with randomized statues, gating
+on, Area Keys and RoomSanity off, and Minimal accessibility. Its current
+uncapped archive and Tracker reach all checks and the goal. Applying only
+the Wheel cap makes the n108 lower chest (3960567) unavailable even with
+all inventory; there is no Wheel outcome from the reviewed n140 enemy.
+The already verified statue paths exceed the limit (four crossings from
+n190 and six from n970), and different fill cannot fix an absent short
+source. The matched Off control with fixed statues still passed with the
+cap, but Shuffle 105100 at 100% newly rejects at Wheel-source selection
+with either statue setting. This is an option compatibility blocker,
+not a reason to weaken the final audit or treat an unreviewed route as
+available.
+
+The [Wheel fill replay](../test/test_wheel_carry_fill_replay.py) stages
+the cap only in the test. Production entrance rules, Advanced Missile,
+timing, and seed acceptance are unchanged.
