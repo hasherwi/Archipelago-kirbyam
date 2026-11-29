@@ -9208,6 +9208,90 @@
           "kind": "peg",
           "native_room": 510,
           "graphs": {
+            "short_flamer_burning": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_07"
+              },
+              "nodes": [
+                {
+                  "id": "peg_510:local_burning_feeder",
+                  "native_room": 514
+                },
+                {
+                  "id": "peg_510:local_burning_right",
+                  "native_room": 501
+                },
+                {
+                  "id": "peg_510:local_burning_flamer",
+                  "native_room": 501
+                },
+                {
+                  "id": "peg_510:local_burning_lower",
+                  "native_room": 510
+                },
+                {
+                  "id": "target",
+                  "native_room": 510
+                }
+              ],
+              "starts": [
+                "peg_510:local_burning_feeder"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "FLAMER",
+                "ability": "Burning",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088C95C4",
+                  "inventory_id": "room:501/template:0x088C95C4",
+                  "source_key": "FLAMER",
+                  "node": "peg_510:local_burning_flamer",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_510_7_7: Normal swallows the exact original first Flamer from the right entry, not a renamed near-lip placement or projectile."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_510:local_burning_feeder",
+                  "to": "peg_510:local_burning_right",
+                  "room_transition": true,
+                  "evidence": "docs/traversal-logic.md#peg_510_7_7: native n514 (1,4) mirror to n501 right arrival (28,12) as Normal; independent of n510 and its peg."
+                },
+                {
+                  "from": "peg_510:local_burning_right",
+                  "to": "peg_510:local_burning_flamer",
+                  "evidence": "docs/traversal-logic.md#peg_510_7_7: cross the witnessed n501 branch as Normal to the actual first Flamer."
+                },
+                {
+                  "from": "peg_510:local_burning_flamer",
+                  "to": "peg_510:local_burning_lower",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Burning"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_510_7_7: take exact n501 (14,3) mirror while retaining Burning to n510 lower (24,29)."
+                },
+                {
+                  "from": "peg_510:local_burning_lower",
+                  "to": "target",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Burning"
+                  ],
+                  "water_state": "dry",
+                  "metal_evidence": {
+                    "Burning": "docs/traversal-logic.md#peg_510_7_7: from n510 lower landing clear the actual ten dry F5 floor tiles at x8..17/y28 with Burning, then open exact chest 0x088C9114. Upper peg (7,7) remains intact."
+                  },
+                  "evidence": "docs/traversal-logic.md#peg_510_7_7: from n510 lower landing clear the actual ten dry F5 floor tiles at x8..17/y28 with Burning, then open exact chest 0x088C9114. Upper peg (7,7) remains intact."
+                }
+              ]
+            },
             "local": {
               "version": 1,
               "status": "reviewed",

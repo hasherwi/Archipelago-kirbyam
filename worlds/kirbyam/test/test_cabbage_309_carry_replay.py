@@ -31,7 +31,7 @@ def _trace(world, state, keys):
     kirby = world.worlds[1]
     policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
     gating = kirby._ability_gating_enabled()
-    graphs = {name: room_traversal_graph(TARGET, name, keys) for name in ("carry", "short_bonkers_hammer")}
+    graphs = {name: room_traversal_graph(TARGET, name, keys) for name in ("carry", "short_bonkers_hammer", "short_flamer_burning")}
     graphs["short_rocky"], = short_peg_graphs(TARGET, keys)
     trace = {}
     for name, graph in graphs.items():
@@ -83,6 +83,7 @@ def test_cabbage_active_cap_probe(
     assert trace["carry"]["sources"][0][:2] == ("0x088CEFEC", "STATUE:353900")
     assert trace["short_rocky"]["sources"][0][:2] == ("room:528/template:0x088C93A0", "ROCKY")
     assert trace["short_bonkers_hammer"]["sources"][0][:2] == ("room:515/template:0x088C9FB4", "BONKERS")
+    assert trace["short_flamer_burning"]["sources"][0][:2] == ("0x088C95C4", "FLAMER")
     record_property("baseline_source_trace", json.dumps(trace))
     if mode == 1 and weight == 0:
         assert trace["carry"]["sources"][0][-1] == ["Stone"]
@@ -154,8 +155,76 @@ def test_cabbage_active_cap_probe(
         if mode == 1 and keys == 0:
             assert trace["short_rocky"]["capped"]
             assert trace["short_rocky"]["sources"][0][-1] == ["Smash"]
+        elif mode == 1 and keys:
+            # The present bounded repair can supply the new one-room Burning
+            # witness instead of changing the unrelated Bonkers output.
+            assert trace["short_flamer_burning"]["capped"]
+            assert trace["short_flamer_burning"]["sources"][0][-1] == ["Burning"]
+            assert not trace["short_bonkers_hammer"]["capped"]
         else:
-            assert trace["short_bonkers_hammer"]["capped"]
-            assert trace["short_bonkers_hammer"]["sources"][0][-1] == ["Hammer"]
-            assert trace["short_rocky"]["capped"] is (mode == 0)
+            assert trace["short_flamer_burning"]["capped"]
+            assert trace["short_bonkers_hammer"]["capped"] and trace["short_rocky"]["capped"]
         record_property("capped_source_trace", json.dumps(trace))
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from types import SimpleNamespace
+
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=0, room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 105100, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert CHECK in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "short_flamer_burning", bool(keys))
+    feeder = "REGION_CABBAGE_CAVERN/ROOM_3_07"
+    target_side = "REGION_CABBAGE_CAVERN/ROOM_3_09"
+    permission = "Burning Ability"
+    assert graph.access_region == feeder
+    assert [(s.source_key, s.identity, s.renewable) for s in graph.placements] == [("FLAMER", "0x088C95C4", False)]
+    assert graph.required_guaranteed_source == ("FLAMER", "Burning") and graph.requires_fixed_grant
+    assert not graph_items(graph)  # The entire carrier lies within Cabbage after its entry/key.
+    nodes = {n.key: n.room for n in graph.nodes}
+    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [(514, 501), (501, 510)]
+    assert graph.routes[-2].required_equipment == {"Burning"}
+    assert graph.routes[-1].water_state == "dry" and graph.routes[-1].capability == "metal"
+    assert not any(r.opens or r.source == "target" for r in graph.routes)
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        raw = world._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(world, raw)
+        assert resolver.grant("FLAMER", lambda _: True).guaranteed == {"Burning"}
+        carried = graph.evaluate(resolver, frozenset({permission}), bool(gating), advanced_logic=False)
+        assert any(pos.node == "target" and pos.equipped == "Burning" and pos.carried_room_transitions == 1
+                   for pos in carried.positions)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == CHECK)
+        state, _, _ = _swept_state(multiworld)
+        assert chest.can_reach(state) and state.can_reach_region(feeder, 1)
+        if keys:
+            no_key = state.copy()
+            key = "Cabbage Cavern - Area Key"
+            assert no_key.has(key, 1)
+            while no_key.has(key, 1):
+                no_key.remove(world.create_item(key))
+            assert not no_key.can_reach_region(feeder, 1) and not chest.can_reach(no_key)
+        simulated = SimpleNamespace(has=lambda name, player: name == permission,
+                                    can_reach_region=lambda name, player: name == feeder)
+        assert chest.access_rule(simulated)
+        simulated.can_reach_region = lambda name, player: name == target_side
+        assert not chest.access_rule(simulated)
+        simulated.can_reach_region = lambda name, player: name == feeder
+        simulated.has = lambda *args: False
+        assert chest.access_rule(simulated) is not bool(gating)
+        for wrong in (policy(1, pool=["Fire"]), policy(2, pool=["Burning"]), policy(2, pool=["Burning"], weight=100)):
+            assert not graph.evaluate(wrong, frozenset({permission}), bool(gating),
+                                      allow_documented_retries=True).reaches("target")
+        with monkeypatch.context() as cut:
+            cut.setattr(chest, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(feeder, 1)
+            assert CHECK not in checks

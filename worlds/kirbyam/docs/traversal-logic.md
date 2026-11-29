@@ -1227,6 +1227,33 @@ The route reuses the same three-crossing Rocky graph; only the witnessed
 keys-off equipment substitution is enabled. The existing Stone and Hammer
 paths and production carry cutoff are unchanged.
 
+**Short lower Burning alternative.** Enter native n514 from independently
+reachable Cabbage 3-07 and take its actual west mirror (1,4) to the n501
+right arrival (28,12) as Normal. In the stock replay this occurs at f1162.
+Kirby swallows the first original Flamer (`0x088C95C4`, callback f3311),
+equipping Burning at f3480. The original n501 (14,3) mirror leads to the
+n510 lower-right landing (24,29) at f4378: one room crossing with Burning.
+The original lower Bomb Block approach and dry Burning attacks clear all ten
+lower F5 at x8-17/y28 at f4620, leaving the upper F6 peg (7,7) intact.
+Up at exact native chest `0x088C9114` sets the local award for `3960576` at
+f4683. There is no AP acknowledgment for this stock controller trace.
+
+Two cold stock runs matched; four omissions (mirror, swallow, bank, and
+chest inputs) did not produce the award. P1 hurt protection was active only
+while approaching/retaining the ability in n501, f1251 through before f4299;
+doors, the n510 bank, and award were unguarded. The same tape with no guard
+did not survive the source approach, so it does not prove One-Hit completion.
+Controller SHA-256 `6436f3cef67852e70b5dd3f28d3e7e4449f3976e7f3b8ba89d123f9ecd0f86c4`.
+An independent shorter-start corroboration used the other Flamer,
+`0x088C95E8`, not the source claimed by the main witness.
+
+The fixed native grant must actually be Burning; the route does not infer
+a live random drop. It respects Burning permission under ability gating.
+The two mirrors are within Cabbage: the independently reachable 3-07
+feeder already applies the area's entry requirements when keys are enabled.
+This chest-only OR witness does not change the existing Stone/Hammer
+routes, either exit of n510, or the production carry cutoff.
+
 #### `peg_513_4_7`
 
 **Short Smash witness.** The original n528 Rocky at `0x088C93A0` grants
