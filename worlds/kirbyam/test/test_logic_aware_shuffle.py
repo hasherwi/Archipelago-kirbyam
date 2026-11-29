@@ -318,11 +318,12 @@ def _omit_short_batty_707(monkeypatch):
     monkeypatch.delitem(row["graphs"], "short_upper_batty_smash")
 
 
-def _omit_local_stone_537(monkeypatch):
+def _omit_later_local_537(monkeypatch):
     from ..traversal_data import room_traversal_targets
 
     row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_537_beginning_notes")
     monkeypatch.delitem(row["graphs"], "local_fixed_sparky_stone")
+    monkeypatch.delitem(row["graphs"], "local_fixed_cookin_smash")
 
 
 def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog, monkeypatch):
@@ -333,7 +334,7 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     _omit_local_smash_216(monkeypatch)
     _omit_fixed_ufo_216(monkeypatch)
     _omit_fixed_foley_216(monkeypatch)
-    _omit_local_stone_537(monkeypatch)
+    _omit_later_local_537(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
 
 
@@ -366,7 +367,7 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
     _omit_local_smash_216(monkeypatch)
     _omit_fixed_ufo_216(monkeypatch)
     _omit_fixed_foley_216(monkeypatch)
-    _omit_local_stone_537(monkeypatch)
+    _omit_later_local_537(monkeypatch)
     import Main
 
     from ..traversal_data import room_traversal_targets
@@ -426,6 +427,34 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
         for inspect in (build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows):
             with pytest.raises(ValueError, match="exchange"):
                 inspect(invalid, statues)
+
+def test_latest_catalog_archived_fuzz_63_preserves_complete_archive(tmp_path, monkeypatch):
+    import Main
+
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    worlds = []
+    run_main = Main.main
+
+    def capture(*args, **kwargs):
+        world = run_main(*args, **kwargs)
+        worlds.append(world)
+        return world
+
+    monkeypatch.setattr(Main, "main", capture)
+    fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_63.yaml"
+    archive = generate_archive_from_fixture(fixture, tmp_path, seed=98094939, player_filename="63-0.yaml")
+    original, = worlds
+    decoded = load_multidata_from_archive(archive)
+    tracker = _rebuild_filled_archive(decoded, original)
+    checks = frozenset(decoded["locations"][1])
+    assert len(checks) == 140 and {3960514, 3960572} <= checks
+    assert _swept_state(tracker)[1:] == _swept_state(original)[1:] == (checks, True)
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == 6888569353697909288 and SHUFFLE_POOL_EXCHANGE not in raw
+    before = shuffled_source_grants({k: v for k, v in raw.items() if k != SHUFFLE_SOURCE_SWAPS}, True)
+    assert Counter(shuffled_source_grants(raw, True).values()) == Counter(before.values())
+
 
 def test_room16_shuffle_can_trade_unused_single_copy_enemy_grant(monkeypatch):
     _omit_local_smash_216(monkeypatch)
@@ -717,80 +746,66 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
 
 
 
-def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unresolved(tmp_path, monkeypatch, shuffle_roster_replay):
+def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unresolved(
+        tmp_path, monkeypatch, shuffle_roster_replay):
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import room_traversal_targets
 
     player, replay = shuffle_roster_replay(2)
-    target_id = "metal_557_goal1_tomato"
-    row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
-    top_id = "metal_205_to_209_top"
-    top = next(r for r in room_traversal_targets("metal") if r["id"] == top_id)
-    peppermint_id = "metal_216_chest"
-    peppermint = next(r for r in room_traversal_targets("metal") if r["id"] == peppermint_id)
-    spray_id = "peg_221_41_12"
-    spray = next(r for r in room_traversal_targets("peg") if r["id"] == spray_id)
+    rows = {row["id"]: row for kind in ("metal", "peg") for row in room_traversal_targets(kind)}
+    witnesses = {
+        "metal_205_to_209_top": "short_fixed_bonkers_ufo",
+        "metal_216_chest": "peppermint291_short_fixed_foley_hammer",
+        "peg_221_41_12": "short_ordinary_ufo_stone",
+        "peg_513_4_7": "local_fixed_foley_hammer",
+        "peg_204_62_4": "short_local_cookin_smash",
+        "peg_605_12_24": "short_lower_foley_hammer",
+        "metal_537_beginning_notes": "local_fixed_cookin_smash",
+    }
+    goal1 = "metal_557_goal1_tomato"
+
+    def omit(patch, target):
+        graph = witnesses[target]
+        if target == "metal_205_to_209_top":
+            _omit_ufo_witness(patch, rows[target], graph, "peppermint_7_07_bonkers_ufo")
+        else:
+            patch.delitem(rows[target]["graphs"], graph)
+
+    def generate(directory):
+        generate_archive_from_fixture(player, tmp_path / directory, seed=replay["seed"],
+                                      player_filename=player.name)
+
     with monkeypatch.context() as historical:
         _omit_short_rocky_557(historical)
-        historical.delitem(row["graphs"], "short_sparky_burning")
-        _omit_ufo_witness(historical, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
-        historical.delitem(peppermint["graphs"], "peppermint291_short_fixed_foley_hammer")
-        historical.delitem(spray["graphs"], "short_ordinary_ufo_stone")
+        historical.delitem(rows[goal1]["graphs"], "short_sparky_burning")
+        for target in witnesses:
+            omit(historical, target)
         with pytest.raises(KirbyAmShuffleRosterError) as cut:
-            generate_archive_from_fixture(player, tmp_path / "without_short_burning", seed=replay["seed"],
-                                          player_filename=player.name)
+            generate("without_short_routes")
     kind, evidence = cut.value._kirby_source_planning
     assert kind == "reviewed_roster_shortage"
     assert evidence["roster_shortage"] == {
         "abilities": ["Hammer", "Smash", "Stone"], "pool": "enemy", "available": 3,
-        "targets": {"metal_205_to_209_top": ["BONKERS"], target_id: ["MASTER_HAND"],
+        "targets": {"metal_205_to_209_top": ["BONKERS"], goal1: ["MASTER_HAND"],
                     "peg_221_41_12": ["GIANT_ROCKY"], "peg_513_4_7": ["FOLEY", "ROCKY"]},
     }
 
-    with pytest.raises(ValueError, match="bounded assignment search") as current:
-        generate_archive_from_fixture(player, tmp_path / "with_reviewed_short_routes", seed=replay["seed"],
-                                      player_filename=player.name)
-    assert not isinstance(current.value, KirbyAmShuffleRosterError)
-    kind, details = current.value._kirby_source_planning
-    assert kind == "source_search_exhausted" and details["candidate_limit_reached"]
-    assert details["initial_roster_shortage"] is None
-    assert target_id not in details["initial_unsatisfied_targets"]
-    assert top_id not in details["initial_unsatisfied_targets"]
-    assert peppermint_id not in details["initial_unsatisfied_targets"]
-    assert spray_id not in details["initial_unsatisfied_targets"]
+    def unresolved(directory):
+        with pytest.raises(ValueError, match="bounded assignment search") as failure:
+            generate(directory)
+        assert not isinstance(failure.value, KirbyAmShuffleRosterError)
+        kind, details = failure.value._kirby_source_planning
+        assert kind == "source_search_exhausted" and details["candidate_limit_reached"]
+        assert details["initial_roster_shortage"] is None
+        return set(details["initial_unsatisfied_targets"])
 
-    with monkeypatch.context() as old_top:
-        _omit_ufo_witness(old_top, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
-        with pytest.raises(ValueError, match="bounded assignment search") as old:
-            generate_archive_from_fixture(player, tmp_path / "without_bonkers_ufo", seed=replay["seed"],
-                                          player_filename=player.name)
-    old_kind, old_details = old.value._kirby_source_planning
-    assert old_kind == "source_search_exhausted" and old_details["candidate_limit_reached"]
-    assert target_id not in old_details["initial_unsatisfied_targets"]
-    assert top_id in old_details["initial_unsatisfied_targets"]
-    assert peppermint_id not in old_details["initial_unsatisfied_targets"]
-
-    with monkeypatch.context() as old_peppermint:
-        old_peppermint.delitem(peppermint["graphs"], "peppermint291_short_fixed_foley_hammer")
-        with pytest.raises(ValueError, match="bounded assignment search") as old:
-            generate_archive_from_fixture(player, tmp_path / "without_foley_hammer", seed=replay["seed"],
-                                          player_filename=player.name)
-    old_kind, old_details = old.value._kirby_source_planning
-    assert old_kind == "source_search_exhausted" and old_details["candidate_limit_reached"]
-    assert peppermint_id in old_details["initial_unsatisfied_targets"]
-    assert top_id not in old_details["initial_unsatisfied_targets"]
-
-    with monkeypatch.context() as without_spray:
-        without_spray.delitem(spray["graphs"], "short_ordinary_ufo_stone")
-        with pytest.raises(ValueError, match="bounded assignment search") as old:
-            generate_archive_from_fixture(player, tmp_path / "without_ufo_stone", seed=replay["seed"],
-                                          player_filename=player.name)
-    old_kind, old_details = old.value._kirby_source_planning
-    assert old_kind == "source_search_exhausted" and old_details["candidate_limit_reached"]
-    assert spray_id in old_details["initial_unsatisfied_targets"]
-    assert peppermint_id not in old_details["initial_unsatisfied_targets"]
+    present = unresolved("with_short_routes")
+    assert not ({goal1} | witnesses.keys()) & present
+    for target, name in witnesses.items():
+        with monkeypatch.context() as patch:
+            omit(patch, target)
+            assert unresolved(f"without_{name}") == present | {target}
     assert not list(tmp_path.rglob("*.zip"))
-
 
 
 def _omit_ufo_witness(monkeypatch, target, graph, permission_name):
@@ -953,13 +968,16 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..peg_traversal import short_peg_graphs
     from ..special_route_data import SPECIAL_ROUTE_PROFILES
-    from ..traversal_data import graph_items, has_graph_access
+    from ..traversal_data import graph_items, has_graph_access, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     player, replay = shuffle_roster_replay(463)
     target_id = "peg_605_12_24"
     wheel = SPECIAL_ROUTE_PROFILES["short_peg_witnesses"][target_id]["alternatives"][0]
     with monkeypatch.context() as prior:
+        # Restore the immediate predecessor; lower Foley was reviewed later.
+        radish = next(row for row in room_traversal_targets("peg") if row["id"] == target_id)
+        prior.delitem(radish["graphs"], "short_lower_foley_hammer")
         prior.delitem(wheel, "equipment_alternatives")
         short_peg_graphs.cache_clear()
         try:

@@ -902,6 +902,31 @@ none; Pengy/Cookin/Chip/BrontoBurt
 - Path: 190, 801, 290, 210, 227, 204.
 - Qualification: Ordinary BoxBoxer combat retaining Stone assumed; native strength/damage eligibility verified. Post-boss Stone puff and210-to227 transition replayed, not full combat. Only alternate227 Happy Notes entrance is peg gated.
 
+**Fixed local Cookin Smash alternative.**
+
+Seed 234 starts at the canonical n204 east arrival (73,4) from n203
+(1,18). Kirby reaches the original Cookin 0x088BEA6C as Normal without
+opening the peg. Wait for Cookin to deflate, then inhale the body;
+the genuine fixed-Shuffle grant is Smash (original swallow callback
+f1769). Smoke and other spawned objects are not copy sources.
+
+Grounded Right+B uses the Hammer move while holding Smash. The original
+F6 at (62,4) clears at f2364, opening the exact n204 (64,8) mirror
+to n227 (27,2). Original chest 0x088C026C sets event 1 and native
+flag 27 mask 0x08 at f2848 for Music Sheet #2, check #3960515. The
+neighboring ordinary mirror and check are not granted. The two cold
+runs match. Omitting Cookin intake, the strike, portal Up or chest Up
+each suppresses the native reward. The P1 hurt guard is used only
+during enemy approach, acquisition/retention and post-portal approach,
+not for the peg, mirror or exact award. Stock timing, no AP receipt
+or One-Hit claim. Controller SHA-256
+`0f3e209f891dbfe862fcb8e0c507e4cd75dcfb11d75f9317a1d110a47b6e5010`.
+
+The fixed branch requires independent n203 access and retains the
+Peppermint Area Key and Smash unlock requirements when enabled. The
+archived seed 831451984 already assigns Smash to Cookin. This branch
+removes that initial blocker but does not make the seed generate.
+
 #### `peg_218_9_33`
 
 AP region: `REGION_PEPPERMINT_PALACE/ROOM_7_23`.
@@ -1337,6 +1362,25 @@ Original Rocky in the n528 east shaft (template `0x088C93A0`) is accessible from
 - Stock Rocky replay: enter n528 from the upper n513 west door as Normal, get Stone from the original Rocky, and return through n528 (21,31) to n513 (4,6). From there Stone pounded (4,7) (F6→00); a regular slide cleared the lower F1 at (5,18); the actual n513 door (27,18), record `0x0889D7E2`, reached n515 (12,3). One native transition carried to the peg, two through the exit, 9 HP and Stone retained; no AP award was tested. Controller trace SHA-256: `f0b387fad2d1376dd9180ce33476e79f36c16644038a641f5608010b12329517`.
 
 - Shuffled seed 1071 replay: in an isolated boot-location-only fixture, Normal took the real n528 mirror to n513 (4,6), swallowed the original upper Foley (`0x088C9B50`, not a projectile) for its seed-assigned Stone, then pounded (4,7), slid through the lower F1 at (5,18), and used the same door to n515. Zero transitions carrying Stone to the peg and one through the exit; 6 HP retained. The n515 destination is the isolated upper-right return shaft, not the lower small-chest compartment. No check award or AP report was tested. Controller trace SHA-256: `47fcc9ad78e5b9237e423bf8810c7c3ccb51ba959772673d800a00d40eb84e81`.
+
+**Fixed upper Foley Hammer alternative.**
+
+Seed 176 repeats the existing upper approach: an independently reachable
+upper n513 can use (2,5) to n528 (21,32) as Normal. The new replay starts at
+that canonical n528 landing, then takes the original n528 (21,31) mirror
+back to n513 (4,6). Swallowing original upper Foley 0x088C9B50 at f1253
+gives actual fixed Hammer (copy byte 17). It is the original fallen parent,
+not a leaf or a live grant. Hammer clears exact F6 peg (4,7) at f1467
+without an equipped room crossing. The first two crossings were Normal.
+
+The proof verifies the same-room upper-to-lower transition only. It
+also shows the separate lower F1 (5,18) and actual n513 (27,18) mirror
+to the isolated n515 (12,3) upper arrival, not a 3-15 chest or the rest of
+n515. Two cold runs match. Omitting the copy, F6, F1, or final mirror stops
+at its expected stage. P1 damage-only guard is used on the Foley approach
+and later lower approach, not during either actual obstacle hit or mirror;
+no AP receipt or One-Hit claim. Controller SHA-256
+`311477083a17fea19ce8a27dfe22e7b89e0f685dcc95604d1394b3bd7d5686dd`.
 
 #### `peg_527_18_13`
 

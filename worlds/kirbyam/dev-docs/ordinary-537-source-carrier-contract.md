@@ -61,6 +61,32 @@ while finding a roster, then still checks that roster against the full rules.
 This preserves previously solvable assignments without claiming the old
 four-location Missile shortage is still necessary under all current routes.
 
+## Local fixed Cookin Smash
+
+Standard fixed-Shuffle seed 234 starts at the already independently proven
+n536 (20,2) western mirror approach. The actual native mirror enters n537
+at its western covered landing (3,9), Normal. Kirby directly inhales
+original Cookin (0x088B5F18), not its smoke, with the fixed Smash copy
+callback at f1340 (copy byte 22). No ability-carry transitions follow the
+copy. The existing n536 canonical right-landing Normal feeder qualifies
+access without using the n537 chest or eastern entry.
+
+At the dry bank, perform unguarded Down+B while equipped with Smash.
+The embedded Stone move clears all four original F5 cells (30–31,6–7) by
+f2086, without equipping ordinary Stone. Up at original chest 0x088B5FA8
+sets event 1 and native flag 1 at f2291 with 6 HP (AP #3960514). The two
+cold replays match, and omitting copy, bank attack or final Up suppresses
+the exact reward. The P1 hurt guard ends before the bank action. No
+other room exit, RoomSanity, AP acknowledgement or One-Hit claim.
+Controller SHA-256
+`22f6db3a04fa0fbf3103af796cf8a6b84651733768cd52c36bbea9c182e8930e`.
+
+The exact graph uses independently reachable n536, fixed Cookin Smash
+and the Smash unlock when gated. Existing area-entry key logic is
+unchanged. Raw case2 (831451984) uses this same fixed grant and no
+longer lists Beginning Notes as initially blocked, but it still hits
+its unchanged generation search budget.
+
 ## Exact directed route
 
 `native-537-stone-source-carrier-acceptance.json`, exact Git blob

@@ -397,3 +397,50 @@ def test_fixed_local_sparky_stone_uses_the_west_feeder_generation_and_tracker(tm
             separate, checks, _ = _swept_state(multiworld)
             assert separate.can_reach_region(expected_access, 1)
             assert 3960514 not in checks
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_fixed_local_cookin_smash_uses_only_the_west_feeder(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from ..traversal_data import has_graph_access
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, ability_randomization_passive_enemies=0,
+                   ability_randomization_minibosses=0, room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 234, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    graph = room_traversal_graph(TARGET, "local_fixed_cookin_smash", bool(keys))
+    assert graph.access_region == "REGION_RAINBOW_ROUTE/ROOM_1_38" and not graph_items(graph)
+    assert graph.required_guaranteed_source == ("COOKIN", "Smash") and graph.requires_fixed_grant
+    source, = graph.placements
+    assert (source.source_key, source.identity, source.renewable) == ("COOKIN", "room:537/template:0x088B5F18", False)
+    assert [route.room_transition for route in graph.routes] == [True, False, False]
+    assert graph.routes[0].required_equipment == {"Normal"}
+    bank = graph.routes[-1]
+    assert bank.allowed_abilities == {"Smash"} and bank.water_state == "dry" and bank.target == END
+    assert all(route.source != END and route.opens is None for route in graph.routes)
+    expected = frozenset(decoded["locations"][1])
+    assert 3960514 in expected
+    owned = frozenset({"Smash Ability"})
+
+    for multiworld in (original, tracker):
+        state, reached, goal = _swept_state(multiworld)
+        assert (reached, goal) == (expected, True)
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("COOKIN", lambda _: True).guaranteed == {"Smash"}
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(p.node == END and p.carried_room_transitions == 0 for p in result.positions)
+        assert not graph.evaluate(resolver, frozenset(), True).reaches(END)
+        assert not replace(graph, placements=()).evaluate(resolver, owned, bool(gating)).reaches(END)
+        assert has_graph_access(world, state, graph)
+        with monkeypatch.context() as no_target:
+            chest = multiworld.get_location(data.locations[LOCATION].label, 1)
+            no_target.setattr(chest, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert has_graph_access(world, independent, graph) and 3960514 not in checks
+
+    for bad in (policy(), policy(1, pool=["Stone"]), policy(2, pool=["Smash"], weight=0)):
+        assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(END)

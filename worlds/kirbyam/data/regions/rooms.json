@@ -4434,6 +4434,85 @@
                 }
               ]
             },
+            "local_fixed_cookin_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_38"
+              },
+              "nodes": [
+                {
+                  "id": "metal_537:local_smash_feeder",
+                  "native_room": 536
+                },
+                {
+                  "id": "metal_537:local_smash_arrival",
+                  "native_room": 537
+                },
+                {
+                  "id": "metal_537:local_smash_cookin",
+                  "native_room": 537
+                },
+                {
+                  "id": "metal_537:chest",
+                  "native_room": 537
+                }
+              ],
+              "starts": [
+                "metal_537:local_smash_feeder"
+              ],
+              "required_targets": [
+                "metal_537:chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "COOKIN",
+                "ability": "Smash",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "inventory_id": "room:537/template:0x088B5F18",
+                  "node": "metal_537:local_smash_cookin",
+                  "acquisition_evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-cookin-smash: original west Cookin is inhaled as Normal before the dry bank and gives actual fixed Smash. No smoke, retry or item-only source."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_537:local_smash_feeder",
+                  "to": "metal_537:local_smash_arrival",
+                  "room_transition": true,
+                  "movement": "ladder",
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-sparky-stone: from n536 canonical right landing descend the right ladder, pulse flight across pits, and use the west shaft to the upper mirror (20,2), entering n537 western covered landing (3,9) as Normal.",
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "metal_537:local_smash_arrival",
+                  "to": "metal_537:local_smash_cookin",
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-cookin-smash: from actual n537 west arrival, remain Normal to the original west Cookin before the bank.",
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "metal_537:local_smash_cookin",
+                  "to": "metal_537:chest",
+                  "capability": "metal",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "water_state": "dry",
+                  "metal_evidence": {
+                    "Smash": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-cookin-smash: dry unguarded Down+B Stone move while still equipped with Smash clears the four stock F5 (30\u201331,6\u20137). Up at exact chest 0x088B5FA8 sets flag 1, AP3960514. It does not grant any other room access."
+                  },
+                  "evidence": "dev-docs/ordinary-537-source-carrier-contract.md#local-fixed-cookin-smash: dry unguarded Down+B Stone move while still equipped with Smash clears the four stock F5 (30\u201331,6\u20137). Up at exact chest 0x088B5FA8 sets flag 1, AP3960514. It does not grant any other room access.",
+                  "required_equipment": [
+                    "Smash"
+                  ]
+                }
+              ]
+            },
             "stock_bombar_short_missile": {
               "version": 1,
               "status": "reviewed",
@@ -10452,6 +10531,93 @@
                   "opens": "peg_513_4_7"
                 }
               ]
+            },
+            "local_fixed_foley_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CABBAGE_CAVERN/ROOM_3_13"
+              },
+              "nodes": [
+                {
+                  "id": "north_513",
+                  "native_room": 513
+                },
+                {
+                  "id": "east_528_arrival",
+                  "native_room": 528
+                },
+                {
+                  "id": "upper_foley",
+                  "native_room": 513
+                },
+                {
+                  "id": "target",
+                  "native_room": 513
+                }
+              ],
+              "starts": [
+                "north_513"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "sources": [
+                {
+                  "node": "upper_foley",
+                  "inventory_id": "room:513/template:0x088C9B50",
+                  "renewable": false,
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_513_4_7 native seed 176: the original upper n513 Foley (0x088C9B50) is swallowed as Normal at f1253 and gives fixed Hammer. The fallen parent retains its initialized fixed grant; leaves are not copy sources."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "north_513",
+                  "to": "east_528_arrival",
+                  "evidence": "Normal takes n513 west (2,5) to n528 (21,32), arrival (328,505).",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Observed native entry in the controller trace.",
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ],
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "east_528_arrival",
+                  "to": "upper_foley",
+                  "evidence": "Normal takes the observed n528 (21,31) return to n513 (4,6); the original upper Foley is just ahead.",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Observed native entry in the controller trace.",
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ],
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "upper_foley",
+                  "to": "target",
+                  "evidence": "docs/traversal-logic.md#peg_513_4_7 native seed 176: original unguarded Hammer strike clears the same-room F6 peg at f1467 and reaches the exact n513 lower compartment. A further original F1 opens the separate n515 upper approach; no 3-15 chest or other compartment is implied.",
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "opens": "peg_513_4_7",
+                  "required_equipment": [
+                    "Hammer"
+                  ]
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "FOLEY",
+                "ability": "Hammer",
+                "fixed": true
+              }
             },
             "short_rocky_smash": {
               "version": 1,
@@ -19289,6 +19455,84 @@
                 "target"
               ]
             },
+            "short_local_cookin_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_PEPPERMINT_PALACE/ROOM_7_11"
+              },
+              "nodes": [
+                {
+                  "id": "east_exit203",
+                  "native_room": 203
+                },
+                {
+                  "id": "east_arrival204",
+                  "native_room": 204
+                },
+                {
+                  "id": "cookin",
+                  "native_room": 204
+                },
+                {
+                  "id": "target",
+                  "native_room": 204
+                }
+              ],
+              "starts": [
+                "east_exit203"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "sources": [
+                {
+                  "node": "cookin",
+                  "inventory_id": "room:204/template:0x088BEA6C",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_204_62_4 native seed 234 fixed Cookin Smash: the original puffy Cookin deflates; Kirby directly inhales and swallows the resulting parent. The fixed grant is Smash, not smoke or any generated object."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "COOKIN",
+                "ability": "Smash",
+                "fixed": true
+              },
+              "routes": [
+                {
+                  "from": "east_exit203",
+                  "to": "east_arrival204",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_204_62_4 native seed 234 fixed Cookin Smash: use original n203(1,18) to n204(73,4), before the peg or any copy."
+                },
+                {
+                  "from": "east_arrival204",
+                  "to": "cookin",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_204_62_4 native seed 234 fixed Cookin Smash: fly over the original unopened peg from the east approach and reach exactly the pre-gate Cookin body."
+                },
+                {
+                  "from": "cookin",
+                  "to": "target",
+                  "required_equipment": [
+                    "Smash"
+                  ],
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Smash"
+                  ],
+                  "opens": "peg_204_62_4",
+                  "evidence": "docs/traversal-logic.md#peg_204_62_4 native seed 234 fixed Cookin Smash: grounded Right+B Hammer move drives the original F6 peg (62,4) and opens the exact local door (64,8). The native follow-up lands at n227(27,2) and awards Music Sheet #2 (#3960515), not the neighboring ordinary mirror."
+                }
+              ]
+            },
             "carry": {
               "version": 1,
               "status": "reviewed",
@@ -21111,6 +21355,112 @@
               ],
               "required_targets": [
                 "target"
+              ]
+            },
+            "short_lower_foley_hammer": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RADISH_RUINS/ROOM_8_05"
+              },
+              "nodes": [
+                {
+                  "id": "611_to_601",
+                  "native_room": 611
+                },
+                {
+                  "id": "601_canonical_lower",
+                  "native_room": 601
+                },
+                {
+                  "id": "605_ordinary_approach",
+                  "native_room": 605
+                },
+                {
+                  "id": "606_bottom_foley",
+                  "native_room": 606
+                },
+                {
+                  "id": "605_west_return",
+                  "native_room": 605
+                },
+                {
+                  "id": "target",
+                  "native_room": 605
+                }
+              ],
+              "starts": [
+                "611_to_601"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "sources": [
+                {
+                  "inventory_id": "room:606/template:0x088CFC64",
+                  "node": "606_bottom_foley",
+                  "acquisition_evidence": "dev-docs/priority-obstacle-source-compartments.md native seed 176 lower Foley Hammer: original lower n606 Foley approached from the first west ladder and swallowed directly after deflating; no leaf or live retry."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "FOLEY",
+                "ability": "Hammer",
+                "fixed": true
+              },
+              "routes": [
+                {
+                  "from": "611_to_601",
+                  "to": "601_canonical_lower",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "area_key_items": [
+                    "Radish Ruins - Area Key"
+                  ],
+                  "evidence": "dev-docs/priority-obstacle-source-compartments.md native seed 176 lower Foley Hammer: independently reachable n611 leads to canonical n601 (4,9) without the target peg."
+                },
+                {
+                  "from": "601_canonical_lower",
+                  "to": "605_ordinary_approach",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/priority-obstacle-source-compartments.md native seed 176 lower Foley Hammer: Normal slides through original F1 at (5,8), then takes n601 (112,3) to n605 (3,18) without the eastern F1."
+                },
+                {
+                  "from": "605_ordinary_approach",
+                  "to": "606_bottom_foley",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/priority-obstacle-source-compartments.md native seed 176 lower Foley Hammer: use n605 (7,16) to n606 (16,44), reach original lower Foley below the weight rocks by the west ladder; no peg bootstrap."
+                },
+                {
+                  "from": "606_bottom_foley",
+                  "to": "605_west_return",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "evidence": "dev-docs/priority-obstacle-source-compartments.md native seed 176 lower Foley Hammer: return through n606 (16,43) to n605 (7,17), one equipped crossing."
+                },
+                {
+                  "from": "605_west_return",
+                  "to": "target",
+                  "required_equipment": [
+                    "Hammer"
+                  ],
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Hammer"
+                  ],
+                  "opens": "peg_605_12_24",
+                  "movement": "standing_crumble_floor",
+                  "evidence": "dev-docs/priority-obstacle-source-compartments.md native seed 176 lower Foley Hammer: the original floor crumbles from above, then exact grounded Hammer strike drives original peg (12,24). Opens only existing 605\u2192610 door and exact n610 Vitality #3960302."
+                }
               ]
             },
             "carry": {

@@ -156,6 +156,32 @@ it restores a certified Radish source shortage. The native controller
 proof uses a separate fixed-Shuffle seed with matching Wheelie and
 Bonkers grants, not a physical replay of that entire archived seed.
 
+### Lower n606 Foley Hammer alternative
+
+A matching Standard Shuffle seed 176 replay starts at the same canonical
+n601 landing (4,9) from independently reachable n611. The Normal slide
+opens the original F1 at (5,8); the same route takes n601 (112,3) to n605
+(3,18), then ordinary n605 (7,16) to n606 (16,44), before the peg.
+
+Reach the first west ladder and directly inhale original lower Foley
+0x088CFC64 from near (120,617). The original type-34 parent gives fixed
+Hammer (copy callback f4844, Hammer equipped by f5033), not leaves or
+a live roll. The only equipped crossing is n606 (16,43) to n605 (7,17).
+The stock floor crumbles from above, and grounded Hammer strikes the
+same peg (12,24). The exact n605 (11,28) mirror leads to n610 and the
+original chest 0x088CFD64 awards Vitality #3960302 at f6182 with 6 HP.
+Two cold runs match; omitting the source or peg fails, and omitting
+final Up reaches n610 but does not set the native award bit. The approved
+damage guard is used only before and during capture, not after contact
+or for the peg, mirror or award. No retiming, AP receipt or One-Hit claim.
+Controller SHA-256
+`30f76b864400bd46c79d15f6ec31f2b29bccab8a05f199972887e94cefa03f8d`.
+
+The graph retains the Radish key and Hammer permission when enabled. It
+needs neither the concealed n604 mirror nor the original upper Bonkers.
+It removes one otherwise-unmet source witness for exact case2
+(831451984), which still exhausts its existing search budget.
+
 ## Cabbage Cavern 3-09 peg and chest
 
 The existing native 528 east-shaft Rocky (`0x088C93A0`) has a separately
