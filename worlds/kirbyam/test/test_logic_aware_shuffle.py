@@ -228,6 +228,8 @@ def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path,
 
     top = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_205_to_209_top")
     _omit_ufo_witness(monkeypatch, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
+    spray = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_221_41_12")
+    monkeypatch.delitem(spray["graphs"], "short_ordinary_ufo_stone")
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
     with pytest.raises(KirbyAmShuffleRosterError):
@@ -726,11 +728,14 @@ def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unreso
     top = next(r for r in room_traversal_targets("metal") if r["id"] == top_id)
     peppermint_id = "metal_216_chest"
     peppermint = next(r for r in room_traversal_targets("metal") if r["id"] == peppermint_id)
+    spray_id = "peg_221_41_12"
+    spray = next(r for r in room_traversal_targets("peg") if r["id"] == spray_id)
     with monkeypatch.context() as historical:
         _omit_short_rocky_557(historical)
         historical.delitem(row["graphs"], "short_sparky_burning")
         _omit_ufo_witness(historical, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
         historical.delitem(peppermint["graphs"], "peppermint291_short_fixed_foley_hammer")
+        historical.delitem(spray["graphs"], "short_ordinary_ufo_stone")
         with pytest.raises(KirbyAmShuffleRosterError) as cut:
             generate_archive_from_fixture(player, tmp_path / "without_short_burning", seed=replay["seed"],
                                           player_filename=player.name)
@@ -743,7 +748,7 @@ def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unreso
     }
 
     with pytest.raises(ValueError, match="bounded assignment search") as current:
-        generate_archive_from_fixture(player, tmp_path / "with_all_three_short_routes", seed=replay["seed"],
+        generate_archive_from_fixture(player, tmp_path / "with_reviewed_short_routes", seed=replay["seed"],
                                       player_filename=player.name)
     assert not isinstance(current.value, KirbyAmShuffleRosterError)
     kind, details = current.value._kirby_source_planning
@@ -752,6 +757,7 @@ def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unreso
     assert target_id not in details["initial_unsatisfied_targets"]
     assert top_id not in details["initial_unsatisfied_targets"]
     assert peppermint_id not in details["initial_unsatisfied_targets"]
+    assert spray_id not in details["initial_unsatisfied_targets"]
 
     with monkeypatch.context() as old_top:
         _omit_ufo_witness(old_top, top, "short_fixed_bonkers_ufo", "peppermint_7_07_bonkers_ufo")
@@ -773,6 +779,16 @@ def test_archived_fuzz_2_verified_routes_reduce_blockers_but_seed_remains_unreso
     assert old_kind == "source_search_exhausted" and old_details["candidate_limit_reached"]
     assert peppermint_id in old_details["initial_unsatisfied_targets"]
     assert top_id not in old_details["initial_unsatisfied_targets"]
+
+    with monkeypatch.context() as without_spray:
+        without_spray.delitem(spray["graphs"], "short_ordinary_ufo_stone")
+        with pytest.raises(ValueError, match="bounded assignment search") as old:
+            generate_archive_from_fixture(player, tmp_path / "without_ufo_stone", seed=replay["seed"],
+                                          player_filename=player.name)
+    old_kind, old_details = old.value._kirby_source_planning
+    assert old_kind == "source_search_exhausted" and old_details["candidate_limit_reached"]
+    assert spray_id in old_details["initial_unsatisfied_targets"]
+    assert peppermint_id not in old_details["initial_unsatisfied_targets"]
     assert not list(tmp_path.rglob("*.zip"))
 
 

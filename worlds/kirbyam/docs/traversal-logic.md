@@ -993,6 +993,43 @@ AP region: `REGION_PEPPERMINT_PALACE/ROOM_7_22`.
 
 Actual resolved statue slots STATUE:353900 and STATUE:3538FC; independently reachable hub190; explicit hub/area requirements. Renewable randomized statues use documented possible-acquisition assumption.
 
+
+**Short fixed UFO-source alternative.**
+
+On the matched Standard Shuffle seed 182, the canonical n203 entrance
+into n204 lands at (73,4). Normal can fly over the unopened n204 peg and
+take n204 (1,7) to n220 (59,5); neither the n204 peg nor access from n232
+is needed. The next original mirror, n220 (17,4), reaches n232 (134,5).
+The separate Normal feeder matches in two cold runs, keeps the n204
+F6 intact, and fails to reach n220 when the n204 mirror Up is omitted.
+Feeder SHA-256
+`11cbe635de3a8bffe5fb164eaf800b8ee009babfb4d370a073525ca9582dea7b`.
+Swallow the original ordinary east UFO (0x088C0C88) for its fixed Stone
+grant. This is the enemy body, not equipping vanilla UFO or assuming a
+live random roll.
+
+Carry Stone through original n232 (33,6) to n225 upper (13,7), descend the
+stock zigzag, and take n225 (4,88) to n221 (58,5). These are two equipped
+crossings; reaching the source from n220 is unpowered. In n221 Stone
+activates the original F1 (49,10), then drives the exact F6 peg (41,12).
+The 31 linked blocks open the original winding chest route. Ordinary Up
+at chest 0x088C1ADC sets native event 1 and flag 37 mask 0x20 for check
+#3960500, not the unrelated lower bomb or any other route. The graph needs
+independently reachable n220 plus the Peppermint key and Stone permission
+when enabled.
+
+Two cold repetitions of the n220-to-chest route matched: the UFO copy
+callback was observed at f2937 and native event 1 and flag 37 rose together
+at f8791 with 6 HP. The approved P1 damage guard was used for approach and
+retention only, not for the actual n221 F1, peg activation, or reward.
+Omitting the source, F1 attack, both possible peg hits, or final Up each
+suppresses the exact award. No AP acknowledgement or One-Hit claim.
+Controller SHA-256 `da4d7f5bc23d48a2e26128ad23c442021fdcd943b89e1021183c1fd9f3e6ce9c`.
+
+Archived generation seed 831451984 starts with this same fixed ordinary
+UFO Stone grant. This route removes one initial blocker, but the seed
+still exhausts the 640-candidate budget and generates no archive.
+
 #### `peg_401_28_30`
 
 AP region: `REGION_CANDY_CONSTELLATION/ROOM_9_06`.

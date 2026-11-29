@@ -20580,6 +20580,98 @@
                 "target"
               ]
             },
+            "short_ordinary_ufo_stone": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_PEPPERMINT_PALACE/ROOM_7_13"
+              },
+              "nodes": [
+                {
+                  "id": "220_east",
+                  "native_room": 220
+                },
+                {
+                  "id": "232_east_ufo",
+                  "native_room": 232
+                },
+                {
+                  "id": "225_upper",
+                  "native_room": 225
+                },
+                {
+                  "id": "221_upper_east",
+                  "native_room": 221
+                },
+                {
+                  "id": "target",
+                  "native_room": 221
+                }
+              ],
+              "starts": [
+                "220_east"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "sources": [
+                {
+                  "inventory_id": "room:232/template:0x088C0C88",
+                  "node": "232_east_ufo",
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_221_41_12 native seed 182 fixed ordinary UFO Stone: swallow the original east UFO parent (native template 0x088C0C88). Only its eligible fixed Stone grant is credited; no live roll, projectile or retry."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "UFO",
+                "ability": "Stone",
+                "fixed": true
+              },
+              "routes": [
+                {
+                  "from": "220_east",
+                  "to": "232_east_ufo",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "room_transition": true,
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ],
+                  "evidence": "docs/traversal-logic.md#peg_221_41_12 native seed 182 fixed ordinary UFO Stone: from independently accessible n220, follow the original n220 (17,4) mirror to n232 (134,5), then approach the original finite UFO as Normal."
+                },
+                {
+                  "from": "232_east_ufo",
+                  "to": "225_upper",
+                  "required_equipment": [
+                    "Stone"
+                  ],
+                  "room_transition": true,
+                  "evidence": "docs/traversal-logic.md#peg_221_41_12 native seed 182 fixed ordinary UFO Stone: retain Stone through original n232 (33,6) to n225 upper (13,7)."
+                },
+                {
+                  "from": "225_upper",
+                  "to": "221_upper_east",
+                  "required_equipment": [
+                    "Stone"
+                  ],
+                  "room_transition": true,
+                  "evidence": "docs/traversal-logic.md#peg_221_41_12 native seed 182 fixed ordinary UFO Stone: descend the original n225 zigzag and use its exact (4,88) mirror into n221 (58,5), retaining Stone."
+                },
+                {
+                  "from": "221_upper_east",
+                  "to": "target",
+                  "required_equipment": [
+                    "Stone"
+                  ],
+                  "capability": "peg",
+                  "allowed_abilities": [
+                    "Stone"
+                  ],
+                  "opens": "peg_221_41_12",
+                  "evidence": "docs/traversal-logic.md#peg_221_41_12 native seed 182 fixed ordinary UFO Stone: from the original 225 upper-east arrival, use Stone to activate the exact F1 at (49,10) and drive F6 at (41,12). The original 31-tile link opens the winding route to exact chest 0x088C1ADC (check #3960500), native event 1 and bit 37 mask 0x20. No other peg or chest is credited."
+                }
+              ]
+            },
             "carry": {
               "version": 1,
               "status": "reviewed",
