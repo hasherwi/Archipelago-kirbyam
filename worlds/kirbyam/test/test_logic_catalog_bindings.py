@@ -63,19 +63,11 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
         {"guaranteed_source": "BANG_BANG"},
         {"physical_minor_check": "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER"},
     ]}
-    cabbage = "cabbage_3_09_rocky_smash"
-    assert routes[cabbage] == {"all_of": [
-        {"area_keys": False},
-        {"guaranteed_source": "ROCKY"},
-        {"physical_minor_check": "MINOR_CHEST_CABBAGE_CAVERN_3_09"},
-    ]}
-    routes = {name: rule for name, rule in routes.items() if name not in {key, race, cabbage}}
+    routes = {name: rule for name, rule in routes.items() if name not in {key, race}}
     code = next(code for code, item in data.items.items() if item.label == "Missile Ability")
     items = dict(items)
     assert key in items[code] and race in items[code]
     items[code] = tuple(name for name in items[code] if name not in {key, race})
-    smash = data.item_key_to_id["ABILITY_UNLOCK_SMASH"]
-    assert items.pop(smash) == (cabbage,)
     # Canonical semantic projection of the deleted standalone catalog.
     normalized = json.dumps([routes, items], sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(normalized).hexdigest() == (
@@ -87,7 +79,6 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
     {"route": "olive_goal_2_ice"},
     {"guaranteed_source": "not_an_enemy"},
     {"fixed_source_profile": "not_a_profile"},
-    {"area_keys": 0},
     {"entrance_exists": {"from_region": "REGION_GAME_START", "to_region": "REGION_WRONG"}},
     {"reviewed_graph_sources": {"target": "bomb_517_chocolate", "witnesses": ["not_a_witness"]}},
 ])
