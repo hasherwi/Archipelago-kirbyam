@@ -106,6 +106,42 @@ def test_full_completion_still_rejects_unqualified_shuffled(room_sanity):
                    ability_randomization_no_ability_weight=100)
 
 
+def test_archived_weight100_room16_case_rejects_before_archive(tmp_path):
+    """Fuzz case 51: fixed statues do not certify this gated, scaled stock route."""
+    from ..peg_traversal import ROOM16_WEIGHT_REJECTION
+    from .support.integration_generation import generate_archive_from_fixture
+
+    player = tmp_path / "51-0.yaml"
+    player.write_text(
+        "name: 51-0\n"
+        "game: Kirby & The Amazing Mirror\n"
+        "Kirby & The Amazing Mirror:\n"
+        "  accessibility: minimal\n"
+        "  goal: defeat_area_boss_count\n"
+        "  configured_area_boss: gobbler\n"
+        "  required_area_bosses: 3\n"
+        "  random_starting_abilities: 11\n"
+        "  room_sanity: true\n"
+        "  area_keys: true\n"
+        "  ability_gating: true\n"
+        "  advanced_logic: false\n"
+        "  enemy_health_multiplier: 251\n"
+        "  ability_randomization_mode: shuffled\n"
+        "  ability_randomization_no_ability_weight: 100\n"
+        "  ability_randomization_statues: false\n"
+        "  ability_randomization_passive_enemies: false\n"
+        "  ability_randomization_boss_spawns: false\n"
+        "  ability_randomization_minibosses: false\n"
+        "  start_inventory: {}\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "output"
+    with pytest.raises(KirbyAmRoom16SourceError) as rejection:
+        generate_archive_from_fixture(player, output, seed=64519974, player_filename=player.name)
+    assert str(rejection.value) == ROOM16_WEIGHT_REJECTION
+    assert not list(output.iterdir())
+
+
 def test_native_foley_unchanged_and_shuffled_search_is_bounded():
     native = policy(0).policy
     assert validate_peg_assignment(native, lambda: pytest.fail("Off cannot reroll"), False,

@@ -205,3 +205,24 @@ source. Generator and reconstructed Tracker validate the filled
 archive including Room 4-16; the retail controller trace separately
 establishes the complete unretimed native movement and visit.
 SHA-256 `c7b798c6259b43f0ad4931ed5ecc5506c84813cadec6aae20b3f59d89b60ed8f`.
+
+### Fuzz case 51: rejection is intentional
+
+Seed 64519974 uses Standard Shuffle, 100% enemy No Ability Weight,
+fixed statues, Area Keys, Ability Gating, RoomSanity, 251% enemy HP,
+and the area-boss-count goal. With empty explicit starting inventory
+the current generator raises the Room 4-16 source error before fill and
+does not emit an archive. The fuzzer classifies it as a supported
+rejection, not a placement failure. Random starting unlocks cannot
+supply a copy source or establish access to the gated statue route.
+
+Do not admit this profile on the strength of the retail Fire run. A
+separate 251% Standard Shuffle comparison with keys and gating off,
+RoomSanity off and 0% No Ability Weight verified stock timer bytes and
+Fire from the original statue, but its isolated replay stopped at the
+undelivered Hub Connection before the combat segment. The separate
+251% Completely Random comparison generated the existing 600-frame
+fallback, not evidence for stock timing. A future admission needs
+stock combat and the native Room 4-16 visit, plus a verified way for
+Generator and Tracker to place the required progression before the
+statue and gate without retiming or adding starting items.

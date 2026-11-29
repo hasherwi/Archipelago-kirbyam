@@ -193,6 +193,78 @@ def test_all_four_chests_are_installed_and_require_physical_sources(vanilla_worl
             assert not target.access_rule(state), row['id']
 
 
+@pytest.mark.parametrize("gating", [0, 1], ids=["native-profile", "locked-permission-control"])
+def test_mustard_410_fixed_wheelie_smash_is_an_independent_local_source(monkeypatch, tmp_path, gating) -> None:
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal="defeat_any_area_boss",
+                   area_keys=0, ability_gating=gating, ability_randomization_mode=1,
+                   ability_randomization_no_ability_weight=0, ability_randomization_statues=0,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 371, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+
+    graph = room_traversal_graph("rope_316_35_5", "local", False)
+    wheelie, = (source for source in graph.placements if source.identity == "0x088C4774")
+    assert wheelie.source_key == "WHEELIE" and not wheelie.renewable
+    row, = (row for row in room_traversal_targets("rope") if row["id"] == "rope_316_35_5")
+    assert [(name, source.identity) for name in row["graphs"]
+            for source in room_traversal_graph(row["id"], name).placements
+            if source.source_key == "WHEELIE"] == [("local", "0x088C4774")]
+    assert {node.room for node in graph.nodes} == {316}
+    (rope,) = graph.routes
+    assert rope.capability == "rope" and rope.opens == "rope_316_35_5"
+    isolated = replace(graph, placements=(wheelie,))
+    permission = "Smash Ability"
+
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        state, checks, goal = _swept_state(multiworld)
+        assert checks == frozenset(decoded["locations"][1]) and goal and 3960597 in checks
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960597)
+        assert chest.parent_region.name == "REGION_MUSTARD_MOUNTAIN/ROOM_4_10"
+        policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert policy.grant("WHEELIE", lambda _: True, native_room=316).guaranteed == {"Smash"}
+        crossed = isolated.evaluate(policy, frozenset({permission}), bool(gating), advanced_logic=False)
+        assert any(pos.node == "target" and pos.equipped == "Smash" and pos.carried_room_transitions == 0
+                   for pos in crossed.positions)
+
+        # Verify the source room and permission can be obtained without the very
+        # chest this route opens. Then isolate this branch from other rope grants.
+        with monkeypatch.context() as control:
+            control.setattr(chest, "access_rule", lambda _: False)
+            independent, seen, _ = _swept_state(multiworld)
+            assert 3960597 not in seen
+            assert chest.parent_region.can_reach(independent)
+            if gating:
+                assert independent.has(permission, 1)
+
+        def reachable(feeder, *, unlocked=True, source_present=True):
+            state = CollectionState(multiworld)
+            state.stale[1] = False
+            if feeder:
+                state.reachable_regions[1].add(chest.parent_region)
+            if unlocked:
+                state.prog_items[1][permission] = 1
+
+            original_grant = SourcePolicy.grant
+
+            def isolated_grant(self, key, permitted, native_grants=(), *, native_room=None):
+                if source_present and key == "WHEELIE":
+                    return original_grant(self, key, permitted, native_grants, native_room=native_room)
+                return Grant(frozenset())
+
+            with patch.object(SourcePolicy, "grant", isolated_grant):
+                return chest.can_reach(state)
+
+        assert reachable(True)
+        assert not reachable(False)
+        assert reachable(True, unlocked=False) is not bool(gating)
+        assert not reachable(True, source_present=False)
+
+
 def test_static_policy_uses_rom_assignments_without_forcing_sources() -> None:
     raw = build_enemy_copy_ability_policy(random.Random(73), 1, True, True,
                                           whitelist=('Stone',), include_passive_enemies=True)
