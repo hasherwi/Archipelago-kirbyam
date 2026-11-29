@@ -37,14 +37,7 @@ def _pair_outcome(monkeypatch, directory, row, profile, cap, advanced):
         return reached, grants[0], decoded
 
 
-@pytest.mark.parametrize("case,baseline_copy", [
-    ("off-keys-off", "Burning"),
-    ("off-completion", "Burning"),
-    ("shuffle-keys-off", "Stone"),
-    ("shuffle-keys-on", "Stone"),
-    ("shuffle-99", "UFO"),
-])
-def test_warp742_generated_standard_positive_controls(monkeypatch, tmp_path, case, baseline_copy):
+def warp_positive_control(monkeypatch, tmp_path, case, baseline_copy):
     row = row_for(TARGET)
     assert not row.get("enforce_standard_carry_limit")
     profile = PROFILES[case]
@@ -58,8 +51,7 @@ def test_warp742_generated_standard_positive_controls(monkeypatch, tmp_path, cas
             assert old[key] == capped[key]
 
 
-@pytest.mark.parametrize("case", ["shuffle-100-fixed", "shuffle-100-live"])
-def test_warp742_100_percent_shuffle_has_no_eligible_short_grant(monkeypatch, tmp_path, case):
+def warp_shuffle_100_source_search(monkeypatch, tmp_path, case):
     row = row_for(TARGET)
     profile = PROFILES[case]
     before, grant, _ = _pair_outcome(monkeypatch, tmp_path / "baseline", row, profile, False, 0)
@@ -69,11 +61,7 @@ def test_warp742_100_percent_shuffle_has_no_eligible_short_grant(monkeypatch, tm
         _pair_outcome(monkeypatch, capped, row, profile, True, 0)
     assert not list(capped.glob("output/*.zip"))
 
-@pytest.mark.parametrize("case,pool_size", [
-    ("random-keys-off", 25),
-    ("random-100-live", 0),
-])
-def test_warp742_random_minimal_loses_the_directed_entrance_but_not_the_archive_checks(
+def warp_random_minimal_entrance_loss(
     monkeypatch, tmp_path, case, pool_size,
 ):
     row = row_for(TARGET)
@@ -88,7 +76,7 @@ def test_warp742_random_minimal_loses_the_directed_entrance_but_not_the_archive_
         assert old[key] == capped[key]
 
 
-def test_warp742_random_full_newly_refuses_when_short_source_is_only_a_chance(monkeypatch, tmp_path):
+def warp_random_full_source_gap(monkeypatch, tmp_path):
     row = row_for(TARGET)
     profile = PROFILES["random-keys-on"]
     before, grant, _ = _pair_outcome(monkeypatch, tmp_path / "baseline", row, profile, False, 0)

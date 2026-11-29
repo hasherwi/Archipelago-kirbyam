@@ -1,20 +1,30 @@
-"""Wheel Race rollout evidence using real fill and exact archived placements."""
+"""Staged carry rollout for Wheel Race and the n742 lower-to-Warp entrance."""
+
+import json
+import logging
 
 import pytest
 
 from .. import KirbyAmWorld
 from ..check_accessibility import KirbyAmCheckAccessibilityError
+from ..generation_diagnostics import GENERATION_DIAGNOSTIC
 from ..traversal import SourcePolicy, TraversalGraph
 from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
 from ..wheel_traversal import RACE
 from .test_cutter_progression import _generate
 from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state, _target_reach
 
+from .test_warp742_carry_replay import (
+    warp_positive_control, warp_random_full_source_gap, warp_random_minimal_entrance_loss,
+    warp_shuffle_100_source_search,
+)
+
 
 def _stage_wheel_only_cap(monkeypatch, keys):
     # For Standard test profiles only, opt the candidate into the real source
     # solver and apply the same limit to the installed Wheel graph evaluations.
     # Nothing about the ability source, fill engine, layout, or timer is faked.
+    assert not RACE.get("enforce_standard_carry_limit")
     monkeypatch.setitem(RACE, "enforce_standard_carry_limit", True)
     capped = [room_traversal_graph(RACE["id"], witness, keys) for witness in RACE["graphs"]]
     evaluate = TraversalGraph.evaluate
@@ -48,8 +58,7 @@ def _checked_archive(monkeypatch, output, seed, options):
     return zip((original, rebuilt), states)
 
 
-@pytest.mark.parametrize("keys", [0, 1])
-def test_standard_shuffle_wheel_candidate_uses_local_wheelie_and_reachable_fill(monkeypatch, tmp_path, keys):
+def wheel_shuffle_control(monkeypatch, tmp_path, keys):
     opts = _wheel_options(1, 0, keys, 0) | dict(
         ability_randomization_passive_enemies=0, ability_randomization_minibosses=0,
         ability_randomization_boss_spawns=0,
@@ -80,7 +89,7 @@ def test_standard_shuffle_wheel_candidate_uses_local_wheelie_and_reachable_fill(
         assert graph.evaluate(policy, owned, True, advanced_logic=False).reaches("chest")
 
 
-def test_random_100_wheel_candidate_is_a_source_gap_not_fill(monkeypatch, tmp_path):
+def wheel_random_100_source_gap(monkeypatch, tmp_path):
     opts = _wheel_options(2, 100, 0, 1)
     baseline = tmp_path / "baseline"
     baseline.mkdir()
@@ -101,9 +110,9 @@ def test_random_100_wheel_candidate_is_a_source_gap_not_fill(monkeypatch, tmp_pa
 
 
 
-@pytest.mark.parametrize("keys", [0, 1])
-def test_proven_direct_stock_wheelie_generation_and_tracker(monkeypatch, tmp_path, keys):
+def wheel_stock_control(monkeypatch, tmp_path, keys):
     opts = _wheel_options(0, 0, keys, 0)
+    _stage_wheel_only_cap(monkeypatch, keys)
     for world, state in _checked_archive(monkeypatch, tmp_path, 105100, opts):
         kirby = world.worlds[1]
         policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
@@ -114,3 +123,45 @@ def test_proven_direct_stock_wheelie_generation_and_tracker(monkeypatch, tmp_pat
         positions = graph.evaluate(policy, owned, True, advanced_logic=False).positions
         assert {p.carried_room_transitions for p in positions if p.node == "chest" and p.equipped == "Wheel"} == {1, 3}
         assert not graph.evaluate(policy, owned - {"Wheel Ability"}, True).reaches("chest")
+
+
+@pytest.mark.parametrize("replay,inputs,wheel_failure", [
+    pytest.param(wheel_stock_control, (0,), None, id="wheel-off-keys-off-pass"),
+    pytest.param(wheel_stock_control, (1,), None, id="wheel-off-keys-on-pass"),
+    pytest.param(wheel_shuffle_control, (0,), None, id="wheel-shuffle-keys-off-pass"),
+    pytest.param(wheel_shuffle_control, (1,), "placed_fill", id="wheel-shuffle-keys-on-fill-control"),
+    pytest.param(wheel_random_100_source_gap, (), "source", id="wheel-random-100-live-source-gap"),
+    pytest.param(warp_positive_control, ("off-keys-off", "Burning"), None, id="warp-off-keys-off-pass"),
+    pytest.param(warp_positive_control, ("off-completion", "Burning"), None, id="warp-off-full-completion-pass"),
+    pytest.param(warp_positive_control, ("shuffle-keys-off", "Stone"), None, id="warp-shuffle-keys-off-pass"),
+    pytest.param(warp_positive_control, ("shuffle-keys-on", "Stone"), None, id="warp-shuffle-keys-on-pass"),
+    pytest.param(warp_positive_control, ("shuffle-99", "UFO"), None, id="warp-shuffle-99-pass"),
+    pytest.param(warp_shuffle_100_source_search, ("shuffle-100-fixed",), None, id="warp-shuffle-100-fixed-search"),
+    pytest.param(warp_shuffle_100_source_search, ("shuffle-100-live",), None, id="warp-shuffle-100-live-search"),
+    pytest.param(warp_random_minimal_entrance_loss, ("random-keys-off", 25), None,
+                 id="warp-random-minimal-entrance-loss"),
+    pytest.param(warp_random_minimal_entrance_loss, ("random-100-live", 0), None,
+                 id="warp-random-100-live-minimal-entrance-loss"),
+    pytest.param(warp_random_full_source_gap, (), None, id="warp-random-full-source-gap"),
+])
+def test_standard_carry_rollout_matrix(monkeypatch, tmp_path, caplog, replay, inputs, wheel_failure):
+    with caplog.at_level(logging.INFO, logger="Kirby & The Amazing Mirror"):
+        replay(monkeypatch, tmp_path, *inputs)
+
+    # These two profiles reach the same final audit but fail for different reasons.
+    # The helper proves baseline/candidate zip availability separately.
+    if wheel_failure is not None:
+        records = [json.loads(record.getMessage()[len(GENERATION_DIAGNOSTIC):])
+                   for record in caplog.records if record.getMessage().startswith(GENERATION_DIAGNOSTIC)]
+        report, = records
+        assert report["kind"] == "check_accessibility_failure"
+        assert report["stage"] == "final_check_audit"
+        assert report["unfilled_checks"] == []
+        if wheel_failure == "source":
+            assert report["seed"] == 1197
+            assert report["without_all_inventory_route"] == ["Rainbow Route 1-06 (Lower) - Small Chest"]
+            assert report["stranded_by_placed_progression"] == []
+        else:
+            assert report["seed"] == 105100
+            assert report["without_all_inventory_route"] == []
+            assert "Area 4 - Hub Room" in report["stranded_by_placed_progression"]

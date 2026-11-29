@@ -102,6 +102,27 @@ with either statue setting. This is an option compatibility blocker,
 not a reason to weaken the final audit or treat an unreviewed route as
 available.
 
-The [Wheel fill replay](../test/test_wheel_carry_fill_replay.py) stages
+The [Wheel fill replay](../test/test_standard_carry_rollout_matrix.py) stages
 the cap only in the test. Production entrance rules, Advanced Missile,
 timing, and seed acceptance are unchanged.
+
+## Wheel and Moonlight Warp staged rollout matrix
+
+Run `pytest worlds/kirbyam/test/test_standard_carry_rollout_matrix.py -q`.
+The cap is staged for the named target only. The matrix reuses a finite set of
+known profiles; it does not turn on the cap, model new routes, change timers, or
+prove that a rejected option set is globally impossible.
+
+| Target and profile under Standard | Candidate outcome |
+| --- | --- |
+| Wheel Race 3960567, Off or Shuffle 0%, seed 105100, keys off/on | Generated and rebuilt Tracker agree; exact local Wheelie qualifies. In the keys-on Shuffle control only, deliberately disabling restrictive fill strands placed progression but leaves a route with all inventory. |
+| Wheel Race 3960567, Completely Random 100%, seed 1197, live statues | Baseline archive and Tracker reach chest. Candidate final audit finds this exact check unavailable even with all inventory; no placed-fill stranding. |
+| Moonlight n742 lower-to-Warp entrance, Off and Shuffle 0–99% controls | Baseline and candidate generated/Tracker routes agree; capped candidate obtains Burning at the eligible short source. |
+| Moonlight n742, Shuffle 100%, seed 1197, fixed or live statues | Baseline reaches the entrance. Candidate source search cannot satisfy this reviewed target within its assignment search. |
+| Moonlight n742, Completely Random 0% Minimal (517) or 100% live-statue Minimal (1197) | Both archives and Trackers keep all checks and the goal, but the candidate loses the exact directed entrance. |
+| Moonlight n742, Completely Random 0% Full, seed 517, keys on | Candidate refuses at rule installation: the reviewed short source is chance-only, not a qualifying witness. |
+
+Tracker replays actual placed locations, slot data, and precollected items only
+for emitted archives. Candidate refusals verify that no archive was written;
+there is no candidate Tracker state to reconstruct in those cases. The
+separate Advanced regression checks bypass and archive equivalence.
