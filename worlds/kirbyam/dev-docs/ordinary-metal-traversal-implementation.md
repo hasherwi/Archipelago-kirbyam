@@ -163,7 +163,8 @@ contract was independently reread at native revision
 `metal_176_goal2_drink` binds only
 `MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01`, when finalized `BATAFIRE`
 guarantees Burning. Its four nodes distinguish entry, defeated arena, launch and
-chest. A separate fixed-Hammer route is supported below; other source assignments remain unvalidated. The nine upper-left F5
+chest. Fixed-Hammer and the separate Giant Rocky-to-Throw alternatives are
+supported below; other source assignments remain unvalidated. The nine upper-left F5
 singletons and the existing goal exit are not gated by this witness.
 
 [The acceptance record](ordinary-176-burning-acceptance.json) keeps these layers
@@ -203,6 +204,56 @@ This complements, rather than replaces, the historical split fixture. It does
 not join the older n175 entry trace to the lower Beam acquisition, establish
 an AP server acknowledgment, validate One-Hit Mode or live grants, or add a
 generation route.
+
+### Native 176 defeated Batafire Throw payload
+
+The Standard Shuffle seed 173 sets the original near-west Giant Rocky
+(`0x088BABC0`, n175) to a fixed Throw grant. The independent logical
+entrance is Rainbow Room 1-19, entered from n173 (1,38) to n175 (87,6).
+The stock corridor is traversed west as Normal from that far-right landing;
+it is not necessary to open the Goal 2 chest or obtain any ability in n176
+to reach Giant Rocky. After swallowing it, carry Throw through the original
+n175 (3,2) mirror to n176 (29,3): just one carried room crossing. The
+canonical ingress/capture witness watches the original swallow callback
+at f2335, Throw at f2392 and actual n176 entry at f2754, with 6 HP.
+The hurt guard is confined to hostile n175 approach/retention and is off
+before the last mirror. Two cold repeats match; omitting the inhale or the
+last mirror breaks the reproduced prefix. Controller digest:
+`d04965644834d45f3c2e85c9a02f7d9764380ee38e399e0f62afc0c8a1e2c084`.
+
+A separate cold source-to-check fixture starts by the same original Giant
+Rocky and enters the same n176 mirror. Retaining Throw, Kirby catches six
+Batafire fireballs as ammunition for three damage hits (12, 12 and 6).
+These are Throw captures, not projectile copy grants. Defeat releases the
+arena. Catch the original `0x088BAE50` defeated body at f12459, the one-use
+payload for the bank. The hurt guard is off at f12468. A four-frame jump
+and dry horizontal throw at f12469 clear all six F5 at x16-18/y35-36 by
+f12494. Walk right and press Up at `0x088BAEE0`: one native event and flag
+9/mask 2 at f12733, AP check `3960583`, with 6 HP.
+
+Two cold endpoint repetitions match. Omitting source, combat, original-body
+capture, terminal throw or chest input produced no award. There are no
+door/timer/enemy patches beyond the disclosed startup. Endpoint controller
+digest: `dddd685a205914d29bbdd7855ae491b52a8baaf0175d5f6274a219932c8c3374`.
+The canonical whole-source replay independently joins both boundaries.
+It starts at n173, takes the real n175 entrance at f1162, observes original
+Giant Rocky captured at f2335 and Throw awarded at f2392, then enters n176
+at f2754. Batafire reaches zero HP at f14404 and its original type-59
+(0x3B) corpse capture occurs at f14594. The guard is off at f14603,
+the horizontal throw releases at f14604, and all six tiles clear at f14644.
+Up at the original chest sets native flag 9 and event count 1 at f14915.
+Two cold repetitions matched and five omission controls yielded no award.
+Canonical controller SHA-256:
+`d8fb519ddf0862ca56e102fe1090884b92a40d22bf7e364b86c36453f73a0581`.
+The shorter controller packets are corroborating fixtures, not a substitute
+for the uninterrupted evidence.
+
+This branch requires actual fixed Giant Rocky Throw and the Throw permission
+when gated. Merely reaching n176, carrying an unproven projectile, or
+possessing the unlock does not grant the route. The original local Burning,
+local Hammer, and carried Burning witnesses, RoomSanity, Goal Game and
+the exiting portal are unchanged. This proves no live RNG drop, AP event
+receipt, One-Hit run, or exhaustive enemy-health profile.
 
 Burning remains runtime-ungated/precollected at this checkpoint. Tests separately
 simulate later Burning gating to check missing permission, physical source and

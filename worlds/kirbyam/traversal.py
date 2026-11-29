@@ -822,6 +822,14 @@ class TraversalGraph:
     required_guaranteed_source: tuple[str, str] | None = None
     requires_fixed_grant: bool = False
 
+    def source_condition_met(self, policy: SourcePolicy) -> bool:
+        """Resolve an authored finite source guard without granting equipment."""
+        if self.required_guaranteed_source is None:
+            return True
+        source, ability = self.required_guaranteed_source
+        grant = policy.grant(source, lambda _: True)
+        return grant.guaranteed == frozenset({ability}) and not (self.requires_fixed_grant and grant.randomized)
+
     def evaluate(self, policy: SourcePolicy, owned: frozenset[str], gating: bool,
                  allow_documented_retries: bool = False, *, advanced_logic: bool = True) -> TraversalResult:
         if _has_central_master(self.placements, self.routes):
@@ -831,13 +839,8 @@ class TraversalGraph:
                 raise ValueError("Central Master requires its independent Central access and exact lower719 target")
             _validate_central_master_witness(list(self.nodes), list(self.routes),
                                              list(self.placements), list(self.starts))
-        if self.unavailable_reason is not None:
+        if self.unavailable_reason is not None or not self.source_condition_met(policy):
             return TraversalResult(frozenset(), frozenset())
-        if self.required_guaranteed_source is not None:
-            source, ability = self.required_guaranteed_source
-            grant = policy.grant(source, lambda _: True)
-            if grant.guaranteed != frozenset({ability}) or (self.requires_fixed_grant and grant.randomized):
-                return TraversalResult(frozenset(), frozenset())
         return reachable_positions(
             self.nodes, self.routes, self.placements, self.starts, policy, owned, gating,
             allow_documented_retries, advanced_logic=advanced_logic,

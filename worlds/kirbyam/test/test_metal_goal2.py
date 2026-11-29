@@ -231,3 +231,67 @@ def test_fixed_hammer_native_reward_and_omissions() -> None:
         "omit_all_hammer_swings": {"remaining_metal": 6, "chest": False},
         "omit_chest_up": {"remaining_metal": 0, "chest": False},
     }
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_giant_rocky_throw_needs_independent_175_and_defeated_batafire(tmp_path, monkeypatch, gating, keys):
+    from types import SimpleNamespace
+
+    from ..traversal_rules import witness_access_rule
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 173, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960583 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "short_giant_rocky_throw", bool(keys))
+    access = "REGION_RAINBOW_ROUTE/ROOM_1_19"
+    assert graph.access_region == access
+    source, payload = graph.placements
+    assert (source.source_key, source.identity) == ("GIANT_ROCKY", "0x088BABC0")
+    assert (payload.source_key, payload.identity) == ("BATAFIRE", "0x088BAE50")
+    defeat, bank = graph.routes[-2:]
+    assert defeat.target == payload.node == bank.source
+    assert defeat.required_equipment == {"Throw"}
+    assert bank.uses_object == payload.identity and bank.capability == "metal_throw" and bank.water_state == "dry"
+    assert bank.opens is None and not any(route.source == bank.target for route in graph.routes)
+    permission = "Throw Ability"
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        policy_snapshot = world._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(world, policy_snapshot)
+        assert resolver.grant("GIANT_ROCKY", lambda _: True).guaranteed == {"Throw"}
+        assert world.create_item(permission).advancement is bool(gating)
+        if gating:
+            with monkeypatch.context() as wrong:
+                wrong.setattr(world, "_enemy_copy_ability_policy", policy(0).policy)
+                assert not world.create_item(permission).advancement
+                wrong.setattr(world, "_enemy_copy_ability_policy", policy(2, pool=["Throw"]).policy)
+                assert not world.create_item(permission).advancement
+        state = SimpleNamespace(has=lambda name, player: name == permission,
+                                can_reach_region=lambda region, player: region == access)
+        real = witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
+        assert real(state)
+        state.can_reach_region = lambda region, player: region == "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2"
+        assert not real(state)
+        state.can_reach_region = lambda region, player: region == access
+        state.has = lambda *args: False
+        assert real(state) is not bool(gating)
+        owned = frozenset({permission})
+        positions = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).positions
+        assert any(pos.node == bank.target and pos.equipped == "Throw" and pos.consumed == {
+            source.identity, payload.identity} and pos.carried_room_transitions == 1 for pos in positions)
+        assert not replace(graph, routes=tuple(r for r in graph.routes if r != defeat)).evaluate(
+            resolver, owned, bool(gating), advanced_logic=False).reaches(bank.target)
+        assert not replace(graph, routes=tuple(r for r in graph.routes if r != bank)).evaluate(
+            resolver, owned, bool(gating), advanced_logic=False).reaches(bank.target)
+        for wrong_resolver in (policy(0), policy(1, pool=["Hammer"]), policy(2, pool=["Throw"])):
+            assert not graph.evaluate(wrong_resolver, owned, bool(gating),
+                                      allow_documented_retries=True).reaches(bank.target)

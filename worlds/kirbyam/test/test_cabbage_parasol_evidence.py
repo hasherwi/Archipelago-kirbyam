@@ -120,7 +120,7 @@ def test_active_swing_contract_and_prior_graphs_are_unchanged():
 
 
 
-# Reviewed JSON ownership migration and Beam gating (bc2fa97d and 36d9ebcd).
+# Reviewed JSON ownership migration, Beam gating, and later scoped permissions.
 _ABILITY_PROGRESSIONS = {
     'Crash': ('mustard_advanced_crash',),
     'Fighter': ('carrot_5_13_local_source', 'cabbage_chocolate_carry'),
@@ -131,6 +131,7 @@ _ABILITY_PROGRESSIONS = {
                 'moonlight_2_01_golem_missile', 'moonlight_2_04_doo_missile', 'peppermint_7_19_local_kibble'),
     'Parasol': ('cabbage_chocolate_carry',),
     'Spark': ('cabbage_chocolate_carry', 'candy_9_12_local_source'),
+    'Throw': ('rainbow_goal_2_giant_rocky_throw',),
 }
 
 

@@ -241,6 +241,8 @@ def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[st
             return False
         for name in value["witnesses"]:
             graph = room_traversal_graph(row["id"], name)
+            if not graph.source_condition_met(policy):
+                continue
             rooms = {node.key: node.room for node in graph.nodes}
             for source in graph.placements:
                 grant = policy.grant(source.source_key, lambda _: True, native_room=rooms[source.node])

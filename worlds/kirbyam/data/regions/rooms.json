@@ -1073,6 +1073,23 @@
     }
   },
   "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2": {
+    "permission_progression_routes": {
+      "rainbow_goal_2_giant_rocky_throw": {
+        "all_of": [
+          {
+            "physical_minor_check": "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01"
+          },
+          {
+            "reviewed_graph_sources": {
+              "target": "metal_176_goal2_drink",
+              "witnesses": [
+                "short_giant_rocky_throw"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "locations": {
       "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01": null,
       "room_sanity": {
@@ -1216,6 +1233,104 @@
                   "node": "metal_176_goal2_drink:defeated_arena",
                   "source_key": "BATAFIRE",
                   "acquisition_evidence": "dev-docs/ordinary-176-burning-acceptance.json fixed_shuffle_hammer: original defeated Batafire 0x088BAE50 was swallowed and actually granted Hammer. Matching fixed grant and permission are required."
+                }
+              ]
+            },
+            "short_giant_rocky_throw": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_19"
+              },
+              "nodes": [
+                {
+                  "id": "metal_176_goal2_drink:throw_175_right",
+                  "native_room": 175
+                },
+                {
+                  "id": "metal_176_goal2_drink:throw_rocky",
+                  "native_room": 175
+                },
+                {
+                  "id": "metal_176_goal2_drink:throw_arena",
+                  "native_room": 176
+                },
+                {
+                  "id": "metal_176_goal2_drink:throw_batafire_body",
+                  "native_room": 176
+                },
+                {
+                  "id": "metal_176_goal2_drink:chest",
+                  "native_room": 176
+                }
+              ],
+              "starts": [
+                "metal_176_goal2_drink:throw_175_right"
+              ],
+              "required_targets": [
+                "metal_176_goal2_drink:chest"
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "GIANT_ROCKY",
+                "ability": "Throw",
+                "fixed": true
+              },
+              "sources": [
+                {
+                  "id": "0x088BABC0",
+                  "inventory_id": "room:175/template:0x088BABC0",
+                  "source_key": "GIANT_ROCKY",
+                  "node": "metal_176_goal2_drink:throw_rocky",
+                  "acquisition_evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: actual source Giant Rocky native template acquired as Normal; fixed matching Throw is required."
+                },
+                {
+                  "id": "0x088BAE50",
+                  "inventory_id": "room:176/template:0x088BAE50",
+                  "source_key": "BATAFIRE",
+                  "node": "metal_176_goal2_drink:throw_batafire_body",
+                  "acquisition_evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: the original defeated Batafire, not an emitted projectile or copied grant, is the one-use physical Throw payload."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_176_goal2_drink:throw_175_right",
+                  "to": "metal_176_goal2_drink:throw_rocky",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: independent far-right n175 arrival from n173 and Normal approach to the exact Giant Rocky."
+                },
+                {
+                  "from": "metal_176_goal2_drink:throw_rocky",
+                  "to": "metal_176_goal2_drink:throw_arena",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Throw"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: use original n175 (3,2) mirror to upper n176 (29,3) retaining Throw."
+                },
+                {
+                  "from": "metal_176_goal2_drink:throw_arena",
+                  "to": "metal_176_goal2_drink:throw_batafire_body",
+                  "required_equipment": [
+                    "Throw"
+                  ],
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: descend to original Batafire, defeat the boss without changing abilities and release the arena before its actual body is available."
+                },
+                {
+                  "from": "metal_176_goal2_drink:throw_batafire_body",
+                  "to": "metal_176_goal2_drink:chest",
+                  "capability": "metal_throw",
+                  "allowed_abilities": [
+                    "Throw"
+                  ],
+                  "water_state": "dry",
+                  "uses_object": "0x088BAE50",
+                  "throw_evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: catch original defeated Batafire, jump for four frames and launch direct horizontal dry Throw through six F5 at x16..18/y35..36, then open exact 0x088BAEE0 drink without exporting boss state.",
+                  "metal_evidence": {
+                    "Throw": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: catch original defeated Batafire, jump for four frames and launch direct horizontal dry Throw through six F5 at x16..18/y35..36, then open exact 0x088BAEE0 drink without exporting boss state."
+                  },
+                  "evidence": "dev-docs/ordinary-metal-traversal-implementation.md#native-176-defeated-batafire-throw-payload: catch original defeated Batafire, jump for four frames and launch direct horizontal dry Throw through six F5 at x16..18/y35..36, then open exact 0x088BAEE0 drink without exporting boss state."
                 }
               ]
             },

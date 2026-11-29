@@ -222,3 +222,14 @@ bounded source search (case 1418, seed 314579376). All earlier rescued
 profiles still generate. The unresolved seed was already rejected; it is
 not now classified as a proved shortage. The 1,967 originally accepted
 profiles were not part of this replay.
+
+
+
+The subsequent exact n175 Giant Rocky-to-Throw witness recovers archived
+case 1418 (seed 314579376). The original policy seed 7396662723830368474
+is retained and the count-preserving exchange, BANG_BANG with the
+STATUE:35390C world statue, is verified in the archive. Reconstruction in
+Tracker reaches all 140 filled checks and the goal, including native check
+3960583; removing only that witness reproduces the original unclassified
+bounded search failure. This is an archived-case replay, not a new full
+2,000-seed run.

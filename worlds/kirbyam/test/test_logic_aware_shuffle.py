@@ -567,3 +567,61 @@ def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatc
     archive = generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
     assert searched == [False, True]
     assert len(load_multidata_from_archive(archive)["locations"][1]) == 395
+
+
+
+def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
+        tmp_path, monkeypatch, shuffle_roster_replay):
+    from ..data import data
+    from ..logic_aware_shuffle import KirbyAmShuffleRosterError
+    from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    import Main
+
+    archive_input, replay = shuffle_roster_replay(1418)
+    originals = []
+    run = Main.main
+
+    def capture(*args, **kwargs):
+        originals.append(run(*args, **kwargs))
+
+    monkeypatch.setattr(Main, "main", capture)
+    archive = generate_archive_from_fixture(archive_input, tmp_path, seed=replay["seed"],
+                                            player_filename=archive_input.name)
+    original, = originals
+    decoded = load_multidata_from_archive(archive)
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = frozenset(decoded["locations"][1])
+    assert len(expected) == replay["checks"] and 3960583 in expected
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert raw["seed"] == replay["policy_seed"]
+    assert tuple(raw[SHUFFLE_POOL_EXCHANGE]) == tuple(replay["exchange"])
+    original_grants = shuffled_source_grants({k: v for k, v in raw.items()
+                                              if k not in (SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS)}, True)
+    grants = shuffled_source_grants(raw, True)
+    assert grants.keys() == original_grants.keys() and Counter(grants.values()) == Counter(original_grants.values())
+    assert grants["GIANT_ROCKY"] == "Throw" and grants["BATAFIRE"] == "Parasol"
+    target_id = "metal_176_goal2_drink"
+    graph = room_traversal_graph(target_id, "short_giant_rocky_throw", True)
+    for multiworld in (original, tracker):
+        kirby = multiworld.worlds[1]
+        filled, checks, goal = _swept_state(multiworld)
+        assert (checks, goal) == (expected, True)
+        assert not kirby._ability_gating_enabled() and not filled.has("Throw Ability", 1)
+        assert has_graph_access(kirby, filled, graph)
+        policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert graph.evaluate(policy, frozenset(), False,
+                              advanced_logic=False).reaches("metal_176_goal2_drink:chest")
+        with monkeypatch.context() as cut:
+            label = data.locations["MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01"].label
+            cut.setattr(multiworld.get_location(label, 1), "access_rule", lambda _: False)
+            separate, filtered, _ = _swept_state(multiworld)
+            assert has_graph_access(kirby, separate, graph) and 3960583 not in filtered
+
+    row = next(r for r in room_traversal_targets("metal") if r["id"] == target_id)
+    with monkeypatch.context() as omitted:
+        omitted.delitem(row["graphs"], "short_giant_rocky_throw")
+        with pytest.raises(ValueError, match="bounded assignment search") as refusal:
+            generate_archive_from_fixture(archive_input, tmp_path / "without_throw", seed=replay["seed"],
+                                          player_filename=archive_input.name)
+        assert not isinstance(refusal.value, KirbyAmShuffleRosterError)
