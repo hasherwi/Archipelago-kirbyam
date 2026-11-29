@@ -36,6 +36,7 @@ from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from .mini_traversal import validate_mini_sources
 from .peg_traversal import peg_logic_enabled, validate_peg_assignment
 from .enemy_ability_runtime_patch import build_enemy_copy_spoiler_rows
+from .generation_diagnostics import log_source_planning_failures
 from .generation_logging import (
     generation_stage,
     log_generation_complete,
@@ -481,7 +482,7 @@ class KirbyAmWorld(World):
             self.options.as_dict("goal", "configured_area_boss", "shards", "death_link"),
         )
 
-        with generation_stage("generate_early", self.player, self.player_name):
+        with generation_stage("generate_early", self.player, self.player_name), log_source_planning_failures(self):
             logger.info(f"[P{self.player}] Shards mode: {self.options.shards.current_key}")
             starting_color_option = self.options.starting_kirby_color
             chosen_color_key = getattr(starting_color_option, "current_key", "unknown")

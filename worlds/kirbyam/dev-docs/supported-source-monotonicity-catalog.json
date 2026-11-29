@@ -2,7 +2,7 @@
   "schema": 2,
   "scope": "Current supported public generation, not custom narrowed policy safety or native gameplay. All compiled targets including logical subregions, both area-key modes. The always-on Phone 146 ownership rule and its separately profile-qualified witness are described in phone-progression-admission.md; neither is a compiled attack-provider graph, and the implementation is pinned here.",
   "source_sha256": {
-    "worlds/kirbyam/__init__.py": "c7fa9d2c979526a6735b67ee5f701b3888e25a9746096c1b3988d212d70ace7c",
+    "worlds/kirbyam/__init__.py": "f402d835b91e23730dcc76e8d8b4b374b0dffaa90a385fd42227eda262378a32",
     "worlds/kirbyam/ability_randomization.py": "0ede749f3cfe63dde9747c9f31184731b21c2b0d173501f8e94e090861979aaf",
     "worlds/kirbyam/enemy_ability_data.py": "7d3ba743a925ebecce68f55afd2743a474b7cd66d0ac762ecd97fde43c1414f0",
     "worlds/kirbyam/enemy_ability_runtime_patch.py": "1310fdcf159e861733c65e0a7577efa807914def5e30d54e7e85cbf7ff46b7de",

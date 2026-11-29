@@ -7,6 +7,7 @@ from typing import Any
 
 from .data import LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
+from .generation_diagnostics import log_generation_diagnostic
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
     _room_catalog, graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
@@ -343,6 +344,10 @@ def install_extra_traversal_rules(world: Any) -> None:
         if requires_all_traversal_witnesses(world) and row.get("required_for_generation", True) and not any(
             graph_succeeds(graph, policy, required_items, gating, retries=True, advanced=unrestricted) for graph in graphs
         ):
+            log_generation_diagnostic(
+                world, "required_source_witness_missing", stage="source_rule_installation",
+                target=row["id"], standard_carry_limit=not unrestricted,
+            )
             raise ValueError(
                 f"No reviewed source witness for {row['id']} in mode {policy.mode}; "
                 "unreviewed alternatives are not declared impossible. Try another seed."

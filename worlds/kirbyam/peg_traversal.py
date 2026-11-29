@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any, Callable
 
+from .generation_diagnostics import source_planning_failure
 from .data import data
 from .special_route_data import SPECIAL_ROUTE_PROFILES
 from .traversal import SourcePolicy, TraversalGraph
@@ -213,15 +214,15 @@ def _assignment_search_failure(initial: dict[str, Any], attempts: int, wheel_val
         # With the cheap Room16 filter first, skipped policies need not have
         # their other graphs evaluated. Report joint exhaustion, not impossibility.
         feature = "100% Game Completion" if room16_for_completion else "RoomSanity"
-        return KirbyAmRoom16SourceError(
+        return source_planning_failure(KirbyAmRoom16SourceError(
             f"KirbyAM {feature} requires Mustard Mountain Room 4-16, but no reviewed source "
             f"witness met all assignment constraints {context}Try another seed or use Ability Randomization Off."
-        )
+        ), "source_search_exhausted", required_target="switch_533_room16", assignment_candidates=attempts)
     feature = "Wheel" if not wheel_valid else "fuse/rope/block" if peg_valid else "peg"
-    return ValueError(
+    return source_planning_failure(ValueError(
         f"Reviewed {feature}-source search budget exhausted {context}"
         "This does not prove the configuration or unreviewed alternatives impossible; try another seed."
-    )
+    ), "source_search_exhausted", source_family=feature, assignment_candidates=attempts)
 
 
 def install_peg_rules(world: Any) -> None:

@@ -18,6 +18,7 @@ from .enemy_ability_runtime_patch import (
     MAX_SHUFFLE_SOURCE_SWAPS, MAX_SHUFFLE_STATUE_RESERVATIONS, SHUFFLE_SOURCE_SWAPS,
     SHUFFLE_STATUE_RESERVATIONS, shuffled_source_grants,
 )
+from .generation_diagnostics import source_planning_failure
 from .statue_seed import COPY_ABILITY_ROOM
 from .traversal import CAPABILITY_ABILITIES, Route, SourcePolicy, TraversalGraph, attack_provider
 from .traversal_data import graph_items, room_traversal_targets
@@ -370,12 +371,15 @@ def constrain_shuffled_abilities(
 
     start = Assignment(assignments, {key: key for key in assignments})
     selected = search(start, failures, reserve=False)
+    primary_evaluated = _MAX_CANDIDATES - remaining
+    reserve_evaluated = None
     if selected is None and reserve_pool:
         # Keep existing copies if they can satisfy the constraints. A separate,
         # bounded phase admits missing roster abilities only in the agreed mode.
         remaining = _MAX_CANDIDATES
         seen.clear()
         selected = search(start, failures, reserve=True)
+        reserve_evaluated = _MAX_CANDIDATES - remaining
     if selected is None:
         shortage = proven_roster_shortage(
             raw, include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys)
@@ -383,13 +387,20 @@ def constrain_shuffled_abilities(
             logging.getLogger("Kirby & The Amazing Mirror").info(ROSTER_EVIDENCE + json.dumps({
                 "source_policy": raw, "shortage": shortage,
             }, sort_keys=True))
-            raise KirbyAmShuffleRosterError(ROSTER_REJECTION)
-        blocked = ", ".join(constraints[i].name for i in failures)
-        raise ValueError(
+            raise source_planning_failure(
+                KirbyAmShuffleRosterError(ROSTER_REJECTION), "reviewed_roster_shortage",
+                roster_shortage=shortage,
+            )
+        targets = [constraints[i].name for i in failures]
+        blocked = ", ".join(targets)
+        raise source_planning_failure(ValueError(
             f"KirbyAM couldn't satisfy reviewed Standard Shuffle sources within the bounded assignment search "
             f"({blocked}). Try another seed, lower No Ability Weight, or choose different settings. "
             "This does not prove unreviewed routes impossible."
-        )
+        ), "source_search_exhausted", initial_unsatisfied_targets=targets,
+            candidate_limit_per_pass=_MAX_CANDIDATES, candidate_evaluations=primary_evaluated,
+            reservation_candidate_evaluations=reserve_evaluated,
+            candidate_limit_reached=max(primary_evaluated, reserve_evaluated or 0) == _MAX_CANDIDATES)
     final = selected.policy(raw)
     repaired = SourcePolicy(final, include_statues)
     if not all(rule.accepts(repaired) for rule in constraints):

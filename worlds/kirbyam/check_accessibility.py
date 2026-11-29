@@ -10,6 +10,8 @@ from typing import Any
 from BaseClasses import CollectionState, MultiWorld
 from Fill import FillError
 
+from .generation_diagnostics import log_generation_diagnostic
+
 
 class KirbyAmCheckAccessibilityError(FillError):
     """The selected goal may be beatable, but some Kirby checks are stranded."""
@@ -90,6 +92,11 @@ def validate_all_checks(multiworld: MultiWorld, players: Iterable[int]) -> None:
         infeasible = sorted(location.name for location in locations if not location.can_reach(inventory))
         fill_locked = sorted(location.name for location in locations
                              if location.item is not None and location.can_reach(inventory))
+        log_generation_diagnostic(
+            multiworld.worlds[player], "check_accessibility_failure", stage="final_check_audit",
+            unfilled_checks=unfilled, without_all_inventory_route=infeasible,
+            stranded_by_placed_progression=fill_locked,
+        )
         evidence = _room16_source_rejection_evidence(multiworld, player, unfilled, infeasible, fill_locked)
         if evidence is not None:
             logging.info("KirbyAM Room16 rejection evidence: %s",
