@@ -209,12 +209,12 @@ def test_current_host_structure_preserves_404_and_tracks_master719_and_green138_
     contract = evidence()['host_contract']
     # Frozen 404 remains at 144 witnesses; the live catalog includes subsequent verified routes.
     assert contract['counts']['witnesses'] == 144
-    assert status['counts'] == {**contract['counts'], 'witnesses': 222,
+    assert status['counts'] == {**contract['counts'], 'witnesses': 224,
                                 'normalized_targets': 68, 'installed_target_definitions': 68,
                                 'locations': 401, 'surfaces': 1178,
                                 'regions': 418, 'mapped_native_definitions': 354}
     assert (len(data.regions), len(data.locations), len(coverage['surfaces']),
-            len(coverage['installed_targets']), status['counts']['witnesses']) == (418, 401, 1178, 68, 222)
+            len(coverage['installed_targets']), status['counts']['witnesses']) == (418, 401, 1178, 68, 224)
     # Project only the pinned feature surfaces, retaining the frozen native record.
     from .support.main_sync_history import main_surfaces
     # main_surfaces already reverses the pinned stock Moonlight exits.
