@@ -10,7 +10,7 @@ from .. import KirbyAmWorld
 from ..ability_randomization import build_enemy_copy_ability_policy
 from ..enemy_ability_data import ABILITY_SOURCES, ABILITY_NAME_TO_ID
 from ..enemy_ability_runtime_patch import (
-    SHUFFLE_SOURCE_SWAPS, build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows,
+    SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows,
     shuffled_source_grants,
 )
 from ..logic_aware_shuffle import constrain_shuffled_abilities
@@ -36,6 +36,7 @@ def test_repair_preserves_each_pool_and_reconstructs_exact_outputs(weight, room1
     plan = constrain_shuffled_abilities(
         raw, include_statues=True, require_all=True, room16=room16, area_keys=False)
     assert plan["seed"] == raw["seed"] and plan[SHUFFLE_SOURCE_SWAPS]
+    assert SHUFFLE_POOL_EXCHANGE not in plan
     assert plan == constrain_shuffled_abilities(
         raw, include_statues=True, require_all=True, room16=room16, area_keys=False)
     decoded = json.loads(json.dumps(plan))
@@ -231,8 +232,11 @@ def test_hosted_fuzz_210_proves_joint_enemy_roster_shortage(tmp_path, caplog):
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=True, area_keys=False)
 
-def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog):
+def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog, monkeypatch):
+    from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
+    monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_: ())
+
 
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_63.yaml"
@@ -255,3 +259,65 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     }
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=False, area_keys=False)
+
+@pytest.mark.parametrize("enforce_carry_limit", (False, True))
+def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforce_carry_limit):
+    import Main
+
+    from ..traversal_data import room_traversal_targets
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    originals = []
+    generate = Main.main
+
+    def capture(*args, **kwargs):
+        originals.append(generate(*args, **kwargs))
+
+    monkeypatch.setattr(Main, "main", capture)
+    # The verified two-crossing Bombar route must suffice even without the
+    # currently grandfathered six-crossing Stone alternative.
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_537_beginning_notes")
+    if enforce_carry_limit:
+        monkeypatch.setitem(row, "enforce_standard_carry_limit", True)
+    fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_63.yaml"
+    archive = generate_archive_from_fixture(fixture, tmp_path, seed=98094939, player_filename="63-0.yaml")
+    original, = originals
+    decoded = load_multidata_from_archive(archive)
+    tracker = _rebuild_filled_archive(decoded, original)
+    assert _swept_state(tracker)[1:] == _swept_state(original)[1:] == (frozenset(decoded["locations"][1]), True)
+    assert len(decoded["locations"][1]) == 140
+
+    policy = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    enemy, statue = policy[SHUFFLE_POOL_EXCHANGE]
+    raw = {k: v for k, v in policy.items() if k not in (SHUFFLE_SOURCE_SWAPS, SHUFFLE_POOL_EXCHANGE)}
+    before = shuffled_source_grants(raw, True)
+    after = shuffled_source_grants(json.loads(json.dumps(policy)), True)
+    assert policy["seed"] == 6888569353697909288
+    assert before[statue] == "Missile"
+    assert before[enemy] not in ("Normal", "Mini", "Missile")
+    assert before.keys() == after.keys()
+    assert Counter(before.values()) == Counter(after.values())
+    assert counts_by_pool(policy, True)[0]["Missile"] == 4
+    missile_enemies = {key for key, value in after.items() if value == "Missile" and not key.startswith("STATUE:")}
+    if enforce_carry_limit:
+        assert missile_enemies == {"SIR_KIBBLE", "BOMBAR", "WADDLE_DOO", "GOLEM"}
+    writes = build_enemy_copy_runtime_patch_writes(policy, True)
+    assert writes[int(statue.split(":")[1], 16)] == ABILITY_NAME_TO_ID[after[statue]]
+    for source in ABILITY_SOURCES:
+        if source.key in missile_enemies:
+            assert all(writes[address] == ABILITY_NAME_TO_ID["Missile"] for address in source.addresses)
+    assert build_enemy_copy_spoiler_rows(policy, True) == build_enemy_copy_spoiler_rows(
+        json.loads(json.dumps(policy)), True)
+
+    bare_plan = {**raw, SHUFFLE_POOL_EXCHANGE: (enemy, statue)}
+    normal = next(key for key, grant in before.items() if grant == "Normal")
+    for invalid, statues in (
+        (bare_plan, False), ({**bare_plan, "mode": 2}, True),
+        ({**bare_plan, SHUFFLE_POOL_EXCHANGE: (statue, enemy)}, True),
+        ({**bare_plan, SHUFFLE_POOL_EXCHANGE: (enemy, enemy)}, True),
+        ({**bare_plan, SHUFFLE_POOL_EXCHANGE: (normal, statue)}, True),
+        ({**bare_plan, SHUFFLE_POOL_EXCHANGE: ("MINNY", statue)}, True),
+    ):
+        for inspect in (build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows):
+            with pytest.raises(ValueError, match="exchange"):
+                inspect(invalid, statues)

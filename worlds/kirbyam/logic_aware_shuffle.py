@@ -9,13 +9,13 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 import hashlib
-from itertools import combinations
+from itertools import combinations, islice, product
 import json
 import logging
 from typing import Any, Callable
 
 from .enemy_ability_runtime_patch import (
-    MAX_SHUFFLE_SOURCE_SWAPS, MAX_SHUFFLE_STATUE_RESERVATIONS, SHUFFLE_SOURCE_SWAPS,
+    MAX_SHUFFLE_SOURCE_SWAPS, MAX_SHUFFLE_STATUE_RESERVATIONS, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS,
     SHUFFLE_STATUE_RESERVATIONS, shuffled_source_grants,
 )
 from .generation_diagnostics import source_planning_failure
@@ -28,6 +28,8 @@ _MAX_CANDIDATES = 640
 _MAX_DONORS_PER_GRANT = 3
 _BRANCH_WIDTH = 4
 _MAX_ROSTER_CUT_CAPACITY = 3
+_MAX_POOL_EXCHANGES_TO_TRY = 4
+_REPAIR_FIELDS = {SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS}
 ROSTER_EVIDENCE = "KirbyAM Standard Shuffle roster evidence: "
 ROSTER_REJECTION = (
     "KirbyAM Standard Shuffle cannot supply a required reviewed route from this seed's fixed grant rosters. "
@@ -234,7 +236,7 @@ def proven_roster_shortage(raw: dict[str, Any], *, include_statues: bool, requir
     """Prove an equipment cut or disjoint demand on the fixed grant rosters."""
     if (raw.get("mode") != 1 or not include_statues or not require_all
             or not 0 <= raw.get("ability_randomization_no_ability_weight", 100) < 100
-            or {SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS} & raw.keys()):
+            or _REPAIR_FIELDS & raw.keys()):
         return None
     policy = SourcePolicy(raw, include_statues)
     movable = shuffled_source_grants(raw, include_statues)
@@ -252,6 +254,23 @@ def proven_roster_shortage(raw: dict[str, Any], *, include_statues: bool, requir
                 return {"target": rule.name, "ability": kinds[0]}
             return {"target": rule.name, "abilities": kinds}
     return _shared_roster_cut(constraints, policy, movable, pools)
+
+
+def _pool_exchange_candidates(shortage: dict[str, Any], grants: dict[str, str],
+                              degree: Counter[str]) -> tuple[tuple[str, str], ...]:
+    """Try one additional enemy grant for a proven singleton enemy capacity cut."""
+    needed = shortage.get("ability")
+    if shortage.get("pool") != "enemy" or not needed:
+        return ()
+    cut_keys = {key for keys in shortage["targets"].values() for key in keys}
+    enemies = {key: grant for key, grant in grants.items() if not key.startswith("STATUE:")}
+    counts = Counter(enemies.values())
+    donors = sorted((key for key, grant in enemies.items()
+                     if key not in cut_keys and grant not in {"Normal", "Mini", needed} and counts[grant] > 1),
+                    key=lambda key: (degree[key], -counts[enemies[key]], key))
+    statues = sorted((key for key, grant in grants.items() if key.startswith("STATUE:") and grant == needed),
+                     key=lambda key: (degree[key], key))
+    return tuple(islice(product(donors, statues), _MAX_POOL_EXCHANGES_TO_TRY))
 
 
 @dataclass(frozen=True)
@@ -284,11 +303,11 @@ def constrain_shuffled_abilities(
 ) -> dict[str, Any]:
     """Select a deterministic repair; never draw another seed.
 
-    Preserve the drawn rosters unless the enabled world-statue pool is the
-    only randomized ability source (enemy weight 100). In that narrow profile
-    a missing required ability can be reserved before swaps.
+    Prefer the drawn rosters. After a proven enemy capacity cut, try at most
+    one enemy/world-statue exchange. When only statues can grant abilities
+    (enemy weight 100), allow the existing missing-ability reservation instead.
     """
-    if raw.get("mode") != 1 or {SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS} & raw.keys():
+    if raw.get("mode") != 1 or _REPAIR_FIELDS & raw.keys():
         raise ValueError("Logic-aware shuffle requires an unmodified Shuffled policy")
     initial = SourcePolicy(raw, include_statues)
     constraints = _constraints(initial, require_all, room16, area_keys)
@@ -334,7 +353,8 @@ def constrain_shuffled_abilities(
                                                         name)):
                     yield assignment.reserve(first, ability)
 
-    def search(assignment: Assignment, unresolved: tuple[int, ...], reserve: bool) -> Assignment | None:
+    def search(assignment: Assignment, unresolved: tuple[int, ...], base: dict[str, Any], *,
+               reserve: bool) -> Assignment | None:
         nonlocal remaining
         if not unresolved:
             return assignment
@@ -354,7 +374,7 @@ def constrain_shuffled_abilities(
                 if remaining <= 0:
                     break
                 remaining -= 1
-                p = SourcePolicy(candidate.policy(raw), include_statues)
+                p = SourcePolicy(candidate.policy(base), include_statues)
                 if not passes(index, candidate.grants, p):
                     continue
                 pending = tuple(i for i in range(len(constraints)) if not passes(i, candidate.grants, p))
@@ -365,25 +385,39 @@ def constrain_shuffled_abilities(
                 break
         for candidate, pending in sorted(options, key=lambda option: (
                 len(option[0].reserves), len(option[1])))[:_BRANCH_WIDTH]:
-            selected = search(candidate, pending, reserve)
+            selected = search(candidate, pending, base, reserve=reserve)
             if selected is not None:
                 return selected
         return None
 
     start = Assignment(assignments, {key: key for key in assignments})
-    selected = search(start, failures, reserve=False)
+    base = raw
+    selected = search(start, failures, base, reserve=False)
     primary_evaluated = _MAX_CANDIDATES - remaining
     reserve_evaluated = None
+    shortage = None
     if selected is None and reserve_pool:
         # Keep existing copies if they can satisfy the constraints. A separate,
         # bounded phase admits missing roster abilities only in the agreed mode.
         remaining = _MAX_CANDIDATES
         seen.clear()
-        selected = search(start, failures, reserve=True)
+        selected = search(start, failures, base, reserve=True)
         reserve_evaluated = _MAX_CANDIDATES - remaining
     if selected is None:
         shortage = proven_roster_shortage(
             raw, include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys)
+        if shortage:
+            for exchange in _pool_exchange_candidates(shortage, assignments, degree):
+                base = {**raw, SHUFFLE_POOL_EXCHANGE: exchange}
+                exchanged = shuffled_source_grants(base, include_statues)
+                policy = SourcePolicy(base, include_statues)
+                pending = tuple(i for i in range(len(constraints)) if not passes(i, exchanged, policy))
+                remaining = _MAX_CANDIDATES
+                seen.clear()
+                selected = search(Assignment(exchanged, start.origins), pending, base, reserve=False)
+                if selected is not None:
+                    break
+    if selected is None:
         if shortage:
             logging.getLogger("Kirby & The Amazing Mirror").info(ROSTER_EVIDENCE + json.dumps({
                 "source_policy": raw, "shortage": shortage,
@@ -402,8 +436,14 @@ def constrain_shuffled_abilities(
             candidate_limit_per_pass=_MAX_CANDIDATES, candidate_evaluations=primary_evaluated,
             reservation_candidate_evaluations=reserve_evaluated,
             candidate_limit_reached=max(primary_evaluated, reserve_evaluated or 0) == _MAX_CANDIDATES)
-    final = selected.policy(raw)
+    final = selected.policy(base)
     repaired = SourcePolicy(final, include_statues)
     if not all(rule.accepts(repaired) for rule in constraints):
         raise ValueError("Logic-aware shuffle returned an unverified source assignment")
+    if SHUFFLE_POOL_EXCHANGE in final:
+        enemy, statue = final[SHUFFLE_POOL_EXCHANGE]
+        logging.getLogger("Kirby & The Amazing Mirror").info(
+            "KirbyAM Standard Shuffle exchanged %s (%s) with %s (%s) before same-pool repair",
+            enemy, assignments[enemy], statue, assignments[statue],
+        )
     return final

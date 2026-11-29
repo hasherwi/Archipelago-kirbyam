@@ -116,31 +116,15 @@ def build_statue_runtime_allowed_mask(
     return mask & 0xFFFFFFFF
 
 
-def _build_statue_assignments(policy: dict[str, Any], mode: int) -> dict[str, str]:
-    pool = _normalized_statue_pool(policy)
-    normalized_policy = dict(policy)
-    normalized_policy["allowed_abilities"] = pool
-    normalized_policy["ability_randomization_no_ability_weight"] = 0
+def _statue_assignment_inputs(policy: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    normalized = {**policy, "allowed_abilities": _normalized_statue_pool(policy),
+                  "ability_randomization_no_ability_weight": 0}
+    return normalized, list(_STATUE_SLOT_LABELS)
 
-    slot_keys = [
-        f"STATUE:{base_address + index:06X}"
-        for base_address, abilities in _STATUE_TABLES
-        for index in range(len(abilities))
-    ]
 
-    if mode == AbilityRandomizationMode.option_shuffled:
-        assignments = build_shuffled_enemy_type_assignments(normalized_policy, slot_keys)
-        return _apply_source_swaps(policy, _reserve_statue_grants(policy, assignments), statues=True)
-    if mode == AbilityRandomizationMode.option_completely_random:
-        return {
-            slot_key: ability_for_enemy_grant_event(
-                normalized_policy,
-                f"statue:{slot_key}",
-                slot_key,
-            )
-            for slot_key in slot_keys
-        }
-    raise ValueError(f"unsupported enemy copy-ability randomization mode: {mode}")
+def _build_statue_assignments(policy: dict[str, Any]) -> dict[str, str]:
+    normalized, slot_keys = _statue_assignment_inputs(policy)
+    return {key: ability_for_enemy_grant_event(normalized, f"statue:{key}", key) for key in slot_keys}
 
 
 def _is_source_enabled(source: AbilitySource, policy: dict[str, Any]) -> bool:
@@ -181,6 +165,7 @@ def _included_randomizable_sources(policy: dict[str, Any]) -> tuple[list[Ability
 
 ROOM16_FOLEY_SWAP = "room16_foley_swap"
 SHUFFLE_SOURCE_SWAPS = "shuffle_source_swaps"
+SHUFFLE_POOL_EXCHANGE = "shuffle_pool_exchange"
 SHUFFLE_STATUE_RESERVATIONS = "shuffle_statue_reservations"
 MAX_SHUFFLE_SOURCE_SWAPS = 32
 MAX_SHUFFLE_STATUE_RESERVATIONS = 4
@@ -245,14 +230,42 @@ def shuffled_source_grants(policy: dict[str, Any], include_statues: bool) -> dic
                                 or any(first.startswith("STATUE:") for first, _ in _source_swaps(policy))):
         raise ValueError("Logic-aware shuffle cannot move disabled statue grants")
     enemies, _ = _included_randomizable_sources(policy)
-    assignments = _shuffled_enemy_assignments(policy, enemies)
+    return _resolved_shuffle_grants(policy, enemies, include_statues)
+
+
+def _resolved_shuffle_grants(policy: dict[str, Any], enemies: list[AbilitySource],
+                              include_statues: bool) -> dict[str, str]:
+    enemy_grants = _base_enemy_assignments(policy, enemies)
+    statue_grants: dict[str, str] = {}
     if include_statues:
-        assignments.update(_build_statue_assignments(policy, AbilityRandomizationMode.option_shuffled))
-    return assignments
+        normalized, slots = _statue_assignment_inputs(policy)
+        statue_grants = _reserve_statue_grants(policy, build_shuffled_enemy_type_assignments(normalized, slots))
+    if SHUFFLE_POOL_EXCHANGE in policy:
+        _apply_pool_exchange(policy, enemy_grants, statue_grants)
+    _apply_source_swaps(policy, enemy_grants, statues=False)
+    if include_statues:
+        enemy_grants.update(_apply_source_swaps(policy, statue_grants, statues=True))
+    return enemy_grants
 
 
-def _shuffled_enemy_assignments(policy: dict[str, Any], sources: list[AbilitySource]) -> dict[str, str]:
-    """Resolve enemy table assignments shared by the ROM, spoiler and logic."""
+def _apply_pool_exchange(policy: dict[str, Any], enemies: dict[str, str], statues: dict[str, str]) -> None:
+    pair = policy[SHUFFLE_POOL_EXCHANGE]
+    if (policy.get("mode") != AbilityRandomizationMode.option_shuffled
+            or not 0 <= policy.get("ability_randomization_no_ability_weight", 100) < 100
+            or {ROOM16_FOLEY_SWAP, SHUFFLE_STATUE_RESERVATIONS} & policy.keys()
+            or not isinstance(pair, (tuple, list)) or len(pair) != 2
+            or any(not isinstance(key, str) for key in pair)
+            or pair[0] not in enemies or pair[1] not in statues):
+        raise ValueError("Invalid Standard Shuffle enemy/statue exchange")
+    enemy, statue = pair
+    outgoing, incoming = enemies[enemy], statues[statue]
+    if (outgoing == incoming or not {outgoing, incoming} <= set(_normalized_statue_pool(policy))
+            or "Normal" in (outgoing, incoming)):
+        raise ValueError("Shuffle exchange must trade two distinct eligible abilities")
+    enemies[enemy], statues[statue] = incoming, outgoing
+
+
+def _base_enemy_assignments(policy: dict[str, Any], sources: list[AbilitySource]) -> dict[str, str]:
     assignments = build_shuffled_enemy_type_assignments(policy, (source.key for source in sources))
     if ROOM16_FOLEY_SWAP in policy:
         donor = policy[ROOM16_FOLEY_SWAP]
@@ -261,13 +274,13 @@ def _shuffled_enemy_assignments(policy: dict[str, Any], sources: list[AbilitySou
                 or assignments[donor] == "Normal"):
             raise ValueError("Invalid Room 4-16 shuffled Foley donor")
         assignments["FOLEY"], assignments[donor] = assignments[donor], assignments["FOLEY"]
-    return _apply_source_swaps(policy, assignments, statues=False)
+    return assignments
 
 
 def room16_foley_swap_candidates(policy: dict[str, Any], abilities: frozenset[str]) -> tuple[str, ...]:
     """Return stable eligible enemy donors, without changing the grant multiset."""
     sources, _ = _included_randomizable_sources(policy)
-    assignments = _shuffled_enemy_assignments(policy, sources)
+    assignments = _apply_source_swaps(policy, _base_enemy_assignments(policy, sources), statues=False)
     if "FOLEY" not in assignments:
         return ()
     return tuple(key for key, ability in assignments.items()
@@ -303,6 +316,8 @@ def build_enemy_copy_spoiler_rows(
     mode = int(policy.get("mode", AbilityRandomizationMode.option_off))
     _source_swaps(policy)  # Validate the plan even for an enemy-only projection.
     _statue_reservations(policy)
+    if SHUFFLE_POOL_EXCHANGE in policy and mode != AbilityRandomizationMode.option_shuffled:
+        raise ValueError("Enemy/statue exchange requires Shuffle")
     if mode == AbilityRandomizationMode.option_off:
         return []
 
@@ -310,7 +325,7 @@ def build_enemy_copy_spoiler_rows(
 
     shuffled_assignments: dict[str, str] = {}
     if mode == AbilityRandomizationMode.option_shuffled:
-        shuffled_assignments = _shuffled_enemy_assignments(policy, included_sources)
+        shuffled_assignments = _resolved_shuffle_grants(policy, included_sources, include_statues)
 
     rows: list[tuple[str, str, str]] = []
     for source in included_sources:
@@ -323,7 +338,8 @@ def build_enemy_copy_spoiler_rows(
         rows.append((source.kind, source.key, ability_name))
 
     if include_statues:
-        statue_assignments = _build_statue_assignments(policy, mode)
+        statue_assignments = (shuffled_assignments if mode == AbilityRandomizationMode.option_shuffled
+                             else _build_statue_assignments(policy))
         for base_address, default_abilities in _STATUE_TABLES:
             for index, _ in enumerate(default_abilities):
                 slot_key = f"STATUE:{base_address + index:06X}"
@@ -360,6 +376,8 @@ def build_enemy_copy_runtime_patch_writes(
     mode = int(policy.get("mode", AbilityRandomizationMode.option_off))
     _source_swaps(policy)  # Validate the plan even for an enemy-only projection.
     _statue_reservations(policy)
+    if SHUFFLE_POOL_EXCHANGE in policy and mode != AbilityRandomizationMode.option_shuffled:
+        raise ValueError("Enemy/statue exchange requires Shuffle")
     if mode == AbilityRandomizationMode.option_off:
         return {}
 
@@ -369,7 +387,7 @@ def build_enemy_copy_runtime_patch_writes(
 
     shuffled_assignments: dict[str, str] = {}
     if mode == AbilityRandomizationMode.option_shuffled:
-        shuffled_assignments = _shuffled_enemy_assignments(policy, included_sources)
+        shuffled_assignments = _resolved_shuffle_grants(policy, included_sources, include_statues)
 
     writes: dict[int, int] = {}
     for source in included_sources:
@@ -392,7 +410,8 @@ def build_enemy_copy_runtime_patch_writes(
             writes[address] = ability_id
 
     if include_statues:
-        statue_assignments = _build_statue_assignments(policy, mode)
+        statue_assignments = (shuffled_assignments if mode == AbilityRandomizationMode.option_shuffled
+                             else _build_statue_assignments(policy))
         for base_address, default_abilities in _STATUE_TABLES:
             for index, _ in enumerate(default_abilities):
                 slot_key = f"STATUE:{base_address + index:06X}"

@@ -172,7 +172,9 @@ class KirbyAmWorld(World):
 
     @classmethod
     def stage_pre_fill(cls, multiworld: MultiWorld) -> None:
-        from .enemy_ability_runtime_patch import ROOM16_FOLEY_SWAP, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS
+        from .enemy_ability_runtime_patch import (
+            ROOM16_FOLEY_SWAP, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS,
+        )
 
         stone = "Stone Ability"
         stone_by_owner = {item.player: item for item in multiworld.itempool if item.name == stone and item.advancement}
@@ -181,7 +183,8 @@ class KirbyAmWorld(World):
             if (not isinstance(world, cls) or player not in stone_by_owner
                     or world.options.accessibility != Accessibility.option_minimal
                     or not world._ability_gating_enabled()
-                    or not {ROOM16_FOLEY_SWAP, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS}.intersection(
+                    or not {ROOM16_FOLEY_SWAP, SHUFFLE_POOL_EXCHANGE,
+                            SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS}.intersection(
                         getattr(world, "_enemy_copy_ability_policy", {}))):
                 continue
             if any(item.name == stone for item in multiworld.precollected_items[player]) or any(

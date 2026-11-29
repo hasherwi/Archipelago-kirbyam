@@ -67,6 +67,13 @@ stranded checks that immediately open checks when granted individually. The
 probe is bounded, does not deliver any item, and does not prove a unique cycle
 or rule out a multi-item or remote dependency.
 
+Standard Shuffle first searches swaps within each enabled source pool. If a
+proven capacity cut needs one more copy of a single enemy ability, it can trade
+one eligible randomized world statue's grant for a spare enemy grant. This
+keeps the seed, total ability counts, and Normal enemy count unchanged. Only
+one such trade can be used; the usual reviewed-route and filled-world checks
+still apply. Copy Ability Room statues and fixed enemy grants are ineligible.
+
 Unsupported source assignments or failed fills still reject rather than
 producing unsafe archives. Missing native rules remain a separate coverage
 issue that neither state audit can detect. See the

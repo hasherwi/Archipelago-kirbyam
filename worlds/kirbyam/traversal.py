@@ -20,7 +20,7 @@ from .statue_seed import COPY_ABILITY_ROOM
 from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
 from .enemy_ability_runtime_patch import (
     _STATUE_TABLES,
-    build_enemy_copy_runtime_patch_writes,
+    SHUFFLE_POOL_EXCHANGE, build_enemy_copy_runtime_patch_writes,
     build_enemy_source_runtime_config,
     build_statue_runtime_allowed_mask,
 )
@@ -160,8 +160,12 @@ class SourcePolicy:
     with a finite guarantee. Excluded categories retain their native grant.
     """
 
-    def __init__(self, policy: dict[str, Any], include_statues: bool = False, *,
+    def __init__(self, policy: dict[str, Any], include_statues: bool | None = None, *,
                  gateable_abilities: tuple[str, ...] = GATEABLE_ENEMY_COPY_ABILITIES) -> None:
+        # Enemy-only contract checks may not have the world options. An
+        # exchange already certifies that world statues participated in Shuffle.
+        if include_statues is None:
+            include_statues = SHUFFLE_POOL_EXCHANGE in policy
         self.policy = dict(policy)
         self.gateable_abilities = gateable_abilities
         self.mode = int(policy.get("mode", 0))
