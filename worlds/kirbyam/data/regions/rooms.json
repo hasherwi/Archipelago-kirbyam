@@ -20065,6 +20065,78 @@
                 "target"
               ]
             },
+            "hub_490_east_smash": {
+              "version": 1,
+              "status": "reviewed",
+              "nodes": [
+                {
+                  "id": "east_statue",
+                  "native_room": 490
+                },
+                {
+                  "id": "entry_407",
+                  "native_room": 407
+                },
+                {
+                  "id": "lower_401",
+                  "native_room": 401
+                },
+                {
+                  "id": "target",
+                  "native_room": 401
+                }
+              ],
+              "routes": [
+                {
+                  "from": "east_statue",
+                  "to": "entry_407",
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Carry the east statue's Smash into n407.",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Smash"
+                  ]
+                },
+                {
+                  "from": "entry_407",
+                  "to": "lower_401",
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Use the Smash swing to open the n407 trigger near (13,3), then airborne Down+B on the floor bomb group (39–40,6); continue through n407 (41,12) to n401.",
+                  "room_transition": true,
+                  "required_equipment": [
+                    "Smash"
+                  ]
+                },
+                {
+                  "from": "lower_401",
+                  "to": "target",
+                  "evidence": "docs/traversal-logic.md#peg_401_28_30; Fly along the lower corridor and up the central-right shaft, then drive the peg at (28,30) with airborne Down+B. The lower-left bomb is not used.",
+                  "capability": "peg",
+                  "opens": "peg_401_28_30",
+                  "allowed_abilities": [
+                    "Smash"
+                  ]
+                }
+              ],
+              "sources": [
+                {
+                  "node": "east_statue",
+                  "id": "0x088C8C60",
+                  "source_key": "STATUE:35390E",
+                  "renewable": true,
+                  "acquisition_evidence": "docs/traversal-logic.md#peg_401_28_30; Seed 303 equipped Smash from the east statue with the unlock received and no equipment on arrival.",
+                  "renewable_evidence": "Permanent statue retouch without consumption: ability_objects.c:sub_080AA588",
+                  "retry_evidence": "Permanent east hub statue can be retouched before carry; eventual eligible draw assumed."
+                }
+              ],
+              "starts": [
+                "east_statue"
+              ],
+              "required_targets": [
+                "target"
+              ],
+              "access": {
+                "region": "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
+              }
+            },
             "carry": {
               "version": 1,
               "status": "reviewed",

@@ -1015,12 +1015,28 @@ AP region: `REGION_CANDY_CONSTELLATION/ROOM_9_06`.
 **Caveats.**
 
 - Reverse incoming406 starts in lower-right door pocket, below unpressed shaft. Do not assume it can activate peg from there.
-- Incoming407 lower-left access to upper area is bomb-shortcut dependent; abilityless bomb reach/attack angle not emulator-tested.
+- The lower-left bomb shortcut is separate. The verified Smash route below bypasses it by flying up the central-right shaft; this is not evidence for a Normal-only route.
 - Slope-relaxed connectivity overconnects this map; strict tile graph supports shaft separation but cannot prove movement or absence of bypass.
 
 **Reviewed carry contract.**
 
 Actual resolved statue slots STATUE:353900 and STATUE:3538FC; independently reachable hub190; explicit hub/area requirements. Renewable randomized statues use documented possible-acquisition assumption.
+
+**Candy east-statue Smash route.** With independent Candy hub access and the
+actual east-statue Smash grant (same seed 303 setup as the Vitality route below),
+carry Smash through n490 → n407 → n401, two crossings before the peg. Use
+Smash's forward swing on the n407 trigger near (13,3), then airborne Down+B to
+break the floor bomb group near (39–40,6), before taking door (41,12) to n401.
+Fly the lower corridor and central-right shaft without attacking the n401
+lower-left bomb. Use airborne Down+B on peg (28,30) and enter n406 through the
+revealed door. The Sound Player chest (`0x088C644C`, AP location `3960304`)
+raised its native transport bit at frame 14455. Two continuous traces
+matched (SHA-256
+`725c68985ea450fba7622f85de0f70dd7a434f6153d7d1d8c8d82a949db75509`).
+Omitting only the peg attack left Kirby alive in n401 without the award.
+A separate live BizHawk replay reproduced the award and the local AP server
+acknowledged `3960304`, sending a Cell Phone Battery (`3860027`). RoomSanity
+was disabled, so the native visit does not establish a RoomSanity server receipt.
 
 #### `peg_411_4_3`
 

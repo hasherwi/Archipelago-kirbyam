@@ -457,8 +457,11 @@ def test_sheet_verified_short_carriers_require_exact_source_and_unlock(target, w
         stock, owned, gating=True, advanced_logic=False).reaches(goal)
 
 
-
-def test_candy_east_smash_witness_requires_real_statue_and_independent_hub():
+@pytest.mark.parametrize(("target_id", "crossings"), [
+    ("peg_411_4_3", [(490, 411)]),
+    ("peg_401_28_30", [(490, 407), (407, 401)]),
+])
+def test_candy_east_smash_witness_requires_real_statue_and_independent_hub(target_id, crossings):
     from types import SimpleNamespace
 
     from ..traversal import SourcePolicy
@@ -466,13 +469,11 @@ def test_candy_east_smash_witness_requires_real_statue_and_independent_hub():
     from ..traversal_rules import witness_access_rule
 
     hub = "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
-    graph = room_traversal_graph("peg_411_4_3", "hub_490_east_smash")
+    graph = room_traversal_graph(target_id, "hub_490_east_smash")
     statue, = graph.placements
     assert (statue.identity, statue.source_key, graph.access_region) == ("0x088C8C60", "STATUE:35390E", hub)
     rooms = {node.key: node.room for node in graph.nodes}
-    assert [(rooms[route.source], rooms[route.target]) for route in graph.routes if route.room_transition] == [
-        (490, 411)
-    ]
+    assert [(rooms[route.source], rooms[route.target]) for route in graph.routes if route.room_transition] == crossings
     policy = {"mode": 2, "allowed_abilities": ["Smash"], "ability_randomization_no_ability_weight": 100}
     for sources, statues, permission, hub_access, expected in (
         (policy, True, True, True, True),
@@ -493,9 +494,11 @@ def test_candy_east_smash_witness_requires_real_statue_and_independent_hub():
         assert rule(state) is expected
 
 
-
-
-def test_candy_east_smash_peg_matches_tracker():
+@pytest.mark.parametrize(("approach_room", "destination"), [
+    ("ROOM_9_08", "ROOM_9_09"),
+    ("ROOM_9_06", "ROOM_9_CHEST_1"),
+])
+def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
     import json
     from types import SimpleNamespace
 
@@ -506,7 +509,7 @@ def test_candy_east_smash_peg_matches_tracker():
 
     prefix = "REGION_CANDY_CONSTELLATION/"
     hub = prefix + "ROOM_9_HUB"
-    approach = prefix + "ROOM_9_08"
+    approach = prefix + approach_room
     generated = setup_multiworld(KirbyAmWorld, seed=303, options={
         "ability_randomization_mode": 2, "ability_randomization_statues": 1,
         "ability_randomization_no_ability_weight": 100, "ability_gating": 1,
@@ -516,7 +519,7 @@ def test_candy_east_smash_peg_matches_tracker():
 
     for world in (generated, rebuilt):
         peg = next(entrance for entrance in world.multiworld.get_region(approach, 1).exits
-                   if entrance.connected_region.name == prefix + "ROOM_9_09")
+                   if entrance.connected_region.name == prefix + destination)
         for items, hub_access, expected in (
             (("Smash Ability",), True, True),
             ((), True, False),
