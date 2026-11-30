@@ -55,6 +55,29 @@ def test_authoring_rejects_ambiguous_or_detached_conditions(mutation, match):
         _validate_conditional_routes(bad, set())
 
 
+def test_wheel_live_statue_keeps_exact_recorded_fixture():
+    _, profile = rules.contract("rainbow_wheel_race_west_live_statue")
+    assert profile["activation"]["fixture_options"] == {
+        "ability_randomization_mode": 2, "ability_randomization_statues": 1,
+        "ability_randomization_no_ability_weight": 100, "area_keys": 0,
+        "ability_gating": 1, "room_sanity": 0, "enemy_health_multiplier": 100,
+        "minimum_health": 6, "one_hit_mode": 0,
+    }
+
+
+@pytest.mark.parametrize("option,value", [
+    ("ability_randomization_no_ability_weight", 101),
+    ("ability_gating", 2), ("one_hit_mode", True),
+    ("minimum_health", 0), ("enemy_health_multiplier", 0),
+])
+def test_wheel_live_statue_rejects_out_of_range_fixture_options(option, value):
+    row, _ = rules.contract("rainbow_wheel_race_west_live_statue")
+    bad = deepcopy(row)
+    bad["conditional_routes"][0]["activation"]["fixture_options"][option] = value
+    with pytest.raises(ValueError, match="Invalid conditional"):
+        _validate_conditional_routes(bad, set())
+
+
 @pytest.mark.parametrize("mutation", ["east_statue", "remove_hub_approach", "reroute"])
 def test_wheel_live_statue_keeps_exact_physical_scope(mutation):
     row, _ = rules.contract("rainbow_wheel_race_west_live_statue")

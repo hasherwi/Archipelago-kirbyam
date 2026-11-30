@@ -34,13 +34,10 @@ class GoalCatalog:
     default_mode: int
     dark_mind_event: str
     dark_mind_event_region: str
-    legacy_reporting_mode: int
-    legacy_reporting_location_id: int
+    retired_slot_option: int
 
     def reporting_ids(self) -> dict[int, int]:
-        ids = {mode: goal.location_id for mode, goal in self.modes.items() if goal.location_id is not None}
-        ids[self.legacy_reporting_mode] = self.legacy_reporting_location_id
-        return ids
+        return {mode: goal.location_id for mode, goal in self.modes.items() if goal.location_id is not None}
 
 
 def parse_goal_catalog(payload: object) -> GoalCatalog:
@@ -96,16 +93,16 @@ def parse_goal_catalog(payload: object) -> GoalCatalog:
     if len(labels) != len(modes) or len(set(ids)) != len(ids):
         raise ValueError("Kirby goal modes must bind distinct goal locations")
 
-    legacy = payload.get("legacy_reporting_only_goals")
-    if (not isinstance(legacy, list) or len(legacy) != 1 or not isinstance(row := legacy[0], dict)
-            or set(row) != {"slot_option", "goal_location"}):
-        raise ValueError("Invalid Kirby legacy goal reporting binding")
-    mode, key = row["slot_option"], row["goal_location"]
+    # Retain the old protocol identity for rejection, never for reporting.
+    retired = payload.get("retired_goal")
+    if not isinstance(retired, dict) or set(retired) != {"slot_option", "goal_location"}:
+        raise ValueError("Invalid Kirby retired goal reservation")
+    mode, key = retired["slot_option"], retired["goal_location"]
     loc = data.locations.get(key) if isinstance(key, str) else None
     if (type(mode) is not int or mode in modes or loc is None or loc.category != LocationCategory.GOAL
             or type(loc.location_id) is not int or loc.location_id in ids):
-        raise ValueError(f"Invalid Kirby legacy goal reporting binding: {mode!r} → {key!r}")
-    return GoalCatalog(MappingProxyType(modes), Goal.options[default], event, event_regions[0], mode, loc.location_id)
+        raise ValueError(f"Invalid Kirby retired goal reservation: {mode!r} → {key!r}")
+    return GoalCatalog(MappingProxyType(modes), Goal.options[default], event, event_regions[0], mode)
 
 
 def _goal_locations(payload: object) -> dict[int, int]:
@@ -113,7 +110,7 @@ def _goal_locations(payload: object) -> dict[int, int]:
 
 
 GOAL_CATALOG = parse_goal_catalog(load_json_data("goal_logic.json"))
-LEGACY_HIDDEN_BOSS_GOAL_OPTION = GOAL_CATALOG.legacy_reporting_mode
+LEGACY_HIDDEN_BOSS_GOAL_OPTION = GOAL_CATALOG.retired_slot_option
 
 
 def goal_location_ids_by_option() -> dict[int, int]:

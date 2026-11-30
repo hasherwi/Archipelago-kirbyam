@@ -305,15 +305,8 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
                         "source_key": "STATUE:3538FC", "ability": "Wheel",
                         "inventory_id": "room:190/template:0x088B7DA0",
                     }
-                    and isinstance(options := condition["fixture_options"], dict)
-                    and set(options) == {
-                        "ability_randomization_mode", "ability_randomization_statues",
-                        "ability_randomization_no_ability_weight", "area_keys", "ability_gating",
-                        "room_sanity", "enemy_health_multiplier", "minimum_health", "one_hit_mode",
-                    }
-                    and options["ability_randomization_mode"] == 2
-                    and options["ability_randomization_statues"] == 1
-                    and all(type(value) is int for value in options.values()))
+                    and _valid_live_statue_fixture(condition["fixture_options"])
+                )
         elif set(condition) == {"source_region", "guaranteed_source", "policy_sha256", "fixture_options",
                                 "fixture_only_options", "any_boolean_options", "physical_minor_check"}:
             verify_grant(condition["guaranteed_source"])

@@ -10,7 +10,7 @@ from ..data import _parse_address_catalog, data, load_json_data
 from ..options import Goal
 
 
-def test_client_goal_bindings_keep_current_and_legacy_locations() -> None:
+def test_client_goal_bindings_only_include_current_locations() -> None:
     ids = goal_reporting_data.goal_location_ids_by_option()
     assert ids == {
         Goal.option_dark_mind: data.locations["GOAL_DARK_MIND"].location_id,
@@ -18,16 +18,20 @@ def test_client_goal_bindings_keep_current_and_legacy_locations() -> None:
         Goal.option_defeat_area_boss: data.locations["GOAL_CONFIGURED_AREA_BOSS"].location_id,
         Goal.option_defeat_area_boss_count: data.locations["GOAL_AREA_BOSS_COUNT"].location_id,
         Goal.option_full_completion: data.locations["GOAL_100_PERCENT"].location_id,
-        3: data.locations["GOAL_HIDDEN_AREA_BOSS"].location_id,
     }
+    assert goal_reporting_data.LEGACY_HIDDEN_BOSS_GOAL_OPTION == 3
+    assert 3960010 not in ids.values()
+    assert data.locations["GOAL_HIDDEN_AREA_BOSS"].location_id == 3960010
 
 
-def test_reporting_only_goal_cannot_override_current_slot_mode() -> None:
+@pytest.mark.parametrize("field,value", [("slot_option", Goal.option_dark_mind),
+                                         ("goal_location", "GOAL_DARK_MIND")])
+def test_retired_goal_cannot_overlap_current_binding(field, value) -> None:
     payload = deepcopy(load_json_data("goal_logic.json"))
     assert isinstance(payload, dict)
-    payload["legacy_reporting_only_goals"][0]["slot_option"] = Goal.option_dark_mind
-    with pytest.raises(ValueError, match="goal reporting binding"):
-        goal_reporting_data._goal_locations(payload)
+    payload["retired_goal"][field] = value
+    with pytest.raises(ValueError, match="retired goal reservation"):
+        goal_reporting_data.parse_goal_catalog(payload)
 
 
 def test_flag_has_a_seed_selected_event_not_a_static_goal_location(monkeypatch) -> None:
@@ -52,10 +56,10 @@ def test_goal_catalog_drives_generation_and_reported_ids() -> None:
     )
     assert rules._GOAL_LOCATION_LABELS == {mode: goal.label for mode, goal in catalog.modes.items()}
     assert reports == {
-        **{mode: goal.location_id for mode, goal in catalog.modes.items() if goal.location_id is not None},
-        catalog.legacy_reporting_mode: catalog.legacy_reporting_location_id,
+        mode: goal.location_id for mode, goal in catalog.modes.items() if goal.location_id is not None
     }
-    assert catalog.legacy_reporting_mode not in rules._GOAL_LOGIC
+    assert catalog.retired_slot_option not in rules._GOAL_LOGIC
+    assert catalog.retired_slot_option not in reports
     reports.clear()
     assert goal_reporting_data.goal_location_ids_by_option()
 
