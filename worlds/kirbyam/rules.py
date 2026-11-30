@@ -48,7 +48,7 @@ from .goal_reporting_data import (
     GOAL_CATALOG,
 )
 from .groups import resolve_item_group
-from .options import Goal
+from .options import Goal, require_supported_goal
 from .capture_the_flag import GOAL_EVENT as FLAG_GOAL_EVENT, install_goal_event
 from .completion import PHYSICAL_KEYS, REQUIRED_ITEMS, ROOM_REGIONS
 from .traversal import CAPABILITY_ABILITIES
@@ -345,19 +345,9 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
             forbid_items_for_player(location, shard_items, world.player)
 
     # Completion condition
-    goal_value = world.options.goal.value
-    selected_goal = goal_value if goal_value in _GOAL_LOGIC else Goal.default
+    selected_goal = require_supported_goal(world.options.goal.value)
     goal_label = _GOAL_LOCATION_LABELS[selected_goal]
-
-    if goal_value not in _GOAL_LOCATION_LABELS:
-        logger.warning(
-            "[P%s] Unknown goal value %s; defaulting to %s",
-            world.player,
-            goal_value,
-            goal_label,
-        )
-    else:
-        logger.debug("[P%s] Goal mode %s: require %s", world.player, goal_value, goal_label)
+    logger.debug("[P%s] Goal mode %s: require %s", world.player, selected_goal, goal_label)
 
     # Every current goal is represented by a locked event location. The access
     # rule below determines when that event can be collected; completion itself

@@ -31,6 +31,16 @@ def test_full_completion_with_completely_random_weight_100_is_rejected(
     assert not tuple(output.iterdir())
 
 
+@pytest.mark.parametrize("value", [3, 99, True])
+def test_invalid_goal_is_rejected_in_generate_early(value) -> None:
+    world = setup_multiworld(KirbyAmWorld, steps=()).worlds[1]
+    world.options.goal.value = value
+
+    with pytest.raises(OptionError, match="unsupported goal value"):
+        world.generate_early()
+    assert not world.multiworld.get_regions(world.player)
+
+
 @pytest.mark.parametrize(("goal", "mode", "weight"), [
     ("full_completion", "completely_random", 99),
     ("full_completion", "off", 100),

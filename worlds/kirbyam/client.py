@@ -293,6 +293,12 @@ def _current_seed_slot(slot: object) -> bool:
     return True
 
 
+def _configured_area_boss_key(slot_data: dict) -> str | None:
+    """Accept only the same eight area bosses for display and completion."""
+    key = slot_data.get("goal_configured_area_boss_key")
+    return key if isinstance(key, str) and key in _GOAL_BOSS_NAMES else None
+
+
 def _required_area_boss_count(slot_data: dict) -> int | None:
     """Validate the serialized threshold without coercing malformed data."""
     count = slot_data.get("required_area_bosses")
@@ -378,8 +384,8 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
                     return False
                 self.output(f"Capture the Flag location: {LOCATION_NAMES[target]}")
                 return True
-            key = slot_data.get("goal_configured_area_boss_key")
-            boss = _GOAL_BOSS_NAMES.get(key) if isinstance(key, str) else None
+            key = _configured_area_boss_key(slot_data)
+            boss = _GOAL_BOSS_NAMES[key] if key is not None else None
             if boss is None:
                 self.output("Boss target unavailable: missing or unsupported in slot data.")
                 return False
@@ -416,8 +422,8 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             description = "Defeat any one area boss."
         elif goal == Goal.option_defeat_area_boss:
             # This resolved key is also used by goal reporting, including random choices.
-            key = slot_data.get("goal_configured_area_boss_key")
-            boss = _GOAL_BOSS_NAMES.get(key) if isinstance(key, str) else None
+            key = _configured_area_boss_key(slot_data)
+            boss = _GOAL_BOSS_NAMES[key] if key is not None else None
             if boss is None:
                 self.output("Goal: Defeat the configured area boss; target missing or unsupported in slot data.")
                 return False
@@ -5666,7 +5672,8 @@ class KirbyAmClient(BizHawkClient):
     def _area_boss_goal_signal_active(self, ctx: KirbyAmBizHawkClientContext, configured_goal_key: str) -> bool:
         """Return whether the selected area-boss target has been acknowledged by the server."""
         configured_goal = data.locations.get(configured_goal_key)
-        if configured_goal is None or configured_goal.location_id is None:
+        if (configured_goal is None or configured_goal.category != LocationCategory.BOSS_DEFEAT
+                or configured_goal.location_id is None):
             return False
 
         checked_locations = getattr(ctx, "checked_locations", None)
@@ -5907,11 +5914,7 @@ class KirbyAmClient(BizHawkClient):
         configured_goal_key: str | None = None
         goal_location_id = self._goal_location_ids_by_option.get(slot_goal)
         if slot_goal == Goal.option_defeat_area_boss:
-            configured_goal_key_raw = ctx.slot_data.get("goal_configured_area_boss_key")
-            if isinstance(configured_goal_key_raw, str):
-                configured_goal = data.locations.get(configured_goal_key_raw)
-                if configured_goal is not None and configured_goal.location_id is not None:
-                    configured_goal_key = configured_goal_key_raw
+            configured_goal_key = _configured_area_boss_key(slot_data)
             if goal_location_id is None or configured_goal_key is None:
                 self._log_client(
                     "warning",
@@ -5942,7 +5945,8 @@ class KirbyAmClient(BizHawkClient):
             elif slot_goal == Goal.option_defeat_area_boss_count:
                 self._native_goal_signal_seen = self._area_boss_count_goal_signal_active(ctx, required_bosses)
             elif slot_goal == Goal.option_defeat_area_boss:
-                self._native_goal_signal_seen = self._area_boss_goal_signal_active(ctx, configured_goal_key)
+                self._native_goal_signal_seen = (configured_goal_key is not None
+                                                 and self._area_boss_goal_signal_active(ctx, configured_goal_key))
             else:
                 self._native_goal_signal_seen = await self._native_goal_signal_active(
                     ctx,

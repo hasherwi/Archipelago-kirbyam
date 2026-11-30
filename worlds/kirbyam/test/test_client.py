@@ -3033,6 +3033,24 @@ async def test_goal_area_boss_does_not_trigger_for_non_target_boss(mock_bizhawk_
 
 
 @pytest.mark.asyncio
+async def test_goal_area_boss_rejects_an_acknowledged_non_boss_target(mock_bizhawk_context):
+    client = KirbyAmClient()
+    client.initialize_client()
+    chest_key = "MAJOR_CHEST_CABBAGE_CAVERN"
+    chest_id = data.locations[chest_key].location_id
+    mock_bizhawk_context.slot_data.update(goal=2, goal_configured_area_boss_key=chest_key)
+    mock_bizhawk_context.checked_locations = {chest_id}
+    mock_bizhawk_context.server_locations = {chest_id}
+    mock_bizhawk_context.finished_game = False
+
+    await client._maybe_report_goal(mock_bizhawk_context)
+
+    mock_bizhawk_context.send_msgs.assert_not_awaited()
+    assert not mock_bizhawk_context.finished_game
+    assert not client._native_goal_signal_seen
+
+
+@pytest.mark.asyncio
 async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_bizhawk_context):
     """The selected boss check itself must activate the consolidated area-boss goal."""
     from NetUtils import ClientStatus

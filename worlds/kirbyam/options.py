@@ -561,9 +561,16 @@ class KirbyAmOptions(PerGameCommonOptions):
     death_link: KirbyAmDeathLink
 
 
+def require_supported_goal(value: object) -> int:
+    """Keep invalid or retired modes from reaching rule or slot generation."""
+    if type(value) is not int or value not in Goal.name_lookup:
+        raise OptionError(f"KirbyAM: unsupported goal value {value!r}; choose a current goal.")
+    return value
+
+
 def validate_generation_options(options: KirbyAmOptions, player_name: str) -> None:
     """Reject unsupported combinations for new seeds after options are rolled."""
-    if (options.goal.value == Goal.option_full_completion
+    if (require_supported_goal(options.goal.value) == Goal.option_full_completion
             and options.ability_randomization_mode.value == AbilityRandomizationMode.option_completely_random
             and options.ability_randomization_no_ability_weight.value == 100):
         raise OptionError(

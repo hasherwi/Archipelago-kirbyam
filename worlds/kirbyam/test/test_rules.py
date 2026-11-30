@@ -233,22 +233,14 @@ def test_current_area_goal_events_are_materialized_in_rainbow_route() -> None:
     assert "GOAL_HIDDEN_AREA_BOSS" not in rainbow_locations
 
 
-def test_unknown_goal_value_defaults_to_dark_mind_completion() -> None:
-    world = _FakeWorld(99)
-    set_rules(world)
+@pytest.mark.parametrize("value", [99, 3, True])
+def test_invalid_goal_is_rejected_before_installing_completion(value) -> None:
+    from Options import OptionError
 
-    completion_fn = _get_completion_fn(world)
-    assert not completion_fn(_FakeState())
-    assert completion_fn(_FakeState({"Defeat Dark Mind"}))
-
-
-def test_unknown_goal_wires_the_archipelago_default_flag_event(monkeypatch) -> None:
-    monkeypatch.setattr(Goal, "default", Goal.option_capture_the_flag)
-    world = _FakeWorld(99)
-    with patch("worlds.kirbyam.rules.install_goal_event") as install:
+    world = _FakeWorld(value)
+    with pytest.raises(OptionError, match="unsupported goal value"):
         set_rules(world)
-    install.assert_called_once_with(world)
-    assert _get_completion_fn(world)(_FakeState({"Capture the Flag"}))
+    assert world.player not in world.multiworld.completion_condition
 
 
 def test_set_rules_applies_shard_gate_to_dimension_mirror_and_goal_events() -> None:
