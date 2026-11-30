@@ -36,8 +36,8 @@ from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from .mini_traversal import validate_mini_sources
 from .logic_aware_shuffle import static_source_assignment, select_source_assignment
 from .enemy_ability_runtime_patch import build_enemy_copy_spoiler_rows
-from .generation_diagnostics import log_source_planning_failures
 from .generation_logging import (
+    log_source_planning_failures,
     generation_stage,
     log_generation_complete,
     log_generation_error,

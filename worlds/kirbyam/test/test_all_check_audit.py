@@ -209,7 +209,7 @@ def test_minimal_fill_avoids_reproduced_progression_cycles(caplog, monkeypatch, 
     import yaml
 
     from .. import KirbyAmWorld, check_accessibility
-    from ..generation_diagnostics import GENERATION_DIAGNOSTIC
+    from ..generation_logging import GENERATION_DIAGNOSTIC
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 

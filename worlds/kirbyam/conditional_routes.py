@@ -158,8 +158,9 @@ class CandyFuseContract:
     """Fixed Candy ROM marker and historical slot codec; route logic is room data."""
 
     CONTRACT = "candy_9_12_linked_fuse"
-    TARGET = "bomb_402_candy_chest"
-    LOCATION = "MINOR_CHEST_CANDY_CONSTELLATION_9_12"
+    _TARGET, _ = contract(CONTRACT)
+    TARGET = _TARGET["id"]
+    LOCATION = _TARGET["location"]
     SLOT_KEY = "candy912_linked_west_fuse"
     ROM_OFFSET = 0x1006FF8
     STOCK_CONFIG = b"\x00" b"19C"

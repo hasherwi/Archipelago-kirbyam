@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
-from .generation_diagnostics import log_generation_diagnostic
+from .generation_logging import log_generation_diagnostic
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
     _room_catalog, graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,

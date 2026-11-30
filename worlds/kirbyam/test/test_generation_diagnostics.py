@@ -6,7 +6,7 @@ import logging
 import pytest
 
 from ..check_accessibility import KirbyAmCheckAccessibilityError
-from ..generation_diagnostics import GENERATION_DIAGNOSTIC
+from ..generation_logging import GENERATION_DIAGNOSTIC
 from .test_metal_room742 import row_for
 from .test_radish_carry_cap import PROFILES
 from .test_warp742_carry_replay import TARGET, _pair_outcome

@@ -10,7 +10,7 @@ from typing import Any
 from BaseClasses import CollectionState, Location, MultiWorld
 from Fill import FillError
 
-from .generation_diagnostics import log_generation_diagnostic
+from .generation_logging import log_generation_diagnostic
 
 
 class KirbyAmCheckAccessibilityError(FillError):

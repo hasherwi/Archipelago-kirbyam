@@ -7,7 +7,7 @@ import pytest
 
 from .. import KirbyAmWorld, conditional_routes, wheel_traversal
 from ..check_accessibility import KirbyAmCheckAccessibilityError
-from ..generation_diagnostics import GENERATION_DIAGNOSTIC
+from ..generation_logging import GENERATION_DIAGNOSTIC
 from ..peg_traversal import PEG_ROUTES
 from ..traversal import SourcePolicy, TraversalGraph
 from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
