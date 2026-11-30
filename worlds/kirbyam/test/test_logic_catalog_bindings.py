@@ -34,26 +34,21 @@ def test_retired_goal_cannot_overlap_current_binding(field, value) -> None:
         goal_reporting_data.parse_goal_catalog(payload)
 
 
-def test_flag_has_a_seed_selected_event_not_a_static_goal_location(monkeypatch) -> None:
+def test_flag_has_a_seed_selected_event_not_a_static_goal_location() -> None:
     payload = deepcopy(load_json_data("goal_logic.json"))
     assert isinstance(payload, dict)
     flag = Goal.option_capture_the_flag
     assert rules._GOAL_LOCATION_LABELS[flag] == "Capture the Flag"
     assert flag not in goal_reporting_data.goal_location_ids_by_option()
     payload["goals"]["capture_the_flag"] = payload["goals"]["full_completion"]
-    monkeypatch.setattr(rules, "load_json_data", lambda _: payload)
     with pytest.raises(ValueError, match="Capture the Flag goal event"):
-        rules._load_goal_logic()
-    with pytest.raises(ValueError, match="Capture the Flag goal event"):
-        goal_reporting_data._goal_locations(payload)
+        goal_reporting_data.parse_goal_catalog(payload)
 
 
 def test_goal_catalog_drives_generation_and_reported_ids() -> None:
     catalog = goal_reporting_data.GOAL_CATALOG
     reports = goal_reporting_data.goal_location_ids_by_option()
-    assert rules._load_goal_logic() == (
-        rules._GOAL_LOGIC, catalog.default_mode, catalog.dark_mind_event, catalog.dark_mind_event_region
-    )
+    assert rules._GOAL_LOGIC == {mode: (goal.label, goal.clauses) for mode, goal in catalog.modes.items()}
     assert rules._GOAL_LOCATION_LABELS == {mode: goal.label for mode, goal in catalog.modes.items()}
     assert reports == {
         mode: goal.location_id for mode, goal in catalog.modes.items() if goal.location_id is not None
@@ -69,7 +64,15 @@ def test_goal_catalog_rejects_reportable_goal_with_no_rule() -> None:
     assert isinstance(payload, dict)
     payload["goals"]["dark_mind"]["all_of"] = []
     with pytest.raises(ValueError, match="must declare requirements"):
-        goal_reporting_data._goal_locations(payload)
+        goal_reporting_data.parse_goal_catalog(payload)
+
+
+def test_goal_catalog_rejects_a_second_default() -> None:
+    payload = deepcopy(load_json_data("goal_logic.json"))
+    assert isinstance(payload, dict)
+    payload["default_goal"] = "capture_the_flag"
+    with pytest.raises(ValueError, match="Unexpected field in Kirby goal catalog"):
+        goal_reporting_data.parse_goal_catalog(payload)
 
 
 def _permission_catalogs():

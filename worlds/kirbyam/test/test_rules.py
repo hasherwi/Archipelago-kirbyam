@@ -242,6 +242,15 @@ def test_unknown_goal_value_defaults_to_dark_mind_completion() -> None:
     assert completion_fn(_FakeState({"Defeat Dark Mind"}))
 
 
+def test_unknown_goal_wires_the_archipelago_default_flag_event(monkeypatch) -> None:
+    monkeypatch.setattr(Goal, "default", Goal.option_capture_the_flag)
+    world = _FakeWorld(99)
+    with patch("worlds.kirbyam.rules.install_goal_event") as install:
+        set_rules(world)
+    install.assert_called_once_with(world)
+    assert _get_completion_fn(world)(_FakeState({"Capture the Flag"}))
+
+
 def test_set_rules_applies_shard_gate_to_dimension_mirror_and_goal_events() -> None:
     world = _FakeWorld(Goal.option_dark_mind)
 
@@ -1069,10 +1078,11 @@ def test_lever_locations_have_matching_lever_events() -> None:
 
 
 @pytest.mark.parametrize("invalid", ["missing_mode", "non_goal", "unknown_operator", "unknown_event"])
-def test_json_goal_contract_rejects_invalid_references(monkeypatch, invalid):
-    from .. import rules
+def test_json_goal_contract_rejects_invalid_references(invalid):
+    from ..data import load_json_data
+    from ..goal_reporting_data import parse_goal_catalog
 
-    payload = rules.load_json_data("goal_logic.json")
+    payload = load_json_data("goal_logic.json")
     if invalid == "missing_mode":
         del payload["goals"]["dark_mind"]
     elif invalid == "non_goal":
@@ -1081,6 +1091,5 @@ def test_json_goal_contract_rejects_invalid_references(monkeypatch, invalid):
         payload["goals"]["dark_mind"]["all_of"] = ["unreviewed_requirement"]
     else:
         payload["dark_mind_prerequisite_event"] = "Not a real event"
-    monkeypatch.setattr(rules, "load_json_data", lambda _: payload)
     with pytest.raises(ValueError):
-        rules._load_goal_logic()
+        parse_goal_catalog(payload)

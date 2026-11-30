@@ -31,7 +31,6 @@ class GoalDefinition:
 @dataclass(frozen=True)
 class GoalCatalog:
     modes: Mapping[int, GoalDefinition]
-    default_mode: int
     dark_mind_event: str
     dark_mind_event_region: str
     retired_slot_option: int
@@ -46,9 +45,8 @@ def parse_goal_catalog(payload: object) -> GoalCatalog:
     goals = payload.get("goals")
     if not isinstance(goals, dict) or goals.keys() != set(Goal.name_lookup.values()):
         raise ValueError("Kirby goal logic must declare every supported mode")
-    default = payload.get("default_goal")
-    if not isinstance(default, str) or default not in goals:
-        raise ValueError("Unknown default Kirby goal")
+    if set(payload) != {"schema", "goals", "dark_mind_prerequisite_event", "retired_goal"}:
+        raise ValueError("Unexpected field in Kirby goal catalog")
     event = payload.get("dark_mind_prerequisite_event")
     event_regions = [region.name for region in data.regions.values()
                      if any(item.name == event for item in region.events)]
@@ -102,11 +100,7 @@ def parse_goal_catalog(payload: object) -> GoalCatalog:
     if (type(mode) is not int or mode in modes or loc is None or loc.category != LocationCategory.GOAL
             or type(loc.location_id) is not int or loc.location_id in ids):
         raise ValueError(f"Invalid Kirby retired goal reservation: {mode!r} → {key!r}")
-    return GoalCatalog(MappingProxyType(modes), Goal.options[default], event, event_regions[0], mode)
-
-
-def _goal_locations(payload: object) -> dict[int, int]:
-    return parse_goal_catalog(payload).reporting_ids()
+    return GoalCatalog(MappingProxyType(modes), event, event_regions[0], mode)
 
 
 GOAL_CATALOG = parse_goal_catalog(load_json_data("goal_logic.json"))

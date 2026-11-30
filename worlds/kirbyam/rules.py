@@ -46,8 +46,6 @@ from .generation_logging import logger
 from .goal_reporting_data import (
     BOSS_DEFEAT_LOCATION_LABELS as _BOSS_DEFEAT_LOCATION_LABELS,
     GOAL_CATALOG,
-    GoalCatalog,
-    parse_goal_catalog,
 )
 from .groups import resolve_item_group
 from .options import Goal
@@ -59,19 +57,12 @@ if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 
-def _goal_rule_bindings(catalog: GoalCatalog):
-    modes = {value: (goal.label, goal.clauses) for value, goal in catalog.modes.items()}
-    return modes, catalog.default_mode, catalog.dark_mind_event, catalog.dark_mind_event_region
-
-
-def _load_goal_logic():
-    return _goal_rule_bindings(parse_goal_catalog(load_json_data("goal_logic.json")))
-
-
 # Stable order matches canonical shard item identity.
 _SHARD_ITEM_LABELS = [item.label for item in sorted(data.items.values(), key=lambda item: item.item_id)
                       if "Shards" in item.tags]
-_GOAL_LOGIC, _DEFAULT_GOAL, _DMK_DIMENSION_MIRROR_EVENT, _DMK_EVENT_REGION = _goal_rule_bindings(GOAL_CATALOG)
+_GOAL_LOGIC = {value: (goal.label, goal.clauses) for value, goal in GOAL_CATALOG.modes.items()}
+_DMK_DIMENSION_MIRROR_EVENT = GOAL_CATALOG.dark_mind_event
+_DMK_EVENT_REGION = GOAL_CATALOG.dark_mind_event_region
 _GOAL_LOCATION_LABELS = {value: label for value, (label, _) in _GOAL_LOGIC.items()}
 
 _ABILITY_GATE_STATUS_VALUES = frozenset({"confirmed", "semantic_candidate", "unconfirmed"})
@@ -355,7 +346,8 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
 
     # Completion condition
     goal_value = world.options.goal.value
-    goal_label = _GOAL_LOCATION_LABELS.get(goal_value, _GOAL_LOCATION_LABELS[_DEFAULT_GOAL])
+    selected_goal = goal_value if goal_value in _GOAL_LOGIC else Goal.default
+    goal_label = _GOAL_LOCATION_LABELS[selected_goal]
 
     if goal_value not in _GOAL_LOCATION_LABELS:
         logger.warning(
@@ -374,7 +366,7 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
         lambda state, required_goal=goal_label: state.has(required_goal, world.player)
     )
 
-    if goal_value == Goal.option_capture_the_flag:
+    if selected_goal == Goal.option_capture_the_flag:
         install_goal_event(world)
 
     from .starting_mirror import STARTING_MIRROR_ENTRANCE, STARTING_MIRROR_ITEM, random_starting_mirror_enabled
@@ -546,7 +538,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 set_rule(goal_location, lambda _state: True)
                 continue
 
-            selected_goal = goal_value if goal_value in _GOAL_LOGIC else _DEFAULT_GOAL
             set_rule(goal_location, _compile_goal_requirements(world, selected_goal))
         except KeyError:
             logger.warning(
