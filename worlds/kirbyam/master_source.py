@@ -4,7 +4,7 @@ Availability inherits the world's reached-boss completion model. It is not a
 native clear receipt, selected objective, equipment item, or helper provider.
 """
 
-from .special_route_data import SPECIAL_ROUTE_PROFILES
+from .data import SPECIAL_ROUTE_PROFILES
 
 _PROFILE = SPECIAL_ROUTE_PROFILES["central_master_carrot_5_13"]
 

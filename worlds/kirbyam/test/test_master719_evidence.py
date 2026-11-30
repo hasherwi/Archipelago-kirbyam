@@ -13,7 +13,7 @@ from ..master_source import (
     CARROT_HUB, CARROT_KEY, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_SOURCE,
     CENTRAL_REGION, CENTRAL_RETURN_EVENT, MASTER719_CAPABILITY, RAINBOW_WEST_HUB,
 )
-from ..peg_traversal import validate_peg_assignment
+from ..logic_aware_shuffle import select_source_assignment
 from ..tools.build_ranged_completion_status import build_status
 from ..tools.build_ranged_target_coverage import build_coverage
 from ..traversal import validated_assignment
@@ -247,7 +247,7 @@ def test_current_counts_and_historical_404_record_are_distinct() -> None:
     old_witness = (ROOT / 'dev-docs/candy-normal404-source-witness.md').read_text(encoding='utf-8')
     assert hashlib.sha256(old_witness.encode()).hexdigest() == (
         'cf7cb9c78205b57505c46b72801eae46783d9b8f0773ed8d1b0161db5d56dbce')
-    assert signature(validate_peg_assignment).parameters['max_attempts'].default == h['policy_budget']
+    assert signature(select_source_assignment).parameters['max_attempts'].default == h['policy_budget']
     assert signature(validated_assignment).parameters['max_attempts'].default == h['candidate_budget']
 
 

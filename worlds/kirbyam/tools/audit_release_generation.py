@@ -230,7 +230,7 @@ def worker(case_path: Path, result_path: Path) -> None:
     phase = 'setup'
     assignment_runs: list[Record] = []
     production_audits: list[float] = []
-    original_select: Callable[..., Record] = getattr(kirby, "validate_peg_assignment")
+    original_select: Callable[..., Record] = getattr(kirby, "select_source_assignment")
     original_validate = check_accessibility.validate_all_checks
 
     def select(initial: Record, factory: Callable[[], Record], include_statues: bool, **kwargs: Any) -> Record:
@@ -263,7 +263,7 @@ def worker(case_path: Path, result_path: Path) -> None:
             production_audits.append(time.perf_counter() - start)
     try:
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(kirby, 'validate_peg_assignment', select)
+            patch.setattr(kirby, 'select_source_assignment', select)
             patch.setattr(check_accessibility, 'validate_all_checks', validate)
             phase = 'generation'
             multiworld, decoded, archive = _generate(patch, case_path.parent, case['seed'], case['players'])

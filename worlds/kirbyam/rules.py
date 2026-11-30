@@ -43,6 +43,12 @@ from .area_keys import (
 )
 from .data import LocationCategory, data, load_json_data, normalize_region_exits
 from .generation_logging import logger
+from .goal_reporting_data import (
+    BOSS_DEFEAT_LOCATION_LABELS as _BOSS_DEFEAT_LOCATION_LABELS,
+    GOAL_CATALOG,
+    GoalCatalog,
+    parse_goal_catalog,
+)
 from .groups import resolve_item_group
 from .options import Goal
 from .capture_the_flag import GOAL_EVENT as FLAG_GOAL_EVENT, install_goal_event
@@ -53,67 +59,19 @@ if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 
+def _goal_rule_bindings(catalog: GoalCatalog):
+    modes = {value: (goal.label, goal.clauses) for value, goal in catalog.modes.items()}
+    return modes, catalog.default_mode, catalog.dark_mind_event, catalog.dark_mind_event_region
+
+
 def _load_goal_logic():
-    payload = load_json_data("goal_logic.json")
-    if not isinstance(payload, dict) or type(payload.get("schema")) is not int or payload["schema"] != 1:
-        raise ValueError("Unsupported Kirby goal logic schema")
-    goals = payload.get("goals")
-    if not isinstance(goals, dict) or goals.keys() != set(Goal.name_lookup.values()):
-        raise ValueError("Kirby goal logic must declare every supported mode")
-    if payload.get("default_goal") not in goals:
-        raise ValueError("Unknown default Kirby goal")
-    event = payload["dark_mind_prerequisite_event"]
-    event_regions = [region.name for region in data.regions.values()
-                     if any(item.name == event for item in region.events)]
-    if len(event_regions) != 1:
-        raise ValueError("Dark Mind prerequisite must name a unique region event")
-    modes = {}
-    for value, name in Goal.name_lookup.items():
-        row = goals[name]
-        if value == Goal.option_capture_the_flag:
-            if row != {"goal_event": FLAG_GOAL_EVENT}:
-                raise ValueError("Invalid Kirby Capture the Flag goal event")
-            modes[value] = (row["goal_event"], ())
-            continue
-        if not isinstance(row, dict) or set(row) != {"goal_location", "all_of"}:
-            raise ValueError(f"Invalid Kirby goal declaration: {name}")
-        location = data.locations.get(row["goal_location"])
-        if location is None or location.category != LocationCategory.GOAL:
-            raise ValueError(f"Kirby goal declaration must name a goal location: {name}")
-        requirements = row["all_of"]
-        if not isinstance(requirements, list) or not requirements:
-            raise ValueError(f"Kirby goal must declare requirements: {name}")
-        clauses = []
-        for requirement in requirements:
-            if isinstance(requirement, str) and requirement in {
-                "all_shards", "dark_mind_prerequisite_event", "configured_boss",
-                "completion_items", "completion_rooms", "completion_checks",
-            }:
-                clauses.append((requirement, None))
-                continue
-            if isinstance(requirement, dict) and set(requirement) == {"reachable_bosses"}:
-                count = requirement["reachable_bosses"]
-                if type(count) is int and 1 <= count <= len(_BOSS_DEFEAT_LOCATION_LABELS):
-                    clauses.append(("reachable_bosses", count))
-                    continue
-                if count == {"option": "required_area_bosses"}:
-                    clauses.append(("reachable_bosses", "required_area_bosses"))
-                    continue
-            raise ValueError(f"Unknown or invalid Kirby goal requirement: {requirement!r}")
-        modes[value] = (location.label, tuple(clauses))
-    if len({label for label, _ in modes.values()}) != len(modes):
-        raise ValueError("Kirby goal modes must bind distinct goal locations")
-    return modes, Goal.options[payload["default_goal"]], event, event_regions[0]
+    return _goal_rule_bindings(parse_goal_catalog(load_json_data("goal_logic.json")))
 
 
-# Stable order matches canonical boss bit indices and shard item identity.
+# Stable order matches canonical shard item identity.
 _SHARD_ITEM_LABELS = [item.label for item in sorted(data.items.values(), key=lambda item: item.item_id)
                       if "Shards" in item.tags]
-_BOSS_DEFEAT_LOCATION_LABELS = [
-    loc.label for loc in sorted(data.locations.values(), key=lambda loc: loc.location_id)
-    if loc.category == LocationCategory.BOSS_DEFEAT
-]
-_GOAL_LOGIC, _DEFAULT_GOAL, _DMK_DIMENSION_MIRROR_EVENT, _DMK_EVENT_REGION = _load_goal_logic()
+_GOAL_LOGIC, _DEFAULT_GOAL, _DMK_DIMENSION_MIRROR_EVENT, _DMK_EVENT_REGION = _goal_rule_bindings(GOAL_CATALOG)
 _GOAL_LOCATION_LABELS = {value: label for value, (label, _) in _GOAL_LOGIC.items()}
 
 _ABILITY_GATE_STATUS_VALUES = frozenset({"confirmed", "semantic_candidate", "unconfirmed"})

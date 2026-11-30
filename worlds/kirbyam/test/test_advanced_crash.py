@@ -143,17 +143,17 @@ def test_crash_progression_requires_advanced():
 
 @pytest.mark.parametrize('advanced', [False, True])
 def test_assignment_resampling_uses_selected_logic(monkeypatch, advanced):
-    from .. import peg_traversal, wheel_traversal
+    from .. import logic_aware_shuffle, wheel_traversal
     first = dict(policy(1).policy, seed=1)
     second = dict(first, seed=2)
     monkeypatch.setattr(wheel_traversal, 'static_wheel_witness', lambda policy: True)
-    monkeypatch.setattr(peg_traversal, '_assignment_has_witness', lambda row, policy, **kwargs: True)
+    monkeypatch.setattr(logic_aware_shuffle, 'assignment_has_peg_witness', lambda row, policy, **kwargs: True)
     seen = []
     def witness(policy, *, advanced=False):
         seen.append((policy.policy['seed'], advanced))
         return advanced or policy.policy['seed'] == 2
     monkeypatch.setattr(rules, 'static_extra_witness', witness)
-    chosen = peg_traversal.validate_peg_assignment(first, lambda: second, False,
+    chosen = logic_aware_shuffle.select_source_assignment(first, lambda: second, False,
                                                   max_attempts=2, advanced=advanced)
     assert chosen is (first if advanced else second)
     assert seen == ([(1, True)] if advanced else [(1, False), (2, False)])

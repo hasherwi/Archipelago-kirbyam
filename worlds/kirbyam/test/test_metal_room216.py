@@ -234,14 +234,14 @@ def test_disabled_location_category_does_not_install_a_different_gate(monkeypatc
 
 
 def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(monkeypatch: pytest.MonkeyPatch) -> None:
-    from .. import peg_traversal, wheel_traversal
+    from .. import logic_aware_shuffle, wheel_traversal
     from ..ability_randomization import build_enemy_copy_ability_policy
 
     wrong, good = (build_enemy_copy_ability_policy(random.Random(seed), 1, True, True,
                                                    include_passive_enemies=True) for seed in (0, 1))
     assert {key: value for key, value in wrong.items() if key != "seed"} == {
         key: value for key, value in good.items() if key != "seed"}
-    monkeypatch.setattr(peg_traversal, "PEG_ROUTES", ())
+    monkeypatch.setattr(logic_aware_shuffle, "PEG_ROUTES", ())
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda _: True)
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
     calls: list[int] = []
@@ -250,10 +250,10 @@ def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(mon
         calls.append(1)
         return good
 
-    assert peg_traversal.validate_peg_assignment(wrong, candidate, True, max_attempts=2) is good
+    assert logic_aware_shuffle.select_source_assignment(wrong, candidate, True, max_attempts=2) is good
     assert calls == [1]
     with pytest.raises(ValueError, match="search budget exhausted"):
-        peg_traversal.validate_peg_assignment(wrong, lambda: wrong, True, max_attempts=2)
+        logic_aware_shuffle.select_source_assignment(wrong, lambda: wrong, True, max_attempts=2)
 
 
 @pytest.mark.parametrize("accessibility", ["full", "minimal"])

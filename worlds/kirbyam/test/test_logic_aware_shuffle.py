@@ -13,8 +13,7 @@ from ..enemy_ability_runtime_patch import (
     SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows,
     shuffled_source_grants,
 )
-from ..logic_aware_shuffle import constrain_shuffled_abilities
-from ..peg_traversal import validate_peg_assignment
+from ..logic_aware_shuffle import constrain_shuffled_abilities, select_source_assignment
 from ..traversal import SourcePolicy
 from ..traversal_rules import static_room16_witness
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
@@ -57,7 +56,7 @@ def test_no_policy_redraw_even_with_room16_and_whole_catalog():
     raw = base_policy()
     def draw():
         pytest.fail("logic-aware shuffle must not draw a replacement policy seed")
-    selected = validate_peg_assignment(raw, draw, True, require_room16=True, logic_aware_shuffle=True)
+    selected = select_source_assignment(raw, draw, True, require_room16=True, logic_aware_shuffle=True)
     assert selected[SHUFFLE_SOURCE_SWAPS]
     assert selected["seed"] == raw["seed"]
 
@@ -70,7 +69,7 @@ def test_new_shuffle_not_run_in_other_modes_or_advanced(monkeypatch, mode, advan
         pytest.fail("constraint shuffle used outside Standard Shuffled")
     monkeypatch.setattr(logic_aware_shuffle, "constrain_shuffled_abilities", forbidden)
     raw = base_policy(seed=1, mode=mode)
-    selected = validate_peg_assignment(
+    selected = select_source_assignment(
         raw, lambda: raw, False, logic_aware_shuffle=True, advanced=advanced, max_attempts=1,
     )
     assert selected is raw
@@ -92,7 +91,7 @@ def test_real_room16_archive_keeps_first_policy_seed(monkeypatch, tmp_path):
     from .support.check_accessibility import audit_local_checks
     import worlds.kirbyam as kirby
 
-    early = kirby.validate_peg_assignment
+    early = kirby.select_source_assignment
     finalize = check_accessibility.validate_all_checks
     base = []
     audited = []
@@ -108,7 +107,7 @@ def test_real_room16_archive_keeps_first_policy_seed(monkeypatch, tmp_path):
         audited.append(world)
         return finalize(world, players)
 
-    monkeypatch.setattr(kirby, "validate_peg_assignment", choose)
+    monkeypatch.setattr(kirby, "select_source_assignment", choose)
     monkeypatch.setattr(check_accessibility, "validate_all_checks", verify)
     fixture = Path(__file__).parent / "data" / "fuzz_room16_source_budget_202.yaml"
     archive = generate_archive_from_fixture(fixture, tmp_path, seed=587276755)
@@ -1056,7 +1055,7 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
 
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..peg_traversal import short_peg_graphs
-    from ..special_route_data import SPECIAL_ROUTE_PROFILES
+    from ..data import SPECIAL_ROUTE_PROFILES
     from ..traversal_data import graph_items, has_graph_access, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 

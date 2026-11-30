@@ -129,43 +129,44 @@ def test_gate_side_reach_does_not_bootstrap_remote_statue() -> None:
 def test_weight100_static_assignments_are_resampled_without_forcing_outputs() -> None:
     import random
     from ..ability_randomization import build_enemy_copy_ability_policy
-    from ..peg_traversal import _assignment_has_witness, validate_peg_assignment
+    from ..logic_aware_shuffle import select_source_assignment
+    from ..peg_traversal import assignment_has_peg_witness
     rng = random.Random(939)
 
     def factory() -> dict[str, Any]:
         return build_enemy_copy_ability_policy(rng, 1, False, False, no_ability_weight=100)
 
-    selected = validate_peg_assignment(factory(), factory, True)
+    selected = select_source_assignment(factory(), factory, True)
     policy = SourcePolicy(selected, include_statues=True)
-    assert all(_assignment_has_witness(row, policy) for row in PEG_ROUTES)
+    assert all(assignment_has_peg_witness(row, policy) for row in PEG_ROUTES)
     assert selected["ability_randomization_no_ability_weight"] == 100
 
 
 def test_assignment_budget_exhaustion_is_diagnostic_not_impossibility(monkeypatch: pytest.MonkeyPatch) -> None:
-    from .. import peg_traversal, wheel_traversal
+    from .. import logic_aware_shuffle, wheel_traversal
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda *args: True)
     initial = {"mode": 1}
     calls = []
-    monkeypatch.setattr(peg_traversal, "SourcePolicy", lambda *args: type("Policy", (), {"mode": 1})())
-    monkeypatch.setattr(peg_traversal, "_assignment_has_witness", lambda *args, **kwargs: False)
+    monkeypatch.setattr(logic_aware_shuffle, "SourcePolicy", lambda *args: type("Policy", (), {"mode": 1})())
+    monkeypatch.setattr(logic_aware_shuffle, "assignment_has_peg_witness", lambda *args, **kwargs: False)
 
     def repeat_initial() -> dict[str, int]:
         calls.append(1)
         return initial
 
     with pytest.raises(ValueError, match="peg-source search budget exhausted after 3 attempts") as error:
-        peg_traversal.validate_peg_assignment(initial, repeat_initial, False, 3)
+        logic_aware_shuffle.select_source_assignment(initial, repeat_initial, False, 3)
     assert len(calls) == 2
     assert "does not prove" in str(error.value)
 
 
 def test_unvalidated_wheel_seed_fails_when_search_budget_exhausted(monkeypatch: pytest.MonkeyPatch) -> None:
-    from .. import peg_traversal, wheel_traversal
+    from .. import logic_aware_shuffle, wheel_traversal
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda *args: False)
-    monkeypatch.setattr(peg_traversal, "SourcePolicy", lambda *args: type("Policy", (), {"mode": 1})())
+    monkeypatch.setattr(logic_aware_shuffle, "SourcePolicy", lambda *args: type("Policy", (), {"mode": 1})())
     initial = {"mode": 1, "seed": 123}
     with pytest.raises(ValueError, match="Wheel-source search budget exhausted after 3 attempts"):
-        peg_traversal.validate_peg_assignment(initial, lambda: initial, False, 3)
+        logic_aware_shuffle.select_source_assignment(initial, lambda: initial, False, 3)
 
 
 @pytest.mark.parametrize("entry,gets_chest,gets_lower_exit", [
@@ -310,7 +311,7 @@ def test_default_joint_search_preserves_stream_beyond_old_budget(
     from copy import deepcopy
     import random
     from types import SimpleNamespace
-    from .. import peg_traversal, traversal_rules, wheel_traversal
+    from .. import logic_aware_shuffle, traversal_rules, wheel_traversal
 
     rng = random.Random(1032)
     candidates = [{'mode': 1, 'seed': rng.getrandbits(32), 'ordinal': n}
@@ -338,11 +339,11 @@ def test_default_joint_search_preserves_stream_beyond_old_budget(
         extra_checks.append(policy.candidate['ordinal'])
         return bool(policy.candidate['ordinal'] >= first_valid_attempt - 1)
 
-    monkeypatch.setattr(peg_traversal, 'SourcePolicy', policy)
+    monkeypatch.setattr(logic_aware_shuffle, 'SourcePolicy', policy)
     monkeypatch.setattr(wheel_traversal, 'static_wheel_witness', wheel_witness)
-    monkeypatch.setattr(peg_traversal, '_assignment_has_witness', lambda row, policy, **kwargs: True)
+    monkeypatch.setattr(logic_aware_shuffle, 'assignment_has_peg_witness', lambda row, policy, **kwargs: True)
     monkeypatch.setattr(traversal_rules, 'static_extra_witness', extra_witness)
-    selected = peg_traversal.validate_peg_assignment(candidates[0], factory, False)
+    selected = logic_aware_shuffle.select_source_assignment(candidates[0], factory, False)
     assert selected is candidates[first_valid_attempt - 1]
     assert draws == list(range(1, first_valid_attempt))
     assert wheel_checks == list(range(first_valid_attempt))
@@ -537,7 +538,7 @@ def test_installed_cabbage_peg_and_preflight_share_carry_policy(monkeypatch, mod
     for g, expected in ((graph, True), (detour, advanced)):
         monkeypatch.setattr(peg, "carry_graphs", lambda *_: (g,))
         target.access_rule = lambda _: True
-        assert peg._assignment_has_witness(row, resolver, advanced=advanced) is expected
+        assert peg.assignment_has_peg_witness(row, resolver, advanced=advanced) is expected
         if not expected:
             with pytest.raises(ValueError, match="No reviewed source witness for peg_527_56_16"):
                 peg.install_peg_rules(world)

@@ -12,7 +12,7 @@ from functools import cache
 from typing import Any
 
 from .conditional_routes import active_graphs, live_statue_enabled
-from .special_route_data import SPECIAL_ROUTE_PROFILES
+from .data import SPECIAL_ROUTE_PROFILES
 
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (

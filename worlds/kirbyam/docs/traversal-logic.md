@@ -2061,7 +2061,7 @@ providers retain ordinary movement here.
 
 Source: https://wikirby.com/wiki/Peppermint_Palace_-_Room_20
 
-**Shorter natural Sword route.** Start from independent n221 access, take the n225 lower entrance, and copy the original Sword Knight (`0x088C2514`), not the other spawn. Carry back through n221 to n217 and cut both exact rope cells. After dropping Sword, Kirby reached n223 and n224 as Normal (visit bits 113/114), went on to open Frosty's chest separately, and completed the native Goal Game. No AP acknowledgment. Ability Trials rows 79–80 and 119–120; controller SHA-256 `a94e6a90d0414ed388440ef07dd6f1bf9ca7b629e827a360389d7fe89ede6118`.
+**Shorter natural Sword route.** Start from independent n221 access, take the n225 lower entrance, and copy the original Sword Knight (`0x088C2514`), not the other spawn. Carry back through n221 to n217 and cut both exact rope cells. After dropping Sword, Kirby reached n223 and n224 as Normal (visit bits 113/114), went on to open the exact Goal 2 chest separately, and completed the native Goal Game. The vanilla object inventory identifies the arena miniboss as Phan Phan. No AP acknowledgment. Ability Trials rows 79–80 and 119–120; controller SHA-256 `a94e6a90d0414ed388440ef07dd6f1bf9ca7b629e827a360389d7fe89ede6118`.
 
 ### rope_227_20_12
 

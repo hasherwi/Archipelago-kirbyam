@@ -1,8 +1,10 @@
-# JSON-first logic audit
+# JSON-first logic audit (historical)
+
+For current authoring and verification, start with [Fix a KirbyAM logic bug](fixing-logic-bugs.md) and the [room schema](../data/regions/rooms_schema.md). This document records the starting audit and how the implementation changed, not the current list of unresolved routes.
 
 Baseline: `03195ea8ed6179994e908ad597c510649f052f3a`. The source audit below describes baseline behavior. The first follow-on batches cover Phone charge logic and generation-side goal requirements. Neither changes native gameplay or the playthrough record.
 
-## 1. Where logic lives today
+## 1. Where logic lived at the baseline
 
 | Layer | Data and code | Audit finding |
 | --- | --- | --- |

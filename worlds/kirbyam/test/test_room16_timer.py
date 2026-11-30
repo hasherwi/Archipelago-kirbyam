@@ -145,7 +145,7 @@ def test_stock_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, seed, ga
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
     from .. import conditional_routes
     from ..conditional_routes import graph, mode_scoped_graphs
-    from ..peg_traversal import KirbyAmRoom16SourceError
+    from ..logic_aware_shuffle import KirbyAmRoom16SourceError
     from ..traversal_data import graph_items, room_traversal_targets
     from ..traversal_rules import graph_succeeds, witness_access_rule
 
@@ -343,7 +343,7 @@ def test_qualified_mode2_stock_fire_archive(tmp_path, monkeypatch, gating, keys,
 
     if weight == 100 and gating:
         from .. import conditional_routes
-        from ..peg_traversal import KirbyAmRoom16SourceError
+        from ..logic_aware_shuffle import KirbyAmRoom16SourceError
 
         omitted = tmp_path / "without_stock_fire"
         omitted.mkdir()

@@ -31,6 +31,21 @@ def load_json_data(data_name: str) -> list[Any] | dict[str, Any]:
     return cast(list[Any] | dict[str, Any], orjson.loads(raw.decode("utf-8-sig")))
 
 
+# Evidence-backed source scopes and fixtures shared by traversal and generation.
+def _load_traversal_source_scopes() -> dict[str, Any]:
+    catalog = load_json_data("traversal_source_scopes.json")
+    if (not isinstance(catalog, dict) or type(catalog.get("schema")) is not int
+            or catalog["schema"] != 1 or not isinstance(catalog.get("special_route_profiles"), dict)
+            or any(not isinstance(catalog.get(key), list) for key in
+                   ("single_source_scopes", "alternative_source_scopes", "directed_source_scopes"))):
+        raise ValueError("Unsupported Kirby traversal source scopes schema")
+    return catalog
+
+
+SOURCE_SCOPE_CATALOG = _load_traversal_source_scopes()
+SPECIAL_ROUTE_PROFILES = SOURCE_SCOPE_CATALOG["special_route_profiles"]
+
+
 def _list_data_files(subdir: str) -> list[str]:
     """
     Lists files under worlds/kirbyam/data/<subdir>/ in a way that works both:

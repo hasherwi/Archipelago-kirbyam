@@ -13,12 +13,12 @@ from typing import Any, Mapping
 from Options import Accessibility
 
 from .ability_source_inventory import (generation_instance_suffix, inventory_alternative_group,
-                                       resolve_inventory_source)
-from .data import LocationCategory, data
+                                       resolve_inventory_source, source_inventory)
+from .data import SOURCE_SCOPE_CATALOG, LocationCategory, data
 from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
 from .enemy_health_scaling import ENEMY_HEALTH_MULTIPLIER_MAX, ENEMY_HEALTH_MULTIPLIER_MIN
+from .health import HEALTH_MAX, HEALTH_MIN
 from .traversal import TraversalGraph, compile_traversal_graph
-from .special_route_data import SOURCE_SCOPE_CATALOG
 
 
 HUB_SWITCH_LABELS = tuple(row.label for row in data.locations.values()
@@ -196,6 +196,36 @@ def load_room_traversal(
     return tuple(targets), source_sets, graph_parts
 
 
+_LIVE_STATUE_TOGGLE_OPTIONS = {"area_keys", "ability_gating", "room_sanity", "one_hit_mode"}
+
+
+def _valid_live_statue_fixture(options: Any) -> bool:
+    """Validate an exact option snapshot, not a predicate over wider profiles."""
+    return (isinstance(options, dict)
+            and set(options) == _LIVE_STATUE_TOGGLE_OPTIONS | {
+                "ability_randomization_mode", "ability_randomization_statues", "ability_randomization_no_ability_weight",
+                "enemy_health_multiplier", "minimum_health",
+            }
+            and all(type(value) is int for value in options.values())
+            and options["ability_randomization_mode"] == 2  # Completely Random
+            and options["ability_randomization_statues"] == 1
+            and 0 <= options["ability_randomization_no_ability_weight"] <= 100
+            and all(options[key] in {0, 1} for key in _LIVE_STATUE_TOGGLE_OPTIONS)
+            and ENEMY_HEALTH_MULTIPLIER_MIN <= options["enemy_health_multiplier"] <= ENEMY_HEALTH_MULTIPLIER_MAX
+            and HEALTH_MIN <= options["minimum_health"] <= HEALTH_MAX)
+
+
+def _valid_live_statue_source(source: Any) -> bool:
+    """The watched object must be a real, retouchable statue in the native inventory."""
+    if (not isinstance(source, dict) or set(source) != {"source_key", "ability", "inventory_id"}
+            or not all(isinstance(value, str) for value in source.values())
+            or source["ability"] not in ABILITY_NAME_TO_ID):
+        return False
+    record = source_inventory().get(source["inventory_id"])
+    return (record is not None and record["source_key"] == source["source_key"]
+            and record["source_type"] == "statue" and record.get("repeatability") == "retouch")
+
+
 def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
                                  graph_parts: Mapping[str, Any] | None = None) -> None:
     """Check profile syntax and the native endpoint before any slot uses it."""
@@ -254,20 +284,17 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
         elif set(condition) == {"source_region", "live_statue", "fixture_options"}:
             valid = (
                 profile["contract"] == "mustard_map_hub4_live_cutter"
-                and (row["id"], row.get("region"), row.get("location"), row.get("native_room"), row.get("kind"))
-                == ("switch_310_mustard_map", "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST",
-                    "MAJOR_CHEST_MUSTARD_MOUNTAIN", 310, "switch")
-                and condition["source_region"] == "REGION_RAINBOW_ROUTE/ROOM_1_HUB_4"
-                and condition["live_statue"] == {
-                    "source_key": "STATUE:353903", "ability": "Cutter",
-                    "inventory_id": "room:590/template:0x088B6908",
-                }
-                and isinstance(options := condition["fixture_options"], dict)
-                and options == {"ability_randomization_mode": 2, "ability_randomization_statues": 1,
-                                "ability_randomization_no_ability_weight": 100, "area_keys": 0,
-                                "ability_gating": 0, "room_sanity": 0, "enemy_health_multiplier": 100,
-                                "minimum_health": 6, "one_hit_mode": 0}
-                and all(type(value) is int for value in options.values()))
+                and row["id"] == "switch_310_mustard_map"
+                and row.get("kind") == "switch" and not row.get("exit")
+                and type(row.get("native_room")) is int
+                and isinstance(row.get("location"), str)
+                and (location := data.locations.get(row["location"])) is not None
+                and location.category == LocationCategory.MAP_CHEST
+                and location.parent_region == row["region"]
+                and isinstance(condition["source_region"], str) and condition["source_region"] in data.regions
+                and _valid_live_statue_source(condition["live_statue"])
+                and _valid_live_statue_fixture(condition["fixture_options"])
+            )
             if profile["contract"] == "rainbow_wheel_race_west_live_statue":
                 valid = (
                     (row["id"], row.get("kind"), row.get("native_room"), row.get("region"), row.get("exit"))

@@ -79,9 +79,6 @@ _AI_STATE_ADDR_WIDTH = 4
 _AI_STATE_TUTORIAL = 100
 _GOAL_STATE_DARK_MIND_CLEAR = 9999
 _GOAL_STATE_FULL_CLEAR = 10000
-# Legacy v0.2/v0.3 slot-data value retained only so newer clients can finish
-# already-generated defeat_random_hidden_area_boss seeds. New generation never
-# emits goal value 3 after Issue #872.
 _GOAL_BOSS_NAMES: dict[str, str] = {
     "BOSS_DEFEAT_1": "Kracko (Mustard Mountain)",
     "BOSS_DEFEAT_2": "King Golem (Moonlight Mansion)",

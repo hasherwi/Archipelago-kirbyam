@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from .. import check_accessibility
-from ..peg_traversal import KirbyAmRoom16SourceError
+from ..logic_aware_shuffle import KirbyAmRoom16SourceError
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
 from .support.check_accessibility import audit_local_checks
 
@@ -49,7 +49,7 @@ def test_exact_ci_seed_exhaustion_and_full_archive(monkeypatch, tmp_path, histor
         # Replay the former grant rules only for the historical failure control.
         _emulate_legacy_room_statues(monkeypatch)
 
-    original = kirby.validate_peg_assignment
+    original = kirby.select_source_assignment
     validate = check_accessibility.validate_all_checks
     draws = 0
     last = None
@@ -78,7 +78,7 @@ def test_exact_ci_seed_exhaustion_and_full_archive(monkeypatch, tmp_path, histor
         audited.append(world)
         return validate(world, players)
 
-    monkeypatch.setattr(kirby, 'validate_peg_assignment', select)
+    monkeypatch.setattr(kirby, 'select_source_assignment', select)
     monkeypatch.setattr(check_accessibility, 'validate_all_checks', audit)
     fixture = Path(__file__).parent / 'data/fuzz_room16_source_budget_202.yaml'
     if winning_seed is None:
@@ -102,19 +102,19 @@ def test_exact_ci_seed_exhaustion_and_full_archive(monkeypatch, tmp_path, histor
 
 def test_room16_prerequisite_short_circuits_without_reordering_candidates(monkeypatch):
     from types import SimpleNamespace
-    from .. import peg_traversal as peg, traversal_rules as rules, wheel_traversal as wheel
+    from .. import logic_aware_shuffle as planner, traversal_rules as rules, wheel_traversal as wheel
     policies = [{'mode': 1, 'seed': index} for index in range(3)]
-    monkeypatch.setattr(peg, 'SourcePolicy', lambda raw, statues: SimpleNamespace(mode=1, policy=raw))
+    monkeypatch.setattr(planner, 'SourcePolicy', lambda raw, statues: SimpleNamespace(mode=1, policy=raw))
     checked = []
     monkeypatch.setattr(rules, 'static_room16_witness', lambda p, **kwargs: p.policy['seed'] > 0)
     def wheel_check(p):
         checked.append(p.policy['seed'])
         return p.policy['seed'] == 2
     monkeypatch.setattr(wheel, 'static_wheel_witness', wheel_check)
-    monkeypatch.setattr(peg, '_assignment_has_witness', lambda *args, **kwargs: True)
+    monkeypatch.setattr(planner, 'assignment_has_peg_witness', lambda *args, **kwargs: True)
     monkeypatch.setattr(rules, 'static_extra_witness', lambda *args, **kwargs: True)
     stream = iter(policies[1:])
-    result = peg.validate_peg_assignment(policies[0], lambda: next(stream), False,
+    result = planner.select_source_assignment(policies[0], lambda: next(stream), False,
                                        max_attempts=3, require_room16=True)
     assert result is policies[2]
     assert checked == [1, 2]
@@ -155,7 +155,7 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         # that exhausted the natural stream. Production fixed statues are
         # separately required to use their first natural qualifying policy.
         _emulate_legacy_room_statues(monkeypatch)
-    select = kirby.validate_peg_assignment
+    select = kirby.select_source_assignment
     validate = check_accessibility.validate_all_checks
     audited = []
 
@@ -171,7 +171,7 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         audited.append(world)
         return validate(world, players)
 
-    monkeypatch.setattr(kirby, 'validate_peg_assignment', capture)
+    monkeypatch.setattr(kirby, 'select_source_assignment', capture)
     monkeypatch.setattr(check_accessibility, 'validate_all_checks', audit)
     archive = generate_archive_from_fixture(
         Path(__file__).parent / f'data/fuzz_room16_source_budget_{fixture}.yaml', tmp_path, seed=seed,

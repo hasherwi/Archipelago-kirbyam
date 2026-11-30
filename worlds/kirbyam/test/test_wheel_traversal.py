@@ -181,7 +181,7 @@ def test_normal_race_witnesses_are_not_wheel_gated() -> None:
 def test_wheel_and_mini_archive_accessibility(
         tmp_path: Path, monkeypatch, mode: int, statues: bool, gating: bool, room_sanity: int) -> None:
     from .. import check_accessibility
-    from ..peg_traversal import KirbyAmRoom16SourceError
+    from ..logic_aware_shuffle import KirbyAmRoom16SourceError
     validated, validate = [], check_accessibility.validate_all_checks
 
     def capture_validation(multiworld, players):
@@ -265,7 +265,7 @@ def test_missile_gating_requires_permission_in_supported_profiles(mode, advanced
 def test_missile_witness_depends_on_real_equipment_and_award():
     from dataclasses import replace
     from ..data import data
-    from ..special_route_data import SPECIAL_ROUTE_PROFILES
+    from ..data import SPECIAL_ROUTE_PROFILES
     from ..wheel_traversal import missile_graph
 
     graph = missile_graph()

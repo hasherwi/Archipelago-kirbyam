@@ -45,7 +45,8 @@ output.
 | --- | --- |
 | A directed mirror, obstacle, or exact check route is wrong | [rooms.json](../data/regions/rooms.json) and its [schema](../data/regions/rooms_schema.md). Search by the location key or entrance, then the traversal target and witness. |
 | The native actor or granted ability is wrong | [ability source inventory](../data/ability_source_inventory.json) for the placement, [enemies.json](../data/enemies.json) for the type, and [abilities.json](../data/abilities.json) for permission facts. Use the actual source key and native room, not the name of a nearby actor. |
-| The wrong location or event is reported | [locations.json](../data/locations.json) for check identity and parent region; the owning [room](../data/regions/rooms.json) for split ownership or access. |
+| The wrong location or event is reported | [locations.json](../data/locations.json) for check identity; the owning [room](../data/regions/rooms.json) for access; [hub_switch_contract.json](../data/hub_switch_contract.json) for native Big Switch reporting. Edit the owning JSON, not the generated mapping. |
+| A goal is completed or reported at the wrong time | [goal_logic.json](../data/goal_logic.json) for the selected goal and its logical prerequisites. Check the native signal and the AP acknowledgment independently; they are not new goal definitions. |
 | An ability is only owned, or a consumable is only available later | Check acquisition and any independent access requirements. A permission does not equip Kirby; a battery does not make a refill location reachable. |
 
 Do not add a file per route. Put the facts on the owning record and reuse

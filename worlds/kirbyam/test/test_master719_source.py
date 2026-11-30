@@ -14,7 +14,7 @@ from ..master_source import (
     CARROT_HUB, CARROT_KEY, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_SOURCE,
     CENTRAL_RETURN_EVENT, MASTER719_CAPABILITY, MASTER719_PREFIX, RAINBOW_WEST_HUB,
 )
-from ..peg_traversal import validate_peg_assignment
+from ..logic_aware_shuffle import select_source_assignment
 from ..traversal import (
     CAPABILITY_ABILITIES, Placement, Position, Route, TraversalGraph,
     compile_traversal_graph, validated_assignment,
@@ -192,7 +192,7 @@ def test_master_does_not_enter_pool_permissions_or_other_targets() -> None:
     assert CAPABILITY_ABILITIES['bomb_719_room13'] == {'Beam'}
     assert CAPABILITY_ABILITIES[MASTER719_CAPABILITY] == {'Master'}
     assert signature(validated_assignment).parameters['max_attempts'].default == 128
-    assert signature(validate_peg_assignment).parameters['max_attempts'].default == 8192
+    assert signature(select_source_assignment).parameters['max_attempts'].default == 8192
 
 
 def test_early_applicability_moves_to_each_graph_and_remains_an_or() -> None:

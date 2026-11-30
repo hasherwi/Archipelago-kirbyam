@@ -314,7 +314,7 @@ def test_real_local_fuse_rule_needs_fire_permission_and_retains_ordinary_paths(v
 
 
 def test_joint_static_validation_rejects_bad_actual_assignment_without_rewriting() -> None:
-    from ..peg_traversal import validate_peg_assignment
+    from ..logic_aware_shuffle import select_source_assignment
 
     raw = build_enemy_copy_ability_policy(random.Random(73), 1, True, True,
                                           whitelist=('Stone',), include_passive_enemies=True)
@@ -322,7 +322,7 @@ def test_joint_static_validation_rejects_bad_actual_assignment_without_rewriting
     # The fixed Copy Ability Room satisfies the Wheel witness, but this
     # assignment still fails the subsequent fuse/rope witness.
     with pytest.raises(ValueError, match='Reviewed fuse/rope/block-source search budget exhausted'):
-        validate_peg_assignment(raw, lambda: pytest.fail('One-attempt budget must not draw another assignment'),
+        select_source_assignment(raw, lambda: pytest.fail('One-attempt budget must not draw another assignment'),
                                 include_statues=True, max_attempts=1)
     assert raw == before
 

@@ -45,7 +45,17 @@ def test_fixed_profile_qualification_and_source_mask(delta):
 
 
 def test_graph_uses_one_retouched_statue_two_doors_and_no_reset():
-    row, _ = profiles.contract(NAME)
+    row, profile = profiles.contract(NAME)
+    assert tuple(row.get(key) for key in ("id", "kind", "region", "native_room", "location", "exit")) == (
+        "switch_310_mustard_map", "switch", "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST",
+        310, "MAJOR_CHEST_MUSTARD_MOUNTAIN", None,
+    )
+    assert profile["activation"] == {
+        "source_region": HUB,
+        "live_statue": {"source_key": "STATUE:353903", "ability": "Cutter",
+                        "inventory_id": "room:590/template:0x088B6908"},
+        "fixture_options": PROFILE,
+    }
     graph = profiles.graph(NAME)
     source, = graph.placements
     assert (source.source_key, source.identity) == ("STATUE:353903", "0x088B6908")
@@ -65,7 +75,8 @@ def test_graph_uses_one_retouched_statue_two_doors_and_no_reset():
         assert not rules.graph_succeeds(graph, resolver, frozenset(), False, retries=True)
 
 
-@pytest.mark.parametrize("mutate", ["western_statue", "reset_loop", "wrong_map", "loosened_profile"])
+@pytest.mark.parametrize("mutate", ["western_statue", "reset_loop", "wrong_map", "loosened_profile", "boolean_is_not_int",
+                                    "unknown_grant", "unknown_source"])
 def test_authoring_rejects_unwitnessed_profile_or_physical_graph(mutate):
     row = deepcopy(profiles.contract(NAME)[0])
     profile, = (profile for profile in row["conditional_routes"] if profile["contract"] == NAME)
@@ -77,8 +88,14 @@ def test_authoring_rejects_unwitnessed_profile_or_physical_graph(mutate):
         graph["routes"][0].update(room_instance="reset", reset_evidence="invalid")
     elif mutate == "wrong_map":
         row["location"] = "MAJOR_CHEST_CARROT_CASTLE"
+    elif mutate == "boolean_is_not_int":
+        profile["activation"]["fixture_options"]["ability_gating"] = False
+    elif mutate == "unknown_grant":
+        profile["activation"]["live_statue"]["ability"] = "Unknown"
+    elif mutate == "unknown_source":
+        profile["activation"]["live_statue"]["inventory_id"] = "missing"
     else:
-        profile["activation"]["fixture_options"]["ability_gating"] = 1
+        del profile["activation"]["fixture_options"]["ability_gating"]
     with pytest.raises(ValueError, match="conditional statue|conditional route activation"):
         _validate_conditional_routes(row, set())
 

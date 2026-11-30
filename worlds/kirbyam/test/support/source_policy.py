@@ -14,13 +14,13 @@ def keep_historical_room16_assignment(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Historical fixtures predate the explicit native-room timer patch.
     monkeypatch.setattr(Room16TimerContract, "configure_policy", lambda raw: raw)
-    validate = kirby.validate_peg_assignment
+    validate = kirby.select_source_assignment
 
     def validate_historical(*args: Any, **kwargs: Any) -> dict[str, Any]:
         kwargs.update(require_room16=False, room16_for_completion=False, logic_aware_shuffle=False)
         return validate(*args, **kwargs)
 
-    monkeypatch.setattr(kirby, "validate_peg_assignment", validate_historical)
+    monkeypatch.setattr(kirby, "select_source_assignment", validate_historical)
 
 
 def set_rule_test_policy(monkeypatch: pytest.MonkeyPatch, provider: Callable[..., dict[str, Any]]) -> None:

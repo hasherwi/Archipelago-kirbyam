@@ -352,7 +352,7 @@ def _early_room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     from worlds.kirbyam.options import Goal
-    from worlds.kirbyam.peg_traversal import (
+    from worlds.kirbyam.logic_aware_shuffle import (
         ROOM16_LIVE_REJECTION, ROOM16_WEIGHT_REJECTION,
         ROOM16_COMPLETION_LIVE_REJECTION, ROOM16_COMPLETION_WEIGHT_REJECTION,
     )
@@ -363,8 +363,8 @@ def _early_room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
         raise ValueError("not an exact unsupported Room16 configuration")
     context = _rejection_context(
         message, log,
-        error_type="worlds.kirbyam.peg_traversal.KirbyAmRoom16SourceError",
-        frames=("generate_early", "validate_peg_assignment"), early_files=("__init__.py", "peg_traversal.py"),
+        error_type="worlds.kirbyam.logic_aware_shuffle.KirbyAmRoom16SourceError",
+        frames=("generate_early", "select_source_assignment"), early_files=("__init__.py", "logic_aware_shuffle.py"),
     )
     options = context["rolled_options"]
     sanity = options.get("room_sanity")
@@ -400,8 +400,8 @@ def _shuffle_roster_rejection_evidence(message: str, log: str) -> dict[str, Any]
 
     if message != ROSTER_REJECTION:
         raise ValueError("not the exact Standard Shuffle roster rejection")
-    frames = ("generate_early", "validate_peg_assignment", "constrain_shuffled_abilities")
-    files = ("__init__.py", "peg_traversal.py", "logic_aware_shuffle.py")
+    frames = ("generate_early", "select_source_assignment", "constrain_shuffled_abilities")
+    files = ("__init__.py", "logic_aware_shuffle.py", "logic_aware_shuffle.py")
     # The current planner wraps its implementation to retry reviewed fallback
     # catalogs. Accept only that exact extra frame, not arbitrary re-logging.
     terminal_frames = TRACEBACK_FRAME.findall(log.rsplit(TRACEBACK_HEADER, 1)[-1])

@@ -15,7 +15,7 @@ import pytest
 from Options import Accessibility
 from BaseClasses import Item, MultiWorld
 
-from .. import KirbyAmWorld, peg_traversal, traversal_rules, wheel_traversal
+from .. import KirbyAmWorld, logic_aware_shuffle, peg_traversal, traversal_rules, wheel_traversal
 from ..ability_randomization import build_enemy_copy_ability_policy
 from ..data import data
 from ..traversal import Node, Placement, Position, Route, SourcePolicy, TraversalGraph
@@ -51,7 +51,7 @@ def test_explicit_source_filter_opt_out_preserves_assignment(mode: int) -> None:
     initial = build_enemy_copy_ability_policy(random.Random(73), mode, True, True,
                                               whitelist=("Stone",), no_ability_weight=100)
     before = deepcopy(initial)
-    selected = peg_traversal.validate_peg_assignment(
+    selected = logic_aware_shuffle.select_source_assignment(
         initial, lambda: pytest.fail("Explicit filter opt-out must not resample a source policy"), True,
         require_all_witnesses=False,
     )
@@ -61,7 +61,7 @@ def test_explicit_source_filter_opt_out_preserves_assignment(mode: int) -> None:
 @pytest.mark.parametrize("required", [False, True])
 def test_explicit_invalid_budget_remains_an_error(required: bool) -> None:
     with pytest.raises(ValueError, match="budget must be positive"):
-        peg_traversal.validate_peg_assignment(
+        logic_aware_shuffle.select_source_assignment(
             {"mode": 1}, lambda: {}, False, 0, require_all_witnesses=required,
         )
 
@@ -69,7 +69,7 @@ def test_explicit_invalid_budget_remains_an_error(required: bool) -> None:
 @pytest.mark.parametrize("invalid", [None, 0, 1, "minimal"])
 def test_assignment_validation_flag_requires_boolean(invalid: Any) -> None:
     with pytest.raises(TypeError, match="must be a boolean"):
-        peg_traversal.validate_peg_assignment(
+        logic_aware_shuffle.select_source_assignment(
             {"mode": 1}, lambda: {}, False, require_all_witnesses=invalid,
         )
 
@@ -85,12 +85,12 @@ def test_all_check_filter_keeps_explicit_and_default_bounded_search(
         calls.append(1)
         return initial
 
-    monkeypatch.setattr(peg_traversal, "SourcePolicy", lambda *_: SimpleNamespace(mode=1))
+    monkeypatch.setattr(logic_aware_shuffle, "SourcePolicy", lambda *_: SimpleNamespace(mode=1))
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda _: False)
     kwargs: dict[str, Any] = {} if budget is None else {"max_attempts": budget}
     expected = 8192 if budget is None else budget
     with pytest.raises(ValueError, match=f"Wheel-source search budget exhausted after {expected} attempts"):
-        peg_traversal.validate_peg_assignment(initial, factory, False, **kwargs)
+        logic_aware_shuffle.select_source_assignment(initial, factory, False, **kwargs)
     assert len(calls) == expected - 1
     assert initial == {"mode": 1}
 
@@ -233,14 +233,14 @@ def replay_fuzz_case(
     if native_room16_timing:
         from ..conditional_routes import Room16TimerContract
         monkeypatch.setattr(Room16TimerContract, "configure_policy", lambda raw: raw)
-    from .. import validate_peg_assignment
+    from .. import select_source_assignment
     import worlds.kirbyam as kirby
 
     def historic_assignment(*args: Any, **kwargs: Any) -> dict[str, Any]:
         kwargs.update(require_room16=False, room16_for_completion=False)
-        return validate_peg_assignment(*args, **kwargs)
+        return select_source_assignment(*args, **kwargs)
 
-    monkeypatch.setattr(kirby, "validate_peg_assignment", historic_assignment)
+    monkeypatch.setattr(kirby, "select_source_assignment", historic_assignment)
     import Generate
     import Main
     import settings

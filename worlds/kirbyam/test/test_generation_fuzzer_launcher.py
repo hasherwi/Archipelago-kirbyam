@@ -578,7 +578,7 @@ def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
     tmp_path: Path, profile: str, mutation: str,
 ) -> None:
     from ..options import Goal
-    from ..peg_traversal import (
+    from ..logic_aware_shuffle import (
         ROOM16_LIVE_REJECTION, ROOM16_WEIGHT_REJECTION,
         ROOM16_COMPLETION_LIVE_REJECTION, ROOM16_COMPLETION_WEIGHT_REJECTION,
     )
@@ -594,8 +594,8 @@ def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
                "goal": Goal.option_full_completion if completion else Goal.option_dark_mind,
                "ability_randomization_mode": 2 if live else 1,
                "ability_randomization_no_ability_weight": 55 if live else 100}
-    last_frame = "validate_peg_assignment"
-    error_type = "worlds.kirbyam.peg_traversal.KirbyAmRoom16SourceError"
+    last_frame = "select_source_assignment"
+    error_type = "worlds.kirbyam.logic_aware_shuffle.KirbyAmRoom16SourceError"
     if mutation == "disabled":
         options["room_sanity"] = 0
         options["goal"] = Goal.option_dark_mind
@@ -616,7 +616,7 @@ def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
     log = ('Generating for 1 player, 123 Seed 456 with plando: items, connections\n'
            + rolled * (2 if mutation == "duplicate_options" else 1)
            + 'Traceback (most recent call last):\n  File "world.py", line 1, in generate_early\n'
-           + f'  File "peg_traversal.py", line 2, in {last_frame}\n'
+           + f'  File "logic_aware_shuffle.py", line 2, in {last_frame}\n'
            + error_type + ": " + message + "\n")
     if mutation in ("autoworld_note", "other_note"):
         player = 1 if mutation == "autoworld_note" else 2
@@ -650,8 +650,8 @@ def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
 def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
     tmp_path: Path, mutation: str,
 ) -> None:
-    """Match the double traceback actually emitted by Actions run 44661585788."""
-    from ..peg_traversal import ROOM16_LIVE_REJECTION as message
+    """Model the staged relogging from Actions run 44661585788 with current planner frames."""
+    from ..logic_aware_shuffle import ROOM16_LIVE_REJECTION as message
 
     launcher = load_launcher()
     options = {"game": "Kirby & The Amazing Mirror", "accessibility": 0, "advanced_logic": 1,
@@ -660,8 +660,8 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
     marker = ("[P1] Generation stage 'generate_early' failed after 0.00s: "
               f"KirbyAmRoom16SourceError: {message}\n")
     last = ('  File "/repo/worlds/kirbyam/__init__.py", line 524, in generate_early\n'
-            '  File "/repo/worlds/kirbyam/peg_traversal.py", line 104, in validate_peg_assignment\n')
-    exc = "worlds.kirbyam.peg_traversal.KirbyAmRoom16SourceError: " + message + "\n"
+            '  File "/repo/worlds/kirbyam/logic_aware_shuffle.py", line 104, in select_source_assignment\n')
+    exc = "worlds.kirbyam.logic_aware_shuffle.KirbyAmRoom16SourceError: " + message + "\n"
     stage = ('  File "/repo/worlds/kirbyam/generation_logging.py", line 62, in generation_stage\n'
              '    yield stage_logger\n' + last + exc)
     terminal = ('  File "/repo/Main.py", line 76, in main\n'
@@ -761,7 +761,7 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
     message = ROSTER_REJECTION if mutation != "budget" else "KirbyAM bounded assignment search exhausted"
     trace = (
         '  File "/repo/worlds/kirbyam/__init__.py", line 475, in generate_early\n'
-        '  File "/repo/worlds/kirbyam/peg_traversal.py", line 144, in validate_peg_assignment\n'
+        '  File "/repo/worlds/kirbyam/logic_aware_shuffle.py", line 144, in select_source_assignment\n'
         '  File "/repo/worlds/kirbyam/logic_aware_shuffle.py", line 310, in constrain_shuffled_abilities\n'
         f"worlds.kirbyam.logic_aware_shuffle.KirbyAmShuffleRosterError: {message}\n"
     )

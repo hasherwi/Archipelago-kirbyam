@@ -34,7 +34,7 @@ from .data import (
 )
 from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from .mini_traversal import validate_mini_sources
-from .peg_traversal import peg_logic_enabled, validate_peg_assignment
+from .logic_aware_shuffle import static_source_assignment, select_source_assignment
 from .enemy_ability_runtime_patch import build_enemy_copy_spoiler_rows
 from .generation_diagnostics import log_source_planning_failures
 from .generation_logging import (
@@ -532,7 +532,7 @@ class KirbyAmWorld(World):
                 self, self._enemy_copy_ability_policy)
             # Standard Shuffled repairs the initial assignment without drawing a
             # new seed. Other modes and Advanced retain their existing policy.
-            self._enemy_copy_ability_policy = validate_peg_assignment(
+            self._enemy_copy_ability_policy = select_source_assignment(
                 self._enemy_copy_ability_policy,
                 lambda: build_enemy_copy_ability_policy(
                     self.random, mode, randomize_boss_spawned, randomize_miniboss,
@@ -558,7 +558,7 @@ class KirbyAmWorld(World):
             )
             validate_phone_profile(self)
             validate_mini_sources(self._enemy_copy_ability_policy, randomize_statues)
-            if not peg_logic_enabled(self._enemy_copy_ability_policy):
+            if not static_source_assignment(self._enemy_copy_ability_policy):
                 logger.warning(
                     "[P%s] Live-random traversal uses only reviewed repeatable sources with positive ability support; "
                     "eventual eligible draws are conditional, not bounded guarantees.", self.player,
@@ -1324,9 +1324,7 @@ class KirbyAmWorld(World):
         validate_phone_profile(self, require_policy=True)
         from .conditional_routes import YellowCupidContract
         YellowCupidContract.validate_profile(self)
-        # Slot data needed by client.
-        # Pre-v0.1.0 policy: emit only canonical ability_randomization_* keys.
-        # Legacy key aliases are intentionally not emitted before first public release.
+        # The client and Tracker consume the canonical ability_randomization_* slot keys.
         slot_data = self.options.as_dict(
             "goal",
             "configured_area_boss",

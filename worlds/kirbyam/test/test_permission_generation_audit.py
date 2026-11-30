@@ -20,7 +20,7 @@ import pytest
 
 from .. import KirbyAmWorld, check_accessibility
 from ..check_accessibility import KirbyAmCheckAccessibilityError
-from ..peg_traversal import KirbyAmRoom16SourceError, validate_peg_assignment
+from ..logic_aware_shuffle import KirbyAmRoom16SourceError, select_source_assignment
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
 from .support.check_accessibility import LocalCheckAudit, audit_local_checks
 from .test_cutter_progression import _generate, _gate_words
@@ -132,7 +132,7 @@ def test_generated_all_check_smoke_matrix(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, record_property: Callable[[str, object], None],
     mode: int, gating: int, accessibility: str, profile: int,
 ) -> None:
-    assert inspect.signature(validate_peg_assignment).parameters["max_attempts"].default == 8192
+    assert inspect.signature(select_source_assignment).parameters["max_attempts"].default == 8192
     validate = check_accessibility.validate_all_checks
     audited_worlds = []
 
@@ -161,12 +161,12 @@ def test_generated_all_check_smoke_matrix(
             return factory()
 
         try:
-            return validate_peg_assignment(initial, counted_factory, include_statues, **kwargs)
+            return select_source_assignment(initial, counted_factory, include_statues, **kwargs)
         finally:
             record_property("source_assignment_attempts", attempts)
             record_property("source_assignment_seconds", perf_counter() - start)
 
-    monkeypatch.setattr(kirby, "validate_peg_assignment", timed_source_selection)
+    monkeypatch.setattr(kirby, "select_source_assignment", timed_source_selection)
     weight, statues, passive, minibosses, bosses, rooms, keys = PROFILES[profile]
     options = {
         "random_starting_mirror": 0,

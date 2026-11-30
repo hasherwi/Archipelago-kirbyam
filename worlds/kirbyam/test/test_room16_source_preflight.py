@@ -7,7 +7,7 @@ import pytest
 from ..ability_randomization import build_enemy_copy_ability_policy
 from ..data import LocationCategory, data
 from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes
-from ..peg_traversal import KirbyAmRoom16SourceError, validate_peg_assignment
+from ..logic_aware_shuffle import KirbyAmRoom16SourceError, select_source_assignment
 from ..traversal import SourcePolicy
 from ..traversal_rules import static_room16_witness
 from .test_mini_traversal import make_world
@@ -108,7 +108,7 @@ def test_full_completion_still_rejects_unqualified_shuffled(room_sanity):
 
 def test_archived_weight100_room16_case_rejects_before_archive(tmp_path):
     """Fuzz case 51: fixed statues do not certify this gated, scaled stock route."""
-    from ..peg_traversal import ROOM16_WEIGHT_REJECTION
+    from ..logic_aware_shuffle import ROOM16_WEIGHT_REJECTION
     from .support.integration_generation import generate_archive_from_fixture
 
     player = tmp_path / "51-0.yaml"
@@ -144,7 +144,7 @@ def test_archived_weight100_room16_case_rejects_before_archive(tmp_path):
 
 def test_native_foley_unchanged_and_shuffled_search_is_bounded():
     native = policy(0).policy
-    assert validate_peg_assignment(native, lambda: pytest.fail("Off cannot reroll"), False,
+    assert select_source_assignment(native, lambda: pytest.fail("Off cannot reroll"), False,
                                    require_room16=True) is native
     initial = reported_policy()
     draws = []
@@ -154,10 +154,10 @@ def test_native_foley_unchanged_and_shuffled_search_is_bounded():
         return initial
 
     with pytest.raises(KirbyAmRoom16SourceError, match="after 3 attempts"):
-        validate_peg_assignment(initial, factory, False, 3, require_all_witnesses=False, require_room16=True)
+        select_source_assignment(initial, factory, False, 3, require_all_witnesses=False, require_room16=True)
     assert len(draws) == 2
-    assert validate_peg_assignment(initial, factory, False, require_all_witnesses=False) is initial
+    assert select_source_assignment(initial, factory, False, require_all_witnesses=False) is initial
     assert len(draws) == 2
     with pytest.raises(KirbyAmRoom16SourceError, match="100% no-ability weight"):
-        validate_peg_assignment(dict(initial, ability_randomization_no_ability_weight=100),
+        select_source_assignment(dict(initial, ability_randomization_no_ability_weight=100),
                                 lambda: pytest.fail("Cannot reroll 100% no-ability"), False, require_room16=True)
