@@ -435,6 +435,8 @@ class KirbyAmWorld(World):
         if not self._ability_gating_enabled():
             raise OptionError(f"KirbyAM ({self.player_name}): random_starting_abilities requires ability_gating.")
         reserved = {name for name, quantity in self.options.start_inventory.value.items() if quantity > 0}
+        from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
+        reserved.update(name for name, quantity in from_pool.items() if quantity > 0)
         for block in self.options.plando_items.value:
             if not block.from_pool:
                 continue
@@ -450,7 +452,7 @@ class KirbyAmWorld(World):
         if count > len(candidates):
             raise OptionError(
                 f"KirbyAM ({self.player_name}): random_starting_abilities requests {count}, "
-                f"but only {len(candidates)} distinct unlocks remain after explicit starting inventory and pool-backed plando."
+                f"but only {len(candidates)} distinct unlocks remain after explicit starting inventory (including pooled starts) and pool-backed plando."
             )
         self._random_starting_ability_items = tuple(self.random.sample(candidates, count))
         for name in self._random_starting_ability_items:

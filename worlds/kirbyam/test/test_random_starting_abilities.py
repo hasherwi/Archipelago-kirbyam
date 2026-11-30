@@ -120,3 +120,29 @@ def test_generated_plando_does_not_recreate_a_pooled_unlock(tmp_path, monkeypatc
     location = KirbyAmWorld.location_name_to_id["Rainbow Route 1-06 (Lower) - Small Chest"]
     assert data["locations"][1][location][0] == beam
     assert len(data["locations"][1]) == 140
+
+
+@pytest.mark.parametrize("number", [len(GATEABLE) - 1, len(GATEABLE)])
+def test_random_starting_unlocks_reserve_optional_pooled_starts(tmp_path, monkeypatch, number):
+    from Options import StartInventoryPool
+    from ..options import KirbyAmOptions
+
+    # Archipelago supports this field for worlds that opt in; Kirby does not
+    # expose it in YAML. Supply it at the option-object boundary to exercise Main.
+    monkeypatch.setattr(
+        KirbyAmOptions, "start_inventory_from_pool", StartInventoryPool({"Beam Ability": 1}), raising=False,
+    )
+    if number == len(GATEABLE):
+        with pytest.raises(OptionError, match="only 24 distinct unlocks remain"):
+            _archive(tmp_path, mode="off", number=number)
+        return
+
+    archive = _archive(tmp_path, mode="off", number=number)
+    slot = decode(encode(archive["slot_data"][1]))
+    tracker = validate_tracker_data(slot)
+    assert set(tracker["random_starting_ability_items"]) == GATEABLE - {"Beam Ability"}
+    held = Counter(CODES[code] for code in archive["precollected_items"][1] if code in CODES)
+    assert held == Counter({name: 1 for name in GATEABLE})
+    assert len(archive["locations"][1]) == 140
+    assert not any(item_code in CODES for item_code, *_ in archive["locations"][1].values())
+    assert Counter(i.name for i in reconstruct(slot).precollected_items[1]) == Counter(tracker["precollected_items"])
