@@ -11,6 +11,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available, chocolate_policy_applies, finite_doo_graphs
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
@@ -327,12 +328,12 @@ def test_promotion_requires_actual_chest_and_source_policy():
     raw = json.loads(EVIDENCE.read_text())['source_policy']
     world = SimpleNamespace(player=1, ENABLE_MINOR_CHESTS=True, _enemy_copy_ability_policy=raw, _ability_gating_enabled=lambda: True,
                             multiworld=SimpleNamespace(get_location=lambda *args: object()))
-    assert rules.cabbage_parasol_is_progression(world)
+    assert permission_probe.cabbage_parasol_is_progression(world)
 
     world.ENABLE_MINOR_CHESTS = False
-    assert not rules.cabbage_parasol_is_progression(world)
+    assert not permission_probe.cabbage_parasol_is_progression(world)
     world._enemy_copy_ability_policy = None
-    assert not rules.cabbage_parasol_is_progression(world)
+    assert not permission_probe.cabbage_parasol_is_progression(world)
 
 
 @pytest.mark.parametrize('mode', [1, 2])
@@ -383,7 +384,7 @@ def test_finite_doo_parasol_permission_is_not_granted_by_wrong_or_live_source(
                             _ability_gating_enabled=lambda: gating)
     # Leave statues unshuffled: their native Spark/Fighter grants cannot
     # satisfy this Parasol-specific control.
-    assert rules.cabbage_parasol_is_progression(world) is expected
+    assert permission_probe.cabbage_parasol_is_progression(world) is expected
 
 
 @pytest.mark.parametrize("attempt,policy_seed,ability,witness,statues", [
@@ -421,11 +422,11 @@ def test_only_finite_doo_can_promote_each_reviewed_chocolate_ability(
                             _ability_gating_enabled=lambda: True,
                             options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=1)))
     optional = ("Missile", "Ice", "Fighter", "Spark", "Parasol")
-    assert {value for value in optional if rules._route_is_progression(
+    assert {value for value in optional if permission_probe._route_is_progression(
         world, value, "cabbage_chocolate_carry", require_binding=True,
     )} == {ability}
     world.ENABLE_MINOR_CHESTS = False
-    assert not rules._route_is_progression(world, ability, "cabbage_chocolate_carry", require_binding=True)
+    assert not permission_probe._route_is_progression(world, ability, "cabbage_chocolate_carry", require_binding=True)
     world.ENABLE_MINOR_CHESTS = True
     world._ability_gating_enabled = lambda: False
-    assert not rules._route_is_progression(world, ability, "cabbage_chocolate_carry", require_binding=True)
+    assert not permission_probe._route_is_progression(world, ability, "cabbage_chocolate_carry", require_binding=True)

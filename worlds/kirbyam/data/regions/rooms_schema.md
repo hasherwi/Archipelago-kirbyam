@@ -196,6 +196,33 @@ Recommended invariants for data integrity:
 - `rooms.json` defines room graph topology and directional path metadata.
 - Transition gating logic should read from `rooms.json` transition entries, not a separate transitions dataset.
 
+### Conditional route witnesses
+
+Put each conditional alternative on the exact traversal target it proves, in
+that target's `conditional_routes` list. Each entry has a unique `contract`
+name, an `activation` object and a nonempty `witnesses` list. A witness names
+a reviewed graph and can require a particular ability grant. The alternatives
+join the existing target as OR paths; they neither relax an unrelated obstacle
+nor replace access to the source.
+
+The keys in `activation` select a supported condition shape. Use the
+[loader validation](../../traversal_data.py) (`_validate_conditional_routes`)
+and [evaluator](../../conditional_routes.py) to check a shape before authoring
+a row. Fixed-source policy, exact fixture and live-statue routes are not
+interchangeable. A `fixture_options` object records the option values of the
+reviewed case; integer toggles are not booleans, and exact-profile conditions
+are not permission to generalize the route.
+
+For example, find `rainbow_wheel_race_west_live_statue` in
+[rooms.json](rooms.json). The target is the lower Wheel Race chest, the
+source region is Central Circle, and the original west statue in native room
+190 (`STATUE:3538FC`, template `0x088B7DA0`) must supply Wheel. Its
+`fixture_options` limit the route to the recorded Completely Random profile.
+The [native witness](../../docs/traversal-logic.md#direct-west-n190-live-statue-route)
+and [scope tests](../../test/test_conditional_routes.py) are separate from the
+runtime declaration. A different statue, option profile or route to the chest
+needs its own evidence.
+
 ### Underwater and finite projectile route fields
 
 A reviewed route may specify `water_state: "dry"` (default) or `"swimming"`.

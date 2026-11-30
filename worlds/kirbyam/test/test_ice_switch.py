@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..traversal import Position, SourcePolicy, compile_traversal_graph
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -75,7 +76,7 @@ def test_source_permission_and_entry_required_at_both_logic_levels(monkeypatch, 
     # Native Bomb remains its independent ordinary alternative.
     expected = bool(qualifies)
     assert edge.access_rule(state) is (expected or (mode == 0 and not gating))
-    assert rules.mustard_ice_is_progression(world) is bool(qualifies and gating)
+    assert permission_probe.mustard_ice_is_progression(world) is bool(qualifies and gating)
     graph = room_traversal_graph(TARGET, WITNESS)
     assert graph.evaluate(SourcePolicy(raw), frozenset({'Ice Ability'}), bool(gating),
                           allow_documented_retries=True).reaches(PREFIX + 'door') is qualifies
@@ -92,8 +93,8 @@ def test_ice_in_normal_graphs_and_other_ice_classification_retained():
     assert len(rules.target_graphs(row, False, advanced=True)) == 5
     assert len(rules.target_graphs(row, False, advanced=False)) == 3
     world = make_world(0, 1, advanced_logic=0)
-    assert not rules.mustard_ice_is_progression(world)
-    assert rules.goal2_ice_is_progression(world)
+    assert not permission_probe.mustard_ice_is_progression(world)
+    assert permission_probe.goal2_ice_is_progression(world)
     assert world.create_item('Ice Ability').classification == ItemClassification.progression
 
 

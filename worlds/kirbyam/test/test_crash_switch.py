@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..traversal import Node, Position, Route, SourcePolicy, compile_traversal_graph, reachable_positions
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -145,9 +146,9 @@ def test_conditional_promotion_matches_source_gate(mode, pool, weight, progressi
     from types import SimpleNamespace
     resolver = policy(mode, pool=pool, weight=weight)
     world = SimpleNamespace(options=SimpleNamespace(advanced_logic=SimpleNamespace(value=1)), _enemy_copy_ability_policy=resolver.policy, _ability_gating_enabled=lambda: True)
-    assert rules.mustard_crash_is_progression(world) is progression
+    assert permission_probe.mustard_crash_is_progression(world) is progression
     world._ability_gating_enabled = lambda: False
-    assert not rules.mustard_crash_is_progression(world)
+    assert not permission_probe.mustard_crash_is_progression(world)
 
 
 @pytest.mark.parametrize('gating,area_keys,health', [(1, 0, 100), (1, 1, 500), (0, 0, 100)])

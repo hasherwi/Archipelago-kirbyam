@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..traversal import Node, Position, Route, compile_traversal_graph, reachable_positions
 from ..traversal_data import has_graph_access, load_room_traversal, room_traversal_graph, room_traversal_targets
@@ -114,7 +115,7 @@ def test_same_location_or_graph_and_ice_classification_unchanged():
         _ability_gating_enabled=lambda: True,
         multiworld=SimpleNamespace(get_location=lambda *_: object()),
     )
-    assert rules.goal2_ice_is_progression(world)
+    assert permission_probe.goal2_ice_is_progression(world)
     ice = room_traversal_graph(TARGET, 'local')
     target, = ice.required_targets
     assert ice.evaluate(policy(), frozenset({'Ice Ability'}), True).reaches(target)
@@ -139,7 +140,7 @@ def test_real_world_conditional_binding_under_explicit_entry_qualification(monke
     label = data.locations['MINOR_CHEST_MUSIC_NOTE_10'].label
     item = world.create_item('UFO Ability')
     assert item.classification == ItemClassification.progression
-    assert rules.goal2_ice_is_progression(world) is (enabled and gating)
+    assert permission_probe.goal2_ice_is_progression(world) is (enabled and gating)
     if not enabled:
         with pytest.raises(KeyError):
             world.multiworld.get_location(label, 1)

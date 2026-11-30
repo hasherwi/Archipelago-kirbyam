@@ -119,7 +119,7 @@ def test_unverified_completely_random_keeps_legacy_rule(monkeypatch, pool, weigh
 
 @pytest.mark.parametrize("ability", ["Spark", "Missile"])
 def test_candy_conditional_progression_only_for_gated_guaranteed_source(ability):
-    from ..traversal_rules import candy912_source_is_progression
+    from .support.source_policy import candy912_source_is_progression
     from types import SimpleNamespace
 
     for mode, pool, weight, gating, enabled, expected in (

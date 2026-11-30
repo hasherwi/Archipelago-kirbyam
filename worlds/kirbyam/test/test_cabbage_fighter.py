@@ -11,6 +11,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..traversal import CAPABILITY_ABILITIES, CAPABILITY_CONSUMED_ABILITIES, Position, SourcePolicy
@@ -97,7 +98,7 @@ def test_actual_world_scope_and_existing_progression(
     state = CollectionState(world.multiworld)
     item = world.create_item('Fighter Ability')
     # The existing Carrot raw-Doo reason applies even without Chocolate; no new promotion is needed.
-    assert rules.carrot_fighter_is_progression(world) is bool(gating)
+    assert permission_probe.carrot_fighter_is_progression(world) is bool(gating)
     assert item.classification == (ItemClassification.progression if gating else ItemClassification.useful)
     if minor_chests:
         chest = world.multiworld.get_location(data.locations[CHEST].label, 1)

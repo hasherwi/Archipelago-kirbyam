@@ -7,6 +7,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
@@ -99,7 +100,7 @@ def test_actual_world_scope(monkeypatch, ability, gating, area_keys, statues, ro
     assert ability in GATEABLE_ENEMY_COPY_ABILITIES
     assert item.classification == (ItemClassification.progression if gating and minor_chests
                                    else ItemClassification.useful)
-    assert rules.cabbage_element_is_progression(world, ability) is bool(gating and minor_chests)
+    assert permission_probe.cabbage_element_is_progression(world, ability) is bool(gating and minor_chests)
     if minor_chests:
         chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
         assert chest.address == 3960511 and chest.parent_region.name == OWNER
@@ -338,7 +339,7 @@ def test_uncertain_enemy_policy_uses_native_statue_instead_of_fallback(monkeypat
     world = make_world(2, 1, accessibility='minimal', ability_randomization_no_ability_weight=weight)
     item = world.create_item(f'{ability} Ability')
     assert item.classification == ItemClassification.progression
-    assert rules.cabbage_element_is_progression(world, ability) is (ability == 'Spark')
+    assert permission_probe.cabbage_element_is_progression(world, ability) is (ability == 'Spark')
     state = CollectionState(world.multiworld)
     state.can_reach_region = lambda name, player: name == OWNER
     chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
@@ -355,17 +356,17 @@ def test_chocolate_and_remaining_independent_promotion_reasons(monkeypatch, abil
     raw = policy(1, pool=[ability]).policy
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: raw)
     world = make_world(1, 1, accessibility='minimal')
-    assert rules.cabbage_element_is_progression(world, ability)
+    assert permission_probe.cabbage_element_is_progression(world, ability)
     assert world.create_item(f'{ability} Ability').classification == ItemClassification.progression
     monkeypatch.setitem(data.locations, CHEST, data.locations[CHEST]._replace(source_rom_offset=None))
-    assert not rules.cabbage_element_is_progression(world, ability)
-    assert rules.goal2_ice_is_progression(world)
-    assert rules.candy912_source_is_progression(world, ability) is (ability == 'Spark')
+    assert not permission_probe.cabbage_element_is_progression(world, ability)
+    assert permission_probe.goal2_ice_is_progression(world)
+    assert permission_probe.candy912_source_is_progression(world, ability) is (ability == 'Spark')
     assert world.create_item(f'{ability} Ability').classification == ItemClassification.progression
 
     candy = 'MINOR_CHEST_CANDY_CONSTELLATION_9_12'
     monkeypatch.setitem(data.locations, candy, data.locations[candy]._replace(source_rom_offset=None))
-    assert not rules.candy912_source_is_progression(world, ability)
+    assert not permission_probe.candy912_source_is_progression(world, ability)
     expected = ItemClassification.progression if ability == 'Ice' else ItemClassification.useful
     assert world.create_item(f'{ability} Ability').classification == expected
 

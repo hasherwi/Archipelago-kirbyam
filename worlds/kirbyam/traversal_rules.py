@@ -262,58 +262,6 @@ def permission_is_progression(world: Any, item_code: int) -> bool:
     return any(_permission_predicate(world, ability, routes[name], routes) for name in names)
 
 
-def _route_is_progression(world: Any, ability: str, route: str, *, require_binding: bool = False) -> bool:
-    if not world._ability_gating_enabled():
-        return False
-    routes, by_code = _progression_permissions()
-    if require_binding and not any(
-        route in names and data.items[code].label == f"{ability} Ability" for code, names in by_code.items()
-    ):
-        return False
-    return _permission_predicate(world, ability, routes[route], routes)
-
-
-# Named compatibility helpers retain the existing test and diagnostic API.
-def goal2_ice_is_progression(world: Any) -> bool:
-    return _route_is_progression(world, "Ice", "olive_goal_2_ice")
-
-
-def candy912_source_is_progression(world: Any, ability: str) -> bool:
-    return _route_is_progression(world, ability, "candy_9_12_local_source", require_binding=True)
-
-
-def cabbage_source_is_progression(world: Any, ability: str) -> bool:
-    return _route_is_progression(world, ability, "cabbage_chocolate_carry")
-
-
-def cabbage_missile_is_progression(world: Any) -> bool:
-    return cabbage_source_is_progression(world, "Missile")
-
-
-def cabbage_parasol_is_progression(world: Any) -> bool:
-    return cabbage_source_is_progression(world, "Parasol")
-
-
-def cabbage_element_is_progression(world: Any, ability: str) -> bool:
-    return ability in {"Spark", "Ice"} and cabbage_source_is_progression(world, ability)
-
-
-def mustard_crash_is_progression(world: Any) -> bool:
-    return _route_is_progression(world, "Crash", "mustard_advanced_crash")
-
-
-def carrot_fighter_is_progression(world: Any) -> bool:
-    return _route_is_progression(world, "Fighter", "carrot_5_13_local_source")
-
-
-def mustard_magic_is_progression(world: Any) -> bool:
-    return _route_is_progression(world, "Magic", "mustard_4_16_advanced_source")
-
-
-def mustard_ice_is_progression(world: Any) -> bool:
-    return _route_is_progression(world, "Ice", "mustard_4_16_local_source")
-
-
 def static_room16_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
     """Check source feasibility for the RoomSanity visit, not world reachability."""
     from .conditional_routes import Room16TimerContract, mode_scoped_graphs

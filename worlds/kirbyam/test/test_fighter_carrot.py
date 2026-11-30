@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..traversal import ROOM_SCOPED_CAPABILITIES, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets, load_room_traversal
@@ -63,7 +64,7 @@ def test_source_scope_and_progression(mode, pool, weight, applies, promotes, sta
     assert rules.target_applies(before_master719(row), resolver) is applies
     assert rules.target_applies(row, resolver)
     world = SimpleNamespace(_enemy_copy_ability_policy=resolver.policy, _ability_gating_enabled=lambda: gating)
-    assert rules.carrot_fighter_is_progression(world) is (promotes and gating)
+    assert permission_probe.carrot_fighter_is_progression(world) is (promotes and gating)
     cabbage = next(r for r in room_traversal_targets('block') if r['id'] == 'bomb_517_chocolate')
     # Chocolate has its own later finite Fighter witness; neither graph grants the other's attack.
     if pool and 'Fighter' in pool:

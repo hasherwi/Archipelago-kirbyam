@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..data import data, load_json_data
 from ..traversal import METAL_BREAKING_ABILITIES, Node, Position, SourcePolicy
@@ -549,6 +550,6 @@ def test_frosty_missile_promotion_is_exact(mode, minibosses, grant, gating, main
     world = SimpleNamespace(player=1, _enemy_copy_ability_policy=resolver.policy,
                             _ability_gating_enabled=lambda: gating,
                             multiworld=SimpleNamespace(get_entrance=get_entrance))
-    assert rules._route_is_progression(world, "Missile", "moonlight_2_01_frosty_missile",
+    assert permission_probe._route_is_progression(world, "Missile", "moonlight_2_01_frosty_missile",
                                        require_binding=True) is expected
     assert called == ([(f"{RIGHT} -> {BOTTOM_LEFT}", 1)] if gating else [])

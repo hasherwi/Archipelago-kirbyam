@@ -7,6 +7,7 @@ import pytest
 
 from BaseClasses import ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld
 from .. import traversal_rules as rules
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -47,7 +48,7 @@ def test_unconditional_binding_and_lifecycle(
     world = SimpleNamespace(_ability_gating_enabled=lambda: gating, ENABLE_MINOR_CHESTS=enabled,
                             item_id_to_name=KirbyAmWorld.item_id_to_name,
                             multiworld=SimpleNamespace(), player=1)
-    assert rules.goal2_ice_is_progression(world) is (enabled and gating)
+    assert permission_probe.goal2_ice_is_progression(world) is (enabled and gating)
     item = KirbyAmWorld.create_item_by_code(cast(KirbyAmWorld, world), KirbyAmWorld.item_name_to_id['Ice Ability'])
     assert item.classification == (ItemClassification.progression if enabled and gating
                                    else ItemClassification.useful)

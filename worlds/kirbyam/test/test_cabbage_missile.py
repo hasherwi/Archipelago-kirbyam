@@ -11,6 +11,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available, chocolate_policy_applies, finite_doo_graphs
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..client import KirbyAmClient
 from ..data import data
@@ -358,12 +359,12 @@ def test_promotion_requires_actual_chest_and_source_policy():
     raw = json.loads(EVIDENCE.read_text())['source_policy']
     world = SimpleNamespace(player=1, ENABLE_MINOR_CHESTS=True, _enemy_copy_ability_policy=raw, _ability_gating_enabled=lambda: True,
                             multiworld=SimpleNamespace(get_location=lambda *args: object()))
-    assert rules.cabbage_missile_is_progression(world)
+    assert permission_probe.cabbage_missile_is_progression(world)
 
     world.ENABLE_MINOR_CHESTS = False
-    assert not rules.cabbage_missile_is_progression(world)
+    assert not permission_probe.cabbage_missile_is_progression(world)
     world._enemy_copy_ability_policy = None
-    assert not rules.cabbage_missile_is_progression(world)
+    assert not permission_probe.cabbage_missile_is_progression(world)
 
 
 def test_public_evidence_source_setup_and_target_contract():

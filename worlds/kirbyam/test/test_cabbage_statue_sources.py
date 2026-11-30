@@ -6,7 +6,8 @@ import pytest
 
 from ..traversal import SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
-from ..traversal_rules import cabbage_source_is_progression, reviewed_renewable_witness, target_applies
+from ..traversal_rules import reviewed_renewable_witness, target_applies
+from .support.source_policy import cabbage_source_is_progression
 from .test_traversal import policy
 
 TARGET = 'bomb_517_chocolate'

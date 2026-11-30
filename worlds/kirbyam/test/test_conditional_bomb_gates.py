@@ -7,6 +7,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 from Options import Accessibility
 
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld
 from .. import traversal_rules as rules
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -111,7 +112,7 @@ def test_actual_world_wires_only_room9_edge_and_collects_spark(
     item = world.create_item('Spark Ability')
     state.collect(item, prevent_sweep=True)
     progression = bool(gating)  # Native Hub2 Spark statue is an independent source.
-    assert rules.cabbage_element_is_progression(world, 'Spark') is progression
+    assert permission_probe.cabbage_element_is_progression(world, 'Spark') is progression
     assert item.classification == (ItemClassification.progression if progression else ItemClassification.useful)
     # Logical CollectionState does not count useful rewards. Physical Copy permission
     # can still be supplied to the optional finite Spark witness; neither item equips it.

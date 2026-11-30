@@ -8,6 +8,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification, MultiWorld
 from Options import Accessibility
 
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
@@ -227,13 +228,13 @@ def test_green_and_chocolate_spark_reasons_stay_independent(monkeypatch):
     world = SimpleNamespace(player=1, ENABLE_MINOR_CHESTS=False,
                             _enemy_copy_ability_policy=policy(1, pool=['Spark']).policy,
                             _ability_gating_enabled=lambda: True)
-    assert not rules.cabbage_element_is_progression(world, 'Spark')
+    assert not permission_probe.cabbage_element_is_progression(world, 'Spark')
     world.ENABLE_MINOR_CHESTS = True
-    assert rules.cabbage_element_is_progression(world, 'Spark')
+    assert permission_probe.cabbage_element_is_progression(world, 'Spark')
     key = 'MINOR_CHEST_SPRAY_PAINT_12'
     monkeypatch.setitem(data.locations, key, data.locations[key]._replace(source_rom_offset=None))
     assert data.locations['MINOR_CHEST_SPRAY_PAINT_04'].source_rom_offset is not None
-    assert not rules.cabbage_element_is_progression(world, 'Spark')
+    assert not permission_probe.cabbage_element_is_progression(world, 'Spark')
 
 
 @pytest.mark.parametrize('witness,field', [

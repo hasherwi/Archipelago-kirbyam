@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 from Options import Accessibility
 
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..options import AdvancedLogic
 from ..traversal import CAPABILITY_ABILITIES
@@ -136,9 +137,9 @@ def test_crash_progression_requires_advanced():
     world = SimpleNamespace(options=SimpleNamespace(advanced_logic=AdvancedLogic(0)),
                             _enemy_copy_ability_policy=policy(1, pool=['Crash']).policy,
                             _ability_gating_enabled=lambda: True)
-    assert not rules.mustard_crash_is_progression(world)
+    assert not permission_probe.mustard_crash_is_progression(world)
     world.options.advanced_logic = AdvancedLogic(1)
-    assert rules.mustard_crash_is_progression(world)
+    assert permission_probe.mustard_crash_is_progression(world)
 
 
 @pytest.mark.parametrize('advanced', [False, True])

@@ -10,6 +10,7 @@ from BaseClasses import CollectionState, ItemClassification
 from Options import Accessibility
 
 from .support.source_policy import set_rule_test_policy
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..data import data
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -242,13 +243,13 @@ def test_twister_promotion_requires_actual_location():
                for s in ('FOLEY', 'HOT_HEAD'))
     world = SimpleNamespace(options=SimpleNamespace(advanced_logic=SimpleNamespace(value=1)), player=1, _enemy_copy_ability_policy=raw, _ability_gating_enabled=lambda: True,
                             multiworld=SimpleNamespace(get_location=lambda *args: object()))
-    assert rules.mustard_crash_is_progression(world)
+    assert permission_probe.mustard_crash_is_progression(world)
 
     def absent(*args):
         raise KeyError('disabled')
 
     world.multiworld.get_location = absent
-    assert not rules.mustard_crash_is_progression(world)
+    assert not permission_probe.mustard_crash_is_progression(world)
 
 
 @pytest.mark.parametrize('gating,area_keys,health,maps', [(1, 0, 100, 0), (1, 1, 500, 1), (0, 0, 100, 1)])
