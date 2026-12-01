@@ -73,8 +73,23 @@ def deferred_tutorial_candidates(world: "KirbyAmWorld", planned: AbstractSet[str
     # Preserve AP's sampled alternatives and its opening-state selectors. AP
     # resolves early checks from the reachable placeholder state; it must
     # never need a post-link fallback if the fixed whitelist is insufficient.
-    demand = sum(
-        min(block.count["max"], sum(name in private for name in block.items))
-        for block in multiworld.plando_item_blocks.get(world.player, ()) if block.from_pool
-    )
+    demand = 0
+    fixed_destinations = set()
+    has_dynamic_destinations = False
+    for block in multiworld.plando_item_blocks.get(world.player, ()):
+        if not block.from_pool:
+            continue
+        private_demand = min(block.count["max"], sum(name in private for name in block.items))
+        if private_demand <= 0:
+            continue
+        demand += private_demand
+        if {"early_locations", "non_early_locations"}.intersection(block.locations):
+            has_dynamic_destinations = True
+        else:
+            fixed_destinations.update(block.resolved_locations)
+    # Each fixed check can hold only one placement, even across blocks. Use
+    # Location objects to distinguish identical check names in different slots.
+    # Stock AP resolves dynamic selectors later; keep their conservative bound.
+    if not has_dynamic_destinations:
+        demand = min(demand, len(fixed_destinations))
     return frozenset(private) if demand < len(private) else frozenset()

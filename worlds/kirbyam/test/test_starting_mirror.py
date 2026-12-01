@@ -725,3 +725,63 @@ def test_raw_plando_defers_tutorial_only_for_possible_hub_rewards(tmp_path, monk
     chest = mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
     assert chest.locked and chest.item.name in starting_mirror_candidates(True)
     assert not mw.get_unfilled_locations()
+
+
+def test_overlapping_optional_plando_cannot_exhaust_all_tutorial_hubs(tmp_path):
+    candidates = list(starting_mirror_candidates(True))
+    shared_check = "Room 1-CENTRAL_CIRCLE"
+    plan = "  plando_items:\n" + (
+        f"    - items: {candidates!r}\n"
+        f"      locations: [{shared_check}]\n      count: 1\n      force: false\n"
+    ) * len(candidates)
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("Shared Destinations", plan))
+    chest = mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
+    check = mw.get_location(shared_check, 1)
+    assert chest.locked and check.locked
+    assert {chest.item.name, check.item.name} <= set(candidates)
+    assert chest.item.name != check.item.name
+    assert all(len(_owned_locations(mw, name, 1)) == 1 for name in candidates)
+    assert not mw.get_unfilled_locations()
+
+
+def test_distinct_fixed_plando_can_still_exhaust_all_tutorial_hubs(tmp_path):
+    from Options import OptionError
+
+    candidates = list(starting_mirror_candidates(True))
+    locations = ["Room 1-CENTRAL_CIRCLE", "Room 1-01", "Rainbow Route Map - Big Chest", "Rainbow Route 1-02 - Small Chest"]
+    plan = "  plando_items:\n" + "".join(
+        f"    - item: {item}\n      location: {loc}\n      force: true\n"
+        for item, loc in zip(candidates, locations, strict=True)
+    )
+    with pytest.raises(OptionError, match="no eligible Central Circle Hub Connection"):
+        generate_from_player_yamls(tmp_path, 526, _player_yaml("No Spare Hub", plan))
+    assert not list((tmp_path / "output").glob("*.zip"))
+
+
+@pytest.mark.parametrize("routing", ["shared", "different_players", "dynamic"])
+def test_deferral_bound_tracks_real_fixed_destinations_and_unknown_selectors(routing):
+    from types import SimpleNamespace
+
+    from BaseClasses import Location, PlandoItemBlock
+    from ..starting_mirror import deferred_tutorial_candidates
+
+    candidates = frozenset(starting_mirror_candidates(True))
+    shared = Location(1, "Same check name", 1)
+    blocks = []
+    for player in range(1, len(candidates) + 1):
+        dynamic = routing == "dynamic" and player == 1
+        blocks.append(PlandoItemBlock(
+            player=1, from_pool=True, force=False, items=sorted(candidates),
+            locations=["early_locations" if dynamic else shared.name],
+            resolved_locations=[Location(player, shared.name, 1) if routing == "different_players" else shared],
+            count={"max": 1},
+        ))
+    world = SimpleNamespace(
+        player=1, _area_keys_enabled=lambda: True,
+        options=SimpleNamespace(non_local_items=SimpleNamespace(value=set())),
+        multiworld=SimpleNamespace(
+            groups={}, plando_item_blocks={1: blocks},
+            itempool=[SimpleNamespace(name=name, player=1) for name in candidates],
+        ),
+    )
+    assert deferred_tutorial_candidates(world, candidates) == (candidates if routing == "shared" else frozenset())
