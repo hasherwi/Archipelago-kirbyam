@@ -785,3 +785,15 @@ def test_deferral_bound_tracks_real_fixed_destinations_and_unknown_selectors(rou
         ),
     )
     assert deferred_tutorial_candidates(world, candidates) == (candidates if routing == "shared" else frozenset())
+
+def test_partial_overlap_cannot_exhaust_all_tutorial_hubs(tmp_path):
+    candidates = list(starting_mirror_candidates(True))
+    locations = ["Room 1-CENTRAL_CIRCLE", "Room 1-01", "Rainbow Route Map - Big Chest", "Rainbow Route 1-02 - Small Chest"]
+    plan = "  plando_items:\n" + "".join(
+        f"    - item: {item}\n      locations: {targets!r}\n      count: 1\n      force: false\n"
+        for item, targets in zip(candidates, [locations[:1]] * 3 + [locations[1:]], strict=True)
+    )
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("Partial Overlap", plan))
+    chest = mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
+    assert chest.locked and chest.item.name in candidates
+    assert not mw.get_unfilled_locations()

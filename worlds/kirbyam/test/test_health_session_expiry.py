@@ -862,3 +862,35 @@ async def test_token_read_only_rearms_the_current_recoverable_login(kind):
         assert caught.value is errors[kind]
     status = AuthStatus.NOT_AUTHENTICATED if retryable and kind != "replacement_room" else AuthStatus.NEED_INFO
     assert ctx.auth is None and ctx.auth_status == status
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["room", "streams", "connector"])
+async def test_successful_old_token_read_is_discarded_after_session_change(change):
+    from worlds._bizhawk.context import AuthStatus, BizHawkClientContext
+    from .. import runtime_session as runtime
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.server = SimpleNamespace(socket=_open_stock_websocket())
+    ctx.auth_status = AuthStatus.NEED_INFO
+
+    async def old_read(*_):
+        if change == "room":
+            ctx.server = SimpleNamespace(socket=_open_stock_websocket())
+            ctx.auth = 'new-room-token'
+            ctx.auth_status = AuthStatus.AUTHENTICATED
+        elif change == "streams":
+            ctx.bizhawk_ctx.streams = (None, None)
+        else:
+            ctx.bizhawk_ctx = bizhawk.BizHawkContext()
+        return [b'0123456789abcdef']
+
+    with patch.object(runtime, "read", side_effect=old_read):
+        with pytest.raises(bizhawk.RequestFailedError, match="connector_auth_session_changed"):
+            await KirbyAmClient().set_auth(ctx)
+    if change == "room":
+        assert ctx.auth == 'new-room-token'
+        assert ctx.auth_status == AuthStatus.AUTHENTICATED
+    else:
+        assert ctx.auth is None
+        assert ctx.auth_status == AuthStatus.NOT_AUTHENTICATED

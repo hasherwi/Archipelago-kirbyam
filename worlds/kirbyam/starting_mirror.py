@@ -1,10 +1,11 @@
 """AP item and directed gate for the original Central Circle exit."""
+from collections import Counter, defaultdict
 from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING
 
 from .area_keys import area_key_entrance_area_ids
 from .data import data
-from .items import pool_start_counts
+from .items import pool_start_counts, unmatched_placement_claims
 from .mirror_access_data import (
     STARTING_MIRROR_CATALOG_ITEM,
     STARTING_MIRROR_CONFIG,
@@ -13,7 +14,7 @@ from .mirror_access_data import (
 )
 
 if TYPE_CHECKING:
-    from BaseClasses import MultiWorld
+    from BaseClasses import Location, MultiWorld
 
     from . import KirbyAmWorld
 
@@ -73,23 +74,29 @@ def deferred_tutorial_candidates(world: "KirbyAmWorld", planned: AbstractSet[str
     # Preserve AP's sampled alternatives and its opening-state selectors. AP
     # resolves early checks from the reachable placeholder state; it must
     # never need a post-link fallback if the fixed whitelist is insufficient.
-    demand = 0
-    fixed_destinations = set()
-    has_dynamic_destinations = False
-    for block in multiworld.plando_item_blocks.get(world.player, ()):
+    fixed_claims: Counter[int] = Counter()
+    fixed_destinations: dict[Location, set[int]] = defaultdict(set)
+    dynamic_demand = 0
+    for index, block in enumerate(multiworld.plando_item_blocks.get(world.player, ())):
         if not block.from_pool:
             continue
         private_demand = min(block.count["max"], sum(name in private for name in block.items))
         if private_demand <= 0:
             continue
-        demand += private_demand
         if {"early_locations", "non_early_locations"}.intersection(block.locations):
-            has_dynamic_destinations = True
-        else:
-            fixed_destinations.update(block.resolved_locations)
-    # Each fixed check can hold only one placement, even across blocks. Use
-    # Location objects to distinguish identical check names in different slots.
-    # Stock AP resolves dynamic selectors later; keep their conservative bound.
-    if not has_dynamic_destinations:
-        demand = min(demand, len(fixed_destinations))
+            # AP does not resolve these selectors until after this stage.
+            dynamic_demand += private_demand
+            continue
+        fixed_claims[index] = private_demand
+        for location in block.resolved_locations:
+            fixed_destinations[location].add(index)
+
+    # A block can consume only its own targets, and a check can hold only one
+    # placement. Distinct slots' checks remain distinct Location objects.
+    demand = dynamic_demand + fixed_claims.total()
+    if not dynamic_demand:
+        unplaced = unmatched_placement_claims(
+            fixed_claims, [(1, fixed_destinations[location]) for location in sorted(fixed_destinations)],
+        )
+        demand -= unplaced.total()
     return frozenset(private) if demand < len(private) else frozenset()

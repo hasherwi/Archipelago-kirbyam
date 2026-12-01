@@ -5765,6 +5765,70 @@
               ]
             }
           ]
+        },
+        {
+          "scope": "Bind a successful BizHawk auth-token read to its original room and transport.",
+          "integrated_sha256": "2d776b31c59eae2f5d97e4a6324dfda7f8a7c2659533c66233cc1528f4b2bca3",
+          "previous_sha256": "c7da9354a05d90748ff54e637550fb60fa06b1e2f92a5100d9064b2a21f2c759",
+          "reverse_slices": [
+            {
+              "start": 2166,
+              "stop": 2177,
+              "current": [
+                "        connector, auth, status = ctx.bizhawk_ctx, ctx.auth, ctx.auth_status\n",
+                "        streams = connector.streams\n",
+                "\n",
+                "        def same_room() -> bool:\n",
+                "            return ctx.server is server and getattr(server, \"socket\", None) is socket\n",
+                "\n",
+                "        def rearm() -> None:\n",
+                "            # Don't reset a newer socket's admission or retry over another login.\n",
+                "            if same_room() and ctx.auth is None and ctx.auth_status == AuthStatus.NEED_INFO:\n",
+                "                ctx.auth_status = AuthStatus.NOT_AUTHENTICATED\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2178,
+              "stop": 2179,
+              "current": [
+                "            auth_raw = (await runtime.read(connector, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "            auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2182,
+              "stop": 2184,
+              "current": [
+                "            # Returning without a token would prompt for a username.\n",
+                "            rearm()\n"
+              ],
+              "main": [
+                "            # Stock auth entered NEED_INFO before awaiting this read. Returning\n",
+                "            # with no token would prompt for a username; re-arm its existing\n",
+                "            # watcher instead, without resetting a newer socket's admission.\n",
+                "            if (ctx.server is server and getattr(server, \"socket\", None) is socket\n",
+                "                    and ctx.auth is None and ctx.auth_status == AuthStatus.NEED_INFO):\n",
+                "                ctx.auth_status = AuthStatus.NOT_AUTHENTICATED\n"
+              ]
+            },
+            {
+              "start": 2185,
+              "stop": 2191,
+              "current": [
+                "        if (not same_room() or ctx.bizhawk_ctx is not connector or connector.streams is not streams\n",
+                "                or ctx.auth != auth or ctx.auth_status != status):\n",
+                "            # A completed read does not make an old login current again.\n",
+                "            if ctx.auth == auth and ctx.auth_status == status:\n",
+                "                rearm()\n",
+                "            raise bizhawk.RequestFailedError(\"connector_auth_session_changed\")\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },

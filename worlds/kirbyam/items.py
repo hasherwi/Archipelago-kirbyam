@@ -4,7 +4,7 @@ Classes and functions related to AP items for Kirby & The Amazing Mirror
 from collections import Counter, deque
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from BaseClasses import Item, ItemClassification
 from Options import OptionError
@@ -98,20 +98,23 @@ def capture_pool_plando(world: "KirbyAmWorld", planned: set[str]) -> PoolPlandoC
     return {name: locked[name] + max(0, owned[name] - starts.get(name, 0)) for name in names}
 
 
-def _unmatched_claims(
-    demand: Counter[tuple[int, str]],
-    capacity: list[tuple[int, set[tuple[int, str]]]],
-) -> Counter[tuple[int, str]]:
+_Claim = TypeVar("_Claim", int, tuple[int, str])
+
+
+def unmatched_placement_claims(
+    demand: Counter[_Claim],
+    capacity: list[tuple[int, set[_Claim]]],
+) -> Counter[_Claim]:
     """Match claims to slots; a distinct claim may use each slot group once."""
-    allocations: list[set[tuple[int, str]]] = [set() for _ in capacity]
-    unmatched: Counter[tuple[int, str]] = Counter()
+    allocations: list[set[_Claim]] = [set() for _ in capacity]
+    unmatched: Counter[_Claim] = Counter()
     for key, copies in sorted(demand.items()):
         for _ in range(copies):
             # Find a free slot, allowing an already assigned claim to move to another group.
             queue = deque([key])
             seen = {key}
-            parents: dict[int, tuple[int, str]] = {}
-            previous_group: dict[tuple[int, str], int] = {}
+            parents: dict[int, _Claim] = {}
+            previous_group: dict[_Claim, int] = {}
             while queue:
                 claim = queue.popleft()
                 for group, (slots, eligible) in enumerate(capacity):
@@ -179,7 +182,7 @@ def _unmatched_plando_claims(
             key = (index, observed[location][1])
             if claims[key] > 0:
                 eligible.setdefault(location, set()).add(key)
-    return _unmatched_claims(claims, [(1, eligible[location]) for location in sorted(eligible)])
+    return unmatched_placement_claims(claims, [(1, eligible[location]) for location in sorted(eligible)])
 
 
 @dataclass(frozen=True)
@@ -417,7 +420,7 @@ def verify_pool_plando(
             if private[key] > guaranteed:
                 demand[key] = private[key] - guaranteed
 
-    missing = min(_unmatched_claims(demand, partial_rounds), default=None)
+    missing = min(unmatched_placement_claims(demand, partial_rounds), default=None)
     if missing is None and demand:
         # A feasible allocation above is not proof AP selected that owner in
         # a partial round. Replacements conserve the combined real item total;

@@ -9,6 +9,7 @@ import pytest
 
 import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import AutoBizHawkClientRegister
+from worlds._bizhawk.context import BizHawkClientContext
 from worlds.kirbyam.client import (
     _MAIN_HOOK_OFFSET,
     EXPECTED_ROM_GAME_CODE,
@@ -49,7 +50,9 @@ async def test_fake_connector_selects_kirby_handler_and_sets_auth(monkeypatch: p
         await bizhawk.ping(ctx)
         assert await bizhawk.get_system(ctx) == "GBA"
 
-        client_ctx = SimpleNamespace(bizhawk_ctx=ctx, rom_hash=await bizhawk.get_hash(ctx))
+        client_ctx = BizHawkClientContext(None, None)
+        client_ctx.bizhawk_ctx = ctx
+        client_ctx.rom_hash = await bizhawk.get_hash(ctx)
         handler = await AutoBizHawkClientRegister.get_handler(client_ctx, "GBA")
 
         assert isinstance(handler, KirbyAmClient)

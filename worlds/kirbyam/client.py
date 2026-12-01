@@ -2164,18 +2164,31 @@ class KirbyAmClient(BizHawkClient):
 
         server = ctx.server
         socket = getattr(server, "socket", None)
+        connector, auth, status = ctx.bizhawk_ctx, ctx.auth, ctx.auth_status
+        streams = connector.streams
+
+        def same_room() -> bool:
+            return ctx.server is server and getattr(server, "socket", None) is socket
+
+        def rearm() -> None:
+            # Don't reset a newer socket's admission or retry over another login.
+            if same_room() and ctx.auth is None and ctx.auth_status == AuthStatus.NEED_INFO:
+                ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
+
         try:
-            auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+            auth_raw = (await runtime.read(connector, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
         except (bizhawk.ConnectorError, bizhawk.RequestFailedError, bizhawk.NotConnectedError, ExceptionGroup) as exc:
             if isinstance(exc, ExceptionGroup) and not runtime.is_connector_reply_error(exc):
                 raise
-            # Stock auth entered NEED_INFO before awaiting this read. Returning
-            # with no token would prompt for a username; re-arm its existing
-            # watcher instead, without resetting a newer socket's admission.
-            if (ctx.server is server and getattr(server, "socket", None) is socket
-                    and ctx.auth is None and ctx.auth_status == AuthStatus.NEED_INFO):
-                ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
+            # Returning without a token would prompt for a username.
+            rearm()
             raise bizhawk.RequestFailedError("connector_auth_read_failed") from None
+        if (not same_room() or ctx.bizhawk_ctx is not connector or connector.streams is not streams
+                or ctx.auth != auth or ctx.auth_status != status):
+            # A completed read does not make an old login current again.
+            if ctx.auth == auth and ctx.auth_status == status:
+                rearm()
+            raise bizhawk.RequestFailedError("connector_auth_session_changed")
         ctx.auth = base64.b64encode(auth_raw).decode("utf-8")
 
     async def _health_protocol_ready(self, ctx: Any, *, require_identity: bool = True) -> bool:
