@@ -211,6 +211,24 @@ These claims are limited to existing reviewed routes and the current
 one-exchange rules; they do not rule out an untested physical alternative
 or a different future trade policy.
 
+### Bounded fallback for a missing statue grant
+
+When ordinary repair leaves exactly one blocked target, no shortage has
+been proved, and the existing base-catalog retry does not find a valid plan,
+the full-catalog search can try one legal
+enemy-to-statue grant trade. Candidate ranking favors a grant absent from
+the statue pool that could supply a reviewed alternative for a still-blocked
+target. The relaxed route check only ranks candidates; it neither opens
+a route nor proves a shortage. At most four pairs get 192 assignment
+evaluations each. Each attempt starts from the original draw, never from
+an earlier exchange. The existing route checks and final accessibility
+audit must pass.
+
+Hosted case 201 (seed 699772543) now generates without rerolling. In this
+replay an enemy Burning grant and statue Laser grant trade pools. The
+combined roster is unchanged, and both generation and Tracker reach all
+140 addressed checks and the goal from the actual archive.
+
 ### Exact Rainbow alternatives
 
 With the two fixed-grant Rainbow witnesses added, 14 of the 33 previously

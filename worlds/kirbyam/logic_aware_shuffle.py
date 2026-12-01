@@ -36,6 +36,8 @@ _MAX_ROSTER_CUT_CAPACITY = 3
 _MAX_POOL_EXCHANGES_TO_TRY = 4
 _MAX_UNREFERENCED_EXCHANGES_TO_TRY = 8
 _MAX_ADDITIONAL_FEASIBLE_EXCHANGES = 8
+_MAX_STATUE_FALLBACK_EXCHANGES = 4
+_MAX_STATUE_FALLBACK_CANDIDATES = 192
 _REPAIR_FIELDS = {SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS}
 ROSTER_EVIDENCE = "KirbyAM Standard Shuffle roster evidence: "
 ROSTER_REJECTION = (
@@ -308,6 +310,46 @@ def _pool_exchange_candidates(shortage: dict[str, Any], grants: dict[str, str],
             *islice(product(unreferenced, statues), _MAX_UNREFERENCED_EXCHANGES_TO_TRY))
 
 
+def _missing_statue_exchanges(
+        constraints: tuple[Constraint, ...], policy: SourcePolicy, grants: dict[str, str],
+        degree: Counter[str], blocked: int,
+) -> tuple[tuple[str, str], ...]:
+    """Rank trades that add a previously absent grant to the statue pool.
+
+    Borrowing all equipment here only prioritizes search. A trade needs a
+    concrete assignment passing the same routes and final generation audit.
+    """
+    enemies = {key: ability for key, ability in grants.items() if not key.startswith("STATUE:")}
+    statues = {key: ability for key, ability in grants.items() if key.startswith("STATUE:")}
+    enemy_pools, statue_pools = set(enemies.values()), set(statues.values())
+    missing = enemy_pools - statue_pools - {"Normal", "Mini"}
+    pools = {False: enemy_pools, True: statue_pools}
+    graph_rows = []
+    for i, rule in enumerate(constraints):
+        if not rule.wanted & missing:
+            continue
+        for graph in rule.unconditional_graphs:
+            available, slots = _graph_roster_options(graph, policy, grants, pools, without=(True, frozenset()))
+            if slots and not _optimistic_graph_reaches(graph, available):
+                graph_rows.append((i, graph, available))
+    ranked: list[tuple[int, int, int, str, str]] = []
+    for ability in sorted(missing):
+        gains = {i for i, graph, available in graph_rows
+                 if ability in constraints[i].wanted
+                 and _optimistic_graph_reaches(graph, available | {ability})}
+        if blocked not in gains:
+            continue
+        donor = min((key for key, grant in enemies.items() if grant == ability),
+                    key=lambda key: (degree[key], key))
+        for statue, outgoing in statues.items():
+            if outgoing not in enemy_pools or outgoing in {"Normal", "Mini"}:
+                continue
+            demand = sum(outgoing in rule.wanted for rule in constraints)
+            ranked.append((-len(gains),
+                           degree[statue], demand, donor, statue))
+    return tuple((donor, statue) for _, _, _, donor, statue in sorted(ranked))
+
+
 @dataclass(frozen=True)
 class Assignment:
     grants: dict[str, str]
@@ -357,38 +399,49 @@ def constrain_shuffled_abilities(
     """Select a deterministic repair; never draw another seed."""
     settings = dict(include_statues=include_statues, require_all=require_all, room16=room16, area_keys=area_keys,
                     repair_chocolate=repair_chocolate)
-    try:
-        return _constrain_shuffled_abilities(raw, **settings)
-    except ValueError as error:
-        reason, evidence = getattr(error, "_kirby_source_planning", (None, {}))
-        if (reason != "source_search_exhausted" or evidence.get("post_selection_target") == _CHOCOLATE_TARGET
-                or not require_all
+    tried_base_routes = False
+
+    def retry_base_routes() -> dict[str, Any] | None:
+        nonlocal tried_base_routes
+        if (tried_base_routes or not require_all
                 or not any(row.get("repair_fallback_excludes") for row in room_traversal_targets("metal"))):
-            raise
-        # More OR routes can change the bounded neighbor order. Try the stable
-        # subset only as a second search; its failure is not proof for the world.
+            return None
+        tried_base_routes = True
+        # New OR routes can change bounded search order. This narrower
+        # catalog can propose a plan, but only the full catalog can accept it.
         try:
             result = _constrain_shuffled_abilities(raw, **settings, fallback=True)
         except ValueError as backup:
             if not hasattr(backup, "_kirby_source_planning"):
                 raise
-            raise error from None
+            return None
         initial = SourcePolicy(raw, include_statues)
         policy = SourcePolicy(result, include_statues)
         if not all(rule.accepts(policy) for rule in _constraints(initial, require_all, room16, area_keys)):
-            raise error from None
+            return None
         logging.getLogger("Kirby & The Amazing Mirror").info(
             "KirbyAM Standard Shuffle reused the base route search and validated all current routes",
         )
         return result
 
+    try:
+        return _constrain_shuffled_abilities(raw, **settings, retry_base_routes=retry_base_routes)
+    except ValueError as error:
+        reason, evidence = getattr(error, "_kirby_source_planning", (None, {}))
+        if reason == "source_search_exhausted" and evidence.get("post_selection_target") != _CHOCOLATE_TARGET:
+            if (result := retry_base_routes()) is not None:
+                return result
+        raise
+
 
 def _constrain_shuffled_abilities(
         raw: dict[str, Any], *, include_statues: bool, require_all: bool, room16: bool, area_keys: bool,
         fallback: bool = False, repair_chocolate: bool = False,
+        retry_base_routes: Callable[[], dict[str, Any] | None] | None = None,
 ) -> dict[str, Any]:
     """Prefer the drawn rosters. After a proven enemy capacity cut, try at most
-    one enemy/world-statue exchange. When only statues can grant abilities
+    one enemy/world-statue exchange. A narrow fallback also trials missing
+    statue grants after a near same-pool miss. When only statues can grant abilities
     (enemy weight 100), allow the existing missing-ability reservation instead.
     """
     if raw.get("mode") != 1 or _REPAIR_FIELDS & raw.keys():
@@ -540,6 +593,7 @@ def _constrain_shuffled_abilities(
     selected = search(start, failures, base, reserve=False)
     primary_evaluated = _MAX_CANDIDATES - remaining
     close_evaluated = None
+    pass_limit = _MAX_CANDIDATES
     if (selected is None and require_all and not fallback and not reserve_pool and closest is not None
             and len(closest_pending) <= _MAX_CLOSE_REPAIR_GAPS):
         selected, close_evaluated = repair_closest(closest, closest_pending)
@@ -552,6 +606,19 @@ def _constrain_shuffled_abilities(
     shortage = None
     exchange_audit: dict[str, Any] = {}
     viable_exchanges: list[tuple[str, str]] = []
+
+    def try_exchange(exchange: tuple[str, str], limit: int) -> tuple[Assignment | None, dict[str, Any]]:
+        nonlocal base, remaining, pass_limit
+        base = {**raw, SHUFFLE_POOL_EXCHANGE: exchange}
+        exchanged = shuffled_source_grants(base, include_statues)
+        policy = SourcePolicy(base, include_statues)
+        pending = tuple(i for i in range(len(constraints)) if not passes(i, exchanged, policy))
+        remaining = pass_limit = limit
+        seen.clear()
+        result = search(Assignment(exchanged, start.origins), pending, base, reserve=False)
+        return result, {"exchange": list(exchange), "candidate_evaluations": limit - remaining,
+                        "candidate_limit_reached": remaining <= 0}
+
     if selected is None and reserve_pool:
         # Keep existing copies if they can satisfy the constraints. A separate,
         # bounded phase admits missing roster abilities only in the agreed mode.
@@ -594,20 +661,10 @@ def _constrain_shuffled_abilities(
                                 _MAX_ADDITIONAL_FEASIBLE_EXCHANGES)
             attempts = []
             for exchange in (*kept, *additional):
-                base = {**raw, SHUFFLE_POOL_EXCHANGE: exchange}
-                exchanged = shuffled_source_grants(base, include_statues)
-                policy = SourcePolicy(base, include_statues)
-                pending = tuple(i for i in range(len(constraints)) if not passes(i, exchanged, policy))
-                remaining = _MAX_CANDIDATES
-                seen.clear()
-                selected = search(Assignment(exchanged, start.origins), pending, base, reserve=False)
+                selected, audit = try_exchange(exchange, _MAX_CANDIDATES)
                 if selected is not None:
                     break
-                attempts.append({
-                    "exchange": list(exchange),
-                    "candidate_evaluations": _MAX_CANDIDATES - remaining,
-                    "candidate_limit_reached": remaining <= 0,
-                })
+                attempts.append(audit)
             if selected is None:
                 exchange_audit = {
                     "eligible": len(eligible),
@@ -619,6 +676,26 @@ def _constrain_shuffled_abilities(
                         for pair, cut in proofs.items() if cut is not None
                     ],
                 }
+    # This is not a roster-shortage verdict. It is a small, separately
+    # budgeted attempt to open an alternative for a still-blocked target.
+    if (selected is None and shortage is None and not fallback and close_evaluated is not None
+            and len(closest_pending) == 1
+            and include_statues and 0 <= raw.get("ability_randomization_no_ability_weight", 100) < 100):
+        candidates = _missing_statue_exchanges(constraints, initial, assignments, degree, closest_pending[0])
+        if candidates and retry_base_routes is not None and (original_plan := retry_base_routes()) is not None:
+            return original_plan
+        attempts = []
+        for exchange in candidates[:_MAX_STATUE_FALLBACK_EXCHANGES]:
+            selected, audit = try_exchange(exchange, _MAX_STATUE_FALLBACK_CANDIDATES)
+            if selected is not None:
+                break
+            attempts.append(audit)
+        if candidates and selected is None:
+            exchange_audit = {
+                "attempts": attempts,
+                "unsearched_candidates": len(candidates) - len(attempts),
+                "kind": "missing_statue_grant",
+            }
     if selected is None:
         # A cut on the original roster does not prove that a changed roster
         # failed for the same reason. Never certify an unproven trade failure.
@@ -689,8 +766,8 @@ def _constrain_shuffled_abilities(
                     ), "source_search_exhausted", post_selection_target=_CHOCOLATE_TARGET,
                         initial_unsatisfied_targets=[_CHOCOLATE_TARGET],
                         closest_candidate_unsatisfied_targets=[constraints[i].name for i in closest_pending],
-                        candidate_limit_per_pass=_MAX_CANDIDATES,
-                        candidate_evaluations=_MAX_CANDIDATES - remaining,
+                        candidate_limit_per_pass=pass_limit,
+                        candidate_evaluations=pass_limit - remaining,
                         post_selection_candidate_evaluations=from_selected - remaining,
                         candidate_limit_reached=remaining <= 0)
 

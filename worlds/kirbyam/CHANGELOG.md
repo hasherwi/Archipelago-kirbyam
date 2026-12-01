@@ -38,6 +38,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Recover near-miss Standard Shuffle assignments with one validated enemy/statue trade when a missing statue grant unlocks a reviewed route. The seed and combined grant counts stay the same.
 - Reject structurally invalid ROM patch data before replacing a built or installed APWorld.
 - Let mGBA connector exports recover from interrupted writes without overwriting edits.
 - Keep a tutorial Hub Connection available when overlapping plans cannot actually fill all of its eligible checks.

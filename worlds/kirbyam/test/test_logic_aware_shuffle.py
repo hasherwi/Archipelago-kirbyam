@@ -533,7 +533,7 @@ def shuffle_roster_replay(tmp_path, monkeypatch):
     return load
 
 
-@pytest.mark.parametrize("case", (319, 487, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
+@pytest.mark.parametrize("case", (201, 319, 487, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
 def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog, shuffle_roster_replay, case):
     import Main
 
@@ -559,6 +559,8 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog
     policy = decoded["slot_data"][1]["enemy_copy_ability_policy"]
     assert policy["seed"] == replay["policy_seed"]
     exchange = policy.get(SHUFFLE_POOL_EXCHANGE)
+    if replay.get("require_exchange"):
+        assert exchange is not None and list(exchange) == replay["exchange"]
     if replay["exchange"] is None:
         assert exchange is None  # Native routes in these cases never required a trade.
     if exchange is not None:
@@ -573,6 +575,13 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog
 
     if exchange is None:
         assert counts_by_pool(raw, True) == counts_by_pool(policy, True)
+    elif replay.get("require_exchange"):
+        # Exactly one new statue grant, never more abilities overall.
+        _, before_statues = counts_by_pool(raw, True)
+        _, after_statues = counts_by_pool(policy, True)
+        assert sum((after_statues - before_statues).values()) == 1
+        assert sum((before_statues - after_statues).values()) == 1
+        assert after_statues[before[donor]] == 1 and before_statues[before[donor]] == 0
     if replay.get("closest_repair"):
         assert "recovered the closest assignment" in caplog.text
 
@@ -842,8 +851,14 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
     }
 
     def unresolved(directory):
-        with pytest.raises(ValueError, match="bounded assignment search") as failure:
-            generate(directory)
+        from .. import logic_aware_shuffle
+
+        # This comparison measures the historical route change, not the later
+        # trade fallback. The current archive below still uses the real planner.
+        with monkeypatch.context() as historic_planner:
+            historic_planner.setattr(logic_aware_shuffle, "_missing_statue_exchanges", lambda *a: ())
+            with pytest.raises(ValueError, match="bounded assignment search") as failure:
+                generate(directory)
         assert not isinstance(failure.value, KirbyAmShuffleRosterError)
         kind, details = failure.value._kirby_source_planning
         assert kind == "source_search_exhausted" and details["candidate_limit_reached"]
@@ -1160,6 +1175,7 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
 
 
 def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monkeypatch, shuffle_roster_replay):
+    from .. import logic_aware_shuffle
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
@@ -1171,6 +1187,8 @@ def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monke
     rows = {row["id"]: row for row in room_traversal_targets("metal")}
     for target, witness, source, ability, address, carry in witnesses:
         with monkeypatch.context() as prior:
+            # Isolate the earlier same-roster route proofs from later trades.
+            prior.setattr(logic_aware_shuffle, "_missing_statue_exchanges", lambda *a: ())
             prior.delitem(rows[target]["graphs"], witness)
             with pytest.raises(ValueError) as refusal:
                 generate_archive_from_fixture(player, tmp_path / f"without_{source}", seed=replay["seed"],
