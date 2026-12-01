@@ -14,6 +14,8 @@ from collections import deque
 from struct import unpack_from
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
+from websockets.exceptions import ConnectionClosed
+
 import Utils
 import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import BizHawkClient
@@ -2523,7 +2525,8 @@ class KirbyAmClient(BizHawkClient):
             # Goal reporting
             await self._maybe_report_goal(ctx, ai_state_override=ai_state)
             self._last_watcher_transport_error = None
-        except runtime.PollExpired:
+        except (runtime.PollExpired, ConnectionClosed):
+            # A room disconnect can raise while a stock WebSocket send drains.
             self._mark_bizhawk_watcher_transport_error("expired_runtime_poll")
             return
         except bizhawk.RequestFailedError as exc:

@@ -676,3 +676,87 @@ async def test_connector_request_only_normalizes_retryable_poll_errors(stock_adm
                 assert raised.value is raw_error
     finally:
         runtime.active_poll.reset(token)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("send_kind", ["location_checks", "death_link_tags"])
+async def test_stock_websocket_disconnect_while_flushing_expires_poll_and_reconnects(
+    stock_admission, monkeypatch, send_kind,
+):
+    from base64 import b64encode
+    import json
+
+    from worlds._bizhawk.context import BizHawkClientContext
+    from .. import runtime_session as runtime
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = client = KirbyAmClient()
+    client.initialize_client()
+    auth = client._health_rom_auth = bytes(range(16))
+    ctx.auth = b64encode(auth).decode()
+    socket = _open_stock_websocket()
+    await stock_admission(ctx, socket=socket)
+    ctx.slot_data["death_link"] = send_kind == "death_link_tags"
+
+    # Restore the real stock send/drain path after handling Connected. Only
+    # its wire transport is simulated, including a loss after frame write.
+    del socket.send
+    socket.close_connection_task = asyncio.get_running_loop().create_future()
+    written = []
+
+    def write_frame(_fin, _opcode, data):
+        written.extend(json.loads(data))
+
+    async def lose_connection_during_drain():
+        await asyncio.sleep(0)
+        socket.state = State.CLOSED
+        raise ConnectionResetError("private connector details")
+
+    socket.write_frame_sync = write_frame
+    socket._drain = lose_connection_during_drain
+
+    async def validate(current):
+        runtime.bind_validated_rom(current, (0xF00000, auth, "ROM"))
+        return True
+
+    async def read(_, requests):
+        assert requests == [(0xF00000, len(auth), "ROM")]
+        return [auth]
+
+    async def send_location_check(current):
+        await runtime.send_msgs(current, [{"cmd": "LocationChecks", "locations": [1]}])
+
+    monkeypatch.setattr(client, "_health_protocol_ready", validate)
+    if send_kind == "location_checks":
+        monkeypatch.setattr(client, "_sync_death_link_setting", send_location_check)
+    followup = AsyncMock()
+    monkeypatch.setattr(client, "_sync_enemy_copy_ability_runtime_config", followup)
+    monkeypatch.setattr(client, "_sync_challenge_runtime_config", AsyncMock())
+    monkeypatch.setattr(client, "_sync_hub_connection_item_ownership", AsyncMock())
+    monkeypatch.setattr(client, "_received_item_history_ready", lambda _: False)
+
+    with patch.object(bizhawk, "read", side_effect=read), patch.object(client, "_log_verbose") as log:
+        await client.game_watcher(ctx)
+        assert client._last_watcher_transport_error == "expired_runtime_poll"
+        assert client._watcher_requires_bizhawk_resync
+        followup.assert_not_awaited()
+        assert "private connector details" not in repr(log.call_args_list)
+        assert not socket.open and socket.closed
+
+        # The same slot can be admitted on a new socket; the failed send
+        # must not end the watcher or permit later phases on the old socket.
+        replacement = _open_stock_websocket()
+        await stock_admission(ctx, socket=replacement)
+        replacement.send.reset_mock()
+        await client.game_watcher(ctx)
+
+    if send_kind == "location_checks":
+        assert written == [{"cmd": "LocationChecks", "locations": [1]}]
+        replacement.send.assert_awaited_once()
+        assert json.loads(replacement.send.await_args.args[0]) == written
+    else:
+        assert written[0]["cmd"] == "ConnectUpdate"
+        assert "DeathLink" in written[0]["tags"]
+        assert client._death_link_enabled is True
+    followup.assert_awaited_once()
+    assert not client._watcher_requires_bizhawk_resync

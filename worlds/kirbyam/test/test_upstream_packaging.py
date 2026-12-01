@@ -250,6 +250,42 @@ def test_package_rejects_empty_base_patch(package_source):
     assert not (package_source / "kirbyam.apworld").exists()
 
 
+@pytest.mark.parametrize("member", [
+    "mgba/connector_bizhawkclient_mgba.lua", "mgba_launcher.py", "data/locations.json",
+])
+def test_build_and_install_reject_empty_runtime_member(package_source, tmp_path, member):
+    artifact = build_apworld_in_place(package_source, "kirbyam")
+    previous = artifact.read_bytes()
+    installed = tmp_path / "custom_worlds/kirbyam.apworld"
+    install_apworld(artifact, installed)
+
+    (package_source / member).write_bytes(b"")
+    with pytest.raises(SystemExit, match="empty required APWorld members") as error:
+        build_apworld_in_place(package_source, "kirbyam")
+    assert member in str(error.value)
+    assert_previous_package_untouched(package_source, previous)
+
+    # A separately supplied ZIP can pass the CRC check and still be unusable.
+    candidate = tmp_path / "candidate.apworld"
+    with zipfile.ZipFile(artifact) as good, zipfile.ZipFile(candidate, "w") as bad:
+        for name in good.namelist():
+            bad.writestr(name, b"" if name == f"kirbyam/{member}" else good.read(name))
+    with zipfile.ZipFile(candidate) as bad:
+        assert bad.testzip() is None
+    with pytest.raises(SystemExit, match="empty required APWorld members") as error:
+        install_apworld(candidate, installed)
+    assert member in str(error.value)
+    assert_previous_package_untouched(installed.parent, previous)
+
+
+def test_package_allows_intentionally_empty_payload_package_marker(package_source):
+    member = "kirby_ap_payload/__init__.py"
+    (package_source / member).write_bytes(b"")
+    artifact = build_apworld_in_place(package_source, "kirbyam")
+    with zipfile.ZipFile(artifact) as package:
+        assert package.read(f"kirbyam/{member}") == b""
+
+
 def test_package_leaves_previous_output_when_zip_validation_fails(package_source, monkeypatch):
     previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
     monkeypatch.setattr(zipfile.ZipFile, "testzip", lambda _: "kirbyam/data/locations.json")

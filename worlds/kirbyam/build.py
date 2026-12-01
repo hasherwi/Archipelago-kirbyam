@@ -380,9 +380,12 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:
                 if missing:
                     raise ValueError(f"missing required palette images: {', '.join(sorted(missing))}")
                 raise ValueError("unexpected APWorld members")
-            nonempty = images | {prefix + "data/base_patch.bsdiff4", prefix + "__init__.py"}
-            if any(archive.getinfo(name).file_size == 0 for name in nonempty):
-                raise ValueError("empty required runtime or palette member")
+            # The payload package marker is intentionally empty. All other
+            # required members must carry their content before publication.
+            nonempty = available - {prefix + "kirby_ap_payload/__init__.py"}
+            empty = sorted(name for name in nonempty if archive.getinfo(name).file_size == 0)
+            if empty:
+                raise ValueError(f"empty required APWorld members: {', '.join(empty)}")
     except (zipfile.BadZipFile, ValueError) as exc:
         raise SystemExit(f"Cannot {operation} APWorld; staged ZIP failed validation: {exc}") from exc
 

@@ -6,6 +6,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Improvements`
 - `### Known Limitations`
 - `### Bug Fixes
+- Keep the Kirby client running if the Archipelago room disconnects during a location check or DeathLink tag update.
+- Reject APWorld bundles with empty required assets before replacing an existing build or installation.
 - Ignore guaranteed-zero plando when reserving random starting abilities and choosing the tutorial Hub Connection.
 - Let the mGBA launcher export updated connector bundles without overwriting earlier exports or edited files.`
 - `### Internal Changes`

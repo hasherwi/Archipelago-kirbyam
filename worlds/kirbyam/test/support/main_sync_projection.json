@@ -5667,6 +5667,66 @@
               ]
             }
           ]
+        },
+        {
+          "scope": "Bind admitted client slots to matching Tracker graph options; no historical or native evidence rebaseline.",
+          "integrated_sha256": "5b4ee32ecaf17629ef3f9f68f5272ebf92d3208abed3d050093fe7a026eec633",
+          "previous_sha256": "987916ae5b812626eaa60f40a706a94a8a912a0a356a284169acfd5c8dd7cfc6",
+          "reverse_slices": [
+            {
+              "start": 65,
+              "stop": 65,
+              "current": [],
+              "main": [
+                "    validate_tracker_goal_binding,\n"
+              ]
+            },
+            {
+              "start": 283,
+              "stop": 284,
+              "current": [
+                "    from .tracker import validate_tracker_option_binding\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 313,
+              "stop": 314,
+              "current": [
+                "            validate_tracker_option_binding(slot, options)\n"
+              ],
+              "main": [
+                "            validate_tracker_goal_binding(slot, options)\n"
+              ]
+            }
+          ]
+        },
+        {
+          "scope": "Expire admitted Kirby watcher polls when the room WebSocket closes during a stock send.",
+          "integrated_sha256": "065aade7008adfa2de49308a41723da2ffa7f0cbf1b08888563001c7ee296475",
+          "previous_sha256": "5b4ee32ecaf17629ef3f9f68f5272ebf92d3208abed3d050093fe7a026eec633",
+          "reverse_slices": [
+            {
+              "start": 15,
+              "stop": 17,
+              "current": [
+                "\n",
+                "from websockets.exceptions import ConnectionClosed\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2527,
+              "stop": 2529,
+              "current": [
+                "        except (runtime.PollExpired, ConnectionClosed):\n",
+                "            # A room disconnect can raise while a stock WebSocket send drains.\n"
+              ],
+              "main": [
+                "        except runtime.PollExpired:\n"
+              ]
+            }
+          ]
         }
       ]
     },
