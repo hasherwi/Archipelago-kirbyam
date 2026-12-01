@@ -66,6 +66,8 @@ from .rom import KirbyAmProcedurePatch, write_tokens
 if TYPE_CHECKING:
     from NetUtils import MultiData
 
+    from .starting_mirror import HubReservation
+
 
 def launch_mgba_client(*args: str) -> None:
     from .mgba_launcher import main
@@ -151,6 +153,7 @@ class KirbyAmWorld(World):
     _resolved_configured_area_boss_goal_key: str | None
     _flag_location_id: int | None = None
     _requested_fill_accessibility: Accessibility | None = None
+    _hub_link_reservation: "HubReservation | None" = None
 
     # Generation stages
     # Keep the historical public test-facing views derived from the policy.
@@ -175,6 +178,13 @@ class KirbyAmWorld(World):
             ROOM16_FOLEY_SWAP, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS,
         )
 
+        from .starting_mirror import verify_linked_hub_plando
+
+        verify_linked_hub_plando(multiworld, {
+            world.player: reservation
+            for world in multiworld.get_game_worlds(cls.game)
+            if isinstance(world, cls) and (reservation := world._hub_link_reservation)
+        })
         stone = "Stone Ability"
         stone_by_owner = {item.player: item for item in multiworld.itempool if item.name == stone and item.advancement}
         for player in multiworld.player_ids:
@@ -669,7 +679,10 @@ class KirbyAmWorld(World):
 
     def _place_tutorial_hub_connection(self, locations_by_key: dict[str, KirbyAmLocation]) -> int | None:
         from .starting_mirror import (
-            TUTORIAL_WORLD_MAP_KEY, random_starting_mirror_enabled, starting_mirror_candidates,
+            TUTORIAL_WORLD_MAP_KEY,
+            pool_start_counts,
+            random_starting_mirror_enabled,
+            starting_mirror_candidates,
         )
         if not random_starting_mirror_enabled(self):
             return None
@@ -692,15 +705,14 @@ class KirbyAmWorld(World):
                    for block in self.options.plando_items.value):
                 # Keep this location out of AP's plando targets without taking
                 # any of its possible rewards out of the real owner's pool.
-                # Upstream resolves and executes its plans before pre_fill.
-                # Classification must match the final reward: AP processes
-                # exclusions before pre_fill and cannot exclude this lock.
+                # AP will parse its plando blocks before the reservation stage.
+                # Match the reward's classification so AP cannot exclude the lock.
                 placeholder = self.create_event("Reserved tutorial Hub Connection")
                 self._starting_mirror_placeholder: KirbyAmItem | None = placeholder
                 location.place_locked_item(placeholder)
                 location.progress_type = LocationProgressType.DEFAULT
                 return None
-            configured_from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
+            configured_from_pool = pool_start_counts(self)
             draw = [name for name in eligible if not configured_from_pool.get(name, 0)]
             if not draw:
                 raise OptionError(
@@ -716,81 +728,41 @@ class KirbyAmWorld(World):
         location.progress_type = LocationProgressType.DEFAULT
         return self.item_name_to_id[restored]
 
-    def pre_fill(self) -> None:
+    def _reserve_tutorial_reward(self, planned: set[str]) -> None:
         placeholder = getattr(self, "_starting_mirror_placeholder", None)
         if placeholder is None:
             return
-        draw = self._eligible_tutorial_pool_rewards()
-        if not draw:
-            from .starting_mirror import starting_mirror_candidates
+        from .starting_mirror import pool_start_counts, starting_mirror_candidates
 
-            candidates = starting_mirror_candidates(self._area_keys_enabled())
-            item_links = any(group["item_pool"] & candidates.keys() and self.player in group["players"]
-                             for group in self.multiworld.groups.values())
-            constraints = "item plando, starting inventory, locality rules"
-            if item_links:
-                constraints += ", and Hub Connection item links"
-            raise OptionError(
-                f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
-                f"left for the tutorial chest after {constraints}. "
-                "Leave at least one eligible connection local and unreserved."
-            )
-        self._lock_tutorial_pool_reward(draw, after_plando=True)
-
-    def _eligible_tutorial_pool_rewards(self) -> dict[str, tuple[int, Item]]:
-        from .starting_mirror import starting_mirror_candidates
-
-        placeholder = self._starting_mirror_placeholder
-        assert placeholder is not None and placeholder.location is not None
-        candidates = starting_mirror_candidates(self._area_keys_enabled())
+        chest = placeholder.location
+        assert chest is not None and chest.item is placeholder
+        from_pool = pool_start_counts(self)
         owned = {
             item.name: (index, item)
             for index, item in enumerate(self.multiworld.itempool)
-            if item.player == self.player and item.name in candidates
+            if item.player == self.player and item.name not in planned and not from_pool.get(item.name)
         }
-        return {
-            name: owned[name] for name in candidates
-            if name in owned and placeholder.location.item_rule(owned[name][1])
-        }
+        draw = [
+            owned[name] for name in starting_mirror_candidates(self._area_keys_enabled())
+            if name in owned and chest.item_rule(owned[name][1])
+        ]
+        if not draw:
+            raise OptionError(
+                f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
+                "left for the tutorial chest. Leave at least one eligible connection local and outside "
+                "pool-backed plando and starting inventory."
+            )
 
-    def _lock_tutorial_pool_reward(self, draw: dict[str, tuple[int, Item]], *, after_plando: bool) -> None:
-        placeholder = self._starting_mirror_placeholder
-        assert placeholder is not None and placeholder.location is not None
-        chest = placeholder.location
-        assert chest.item is placeholder
-        reward = self.random.choice(list(draw))
-        index, item = draw[reward]
+        index, item = self.random.choice(draw)
         self.multiworld.itempool.pop(index)
         placeholder.location = None
         chest.item = None
         chest.place_locked_item(item)
         self._starting_mirror_placeholder = None
-        self._starting_mirror_tutorial_item = reward
-        self._verify_tutorial_hub_connection(after_plando=after_plando)
+        self._starting_mirror_tutorial_item = item.name
+        self._verify_tutorial_hub_connection()
 
-    def _reserve_tutorial_reward_before_item_links(self) -> None:
-        if getattr(self, "_starting_mirror_placeholder", None) is None:
-            return
-
-        # AP links pool items before it runs plando or pre_fill. Reserve a
-        # reward only when that link can consume one of our legal alternatives,
-        # and never reserve an item that an active plando block can request.
-        from .starting_mirror import starting_mirror_candidates
-
-        draw = self._eligible_tutorial_pool_rewards()
-        shared = set().union(*(group["item_pool"] for group in self.multiworld.groups.values()
-                               if self.player in group["players"] and len(group["players"]) > 1))
-        planned = {
-            name for block in self.multiworld.plando_item_blocks.get(self.player, ())
-            if block.from_pool and block.count["max"] > 0 for name in block.items
-        }
-        if draw.keys() & shared and starting_mirror_candidates(self._area_keys_enabled()).keys() & planned:
-            from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
-            safe_draw = {name: entry for name, entry in draw.items() if name not in planned and not from_pool.get(name)}
-            if safe_draw:
-                self._lock_tutorial_pool_reward(safe_draw, after_plando=False)
-
-    def _verify_tutorial_hub_connection(self, *, after_plando: bool = False) -> None:
+    def _verify_tutorial_hub_connection(self) -> None:
         from .starting_mirror import (
             TUTORIAL_WORLD_MAP_NAME, random_starting_mirror_enabled, starting_mirror_candidates,
         )
@@ -808,7 +780,7 @@ class KirbyAmWorld(World):
         if not edge.can_reach(state):
             raise ValueError(f"Random Starting Mirror tutorial reward {item.name!r} does not open its entrance.")
         if not any(
-            loc is not chest and loc.address is not None and (after_plando or loc.item is None)
+            loc is not chest and loc.address is not None and loc.item is None
             and loc.can_reach(state) for loc in self.multiworld.get_locations(self.player)
         ):
             raise ValueError(f"Random Starting Mirror tutorial reward {item.name!r} leaves no reachable randomized check.")
@@ -935,7 +907,7 @@ class KirbyAmWorld(World):
                     if loc.item is None
                 ]
                 # An unresolved tutorial lock removes a location but does not
-                # remove its eventual reward from AP's pool until pre_fill.
+                # remove its eventual reward from AP's pool until the reservation stage.
                 needed_pool_size = len(open_physical_locations) + int(
                     getattr(self, "_starting_mirror_placeholder", None) is not None
                 )
@@ -1221,7 +1193,19 @@ class KirbyAmWorld(World):
     def generate_basic(self) -> None:
         # Create auth for client connection after building the item pool.
         self.auth = self.random.randbytes(16)
-        self._reserve_tutorial_reward_before_item_links()
+
+    @classmethod
+    def stage_generate_basic(cls, multiworld: MultiWorld) -> None:
+        from .starting_mirror import pool_plando_requests, validate_hub_link_plando
+
+        worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
+        blocks_by_player = multiworld.plando_item_blocks
+        for world in worlds:
+            blocks = blocks_by_player.get(world.player, [])
+            world._reserve_tutorial_reward(set(pool_plando_requests(blocks)))
+        reservations = validate_hub_link_plando(multiworld, cls.game, cls.item_name_groups["HubConnections"])
+        for world in worlds:
+            world._hub_link_reservation = reservations.get(world.player)
 
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():

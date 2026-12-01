@@ -17,7 +17,7 @@ import worlds._bizhawk as bizhawk
 from worlds._bizhawk.context import BizHawkClientCommandProcessor
 
 from ..area_keys import AREA_KEY_AREA_ID_BY_LABEL
-from ..data import LocationCategory, data, load_json_data
+from ..data import LocationCategory, data, format_room_region_label, load_json_data
 from ..client import (
     KirbyAmClient,
     _AREA_KEY_ITEM_ID_TO_AREA_ID,
@@ -453,6 +453,47 @@ def test_build_room_metadata_maps_returns_sorted_boss_location_lists():
     assert boss_room_lookup
     for location_ids in boss_room_lookup.values():
         assert location_ids == sorted(location_ids)
+
+
+def test_runtime_room_maps_use_authored_visits_without_reparsing(monkeypatch):
+    from .. import client as client_module
+
+    rooms = load_json_data("regions/rooms.json")
+    expected_visits = {}
+    for key, room in rooms.items():
+        metadata = room.get("room_sanity")
+        if not isinstance(metadata, dict) and isinstance(room.get("locations"), dict):
+            metadata = room["locations"].get("room_sanity")
+        if isinstance(metadata, dict) and metadata.get("bit_index") is not None:
+            expected_visits[int(metadata["bit_index"])] = key
+    expected_bosses: dict[str, list[int]] = {}
+    for location in data.locations.values():
+        if location.category == LocationCategory.BOSS_DEFEAT and location.parent_region in rooms:
+            expected_bosses.setdefault(location.parent_region, []).append(location.location_id)
+
+    def fail_if_reparsed(path):
+        pytest.fail(f"Client should not read {path} when assembling room lookup maps")
+
+    monkeypatch.setattr(client_module, "load_json_data", fail_if_reparsed)
+    labels, visits, areas, bosses = KirbyAmClient._build_room_metadata_maps()
+    assert visits == expected_visits
+    assert labels == {index: format_room_region_label(key) for index, key in expected_visits.items()}
+    assert bosses == {key: sorted(ids) for key, ids in expected_bosses.items()}
+    assert len(visits) == len(areas) == 263
+    enabled_checks = {loc.bit_index for loc in data.locations.values() if loc.category == LocationCategory.ROOM_SANITY}
+    assert enabled_checks <= visits.keys()
+    assert len(enabled_checks) == 263
+
+
+def test_runtime_room_map_keeps_physical_visit_without_enabled_check(monkeypatch):
+    from ..data import AuthoredRoom
+
+    key = "REGION_RAINBOW_ROUTE/ROOM_1_99"
+    monkeypatch.setitem(data.authored_rooms, key, AuthoredRoom("Test-only label", (), "", None, 287))
+    labels, visits, areas, _ = KirbyAmClient._build_room_metadata_maps()
+    assert labels[287] == key
+    assert visits[287] == key
+    assert areas[287] == 1
 
 
 @pytest.mark.asyncio

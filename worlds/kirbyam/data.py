@@ -330,12 +330,13 @@ class RegionData:
 
 
 class AuthoredRoom(NamedTuple):
-    """Physical room metadata sent to trackers, before synthetic graph rewrites."""
+    """Physical room metadata used by the client and tracker before synthetic graph rewrites."""
 
     label: str
     exits: tuple[str, ...]
     parent_region: str
     room_sanity_location_id: int | None
+    visit_bit_index: int | None
 
     def slot_data(self) -> dict[str, Any]:
         return {
@@ -652,11 +653,13 @@ def _init() -> None:  # noqa: C901
 
         if region_name in authored_rooms:
             room_meta = _room_visit_metadata(region_def)
+            visit_bit_raw = room_meta.get("bit_index") if room_meta is not None else None
             data.authored_rooms[region_name] = AuthoredRoom(
                 region_def.get("label") or format_room_region_label(region_name),
                 tuple(exits_raw),
                 region_name.split("/")[0] if "/" in region_name else "",
                 room_meta.get("location_id") if room_meta is not None else None,
+                _parse_int(visit_bit_raw) if visit_bit_raw is not None else None,
             )
 
         exit_destinations: set[str] = set()

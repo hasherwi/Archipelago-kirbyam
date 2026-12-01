@@ -1,11 +1,13 @@
-"""Source manifests remain metadata-only; built APWorlds keep container metadata."""
+"""APWorld builds and installs preserve container metadata and valid archives."""
+import errno
 import json
 import pickle
 import zipfile
 
 import pytest
 
-from ..build import _REQUIRED_PACKAGE_PATHS, build_apworld_in_place
+from .. import build
+from ..build import _REQUIRED_PACKAGE_PATHS, build_apworld_in_place, install_apworld
 from ..options import StartingKirbyColor
 
 
@@ -99,6 +101,54 @@ def test_package_leaves_previous_output_when_zip_validation_fails(package_source
     assert_previous_package_untouched(package_source, previous)
 
 
+def test_install_replaces_existing_archive_with_verified_copy(package_source, tmp_path):
+    install_path = tmp_path / "custom_worlds" / "kirbyam.apworld"
+    install_apworld(build_apworld_in_place(package_source, "kirbyam", 7), install_path)
+    previous = install_path.read_bytes()
+    artifact = build_apworld_in_place(package_source, "kirbyam", 8)
+    assert artifact.read_bytes() != previous
+
+    install_apworld(artifact, install_path)
+
+    assert install_path.read_bytes() == artifact.read_bytes()
+    assert not list(install_path.parent.glob(".kirbyam.apworld.*.tmp"))
+
+
+@pytest.mark.parametrize("failure", ["partial-copy", "corrupt-copy", "replace"])
+def test_failed_install_preserves_previous_archive(package_source, tmp_path, monkeypatch, failure):
+    artifact = build_apworld_in_place(package_source, "kirbyam")
+    install_path = tmp_path / "custom_worlds" / "kirbyam.apworld"
+    install_apworld(artifact, install_path)
+    previous = install_path.read_bytes()
+    artifact = build_apworld_in_place(package_source, "kirbyam", 8)
+
+    def copy_file(source, destination):
+        destination.write_bytes(source.read_bytes()[:64])
+        if failure == "partial-copy":
+            raise OSError(errno.ENOSPC, "disk full")
+
+    def replace_file(staged, destination):
+        assert staged.parent == destination.parent
+        assert destination.read_bytes() == previous
+        raise PermissionError(errno.EACCES, "in use")
+
+    if failure == "replace":
+        monkeypatch.setattr(type(install_path), "replace", replace_file)
+        with pytest.raises(PermissionError, match="in use"):
+            install_apworld(artifact, install_path)
+    else:
+        monkeypatch.setattr(build.shutil, "copy2", copy_file)
+        if failure == "partial-copy":
+            with pytest.raises(OSError) as exc_info:
+                install_apworld(artifact, install_path)
+            assert exc_info.value.errno == errno.ENOSPC
+        else:
+            with pytest.raises(SystemExit, match="staged ZIP failed validation"):
+                install_apworld(artifact, install_path)
+
+    assert_previous_package_untouched(install_path.parent, previous)
+
+
 def test_dynamic_starting_color_can_be_pickled_for_webhost():
     for color in StartingKirbyColor.name_lookup:
         value = StartingKirbyColor(color)
@@ -136,9 +186,8 @@ def test_built_apworld_generates_single_and_multi_player_archives(tmp_path):
     for name in ('generic', '_bizhawk'):
         shutil.copytree(repository / 'worlds' / name, runtime / 'worlds' / name,
                         ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-    (runtime / 'custom_worlds').mkdir()
     installed = runtime / 'custom_worlds/kirbyam.apworld'
-    shutil.copy2(artifact, installed)
+    install_apworld(artifact, installed)
     bootstrap = "import runpy,sys;runpy.run_path(sys.argv.pop(1),run_name='__main__')"
     env = dict(os.environ, AP_TEST_WORLDS='kirbyam', SKIP_REQUIREMENTS_UPDATE='1',
                PYTHONDONTWRITEBYTECODE='1')

@@ -176,3 +176,138 @@ async def test_identity_read_transport_failure_pauses_writes(mock_bizhawk_contex
          patch.object(client, '_sync_death_link_setting', new_callable=AsyncMock) as sync:
         await client.game_watcher(mock_bizhawk_context)
     sync.assert_not_awaited()
+
+async def _stock_connect_frame(ctx, slot_data, server_items):
+    """Ask stock AP to construct the real Connect response for this slot."""
+    from MultiServer import Client, process_client_cmd, version_tuple
+    from NetUtils import NetworkSlot, SlotType, decode, encode
+
+    server = SimpleNamespace(
+        password=None,
+        connect_names={ctx.auth: (0, 1)},
+        games={1: KirbyAmClient.game},
+        minimum_client_versions={1: version_tuple},
+        compatibility=0,
+        clients={0: {1: []}},
+        client_ids={},
+        get_players_package=lambda: [],
+        locations=SimpleNamespace(get_checked=lambda *_: [], get_missing=lambda *_: []),
+        location_checks={(0, 1): set()},
+        location_check_points=0,
+        hints_used={(0, 1): 0},
+        get_hint_cost=lambda _: 0,
+        slot_info={1: NetworkSlot("Kirby", KirbyAmClient.game, SlotType.player)},
+        slot_data={1: slot_data},
+        start_inventory={1: []},
+        received_items={(0, 1, True): server_items},
+        send_msgs=AsyncMock(),
+    )
+    class Session:
+        auth = True  # Reconnect skips unrelated join notifications.
+        slot = team = None
+        send_index = 0
+        items_handling = Client.items_handling
+
+    session = Session()
+    await process_client_cmd(server, session, {
+        "cmd": "Connect", "password": None, "game": KirbyAmClient.game, "name": ctx.auth,
+        "tags": [], "version": version_tuple, "items_handling": 0b111, "uuid": "unit-test",
+    })
+    return decode(encode(server.send_msgs.await_args.args[1]))
+
+
+@pytest.mark.parametrize("history", ["omitted", "replayed", "obsolete_socket", "obsolete_slot"])
+async def test_stock_connect_history_controls_vitality_repair(monkeypatch, history):
+    import asyncio
+
+    from CommonClient import process_server_cmd
+    from NetUtils import NetworkItem
+    from worlds._bizhawk.context import BizHawkClientContext
+
+    from ..completion import FULL_COMPLETION_MARKER_OFFSET, PHYSICAL_CHECK_SAVE_VERSION, physical_check_save_marker
+    from ..copy_room_protocol import COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET
+    from ..goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET
+    from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET
+    from ..options import Goal
+    from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS, PHONE_ENABLED_CONFIG
+
+    ctx = BizHawkClientContext("localhost", None)
+    client = KirbyAmClient()
+    client.initialize_client()
+    ctx.client_handler = client
+    ctx.game = KirbyAmClient.game
+    ctx.server_seed_name = "seed-a"
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+    ctx.send_msgs = AsyncMock()
+    ctx.slot_data = {}
+    client._notification_settings_loaded = True
+    memory = _identity(client, ctx, 2, 6, 10)
+    memory.update({
+        (GOAL_MARKER_OFFSET, "ROM"): GOAL_MARKER,
+        (FULL_COMPLETION_MARKER_OFFSET, "ROM"): physical_check_save_marker(PHYSICAL_CHECK_SAVE_VERSION),
+        (COPY_ROOM_MARKER_OFFSET, "ROM"): COPY_ROOM_MARKER,
+        (HUB_MARKER_OFFSET, "ROM"): HUB_MARKER,
+        (PHONE_CONFIG_BUS_ADDRESS, "System Bus"): PHONE_ENABLED_CONFIG,
+    })
+    slot_data = dict(ctx.slot_data, goal=Goal.option_dark_mind, area_keys=True,
+                     starting_area_key_bitfield=0, enemy_copy_ability_policy={},
+                     physical_check_save_version=PHYSICAL_CHECK_SAVE_VERSION,
+                     goal_game_protocol_version=3, hub_connection_protocol_version=2,
+                     copy_ability_room_protocol_version=2, phone_protocol_version=1)
+    stale = [NetworkItem(VITALITY_ITEM_IDS[0], 4000, 1), NetworkItem(VITALITY_ITEM_IDS[1], 4001, 1)]
+    ctx.items_received = stale.copy()
+    # An old or imported save has two Vitality counters; AP authoritatively owns zero or one.
+    addresses = [client._transport_addr("delivered_vitality_item_bits"),
+                 client._native_addr("kirby_vitality_counter_native"),
+                 client._native_addr("kirby_hp_native"), client._native_addr("kirby_max_hp_native")]
+    for address, value in zip(addresses, [b"\x03\x00\x00\x00", b"\x02\x00", b"\x08", b"\x08"], strict=True):
+        memory[address, "System Bus"] = value
+
+    async def read(_, requests):
+        return [memory[a, domain] for a, _, domain in requests]
+
+    async def guarded_write(_, writes, guards):
+        assert all(memory[a, d] == v for a, v, d in guards)
+        for a, v, d in writes:
+            memory[a, d] = v
+        return True
+
+    monkeypatch.setattr("CommonClient.Utils.persistent_store", lambda *_: None)
+    try:
+        replay = history == "replayed"
+        frame = await _stock_connect_frame(ctx, slot_data, stale[:1] if replay else [])
+        assert [packet["cmd"] for packet in frame] == (["Connected", "ReceivedItems"] if replay else ["Connected"])
+        for packet in frame:
+            await process_server_cmd(ctx, packet)
+
+        if history == "obsolete_socket":
+            ctx.server.socket = SimpleNamespace(closed=False)
+        elif history == "obsolete_slot":
+            ctx.slot_data = slot_data.copy()  # A replacement slot must earn its own authority.
+        if not replay:
+            assert ctx.items_received == stale  # The event loop has not validated the omission yet.
+
+        with (
+            patch("worlds.kirbyam.client.bizhawk.read", side_effect=read) as reads,
+            patch("worlds.kirbyam.client.bizhawk.guarded_write", side_effect=guarded_write) as writes,
+        ):
+            if not replay:
+                await client._reconcile_vitality_ownership(ctx)
+                reads.assert_not_awaited()
+            await asyncio.sleep(0)  # The entire websocket frame has now been handled.
+            await client._reconcile_vitality_ownership(ctx)
+        if history.startswith("obsolete"):
+            assert ctx.items_received == stale
+            reads.assert_not_awaited()
+            writes.assert_not_awaited()
+        else:
+            owned = int(replay)
+            assert ctx.items_received == (stale[:1] if replay else [])
+            assert client._hub_connection_item_history_ready(ctx)
+            assert memory[addresses[0], "System Bus"] == owned.to_bytes(4, "little")
+            assert memory[addresses[1], "System Bus"] == owned.to_bytes(2, "little")
+            assert memory[addresses[2], "System Bus"] == memory[addresses[3], "System Bus"] == bytes([6 + owned])
+            writes.assert_awaited_once()
+    finally:
+        ctx.keep_alive_task.cancel()
+        await asyncio.gather(ctx.keep_alive_task, return_exceptions=True)

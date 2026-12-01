@@ -3484,6 +3484,267 @@
             }
           ],
           "previous_sha256": "923ca7fa85b8a1341873af98018279d3244ca2c57de8d4b1f99ef2a5cb254e06"
+        },
+        {
+          "scope": "Reviewed shared room metadata and authoritative empty item-history reconciliation. No native evidence rebaseline.",
+          "integrated_sha256": "1e3118b1b2810fc39104a40fabeb9705cddf6e03ef6e7b8715effdc8bab8bf26",
+          "reverse_slices": [
+            {
+              "start": 977,
+              "stop": 978,
+              "current": [
+                "        \"\"\"Build runtime lookups from the shared authored physical room catalog.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"Build all room-derived lookup maps from a single rooms.json pass.\"\"\"\n",
+                "        rooms_json = load_json_data(\"regions/rooms.json\")\n"
+              ]
+            },
+            {
+              "start": 982,
+              "stop": 982,
+              "current": [],
+              "main": [
+                "        if not isinstance(rooms_json, dict):\n",
+                "            return room_label_result, room_region_result, room_area_result, boss_room_result\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 985,
+              "stop": 986,
+              "current": [
+                "            if loc_meta.parent_region not in data.authored_rooms:\n"
+              ],
+              "main": [
+                "            if not isinstance(loc_meta.parent_region, str) or loc_meta.parent_region not in rooms_json:\n"
+              ]
+            },
+            {
+              "start": 991,
+              "stop": 995,
+              "current": [
+                "        for region_key, room in data.authored_rooms.items():\n",
+                "            # ROM indices also identify physical rooms without an enabled check.\n",
+                "            doors_idx = room.visit_bit_index\n",
+                "            if doors_idx is None:\n"
+              ],
+              "main": [
+                "        for region_key, room in rooms_json.items():\n",
+                "            if not isinstance(region_key, str) or not isinstance(room, dict):\n"
+              ]
+            },
+            {
+              "start": 996,
+              "stop": 998,
+              "current": [
+                "            room_label_result[doors_idx] = format_room_region_label(region_key)\n",
+                "            room_region_result[doors_idx] = region_key\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 999,
+              "stop": 1004,
+              "current": [
+                "            match = _ROOM_REGION_AREA_TOKEN_PATTERN.match(region_key)\n",
+                "            if match is not None:\n",
+                "                area_id = _AREA_REGION_TOKEN_TO_AREA_ID.get(match.group(1))\n",
+                "                if area_id is not None:\n",
+                "                    room_area_result[doors_idx] = area_id\n"
+              ],
+              "main": [
+                "            rs = room.get(\"room_sanity\")\n",
+                "            locations_payload = room.get(\"locations\")\n",
+                "            if not isinstance(rs, dict) and isinstance(locations_payload, dict):\n",
+                "                rs = locations_payload.get(\"room_sanity\")\n",
+                "            if not isinstance(rs, dict):\n",
+                "                continue\n",
+                "            bit_index = rs.get(\"bit_index\")\n",
+                "            if bit_index is not None:\n",
+                "                doors_idx = int(bit_index)\n",
+                "                room_label_result[doors_idx] = format_room_region_label(region_key)\n",
+                "                room_region_result[doors_idx] = region_key\n",
+                "\n",
+                "                match = _ROOM_REGION_AREA_TOKEN_PATTERN.match(region_key)\n",
+                "                if match is not None:\n",
+                "                    area_id = _AREA_REGION_TOKEN_TO_AREA_ID.get(match.group(1))\n",
+                "                    if area_id is not None:\n",
+                "                        room_area_result[doors_idx] = area_id\n"
+              ]
+            },
+            {
+              "start": 1771,
+              "stop": 1772,
+              "current": [
+                "                or not self._vitality_item_history_ready(ctx)):\n"
+              ],
+              "main": [
+                "                or self._vitality_history_session != self._authenticated_session_key(ctx)):\n"
+              ]
+            },
+            {
+              "start": 3589,
+              "stop": 3602,
+              "current": [
+                "    def _vitality_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:\n",
+                "        return (not self._connected_slot_rejected and self._hub_connection_item_history_ready(ctx)\n",
+                "                and self._vitality_history_session == self._authenticated_session_key(ctx))\n",
+                "\n",
+                "    def _mark_received_item_history_ready(self, ctx: KirbyAmBizHawkClientContext, socket: object) -> None:\n",
+                "        self._hub_connection_received_items_socket = socket\n",
+                "        self._hub_connection_received_items_ready = True\n",
+                "        self._vitality_history_session = self._authenticated_session_key(ctx)\n",
+                "\n",
+                "    def _confirm_empty_received_item_history(\n",
+                "        self, ctx: KirbyAmBizHawkClientContext, socket: object,\n",
+                "        session: tuple[object, ...], slot_data: object,\n",
+                "    ) -> None:\n"
+              ],
+              "main": [
+                "    def _confirm_empty_received_item_history(self, ctx: KirbyAmBizHawkClientContext, socket: object) -> None:\n"
+              ]
+            },
+            {
+              "start": 3605,
+              "stop": 3608,
+              "current": [
+                "        if (current_socket is not socket or getattr(socket, \"closed\", True)\n",
+                "                or self._connected_slot_rejected or ctx.slot_data is not slot_data\n",
+                "                or self._authenticated_session_key(ctx) != session):\n"
+              ],
+              "main": [
+                "        if current_socket is not socket or getattr(socket, \"closed\", True):\n"
+              ]
+            },
+            {
+              "start": 3615,
+              "stop": 3616,
+              "current": [
+                "        # stale copy before the watcher reconciles any inventory-derived state.\n"
+              ],
+              "main": [
+                "        # stale copy before the watcher writes an ownership mask.\n"
+              ]
+            },
+            {
+              "start": 3617,
+              "stop": 3619,
+              "current": [
+                "        self._mark_received_item_history_ready(ctx, socket)\n",
+                "        self._receipt_visuals.baseline(socket, session, ctx.items_received)\n"
+              ],
+              "main": [
+                "        self._hub_connection_received_items_socket = socket\n",
+                "        self._hub_connection_received_items_ready = True\n",
+                "        self._receipt_visuals.baseline(socket, self._authenticated_session_key(ctx), ctx.items_received)\n"
+              ]
+            },
+            {
+              "start": 3895,
+              "stop": 3896,
+              "current": [
+                "        if (not self._vitality_item_history_ready(ctx)\n"
+              ],
+              "main": [
+                "        if (self._vitality_history_session != self._authenticated_session_key(ctx)\n"
+              ]
+            },
+            {
+              "start": 3900,
+              "stop": 3901,
+              "current": [
+                "        socket = ctx.server.socket\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3908,
+              "stop": 3909,
+              "current": [
+                "                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3941,
+              "stop": 3943,
+              "current": [
+                "        Wait for an index-zero replay or confirmed empty Connect batch. An\n",
+                "        empty pre-sync list alone cannot authorize correcting an inflated save.\n"
+              ],
+              "main": [
+                "        Wait for index-zero ReceivedItems; an empty pre-sync list is not proof\n",
+                "        of zero ownership. Correct older inflated saves only with that authority.\n"
+              ]
+            },
+            {
+              "start": 3945,
+              "stop": 3946,
+              "current": [
+                "        if (not self._server_session_ready(ctx) or not self._vitality_item_history_ready(ctx)\n"
+              ],
+              "main": [
+                "        if (not self._server_session_ready(ctx) or self._vitality_history_session != session\n"
+              ]
+            },
+            {
+              "start": 3948,
+              "stop": 3949,
+              "current": [
+                "        socket = ctx.server.socket\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3978,
+              "stop": 3979,
+              "current": [
+                "                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 6014,
+              "stop": 6014,
+              "current": [],
+              "main": [
+                "        elif cmd == \"ReceivedItems\" and args.get(\"index\") == 0:\n",
+                "            self._vitality_history_session = self._authenticated_session_key(ctx)\n"
+              ]
+            },
+            {
+              "start": 6028,
+              "stop": 6030,
+              "current": [
+                "                        self._confirm_empty_received_item_history, ctx, socket,\n",
+                "                        self._authenticated_session_key(ctx), ctx.slot_data,\n"
+              ],
+              "main": [
+                "                        self._confirm_empty_received_item_history, ctx, socket\n"
+              ]
+            },
+            {
+              "start": 6042,
+              "stop": 6043,
+              "current": [
+                "                self._mark_received_item_history_ready(ctx, socket)\n"
+              ],
+              "main": [
+                "                self._hub_connection_received_items_socket = socket\n",
+                "                self._hub_connection_received_items_ready = True\n"
+              ]
+            },
+            {
+              "start": 6046,
+              "stop": 6047,
+              "current": [
+                "                self._vitality_history_session = None\n"
+              ],
+              "main": []
+            }
+          ],
+          "previous_sha256": "3372da1ebf40cc4fe21b0df20e2a604da30b25f2a9c3ececc6419786594ad9ca"
         }
       ]
     },

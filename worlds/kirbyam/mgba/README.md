@@ -69,7 +69,7 @@ No mGBA version/platform combination is yet certified for this v0.4.0 integratio
 The [historical #876 closing report](https://github.com/hasherwi/Archipelago-kirbyam/issues/876#issuecomment-5138157837)
 was posted July 31, 2026 and describes a June 24 adapter with APWorld 0.3.0-rc2:
 goal completion and remaining checks worked there. It does not validate this
-candidate. See `worlds/kirbyam/dev-docs/mgba-acceptance.md` for current acceptance.
+candidate. See the [current acceptance notes](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/mgba-acceptance.md).
 
 
 ## Repository scope

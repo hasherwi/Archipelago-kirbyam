@@ -14,14 +14,16 @@ Key requirements:
 
 from __future__ import annotations
 
-import os
-import sys
 import argparse
 import json
+import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -264,6 +266,20 @@ def _package_files(world_root: Path) -> list[Path]:
     return sorted((*required, *art))
 
 
+@contextmanager
+def _stage_apworld(destination: Path) -> Iterator[Path]:
+    """Publish on success using a sibling so replacement stays on one filesystem."""
+    # Close the temp handle before reopening or replacing it on Windows.
+    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=f".{destination.name}.", suffix=".tmp",
+                                     delete=False) as temp:
+        temp_path = Path(temp.name)
+    try:
+        yield temp_path
+        temp_path.replace(destination)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
 def build_apworld_in_place(
     world_root: Path, world_name: str, apcontainer_version: int = DEFAULT_APCONTAINER_VERSION,
 ) -> Path:
@@ -277,11 +293,7 @@ def build_apworld_in_place(
     manifest["compatible_version"] = apcontainer_version
 
     out_path = world_root / f"{world_name}.apworld"
-    # Close the temp handle before zipfile opens it (required on Windows).
-    with tempfile.NamedTemporaryFile(dir=world_root, prefix=f".{out_path.name}.", suffix=".tmp",
-                                     delete=False) as temp:
-        temp_path = Path(temp.name)
-    try:
+    with _stage_apworld(out_path) as temp_path:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name, path in files.items():
                 if name == f"{world_name}/archipelago.json":
@@ -291,9 +303,6 @@ def build_apworld_in_place(
         with zipfile.ZipFile(temp_path) as archive:
             if archive.namelist() != list(files) or archive.testzip() is not None:
                 raise SystemExit("Cannot build APWorld; staged ZIP failed validation.")
-        temp_path.replace(out_path)
-    finally:
-        temp_path.unlink(missing_ok=True)
     return out_path
 
 
@@ -306,8 +315,17 @@ def get_default_install_path(world_name: str) -> Path | None:
 
 
 def install_apworld(apworld_path: Path, install_path: Path) -> None:
+    """Preserve the installed archive until a complete, readable copy is ready."""
     install_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(apworld_path, install_path)
+    with _stage_apworld(install_path) as temp_path:
+        shutil.copy2(apworld_path, temp_path)
+        try:
+            with zipfile.ZipFile(temp_path) as archive:
+                bad_member = archive.testzip()
+        except zipfile.BadZipFile as exc:
+            raise SystemExit("Cannot install APWorld; staged ZIP failed validation.") from exc
+        if bad_member is not None:
+            raise SystemExit(f"Cannot install APWorld; staged ZIP failed validation: {bad_member}")
 
 
 def parse_args() -> argparse.Namespace:

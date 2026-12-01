@@ -975,45 +975,33 @@ class KirbyAmClient(BizHawkClient):
 
     @staticmethod
     def _build_room_metadata_maps() -> "tuple[dict[int, str], dict[int, str], dict[int, int], dict[str, list[int]]]":
-        """Build all room-derived lookup maps from a single rooms.json pass."""
-        rooms_json = load_json_data("regions/rooms.json")
+        """Build runtime lookups from the shared authored physical room catalog."""
         room_label_result: dict[int, str] = {}
         room_region_result: dict[int, str] = {}
         room_area_result: dict[int, int] = {}
         boss_room_result: dict[str, list[int]] = {}
-        if not isinstance(rooms_json, dict):
-            return room_label_result, room_region_result, room_area_result, boss_room_result
-
         for loc_meta in data.locations.values():
             if loc_meta.category != LocationCategory.BOSS_DEFEAT:
                 continue
-            if not isinstance(loc_meta.parent_region, str) or loc_meta.parent_region not in rooms_json:
+            if loc_meta.parent_region not in data.authored_rooms:
                 continue
             boss_room_result.setdefault(loc_meta.parent_region, []).append(loc_meta.location_id)
         for location_ids in boss_room_result.values():
             location_ids.sort()
 
-        for region_key, room in rooms_json.items():
-            if not isinstance(region_key, str) or not isinstance(room, dict):
+        for region_key, room in data.authored_rooms.items():
+            # ROM indices also identify physical rooms without an enabled check.
+            doors_idx = room.visit_bit_index
+            if doors_idx is None:
                 continue
+            room_label_result[doors_idx] = format_room_region_label(region_key)
+            room_region_result[doors_idx] = region_key
 
-            rs = room.get("room_sanity")
-            locations_payload = room.get("locations")
-            if not isinstance(rs, dict) and isinstance(locations_payload, dict):
-                rs = locations_payload.get("room_sanity")
-            if not isinstance(rs, dict):
-                continue
-            bit_index = rs.get("bit_index")
-            if bit_index is not None:
-                doors_idx = int(bit_index)
-                room_label_result[doors_idx] = format_room_region_label(region_key)
-                room_region_result[doors_idx] = region_key
-
-                match = _ROOM_REGION_AREA_TOKEN_PATTERN.match(region_key)
-                if match is not None:
-                    area_id = _AREA_REGION_TOKEN_TO_AREA_ID.get(match.group(1))
-                    if area_id is not None:
-                        room_area_result[doors_idx] = area_id
+            match = _ROOM_REGION_AREA_TOKEN_PATTERN.match(region_key)
+            if match is not None:
+                area_id = _AREA_REGION_TOKEN_TO_AREA_ID.get(match.group(1))
+                if area_id is not None:
+                    room_area_result[doors_idx] = area_id
 
         return room_label_result, room_region_result, room_area_result, boss_room_result
 
@@ -1781,7 +1769,7 @@ class KirbyAmClient(BizHawkClient):
         seed = getattr(ctx, "server_seed_name", None)
         if (not isinstance(seed, str) or not seed or type(ctx.team) is not int
                 or type(ctx.slot) is not int or ctx.team < 0 or ctx.slot < 1
-                or self._vitality_history_session != self._authenticated_session_key(ctx)):
+                or not self._vitality_item_history_ready(ctx)):
             return False  # Wait for complete authenticated history, not an empty startup list.
         scope = scope_key(seed, auth, ctx.team, ctx.slot)
         try:
@@ -3599,11 +3587,25 @@ class KirbyAmClient(BizHawkClient):
             and self._hub_connection_received_items_socket is socket
         )
 
-    def _confirm_empty_received_item_history(self, ctx: KirbyAmBizHawkClientContext, socket: object) -> None:
+    def _vitality_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:
+        return (not self._connected_slot_rejected and self._hub_connection_item_history_ready(ctx)
+                and self._vitality_history_session == self._authenticated_session_key(ctx))
+
+    def _mark_received_item_history_ready(self, ctx: KirbyAmBizHawkClientContext, socket: object) -> None:
+        self._hub_connection_received_items_socket = socket
+        self._hub_connection_received_items_ready = True
+        self._vitality_history_session = self._authenticated_session_key(ctx)
+
+    def _confirm_empty_received_item_history(
+        self, ctx: KirbyAmBizHawkClientContext, socket: object,
+        session: tuple[object, ...], slot_data: object,
+    ) -> None:
         """Treat an omitted ReceivedItems packet in the completed Connect batch as empty."""
         server = getattr(ctx, "server", None)
         current_socket = getattr(server, "socket", None)
-        if current_socket is not socket or getattr(socket, "closed", True):
+        if (current_socket is not socket or getattr(socket, "closed", True)
+                or self._connected_slot_rejected or ctx.slot_data is not slot_data
+                or self._authenticated_session_key(ctx) != session):
             return
         if self._hub_connection_item_history_ready(ctx):
             # A ReceivedItems index-zero packet in the same batch already won.
@@ -3611,11 +3613,10 @@ class KirbyAmClient(BizHawkClient):
 
         # CommonClient keeps the prior socket's list until the next index-zero
         # replay. The current Connect batch contained no replay, so clear that
-        # stale copy before the watcher writes an ownership mask.
+        # stale copy before the watcher reconciles any inventory-derived state.
         ctx.items_received = []
-        self._hub_connection_received_items_socket = socket
-        self._hub_connection_received_items_ready = True
-        self._receipt_visuals.baseline(socket, self._authenticated_session_key(ctx), ctx.items_received)
+        self._mark_received_item_history_ready(ctx, socket)
+        self._receipt_visuals.baseline(socket, session, ctx.items_received)
 
     async def _persist_u32(self, ctx: KirbyAmBizHawkClientContext, key: str, value: int) -> None:
         """Persist a 32-bit value to RAM by address key."""
@@ -3892,11 +3893,12 @@ class KirbyAmClient(BizHawkClient):
         low four bits remain the unique Vitality IDs. Payload initialization
         clears the entire field, so old savestates cannot silently shift indices.
         """
-        if (self._vitality_history_session != self._authenticated_session_key(ctx)
+        if (not self._vitality_item_history_ready(ctx)
                 or not any(getattr(item, "location", None) == -2
                            and getattr(item, "player", None) == 0 for item in ctx.items_received)):
             return True
         session = self._authenticated_session_key(ctx)
+        socket = ctx.server.socket
         keys = ["delivered_vitality_item_bits", "debug_item_counter", "delivered_item_index",
                 "incoming_item_flag", "mailbox_init_cookie"]
         addresses = [self._transport_addr(key) for key in keys]
@@ -3904,6 +3906,7 @@ class KirbyAmClient(BizHawkClient):
             return False
         raw = await bizhawk.read(ctx.bizhawk_ctx, [(address, 4, "System Bus") for address in addresses])
         if (len(raw) != 5 or any(len(value) != 4 for value in raw)
+                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket
                 or session != self._authenticated_session_key(ctx)):
             return False
         bits, received, delivered, flag, cookie = map(self._u32_le, raw)
@@ -3936,13 +3939,14 @@ class KirbyAmClient(BizHawkClient):
     async def _reconcile_vitality_ownership(self, ctx):
         """Rebuild unique health ownership from a complete authenticated AP history.
 
-        Wait for index-zero ReceivedItems; an empty pre-sync list is not proof
-        of zero ownership. Correct older inflated saves only with that authority.
+        Wait for an index-zero replay or confirmed empty Connect batch. An
+        empty pre-sync list alone cannot authorize correcting an inflated save.
         """
         session = self._authenticated_session_key(ctx)
-        if (not self._server_session_ready(ctx) or self._vitality_history_session != session
+        if (not self._server_session_ready(ctx) or not self._vitality_item_history_ready(ctx)
                 or not isinstance(ctx.items_received, list)):
             return
+        socket = ctx.server.socket
         if not await self._start_inventory_cursor_ready(ctx):
             return
         if not await self._health_protocol_ready(ctx, require_identity=False):
@@ -3972,6 +3976,7 @@ class KirbyAmClient(BizHawkClient):
         values = await bizhawk.read(ctx.bizhawk_ctx, [
             (address, width, "System Bus") for address, width in zip(addresses, widths)])
         if (len(values) != 4 or any(len(value) != width for value, width in zip(values, widths))
+                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket
                 or session != self._authenticated_session_key(ctx)):
             return
         hp, previous_max = self._s8(values[2]), self._s8(values[3])
@@ -6007,8 +6012,6 @@ class KirbyAmClient(BizHawkClient):
             self._sync_death_link_event_session(ctx)
             self._lever_checked_session = self._authenticated_session_key(ctx)
             self._vitality_history_session = None
-        elif cmd == "ReceivedItems" and args.get("index") == 0:
-            self._vitality_history_session = self._authenticated_session_key(ctx)
         if not self._notification_settings_loaded:
             self._load_notification_settings(ctx)
         if cmd == "Connected":
@@ -6023,7 +6026,8 @@ class KirbyAmClient(BizHawkClient):
                     # servers include ReceivedItems in the same Connect batch
                     # when the history is non-empty; an omission means empty.
                     asyncio.get_running_loop().call_soon(
-                        self._confirm_empty_received_item_history, ctx, socket
+                        self._confirm_empty_received_item_history, ctx, socket,
+                        self._authenticated_session_key(ctx), ctx.slot_data,
                     )
                 except RuntimeError:
                     # The package callback normally runs on the client loop.
@@ -6036,11 +6040,11 @@ class KirbyAmClient(BizHawkClient):
             server = getattr(ctx, "server", None)
             socket = getattr(server, "socket", None)
             if socket is not None and not getattr(socket, "closed", True):
-                self._hub_connection_received_items_socket = socket
-                self._hub_connection_received_items_ready = True
+                self._mark_received_item_history_ready(ctx, socket)
             else:
                 self._hub_connection_received_items_socket = None
                 self._hub_connection_received_items_ready = False
+                self._vitality_history_session = None
         if cmd == "ReceivedItems":
             socket = getattr(getattr(ctx, "server", None), "socket", None)
             index = args.get("index")

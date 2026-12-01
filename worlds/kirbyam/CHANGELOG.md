@@ -39,7 +39,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 
 ### Bug Fixes
 - Preserve incoming DeathLink events during reconnect and accept events from players whose clocks disagree, without replaying Kirby’s own outgoing death. Both clients can recover from a wrong base-ROM selection. mGBA keeps an explicit server address when the patch has none, and headless mode never opens a file picker.
-- Honor non-local item settings for the Random Starting Mirror tutorial reward. Its guaranteed chest remains non-excludable even when plando defers the reward. When Hub Connection Item Link would otherwise consume a legal tutorial reward, keep one eligible local connection available without taking a planned item. Respect all linked players’ health and life restrictions when choosing Item Link filler.
+- Keep the guaranteed Random Starting Mirror reward local and reserve it before Hub Connection Item Link. A forced plando that needs a copy the link would consume now stops with an actionable exclusion message instead of generating a duplicate. One-player link groups are handled too. Respect linked players’ health and life restrictions when choosing Item Link filler.
+- Repair saved Vitality even when the server omits an empty item-history replay. An interrupted APWorld install leaves the previous archive intact.
 - The Moonlight Mansion and Rainbow Route East Big Switches now report their own checks and display the correct reward sprites in newly generated seeds.
 - Keep pending traps and consumables from blocking item delivery after an emulator pause (PR #1142).
 - Restored previously received Area Keys and Hub Connections when switching Adventure files without restarting the emulator.
@@ -50,7 +51,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 
 ### Internal Changes
 - Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld, reject incomplete builds before replacing the last valid archive, and keep development material in the repository.
-- Consolidate item catalog references, Phone protocol bytes, ROM address handling, and test fixtures. Keep Kirby-specific patch validation and generation diagnostics inside the APWorld, and update developer documentation (Issue #1171).
+- Reuse normalized room metadata for client room, area and visit lookups. Consolidate item catalog references, Phone protocol bytes, ROM address handling, and test fixtures. Keep Kirby-specific patch validation and generation diagnostics inside the APWorld, and update developer documentation (Issue #1171).
 - Save routine KirbyAM client diagnostics by default without adding to live output, and tag invalid generation settings with the seed and validation stage (Issue #1176).
 
 ## v0.6.0

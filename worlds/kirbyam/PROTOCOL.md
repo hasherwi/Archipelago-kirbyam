@@ -171,7 +171,7 @@ KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog i
 
 Check [`data/item_id_reservations.json`](data/item_id_reservations.json) and validate candidate catalogs before assigning new IDs.
 
-Hub Connection item gates are declared on area-region exits in `data/regions/areas.json` using the `{"item": "<item label>"}` requirement. The watcher waits until the current connection's item history is known before writing the full door ownership mask or polling checks/delivering items. On a standard Archipelago server, a non-empty history is replayed as `ReceivedItems` index zero in the `Connected` websocket batch; if the batch contains no such packet, the client treats the history as empty after that batch has drained. An explicit index-zero packet remains authoritative, including if it is empty. A reconnect clears the payload mask to the unknown sentinel until the new connection's batch is processed, and clears stale `items_received` state if the batch confirms empty. The payload acknowledges each new item only after a successful native save, then projects durable ownership into native door words. It does not infer a switch check from item-granted state. Runtime behavior has code and regression coverage. See the dated integration evidence for the distinction between historical and refreshed-build emulator acceptance.
+Hub Connection item gates are declared on area-region exits in `data/regions/areas.json` using the `{"item": "<item label>"}` requirement. The watcher waits until the current connection's item history is known before writing the full door ownership mask or polling checks/delivering items. On a standard Archipelago server, a non-empty history is replayed as `ReceivedItems` index zero in the `Connected` websocket batch; if the batch contains no such packet, the client treats the history as empty after that batch has drained. An explicit index-zero packet remains authoritative, including if it is empty. A reconnect clears the payload mask to the unknown sentinel until the new connection's batch is processed, and clears stale `items_received` state if the batch confirms empty. That completed history also allows Vitality reconciliation to repair a stale save when the current slot has no delivered upgrades. The payload acknowledges each new item only after a successful native save, then projects durable ownership into native door words. It does not infer a switch check from item-granted state. Runtime behavior has code and regression coverage. See the dated integration evidence for the distinction between historical and refreshed-build emulator acceptance.
 
 #### Durable Area Keys and Hub Connections (issue #1123)
 
@@ -403,6 +403,11 @@ Legacy slots may additionally contain `one_hit_mode`: `0` selects custom/default
 
 DeathLink runtime behavior contract:
 - Incoming DeathLink packets (`Bounced` with `DeathLink` tag) are queued and only applied when gameplay-active gate is true. Echoes of locally sent events are ignored, including after a transport reconnect for the same authenticated slot.
+- Replays are identified by sender and timestamp together, not by comparing
+  wall clocks. The client remembers up to 64 incoming and 64 outgoing event
+  identities, and retains the pending defeat across transport reconnects for
+  the same authenticated session. A different session clears them; multiple
+  arrivals before gameplay resumes can coalesce into one pending defeat.
 - Application writes `kirby_hp_native` to `0` to trigger local defeat.
 - Outgoing DeathLink uses alive->dead transitions on `kirby_hp_native` and sends once per transition.
 - Outgoing DeathLink cause text is selected randomly from `worlds/kirbyam/data/deathlink_flavor_text.json`.
@@ -1219,12 +1224,20 @@ its native map unlock and also reports its original Archipelago check
 Hub Connection, including the new Room 1-01 Mirror - Hub Connection (3860416). An alternate
 connection that also requires an Area Key is ineligible while keys are enabled.
 The selected copy is locked at the chest, not added to starting inventory or
-duplicated in the pool. When a from-pool plando could use one of those items,
-the chest stays reserved until the plan is applied. The draw then uses only
-still-available connections owned by this player, including when a plan puts
-their item in another world. If no eligible item remains, generation stops
-with an explicit error. To plando a different reward at the tutorial chest,
-disable Random Starting Mirror.
+duplicated in the pool. Without a potential pool-backed plando conflict, the
+world locks it while building the item pool. Otherwise the chest stays
+reserved until Archipelago has resolved the active plando blocks. Before
+Item Link or plando placement, Kirby locks one legal player-owned connection
+that those blocks and starting inventory do not need, even if the intended
+plando location is in another world. This also covers single-member Item Link
+groups unless Archipelago has skipped the group. If an Item Link would
+consume a private copy needed by forced Hub Connection plando, generation
+names the player, item and group and recommends the precise `exclude` entry.
+Overlapping groups can add replacements before another group links, so their
+actual grants are verified before normal fill and archive output. The world
+does not edit link settings or substitute a post-link tutorial reward. If no eligible
+tutorial reward remains, leave one legal connection available or disable
+Random Starting Mirror. Disable it also to plando another reward at this chest.
 
 The existing configuration word at ROM offset `0x15F688` uses bit 1 for this
 option; bit 0 continues to control Area Keys independently. Hub ownership
