@@ -62,6 +62,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Reclaim redundant swaps before the bounded Standard Shuffle fallback, preserving the enemy and statue grant pools.
 - Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld, require every image linked by the palette gallery, and reject incomplete builds before replacing the last valid archive. Keep development material in the repository.
 - Reuse normalized room metadata for client room, area and visit lookups. Consolidate item catalog references, Phone protocol bytes, ROM address handling, and test fixtures. Keep Kirby-specific patch validation and generation diagnostics inside the APWorld, and update developer documentation (Issue #1171).
 - Save routine KirbyAM client diagnostics by default without adding to live output, and tag invalid generation settings with the seed and validation stage (Issue #1176).

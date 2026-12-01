@@ -326,6 +326,23 @@ class Assignment:
             (*self.swaps, (first, second)), self.reserves,
         )
 
+    def compact_swaps(self, initial: Assignment) -> Assignment:
+        """Rebuild this unreserved assignment without replaying exploratory detours."""
+        rebuilt = initial
+        moved = [key for key in initial.grants if initial.grants[key] != self.grants[key]]
+        for i, first in enumerate(moved):
+            wanted = self.grants[first]
+            if rebuilt.grants[first] == wanted:
+                continue
+            # A same-pool permutation always has a matching donor among the
+            # unsolved slots. Never dislodge a slot already holding its goal.
+            second = next(key for key in moved[i + 1:]
+                          if key.startswith("STATUE:") == first.startswith("STATUE:")
+                          and rebuilt.grants[key] == wanted
+                          and rebuilt.grants[key] != self.grants[key])
+            rebuilt = rebuilt.swap(first, second)
+        return rebuilt if len(rebuilt.swaps) < len(self.swaps) else self
+
     def reserve(self, key: str, ability: str) -> Assignment:
         # A reservation changes the initial roster choice, before the recorded
         # swaps. Trace the slot back through any moves already in the plan.
@@ -479,6 +496,11 @@ def _constrain_shuffled_abilities(
         chocolate = (next(row for row in room_traversal_targets("block") if row["id"] == _CHOCOLATE_TARGET)
                      if chocolate_index is not None else None)
 
+        # The closest path can already have used all serializable swaps, even
+        # though most were undone by later moves. Recover that headroom before
+        # expanding the rescue queue; leave ordinary successful plans alone.
+        if len(assignment.swaps) == MAX_SHUFFLE_SOURCE_SWAPS:
+            assignment = assignment.compact_swaps(start)
         serial = count()
         queue = [(len(pending), len(assignment.swaps), next(serial), assignment, pending)]
         depths = {tuple(assignment.grants[key] for key in priority): len(assignment.swaps)}

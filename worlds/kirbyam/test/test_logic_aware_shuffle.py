@@ -10,10 +10,11 @@ from .. import KirbyAmWorld
 from ..ability_randomization import build_enemy_copy_ability_policy
 from ..enemy_ability_data import ABILITY_SOURCES, ABILITY_NAME_TO_ID
 from ..enemy_ability_runtime_patch import (
-    SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows,
+    MAX_SHUFFLE_SOURCE_SWAPS, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS,
+    build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows,
     shuffled_source_grants,
 )
-from ..logic_aware_shuffle import constrain_shuffled_abilities, select_source_assignment
+from ..logic_aware_shuffle import Assignment, constrain_shuffled_abilities, select_source_assignment
 from ..traversal import SourcePolicy
 from ..traversal_rules import static_room16_witness
 from .support.integration_generation import (
@@ -29,6 +30,28 @@ def counts_by_pool(policy, statues):
     grants = shuffled_source_grants(policy, statues)
     return tuple(Counter(v for k, v in grants.items() if k.startswith("STATUE:") is pool)
                  for pool in (False, True))
+
+
+def test_compact_exploratory_swaps_keeps_exact_grants_and_frees_repair_headroom():
+    raw = base_policy()
+    grants = shuffled_source_grants(raw, True)
+    initial = Assignment(grants, {key: key for key in grants})
+    pairs = []
+    for statue in (False, True):
+        first, *rest = [key for key in grants if key.startswith("STATUE:") == statue]
+        second = next(key for key in rest if grants[key] != grants[first])
+        pairs.append((first, second))
+    state = initial
+    for _ in range((MAX_SHUFFLE_SOURCE_SWAPS - len(pairs)) // 2):
+        state = state.swap(*pairs[0]).swap(*pairs[0])
+    for pair in pairs:
+        state = state.swap(*pair)
+    assert len(state.swaps) == MAX_SHUFFLE_SOURCE_SWAPS
+
+    compacted = state.compact_swaps(initial)
+    assert len(compacted.swaps) == len(pairs)
+    assert compacted.grants == state.grants == shuffled_source_grants(compacted.policy(raw), True)
+    assert counts_by_pool(compacted.policy(raw), True) == counts_by_pool(raw, True)
 
 
 @pytest.mark.parametrize(("weight", "room16"), [(0, True), (100, False)])
