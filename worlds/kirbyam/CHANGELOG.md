@@ -38,8 +38,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
-- Preserve incoming DeathLink events during reconnect and let the client recover from a wrong base-ROM selection. mGBA respects headless mode without opening a file picker.
-- Honor non-local item settings for the Random Starting Mirror tutorial reward, and respect all linked players’ health and life restrictions when choosing Item Link filler.
+- Preserve incoming DeathLink events during reconnect without replaying Kirby’s own outgoing death. Both clients can recover from a wrong base-ROM selection. mGBA keeps an explicit server address when the patch has none, and headless mode never opens a file picker.
+- Honor non-local item settings for the Random Starting Mirror tutorial reward. Its guaranteed chest remains non-excludable even when plando defers the reward. Respect all linked players’ health and life restrictions when choosing Item Link filler.
 - The Moonlight Mansion and Rainbow Route East Big Switches now report their own checks and display the correct reward sprites in newly generated seeds.
 - Keep pending traps and consumables from blocking item delivery after an emulator pause (PR #1142).
 - Restored previously received Area Keys and Hub Connections when switching Adventure files without restarting the emulator.
@@ -49,6 +49,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld; keep development material in the repository.
 - Consolidate item catalog references, Phone protocol bytes, ROM address handling, and test fixtures. Keep Kirby-specific patch validation and generation diagnostics inside the APWorld, and update developer documentation (Issue #1171).
 - Save routine KirbyAM client diagnostics by default without adding to live output, and tag invalid generation settings with the seed and validation stage (Issue #1176).
 

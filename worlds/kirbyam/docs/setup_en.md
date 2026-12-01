@@ -75,7 +75,7 @@ unknown goal as Dark Mind; the framework's minimum-client-version check does not
 Older seeds using the retired standalone hidden-boss goal (value 3) must be regenerated. Use the current area-boss
 goal with a randomized target instead.
 
-For development and troubleshooting internals, see the [KirbyAM developer guide](../dev-docs/_start-here.md).
+For development and troubleshooting internals, see the [KirbyAM developer guide](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/_start-here.md).
 
 Before playing a count-goal seed, install the APWorld containing this feature on each player's machine,
 restart the client, connect to the intended slot and run `/goal`. It must show the configured number of

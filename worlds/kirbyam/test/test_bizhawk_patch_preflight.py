@@ -3,7 +3,7 @@
 from hashlib import md5
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -125,3 +125,21 @@ def test_bizhawk_open_patch_cancel_keeps_configured_rom(base_rom_patch, monkeypa
     assert object.__getattribute__(cfg.kirby_am_settings, "rom_file") == str(wrong)
     assert not name.with_suffix(".gba").exists()
     assert "No replacement" in message.call_args.args[1]
+
+
+@pytest.mark.parametrize("patch_server", ["", "hosted.example:38281"])
+def test_mgba_open_patch_preserves_explicit_connect_when_archive_has_no_server(
+    base_rom_patch, monkeypatch, patch_server,
+):
+    name, _, valid, cfg = base_rom_patch
+    cfg.kirby_am_settings.rom_file = cfg.kirby_am_settings.KirbyAmRomFile(str(valid))
+    rom.KirbyAmProcedurePatch(str(name), player=1, player_name="Test", server=patch_server).write()
+    monkeypatch.setattr(mgba_launcher.Utils, "init_logging", Mock())
+    monkeypatch.setattr(mgba_launcher, "_run_client", run := AsyncMock())
+
+    mgba_launcher.main(str(name), "--nogui", "--connect", "localhost:38281",
+                       "--connector-dir", str(name.parent / "connector"))
+
+    run.assert_awaited_once()
+    assert run.await_args.args[0].connect == (patch_server or "localhost:38281")
+    assert name.with_suffix(".gba").read_bytes() == valid.read_bytes()

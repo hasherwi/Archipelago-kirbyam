@@ -299,3 +299,25 @@ def test_tutorial_draw_respects_non_local_items(tmp_path, defer_for_plando):
     assert (chest.item.name, chest.item.player) == (local, 1)
     assert chest.item_rule(chest.item)
     assert all(_owned_locations(multiworld, name, 1)[0][0] == 2 for name in non_local)
+
+
+@pytest.mark.parametrize("defer_for_plando", [False, True])
+def test_required_tutorial_connection_cannot_be_excluded(tmp_path, caplog, defer_for_plando):
+    from BaseClasses import LocationProgressType
+
+    options = f"  exclude_locations:\n    - {TUTORIAL_WORLD_MAP_NAME}\n"
+    if defer_for_plando:
+        options += (
+            "  plando_items:\n"
+            f"    - item: {STARTING_MIRROR_ITEM}\n"
+            "      location: Room 1-CENTRAL_CIRCLE\n      force: true\n"
+        )
+    multiworld = generate_from_player_yamls(tmp_path, 526, _player_yaml("Excluded Tutorial", options))
+    chest = multiworld.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
+
+    assert f"Unable to exclude location {TUTORIAL_WORLD_MAP_NAME}" in caplog.text
+    assert chest.progress_type is LocationProgressType.DEFAULT
+    assert chest.locked and chest.item.advancement
+    assert chest.can_fill(CollectionState(multiworld), chest.item, check_access=False)
+    if defer_for_plando:
+        assert chest.item.name != STARTING_MIRROR_ITEM

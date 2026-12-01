@@ -696,9 +696,9 @@ class KirbyAmWorld(World):
                 # Keep this location out of AP's plando targets without taking
                 # any of its possible rewards out of the real owner's pool.
                 # Upstream resolves and executes its plans before pre_fill.
-                placeholder = KirbyAmItem(
-                    "Reserved tutorial Hub Connection", ItemClassification.filler, None, self.player,
-                )
+                # Classification must match the final reward: AP processes
+                # exclusions before pre_fill and cannot exclude this lock.
+                placeholder = self.create_event("Reserved tutorial Hub Connection")
                 self._starting_mirror_placeholder: KirbyAmItem | None = placeholder
                 location.place_locked_item(placeholder)
                 location.progress_type = LocationProgressType.DEFAULT

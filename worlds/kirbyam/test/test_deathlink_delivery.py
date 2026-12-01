@@ -10,6 +10,11 @@ from .test_receipt_journal import make_client, tick
 from .test_reset_counter_gaps import Mailbox
 
 
+def sent_deaths(ctx):
+    return [packet for call in ctx.send_msgs.await_args_list for packet in call.args[0]
+            if packet["cmd"] == "Bounce" and "DeathLink" in packet.get("tags", ())]
+
+
 @pytest.fixture
 def deathlink_session(mock_bizhawk_context, deathlink_clock):
     ctx = mock_bizhawk_context

@@ -106,48 +106,25 @@ def _validate_logic_requirement(requirement: Any, *, context: str) -> None:
 
 
 def normalize_region_exits(region_name: str, region_def: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
-    """Return stable adjacency plus optional requirements for either supported room schema.
+    """Read unconditional exit lists or canonical destination-to-requirement maps."""
+    if "exit_requirements" in region_def or "transitions" in region_def:
+        raise ValueError(f"Region [{region_name}] must put directional requirements directly in exits")
 
-    Existing room definitions use ``exits: list[str]``. Newer definitions may use
-    ``exits: {destination: requirement}``. ``exit_requirements`` is an additive
-    compatibility field for list-shaped rooms that need per-edge rules.
-    """
-    exits_raw = region_def.get("exits", [])
-    requirements_raw = region_def.get("exit_requirements", {})
-    if not isinstance(requirements_raw, dict):
-        raise TypeError(f"Region [{region_name}] exit_requirements must be an object")
-
-    if isinstance(exits_raw, list):
-        exits = exits_raw
-        requirements = dict(requirements_raw)
-    elif isinstance(exits_raw, dict):
-        exits = list(exits_raw)
-        requirements = {destination: requirement for destination, requirement in exits_raw.items()}
-        requirements.update(requirements_raw)
-    else:
+    exits = region_def.get("exits", [])
+    if not isinstance(exits, (list, dict)):
         raise TypeError(f"Region [{region_name}] exits must be a list or object")
 
     normalized_exits: list[str] = []
-    for exit_name in exits:
-        if not isinstance(exit_name, str) or not exit_name:
-            raise TypeError(f"Region [{region_name}] exit names must be non-empty strings")
-        normalized_exits.append(exit_name)
-
-    exit_set = set(normalized_exits)
-    unknown_requirements = sorted(str(destination) for destination in requirements if destination not in exit_set)
-    if unknown_requirements:
-        raise ValueError(
-            f"Region [{region_name}] exit_requirements reference destinations missing from exits: "
-            f"{unknown_requirements}"
-        )
-
     normalized_requirements: dict[str, Any] = {}
-    for destination, requirement in requirements.items():
+    for destination in exits:
         if not isinstance(destination, str) or not destination:
-            raise TypeError(f"Region [{region_name}] exit requirement destinations must be non-empty strings")
-        _validate_logic_requirement(requirement, context=f"Region [{region_name}] exit [{destination}]")
-        if requirement is not None:
-            normalized_requirements[destination] = requirement
+            raise TypeError(f"Region [{region_name}] exit names must be non-empty strings")
+        normalized_exits.append(destination)
+        if isinstance(exits, dict):
+            requirement = exits[destination]
+            _validate_logic_requirement(requirement, context=f"Region [{region_name}] exit [{destination}]")
+            if requirement is not None:
+                normalized_requirements[destination] = requirement
 
     return normalized_exits, normalized_requirements
 

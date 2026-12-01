@@ -101,7 +101,7 @@ def _load_compact_room_logic(payload):
         canonical_by_alias.update({canonical: canonical, room_token: canonical})
         providers_by_gate[canonical] = frozenset().union(*(CAPABILITY_ABILITIES[key] for key in capabilities))
         occupied.update((canonical, room_token))
-    stake = payload["legacy_stake_transition_gate"]
+    stake = payload["stake_transition_gate"]
     if stake not in providers_by_gate:
         raise ValueError("Kirby stake transition must name a legacy capability gate")
     return normal, unreviewed, canonical_by_alias, providers_by_gate, stake
@@ -247,46 +247,13 @@ def get_stake_breaking_abilities() -> tuple[str, ...]:
 
 
 def get_stake_gated_transition_entrance_names() -> tuple[str, ...]:
-    """Return directional entrance names that require the shared stake gate.
-
-    Source of truth is regions/rooms.json path-level exit requirements. Legacy
-    transition annotations remain supported during the data migration.
-    """
-    rooms_payload = load_json_data("regions/rooms.json")
-    rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
-
-    entrance_names: set[str] = set()
-    for source_room, room_data in rooms.items():
-        if not isinstance(source_room, str) or not isinstance(room_data, dict):
-            continue
-        exits, requirements = normalize_region_exits(source_room, room_data)
-        transitions = room_data.get("transitions", [])
-        exit_set = {room for room in exits if isinstance(room, str)}
-        for destination_room, requirement in requirements.items():
-            if _requirement_contains_token(requirement, _STAKE_TRANSITION_GATE_NAME):
-                entrance_names.add(f"{source_room} -> {destination_room}")
-
-        if not isinstance(transitions, list):
-            continue
-        for transition in transitions:
-            if not isinstance(transition, dict):
-                continue
-            destination_room = transition.get("destination_room")
-            ability_gate = transition.get("ability_gate")
-            if not isinstance(destination_room, str):
-                continue
-            if ability_gate != _STAKE_TRANSITION_GATE_NAME:
-                continue
-            if destination_room not in exit_set:
-                logger.warning(
-                    "Stake transition override references non-exit edge: %s -> %s",
-                    source_room,
-                    destination_room,
-                )
-                continue
-            entrance_names.add(f"{source_room} -> {destination_room}")
-
-    return tuple(sorted(entrance_names))
+    """List directed graph edges whose canonical requirement mentions the stake gate."""
+    return tuple(sorted(
+        f"{source} -> {destination}"
+        for source, region in data.regions.items()
+        for destination, requirement in region.exit_requirements.items()
+        if _requirement_contains_token(requirement, _STAKE_TRANSITION_GATE_NAME)
+    ))
 
 
 def _compile_goal_requirements(world: KirbyAmWorld, goal_value: int):
@@ -424,7 +391,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
 
     # Apply compact room-edge and location requirements after region creation.
     applied_room_requirements = 0
-    compact_requirement_entrances: set[str] = set()
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
             requirement_entrance_name = f"{source_name} -> {destination_name}"
@@ -441,7 +407,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                         world.player,
                     ),
                 )
-                compact_requirement_entrances.add(requirement_entrance_name)
                 applied_room_requirements += 1
             except KeyError:
                 logger.debug(
@@ -474,33 +439,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
         "[P%s] Applied %s compact room logic requirement(s)",
         world.player,
         applied_room_requirements,
-    )
-
-    # Shared stake-gate model (hammer peg) for directional room transitions.
-    def stake_gate_rule(state):
-        return ABILITY_GATE_RULES[_STAKE_TRANSITION_GATE_NAME](state, world.player)
-    stake_entrance_names = get_stake_gated_transition_entrance_names()
-    applied_stake_gates = 0
-    for stake_entrance_name in stake_entrance_names:
-        try:
-            stake_entrance = world.multiworld.get_entrance(stake_entrance_name, world.player)
-            # Compact rules already include this capability, possibly inside
-            # an all/any expression. Never replace that complete predicate.
-            if stake_entrance_name not in compact_requirement_entrances:
-                add_rule(stake_entrance, stake_gate_rule)
-            applied_stake_gates += 1
-        except KeyError:
-            logger.debug(
-                "[P%s] Stake-gated entrance %r not found; skipping",
-                world.player,
-                stake_entrance_name,
-            )
-
-    logger.debug(
-        "[P%s] Applied %s stake-gated transition rule(s) using abilities: %s",
-        world.player,
-        applied_stake_gates,
-        ", ".join(get_stake_breaking_abilities()),
     )
 
     install_central_return_rule(world)

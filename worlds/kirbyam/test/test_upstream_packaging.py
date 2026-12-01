@@ -22,6 +22,49 @@ def test_package_manifest_does_not_mutate_source(tmp_path):
         assert built == {**json.loads(source), 'version': version, 'compatible_version': version}
 
 
+
+def test_package_includes_only_runtime_assets(tmp_path):
+    root = tmp_path / "kirbyam"
+    runtime_paths = {
+        "archipelago.json", "__init__.py", "rules.py", "LICENSE",
+        "data/base_patch.bsdiff4", "data/locations.json", "data/regions/rooms.json",
+        "docs/setup_en.md", "docs/color-palettes-custom-1.png",
+        "mgba/connector_bizhawkclient_mgba.lua", "mgba/LICENSE.bhc-substitutes",
+        "mgba/README.md", "kirby_ap_payload/__init__.py", "kirby_ap_payload/thumb_branch.py",
+    }
+    excluded = {
+        "build.py", "local_settings.py", "data/local_credentials.json",
+        "save_states/room.State", "test/test_rules.py", "tools/audit.py",
+        "dev-docs/playtest.json", "kirby_ap_payload/patch_rom.log",
+        "kirby_ap_payload/rom_path.tmp", "kirby_ap_payload/local.gba", "data/scratch.log",
+        "data/.DS_Store", "__pycache__/rules.pyc", "docs/build-dependency-inventory.md",
+    }
+    for name in runtime_paths | excluded:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}")
+    with zipfile.ZipFile(build_apworld_in_place(root, "kirbyam")) as archive:
+        assert set(archive.namelist()) == {f"kirbyam/{path}" for path in runtime_paths}
+
+
+
+def test_package_does_not_follow_linked_resource_directories(tmp_path):
+    import pytest
+
+    root = tmp_path / "kirbyam"
+    root.mkdir()
+    (root / "archipelago.json").write_text("{}")
+    external = tmp_path / "other-data"
+    external.mkdir()
+    (external / "locations.json").write_text("{}")
+    try:
+        (root / "data").symlink_to(external, target_is_directory=True)
+    except (NotImplementedError, OSError):
+        pytest.skip("directory symlinks are not available")
+    with zipfile.ZipFile(build_apworld_in_place(root, "kirbyam")) as archive:
+        assert "kirbyam/data/locations.json" not in archive.namelist()
+
+
 def test_dynamic_starting_color_can_be_pickled_for_webhost():
     for color in StartingKirbyColor.name_lookup:
         value = StartingKirbyColor(color)

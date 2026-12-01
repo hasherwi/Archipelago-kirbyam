@@ -117,6 +117,13 @@ diagnostics and base-ROM recovery now live in KirbyAM and work without the
 fork. Stock releases can use the packaged APWorld; this audit does not make
 older development manifests with suffixed version fields a supported format.
 
+Restoring the BizHawk runner also removes the fork-wide transport-error
+fallback. KirbyAM handles disconnect and resynchronization in its own watcher.
+Other worlds use the stock 0.6.8 behavior, including propagation of bridge
+errors their watchers do not handle (for example, Super Mario Land 2 and
+Mega Man 2/3). This is intentional: the KirbyAM fork does not change their
+disconnect policy.
+
 Remaining fork deltas by purpose:
 
 | Surface | Paths and rationale |

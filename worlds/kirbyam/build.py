@@ -144,29 +144,118 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
         )
 
 
-def should_exclude(rel_posix: str) -> bool:
-    parts = rel_posix.split("/")
-    name = parts[-1]
+# The APWorld is a runtime package, not a copy of the checkout. Native
+# build sources, tests, release tools and playtest evidence stay in Git.
+_PACKAGE_PATHS = (
+    "__init__.py",
+    "ability_randomization.py",
+    "ability_source_inventory.py",
+    "area_keys.py",
+    "candy.py",
+    "capture_the_flag.py",
+    "check_accessibility.py",
+    "client.py",
+    "client_types.py",
+    "color_registry.py",
+    "colors.py",
+    "completion.py",
+    "conditional_routes.py",
+    "copy_room_protocol.py",
+    "data.py",
+    "enemy_ability_data.py",
+    "enemy_ability_runtime_patch.py",
+    "enemy_health_scaling.py",
+    "generated_hub_switch_contract.py",
+    "generation_logging.py",
+    "goal_game_protocol.py",
+    "goal_reporting_data.py",
+    "groups.py",
+    "health.py",
+    "hub_protocol.py",
+    "item_pool_policy.py",
+    "items.py",
+    "locations.py",
+    "logic_aware_shuffle.py",
+    "master_source.py",
+    "mgba_launcher.py",
+    "mgba_transport.py",
+    "mini_traversal.py",
+    "mirror_access_data.py",
+    "narcolepsy.py",
+    "options.py",
+    "peg_traversal.py",
+    "phone_protocol.py",
+    "phone_return.py",
+    "phone_traversal.py",
+    "random_teleport.py",
+    "receipt_sounds.py",
+    "receipt_visuals.py",
+    "receipts.py",
+    "regions.py",
+    "reward_art_config.py",
+    "reward_art_types.py",
+    "rom.py",
+    "rules.py",
+    "sanity_check.py",
+    "starting_mirror.py",
+    "statue_seed.py",
+    "tracker.py",
+    "traversal.py",
+    "traversal_data.py",
+    "traversal_rules.py",
+    "util.py",
+    "vitality.py",
+    "wheel_traversal.py",
+    "archipelago.json",
+    "LICENSE",
+    "CHANGELOG.md",
+    "AI_DISCLOSURE.md",
+    "data/base_patch.bsdiff4",
+    "data/abilities.json",
+    "data/ability_source_inventory.json",
+    "data/addresses.json",
+    "data/chest_recovery.json",
+    "data/colors.json",
+    "data/deathlink_flavor_text.json",
+    "data/enemies.json",
+    "data/full_completion.json",
+    "data/goal_game_doors.json",
+    "data/goal_logic.json",
+    "data/hub_switch_contract.json",
+    "data/item_id_reservations.json",
+    "data/item_pool_policy.json",
+    "data/items.json",
+    "data/locations.json",
+    "data/minor_chest_manifest.json",
+    "data/mirror_access.json",
+    "data/native_address_policy.json",
+    "data/phone_logic.json",
+    "data/phone_return.json",
+    "data/regions/areas.json",
+    "data/regions/rooms.json",
+    "data/room_requirements.json",
+    "data/traversal_capabilities.json",
+    "data/traversal_source_scopes.json",
+    "docs/en_Kirby & The Amazing Mirror.md",
+    "docs/setup_en.md",
+    "docs/color-palettes.md",
+    "docs/color-palette*.png",
+    "docs/universal-tracker.md",
+    "mgba/connector_bizhawkclient_mgba.lua",
+    "mgba/LICENSE.bhc-substitutes",
+    "mgba/README.md",
+    "kirby_ap_payload/__init__.py",
+    "kirby_ap_payload/thumb_branch.py",
+)
 
-    # Skip bytecode/cache
-    if "__pycache__" in parts:
-        return True
-    if name.endswith(".pyc") or name.endswith(".pyo"):
-        return True
 
-    # Skip build outputs / local-only items
-    if name.endswith(".apworld") or name.endswith(".zip") or name.endswith(".gba"):
-        return True
-    if name in {".DS_Store", "Thumbs.db"}:
-        return True
-
-    # Keep local tooling artifacts out of the shipped apworld.
-    if parts and parts[0] == "save_states":
-        return True
-    if rel_posix == "kirby_ap_payload/patch_rom.log":
-        return True
-
-    return False
+def _package_files(world_root: Path) -> list[Path]:
+    resources = {path for pattern in _PACKAGE_PATHS for path in world_root.glob(pattern)}
+    # A linked resource or directory could silently pull in checkout-external files.
+    return sorted(path for path in resources if path.is_file() and not any(
+        (world_root / relative).is_symlink()
+        for relative in (path.relative_to(world_root), *path.relative_to(world_root).parents)
+    ))
 
 
 def build_apworld_in_place(
@@ -181,16 +270,8 @@ def build_apworld_in_place(
         out_path.unlink()
 
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in world_root.rglob("*"):
-            if p.is_dir():
-                continue
-
-            rel = p.relative_to(world_root)
-            rel_posix = rel.as_posix()
-
-            if should_exclude(rel_posix):
-                continue
-
+        for p in _package_files(world_root):
+            rel_posix = p.relative_to(world_root).as_posix()
             arcname = f"{world_name}/{rel_posix}"
             if rel_posix == "archipelago.json":
                 manifest = load_json(p)

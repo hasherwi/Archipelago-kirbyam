@@ -84,6 +84,13 @@ def test_invalid_bounds(minimum, maximum):
         VitalityPlan(minimum, maximum)
 
 
+@pytest.mark.parametrize("minimum,maximum,mode", [(6, 10, 0), (2, 3, 0), (10, 1, 1), (10, 1, 2)])
+def test_world_health_and_vitality_plan_resolve_same_bounds(minimum, maximum, mode):
+    bounds = resolve_health_range(minimum, maximum, mode)
+    plan = resolve_vitality_plan(minimum, maximum, mode)
+    assert (plan.minimum, plan.maximum, plan.count) == (bounds.minimum, bounds.maximum, bounds.vitality_count)
+
+
 def test_protocol_fail_closed():
     assert len(HEALTH_ROM_TITLE) == len(LEGACY_ROM_TITLE) == 12
     plan = VitalityPlan(1, 10)
@@ -219,9 +226,6 @@ def test_native_patch_plan_rejects_unknown_code_and_targets():
 def test_real_pool_builder_with_shipping_format2_catalog( minimum, maximum, shards):
     """Exercise real catalog and pool code across ranges and option modifiers."""
     from BaseClasses import ItemClassification
-    from .. import KirbyAmWorld
-    from ..data import data, ItemData
-    from ..health import HealthRange
     from .test_item_pool import _build_world_for_create_items
 
     for one_hit, maps, no_lives, gating in product(range(3), range(2), range(2), range(2)):

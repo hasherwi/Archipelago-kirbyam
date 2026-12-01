@@ -5594,7 +5594,12 @@ async def test_local_death_transition_sends_death_link_once(mock_bizhawk_context
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
 
-    mock_bizhawk_context.send_death.assert_awaited_once_with("hasherwi got lost in the mirror world.")
+    mock_bizhawk_context.send_msgs.assert_awaited_once()
+    [packet] = mock_bizhawk_context.send_msgs.await_args.args[0]
+    assert packet == {"cmd": "Bounce", "tags": ["DeathLink"], "data": {
+        "time": mock_bizhawk_context.last_death_link,
+        "source": "hasherwi", "cause": "hasherwi got lost in the mirror world.",
+    }}
 
 
 @pytest.mark.asyncio
@@ -5618,7 +5623,7 @@ async def test_incoming_death_link_suppresses_echo_send(mock_bizhawk_context):
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
 
     mock_write.assert_awaited_once()
-    mock_bizhawk_context.send_death.assert_not_awaited()
+    mock_bizhawk_context.send_msgs.assert_not_awaited()
     assert client._suppress_next_local_death_send is False
 
 

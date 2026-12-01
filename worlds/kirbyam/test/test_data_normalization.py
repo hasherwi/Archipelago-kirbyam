@@ -165,3 +165,15 @@ def test_all_goal_locations_are_explicitly_region_claimed() -> None:
 
     assert goal_location_keys
     assert goal_location_keys.issubset(claimed_locations)
+
+
+@pytest.mark.parametrize("removed_field", ["exit_requirements", "transitions"])
+def test_directional_requirements_have_one_json_owner(removed_field: str) -> None:
+    from ..data import normalize_region_exits
+
+    assert normalize_region_exits("A", {"exits": ["B", "C"]}) == (["B", "C"], {})
+    assert normalize_region_exits("A", {
+        "exits": {"B": "can_pound_pegs", "C": None},
+    }) == (["B", "C"], {"B": "can_pound_pegs"})
+    with pytest.raises(ValueError, match="put directional requirements directly in exits"):
+        normalize_region_exits("A", {"exits": ["B"], removed_field: {}})

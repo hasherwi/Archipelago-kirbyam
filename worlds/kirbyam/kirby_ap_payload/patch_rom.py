@@ -20,20 +20,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, TextIO, TYPE_CHECKING, cast
 
-_SCRIPT_DIR = os.path.realpath(os.path.dirname(__file__))
-_WORLD_DIR = os.path.realpath(os.path.dirname(_SCRIPT_DIR))
-
 if TYPE_CHECKING:
     shared_is_thumb_bl_instruction: Callable[[bytes], bool]
     shared_thumb_bl_bytes: Callable[[int, int], bytes]
-
-# When patch_rom.py is executed from worlds/kirbyam/kirby_ap_payload, Python can
-# still see the parent world directory early enough for worlds/kirbyam/types.py
-# to shadow stdlib types during stdlib imports. Remove that parent world path.
-for path_entry in list(sys.path):
-    resolved = os.path.realpath(path_entry or os.getcwd())
-    if resolved == _WORLD_DIR:
-        sys.path.remove(path_entry)
 
 try:
     from .thumb_branch import is_thumb_bl_instruction as shared_is_thumb_bl_instruction

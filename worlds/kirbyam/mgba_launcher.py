@@ -143,8 +143,8 @@ def main(*launch_args: str) -> None:
         if args.patch_file:
             stage = "ROM patch"
             metadata, patched_rom = _patch_game(args.patch_file, use_gui=use_gui)
-            if "server" in metadata:
-                args.connect = metadata["server"]
+            if patch_server := metadata.get("server"):
+                args.connect = patch_server
         logger.info("Use mGBA 0.10+ with scripting and only one connector instance. Notices appear in the "
                     "Archipelago Connector text panel, not over the game image. Shared transport logs still "
                     "use the name BizHawk; protocol 1 does not identify the emulator.")

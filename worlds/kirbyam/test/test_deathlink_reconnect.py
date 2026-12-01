@@ -4,7 +4,7 @@ import pytest
 from worlds._bizhawk import NotConnectedError, RequestFailedError
 
 from ..client import KirbyAmClient
-from .test_deathlink_delivery import deathlink_session  # noqa: F401
+from .test_deathlink_delivery import deathlink_session, sent_deaths  # noqa: F401
 
 
 def packet(timestamp=100.0):
@@ -59,7 +59,7 @@ async def test_same_slot_reconnect_does_not_repeat_native_death(synthetic_slot_a
     client.on_package(ctx, "Bounced", packet(101.0))
     await client.game_watcher(ctx)
     assert box.memory[hp] == b"\0"
-    ctx.send_death.assert_not_awaited()
+    assert not sent_deaths(ctx)
 
 
 @pytest.mark.asyncio
@@ -90,7 +90,7 @@ async def test_deathlink_queued_during_config_survives_watcher_reset(
     assert box.memory[hp] == b"\0"
     assert not client._incoming_death_link_pending
     assert client._last_incoming_death_link_time == 101.0
-    ctx.send_death.assert_not_awaited()
+    assert not sent_deaths(ctx)
 
 
 @pytest.mark.asyncio
@@ -182,4 +182,4 @@ async def test_completed_save_credits_defer_death_and_item_delivery(
     await client.game_watcher(ctx)
     assert box.applied == [3860018]
     assert client._receipt_journal.acknowledged('[3860018,3960301,1,0]')
-    ctx.send_death.assert_not_awaited()
+    assert not sent_deaths(ctx)

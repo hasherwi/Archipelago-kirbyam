@@ -2,6 +2,9 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from NetUtils import NetworkItem
+
+from ..data import data
 
 from ..client import KirbyAmClient
 from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
@@ -103,3 +106,23 @@ def test_corrected_names_preserve_protocol_two_numeric_receipts():
     assert data.item_key_to_id['HUB_CONNECTION_MOONLIGHT_MANSION'] == 3860402
     assert _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX[3860401] == 1
     assert _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX[3860402] == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("item_id,allowed", [
+    (data.item_key_to_id["AREA_KEY_1"], False),
+    (data.item_key_to_id["AREA_KEY_2"], False),
+    (data.item_key_to_id["HUB_CONNECTION_STARTING_MIRROR"], False),
+    (3860055, False),  # Retired Hub draft, not a live item.
+    (data.item_key_to_id["BATTERY"], True),
+])
+async def test_legacy_slot_item_history_requires_hub_protocol_only_for_hub_items(
+    mock_bizhawk_context, item_id, allowed,
+):
+    ctx = mock_bizhawk_context
+    ctx.slot_data = {}
+    ctx.items_received = [NetworkItem(item_id, -2, ctx.slot, 0)]
+    client = KirbyAmClient()
+    client.initialize_client()
+    with patch("worlds.kirbyam.client.bizhawk.read", new=AsyncMock(return_value=[bytes(12)])):
+        assert await client._health_protocol_ready(ctx, require_identity=False) is allowed

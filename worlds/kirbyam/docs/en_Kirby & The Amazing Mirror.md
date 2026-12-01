@@ -265,4 +265,4 @@ Other valid settings still generate normally. Their Room 18 rule adds only
 Phone ownership to the existing constraints, not a verified helper-route claim.
 Helper cooperation and broader route coverage remain incomplete across option
 combinations; this is not proof that every physical route or seed is safe.
-See the [current admission scope](../dev-docs/phone-progression-admission.md).
+See the [current admission scope](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/phone-progression-admission.md).

@@ -136,7 +136,7 @@ Visual state is independent of functional denial. Calls to native `sub_08002BA8`
 
 ## Item ID Ranges
 
-All item IDs use **BASE_OFFSET = 3860000** for safety (avoids collision with Archipelago global IDs).
+KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog is [`data/items.json`](data/items.json).
 
 | Item Type         | ID Range | Description |
 |-------------------|----------|-------------|
@@ -161,8 +161,15 @@ All item IDs use **BASE_OFFSET = 3860000** for safety (avoids collision with Arc
 | ABILITY_UNLOCK_* | 3860101 - 3860125 | Explicit ability items in `data/items.json`, preserving `BASE_OFFSET + 100 + runtime_ability_id`: 21 gateable unlocks and four guaranteed starting abilities. `Normal`, `Master`, and `Wait` have no AP item. |
 | SPRAY_PAINT_01 .. SPRAY_PAINT_14 | 3860200 - 3860213 | Unique useful collection items; OR native Spray Paint ownership bits 0..13 |
 | MUSIC_SHEET_01 .. MUSIC_SHEET_10 | 3860214 - 3860223 | Unique useful collection items; OR native Music Player/Sheets bits 1..10, leaving bit 0 unchanged |
-| TRAP_HUB_TELEPORT | 3860300 | Explicit stable reservation; native warp-star return with receipt deferral |
-| *Reserved* | 3860049 - 3860100, 3860132 - 3860199, 3860229 - 3860299, 3860301 - 3860400, 3860416+ | Future items; open hub/area-key branches use IDs beginning at 3860041. Check `data/item_id_reservations.json` and validate candidate catalogs before combining branches. |
+| TRAP_HUB_TELEPORT | 3860300 | Native warp-star return with receipt deferral |
+| TRAP_NARCOLEPSY | 3860301 | Native Sleep transition with receipt deferral |
+| TRAP_RANDOM_TELEPORT | 3860302 | Teleport to an eligible Hub mirror, with receipt deferral |
+| HUB_CONNECTION_STARTING_MIRROR | 3860416 | Starting Mirror connection, separate from native door indices 1–15 |
+| COPY_ABILITY_ROOM_ACCESS | 3860500 | Copy Ability Room access |
+| PHONE_A_FRIEND | 3860501 | Phone a Friend unlock |
+| *Retired Hub draft* | 3860049 - 3860055 | Not current item IDs. Draft IDs 3860041–3860048 are now used for Area Keys, distinguished by the slot protocol. |
+
+Check [`data/item_id_reservations.json`](data/item_id_reservations.json) and validate candidate catalogs before assigning new IDs.
 
 Hub Connection item gates are declared on area-region exits in `data/regions/areas.json` using the `{"item": "<item label>"}` requirement. The watcher waits until the current connection's item history is known before writing the full door ownership mask or polling checks/delivering items. On a standard Archipelago server, a non-empty history is replayed as `ReceivedItems` index zero in the `Connected` websocket batch; if the batch contains no such packet, the client treats the history as empty after that batch has drained. An explicit index-zero packet remains authoritative, including if it is empty. A reconnect clears the payload mask to the unknown sentinel until the new connection's batch is processed, and clears stale `items_received` state if the batch confirms empty. The payload acknowledges each new item only after a successful native save, then projects durable ownership into native door words. It does not infer a switch check from item-granted state. Runtime behavior has code and regression coverage. See the dated integration evidence for the distinction between historical and refreshed-build emulator acceptance.
 
@@ -307,7 +314,8 @@ Server → Client: ConnectionRefused | Connected
 
 - `tracker` (object): Universal Tracker schema version 2, resolved Kirby options and effective precollected item counts. Version 2 uses fixed native Copy Ability Room statue grants; earlier schemas are unsupported and require regeneration. See `docs/universal-tracker.md`.
 - `world_version` (str): world release/version identifier from `KirbyAmWorld.world_version` (for example, `0.2.0`), emitted for log/tracker/version diagnostics.
-- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`). Value `3` is reserved for legacy hidden seeds. The older YAML name `defeat_configured_area_boss` parses as value `2`. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
+- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`, `6=Capture the Flag`). Value `3` is reserved for legacy hidden seeds. The older YAML name `defeat_configured_area_boss` parses as value `2`. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
+- `goal_flag_location_id` (int): the selected check address for goal 6 only. Treat it as a spoiler; show it only on an explicit `/goal reveal`.
 - `full_completion_version` (int): `1` for goal 5. Requires exact native room/chest/switch/shard/final-clear obligations, all 99 physical AP acknowledgements, and authenticated required unlock ownership. Vitality ownership is excluded. Missing/unknown versions disable this goal.
 - `physical_check_save_version` (int): `2` on new seeds, requiring marker `APFULL02` at ROM offset `0x1000018`; updated clients also accept the paired legacy `1`/`APFULL01`. Version 2 protects the authenticated save format used for both physical Hub/lever checks and cosmetic boss-sprite history. The latter never counts as physical progress. Old clients reject version 2 before gameplay polling/writes and their existing save writes are guarded by `APFULL01`, so they cannot overwrite a version-2 ROM’s checks. Use the updated KirbyAM APWorld/client with new patches.
 - `required_area_bosses` (int): threshold from 1 to 8, default 3. Used only by `goal=4`; all other goals ignore it. Missing, malformed or out-of-range values disable count-goal reporting rather than defaulting.
@@ -352,7 +360,7 @@ Server → Client: ConnectionRefused | Connected
 - `ability_gateable_abilities` (list[str]): abilities from `data/abilities.json` that are marked `safe_to_gate`.
 - `ability_unlock_items` (dict[str, str]): all 25 ability item labels from `data/items.json`, including the starting abilities. Exported with either gating setting; `abilities.json` remains the runtime/gating policy source.
 - `stake_breaking_abilities` (list[str]): reusable hammer-peg/stake ability group used by transition logic (currently `Hammer`, `Master`, `Smash`, `Stone`).
-- `stake_gated_transitions` (list[str]): directional entrance names that require the shared hammer-peg/stake gate, derived from room-level `transitions` overrides in `data/regions/rooms.json`.
+- `stake_gated_transitions` (list[str]): directional entrance names that require the shared hammer-peg/stake gate, derived from the normalized directional `exits` requirements in the region JSONs.
 - `locations` (dict): tracker-facing location metadata keyed by KirbyAM location key.
 - `rooms` (dict): tracker-facing room metadata keyed by room region key, exported regardless of `room_sanity` option.
 - `unique_items` (list[str]): tracker-facing list of KirbyAM unique item labels.
@@ -370,6 +378,7 @@ Compatibility note (Issue #398 option-key reorganization):
 
 Goal runtime behavior contract:
 - Goal mode `full_completion` reports the addressless `GOAL_100_PERCENT` event through `CLIENT_GOAL` directly after its conditions pass. Native AI10000 alone is insufficient. See [the full completion contract and acceptance limits](dev-docs/full-completion.md).
+- Goal mode `capture_the_flag` reports completion only when the client has physical proof for the selected check in this authenticated slot and the server has acknowledged that check. A check registered by collect or release without physical proof is not enough.
 - Goal mode `dark_mind` reports completion after the native Dark Mind clear signal.
 - Goal mode `defeat_any_area_boss` reports completion after the first acknowledged area-boss defeat check in `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`.
 - Goal mode `defeat_area_boss` reports completion after the selected boss-defeat target is acknowledged by the server; the client resolves the target from `goal_configured_area_boss_key`. Setting `configured_area_boss` to the literal `random` uses Archipelago's standard `Choice` randomization and still emits one concrete target.
@@ -393,7 +402,7 @@ Retired goal value:
 Legacy slots may additionally contain `one_hit_mode`: `0` selects custom/default bounds, `1` selects 1/1, and `2` selects 1/5. New generation converts the hidden YAML alias into canonical bounds and omits this slot-data key. Clients retain support for previously generated slots.
 
 DeathLink runtime behavior contract:
-- Incoming DeathLink packets (`Bounced` with `DeathLink` tag) are queued and only applied when gameplay-active gate is true.
+- Incoming DeathLink packets (`Bounced` with `DeathLink` tag) are queued and only applied when gameplay-active gate is true. Echoes of locally sent events are ignored, including after a transport reconnect for the same authenticated slot.
 - Application writes `kirby_hp_native` to `0` to trigger local defeat.
 - Outgoing DeathLink uses alive->dead transitions on `kirby_hp_native` and sends once per transition.
 - Outgoing DeathLink cause text is selected randomly from `worlds/kirbyam/data/deathlink_flavor_text.json`.
@@ -989,7 +998,7 @@ acknowledges an additional trap without restarting Sleep.
 
 This trap retains the existing incoming flag and receipt index until the main-thread scheduler wrapper observes native warp-star charge enter takeoff (or safely observes Kirby already in the hub). The input mailbox poll leaves it pending. Scripts, pause, death, demo, multiplayer and transition states defer it. Its client ACK timeout retains the flag instead of clearing/reoffering it; later receipts remain ordered behind it. It is transient/non-replayable after observed ACK, and uses the existing ambiguous-receipt recovery after process loss. No mailbox or native save layout changes. See [native evidence and emulator acceptance](dev-docs/hub-teleport-trap.md).
 
-Hub draft compatibility: IDs 3860401–3860415 and ownership/scratch words at `0x0203B134`/`0x0203B138` supersede earlier #932 IDs 3860041–3860055 and words at `0x0203B0C0`/`0x0203B0C4`. Regenerate old draft seeds and ROM patches together; do not reconnect an old draft seed with this client. The gap `0x0203B0C0..0x0203B133` is reserved for #908, whose Area Key and telemetry implementation is not included here.
+Hub draft compatibility: IDs 3860401–3860415 and ownership/scratch words at `0x0203B134`/`0x0203B138` supersede earlier #932 IDs 3860041–3860055 and words at `0x0203B0C0`/`0x0203B0C4`. Regenerate old draft seeds and ROM patches together; do not reconnect an old draft seed with this client. Area Key and telemetry fields in `0x0203B0C0..0x0203B133` are listed in the memory map above.
 
 
 ## Hub physical-check save format (version 2)

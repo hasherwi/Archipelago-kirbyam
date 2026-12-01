@@ -9,6 +9,7 @@ import re
 import time
 import json
 import sqlite3
+from collections import deque
 from struct import unpack_from
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
@@ -65,7 +66,7 @@ from .goal_reporting_data import (
     LEGACY_HIDDEN_BOSS_GOAL_OPTION as _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
     goal_location_ids_by_option,
 )
-from .types import KirbyAmBizHawkClientContext
+from .client_types import KirbyAmBizHawkClientContext
 
 if TYPE_CHECKING:
     from worlds._bizhawk.context import BizHawkClientContext
@@ -206,6 +207,12 @@ _TRAP_ITEM_IDS: frozenset[int] = frozenset(
     for item in data.items.values()
     if type(item.classification).trap in item.classification and item.item_id is not None
 )
+# Historical pre-v2 Hub drafts reused some IDs now assigned to Area Keys.
+_RETIRED_HUB_DRAFT_ITEM_IDS = range(3860041, 3860056)
+_HUB_PROTOCOL_ITEM_IDS = _AREA_KEY_ITEM_ID_TO_AREA_ID.keys() | _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.keys()
+_MAILBOX_DEFERRAL_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (
+    "TRAP_HUB_TELEPORT", "INVINCIBILITY_CANDY", "BATTERY", "HUB_CONNECTION_STARTING_MIRROR",
+))
 _NON_REDELIVERABLE_ITEM_IDS = TRANSIENT_ITEM_IDS
 _ROOM_PROPS_ROM_BASE = 0x009331AC  # gRoomProps[] — ROM domain offset (GBA ROM 0x089331AC)
 _ROOM_PROPS_STRIDE = 0x28  # sizeof(struct RoomProps)
@@ -796,6 +803,7 @@ class KirbyAmClient(BizHawkClient):
         self._death_link_enabled: bool | None = None
         self._incoming_death_link_pending: bool = False
         self._last_incoming_death_link_time: float | None = None
+        self._sent_death_links: deque[tuple[float, str]] = deque(maxlen=64)
         self._death_link_event_session: tuple[object, ...] | None = None
         self._last_local_alive_state: bool | None = None
         self._suppress_next_local_death_send: bool = False
@@ -2243,9 +2251,8 @@ class KirbyAmClient(BizHawkClient):
                     return False
                 if bytes(marker) != HUB_MARKER:
                     raise ValueError("ROM and slot Hub versions differ")
-            elif any(3860041 <= getattr(item, "item", 0) <= 3860055
-                     or 3860401 <= getattr(item, "item", 0) <= STARTING_MIRROR_ITEM_ID
-                     for item in getattr(ctx, "items_received", ())):
+            elif any(item_id in _HUB_PROTOCOL_ITEM_IDS or item_id in _RETIRED_HUB_DRAFT_ITEM_IDS
+                     for item_id in (getattr(item, "item", 0) for item in getattr(ctx, "items_received", ()))):
                 raise ValueError("Hub items received without a compatible Hub slot")
             plan = resolve_vitality_plan(slot.get("minimum_health", 6),
                                          slot.get("maximum_health", 10),
@@ -3151,6 +3158,7 @@ class KirbyAmClient(BizHawkClient):
         if session != self._death_link_event_session:
             self._death_link_event_session = session
             self._last_incoming_death_link_time = None
+            self._sent_death_links.clear()
             self._incoming_death_link_pending = False
             self._last_local_alive_state = None
             self._suppress_next_local_death_send = False
@@ -3177,6 +3185,11 @@ class KirbyAmClient(BizHawkClient):
                 event_time = float(event_time_raw)
             except ValueError:
                 event_time = None
+
+        # CommonClient filters the local echo for its UI but still dispatches
+        # the raw Bounced packet to game clients. Match our outbound identity.
+        if (event_time, payload.get("source")) in self._sent_death_links:
+            return
 
         if (
             event_time is not None
@@ -3237,13 +3250,26 @@ class KirbyAmClient(BizHawkClient):
             else:
                 cause = self._build_outgoing_death_link_cause(ctx)
                 self._log_verbose("info", "KirbyAM: sending outgoing DeathLink with flavored cause")
-                await ctx.send_death(cause)
+                await self._send_local_death_link(ctx, cause)
 
         if not alive_now:
             # A link may kill a freshly respawned Kirby before an alive poll.
             # Consume suppression even when the prior observation was dead.
             self._suppress_next_local_death_send = False
         self._last_local_alive_state = alive_now
+
+    async def _send_local_death_link(self, ctx: "BizHawkClientContext", cause: str) -> None:
+        """Register the outbound identity before sending, even if the server echoes immediately."""
+        if not ctx.server or not ctx.server.socket:
+            return
+        event_time = time.time()
+        source = self._player_name(ctx, ctx.slot)
+        self._sent_death_links.append((event_time, source))
+        ctx.last_death_link = event_time  # Keep the common client's native UI suppression.
+        await ctx.send_msgs([{
+            "cmd": "Bounce", "tags": ["DeathLink"],
+            "data": {"time": event_time, "source": source, "cause": cause},
+        }])
 
     async def _post_clear_player_task_active(self, ctx: KirbyAmBizHawkClientContext, expected_hp: int,
                                              *, evidence_guards: list | None = None) -> bool:
@@ -5243,7 +5269,7 @@ class KirbyAmClient(BizHawkClient):
             pending_index = self._delivery_pending_item_index
             if (timeout_triggered and flag == 1 and pending_index is not None
                     and 0 <= pending_index < len(ctx.items_received)
-                    and getattr(ctx.items_received[pending_index], "item", None) in (3860300, CANDY_ITEM_ID, 3860027, STARTING_MIRROR_ITEM_ID)):
+                    and getattr(ctx.items_received[pending_index], "item", None) in _MAILBOX_DEFERRAL_ITEM_IDS):
                 return
 
             if timeout_triggered:

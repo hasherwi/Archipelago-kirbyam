@@ -3035,6 +3035,125 @@
             }
           ],
           "previous_sha256": "8ac039f3fde13061cfd556862d2971b0500691719e5e2fded3b1e65d60747ada"
+        },
+        {
+          "scope": "Follow-up client review: DeathLink echo handling, runtime item catalog and type import; no native gameplay evidence.",
+          "integrated_sha256": "923ca7fa85b8a1341873af98018279d3244ca2c57de8d4b1f99ef2a5cb254e06",
+          "reverse_slices": [
+            {
+              "start": 11,
+              "stop": 12,
+              "current": [
+                "from collections import deque\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 68,
+              "stop": 69,
+              "current": [
+                "from .client_types import KirbyAmBizHawkClientContext\n"
+              ],
+              "main": [
+                "from .types import KirbyAmBizHawkClientContext\n"
+              ]
+            },
+            {
+              "start": 209,
+              "stop": 215,
+              "current": [
+                "# Historical pre-v2 Hub drafts reused some IDs now assigned to Area Keys.\n",
+                "_RETIRED_HUB_DRAFT_ITEM_IDS = range(3860041, 3860056)\n",
+                "_HUB_PROTOCOL_ITEM_IDS = _AREA_KEY_ITEM_ID_TO_AREA_ID.keys() | _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.keys()\n",
+                "_MAILBOX_DEFERRAL_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (\n",
+                "    \"TRAP_HUB_TELEPORT\", \"INVINCIBILITY_CANDY\", \"BATTERY\", \"HUB_CONNECTION_STARTING_MIRROR\",\n",
+                "))\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 805,
+              "stop": 806,
+              "current": [
+                "        self._sent_death_links: deque[tuple[float, str]] = deque(maxlen=64)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2253,
+              "stop": 2255,
+              "current": [
+                "            elif any(item_id in _HUB_PROTOCOL_ITEM_IDS or item_id in _RETIRED_HUB_DRAFT_ITEM_IDS\n",
+                "                     for item_id in (getattr(item, \"item\", 0) for item in getattr(ctx, \"items_received\", ()))):\n"
+              ],
+              "main": [
+                "            elif any(3860041 <= getattr(item, \"item\", 0) <= 3860055\n",
+                "                     or 3860401 <= getattr(item, \"item\", 0) <= STARTING_MIRROR_ITEM_ID\n",
+                "                     for item in getattr(ctx, \"items_received\", ())):\n"
+              ]
+            },
+            {
+              "start": 3160,
+              "stop": 3161,
+              "current": [
+                "            self._sent_death_links.clear()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3187,
+              "stop": 3192,
+              "current": [
+                "\n",
+                "        # CommonClient filters the local echo for its UI but still dispatches\n",
+                "        # the raw Bounced packet to game clients. Match our outbound identity.\n",
+                "        if (event_time, payload.get(\"source\")) in self._sent_death_links:\n",
+                "            return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3252,
+              "stop": 3253,
+              "current": [
+                "                await self._send_local_death_link(ctx, cause)\n"
+              ],
+              "main": [
+                "                await ctx.send_death(cause)\n"
+              ]
+            },
+            {
+              "start": 3259,
+              "stop": 3272,
+              "current": [
+                "\n",
+                "    async def _send_local_death_link(self, ctx: \"BizHawkClientContext\", cause: str) -> None:\n",
+                "        \"\"\"Register the outbound identity before sending, even if the server echoes immediately.\"\"\"\n",
+                "        if not ctx.server or not ctx.server.socket:\n",
+                "            return\n",
+                "        event_time = time.time()\n",
+                "        source = self._player_name(ctx, ctx.slot)\n",
+                "        self._sent_death_links.append((event_time, source))\n",
+                "        ctx.last_death_link = event_time  # Keep the common client's native UI suppression.\n",
+                "        await ctx.send_msgs([{\n",
+                "            \"cmd\": \"Bounce\", \"tags\": [\"DeathLink\"],\n",
+                "            \"data\": {\"time\": event_time, \"source\": source, \"cause\": cause},\n",
+                "        }])\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5271,
+              "stop": 5272,
+              "current": [
+                "                    and getattr(ctx.items_received[pending_index], \"item\", None) in _MAILBOX_DEFERRAL_ITEM_IDS):\n"
+              ],
+              "main": [
+                "                    and getattr(ctx.items_received[pending_index], \"item\", None) in (3860300, CANDY_ITEM_ID, 3860027, STARTING_MIRROR_ITEM_ID)):\n"
+              ]
+            }
+          ],
+          "previous_sha256": "ddc709f96547fac3181564694c29332ae7c5168374b85e1fb200e7211fdeaf85"
         }
       ]
     },

@@ -10,7 +10,7 @@ from typing import Awaitable, Callable
 from ..client import KirbyAmClient
 
 if False:
-    from ..types import KirbyAmBizHawkClientContext
+    from ..client_types import KirbyAmBizHawkClientContext
 
 
 @dataclass(frozen=True)

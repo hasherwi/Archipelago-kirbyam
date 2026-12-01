@@ -945,51 +945,19 @@ def test_stake_gated_transitions_come_from_room_exit_requirements() -> None:
     assert set(get_stake_gated_transition_entrance_names()) == annotated
 
 
-def test_stake_gated_transitions_ignore_non_stake_non_exit_mismatch_warning() -> None:
-    rooms_payload = {
-        "REGION_TEST/ROOM_A": {
-            "exits": ["REGION_TEST/ROOM_B"],
-            "transitions": [
-                {
-                    "destination_room": "REGION_TEST/ROOM_MISSING",
-                    "ability_gate": "CanCutRopes",
-                },
-                {
-                    "destination_room": "REGION_TEST/ROOM_MISSING",
-                    "ability_gate": "CanPoundPegs",
-                },
-            ],
-        }
-    }
+def test_stake_summary_detects_alternative_without_making_it_mandatory(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from ..data import data
 
-    with patch("worlds.kirbyam.rules.load_json_data", return_value=rooms_payload), \
-         patch("worlds.kirbyam.rules.logger.warning") as warning_log:
-        assert get_stake_gated_transition_entrance_names() == ()
-        warning_log.assert_called_once_with(
-            "Stake transition override references non-exit edge: %s -> %s",
-            "REGION_TEST/ROOM_A",
-            "REGION_TEST/ROOM_MISSING",
-        )
-
-
-def test_stake_gated_transitions_rejects_invalid_exit_shapes() -> None:
-    import pytest
-
-    rooms_payload = {
-        "REGION_TEST/ROOM_A": {
-            "exits": None,
-            "transitions": [
-                {
-                    "destination_room": "REGION_TEST/ROOM_B",
-                    "ability_gate": "CanPoundPegs",
-                }
-            ],
-        }
-    }
-
-    with patch("worlds.kirbyam.rules.load_json_data", return_value=rooms_payload), \
-         pytest.raises(TypeError, match="exits must be a list or object"):
-        get_stake_gated_transition_entrance_names()
+    requirement = {"any": ["can_pound_pegs", "can_climb"]}
+    monkeypatch.setattr(data, "regions", {
+        "A": SimpleNamespace(exit_requirements={"B": requirement}),
+        "B": SimpleNamespace(exit_requirements={}),
+    })
+    assert get_stake_gated_transition_entrance_names() == ("A -> B",)
+    monkeypatch.setattr("worlds.kirbyam.rules._allow_pending_ability_gate", lambda *_: False)
+    assert not evaluate_room_logic_requirement("can_pound_pegs", _FakeState(), 1)
+    assert evaluate_room_logic_requirement(requirement, _FakeState(), 1)
 
 
 def test_lever_rooms_define_four_lever_events() -> None:
