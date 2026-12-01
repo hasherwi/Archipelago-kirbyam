@@ -54,9 +54,9 @@ def test_incomplete_or_broader_failures_are_not_classified(change):
     assert evidence(mw, 1, unfilled, infeasible, placed) is None
 
 
-def test_minimal_placement_diagnostics_remain_separate():
+def test_minimal_placement_diagnostics_do_not_emit_room16_only_proof():
     assert evidence(world(policy(1, pool=['Beam']).policy, accessibility=2),
-                    1, [], ['Room 4-16'], ['Other check'])
+                    1, [], ['Room 4-16'], ['Other check']) is None
 
 
 def test_exact_replay_emits_actual_policy_but_still_rejects(monkeypatch, tmp_path, caplog):

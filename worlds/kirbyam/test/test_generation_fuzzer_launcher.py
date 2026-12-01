@@ -488,9 +488,10 @@ def test_room16_source_proof_fails_closed_on_incomplete_or_mismatched_evidence(t
 
 
 @pytest.mark.parametrize('key,value', [
-    ('fail_closed', False), ('required_for_generation', True), ('advanced_graphs', ['hub4_crash_entry']),
+    ('fail_closed', False), ('required_for_generation', True), ('advanced_graphs', ['missing_graph']),
     ('requires_guaranteed_source', {'source_key': 'FOLEY', 'abilities': ['Beam']}),
     ('graphs', {}), ('exit', 'OTHER'), ('requires_any_guaranteed_source', []),
+    ('enforce_standard_carry_limit', True),
 ])
 def test_room16_classifier_rejects_changed_catalog_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str, value: object,
@@ -504,6 +505,57 @@ def test_room16_classifier_rejects_changed_catalog_contract(
     row[key] = value
     monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
     assert not launcher.classify_minimal_rejections(report, tmp_path, room16=True)['unsafe_rejected']
+
+
+def test_room16_classifier_rejects_witness_with_attack_free_bypass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from copy import deepcopy
+    from .. import traversal_data
+
+    launcher = load_launcher()
+    report, _ = room16_artifact(launcher, tmp_path)
+    rows = deepcopy(traversal_data.room_traversal_targets('switch'))
+    row = next(row for row in rows if row['id'] == 'switch_533_room16')
+    routes = row['graphs']['hub4_entry']['routes']
+    routes.append({key: value for key, value in routes[-1].items() if key != 'capability'})
+    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+
+    outcomes = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
+    assert not outcomes['unsafe_rejected']
+    assert outcomes['unclassified'][0]['reason'] == 'Room16 witness does not require an attack to reach its target'
+
+
+@pytest.mark.parametrize('advanced', [0, 1])
+def test_room16_catalog_tier_change_controls_fuzzer_and_validator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, advanced: int,
+) -> None:
+    from copy import deepcopy
+    from .. import traversal_data
+    from ..check_accessibility import _room16_source_rejection_evidence
+
+    launcher = load_launcher()
+    report, proof = room16_artifact(launcher, tmp_path, ability='Crash', advanced=advanced)
+    raw = proof['source_policy']
+    value = lambda n: SimpleNamespace(value=n)
+    options = SimpleNamespace(room_sanity=value(1), accessibility=value(0), advanced_logic=value(advanced),
+                              ability_randomization_mode=value(raw['mode']))
+    mw = SimpleNamespace(players=1, seed=456,
+                         worlds={1: SimpleNamespace(options=options, _enemy_copy_ability_policy=raw)})
+    before = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
+    expected = not advanced
+    assert bool(before['unsafe_rejected']) is expected
+    assert bool(_room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], [])) is expected
+
+    rows = deepcopy(traversal_data.room_traversal_targets('switch'))
+    row = next(row for row in rows if row['id'] == 'switch_533_room16')
+    row['advanced_graphs'].remove('hub4_crash_entry')
+    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+
+    after = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
+    assert not after['unsafe_rejected']
+    assert after['unclassified'][0]['reason'] == 'qualified Room16 source failure requires investigation'
+    assert _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], []) is None
 
 
 def test_room16_opt_in_is_separate_and_preserves_raw_report_and_success_floor(

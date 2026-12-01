@@ -46,25 +46,39 @@ By default, the launcher fails when any generation fails or times out. It also
 fails when an `OptionError` is reported as ignored. `--allow-ignored` exists for
 deliberate investigation only and is not enabled in CI.
 
-CI explicitly passes `--classify-minimal-rejections`. This adds a distinct
-**unsafe rejected** outcome; it never changes the pinned fuzzer's raw report,
-counts a rejection as successful generation, or relaxes the production guard.
-Each classified rejection must have all of the following evidence:
+CI enables four narrow classifications. They leave the pinned fuzzer's raw
+report unchanged, never count a rejection as successful generation, and do
+not relax the production guard.
+
+**Minimal placed progression** (`--classify-minimal-rejections`) requires:
 
 - A unique case ID with its saved YAML and log, matched to the report.
 - Exactly one terminal `KirbyAmCheckAccessibilityError` traceback through the
   final `stage_pre_output` guard, without chained or grouped exceptions.
-- Logged, actually rolled options for one Kirby player selecting minimal.
+- Logged, actually rolled options for one Kirby player selecting Minimal.
 - No unfilled checks and no checks unreachable with all inventory.
 - A nonempty exact list of checks stranded by the actual placed progression.
 
-Missing/malformed evidence, other exception types, full accessibility,
-multiworld cases, theoretical source/route closures, timeouts, and ignored
-option errors remain failures. The classifier is intentionally narrow, so a
-future logging or guard-message format change requires review. It writes
-`classified_outcomes.json` alongside the unchanged raw artifacts, with case
-IDs, seeds, actual options, stranded checks, artifact hashes, and reasons for
-unclassified failures.
+**Room 4-16 source exclusions** (`--classify-room16-rejections`) cover exact
+unsupported Room 4-16 profiles and isolated source exclusions with a
+reconstructed source policy. The isolated exclusion can qualify under Full
+or Minimal accessibility. A Room 4-16 source exclusion **plus another check
+stranded by placement** stays red under both settings: the source proof does
+not explain the additional failure.
+
+**Fixed Shuffle roster shortages** (`--classify-shuffle-roster-rejections`)
+require proof that the rolled roster cannot satisfy the required source
+constraints. Running out of search attempts is not proof of a shortage.
+
+**Unsupported options** (`--classify-unsupported-options`) separately accounts
+for the exact Full Completion profile with Completely Random abilities and
+100% No Ability weight, only when replaying the production option guard
+reproduces the logged rejection. Other ignored option errors remain failures.
+
+Missing or mismatched evidence, timeouts, and unclassified failures stay red.
+The launcher writes `classified_outcomes.json` alongside the raw artifacts
+with case IDs, seeds, actual options, artifact hashes, and diagnostic details
+such as stranded checks and reasons for unclassified failures.
 
 At least **50% of all attempts must still succeed** when this policy accepts
 rejections. This is a generation-success regression tripwire, not a universal

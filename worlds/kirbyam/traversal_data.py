@@ -18,7 +18,7 @@ from .data import SOURCE_SCOPE_CATALOG, LocationCategory, data
 from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
 from .enemy_health_scaling import ENEMY_HEALTH_MULTIPLIER_MAX, ENEMY_HEALTH_MULTIPLIER_MIN
 from .health import HEALTH_MAX, HEALTH_MIN
-from .traversal import TraversalGraph, compile_traversal_graph
+from .traversal import CAPABILITY_ABILITIES, SourcePolicy, TraversalGraph, compile_traversal_graph
 
 
 HUB_SWITCH_LABELS = tuple(row.label for row in data.locations.values()
@@ -378,26 +378,27 @@ def _validate_graph_parts(graph_parts: Mapping[str, Any], source_sets: Mapping[s
 
 
 def _validate_graphs(row: Mapping[str, Any], source_sets: Mapping[str, Any], graph_parts: Mapping[str, Any],
-                     *, require_inventory: bool = False) -> None:
-    if not row.get("graphs"):
-        raise ValueError(f"Traversal target has no reviewed graphs: {row['id']}")
+                     *, require_inventory: bool = False) -> dict[str, TraversalGraph]:
+    if not isinstance(graphs := row.get("graphs"), Mapping) or not graphs:
+        raise ValueError(f"Traversal target has no reviewed graph map: {row['id']}")
     advanced = row.get("advanced_graphs", [])
     if (not isinstance(advanced, list) or any(not isinstance(name, str) for name in advanced)
-            or len(set(advanced)) != len(advanced) or any(name not in row["graphs"] for name in advanced)):
+            or len(set(advanced)) != len(advanced) or any(name not in graphs for name in advanced)):
         raise ValueError(f"Invalid advanced traversal graph list: {row['id']}")
     fallback = row.get("repair_fallback_excludes", [])
     if (not isinstance(fallback, list) or any(not isinstance(name, str) for name in fallback)
             or len(set(fallback)) != len(fallback)
-            or any(name not in row["graphs"] or name in advanced for name in fallback)
-            or fallback and (row["kind"] != "metal" or not (set(row["graphs"]) - set(fallback) - set(advanced)))):
+            or any(name not in graphs or name in advanced for name in fallback)
+            or fallback and (row["kind"] != "metal" or not (set(graphs) - set(fallback) - set(advanced)))):
         raise ValueError(f"Invalid Shuffle repair fallback graph list: {row['id']}")
     renewable = row.get("renewable_applicability_graphs", [])
     if (not isinstance(renewable, list) or any(not isinstance(name, str) for name in renewable)
             or len(set(renewable)) != len(renewable)
-            or any(name not in row["graphs"] or name in advanced for name in renewable)
+            or any(name not in graphs or name in advanced for name in renewable)
             or renewable and not row.get("requires_any_guaranteed_source")):
         raise ValueError(f"Invalid renewable applicability graph list: {row['id']}")
-    for name, payload in row["graphs"].items():
+    compiled = {}
+    for name, payload in graphs.items():
         graph = compile_room_graph(payload, source_sets, graph_parts=graph_parts, advanced=name in advanced,
                                    require_inventory=require_inventory)
         from .master_source import CENTRAL_MASTER_SOURCE
@@ -420,6 +421,8 @@ def _validate_graphs(row: Mapping[str, Any], source_sets: Mapping[str, Any], gra
             raise ValueError(f"Traversal graph targets the wrong native room: {row['id']}")
         if any(node.room != row["native_room"] for node in graph.nodes) and graph.access_region is None:
             raise ValueError(f"Remote traversal witness needs independent access: {row['id']}")
+        compiled[name] = graph
+    return compiled
 
 
 def _matches_scoped_target(row: Mapping[str, Any], target: Mapping[str, Any]) -> bool:
@@ -613,3 +616,84 @@ def room_traversal_graph(target_id: str, witness: str, area_keys: bool = False) 
     row = next(row for row in targets if row["id"] == target_id)
     return compile_room_graph(row["graphs"][witness], source_sets, area_keys=area_keys, graph_parts=graph_parts,
                               advanced=witness in row.get("advanced_graphs", ()), require_inventory=True)
+
+
+def _bare_graph_reachable(graph: TraversalGraph, *, ignore_attacks: bool) -> set[str]:
+    """Conservative topology check, ignoring items, equipment and object state."""
+    reached = {start.node for start in graph.starts}
+    while True:
+        expanded = reached | {edge.target for edge in graph.routes if edge.source in reached
+                              and (not ignore_attacks or edge.capability is None)}
+        if expanded == reached:
+            return reached
+        reached = expanded
+
+
+def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | None:
+    """Explain only the exact Room 4-16 singleton-source diagnostic.
+
+    This is not a reachability proof. Qualifying source grants leave access and
+    fill failures unexplained. Unknown witness shapes also stay unclassified.
+    """
+    rows = [row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16"]
+    if len(rows) != 1:
+        raise ValueError("Room16 catalog target changed")
+    row = rows[0]
+    if (row.get("fail_closed") is not True or row.get("required_for_generation") is not False
+            or row.get("region") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
+            or row.get("exit") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_16" or row.get("native_room") != 533
+            or "requires_any_guaranteed_source" in row or row.get("enforce_standard_carry_limit")
+            or row.get("renewable_applicability_graphs")):
+        raise ValueError("Room16 source proof target changed")
+    condition = row.get("requires_guaranteed_source")
+    if not isinstance(condition, dict) or condition.keys() != {"source_key", "abilities"}:
+        raise ValueError("Room16 source proof requires one declared source")
+    source_key, declared = condition["source_key"], condition["abilities"]
+    if not isinstance(source_key, str) or not isinstance(declared, list):
+        raise ValueError("Invalid Room16 source declaration")
+    _, source_sets, graph_parts = _room_catalog()
+    graphs = _validate_graphs(row, source_sets, graph_parts, require_inventory=True)
+
+    advanced_graphs = set(row.get("advanced_graphs", ()))
+    all_abilities: set[str] = set()
+    standard_abilities: set[str] = set()
+    for name, graph in graphs.items():
+        if (not graph.placements or graph.unavailable_reason is not None
+                or graph.requires_fixed_grant or graph.requires_all_hub_switches
+                or any(start.equipped != "Normal" for start in graph.starts)
+                or any(source.source_key != source_key or source.source_choices
+                       or source.native_grants or source.renewable for source in graph.placements)):
+            raise ValueError("Room16 witness does not use the declared finite source")
+        attacks: set[str] = set()
+        equipment: set[str] = set()
+        for edge in graph.routes:
+            if edge.water_state != "dry" or edge.recover_dropped_ability or edge.opens:
+                raise ValueError("Room16 source proof does not support swimming, dropped equipment, or persistent gates")
+            if edge.capability is not None:
+                providers = (CAPABILITY_ABILITIES[edge.capability]
+                             if edge.allowed_abilities is None else edge.allowed_abilities)
+                if len(providers) != 1 or "Normal" in providers:
+                    raise ValueError("Room16 attack must require one guaranteed source ability")
+                attacks.update(providers)
+            if edge.required_equipment is not None:
+                equipment.update(edge.required_equipment - {"Normal"})
+        if (not graph.required_targets <= _bare_graph_reachable(graph, ignore_attacks=False)
+                or graph.required_targets & _bare_graph_reachable(graph, ignore_attacks=True)):
+            raise ValueError("Room16 witness does not require an attack to reach its target")
+        if len(attacks) != 1 or not equipment <= attacks:
+            raise ValueError("Room16 witness must have a single consistent source ability")
+        if graph.required_guaranteed_source is not None and (
+                graph.required_guaranteed_source != (source_key, next(iter(attacks)))):
+            raise ValueError("Room16 witness source guard disagrees with its attack")
+        all_abilities.update(attacks)
+        if name not in advanced_graphs:
+            standard_abilities.update(attacks)
+
+    if all_abilities != set(declared) or len(declared) != len(all_abilities) or not standard_abilities:
+        raise ValueError("Room16 witness abilities disagree with source eligibility")
+    grant = policy.grant(source_key, lambda _: True).guaranteed
+    if len(grant) != 1 or not grant <= all_abilities:
+        return "unqualified_foley_source"
+    if not advanced and not grant <= standard_abilities:
+        return "advanced_route_disabled"
+    return None

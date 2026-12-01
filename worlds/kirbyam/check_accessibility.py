@@ -28,7 +28,7 @@ def _room16_source_rejection_evidence(
     The fuzzer independently reconstructs the actual raw policy.
     """
     from .traversal import SourcePolicy
-    from .traversal_rules import extra_traversal_targets
+    from .traversal_data import room16_source_exclusion
 
     if multiworld.players != 1 or player != 1 or unfilled or infeasible != ['Room 4-16'] or fill_locked:
         return None
@@ -39,23 +39,14 @@ def _room16_source_rejection_evidence(
     raw = getattr(world, '_enemy_copy_ability_policy', None)
     if not isinstance(raw, dict) or not raw or raw.get('mode') != options.ability_randomization_mode.value:
         return None
-    row = next((row for row in extra_traversal_targets() if row['id'] == 'switch_533_room16'), None)
-    if (row is None or row.get('fail_closed') is not True
-            or row.get('required_for_generation') is not False
-            or row.get('native_room') != 533
-            or row.get('region') != 'REGION_MUSTARD_MOUNTAIN/ROOM_4_15'
-            or row.get('exit') != 'REGION_MUSTARD_MOUNTAIN/ROOM_4_16'
-            or row.get('advanced_graphs') != ['hub4_crash_entry', 'hub4_magic_entry']):
-        return None
     advanced = options.advanced_logic.value
     if type(advanced) is not int or advanced not in (0, 1):
         return None
     try:
-        guaranteed = SourcePolicy(raw).grant('FOLEY', lambda _: True).guaranteed
+        exclusion = room16_source_exclusion(SourcePolicy(raw), advanced=bool(advanced))
     except (KeyError, TypeError, ValueError):
         return None
-    supported = {'Bomb', 'UFO', 'Ice'} | ({'Crash', 'Magic'} if advanced else set())
-    if len(guaranteed) == 1 and guaranteed <= supported:
+    if exclusion is None:
         return None  # Qualified source: access/graph failures must remain red.
     return {'schema': 1, 'player': player, 'seed': multiworld.seed,
             'room_sanity': 1, 'advanced_logic': advanced, 'source_policy': raw}

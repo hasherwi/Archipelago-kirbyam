@@ -261,7 +261,7 @@ def _room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
         sys.path.insert(0, str(REPO_ROOT))
     from worlds.kirbyam.enemy_ability_data import VALID_ENEMY_COPY_ABILITIES
     from worlds.kirbyam.traversal import SourcePolicy
-    from worlds.kirbyam.traversal_data import room_traversal_targets
+    from worlds.kirbyam.traversal_data import room16_source_exclusion
 
     diagnostic = re.fullmatch(
         re.escape(CHECK_ERROR_PREFIX) + r"\nPlayer 1 \([^\n]+\): unfilled=\[\]; "
@@ -323,24 +323,8 @@ def _room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
     elif (type(raw["seed"]) is not int or not 0 <= raw["seed"] < 2**64
           or raw["mapping_style"] != {1: "per_enemy_type", 2: "per_grant_event"}[raw["mode"]]):
         raise ValueError("invalid source mapping seed/style")
-    rows = [row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16"]
-    if len(rows) != 1:
-        raise ValueError("Room16 catalog target changed")
-    row = rows[0]
-    if (row.get("fail_closed") is not True or row.get("required_for_generation") is not False
-            or row.get("region") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
-            or row.get("exit") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_16" or row.get("native_room") != 533
-            or "requires_any_guaranteed_source" in row
-            or row.get("requires_guaranteed_source") != {"source_key": "FOLEY", "abilities": ["Bomb", "UFO", "Crash", "Magic", "Ice"]}
-            or set(row["graphs"]) != {"hub4_entry", "hub4_ufo_entry", "hub4_crash_entry", "hub4_magic_entry", "hub4_ice_entry"}
-            or row.get("advanced_graphs") != ["hub4_crash_entry", "hub4_magic_entry"]):
-        raise ValueError("Room16 source/Advanced catalog contract changed")
-    grant = SourcePolicy(raw).grant("FOLEY", lambda _: True).guaranteed
-    if len(grant) != 1 or not grant <= {"Bomb", "UFO", "Crash", "Magic", "Ice"}:
-        reason = "unqualified_foley_source"
-    elif not proof["advanced_logic"] and grant <= {"Crash", "Magic"}:
-        reason = "advanced_route_disabled"
-    else:
+    reason = room16_source_exclusion(SourcePolicy(raw), advanced=bool(proof["advanced_logic"]))
+    if reason is None:
         raise ValueError("qualified Room16 source failure requires investigation")
     return {**context, "stranded_checks": checks, "inventory_unreachable": ["Room 4-16"],
             "rejection_kind": reason, "source_proof": proof,
