@@ -5,11 +5,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### New Features`
 - `### Improvements`
 - `### Known Limitations`
-- `### Bug Fixes
-- Keep the Kirby client running if the Archipelago room disconnects during a location check or DeathLink tag update.
-- Reject APWorld bundles with empty required assets before replacing an existing build or installation.
-- Ignore guaranteed-zero plando when reserving random starting abilities and choosing the tutorial Hub Connection.
-- Let the mGBA launcher export updated connector bundles without overwriting earlier exports or edited files.`
+- `### Bug Fixes`
 - `### Internal Changes`
 
 ## Unreleased
@@ -42,6 +38,10 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Keep the Kirby client running if the Archipelago room disconnects during a location check or DeathLink tag update.
+- Reject APWorld bundles with empty required assets before replacing an existing build or installation.
+- Ignore guaranteed-zero plando when reserving random starting abilities and choosing the tutorial Hub Connection.
+- Let the mGBA launcher export updated connector bundles without overwriting earlier exports or edited files.
 - Bind gameplay reads, checks, and ROM writes to the accepted AP slot and observed emulator connection. Stop polling when the AP socket starts closing. Preserve incoming DeathLink across same-slot reconnects, even when a disconnect interrupts a read or the login send finishes after acceptance. Avoid replaying Kirby’s own death. Both clients can recover from a wrong base-ROM selection. mGBA keeps an explicit server address when the patch has none, and headless mode never opens a file picker. Older or customized connector READMEs no longer block startup; differing Lua files are still reported. A headless startup failure exits nonzero. The mGBA connector skips the rest of a guarded batch if it cannot read and verify the full guard. A connector read error pauses the current poll instead of shutting down the client, including a checksum error before the Kirby watcher starts.
 - Keep the guaranteed Random Starting Mirror reward local. If a plando only uses some of the options, keep a private tutorial reward even with early-location targets or links on other alternatives. Accept configured private Item Link replacements and reject synthesized from-pool items while counting actual stock refills and distinct, verified off-pool placements. Respect linked players’ health and life restrictions when choosing Item Link filler.
 - Accept distinct pool-backed and extra planned placements when their candidate rooms overlap and the actual placement counts establish that no pool item was invented. Failed optional plans no longer count against valid placements, and a mixed-item plan shares one placement limit across all of its item choices.
