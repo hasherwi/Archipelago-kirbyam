@@ -152,8 +152,11 @@ async def test_client_does_not_touch_default_legacy_or_invalid_ranges(mock_bizha
     with patch("worlds.kirbyam.client.bizhawk.read", AsyncMock(return_value=[bytes(12)])) as read, \
          patch("worlds.kirbyam.client.bizhawk.guarded_write", AsyncMock()) as write:
         await client._enforce_health_range(mock_bizhawk_context)
-    read.assert_awaited_once_with(
-        mock_bizhawk_context.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")])
+    if slot_data.get("minimum_health", 6) in (1, None):
+        read.assert_not_awaited()  # Unsupported settings fail before any connector I/O.
+    else:
+        read.assert_awaited_once_with(
+            mock_bizhawk_context.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")])
     write.assert_not_awaited()
 
 

@@ -1,6 +1,6 @@
 """DeathLink transitions must run through the watcher gameplay gate (#975)."""
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from CommonClient import process_server_cmd
 
@@ -115,3 +115,69 @@ async def test_delayed_self_echo_after_reconnect_does_not_kill_respawn(synthetic
     await client.game_watcher(ctx)
     assert box.memory[hp] == bytes([0])
     assert len(sent_deaths(ctx)) == 1
+
+
+@pytest.mark.asyncio
+async def test_entering_credits_after_gate_does_not_consume_queued_deathlink(deathlink_session):
+    client, ctx, box, hp, _ = deathlink_session
+    ctx.items_received = []
+    client._incoming_death_link_pending = True
+    ai = client._native_addr('ai_kirby_state_native')
+    demo = client._native_addr('demo_playback_flags_native')
+
+    async def native_transition(_ctx):
+        box.memory[ai] = (9999).to_bytes(4, 'little')
+        box.memory[demo] = (0x20).to_bytes(4, 'little')
+
+    client._enforce_health_range.side_effect = native_transition
+    await client.game_watcher(ctx)
+    assert (box.memory[hp], client._incoming_death_link_pending) == (b'\x03', True)
+    assert not sent_deaths(ctx)
+
+
+@pytest.mark.asyncio
+async def test_entering_credits_after_gate_does_not_broadcast_local_death(deathlink_session):
+    client, ctx, box, hp, _ = deathlink_session
+    ctx.items_received = []
+    await client.game_watcher(ctx)
+    assert client._last_local_alive_state
+    ai = client._native_addr('ai_kirby_state_native')
+    demo = client._native_addr('demo_playback_flags_native')
+
+    async def native_transition(_ctx):
+        box.memory[ai] = (9999).to_bytes(4, 'little')
+        box.memory[demo] = (0x20).to_bytes(4, 'little')
+        box.memory[hp] = b'\x00'
+
+    client._enforce_health_range.side_effect = native_transition
+    await client.game_watcher(ctx)
+    assert not sent_deaths(ctx)
+
+
+@pytest.mark.asyncio
+async def test_deathlink_reply_guard_defers_credits_started_after_fresh_snapshot(deathlink_session):
+    from ..client import bizhawk
+
+    client, ctx, box, hp, _ = deathlink_session
+    ctx.items_received = []
+    client._incoming_death_link_pending = True
+    ai = client._native_addr("ai_kirby_state_native")
+    demo = client._native_addr("demo_playback_flags_native")
+
+    async def enter_credits_on_hp_write(connector, writes, guards):
+        if any(address == hp for address, _, _ in writes):
+            box.memory[ai] = (9999).to_bytes(4, "little")
+            box.memory[demo] = (0x20).to_bytes(4, "little")
+        return await box.guarded_write(connector, writes, guards)
+
+    with patch.object(bizhawk, "guarded_write", enter_credits_on_hp_write):
+        await client.game_watcher(ctx)
+    assert box.memory[hp] == b"\x03"
+    assert client._incoming_death_link_pending
+    assert not sent_deaths(ctx)
+    box.memory[ai] = (300).to_bytes(4, "little")
+    box.memory[demo] = bytes(4)
+    await client.game_watcher(ctx)
+    assert box.memory[hp] == b"\0"
+    assert not client._incoming_death_link_pending
+    assert not sent_deaths(ctx)

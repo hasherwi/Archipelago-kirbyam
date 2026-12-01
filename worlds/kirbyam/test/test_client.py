@@ -5613,6 +5613,10 @@ def test_death_link_flavor_templates_loaded_from_data_file():
     assert client._death_link_flavor_templates == sentinel_templates
 
 
+def _death_link_native_sample(hp):
+    return [(300).to_bytes(4, "little"), bytes(4), bytes([hp])]
+
+
 @pytest.mark.asyncio
 async def test_apply_pending_death_link_writes_zero_hp(mock_bizhawk_context):
     """Incoming DeathLink should write Kirby HP to zero when gameplay is active."""
@@ -5623,14 +5627,19 @@ async def test_apply_pending_death_link_writes_zero_hp(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
-        mock_read.return_value = [(5).to_bytes(1, 'little')]
+         patch('worlds.kirbyam.client.bizhawk.guarded_write', AsyncMock(return_value=True)) as mock_write:
+        mock_read.return_value = _death_link_native_sample(5)
 
         await client._apply_pending_death_link(mock_bizhawk_context)
 
     mock_write.assert_awaited_once_with(
         mock_bizhawk_context.bizhawk_ctx,
-        [(0x02020FE0, (0).to_bytes(1, 'little'), 'System Bus')]
+        [(0x02020FE0, b"\0", "System Bus")],
+        [(address, value, "System Bus") for address, value in zip(
+            (data.native_ram_addresses["ai_kirby_state_native"],
+             data.native_ram_addresses["demo_playback_flags_native"], 0x02020FE0),
+            _death_link_native_sample(5),
+        )],
     )
     assert client._incoming_death_link_pending is False
     assert client._suppress_next_local_death_send is True
@@ -5648,9 +5657,9 @@ async def test_local_death_transition_sends_death_link_once(mock_bizhawk_context
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
         mock_read.side_effect = [
-            [(5).to_bytes(1, 'little')],
-            [(0).to_bytes(1, 'little')],
-            [(0).to_bytes(1, 'little')],
+            _death_link_native_sample(5),
+            _death_link_native_sample(0),
+            _death_link_native_sample(0),
         ]
 
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
@@ -5676,10 +5685,10 @@ async def test_incoming_death_link_suppresses_echo_send(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
+         patch('worlds.kirbyam.client.bizhawk.guarded_write', AsyncMock(return_value=True)) as mock_write:
         mock_read.side_effect = [
-            [(5).to_bytes(1, 'little')],
-            [(0).to_bytes(1, 'little')],
+            _death_link_native_sample(5),
+            _death_link_native_sample(0),
         ]
 
         await client._apply_pending_death_link(mock_bizhawk_context)
@@ -5700,8 +5709,8 @@ async def test_apply_pending_death_link_already_dead_does_not_suppress(mock_bizh
 
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
-        mock_read.return_value = [(0).to_bytes(1, 'little')]
+         patch('worlds.kirbyam.client.bizhawk.guarded_write', AsyncMock(return_value=True)) as mock_write:
+        mock_read.return_value = _death_link_native_sample(0)
 
         await client._apply_pending_death_link(mock_bizhawk_context)
 

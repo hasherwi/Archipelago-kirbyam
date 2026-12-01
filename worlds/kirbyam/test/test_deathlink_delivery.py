@@ -54,6 +54,7 @@ def deathlink_session(mock_bizhawk_context, deathlink_clock):
         stack.enter_context(patch.object(client, '_health_protocol_ready', AsyncMock(return_value=True)))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.read', side_effect=box.read))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.write', side_effect=box.write))
+        stack.enter_context(patch('worlds.kirbyam.client.bizhawk.guarded_write', side_effect=box.guarded_write))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.display_message', display))
         yield client, ctx, box, hp, display
 

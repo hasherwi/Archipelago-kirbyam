@@ -46,14 +46,14 @@ async def test_disconnect_before_nested_health_validation_is_quiet(mock_bizhawk_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('boundary', ['identity', 'hub_before', 'hub_after'])
+@pytest.mark.parametrize('hub_marker_required', [False, True])
 @pytest.mark.parametrize('change', ['reset', 'close', 'server', 'socket', 'slot', 'slot_data'])
-async def test_expired_rom_poll_is_quiet_and_has_no_side_effects(mock_bizhawk_context, boundary, change):
+async def test_expired_rom_poll_is_quiet_and_has_no_side_effects(mock_bizhawk_context, hub_marker_required, change):
     client = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context
     memory = _identity(client, ctx, 2, 6, 10)
-    if boundary == 'hub_before':
+    if hub_marker_required:
         ctx.slot_data['hub_connection_protocol_version'] = 2
         memory[HUB_MARKER_OFFSET, 'ROM'] = HUB_MARKER
     original_server = ctx.server
@@ -67,8 +67,9 @@ async def test_expired_rom_poll_is_quiet_and_has_no_side_effects(mock_bizhawk_co
 
     async def read(_, requests):
         nonlocal changed
-        is_identity = any(a == 0xA0 for a, _, _ in requests)
-        if not changed and ((boundary == 'identity') == is_identity):
+        assert any(a == 0xA0 for a, _, _ in requests)
+        assert any(a == HUB_MARKER_OFFSET for a, _, _ in requests)
+        if not changed:
             changed = True
             if change == 'reset':
                 CommonContext.reset_server_state(ctx)
@@ -442,6 +443,11 @@ async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, mo
     monkeypatch.setattr(client, '_received_item_history_ready', lambda _: False)
     hit = False
     wrong_rom = False
+    death_memory = {
+        client._native_addr("ai_kirby_state_native"): (300).to_bytes(4, "little"),
+        client._native_addr("demo_playback_flags_native"): bytes(4),
+        client._native_addr("kirby_hp_native"): b"\x03",
+    }
 
     async def read(_, requests):
         nonlocal hit, send, wrong_rom
@@ -465,7 +471,7 @@ async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, mo
         return [
             (bytes(16) if wrong_rom else auth) if address == data.rom_addresses['gArchipelagoInfo'] else
             ((1 << bit).to_bytes(4, 'little') if phase == 'chest' else
-             bytes([0 if wrong_rom else 3]).ljust(size, b'\0') if phase == 'death' else
+             death_memory.get(address, bytes(size)) if phase == 'death' else
              (11).to_bytes(size, 'little') if phase == 'persistent' else bytes(size))
             for address, size, _ in requests
         ]

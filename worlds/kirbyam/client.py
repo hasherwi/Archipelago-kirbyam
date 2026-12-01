@@ -2225,74 +2225,79 @@ class KirbyAmClient(BizHawkClient):
             return False
         version = getattr(self, "_health_protocol_version", 1)
         try:
-            if goal_slot_version(slot):
-                marker = (await runtime.read(ctx.bizhawk_ctx, [(GOAL_MARKER_OFFSET, 8, "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != GOAL_MARKER:
-                    raise ValueError("ROM and slot Goal Game versions differ")
-            # The GBA bus remains addressable for older, shorter ROMs. Their
-            # mirrored/open-bus bytes have no Phone marker and remain legacy.
-            # Probe on every poll so a ROM/config swap cannot reuse permission.
-            config = (await runtime.read(ctx.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")]))[0]
-            if session_expired():
-                return False
-            phone_version = validate_phone_pairing(slot, bytes(config))
-            if not phone_version and any(getattr(item, "item", 0) == PHONE_ITEM_ID
-                                         for item in getattr(ctx, "items_received", ())):
-                raise ValueError("Phone item received without a compatible slot")
+            goal_version = goal_slot_version(slot)
             physical_version = slot.get("physical_check_save_version")
-            if physical_version is not None or slot.get("goal") == Goal.option_full_completion:
-                from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker
-                expected = physical_check_save_marker(physical_version)
-                if expected is None:
-                    raise ValueError("unsupported physical check save protocol")
-                marker = (await runtime.read(ctx.bizhawk_ctx, [(FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != expected:
-                    raise ValueError("physical check persistence requires a regenerated ROM patch")
             copy_room_version = copy_room_slot_version(slot)
-            if copy_room_version:
-                marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != COPY_ROOM_MARKER:
-                    raise ValueError("ROM and slot Copy Ability Room versions differ")
-            elif any(getattr(item, "item", 0) == COPY_ROOM_ITEM_ID
-                     for item in getattr(ctx, "items_received", ())):
-                raise ValueError("Copy Ability Room item received without a compatible slot")
             hub_version = hub_slot_version(slot)
-            if hub_version:
-                marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != HUB_MARKER:
-                    raise ValueError("ROM and slot Hub versions differ")
-            elif any(item_id in _HUB_PROTOCOL_ITEM_IDS or item_id in _RETIRED_HUB_DRAFT_ITEM_IDS
-                     for item_id in (getattr(item, "item", 0) for item in getattr(ctx, "items_received", ()))):
-                raise ValueError("Hub items received without a compatible Hub slot")
             plan = _slot_vitality_plan(slot)
             slot_version = slot.get("health_protocol_version", 1)
             if type(slot_version) is not int or slot_version != version:
                 raise ValueError("ROM and slot health versions differ")
-            if version == 1:
-                if plan.count > 4:
-                    raise ValueError("legacy ROM supports only four counters")
-                if self._health_rom_auth is None and not require_identity and runtime.active_poll.get() is None:
-                    return True
-            if version not in (1, 2) or self._health_rom_auth is None:
+            if version == 1 and plan.count > 4:
+                raise ValueError("legacy ROM supports only four counters")
+            rom_auth = self._health_rom_auth
+            legacy_probe_only = (version == 1 and rom_auth is None and not require_identity
+                                 and runtime.active_poll.get() is None)
+            if version not in (1, 2) or (rom_auth is None and not legacy_probe_only):
                 raise ValueError("unvalidated health protocol")
+
+            # One connector request gives the slot validators a coherent ROM snapshot.
+            # Probe Phone on the bus so older, shorter ROMs remain addressable.
+            phone_probe = (PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")
+            probes = [phone_probe]
+            markers: list[tuple[tuple[int, int, str], bytes, bool, str]] = []
+            if goal_version:
+                markers.append(((GOAL_MARKER_OFFSET, len(GOAL_MARKER), "ROM"), GOAL_MARKER, True,
+                                "ROM and slot Goal Game versions differ"))
+            if physical_version is not None or slot.get("goal") == Goal.option_full_completion:
+                from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker
+
+                expected = physical_check_save_marker(physical_version)
+                if expected is None:
+                    raise ValueError("unsupported physical check save protocol")
+                markers.append(((FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM"), expected, True,
+                                "physical check persistence requires a regenerated ROM patch"))
+            if copy_room_version or version == 2:
+                markers.append(((COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), "ROM"), COPY_ROOM_MARKER,
+                                bool(copy_room_version), "ROM and slot Copy Ability Room versions differ"
+                                if copy_room_version else "Copy Ability Room ROM requires a compatible slot"))
+            if hub_version or version == 2:
+                markers.append(((HUB_MARKER_OFFSET, len(HUB_MARKER), "ROM"), HUB_MARKER,
+                                bool(hub_version), "ROM and slot Hub versions differ"
+                                if hub_version else "Hub ROM requires a compatible slot"))
+            probes.extend(probe for probe, _, _, _ in markers)
             auth_addr = data.rom_addresses["gArchipelagoInfo"]
-            title, config, auth = await runtime.read(ctx.bizhawk_ctx, [
-                (0xA0, 12, "ROM"), (HEALTH_CONFIG_OFFSET, 4, "ROM"),
-                (auth_addr, _AUTH_TOKEN_SIZE, "ROM")])
+            identity_probes = [(0xA0, 12, "ROM"), (HEALTH_CONFIG_OFFSET, 4, "ROM"),
+                               (auth_addr, _AUTH_TOKEN_SIZE, "ROM")]
+            if not legacy_probe_only:
+                probes.extend(identity_probes)
+
+            values = await runtime.read(ctx.bizhawk_ctx, probes)
             if session_expired():
                 return False
-            if len(title) != 12 or len(config) != 4 or len(auth) != _AUTH_TOKEN_SIZE:
+            if len(values) != len(probes):
                 raise ValueError("truncated ROM identity")
-            if (bytes(auth) != self._health_rom_auth or
-                    base64.b64encode(auth).decode() != getattr(ctx, "auth", None)):
+            snapshot = dict(zip(probes, values))
+            for probe, expected, present, error in markers:
+                if (bytes(snapshot[probe]) == expected) != present:
+                    raise ValueError(error)
+            phone_version = validate_phone_pairing(slot, bytes(snapshot[phone_probe]))
+            if not all((phone_version, copy_room_version, hub_version)):
+                received = {getattr(item, "item", 0) for item in getattr(ctx, "items_received", ())}
+                if not phone_version and PHONE_ITEM_ID in received:
+                    raise ValueError("Phone item received without a compatible slot")
+                if not copy_room_version and COPY_ROOM_ITEM_ID in received:
+                    raise ValueError("Copy Ability Room item received without a compatible slot")
+                if not hub_version and (received & _HUB_PROTOCOL_ITEM_IDS
+                                        or any(item_id in _RETIRED_HUB_DRAFT_ITEM_IDS for item_id in received)):
+                    raise ValueError("Hub items received without a compatible Hub slot")
+            if legacy_probe_only:
+                return True
+
+            title, config, auth = (snapshot[probe] for probe in identity_probes)
+            if any(len(value) != probe[1] for value, probe in zip((title, config, auth), identity_probes)):
+                raise ValueError("truncated ROM identity")
+            if (bytes(auth) != rom_auth or base64.b64encode(auth).decode() != getattr(ctx, "auth", None)):
                 raise ValueError("ROM authentication changed")
             if version == 1:
                 if bytes(title).rstrip(b"\0").lower() != EXPECTED_ROM_HEADER_TITLE.encode():
@@ -2300,18 +2305,6 @@ class KirbyAmClient(BizHawkClient):
             else:
                 validate_health_protocol(bytes(title).rstrip(b"\0"),
                                          int.from_bytes(config, "little"), slot_version, plan)
-                if not copy_room_version:
-                    marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
-                    if session_expired():
-                        return False
-                    if bytes(marker) == COPY_ROOM_MARKER:
-                        raise ValueError("Copy Ability Room ROM requires a compatible slot")
-                if not hub_version:
-                    marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
-                    if session_expired():
-                        return False
-                    if bytes(marker) == HUB_MARKER:
-                        raise ValueError("Hub ROM requires a compatible Hub slot")
             runtime.bind_validated_rom(ctx, (auth_addr, bytes(auth), "ROM"))
             return True
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError,
@@ -2430,14 +2423,11 @@ class KirbyAmClient(BizHawkClient):
             )
             if not gameplay_active:
                 if defer_reason == "non_gameplay_kirby_dead":
-                    # Death observation must survive the gate that blocks fresh
-                    # item writes. A link received while dead belongs to this
-                    # death, not the next respawn; do not write HP here.
-                    if self._death_link_enabled is True and self._incoming_death_link_pending:
-                        self._incoming_death_link_pending = False
-                        self._last_local_alive_state = False
-                        self._suppress_next_local_death_send = False
+                    # Keep real death observation active while delivery is paused.
                     await self._poll_and_send_local_death_link(ctx)
+                else:
+                    self._last_local_alive_state = None
+                    self._suppress_next_local_death_send = False
                 was_deferred = self._last_runtime_gate_reason is not None
                 if self._last_runtime_gate_reason != defer_reason:
                     self._log_verbose(
@@ -3234,39 +3224,60 @@ class KirbyAmClient(BizHawkClient):
         self._received_death_links.append(identity)
         self._incoming_death_link_pending = True
 
+    async def _death_link_snapshot(
+        self, ctx: KirbyAmBizHawkClientContext,
+    ) -> tuple[int, int, list[tuple[int, bytes, str]]] | None:
+        """Read native gameplay and HP together, retaining the write guards."""
+        guards: list[tuple[int, bytes, str]] = []
+        active, reason, _ = await self._runtime_gameplay_state(ctx, evidence_guards=guards)
+        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
+        if hp_addr is None or self._native_addr(_DEMO_PLAYBACK_FLAGS_ADDR_KEY) is None:
+            return None
+        hp = next((raw for addr, raw, _ in guards if addr == hp_addr), None)
+        if hp is None or len(hp) != _KIRBY_HP_READ_WIDTH:
+            return None
+        # A zero HP value on the title screen or in credits is not a death.
+        if not active and reason != "non_gameplay_kirby_dead":
+            return None
+        return hp_addr, self._s8(hp), guards
+
+    def _consume_death_link_while_dead(self) -> None:
+        # A link received while already dead belongs to that death, not the next life.
+        self._incoming_death_link_pending = False
+        self._last_local_alive_state = False
+        self._suppress_next_local_death_send = False
+
     async def _apply_pending_death_link(self, ctx: "BizHawkClientContext") -> None:
-        """Apply queued DeathLink by zeroing Kirby HP once gameplay is active."""
+        """Apply a queued link only while the observed gameplay is still current."""
         if self._death_link_enabled is not True or not self._incoming_death_link_pending:
             return
-
-        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
-        if hp_addr is None:
+        snapshot = await self._death_link_snapshot(ctx)
+        if snapshot is None:
             return
-
-        current_hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
-        current_hp = self._s8(current_hp_raw)
-        if current_hp <= 0:
-            self._incoming_death_link_pending = False
-            self._last_local_alive_state = False
+        hp_addr, hp, guards = snapshot
+        if hp <= 0:
+            self._consume_death_link_while_dead()
             return
-
-        await runtime.write(ctx.bizhawk_ctx, [(hp_addr, (0).to_bytes(1, "little"), "System Bus")])
+        if not await runtime.guarded_write(ctx.bizhawk_ctx, [(hp_addr, b"\0", "System Bus")], guards):
+            return
         self._incoming_death_link_pending = False
         self._suppress_next_local_death_send = True
         self._log_verbose("info", "KirbyAM: applied incoming DeathLink (hp_addr=0x%08X)", hp_addr)
 
     async def _poll_and_send_local_death_link(self, ctx: "BizHawkClientContext") -> None:
-        """Send DeathLink once per alive->dead transition, with loop suppression for received links."""
+        """Send DeathLink once per observed gameplay death, with loop suppression."""
         if self._death_link_enabled is not True:
             return
-
-        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
-        if hp_addr is None:
+        snapshot = await self._death_link_snapshot(ctx)
+        if snapshot is None:
+            self._last_local_alive_state = None
+            self._suppress_next_local_death_send = False
             return
-
-        hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
-        hp_value = self._s8(hp_raw)
-        alive_now = hp_value > 0
+        _, hp, _ = snapshot
+        alive_now = hp > 0
+        if not alive_now and self._incoming_death_link_pending:
+            self._consume_death_link_while_dead()
+            return
 
         if self._last_local_alive_state is None:
             self._last_local_alive_state = alive_now
@@ -3359,7 +3370,9 @@ class KirbyAmClient(BizHawkClient):
                                    for (address, _size, domain), value in zip(final_reads, final))
         return valid
 
-    async def _runtime_gameplay_state(self, ctx: KirbyAmBizHawkClientContext) -> tuple[bool, str, int | None]:
+    async def _runtime_gameplay_state(
+        self, ctx: KirbyAmBizHawkClientContext, *, evidence_guards: list[tuple[int, bytes, str]] | None = None,
+    ) -> tuple[bool, str, int | None]:
         """
         Classify whether gameplay-active polling/delivery is safe for this frame.
 
@@ -3388,6 +3401,10 @@ class KirbyAmClient(BizHawkClient):
             reads.append((heartbeat_addr, 4, "System Bus"))
 
         raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
+        if evidence_guards is not None and (
+                len(raw_values) != len(reads)
+                or any(len(raw) != size for (_, size, _), raw in zip(reads, raw_values))):
+            return False, "gate_signal_unavailable", None
         ai_state = self._u32_le(raw_values[0])
         next_read_index = 1
 
@@ -3408,10 +3425,11 @@ class KirbyAmClient(BizHawkClient):
         reason: str
         gameplay_active: bool
         post_clear_active = False
+        task_guards: list[tuple[int, bytes, str]] | None = [] if evidence_guards is not None else None
         if (ai_state in (_GOAL_STATE_DARK_MIND_CLEAR, _GOAL_STATE_FULL_CLEAR)
                 and demo_flags is not None and not demo_flags & _POST_CLEAR_NON_GAMEPLAY_FLAGS
                 and current_hp is not None):
-            post_clear_active = await self._post_clear_player_task_active(ctx, current_hp)
+            post_clear_active = await self._post_clear_player_task_active(ctx, current_hp, evidence_guards=task_guards)
 
         if ai_state < _AI_STATE_CUTSCENE_THRESHOLD:
             reason = "non_gameplay_tutorial_or_menu"
@@ -3454,6 +3472,14 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_logged_demo_flags = demo_flags
 
+        if evidence_guards is not None:
+            evidence_guards.extend((address, value, domain)
+                                   for (address, _size, domain), value in zip(reads, raw_values)
+                                   if address != heartbeat_addr)
+            if task_guards:
+                # Use the later task sample for overlapping fields (HP, demo flags).
+                by_address = {(address, domain): value for address, value, domain in [*evidence_guards, *task_guards]}
+                evidence_guards[:] = [(address, value, domain) for (address, domain), value in by_address.items()]
         return gameplay_active, reason, ai_state
 
     async def _log_boss_shard_debug_window(

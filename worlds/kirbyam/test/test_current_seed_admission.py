@@ -110,10 +110,16 @@ async def test_current_slot_and_current_patch_pass_native_identity_contract(
         (PHONE_CONFIG_BUS_ADDRESS, "System Bus"): PHONE_ENABLED_CONFIG,
     })
 
+    batches = []
+
     async def read(_, requests):
+        batches.append(requests)
         return [memory[address, domain] for address, _, domain in requests]
 
     monkeypatch.setattr(bizhawk, "read", read)
     BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": generated_slot})
     assert not client._connected_slot_rejected
     assert await client._health_protocol_ready(ctx)
+    batch, = batches
+    assert len(batch) == len(memory)
+    assert {(address, domain) for address, _, domain in batch} == set(memory)

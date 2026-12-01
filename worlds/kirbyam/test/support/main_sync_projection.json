@@ -5829,6 +5829,423 @@
               "main": []
             }
           ]
+        },
+        {
+          "scope": "Sample native gameplay at DeathLink handling and batch ROM protocol preflight.",
+          "integrated_sha256": "cc7e04952baa6a6767b73b9fdfcea7d7374129931c3826d2bd6e4ac96e09dbf6",
+          "previous_sha256": "2d776b31c59eae2f5d97e4a6324dfda7f8a7c2659533c66233cc1528f4b2bca3",
+          "reverse_slices": [
+            {
+              "start": 2227,
+              "stop": 2228,
+              "current": [
+                "            goal_version = goal_slot_version(slot)\n"
+              ],
+              "main": [
+                "            if goal_slot_version(slot):\n",
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(GOAL_MARKER_OFFSET, 8, \"ROM\")]))[0]\n",
+                "                if session_expired():\n",
+                "                    return False\n",
+                "                if bytes(marker) != GOAL_MARKER:\n",
+                "                    raise ValueError(\"ROM and slot Goal Game versions differ\")\n",
+                "            # The GBA bus remains addressable for older, shorter ROMs. Their\n",
+                "            # mirrored/open-bus bytes have no Phone marker and remain legacy.\n",
+                "            # Probe on every poll so a ROM/config swap cannot reuse permission.\n",
+                "            config = (await runtime.read(ctx.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, \"System Bus\")]))[0]\n",
+                "            if session_expired():\n",
+                "                return False\n",
+                "            phone_version = validate_phone_pairing(slot, bytes(config))\n",
+                "            if not phone_version and any(getattr(item, \"item\", 0) == PHONE_ITEM_ID\n",
+                "                                         for item in getattr(ctx, \"items_received\", ())):\n",
+                "                raise ValueError(\"Phone item received without a compatible slot\")\n"
+              ]
+            },
+            {
+              "start": 2229,
+              "stop": 2229,
+              "current": [],
+              "main": [
+                "            if physical_version is not None or slot.get(\"goal\") == Goal.option_full_completion:\n",
+                "                from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker\n",
+                "                expected = physical_check_save_marker(physical_version)\n",
+                "                if expected is None:\n",
+                "                    raise ValueError(\"unsupported physical check save protocol\")\n",
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(FULL_COMPLETION_MARKER_OFFSET, len(expected), \"ROM\")]))[0]\n",
+                "                if session_expired():\n",
+                "                    return False\n",
+                "                if bytes(marker) != expected:\n",
+                "                    raise ValueError(\"physical check persistence requires a regenerated ROM patch\")\n"
+              ]
+            },
+            {
+              "start": 2230,
+              "stop": 2230,
+              "current": [],
+              "main": [
+                "            if copy_room_version:\n",
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, \"ROM\")]))[0]\n",
+                "                if session_expired():\n",
+                "                    return False\n",
+                "                if bytes(marker) != COPY_ROOM_MARKER:\n",
+                "                    raise ValueError(\"ROM and slot Copy Ability Room versions differ\")\n",
+                "            elif any(getattr(item, \"item\", 0) == COPY_ROOM_ITEM_ID\n",
+                "                     for item in getattr(ctx, \"items_received\", ())):\n",
+                "                raise ValueError(\"Copy Ability Room item received without a compatible slot\")\n"
+              ]
+            },
+            {
+              "start": 2231,
+              "stop": 2231,
+              "current": [],
+              "main": [
+                "            if hub_version:\n",
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, \"ROM\")]))[0]\n",
+                "                if session_expired():\n",
+                "                    return False\n",
+                "                if bytes(marker) != HUB_MARKER:\n",
+                "                    raise ValueError(\"ROM and slot Hub versions differ\")\n",
+                "            elif any(item_id in _HUB_PROTOCOL_ITEM_IDS or item_id in _RETIRED_HUB_DRAFT_ITEM_IDS\n",
+                "                     for item_id in (getattr(item, \"item\", 0) for item in getattr(ctx, \"items_received\", ()))):\n",
+                "                raise ValueError(\"Hub items received without a compatible Hub slot\")\n"
+              ]
+            },
+            {
+              "start": 2235,
+              "stop": 2241,
+              "current": [
+                "            if version == 1 and plan.count > 4:\n",
+                "                raise ValueError(\"legacy ROM supports only four counters\")\n",
+                "            rom_auth = self._health_rom_auth\n",
+                "            legacy_probe_only = (version == 1 and rom_auth is None and not require_identity\n",
+                "                                 and runtime.active_poll.get() is None)\n",
+                "            if version not in (1, 2) or (rom_auth is None and not legacy_probe_only):\n"
+              ],
+              "main": [
+                "            if version == 1:\n",
+                "                if plan.count > 4:\n",
+                "                    raise ValueError(\"legacy ROM supports only four counters\")\n",
+                "                if self._health_rom_auth is None and not require_identity and runtime.active_poll.get() is None:\n",
+                "                    return True\n",
+                "            if version not in (1, 2) or self._health_rom_auth is None:\n"
+              ]
+            },
+            {
+              "start": 2242,
+              "stop": 2268,
+              "current": [
+                "\n",
+                "            # One connector request gives the slot validators a coherent ROM snapshot.\n",
+                "            # Probe Phone on the bus so older, shorter ROMs remain addressable.\n",
+                "            phone_probe = (PHONE_CONFIG_BUS_ADDRESS, 12, \"System Bus\")\n",
+                "            probes = [phone_probe]\n",
+                "            markers: list[tuple[tuple[int, int, str], bytes, bool, str]] = []\n",
+                "            if goal_version:\n",
+                "                markers.append(((GOAL_MARKER_OFFSET, len(GOAL_MARKER), \"ROM\"), GOAL_MARKER, True,\n",
+                "                                \"ROM and slot Goal Game versions differ\"))\n",
+                "            if physical_version is not None or slot.get(\"goal\") == Goal.option_full_completion:\n",
+                "                from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker\n",
+                "\n",
+                "                expected = physical_check_save_marker(physical_version)\n",
+                "                if expected is None:\n",
+                "                    raise ValueError(\"unsupported physical check save protocol\")\n",
+                "                markers.append(((FULL_COMPLETION_MARKER_OFFSET, len(expected), \"ROM\"), expected, True,\n",
+                "                                \"physical check persistence requires a regenerated ROM patch\"))\n",
+                "            if copy_room_version or version == 2:\n",
+                "                markers.append(((COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), \"ROM\"), COPY_ROOM_MARKER,\n",
+                "                                bool(copy_room_version), \"ROM and slot Copy Ability Room versions differ\"\n",
+                "                                if copy_room_version else \"Copy Ability Room ROM requires a compatible slot\"))\n",
+                "            if hub_version or version == 2:\n",
+                "                markers.append(((HUB_MARKER_OFFSET, len(HUB_MARKER), \"ROM\"), HUB_MARKER,\n",
+                "                                bool(hub_version), \"ROM and slot Hub versions differ\"\n",
+                "                                if hub_version else \"Hub ROM requires a compatible slot\"))\n",
+                "            probes.extend(probe for probe, _, _, _ in markers)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2269,
+              "stop": 2275,
+              "current": [
+                "            identity_probes = [(0xA0, 12, \"ROM\"), (HEALTH_CONFIG_OFFSET, 4, \"ROM\"),\n",
+                "                               (auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]\n",
+                "            if not legacy_probe_only:\n",
+                "                probes.extend(identity_probes)\n",
+                "\n",
+                "            values = await runtime.read(ctx.bizhawk_ctx, probes)\n"
+              ],
+              "main": [
+                "            title, config, auth = await runtime.read(ctx.bizhawk_ctx, [\n",
+                "                (0xA0, 12, \"ROM\"), (HEALTH_CONFIG_OFFSET, 4, \"ROM\"),\n",
+                "                (auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")])\n"
+              ]
+            },
+            {
+              "start": 2277,
+              "stop": 2278,
+              "current": [
+                "            if len(values) != len(probes):\n"
+              ],
+              "main": [
+                "            if len(title) != 12 or len(config) != 4 or len(auth) != _AUTH_TOKEN_SIZE:\n"
+              ]
+            },
+            {
+              "start": 2279,
+              "stop": 2300,
+              "current": [
+                "            snapshot = dict(zip(probes, values))\n",
+                "            for probe, expected, present, error in markers:\n",
+                "                if (bytes(snapshot[probe]) == expected) != present:\n",
+                "                    raise ValueError(error)\n",
+                "            phone_version = validate_phone_pairing(slot, bytes(snapshot[phone_probe]))\n",
+                "            if not all((phone_version, copy_room_version, hub_version)):\n",
+                "                received = {getattr(item, \"item\", 0) for item in getattr(ctx, \"items_received\", ())}\n",
+                "                if not phone_version and PHONE_ITEM_ID in received:\n",
+                "                    raise ValueError(\"Phone item received without a compatible slot\")\n",
+                "                if not copy_room_version and COPY_ROOM_ITEM_ID in received:\n",
+                "                    raise ValueError(\"Copy Ability Room item received without a compatible slot\")\n",
+                "                if not hub_version and (received & _HUB_PROTOCOL_ITEM_IDS\n",
+                "                                        or any(item_id in _RETIRED_HUB_DRAFT_ITEM_IDS for item_id in received)):\n",
+                "                    raise ValueError(\"Hub items received without a compatible Hub slot\")\n",
+                "            if legacy_probe_only:\n",
+                "                return True\n",
+                "\n",
+                "            title, config, auth = (snapshot[probe] for probe in identity_probes)\n",
+                "            if any(len(value) != probe[1] for value, probe in zip((title, config, auth), identity_probes)):\n",
+                "                raise ValueError(\"truncated ROM identity\")\n",
+                "            if (bytes(auth) != rom_auth or base64.b64encode(auth).decode() != getattr(ctx, \"auth\", None)):\n"
+              ],
+              "main": [
+                "            if (bytes(auth) != self._health_rom_auth or\n",
+                "                    base64.b64encode(auth).decode() != getattr(ctx, \"auth\", None)):\n"
+              ]
+            },
+            {
+              "start": 2307,
+              "stop": 2307,
+              "current": [],
+              "main": [
+                "                if not copy_room_version:\n",
+                "                    marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, \"ROM\")]))[0]\n",
+                "                    if session_expired():\n",
+                "                        return False\n",
+                "                    if bytes(marker) == COPY_ROOM_MARKER:\n",
+                "                        raise ValueError(\"Copy Ability Room ROM requires a compatible slot\")\n",
+                "                if not hub_version:\n",
+                "                    marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, \"ROM\")]))[0]\n",
+                "                    if session_expired():\n",
+                "                        return False\n",
+                "                    if bytes(marker) == HUB_MARKER:\n",
+                "                        raise ValueError(\"Hub ROM requires a compatible Hub slot\")\n"
+              ]
+            },
+            {
+              "start": 2425,
+              "stop": 2426,
+              "current": [
+                "                    # Keep real death observation active while delivery is paused.\n"
+              ],
+              "main": [
+                "                    # Death observation must survive the gate that blocks fresh\n",
+                "                    # item writes. A link received while dead belongs to this\n",
+                "                    # death, not the next respawn; do not write HP here.\n",
+                "                    if self._death_link_enabled is True and self._incoming_death_link_pending:\n",
+                "                        self._incoming_death_link_pending = False\n",
+                "                        self._last_local_alive_state = False\n",
+                "                        self._suppress_next_local_death_send = False\n"
+              ]
+            },
+            {
+              "start": 2427,
+              "stop": 2430,
+              "current": [
+                "                else:\n",
+                "                    self._last_local_alive_state = None\n",
+                "                    self._suppress_next_local_death_send = False\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3226,
+              "stop": 3249,
+              "current": [
+                "    async def _death_link_snapshot(\n",
+                "        self, ctx: KirbyAmBizHawkClientContext,\n",
+                "    ) -> tuple[int, int, list[tuple[int, bytes, str]]] | None:\n",
+                "        \"\"\"Read native gameplay and HP together, retaining the write guards.\"\"\"\n",
+                "        guards: list[tuple[int, bytes, str]] = []\n",
+                "        active, reason, _ = await self._runtime_gameplay_state(ctx, evidence_guards=guards)\n",
+                "        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)\n",
+                "        if hp_addr is None or self._native_addr(_DEMO_PLAYBACK_FLAGS_ADDR_KEY) is None:\n",
+                "            return None\n",
+                "        hp = next((raw for addr, raw, _ in guards if addr == hp_addr), None)\n",
+                "        if hp is None or len(hp) != _KIRBY_HP_READ_WIDTH:\n",
+                "            return None\n",
+                "        # A zero HP value on the title screen or in credits is not a death.\n",
+                "        if not active and reason != \"non_gameplay_kirby_dead\":\n",
+                "            return None\n",
+                "        return hp_addr, self._s8(hp), guards\n",
+                "\n",
+                "    def _consume_death_link_while_dead(self) -> None:\n",
+                "        # A link received while already dead belongs to that death, not the next life.\n",
+                "        self._incoming_death_link_pending = False\n",
+                "        self._last_local_alive_state = False\n",
+                "        self._suppress_next_local_death_send = False\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3250,
+              "stop": 3251,
+              "current": [
+                "        \"\"\"Apply a queued link only while the observed gameplay is still current.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"Apply queued DeathLink by zeroing Kirby HP once gameplay is active.\"\"\"\n"
+              ]
+            },
+            {
+              "start": 3253,
+              "stop": 3255,
+              "current": [
+                "        snapshot = await self._death_link_snapshot(ctx)\n",
+                "        if snapshot is None:\n"
+              ],
+              "main": [
+                "\n",
+                "        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)\n",
+                "        if hp_addr is None:\n"
+              ]
+            },
+            {
+              "start": 3256,
+              "stop": 3259,
+              "current": [
+                "        hp_addr, hp, guards = snapshot\n",
+                "        if hp <= 0:\n",
+                "            self._consume_death_link_while_dead()\n"
+              ],
+              "main": [
+                "\n",
+                "        current_hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, \"System Bus\")]))[0]\n",
+                "        current_hp = self._s8(current_hp_raw)\n",
+                "        if current_hp <= 0:\n",
+                "            self._incoming_death_link_pending = False\n",
+                "            self._last_local_alive_state = False\n"
+              ]
+            },
+            {
+              "start": 3260,
+              "stop": 3262,
+              "current": [
+                "        if not await runtime.guarded_write(ctx.bizhawk_ctx, [(hp_addr, b\"\\0\", \"System Bus\")], guards):\n",
+                "            return\n"
+              ],
+              "main": [
+                "\n",
+                "        await runtime.write(ctx.bizhawk_ctx, [(hp_addr, (0).to_bytes(1, \"little\"), \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 3267,
+              "stop": 3268,
+              "current": [
+                "        \"\"\"Send DeathLink once per observed gameplay death, with loop suppression.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"Send DeathLink once per alive->dead transition, with loop suppression for received links.\"\"\"\n"
+              ]
+            },
+            {
+              "start": 3270,
+              "stop": 3274,
+              "current": [
+                "        snapshot = await self._death_link_snapshot(ctx)\n",
+                "        if snapshot is None:\n",
+                "            self._last_local_alive_state = None\n",
+                "            self._suppress_next_local_death_send = False\n"
+              ],
+              "main": [
+                "\n",
+                "        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)\n",
+                "        if hp_addr is None:\n"
+              ]
+            },
+            {
+              "start": 3275,
+              "stop": 3280,
+              "current": [
+                "        _, hp, _ = snapshot\n",
+                "        alive_now = hp > 0\n",
+                "        if not alive_now and self._incoming_death_link_pending:\n",
+                "            self._consume_death_link_while_dead()\n",
+                "            return\n"
+              ],
+              "main": [
+                "\n",
+                "        hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, \"System Bus\")]))[0]\n",
+                "        hp_value = self._s8(hp_raw)\n",
+                "        alive_now = hp_value > 0\n"
+              ]
+            },
+            {
+              "start": 3372,
+              "stop": 3375,
+              "current": [
+                "    async def _runtime_gameplay_state(\n",
+                "        self, ctx: KirbyAmBizHawkClientContext, *, evidence_guards: list[tuple[int, bytes, str]] | None = None,\n",
+                "    ) -> tuple[bool, str, int | None]:\n"
+              ],
+              "main": [
+                "    async def _runtime_gameplay_state(self, ctx: KirbyAmBizHawkClientContext) -> tuple[bool, str, int | None]:\n"
+              ]
+            },
+            {
+              "start": 3403,
+              "stop": 3407,
+              "current": [
+                "        if evidence_guards is not None and (\n",
+                "                len(raw_values) != len(reads)\n",
+                "                or any(len(raw) != size for (_, size, _), raw in zip(reads, raw_values))):\n",
+                "            return False, \"gate_signal_unavailable\", None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3427,
+              "stop": 3428,
+              "current": [
+                "        task_guards: list[tuple[int, bytes, str]] | None = [] if evidence_guards is not None else None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3431,
+              "stop": 3432,
+              "current": [
+                "            post_clear_active = await self._post_clear_player_task_active(ctx, current_hp, evidence_guards=task_guards)\n"
+              ],
+              "main": [
+                "            post_clear_active = await self._post_clear_player_task_active(ctx, current_hp)\n"
+              ]
+            },
+            {
+              "start": 3474,
+              "stop": 3482,
+              "current": [
+                "        if evidence_guards is not None:\n",
+                "            evidence_guards.extend((address, value, domain)\n",
+                "                                   for (address, _size, domain), value in zip(reads, raw_values)\n",
+                "                                   if address != heartbeat_addr)\n",
+                "            if task_guards:\n",
+                "                # Use the later task sample for overlapping fields (HP, demo flags).\n",
+                "                by_address = {(address, domain): value for address, value, domain in [*evidence_guards, *task_guards]}\n",
+                "                evidence_guards[:] = [(address, value, domain) for (address, domain), value in by_address.items()]\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },

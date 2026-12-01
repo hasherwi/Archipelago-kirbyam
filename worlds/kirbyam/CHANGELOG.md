@@ -38,6 +38,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Preserve queued DeathLinks when gameplay ends mid-poll, and don’t broadcast a death from credits or menus.
 - Recover near-miss Standard Shuffle assignments with one validated enemy/statue trade when a missing statue grant unlocks a reviewed route. The seed and combined grant counts stay the same.
 - Reject structurally invalid ROM patch data before replacing a built or installed APWorld.
 - Let mGBA connector exports recover from interrupted writes without overwriting edits.
@@ -63,6 +64,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Validate the ROM identity and protocol markers in one emulator read batch.
 - Reclaim redundant swaps before the bounded Standard Shuffle fallback, preserving the enemy and statue grant pools.
 - Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld, require every image linked by the palette gallery, and reject incomplete builds before replacing the last valid archive. Keep development material in the repository.
 - Reuse normalized room metadata for client room, area and visit lookups. Consolidate item catalog references, Phone protocol bytes, ROM address handling, and test fixtures. Keep Kirby-specific patch validation and generation diagnostics inside the APWorld, and update developer documentation (Issue #1171).
