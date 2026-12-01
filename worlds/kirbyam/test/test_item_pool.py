@@ -1293,3 +1293,55 @@ def test_plando_capacity_counts_a_shared_observed_lock_once():
     # Three blocks can name four locks, but only two simultaneous placements
     # are possible: the first pair competes for the same physical check.
     assert _unmatched_plando_claims(claims, targets, observed, set(observed)).total() == 1
+
+
+@pytest.mark.parametrize("seed", [4, 526])
+@pytest.mark.parametrize("synthetic", [False, True])
+@pytest.mark.parametrize("dead_pool_plan", [False, True])
+def test_pool_plando_mixed_names_share_one_block_budget(tmp_path, caplog, seed, synthetic, dead_pool_plan):
+    stone, sword = "Stone Ability", "Sword Ability"
+    targets = ["Room 1-CENTRAL_CIRCLE", "Room 1-01", "Room 1-02", "Room 1-10"]
+    plans = [
+        {"items": {stone: 2 if synthetic else 1, sword: 1}, "count": 3 if synthetic else 1,
+         "locations": targets, "force": True},
+        *({"item": item, "locations": targets, "force": False, "from_pool": False} for item in (stone, sword)),
+    ]
+    options = {}
+    if dead_pool_plan:
+        check = "Room 1-17"
+        options["exclude_locations"] = [check]
+        plans.append({"items": {stone: 1, sword: 1}, "count": 1, "location": check, "force": False})
+    player = _plando_kirby_yaml("First", planned=plans, **options)
+    if synthetic:
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Stone Ability'"):
+            generate_from_player_yamls(tmp_path, seed, player)
+        assert "Could not remove Stone Ability" in caplog.text
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, seed, player)
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"][1]
+    codes = {KirbyAmWorld.item_name_to_id[name] for name in (stone, sword)}
+    assert Counter(award[0] for award in locations.values() if award[0] in codes) == dict.fromkeys(codes, 2)
+    assert sum(locations[mw.get_location(check, 1).address][0] in codes for check in targets) == 3
+    assert "Could not remove" not in caplog.text
+    assert not mw.get_unfilled_locations()
+
+
+def test_plando_pool_capacity_can_reassign_required_locks_and_respects_name_caps():
+    from ..items import _PoolPlandoBlock, _max_optional_pool_locks
+
+    sword, stone = "Sword Ability", "Stone Ability"
+    required, first, second = [KirbyAmLocation(1, f"Check {index}", index) for index in range(1, 4)]
+    observed = {required: (1, sword), first: (1, stone), second: (1, stone)}
+    blocks = [
+        _PoolPlandoBlock(2, Counter({sword: 1, stone: 1}), set(observed)),
+        _PoolPlandoBlock(1, Counter({sword: 1}), {required}),
+    ]
+    # A Stone name quota still caps the two optional locks, even with two total
+    # places left. A tighter first block then has to move the required Sword.
+    assert _max_optional_pool_locks(blocks, observed, {required}, {first, second}) == 1
+    blocks[0] = _PoolPlandoBlock(1, blocks[0].offered, blocks[0].locations)
+    assert _max_optional_pool_locks(blocks, observed, {required}, {first, second}) == 1
+    assert _max_optional_pool_locks(blocks[:1], observed, {required}, {first, second}) == 0
