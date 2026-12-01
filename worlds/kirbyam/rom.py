@@ -16,6 +16,8 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from io import BytesIO
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING
 
 from settings import get_settings
@@ -214,6 +216,32 @@ def base_rom_prompt(allowed: bool) -> Iterator[None]:
         _BASE_ROM_PROMPT.reset(token)
 
 
+def _install_base_rom(destination: Path, selected: Path, contents: bytes) -> None:
+    """Install only the validated snapshot; failure leaves an existing copy alone."""
+    try:
+        if destination.samefile(selected):
+            return  # The stock picker would attempt to copy this file onto itself.
+    except FileNotFoundError:
+        pass
+    try:
+        if destination.read_bytes() == contents:
+            return
+    except FileNotFoundError:
+        pass
+
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=destination.parent, prefix=f".{destination.name}.", suffix=".tmp",
+                                delete=False) as staged:
+            temporary = Path(staged.name)
+            staged.write(contents)
+        # Windows must release the file before replacing the destination.
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
     game = "Kirby & The Amazing Mirror"
     # Calculated with PowerShell Command:
@@ -252,8 +280,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         # read normally. Take the configured value without that implicit IO.
         candidate = rom_type(object.__getattribute__(kirby_settings, "rom_file"))
 
-        def read_validated(source: settings.FilePath) -> bytes:
-            path = source.resolve()
+        def read_validated(path: Path) -> bytes:
             with open(path, "rb") as infile:
                 contents = infile.read()
             # Validate exactly the immutable buffer AP will patch and cache.
@@ -265,17 +292,21 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
             return contents
 
         try:
-            return read_validated(candidate)
+            return read_validated(Path(candidate.resolve()))
         except (ValueError, OSError) as error:
             allow_prompt = _BASE_ROM_PROMPT.get()
             if allow_prompt is None:
                 allow_prompt = Utils.gui_enabled
             if settings.no_gui or not allow_prompt:
                 raise
-            replacement = candidate.browse()
-            if replacement is None:
+            selection = Utils.open_filename(f"Select {rom_type.description}", [("GBA ROM", [".gba"])], candidate)
+            if not selection:
                 raise FileNotFoundError("No replacement KirbyAM base ROM selected.") from error
-            contents = read_validated(replacement)
+            selected = Path(selection)
+            contents = read_validated(selected)
+            replacement = rom_type(rom_type.copy_to) if rom_type.copy_to else rom_type(str(selected))
+            if rom_type.copy_to:
+                _install_base_rom(Path(replacement.resolve()), selected, contents)
             kirby_settings.rom_file = replacement
             cfg.save()
             return contents

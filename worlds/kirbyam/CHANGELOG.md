@@ -38,6 +38,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Recover a stale base-ROM path by reselecting an installed copy, and install a replacement atomically from the same validated bytes used for patching.
 - Preserve queued DeathLinks when gameplay ends mid-poll, and don’t broadcast a death from credits or menus.
 - Recover near-miss Standard Shuffle assignments with one validated enemy/statue trade when a missing statue grant unlocks a reviewed route. The seed and combined grant counts stay the same.
 - Reject structurally invalid ROM patch data before replacing a built or installed APWorld.

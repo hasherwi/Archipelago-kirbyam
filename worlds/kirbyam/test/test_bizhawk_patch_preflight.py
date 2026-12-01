@@ -160,13 +160,13 @@ def test_patcher_hashes_the_same_rom_bytes_it_returns(base_rom_patch, monkeypatc
     name, _wrong, valid, cfg = base_rom_patch
     expected = valid.read_bytes()
     rom_type = cfg.kirby_am_settings.KirbyAmRomFile
+    source = valid
     if select_replacement:
-        monkeypatch.setattr(Utils, "open_filename", Mock(return_value=str(valid)))
-        # The stock picker verifies the selected file and copies it here.
-        source = Path(rom_type(rom_type.copy_to).resolve())
+        monkeypatch.setattr(Utils, "open_filename", Mock(return_value=str(source)))
+        installed = Path(rom_type(rom_type.copy_to).resolve())
+        installed.write_bytes(b"Older invalid copy")
     else:
-        cfg.kirby_am_settings.rom_file = rom_type(str(valid))
-        source = valid
+        cfg.kirby_am_settings.rom_file = rom_type(str(source))
     replacement = name.parent / "synced.gba"
     changed = b"Local sync replaced the selected file"
     replacement.write_bytes(changed)
@@ -185,7 +185,7 @@ def test_patcher_hashes_the_same_rom_bytes_it_returns(base_rom_patch, monkeypatc
 
     def simulate_sync(path, mode="r", *args, **kwargs):
         stream = actual_open(path, mode, *args, **kwargs)
-        return replace_after_read(stream) if path == str(source) and mode == "rb" else stream
+        return replace_after_read(stream) if os.fspath(path) == str(source) and mode == "rb" else stream
 
     monkeypatch.setattr(builtins, "open", simulate_sync)
     _, output = mgba_launcher._patch_game(str(name), use_gui=select_replacement)
@@ -193,3 +193,67 @@ def test_patcher_hashes_the_same_rom_bytes_it_returns(base_rom_patch, monkeypatc
     assert Path(output).read_bytes() == expected
     assert open_read_counts == 1
     assert cfg.save.call_count == int(select_replacement)
+
+
+    if select_replacement:
+        assert installed.read_bytes() == expected
+
+
+@pytest.mark.parametrize("launcher", ["bizhawk", "mgba"])
+def test_can_reselect_already_installed_default_rom(base_rom_patch, monkeypatch, launcher):
+    name, wrong, valid, cfg = base_rom_patch
+    wrong.unlink()
+    rom_type = cfg.kirby_am_settings.KirbyAmRomFile
+    installed = Path(rom_type(rom_type.copy_to).resolve())
+    installed.write_bytes(valid.read_bytes())
+    select = Mock(return_value=str(installed))
+    monkeypatch.setattr(Utils, "open_filename", select)
+    monkeypatch.setattr(Utils, "messagebox", Mock())
+    if launcher == "bizhawk":
+        monkeypatch.setattr(context, "_run_game", Mock())
+        monkeypatch.setattr(context.Utils, "async_start", Mock())
+        assert context._patch_and_run_game(str(name)).get("player") == 1
+    else:
+        assert mgba_launcher._patch_game(str(name), use_gui=True)[0]["player"] == 1
+    cfg.save.assert_called_once()
+    assert name.with_suffix(".gba").read_bytes() == installed.read_bytes()
+
+
+def test_invalid_selection_preserves_existing_installation(base_rom_patch, monkeypatch):
+    name, wrong, valid, cfg = base_rom_patch
+    rom_type = cfg.kirby_am_settings.KirbyAmRomFile
+    installed = Path(rom_type(rom_type.copy_to).resolve())
+    installed.write_bytes(valid.read_bytes())
+    monkeypatch.setattr(Utils, "open_filename", Mock(return_value=str(wrong)))
+
+    with pytest.raises(ValueError, match="File hash does not match"):
+        mgba_launcher._patch_game(str(name), use_gui=True)
+
+    cfg.save.assert_not_called()
+    assert installed.read_bytes() == valid.read_bytes()
+    assert not name.with_suffix(".gba").exists()
+
+
+def test_failed_base_rom_publish_leaves_previous_copy_and_settings(base_rom_patch, monkeypatch):
+    name, wrong, valid, cfg = base_rom_patch
+    rom_type = cfg.kirby_am_settings.KirbyAmRomFile
+    installed = Path(rom_type(rom_type.copy_to).resolve())
+    previous = b"Earlier installation"
+    installed.write_bytes(previous)
+    monkeypatch.setattr(Utils, "open_filename", Mock(return_value=str(valid)))
+
+    def fail_replace(staged, destination):
+        assert destination == installed
+        assert staged.read_bytes() == valid.read_bytes()
+        assert installed.read_bytes() == previous
+        raise PermissionError("fixture destination locked")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(PermissionError, match="destination locked"):
+        mgba_launcher._patch_game(str(name), use_gui=True)
+
+    cfg.save.assert_not_called()
+    assert object.__getattribute__(cfg.kirby_am_settings, "rom_file") == str(wrong)
+    assert installed.read_bytes() == previous
+    assert not list(installed.parent.glob(f".{installed.name}.*.tmp"))
+    assert not name.with_suffix(".gba").exists()
