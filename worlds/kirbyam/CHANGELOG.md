@@ -38,6 +38,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Reject missing, disabled, or excluded Capture the Flag targets instead of accepting a goal the seed cannot complete.
 - Recover a stale base-ROM path by reselecting an installed copy, and install a replacement atomically from the same validated bytes used for patching.
 - Preserve queued DeathLinks when gameplay ends mid-poll, and don’t broadcast a death from credits or menus.
 - Recover near-miss Standard Shuffle assignments with one validated enemy/statue trade when a missing statue grant unlocks a reviewed route. The seed and combined grant counts stay the same.
@@ -65,6 +66,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Group physical locations once when sizing the item pool, retaining the existing fill order.
 - Validate the ROM identity and protocol markers in one emulator read batch.
 - Reclaim redundant swaps before the bounded Standard Shuffle fallback, preserving the enemy and statue grant pools.
 - Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld, require every image linked by the palette gallery, and reject incomplete builds before replacing the last valid archive. Keep development material in the repository.

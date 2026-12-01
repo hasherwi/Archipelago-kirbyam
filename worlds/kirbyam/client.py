@@ -280,7 +280,7 @@ def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:
     )
 
 
-def _current_seed_slot(slot: object) -> bool:
+def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> bool:
     """Recognize slot contracts the current producer always exports."""
     from .completion import PHYSICAL_CHECK_SAVE_VERSION
     from .tracker import validate_tracker_option_binding
@@ -313,7 +313,10 @@ def _current_seed_slot(slot: object) -> bool:
             options = tracker.get("options") if isinstance(tracker, dict) else None
             if not isinstance(options, dict):
                 return False
-            validate_tracker_option_binding(slot, options)
+            validate_tracker_option_binding(slot, options, active_ids=active_ids)
+        elif slot["goal"] == Goal.option_capture_the_flag:
+            # Exclusions are part of Tracker's export, not the server check list.
+            return False
     except ValueError:
         return False
     return True
@@ -6081,7 +6084,9 @@ class KirbyAmClient(BizHawkClient):
         if cmd == "Connected":
             self._received_item_history = None
             slot = getattr(ctx, "slot_data", None)
-            rejected = not _current_seed_slot(slot)
+            server_locations = getattr(ctx, "server_locations", None)
+            active_ids = server_locations if isinstance(server_locations, set) else None
+            rejected = not _current_seed_slot(slot, active_ids=active_ids)
             if rejected and not self._connected_slot_rejected:
                 self._log_verbose("debug", "KirbyAM: slot compatibility metadata rejected; ROM writes paused")
                 self._log_client("error", _REGENERATE_SEED_MESSAGE)

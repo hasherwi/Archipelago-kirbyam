@@ -6246,6 +6246,48 @@
               "main": []
             }
           ]
+        },
+        {
+          "scope": "Reject Capture the Flag targets not enabled for the connected slot.",
+          "integrated_sha256": "c5a411b3ca7c28e488fd4889ed4a8ef4d0130e11ed9ac777d20a05646666ec65",
+          "previous_sha256": "cc7e04952baa6a6767b73b9fdfcea7d7374129931c3826d2bd6e4ac96e09dbf6",
+          "reverse_slices": [
+            {
+              "start": 282,
+              "stop": 283,
+              "current": [
+                "def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> bool:\n"
+              ],
+              "main": [
+                "def _current_seed_slot(slot: object) -> bool:\n"
+              ]
+            },
+            {
+              "start": 315,
+              "stop": 319,
+              "current": [
+                "            validate_tracker_option_binding(slot, options, active_ids=active_ids)\n",
+                "        elif slot[\"goal\"] == Goal.option_capture_the_flag:\n",
+                "            # Exclusions are part of Tracker's export, not the server check list.\n",
+                "            return False\n"
+              ],
+              "main": [
+                "            validate_tracker_option_binding(slot, options)\n"
+              ]
+            },
+            {
+              "start": 6086,
+              "stop": 6089,
+              "current": [
+                "            server_locations = getattr(ctx, \"server_locations\", None)\n",
+                "            active_ids = server_locations if isinstance(server_locations, set) else None\n",
+                "            rejected = not _current_seed_slot(slot, active_ids=active_ids)\n"
+              ],
+              "main": [
+                "            rejected = not _current_seed_slot(slot)\n"
+              ]
+            }
+          ]
         }
       ]
     },

@@ -1,11 +1,12 @@
 """Seed-exact Universal Tracker reconstruction, independent of UT imports."""
 from collections import Counter
+from collections.abc import Set
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from BaseClasses import Item
 from Options import Choice, Range, Toggle
-from .capture_the_flag import flag_location_id
+from .capture_the_flag import flag_location_id, validate_flag_target
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .enemy_ability_data import resolve_slot_gateable_abilities
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
@@ -33,7 +34,9 @@ if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 
-def validate_tracker_option_binding(slot_data: Mapping[str, object], options: Mapping[str, object]) -> None:
+def validate_tracker_option_binding(
+    slot_data: Mapping[str, object], options: Mapping[str, object], *, active_ids: Set[int] | None = None,
+) -> None:
     """Keep the live client and Tracker bound to the same generated graph."""
     validate_tracker_goal_binding(slot_data, options)
     for name in _MIRRORED_GRAPH_OPTIONS:
@@ -55,6 +58,8 @@ def validate_tracker_option_binding(slot_data: Mapping[str, object], options: Ma
         if not valid:
             raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
+
+    validate_flag_target(slot_data, options, active_ids=active_ids)
 
 
 def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
@@ -89,8 +94,6 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         if key not in slot_data:
             raise ValueError(f"Missing Kirby tracker field: {key}")
     validate_tracker_option_binding(slot_data, options)
-    if options["goal"] == Goal.option_capture_the_flag and flag_location_id(slot_data) is None:
-        raise ValueError("Missing or invalid Kirby tracker Capture the Flag target.")
     candy912_fuse.enabled(slot_data)  # Reject invalid explicit seed intent.
     if not isinstance(tracker.get("precollected_items"), dict):
         raise ValueError("Missing Kirby tracker starting inventory.")

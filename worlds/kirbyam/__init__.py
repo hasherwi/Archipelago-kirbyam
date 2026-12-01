@@ -796,72 +796,33 @@ class KirbyAmWorld(World):
                 if isinstance(loc, KirbyAmLocation) and loc.address is not None
             ]
 
-            # Resolve fillable physical locations by category.
-            boss_locations: list[KirbyAmLocation] = []
-            map_chest_locations: list[KirbyAmLocation] = []
-            vitality_chest_locations: list[KirbyAmLocation] = []
-            sound_player_chest_locations: list[KirbyAmLocation] = []
-            hub_switch_locations: list[KirbyAmLocation] = []
-            lever_locations: list[KirbyAmLocation] = []
-            minor_chest_locations: list[KirbyAmLocation] = []
-            room_sanity_locations: list[KirbyAmLocation] = []
-            area_visit_locations: list[KirbyAmLocation] = []
-            goal_game_locations: list[KirbyAmLocation] = []
+            # Keep the existing fill order while counting each physical family only once.
+            by_category: dict[LocationCategory, list[KirbyAmLocation]] = {
+                category: [] for category in (
+                    LocationCategory.BOSS_DEFEAT, LocationCategory.MAP_CHEST,
+                    LocationCategory.VITALITY_CHEST, LocationCategory.SOUND_PLAYER_CHEST,
+                    LocationCategory.HUB_SWITCH, LocationCategory.LEVER, LocationCategory.MINOR_CHEST,
+                    LocationCategory.ROOM_SANITY, LocationCategory.AREA_VISIT, LocationCategory.GOAL_GAME,
+                )
+            }
             location_by_key: dict[str, KirbyAmLocation] = {}
             for loc in fill_locations:
                 if loc.key is None:
                     continue
                 location_by_key[loc.key] = loc
-                loc_meta = kirby_data.locations.get(loc.key)
-                if loc_meta is None:
-                    continue
-                if loc_meta.category == LocationCategory.BOSS_DEFEAT:
-                    boss_locations.append(loc)
-                elif loc_meta.category == LocationCategory.MAP_CHEST:
-                    map_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.VITALITY_CHEST:
-                    vitality_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.SOUND_PLAYER_CHEST:
-                    sound_player_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.HUB_SWITCH:
-                    hub_switch_locations.append(loc)
-                elif loc_meta.category == LocationCategory.LEVER:
-                    lever_locations.append(loc)
-                elif loc_meta.category == LocationCategory.MINOR_CHEST:
-                    minor_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.ROOM_SANITY:
-                    room_sanity_locations.append(loc)
-                elif loc_meta.category == LocationCategory.GOAL_GAME:
-                    goal_game_locations.append(loc)
-                elif loc_meta.category == LocationCategory.AREA_VISIT:
-                    area_visit_locations.append(loc)
+                meta = kirby_data.locations.get(loc.key)
+                if meta is not None and meta.category in by_category:
+                    by_category[meta.category].append(loc)
 
-            boss_locations.sort(key=lambda loc: loc.key or "")
-            map_chest_locations.sort(key=lambda loc: loc.key or "")
-            vitality_chest_locations.sort(key=lambda loc: loc.key or "")
-            sound_player_chest_locations.sort(key=lambda loc: loc.key or "")
-            hub_switch_locations.sort(key=lambda loc: loc.key or "")
-            lever_locations.sort(key=lambda loc: loc.key or "")
-            minor_chest_locations.sort(key=lambda loc: loc.key or "")
-            room_sanity_locations.sort(key=lambda loc: loc.key or "")
-            area_visit_locations.sort(key=lambda loc: loc.key or "")
-            goal_game_locations.sort(key=lambda loc: loc.key or "")
-
+            physical_locations = [
+                loc for category_locations in by_category.values()
+                for loc in sorted(category_locations, key=lambda loc: loc.key or "")
+            ]
             tutorial_hub_code = self._place_tutorial_hub_connection(location_by_key)
             locked_shard_count = 0
             randomized_item_codes: list[int] = []
-            if (
-                boss_locations
-                or map_chest_locations
-                or vitality_chest_locations
-                or sound_player_chest_locations
-                or hub_switch_locations
-                or lever_locations
-                or minor_chest_locations
-                or room_sanity_locations
-                or area_visit_locations
-                or goal_game_locations
-            ):
+            if physical_locations:
+                boss_locations = by_category[LocationCategory.BOSS_DEFEAT]
                 shard_item_codes = ITEM_POOL_POLICY.shard_codes
 
                 expected_boss_defeat_count = sum(
@@ -893,22 +854,7 @@ class KirbyAmWorld(World):
                         self.options.shards.current_key,
                     )
 
-                open_physical_locations = [
-                    loc
-                    for loc in (
-                        boss_locations
-                        + map_chest_locations
-                        + vitality_chest_locations
-                        + sound_player_chest_locations
-                        + hub_switch_locations
-                        + lever_locations
-                        + minor_chest_locations
-                        + room_sanity_locations
-                        + area_visit_locations
-                        + goal_game_locations
-                    )
-                    if loc.item is None
-                ]
+                open_physical_locations = [loc for loc in physical_locations if loc.item is None]
                 # An unresolved tutorial lock removes a location but does not
                 # remove its eventual reward from AP's pool until the reservation stage.
                 needed_pool_size = len(open_physical_locations) + int(
@@ -920,7 +866,7 @@ class KirbyAmWorld(World):
                 # native rewards and historical dormant location IDs are retained.
                 active_collection_item_codes = {
                     kirby_data.locations[loc.key].default_item
-                    for loc in minor_chest_locations if loc.key is not None
+                    for loc in by_category[LocationCategory.MINOR_CHEST] if loc.key is not None
                 }
                 # Weighted-slot eligibility is independent of AP classification.
                 weighted_item_codes = ITEM_POOL_POLICY.weighted_item_codes
@@ -1117,20 +1063,7 @@ class KirbyAmWorld(World):
                         self.player,
                     )
 
-            if (
-                (
-                    boss_locations
-                    or map_chest_locations
-                    or vitality_chest_locations
-                    or sound_player_chest_locations
-                    or hub_switch_locations
-                    or minor_chest_locations
-                    or room_sanity_locations
-                    or area_visit_locations
-                    or goal_game_locations
-                )
-                and not randomized_item_codes
-            ):
+            if physical_locations and not randomized_item_codes:
                 raise ValueError(
                     "KirbyAM item pool build failed: no randomized items were produced. "
                     "This likely indicates a problem with boss/major/vitality/"

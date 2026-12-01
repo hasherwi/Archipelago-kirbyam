@@ -8,7 +8,7 @@ from BaseClasses import ItemClassification, Region
 
 from .data import LocationCategory, data
 from .items import KirbyAmItem
-from .locations import KirbyAmLocation
+from .locations import KirbyAmLocation, location_enabled
 from .phone_return import phone_return
 
 if TYPE_CHECKING:
@@ -26,6 +26,7 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
     regions: dict[str, Region] = {}
     connections: list[tuple[str, str, str]] = []
     enable_minor_chests = bool(getattr(world, "ENABLE_MINOR_CHESTS", False))
+    room_sanity = bool(world.options.room_sanity.value)
 
     # 1) Instantiate all regions, populate their real locations and event locations
     for region_name, region_data in data.regions.items():
@@ -34,17 +35,8 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
         # Add fillable locations from JSON
         for loc_key in region_data.locations:
             loc_meta = data.locations[loc_key]
-            if loc_meta.category == LocationCategory.MINOR_CHEST:
-                # Older spray-paint/music-note metadata rows are not physical
-                # chest locations. Only source-pointer-backed rows represent
-                # verified, unique checks in this rollout.
-                if not enable_minor_chests or loc_meta.source_rom_offset is None:
-                    continue
-            if (
-                loc_meta.category == LocationCategory.ROOM_SANITY
-                and not world.options.room_sanity.value
-                and "CoreLandmark" not in loc_meta.tags
-            ):
+            if not location_enabled(loc_meta, room_sanity=room_sanity,
+                                    minor_chests=enable_minor_chests):
                 continue
             is_goal = loc_meta.category == LocationCategory.GOAL
             loc = KirbyAmLocation(
