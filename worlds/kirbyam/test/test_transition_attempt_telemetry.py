@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+from . import patch_client_loggers
+
 import pytest
 
 from ..client import KirbyAmClient
@@ -55,7 +57,7 @@ async def test_transition_event_logs_allowed_and_denied_fields(mock_bizhawk_cont
         "worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock, side_effect=read
     ), patch(
         "worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock
-    ) as display, patch("CommonClient.logger") as logger:
+    ) as display, patch_client_loggers() as logger:
         await client._poll_transition_attempt_events(mock_bizhawk_context)
 
     display.assert_awaited_once_with(
@@ -147,7 +149,7 @@ async def test_denied_then_allowed_retry_logs_both_and_notifies_only_on_denial(
         "worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock, side_effect=read
     ), patch(
         "worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock
-    ) as display, patch("CommonClient.logger") as logger:
+    ) as display, patch_client_loggers() as logger:
         await client._poll_transition_attempt_events(mock_bizhawk_context)
 
     assert logger.info.call_count == 2
@@ -242,7 +244,7 @@ async def test_transition_event_counter_baseline_and_reconnect_replay(mock_bizha
     }, clear=False), patch(
         "worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock,
         return_value=[0x54524E31.to_bytes(4, "little"), (9).to_bytes(4, "little")],
-    ), patch("CommonClient.logger") as logger:
+    ), patch_client_loggers() as logger:
         await client._poll_transition_attempt_events(mock_bizhawk_context)
         assert client._last_transition_event_counter == 9
         assert logger.info.call_count == 0
@@ -278,7 +280,7 @@ async def test_transition_event_poller_ignores_rom_without_telemetry_cookie(mock
     }, clear=False), patch(
         "worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock,
         return_value=[(0).to_bytes(4, "little"), (123).to_bytes(4, "little")],
-    ) as mock_read, patch("CommonClient.logger") as logger:
+    ) as mock_read, patch_client_loggers() as logger:
         await client._poll_transition_attempt_events(mock_bizhawk_context)
 
     mock_read.assert_awaited_once()
@@ -329,7 +331,7 @@ async def test_denied_event_without_area_mapping_is_logged_without_guessing_key(
         "worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock, side_effect=read
     ), patch(
         "worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock
-    ) as display, patch("CommonClient.logger") as logger:
+    ) as display, patch_client_loggers() as logger:
         await client._poll_transition_attempt_events(mock_bizhawk_context)
 
     logger.info.assert_called_once()

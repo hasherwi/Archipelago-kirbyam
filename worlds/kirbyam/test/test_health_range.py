@@ -186,7 +186,14 @@ def test_custom_health_yaml_generates_patch_and_slot_data(tmp_path: Path, minimu
 
 
 @pytest.mark.parametrize("minimum,maximum", [(8, 3)])
-def test_invalid_health_pair_fails_early_before_generation(minimum: int, maximum: int) -> None:
+def test_invalid_health_pair_fails_early_before_generation(minimum: int, maximum: int, caplog) -> None:
+    import json
+    import logging
+
+    from Options import OptionError
+    from ..generation_logging import GENERATION_DIAGNOSTIC
+
+    caplog.set_level(logging.INFO, logger="Kirby & The Amazing Mirror")
     world, _ = _build_world_for_create_items(RandomizeShards.option_completely_random)
     world.options.minimum_health = SimpleNamespace(value=minimum)
     world.options.maximum_health = SimpleNamespace(value=maximum)
@@ -195,6 +202,10 @@ def test_invalid_health_pair_fails_early_before_generation(minimum: int, maximum
                         "goal": 0, "ability_randomization_no_ability_weight": 0,
                         "room_sanity": 0, "enemy_health_multiplier": 100}.items():
         setattr(world.options, name, SimpleNamespace(value=value))
-    with pytest.raises(ValueError, match="maximum_health"):
+    with pytest.raises(OptionError, match="maximum_health"):
         world.generate_early()
     assert world.multiworld.itempool == []
+    (diagnostic,) = [record.message for record in caplog.records if record.message.startswith(GENERATION_DIAGNOSTIC)]
+    report = json.loads(diagnostic.removeprefix(GENERATION_DIAGNOSTIC))
+    assert (report["kind"], report["stage"]) == ("invalid_settings", "option_validation")
+    assert (report["profile"]["minimum_health"], report["profile"]["maximum_health"]) == (minimum, maximum)

@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import importlib
+import logging
 from pathlib import Path
 import sys
 from unittest.mock import AsyncMock, Mock, patch
@@ -28,10 +29,11 @@ def test_mgba_patch_keeps_preflight_and_metadata_without_emuhawk(caplog):
             patch.object(context, "_run_game") as run, \
             patch.object(context.settings, "get_settings", side_effect=AssertionError("emulator settings read")), \
             caplog.at_level("INFO", logger="Client"):
-        assert launcher._patch_game("seed.apkirbyam") == metadata
+        assert launcher._patch_game("seed.apkirbyam") == (metadata, "seed.gba")
     preflight.assert_called_once_with()
     run.assert_not_called()
-    assert "seed.gba" in caplog.text
+    assert "patched ROM created" in caplog.text
+    assert "seed.gba" not in caplog.text
 
 
 def test_default_bizhawk_patch_still_schedules_existing_launcher():
@@ -128,7 +130,7 @@ def test_main_forwards_patch_server_without_launching_emulator(tmp_path):
     with patch("CommonClient.gui_enabled", False), \
             patch.object(launcher.Utils, "init_logging"), \
             patch.object(launcher, "export_connector", return_value=tmp_path / "connector.lua"), \
-            patch.object(launcher, "_patch_game", return_value={"server": "localhost:38281"}), \
+            patch.object(launcher, "_patch_game", return_value=({"server": "localhost:38281"}, "seed.gba")), \
             patch.object(launcher, "_run_client", new_callable=AsyncMock) as run, \
             patch.object(context, "_run_game") as emulator:
         launcher.main("seed.apkirbyam", "--connector-dir", str(tmp_path))
@@ -137,12 +139,13 @@ def test_main_forwards_patch_server_without_launching_emulator(tmp_path):
 
 
 def test_export_failure_does_not_start_client(tmp_path):
-    with patch("CommonClient.gui_enabled", False), \
+    with patch("CommonClient.gui_enabled", True), \
+            patch.object(launcher.Utils, "gui_enabled", True), \
             patch.object(launcher.Utils, "init_logging"), \
             patch.object(launcher.Utils, "messagebox") as message, \
             patch.object(launcher, "export_connector", side_effect=FileExistsError("edited connector")), \
             patch.object(launcher, "_run_client", new_callable=AsyncMock) as run:
-        launcher.main("--connector-dir", str(tmp_path))
+        launcher.main("seed.apkirbyam", "--connector-dir", str(tmp_path))
     run.assert_not_called()
     assert "edited connector" in message.call_args.args[1]
 
@@ -158,7 +161,8 @@ async def test_watcher_failure_closes_transport_and_shuts_down():
             patch.object(context, "BizHawkClientContext", return_value=ctx), \
             patch.object(context, "_game_watcher", new_callable=AsyncMock, side_effect=RuntimeError("broken")), \
             patch("worlds._bizhawk.disconnect") as disconnect:
-        await launcher._run_client(argparse.Namespace(connect=None, password=None))
+        await launcher._run_client(argparse.Namespace(connect=None, password=None), Path("connector.lua"), None,
+                                   use_gui=False)
     assert ctx.exit_event.is_set()
     assert isinstance(ctx.bizhawk_ctx, KirbyMGBATransport)
     disconnect.assert_called_once_with(ctx.bizhawk_ctx)
@@ -192,3 +196,103 @@ def test_nogui_does_not_open_patch_picker(tmp_path):
         launcher.main("--nogui", "--connector-dir", str(tmp_path))
     picker.assert_not_called()
     assert run.await_args.args[0].nogui
+
+
+@pytest.fixture
+def actual_mgba_log(tmp_path, monkeypatch):
+    """Use Archipelago's real file handler without replacing pytest's capture handlers."""
+    root = logging.getLogger()
+    handlers, level = root.handlers, root.level
+    websockets = logging.getLogger("websockets")
+    websocket_level = websockets.level
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
+    root.handlers = []
+    try:
+        yield lambda: next((tmp_path / "logs").glob("KirbyAMmGBAClient_*.txt")).read_text(encoding="utf-8-sig")
+    finally:
+        for handler in root.handlers:
+            handler.close()
+        root.handlers = handlers
+        root.setLevel(level)
+        websockets.setLevel(websocket_level)
+
+
+def test_gui_without_stdout_shows_setup_paths_only_after_start(tmp_path, monkeypatch, actual_mgba_log):
+    patchfile = tmp_path / "private" / "seed.apkirbyam"
+    rom = str(patchfile.with_suffix(".gba"))
+    script_dir = tmp_path / "custom-connector"
+    ctx = Mock()
+    ctx.exit_event = asyncio.Event()
+    ctx.shutdown = AsyncMock()
+    local_messages = []
+
+    class GuiLog(logging.Handler):
+        def emit(self, record):
+            local_messages.append(record.getMessage())
+
+    async def watcher(_ctx):
+        assert not local_messages
+        callback = ctx.ui.bind.call_args.kwargs["on_start"]
+        handler = GuiLog()
+        launcher.logger.addHandler(handler)
+        try:
+            callback(ctx.ui)
+        finally:
+            launcher.logger.removeHandler(handler)
+
+    with monkeypatch.context() as startup, \
+            patch("CommonClient.gui_enabled", True), \
+            patch("CommonClient.server_loop", new_callable=AsyncMock), \
+            patch.object(context, "BizHawkClientContext", return_value=ctx), \
+            patch.object(context, "_game_watcher", side_effect=watcher), \
+            patch("worlds._bizhawk.disconnect"), \
+            patch.object(context.Patch, "create_rom_file", return_value=({}, rom)), \
+            patch.object(launcher, "_ensure_base_rom_valid"):
+        startup.setattr(sys, "stdout", None)
+        launcher.main(str(patchfile), "--connector-dir", str(script_dir))
+
+    ctx.run_gui.assert_called_once()
+    assert any(rom in text for text in local_messages)
+    assert any(str(script_dir / launcher._CONNECTOR_FILES[0]) in text for text in local_messages)
+    assert "patched ROM created" in actual_mgba_log()
+    assert str(tmp_path) not in actual_mgba_log()
+
+
+@pytest.mark.parametrize("use_gui", [False, True])
+def test_connector_conflict_logs_sanitized_stage_but_shows_local_error(
+    tmp_path, actual_mgba_log, capsys, use_gui,
+):
+    destination = tmp_path / "private"
+    destination.mkdir()
+    conflict = destination / "json.lua"
+    conflict.write_text("player edited file")
+    with patch("CommonClient.gui_enabled", use_gui), \
+            patch.object(launcher.Utils, "gui_enabled", use_gui), \
+            patch.object(launcher.Utils, "messagebox") as dialog, \
+            patch.object(launcher, "_run_client", new_callable=AsyncMock) as run:
+        launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+
+    run.assert_not_called()
+    if use_gui:
+        assert str(conflict) in dialog.call_args.args[1]
+    else:
+        dialog.assert_not_called()
+        assert str(conflict) in capsys.readouterr().out
+    assert "connector export failed (FileExistsError)" in actual_mgba_log()
+    assert str(conflict) not in actual_mgba_log()
+    assert "Traceback" not in actual_mgba_log()
+
+
+def test_error_dialog_failure_keeps_private_details_out_of_log(tmp_path, actual_mgba_log, capsys):
+    destination = tmp_path / "private"
+    destination.mkdir()
+    (destination / "json.lua").write_text("player edited file")
+    with patch("CommonClient.gui_enabled", True), \
+            patch.object(launcher.Utils, "gui_enabled", True), \
+            patch.object(launcher.Utils, "messagebox", side_effect=RuntimeError(str(destination))):
+        launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+
+    assert str(destination) in capsys.readouterr().out
+    assert "error dialog unavailable (RuntimeError)" in actual_mgba_log()
+    assert str(destination) not in actual_mgba_log()

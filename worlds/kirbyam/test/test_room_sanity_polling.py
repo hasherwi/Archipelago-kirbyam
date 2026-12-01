@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+from . import patch_client_loggers
+
 import pytest
 
 from ..client import KirbyAmClient
@@ -77,7 +79,7 @@ async def test_poll_room_sanity_dedupes_already_server_acknowledged(mock_bizhawk
     with patch.dict(data.native_ram_addresses, {"room_visit_flags_native": 0x02028CA0}, clear=False), \
          patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, "send_msgs", new_callable=AsyncMock) as mock_send, \
-         patch("CommonClient.logger") as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [_room_visit_bytes(room_1_central_circle_data.bit_index)]
 
         await client._poll_room_sanity_locations(mock_bizhawk_context)

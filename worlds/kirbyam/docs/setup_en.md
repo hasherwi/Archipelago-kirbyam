@@ -124,6 +124,27 @@ progress or asynchronous items not yet saved may require replay. Keep each seed/
 on a fresh, isolated native save; do not share saves or savestates between seeds.
 
 
+## Finding and sharing diagnostic logs
+
+Reproduce the problem, note the time and what you expected, then look in the
+`logs` directory under Archipelago’s writable installation or user-data folder.
+Under the default user-data fallback on Linux, look in
+`${XDG_DATA_HOME:-~/.local/share}/Archipelago/logs`; on macOS, look in
+`~/Library/Application Support/Archipelago/logs`.
+
+- **BizHawk:** open the latest `BizHawkClient_*.txt` from the session in question.
+- **Standalone mGBA:** if you launched **KirbyAM mGBA Client**, open the latest
+  `KirbyAMmGBAClient_*.txt`. If you used **BizHawk Client** with the mGBA
+  connector instead, use `BizHawkClient_*.txt`.
+
+The saved file includes routine KirbyAM diagnostics not shown in the live
+client window. In a bug report, include your emulator version, OS, APWorld and
+client versions, connector version, the steps to reproduce, and the relevant
+log excerpt. Review the excerpt first: remove passwords, session tokens, private
+server addresses or local paths, and any spoilers you don’t want to reveal.
+Don’t attach ROMs or saves. For generation failures, include the seed and the
+relevant options or a sanitized minimal YAML.
+
 ## Optional PopTracker
 
 Use [BlameMateo's Kirby & The Amazing Mirror PopTracker pack](https://github.com/BlameMateo/Kirby-The-Amazing-Mirror-PopTracker)
@@ -163,10 +184,10 @@ configuration or GUI workflow. Follow the setup below and keep each seed's saves
    `python -m worlds.kirbyam.mgba_launcher path/to/seed.apkirbyam`.
    From the Launcher CLI use
    `ArchipelagoLauncher "KirbyAM mGBA Client" -- path/to/seed.apkirbyam`.
-   The Kirby-specific launcher validates and patches the ROM, then prints its path.
+   The Kirby-specific launcher validates and patches the ROM, then displays its path in the client window (or console with `--nogui`).
    It does not launch an emulator or change global emulator settings.
 4. The launcher exports its bundled Lua adapter and MIT notices alongside AP's
-   existing `base64.lua` and `json.lua`, and prints the exported script path.
+   existing `base64.lua` and `json.lua`, and displays the exported script path in the same place.
    The default directory is `kirbyam/mgba-connector` under Archipelago's user-data
    location (which can be its writable installation directory). To choose a
    directory, pass `--connector-dir path/to/connector` to the world launcher.
@@ -179,7 +200,7 @@ configuration or GUI workflow. Follow the setup below and keep each seed's saves
    seed. Verify the save destination before playing.
 6. Open the patched `.gba` in mGBA. In **Tools > Scripting**, use
    **File > Load script** to load the exported `connector_bizhawkclient_mgba.lua`
-   at the path printed by the launcher.
+   at the path shown by the client or console. These local paths are not written to the saved logs.
 7. Keep the scripting window and game running. Look for the connector's loopback
    listening message and `Connected (mGBA protocol 1)`, followed by Kirby ROM
    validation in the client. Connect the client to the AP room normally.
@@ -212,7 +233,5 @@ correct freshly patched USA ROM. If disconnected, unpause emulation, close the o
 script/client connection, then reload the script and reconnect. Do not open router
 ports: the emulator interface is local only, on 127.0.0.1 ports 43055–43059.
 
-For bug reports include emulator/build version, OS, APWorld/client revision,
-connector revision and relevant logs, without ROM bytes, saves or auth tokens.
 The developer acceptance checklist covers item receipt, physical checks, reconnects,
 all native save slots, isolation and Dark Mind/credits goal reporting.

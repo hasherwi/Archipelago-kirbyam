@@ -431,11 +431,11 @@ class KirbyAmWorld(World):
             validate_phone_profile(self, require_policy=True)
             self._generation_start_time = time.time()
             return
+        # Validate player settings before producing regions, items or a patch.
         with log_option_validation_rejections(self):
             validate_generation_options(self.options, self.player_name)
-        validate_phone_profile(self)
-        # Reject unsupported health pairs before producing regions/items or a patch.
-        health_range = self._health_range()
+            validate_phone_profile(self)
+            health_range = self._health_range()
         if self._one_hit_mode_value():
             logger.warning(
                 "[P%s] one_hit_mode is deprecated; using minimum_health=%s and maximum_health=%s. "

@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from Options import OptionError
+
 
 MINIMUM_HEALTH_DEFAULT = 6
 MAXIMUM_HEALTH_DEFAULT = 10
@@ -36,13 +38,13 @@ def resolve_health_range(
     if one_hit_mode == 2:
         return HealthRange(1, 5)
     if one_hit_mode != 0:
-        raise ValueError(f"unsupported one_hit_mode: {one_hit_mode}")
+        raise OptionError(f"unsupported one_hit_mode: {one_hit_mode}")
     if any(type(value) is not int or not HEALTH_MIN <= value <= HEALTH_MAX for value in (minimum, maximum)):
-        raise ValueError("minimum_health and maximum_health must be whole numbers within 1..10")
+        raise OptionError("minimum_health and maximum_health must be whole numbers within 1..10")
     if maximum < minimum:
-        raise ValueError("maximum_health must be at least minimum_health")
+        raise OptionError("maximum_health must be at least minimum_health")
     if maximum - minimum > VITALITY_COUNTER_COUNT:
-        raise ValueError(
+        raise OptionError(
             "maximum_health may be at most 9 HP above minimum_health"
         )
     return HealthRange(minimum, maximum)
