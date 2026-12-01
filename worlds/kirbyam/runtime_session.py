@@ -135,15 +135,29 @@ def check_poll():
     _check()
 
 
+async def _request(connector, operation, *args):
+    """Translate stock connector reply errors at the active poll boundary."""
+    try:
+        return await operation(connector, *args)
+    except (bizhawk.ConnectorError, ExceptionGroup) as exc:
+        if isinstance(exc, ExceptionGroup) and exc.split(bizhawk.ConnectorError)[1] is not None:
+            raise
+        # Unit/protocol calls without a poll retain the stock reply contract.
+        # An expired poll must take the quiet path, not log a connector fault.
+        if _check(connector) is None:
+            raise
+        raise bizhawk.RequestFailedError("connector_request_error") from None
+
+
 async def read(connector, requests):
     poll = _check(connector)
     if poll is None or poll.rom_guard is None:
-        result = await bizhawk.read(connector, requests)
+        result = await _request(connector, bizhawk.read, requests)
     else:
         address, expected, domain = poll.rom_guard
         # Append the ROM identity to the same transaction. This prevents a
         # swapped ROM's reads from changing pending state, even with no write.
-        result = await bizhawk.read(connector, [*requests, (address, len(expected), domain)])
+        result = await _request(connector, bizhawk.read, [*requests, (address, len(expected), domain)])
         if len(result) != len(requests) + 1 or bytes(result[-1]) != expected:
             raise PollExpired
         result = result[:-1]
@@ -155,7 +169,7 @@ async def guarded_read(connector, requests, guards):
     poll = _check(connector)
     if poll is not None and poll.rom_guard is not None:
         guards = [poll.rom_guard, *guards]
-    result = await bizhawk.guarded_read(connector, requests, guards)
+    result = await _request(connector, bizhawk.guarded_read, requests, guards)
     _check(connector)
     if result is None and poll is not None and poll.rom_guard is not None:
         await read(connector, [])  # Distinguish a native memory race from a ROM swap.
@@ -166,7 +180,7 @@ async def guarded_write(connector, writes, guards):
     poll = _check(connector)
     if poll is not None and poll.rom_guard is not None:
         guards = [poll.rom_guard, *guards]
-    result = await bizhawk.guarded_write(connector, writes, guards)
+    result = await _request(connector, bizhawk.guarded_write, writes, guards)
     _check(connector)
     if result is False and poll is not None and poll.rom_guard is not None:
         await read(connector, [])
@@ -179,17 +193,17 @@ async def write(connector, writes):
         if not await guarded_write(connector, writes, []):
             raise PollExpired
     else:
-        await bizhawk.write(connector, writes)
+        await _request(connector, bizhawk.write, writes)
         _check(connector)
 
 
 async def display_message(connector, message):
     poll = _check(connector)
     if poll is None or poll.rom_guard is None:
-        await bizhawk.display_message(connector, message)
+        await _request(connector, bizhawk.display_message, message)
     else:
         address, expected, domain = poll.rom_guard
-        response = await bizhawk.send_requests(connector, [
+        response = await _request(connector, bizhawk.send_requests, [
             {"type": "GUARD", "address": address, "expected_data": b64encode(expected).decode(), "domain": domain},
             {"type": "DISPLAY_MESSAGE", "message": message},
         ])

@@ -551,3 +551,128 @@ async def test_queued_send_popup_cannot_follow_replacement_emulator(stock_admiss
     with patch.object(bizhawk, 'send_requests', new_callable=AsyncMock) as wire:
         await queued[0]
     wire.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stale", [False, True])
+async def test_stock_guard_error_pauses_watcher_without_leaking_error_and_retries(
+    stock_admission, monkeypatch, stale,
+):
+    from base64 import b64decode, b64encode
+    import json
+
+    from worlds._bizhawk.context import BizHawkClientContext
+    from .. import runtime_session as runtime
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = client = KirbyAmClient()
+    client.initialize_client()
+    auth = client._health_rom_auth = bytes(range(16))
+    ctx.auth = b64encode(auth).decode()
+    socket = _open_stock_websocket()
+    await stock_admission(ctx, socket=socket)
+    socket.send.reset_mock()
+
+    # Keep handshake-specific coverage in the stock-admission tests. Here
+    # the guard and connector error must use the real AP request decoders.
+    async def validate(current):
+        runtime.bind_validated_rom(current, (0xF00000, auth, "ROM"))
+        return True
+
+    ram = {}
+    failing = True
+    requests_seen = []
+
+    async def connector_send(wire):
+        requests = json.loads(wire)
+        requests_seen.append([request["type"] for request in requests])
+        if failing:
+            assert requests_seen[-1] == ["GUARD", "WRITE"]
+            if stale:
+                socket.state = State.CLOSING
+            return json.dumps([
+                {"type": "ERROR", "err": "connector detail that must not be logged"},
+                {"type": "GUARD_RESPONSE", "value": False},
+            ])
+        assert requests[0]["type"] == "GUARD"
+        assert b64decode(requests[0]["expected_data"]) == auth
+        write = requests[1]
+        ram[write["address"]] = b64decode(write["value"])
+        return json.dumps([
+            {"type": "GUARD_RESPONSE", "value": True},
+            {"type": "WRITE_RESPONSE", "address": write["address"]},
+        ])
+
+    async def write_runtime(current):
+        await runtime.write(current.bizhawk_ctx, [(0x02000000, b"\x01", "System Bus")])
+
+    monkeypatch.setattr(ctx.bizhawk_ctx, "_send_message", connector_send)
+    monkeypatch.setattr(client, "_health_protocol_ready", validate)
+    monkeypatch.setattr(client, "_sync_death_link_setting", write_runtime)
+    followup = AsyncMock()
+    monkeypatch.setattr(client, "_sync_enemy_copy_ability_runtime_config", followup)
+    monkeypatch.setattr(client, "_sync_challenge_runtime_config", AsyncMock())
+    monkeypatch.setattr(client, "_sync_hub_connection_item_ownership", AsyncMock())
+    monkeypatch.setattr(client, "_received_item_history_ready", lambda _: False)
+
+    with patch.object(client, "_log_verbose") as verbose:
+        await client.game_watcher(ctx)
+        assert requests_seen == [["GUARD", "WRITE"]]
+        assert not ram
+        followup.assert_not_awaited()
+        socket.send.assert_not_awaited()
+        assert client._watcher_requires_bizhawk_resync
+        assert not client._ram_state_loaded
+        retry_logs = [call for call in verbose.call_args_list if "request failed" in str(call)]
+        assert "connector detail" not in str(verbose.call_args_list)
+        if stale:
+            assert not retry_logs
+            assert client._last_watcher_transport_error == "expired_runtime_poll"
+            ctx.auth = b64encode(auth).decode()
+            socket = _open_stock_websocket()
+            await stock_admission(ctx, socket=socket)
+        else:
+            assert len(retry_logs) == 1
+            assert retry_logs[0].args[-1] == "connector_request_error"
+        failing = False
+        await client.game_watcher(ctx)
+
+    assert requests_seen == [["GUARD", "WRITE"], ["GUARD", "WRITE"]]
+    assert ram == {0x02000000: b"\x01"}
+    followup.assert_awaited_once()
+    assert not client._watcher_requires_bizhawk_resync
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["direct", "homogeneous", "mixed", "cancelled"])
+async def test_connector_request_only_normalizes_retryable_poll_errors(stock_admission, kind):
+    from worlds._bizhawk.context import BizHawkClientContext
+    from .. import runtime_session as runtime
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = KirbyAmClient()
+    ctx.client_handler.initialize_client()
+    ctx.auth = "test-auth"
+    await stock_admission(ctx)
+    connector = ctx.bizhawk_ctx
+    poll = runtime.RuntimePoll(ctx, runtime.admitted_slot(ctx), connector, connector.streams, None)
+    direct = bizhawk.ConnectorError("connector detail")
+    errors = {
+        "direct": direct,
+        "homogeneous": ExceptionGroup("nested", [ExceptionGroup("inner", [direct]), direct]),
+        "mixed": ExceptionGroup("mixed", [direct, ValueError("not a connector error")]),
+        "cancelled": asyncio.CancelledError(),
+    }
+    raw_error = errors[kind]
+    token = runtime.active_poll.set(poll)
+    try:
+        with patch.object(bizhawk, "read", new=AsyncMock(side_effect=raw_error)):
+            if kind in ("direct", "homogeneous"):
+                with pytest.raises(bizhawk.RequestFailedError, match="^connector_request_error$"):
+                    await runtime.read(connector, [])
+            else:
+                with pytest.raises(type(raw_error)) as raised:
+                    await runtime.read(connector, [])
+                assert raised.value is raw_error
+    finally:
+        runtime.active_poll.reset(token)
