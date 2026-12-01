@@ -150,6 +150,22 @@ def capture_pool_plando_baseline(multiworld: "MultiWorld", game: str) -> PoolPla
     return PoolPlandoBaseline(placed_and_pooled_item_count(multiworld, game), filled, items)
 
 
+def _unmatched_plando_claims(
+    claims: Counter[tuple[int, str]],
+    targets: list[set["Location"]],
+    observed: dict["Location", tuple[int, str]],
+    available: set["Location"],
+) -> Counter[tuple[int, str]]:
+    """Match each observed physical lock at most once across plan blocks."""
+    eligible: dict[Location, set[tuple[int, str]]] = {}
+    for index, compatible in enumerate(targets):
+        for location in compatible & available:
+            key = (index, observed[location][1])
+            if claims[key] > 0:
+                eligible.setdefault(location, set()).add(key)
+    return _unmatched_claims(claims, [(1, eligible[location]) for location in sorted(eligible)])
+
+
 def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
                            baseline: PoolPlandoBaseline, original_ids: set[int]) -> Counter[tuple[int, str]]:
     """Credit observed extra placements only when stock AP proves their source.
@@ -171,7 +187,8 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
         if id(item) in original_ids or item.random_pool_refill:
             real_pool_locations.add(location)
 
-    pool_limits: Counter[tuple[int, str]] = Counter()
+    pool_claims: Counter[tuple[int, str]] = Counter()
+    pool_blocks: list[tuple[int, set[Location]]] = []
     minima: Counter[tuple[int, str]] = Counter()
     forced_blocks: list[tuple[int, set[Location]]] = []
     extra_targets: set[Location] = set()
@@ -179,6 +196,9 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
     for player in multiworld.get_game_players(game):
         coded_names = multiworld.worlds[player].item_name_to_id
         for block in multiworld.plando_item_blocks.get(player, ()):
+            target = block.count["target"]
+            if not target:
+                continue
             counts = Counter(block.items)
             compatible = {
                 location for location in block.resolved_locations
@@ -186,8 +206,12 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
             }
             if block.from_pool:
                 pool_targets.update(compatible)
-                for name, copies in counts.items():
-                    pool_limits[player, name] += min(block.count["target"], copies)
+                if compatible:
+                    index = len(pool_blocks)
+                    pool_blocks.append((player, compatible))
+                    observed = Counter(actual[location][1] for location in compatible) & counts
+                    for name, copies in observed.items():
+                        pool_claims[index, name] = min(target, copies)
                 continue
             compatible.difference_update(real_pool_locations)
             extra_targets.update(compatible)
@@ -211,12 +235,7 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
     if minima and exclusive:
         # To avoid crediting the same lock twice, maximize the possible overlap
         # between forced minima and exclusive locks in their own target sets.
-        capacity = [
-            (1, {(index, actual[location][1]) for index, (_, targets) in enumerate(forced_blocks)
-                 if location in targets})
-            for location in sorted(exclusive)
-        ]
-        minima = _unmatched_claims(minima, capacity)
+        minima = _unmatched_plando_claims(minima, [targets for _, targets in forced_blocks], actual, exclusive)
     for (index, name), quantity in minima.items():
         player, _ = forced_blocks[index]
         proven[player, name] += quantity
@@ -226,9 +245,20 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
     # difference needs actual off-pool locks, whether or not they were forced.
     real_pool = Counter(actual[location] for location in pool_targets & real_pool_locations)
     ambiguous = Counter(actual[location] for location in extra_targets & pool_targets)
-    for key, quantity in ambiguous.items():
-        remaining_pool = max(0, pool_limits[key] - real_pool[key])
-        exclusive_counts[key] += max(0, quantity - remaining_pool)
+    if ambiguous:
+        # Target counts cap a block even when no candidate was placed. An
+        # observed lock is capacity for one block only, not every overlapping
+        # block whose target list happened to include it.
+        unmatched = _unmatched_plando_claims(
+            pool_claims, [targets for _, targets in pool_blocks], actual, pool_targets,
+        )
+        pool_limits: Counter[tuple[int, str]] = Counter()
+        for (index, name), copies in (pool_claims - unmatched).items():
+            player, _ = pool_blocks[index]
+            pool_limits[player, name] += copies
+        for key, quantity in ambiguous.items():
+            remaining_pool = max(0, pool_limits[key] - real_pool[key])
+            exclusive_counts[key] += max(0, quantity - remaining_pool)
     # Both independent proofs can account for the same placement.
     return proven | exclusive_counts
 

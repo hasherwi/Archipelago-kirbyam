@@ -1240,7 +1240,10 @@ def test_pool_plando_does_not_double_count_starting_key_fallback(tmp_path, monke
 
 
 @pytest.mark.parametrize("pooled_copies", [1, 2])
-def test_pool_plando_distinguishes_optional_extra_with_identical_targets(tmp_path, caplog, pooled_copies):
+@pytest.mark.parametrize("failed_pool_plans", [0, 1, 2])
+def test_pool_plando_distinguishes_optional_extra_with_identical_targets(
+    tmp_path, caplog, pooled_copies, failed_pool_plans,
+):
     stone = "Stone Ability"
     targets = ["Room 1-CENTRAL_CIRCLE", "Room 1-01"]
     pool = {"item": stone} if pooled_copies == 1 else {"items": {stone: pooled_copies}}
@@ -1248,7 +1251,16 @@ def test_pool_plando_distinguishes_optional_extra_with_identical_targets(tmp_pat
         {**pool, "locations": targets, "force": True},
         {"item": stone, "locations": targets, "force": False, "from_pool": False},
     ]
-    player = _plando_kirby_yaml("First", planned=plans)
+    options = {}
+    if failed_pool_plans:
+        # An optional plan can draw its candidate from the pool and return it
+        # when its only target is excluded. It places no lock of its own.
+        excluded_check = "Room 1-02"
+        options["exclude_locations"] = [excluded_check]
+        plans.extend(
+            {"item": stone, "location": excluded_check, "force": False} for _ in range(failed_pool_plans)
+        )
+    player = _plando_kirby_yaml("First", planned=plans, **options)
     if pooled_copies == 2:
         # The forced plan fills both targets, one with a synthetic Stone.
         # A matching optional plan does not prove that it placed anything.
@@ -1267,3 +1279,17 @@ def test_pool_plando_distinguishes_optional_extra_with_identical_targets(tmp_pat
     }
     assert not mw.get_unfilled_locations()
     assert "Could not remove" not in caplog.text
+
+
+def test_plando_capacity_counts_a_shared_observed_lock_once():
+    from ..items import _unmatched_plando_claims
+
+    stone = "Stone Ability"
+    shared, *other = [KirbyAmLocation(1, f"Check {index}", index) for index in range(1, 5)]
+    targets = [{shared}, {shared}, set(other)]
+    observed = {location: (1, stone) for location in [shared, *other]}
+    claims = Counter({(index, stone): 1 for index in range(len(targets))})
+
+    # Three blocks can name four locks, but only two simultaneous placements
+    # are possible: the first pair competes for the same physical check.
+    assert _unmatched_plando_claims(claims, targets, observed, set(observed)).total() == 1
