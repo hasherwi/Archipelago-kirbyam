@@ -139,8 +139,7 @@ def setup_client(ctx: Any, physical_version: int = 1) -> Any:
     ctx.finished_game = False
     ctx.items_received = [SimpleNamespace(item=item, location=100, player=1) for item in REQUIRED_ITEM_IDS]
     client._health_rom_auth = AUTH
-    client._hub_connection_received_items_ready = True
-    client._hub_connection_received_items_socket = ctx.server.socket
+    client._mark_received_item_history_ready(ctx, ctx.server.socket)
     client._lever_checked_session = client._authenticated_session_key(ctx)
     client._post_clear_player_task_active = AsyncMock(return_value=True)
     return client
@@ -193,7 +192,7 @@ async def test_completion_fail_closed(mock_bizhawk_context: Any, case: str) -> N
     if case == 'bool_version':
         ctx.slot_data['full_completion_version'] = True
     if case == 'history':
-        client._hub_connection_received_items_ready = False
+        client._received_item_history = None
     if case == 'foreign_auth':
         ctx.auth = 'different'
     if case == 'missing_item':

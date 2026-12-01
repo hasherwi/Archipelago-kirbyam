@@ -691,7 +691,6 @@ class KirbyAmClient(BizHawkClient):
         self._health_protocol_version = 1
         self._health_rom_auth = None
         self._last_health_protocol_error = None
-        self._vitality_history_session = None
         self._connected_slot_rejected = False
         self._legacy_start_inventory_warned = False
         self._last_minor_chest_event_counter: int | None = None
@@ -760,8 +759,7 @@ class KirbyAmClient(BizHawkClient):
         # reconnect. Wait until the Connected packet batch has drained: a
         # non-empty inventory is replayed in that batch, while an omitted
         # ReceivedItems packet means the server's inventory is empty.
-        self._hub_connection_received_items_ready: bool = False
-        self._hub_connection_received_items_socket: object | None = None
+        self._received_item_history: tuple[object, tuple[object, ...]] | None = None
         self._hub_connection_unknown_mask_socket: object | None = None
 
         # Poll diagnostics de-duplication (avoid per-tick log spam)
@@ -1769,7 +1767,7 @@ class KirbyAmClient(BizHawkClient):
         seed = getattr(ctx, "server_seed_name", None)
         if (not isinstance(seed, str) or not seed or type(ctx.team) is not int
                 or type(ctx.slot) is not int or ctx.team < 0 or ctx.slot < 1
-                or not self._vitality_item_history_ready(ctx)):
+                or not self._received_item_history_ready(ctx)):
             return False  # Wait for complete authenticated history, not an empty startup list.
         scope = scope_key(seed, auth, ctx.team, ctx.slot)
         try:
@@ -2315,8 +2313,7 @@ class KirbyAmClient(BizHawkClient):
             self._watcher_server_ready = False
             self._watcher_requires_bizhawk_resync = False
             self._last_watcher_transport_error = None
-            self._hub_connection_received_items_ready = False
-            self._hub_connection_received_items_socket = None
+            self._received_item_history = None
             self._hub_connection_unknown_mask_socket = None
             # A queued death belongs to the authenticated slot, not the socket.
             # Clear it only if the next authenticated slot differs or opts out.
@@ -2347,7 +2344,7 @@ class KirbyAmClient(BizHawkClient):
 
             # Restore the payload's full item-ownership view before checks or delivery.
             await self._sync_hub_connection_item_ownership(ctx)
-            if not self._hub_connection_item_history_ready(ctx):
+            if not self._received_item_history_ready(ctx):
                 # Wait for the current connection's complete ReceivedItems
                 # replay. Slot data may still be present from the old session.
                 return
@@ -2425,8 +2422,8 @@ class KirbyAmClient(BizHawkClient):
                 await self._display_client_message(ctx, "Item sending resumed")
                 self._last_runtime_gate_reason = None
 
-            await sync_copy_room_ownership(ctx, self._hub_connection_item_history_ready)
-            await sync_phone_ownership(ctx, self._hub_connection_item_history_ready)
+            await sync_copy_room_ownership(ctx, self._received_item_history_ready)
+            await sync_phone_ownership(ctx, self._received_item_history_ready)
             await self._reconcile_native_shard_ownership(ctx)
             await self._reconcile_native_map_ownership(ctx)
             await self._reconcile_vitality_ownership(ctx)
@@ -3548,7 +3545,7 @@ class KirbyAmClient(BizHawkClient):
 
         server = getattr(ctx, "server", None)
         socket = getattr(server, "socket", None)
-        if not self._hub_connection_item_history_ready(ctx):
+        if not self._received_item_history_ready(ctx):
             # Clear any mask left in EWRAM by the previous connection. The
             # payload treats this sentinel as unknown and waits for a complete
             # ReceivedItems index-zero replay before applying door ownership.
@@ -3576,25 +3573,20 @@ class KirbyAmClient(BizHawkClient):
         self._hub_connection_unknown_mask_socket = socket
         return item_mask
 
-    def _hub_connection_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:
-        """Whether the current socket's item history is known, including a known-empty history."""
-        server = getattr(ctx, "server", None)
-        socket = getattr(server, "socket", None)
-        return bool(
-            socket is not None
+    def _received_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:
+        """Whether this authenticated socket has a complete item history (possibly empty)."""
+        history = self._received_item_history
+        socket = getattr(getattr(ctx, "server", None), "socket", None)
+        return (
+            not self._connected_slot_rejected
+            and history is not None
+            and socket is history[0]
             and not getattr(socket, "closed", True)
-            and self._hub_connection_received_items_ready
-            and self._hub_connection_received_items_socket is socket
+            and history[1] == self._authenticated_session_key(ctx)
         )
 
-    def _vitality_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:
-        return (not self._connected_slot_rejected and self._hub_connection_item_history_ready(ctx)
-                and self._vitality_history_session == self._authenticated_session_key(ctx))
-
     def _mark_received_item_history_ready(self, ctx: KirbyAmBizHawkClientContext, socket: object) -> None:
-        self._hub_connection_received_items_socket = socket
-        self._hub_connection_received_items_ready = True
-        self._vitality_history_session = self._authenticated_session_key(ctx)
+        self._received_item_history = (socket, self._authenticated_session_key(ctx))
 
     def _confirm_empty_received_item_history(
         self, ctx: KirbyAmBizHawkClientContext, socket: object,
@@ -3607,7 +3599,7 @@ class KirbyAmClient(BizHawkClient):
                 or self._connected_slot_rejected or ctx.slot_data is not slot_data
                 or self._authenticated_session_key(ctx) != session):
             return
-        if self._hub_connection_item_history_ready(ctx):
+        if self._received_item_history_ready(ctx):
             # A ReceivedItems index-zero packet in the same batch already won.
             return
 
@@ -3893,7 +3885,7 @@ class KirbyAmClient(BizHawkClient):
         low four bits remain the unique Vitality IDs. Payload initialization
         clears the entire field, so old savestates cannot silently shift indices.
         """
-        if (not self._vitality_item_history_ready(ctx)
+        if (not self._received_item_history_ready(ctx)
                 or not any(getattr(item, "location", None) == -2
                            and getattr(item, "player", None) == 0 for item in ctx.items_received)):
             return True
@@ -3906,7 +3898,7 @@ class KirbyAmClient(BizHawkClient):
             return False
         raw = await bizhawk.read(ctx.bizhawk_ctx, [(address, 4, "System Bus") for address in addresses])
         if (len(raw) != 5 or any(len(value) != 4 for value in raw)
-                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket
+                or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket
                 or session != self._authenticated_session_key(ctx)):
             return False
         bits, received, delivered, flag, cookie = map(self._u32_le, raw)
@@ -3943,7 +3935,7 @@ class KirbyAmClient(BizHawkClient):
         empty pre-sync list alone cannot authorize correcting an inflated save.
         """
         session = self._authenticated_session_key(ctx)
-        if (not self._server_session_ready(ctx) or not self._vitality_item_history_ready(ctx)
+        if (not self._server_session_ready(ctx) or not self._received_item_history_ready(ctx)
                 or not isinstance(ctx.items_received, list)):
             return
         socket = ctx.server.socket
@@ -3976,7 +3968,7 @@ class KirbyAmClient(BizHawkClient):
         values = await bizhawk.read(ctx.bizhawk_ctx, [
             (address, width, "System Bus") for address, width in zip(addresses, widths)])
         if (len(values) != 4 or any(len(value) != width for value, width in zip(values, widths))
-                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket
+                or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket
                 or session != self._authenticated_session_key(ctx)):
             return
         hp, previous_max = self._s8(values[2]), self._s8(values[3])
@@ -4940,7 +4932,7 @@ class KirbyAmClient(BizHawkClient):
         if (journal is None or auth is None or self._delivered_item_index <= 0
                 or not copy_room_slot_version(getattr(ctx, "slot_data", {}))):
             return True
-        if not self._hub_connection_item_history_ready(ctx):
+        if not self._received_item_history_ready(ctx):
             return False
         cursor = self._delivered_item_index
         history = tuple(ctx.items_received)
@@ -4986,7 +4978,7 @@ class KirbyAmClient(BizHawkClient):
                     and session == self._authenticated_session_key(ctx)
                     and socket is getattr(getattr(ctx, "server", None), "socket", None)
                     and streams is getattr(ctx.bizhawk_ctx, "streams", None)
-                    and self._hub_connection_item_history_ready(ctx)
+                    and self._received_item_history_ready(ctx)
                     and cursor == self._delivered_item_index
                     and history == tuple(ctx.items_received))
 
@@ -5479,7 +5471,7 @@ class KirbyAmClient(BizHawkClient):
                         return  # A teleport always requires authenticated, durable authority.
                     mask = await self._sync_hub_connection_item_ownership(ctx)
                     if (mask is None or not special_offer_current()
-                            or not self._hub_connection_item_history_ready(ctx)):
+                            or not self._received_item_history_ready(ctx)):
                         return
                     raw_file, file_fence = await bizhawk.read(ctx.bizhawk_ctx, [
                         (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
@@ -5487,7 +5479,7 @@ class KirbyAmClient(BizHawkClient):
                     ])
                     native_file = decode_copy_room_snapshot(bytes(raw_file), bytes(file_fence))
                     if (native_file is None or not special_offer_current()
-                            or not self._hub_connection_item_history_ready(ctx)):
+                            or not self._received_item_history_ready(ctx)):
                         return
                     prefix_mask = 0
                     for received in ctx.items_received[:delivery_index]:
@@ -5545,7 +5537,7 @@ class KirbyAmClient(BizHawkClient):
                         receipt_session == (self._authenticated_session_key(ctx), self._health_rom_auth)
                         and delivery_socket is getattr(getattr(ctx, "server", None), "socket", None)
                         and delivery_streams is getattr(ctx.bizhawk_ctx, "streams", None)
-                        and self._hub_connection_item_history_ready(ctx)
+                        and self._received_item_history_ready(ctx)
                         and self._delivered_item_index == delivery_index
                         and delivery_index < len(ctx.items_received)
                         and ctx.items_received[delivery_index] is itm
@@ -5676,7 +5668,7 @@ class KirbyAmClient(BizHawkClient):
         slot_data = getattr(ctx, "slot_data", None)
         version = slot_data.get("full_completion_version") if isinstance(slot_data, dict) else None
         if (type(version) is not int or version != FULL_COMPLETION_VERSION
-                or not self._server_session_ready(ctx) or not self._hub_connection_item_history_ready(ctx)):
+                or not self._server_session_ready(ctx) or not self._received_item_history_ready(ctx)):
             return
         marker = physical_check_save_marker(slot_data.get("physical_check_save_version"))
         if marker is None:
@@ -5699,7 +5691,7 @@ class KirbyAmClient(BizHawkClient):
             return (self._server_session_ready(ctx) and ctx.server is server and ctx.server.socket is socket
                     and ctx.bizhawk_ctx is connector and ctx.slot_data is slot_data
                     and self._authenticated_session_key(ctx) == session
-                    and self._hub_connection_item_history_ready(ctx)
+                    and self._received_item_history_ready(ctx)
                     and tuple(ctx.items_received) == history and PHYSICAL_IDS <= ctx.checked_locations)
 
         auth_addr = data.rom_addresses["gArchipelagoInfo"]
@@ -6011,14 +6003,12 @@ class KirbyAmClient(BizHawkClient):
             self._receipt_visuals = ReceiptVisuals()
             self._sync_death_link_event_session(ctx)
             self._lever_checked_session = self._authenticated_session_key(ctx)
-            self._vitality_history_session = None
         if not self._notification_settings_loaded:
             self._load_notification_settings(ctx)
         if cmd == "Connected":
             server = getattr(ctx, "server", None)
             socket = getattr(server, "socket", None)
-            self._hub_connection_received_items_ready = False
-            self._hub_connection_received_items_socket = None
+            self._received_item_history = None
             if socket is not None and not getattr(socket, "closed", True):
                 try:
                     # CommonClient processes every packet from one websocket
@@ -6042,14 +6032,12 @@ class KirbyAmClient(BizHawkClient):
             if socket is not None and not getattr(socket, "closed", True):
                 self._mark_received_item_history_ready(ctx, socket)
             else:
-                self._hub_connection_received_items_socket = None
-                self._hub_connection_received_items_ready = False
-                self._vitality_history_session = None
+                self._received_item_history = None
         if cmd == "ReceivedItems":
             socket = getattr(getattr(ctx, "server", None), "socket", None)
             index = args.get("index")
             items = args.get("items")
-            if (self._hub_connection_item_history_ready(ctx) and type(index) is int
+            if (self._received_item_history_ready(ctx) and type(index) is int
                     and isinstance(items, (list, tuple)) and type(ctx.slot) is int):
                 # A server with an empty inventory has no journal yet. Its
                 # known-empty stream can still deliver the first live item.

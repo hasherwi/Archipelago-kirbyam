@@ -2294,7 +2294,7 @@ async def test_empty_index_zero_snapshot_marks_known_empty_inventory_ready(mock_
     # servers; the standard host instead omits ReceivedItems for this case.
     client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0, "items": []})
 
-    assert client._hub_connection_item_history_ready(mock_bizhawk_context) is True
+    assert client._received_item_history_ready(mock_bizhawk_context) is True
     with patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
         await client._sync_hub_connection_item_ownership(mock_bizhawk_context)
 
@@ -2321,14 +2321,31 @@ async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock
         # The new socket must not inherit the old connection's complete mask.
         await client._sync_hub_connection_item_ownership(mock_bizhawk_context)
         assert mock_write.await_args.args[1] == [(mask_addr, (0xFFFFFFFF).to_bytes(4, "little"), "System Bus")]
-        assert client._hub_connection_item_history_ready(mock_bizhawk_context) is False
+        assert client._received_item_history_ready(mock_bizhawk_context) is False
 
         mock_bizhawk_context.items_received = [Mock(item=3860415, player=1)]
         client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
         await client._sync_hub_connection_item_ownership(mock_bizhawk_context)
         assert mock_write.await_args.args[1] == [(mask_addr, (1 << 15).to_bytes(4, "little"), "System Bus")]
-        assert client._hub_connection_item_history_ready(mock_bizhawk_context) is True
+        assert client._received_item_history_ready(mock_bizhawk_context) is True
         assert old_socket is not mock_bizhawk_context.server.socket
+
+
+def test_received_item_history_requires_the_same_authenticated_slot(mock_bizhawk_context):
+    client = KirbyAmClient()
+    client.initialize_client()
+    client._notification_settings_loaded = True
+    ctx = mock_bizhawk_context
+    client.on_package(ctx, "ReceivedItems", {"index": 0, "items": []})
+    assert client._received_item_history_ready(ctx)
+
+    # Matching the socket alone does not establish the new slot's history.
+    ctx.slot += 1
+    assert not client._received_item_history_ready(ctx)
+    client.on_package(ctx, "ReceivedItems", {"index": 1, "items": []})
+    assert not client._received_item_history_ready(ctx)
+    client.on_package(ctx, "ReceivedItems", {"index": 0, "items": []})
+    assert client._received_item_history_ready(ctx)
 
 
 @pytest.mark.asyncio

@@ -303,7 +303,7 @@ async def test_stock_connect_history_controls_vitality_repair(monkeypatch, histo
         else:
             owned = int(replay)
             assert ctx.items_received == (stale[:1] if replay else [])
-            assert client._hub_connection_item_history_ready(ctx)
+            assert client._received_item_history_ready(ctx)
             assert memory[addresses[0], "System Bus"] == owned.to_bytes(4, "little")
             assert memory[addresses[1], "System Bus"] == owned.to_bytes(2, "little")
             assert memory[addresses[2], "System Bus"] == memory[addresses[3], "System Bus"] == bytes([6 + owned])

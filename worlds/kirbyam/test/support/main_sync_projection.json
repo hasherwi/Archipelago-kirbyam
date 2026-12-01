@@ -3745,6 +3745,300 @@
             }
           ],
           "previous_sha256": "3372da1ebf40cc4fe21b0df20e2a604da30b25f2a9c3ececc6419786594ad9ca"
+        },
+        {
+          "integrated_sha256": "8fc52ed8205d814bc324175a18b844dea17c40152232ea743b8c07a9c3b49f96",
+          "reverse_slices": [
+            {
+              "start": 693,
+              "stop": 693,
+              "current": [],
+              "main": [
+                "        self._vitality_history_session = None\n"
+              ]
+            },
+            {
+              "start": 761,
+              "stop": 762,
+              "current": [
+                "        self._received_item_history: tuple[object, tuple[object, ...]] | None = None\n"
+              ],
+              "main": [
+                "        self._hub_connection_received_items_ready: bool = False\n",
+                "        self._hub_connection_received_items_socket: object | None = None\n"
+              ]
+            },
+            {
+              "start": 1769,
+              "stop": 1770,
+              "current": [
+                "                or not self._received_item_history_ready(ctx)):\n"
+              ],
+              "main": [
+                "                or not self._vitality_item_history_ready(ctx)):\n"
+              ]
+            },
+            {
+              "start": 2315,
+              "stop": 2316,
+              "current": [
+                "            self._received_item_history = None\n"
+              ],
+              "main": [
+                "            self._hub_connection_received_items_ready = False\n",
+                "            self._hub_connection_received_items_socket = None\n"
+              ]
+            },
+            {
+              "start": 2346,
+              "stop": 2347,
+              "current": [
+                "            if not self._received_item_history_ready(ctx):\n"
+              ],
+              "main": [
+                "            if not self._hub_connection_item_history_ready(ctx):\n"
+              ]
+            },
+            {
+              "start": 2424,
+              "stop": 2426,
+              "current": [
+                "            await sync_copy_room_ownership(ctx, self._received_item_history_ready)\n",
+                "            await sync_phone_ownership(ctx, self._received_item_history_ready)\n"
+              ],
+              "main": [
+                "            await sync_copy_room_ownership(ctx, self._hub_connection_item_history_ready)\n",
+                "            await sync_phone_ownership(ctx, self._hub_connection_item_history_ready)\n"
+              ]
+            },
+            {
+              "start": 3547,
+              "stop": 3548,
+              "current": [
+                "        if not self._received_item_history_ready(ctx):\n"
+              ],
+              "main": [
+                "        if not self._hub_connection_item_history_ready(ctx):\n"
+              ]
+            },
+            {
+              "start": 3575,
+              "stop": 3583,
+              "current": [
+                "    def _received_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:\n",
+                "        \"\"\"Whether this authenticated socket has a complete item history (possibly empty).\"\"\"\n",
+                "        history = self._received_item_history\n",
+                "        socket = getattr(getattr(ctx, \"server\", None), \"socket\", None)\n",
+                "        return (\n",
+                "            not self._connected_slot_rejected\n",
+                "            and history is not None\n",
+                "            and socket is history[0]\n"
+              ],
+              "main": [
+                "    def _hub_connection_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:\n",
+                "        \"\"\"Whether the current socket's item history is known, including a known-empty history.\"\"\"\n",
+                "        server = getattr(ctx, \"server\", None)\n",
+                "        socket = getattr(server, \"socket\", None)\n",
+                "        return bool(\n",
+                "            socket is not None\n"
+              ]
+            },
+            {
+              "start": 3584,
+              "stop": 3585,
+              "current": [
+                "            and history[1] == self._authenticated_session_key(ctx)\n"
+              ],
+              "main": [
+                "            and self._hub_connection_received_items_ready\n",
+                "            and self._hub_connection_received_items_socket is socket\n"
+              ]
+            },
+            {
+              "start": 3587,
+              "stop": 3587,
+              "current": [],
+              "main": [
+                "    def _vitality_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:\n",
+                "        return (not self._connected_slot_rejected and self._hub_connection_item_history_ready(ctx)\n",
+                "                and self._vitality_history_session == self._authenticated_session_key(ctx))\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 3588,
+              "stop": 3589,
+              "current": [
+                "        self._received_item_history = (socket, self._authenticated_session_key(ctx))\n"
+              ],
+              "main": [
+                "        self._hub_connection_received_items_socket = socket\n",
+                "        self._hub_connection_received_items_ready = True\n",
+                "        self._vitality_history_session = self._authenticated_session_key(ctx)\n"
+              ]
+            },
+            {
+              "start": 3601,
+              "stop": 3602,
+              "current": [
+                "        if self._received_item_history_ready(ctx):\n"
+              ],
+              "main": [
+                "        if self._hub_connection_item_history_ready(ctx):\n"
+              ]
+            },
+            {
+              "start": 3887,
+              "stop": 3888,
+              "current": [
+                "        if (not self._received_item_history_ready(ctx)\n"
+              ],
+              "main": [
+                "        if (not self._vitality_item_history_ready(ctx)\n"
+              ]
+            },
+            {
+              "start": 3900,
+              "stop": 3901,
+              "current": [
+                "                or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket\n"
+              ],
+              "main": [
+                "                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket\n"
+              ]
+            },
+            {
+              "start": 3937,
+              "stop": 3938,
+              "current": [
+                "        if (not self._server_session_ready(ctx) or not self._received_item_history_ready(ctx)\n"
+              ],
+              "main": [
+                "        if (not self._server_session_ready(ctx) or not self._vitality_item_history_ready(ctx)\n"
+              ]
+            },
+            {
+              "start": 3970,
+              "stop": 3971,
+              "current": [
+                "                or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket\n"
+              ],
+              "main": [
+                "                or not self._vitality_item_history_ready(ctx) or ctx.server.socket is not socket\n"
+              ]
+            },
+            {
+              "start": 4934,
+              "stop": 4935,
+              "current": [
+                "        if not self._received_item_history_ready(ctx):\n"
+              ],
+              "main": [
+                "        if not self._hub_connection_item_history_ready(ctx):\n"
+              ]
+            },
+            {
+              "start": 4980,
+              "stop": 4981,
+              "current": [
+                "                    and self._received_item_history_ready(ctx)\n"
+              ],
+              "main": [
+                "                    and self._hub_connection_item_history_ready(ctx)\n"
+              ]
+            },
+            {
+              "start": 5473,
+              "stop": 5474,
+              "current": [
+                "                            or not self._received_item_history_ready(ctx)):\n"
+              ],
+              "main": [
+                "                            or not self._hub_connection_item_history_ready(ctx)):\n"
+              ]
+            },
+            {
+              "start": 5481,
+              "stop": 5482,
+              "current": [
+                "                            or not self._received_item_history_ready(ctx)):\n"
+              ],
+              "main": [
+                "                            or not self._hub_connection_item_history_ready(ctx)):\n"
+              ]
+            },
+            {
+              "start": 5539,
+              "stop": 5540,
+              "current": [
+                "                        and self._received_item_history_ready(ctx)\n"
+              ],
+              "main": [
+                "                        and self._hub_connection_item_history_ready(ctx)\n"
+              ]
+            },
+            {
+              "start": 5670,
+              "stop": 5671,
+              "current": [
+                "                or not self._server_session_ready(ctx) or not self._received_item_history_ready(ctx)):\n"
+              ],
+              "main": [
+                "                or not self._server_session_ready(ctx) or not self._hub_connection_item_history_ready(ctx)):\n"
+              ]
+            },
+            {
+              "start": 5693,
+              "stop": 5694,
+              "current": [
+                "                    and self._received_item_history_ready(ctx)\n"
+              ],
+              "main": [
+                "                    and self._hub_connection_item_history_ready(ctx)\n"
+              ]
+            },
+            {
+              "start": 6005,
+              "stop": 6005,
+              "current": [],
+              "main": [
+                "            self._vitality_history_session = None\n"
+              ]
+            },
+            {
+              "start": 6010,
+              "stop": 6011,
+              "current": [
+                "            self._received_item_history = None\n"
+              ],
+              "main": [
+                "            self._hub_connection_received_items_ready = False\n",
+                "            self._hub_connection_received_items_socket = None\n"
+              ]
+            },
+            {
+              "start": 6034,
+              "stop": 6035,
+              "current": [
+                "                self._received_item_history = None\n"
+              ],
+              "main": [
+                "                self._hub_connection_received_items_socket = None\n",
+                "                self._hub_connection_received_items_ready = False\n",
+                "                self._vitality_history_session = None\n"
+              ]
+            },
+            {
+              "start": 6039,
+              "stop": 6040,
+              "current": [
+                "            if (self._received_item_history_ready(ctx) and type(index) is int\n"
+              ],
+              "main": [
+                "            if (self._hub_connection_item_history_ready(ctx) and type(index) is int\n"
+              ]
+            }
+          ]
         }
       ]
     },

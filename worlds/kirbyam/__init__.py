@@ -154,6 +154,8 @@ class KirbyAmWorld(World):
     _flag_location_id: int | None = None
     _requested_fill_accessibility: Accessibility | None = None
     _hub_link_reservation: "HubReservation | None" = None
+    _tutorial_draw_after_plando: bool = False
+    _hub_plando_item_count: int = 0
 
     # Generation stages
     # Keep the historical public test-facing views derived from the policy.
@@ -180,11 +182,15 @@ class KirbyAmWorld(World):
 
         from .starting_mirror import verify_linked_hub_plando
 
-        verify_linked_hub_plando(multiworld, {
-            world.player: reservation
-            for world in multiworld.get_game_worlds(cls.game)
-            if isinstance(world, cls) and (reservation := world._hub_link_reservation)
-        })
+        worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
+        if worlds:
+            verify_linked_hub_plando(multiworld, {
+                world.player: reservation for world in worlds if (reservation := world._hub_link_reservation)
+            }, cls.game, worlds[0]._hub_plando_item_count)
+        for world in worlds:
+            if world._tutorial_draw_after_plando:
+                world._tutorial_draw_after_plando = False
+                world._reserve_tutorial_reward(set())
         stone = "Stone Ability"
         stone_by_owner = {item.player: item for item in multiworld.itempool if item.name == stone and item.advancement}
         for player in multiworld.player_ids:
@@ -747,6 +753,8 @@ class KirbyAmWorld(World):
             if name in owned and chest.item_rule(owned[name][1])
         ]
         if not draw:
+            if self._tutorial_draw_after_plando:
+                return
             raise OptionError(
                 f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
                 "left for the tutorial chest. Leave at least one eligible connection local and outside "
@@ -1196,16 +1204,22 @@ class KirbyAmWorld(World):
 
     @classmethod
     def stage_generate_basic(cls, multiworld: MultiWorld) -> None:
-        from .starting_mirror import pool_plando_requests, validate_hub_link_plando
+        from .starting_mirror import (
+            can_defer_tutorial_draw, capture_hub_plando, placed_and_pooled_item_count, pool_plando_requests,
+        )
 
         worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
-        blocks_by_player = multiworld.plando_item_blocks
         for world in worlds:
-            blocks = blocks_by_player.get(world.player, [])
-            world._reserve_tutorial_reward(set(pool_plando_requests(blocks)))
-        reservations = validate_hub_link_plando(multiworld, cls.game, cls.item_name_groups["HubConnections"])
-        for world in worlds:
-            world._hub_link_reservation = reservations.get(world.player)
+            blocks = multiworld.plando_item_blocks.get(world.player, ())
+            planned = pool_plando_requests(blocks)
+            if getattr(world, "_starting_mirror_placeholder", None) is not None:
+                world._tutorial_draw_after_plando = can_defer_tutorial_draw(world, planned)
+                world._reserve_tutorial_reward(planned)
+            world._hub_link_reservation = capture_hub_plando(
+                multiworld, world.player, cls.item_name_groups["HubConnections"],
+            )
+        if any(world._hub_link_reservation for world in worlds):
+            worlds[0]._hub_plando_item_count = placed_and_pooled_item_count(multiworld, cls.game)
 
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():

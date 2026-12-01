@@ -1,7 +1,9 @@
 """APWorld builds and installs preserve container metadata and valid archives."""
 import errno
 import json
+import os
 import pickle
+import stat
 import zipfile
 
 import pytest
@@ -18,6 +20,8 @@ def package_source(tmp_path):
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}")
+    (root / "docs/color-palettes.md").write_text("![Palette](color-palettes-custom-1.png)\n")
+    (root / "docs/color-palettes-custom-1.png").write_bytes(b"image")
     return root
 
 
@@ -40,13 +44,12 @@ def test_package_manifest_does_not_mutate_source(package_source):
 
 def test_package_includes_only_runtime_assets(package_source):
     art = "docs/color-palettes-custom-1.png"
-    (package_source / art).write_bytes(b"image")
     excluded = {
         "build.py", "local_settings.py", "data/local_credentials.json",
         "save_states/room.State", "test/test_rules.py", "tools/audit.py",
         "dev-docs/playtest.json", "kirby_ap_payload/patch_rom.log",
         "kirby_ap_payload/rom_path.tmp", "kirby_ap_payload/local.gba", "data/scratch.log",
-        "data/.DS_Store", "__pycache__/rules.pyc", "docs/build-dependency-inventory.md",
+        "data/.DS_Store", "__pycache__/rules.pyc", "docs/build-dependency-inventory.md", "docs/color-palette-local.png",
     }
     for name in excluded:
         path = package_source / name
@@ -84,6 +87,41 @@ def test_package_rejects_missing_required_member(package_source, name):
         build_apworld_in_place(package_source, "kirbyam")
     assert name in str(exc_info.value)
     assert_previous_package_untouched(package_source, previous)
+
+
+@pytest.mark.parametrize("asset_state", ["missing", "empty"])
+def test_package_rejects_unusable_gallery_image(package_source, asset_state):
+    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
+    image = package_source / "docs/color-palettes-custom-1.png"
+    if asset_state == "missing":
+        image.unlink()
+    else:
+        image.write_bytes(b"")
+    with pytest.raises(SystemExit, match="required palette images") as exc_info:
+        build_apworld_in_place(package_source, "kirbyam")
+    assert image.name in str(exc_info.value)
+    assert_previous_package_untouched(package_source, previous)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+def test_build_and_install_honor_umask_and_preserve_existing_modes(package_source, tmp_path):
+    install_path = tmp_path / "custom_worlds/kirbyam.apworld"
+    previous_umask = os.umask(0o022)
+    try:
+        artifact = build_apworld_in_place(package_source, "kirbyam")
+        install_apworld(artifact, install_path)
+        assert stat.S_IMODE(artifact.stat().st_mode) == 0o644
+        assert stat.S_IMODE(install_path.stat().st_mode) == 0o644
+
+        artifact.chmod(0o600)
+        install_path.chmod(0o640)
+        build_apworld_in_place(package_source, "kirbyam", 8)
+        install_apworld(artifact, install_path)
+        assert stat.S_IMODE(artifact.stat().st_mode) == 0o600
+        assert stat.S_IMODE(install_path.stat().st_mode) == 0o640
+        assert artifact.read_bytes() == install_path.read_bytes()
+    finally:
+        os.umask(previous_umask)
 
 
 def test_package_rejects_empty_base_patch(package_source):
@@ -137,7 +175,7 @@ def test_failed_install_preserves_previous_archive(package_source, tmp_path, mon
         with pytest.raises(PermissionError, match="in use"):
             install_apworld(artifact, install_path)
     else:
-        monkeypatch.setattr(build.shutil, "copy2", copy_file)
+        monkeypatch.setattr(build.shutil, "copyfile", copy_file)
         if failure == "partial-copy":
             with pytest.raises(OSError) as exc_info:
                 install_apworld(artifact, install_path)

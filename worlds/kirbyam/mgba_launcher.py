@@ -22,7 +22,8 @@ def export_connector(destination: Path) -> Path:
 
     Never replace different existing files: the player may have edited them or
     chosen a directory holding another connector version. Choose a fresh directory
-    to upgrade. Read all inputs and detect conflicts before creating output files.
+    for incompatible scripts. An existing README is kept and does not block
+    launch. Read all assets and detect required conflicts before creating files.
     """
     package = __package__
     if not package:
@@ -37,7 +38,7 @@ def export_connector(destination: Path) -> Path:
         contents[name] = Path(Utils.local_path("data", "lua", name)).read_bytes()
     for name, data in contents.items():
         target = destination / name
-        if target.exists() and target.read_bytes() != data:
+        if name != "README.md" and target.exists() and target.read_bytes() != data:
             raise FileExistsError(f"Refusing to replace {target}; select a fresh --connector-dir")
     destination.mkdir(parents=True, exist_ok=True)
     for name, data in contents.items():
@@ -54,7 +55,7 @@ def _get_parser() -> argparse.ArgumentParser:
     parser = get_base_parser()
     parser.add_argument("patch_file", default="", nargs="?", help="KirbyAM .apkirbyam patch (optional)")
     parser.add_argument("--connector-dir", type=Path, default=None,
-                        help="Export the connector here; use a fresh directory when upgrading")
+                        help="Export the connector here; use a fresh directory for conflicting scripts")
     return parser
 
 

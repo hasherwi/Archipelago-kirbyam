@@ -1,5 +1,5 @@
 """AP item and directed gate for the original Central Circle exit."""
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Iterable
 from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING
@@ -16,7 +16,7 @@ from .mirror_access_data import (
 )
 
 if TYPE_CHECKING:
-    from BaseClasses import Group, MultiWorld, PlandoItemBlock
+    from BaseClasses import MultiWorld, PlandoItemBlock
     from worlds.AutoWorld import World
 
     from . import KirbyAmWorld
@@ -55,109 +55,212 @@ def pool_start_counts(world: "World") -> dict[str, int]:
     return getattr(getattr(world.options, "start_inventory_from_pool", None), "value", {})
 
 
-def pool_plando_requests(blocks: Iterable["PlandoItemBlock"], *, forced_only: bool = False) -> Counter[str]:
-    """Count each item that a parsed, active from-pool plan can request."""
-    requests: Counter[str] = Counter()
-    for block in blocks:
-        if block.from_pool and block.count["max"] > 0 and (not forced_only or block.force is True):
-            for name, count in Counter(block.items).items():
-                requests[name] += min(count, block.count["max"])
-    return requests
+def pool_plando_requests(blocks: "Iterable[PlandoItemBlock]") -> set[str]:
+    """Names any active from-pool block can request, regardless of warning mode."""
+    return {name for block in blocks if block.from_pool and block.count["max"] > 0 for name in block.items}
 
 
-def _hub_plando_link_error(multiworld: "MultiWorld", player: int, name: str, group: "Group") -> OptionError:
-    return OptionError(
-        f"{multiworld.get_player_name(player)} (P{player}): Item Link {group['name']!r} would take "
-        f"{name!r} needed by forced from-pool plando. Add {name!r} to "
-        f"the exclude list for Item Link {group['name']!r}."
+def item_link_touched_names(multiworld: "MultiWorld", player: int) -> set[str]:
+    """Names AP's resolved links can consume or add to this owner's pool."""
+    groups = [group for group in multiworld.groups.values() if player in group["players"]]
+    names = {name for group in groups for name in group.get("item_pool", set())}
+    for group in groups:
+        if not group.get("link_replacement", False) and (replacement := group.get("replacement_items", {}).get(player)):
+            names.add(replacement)
+    return names
+
+
+def can_defer_tutorial_draw(world: "KirbyAmWorld", planned: AbstractSet[str]) -> bool:
+    """Schedule the draw after plando only if every potential route stays private."""
+    multiworld = world.multiworld
+    starts = pool_start_counts(world)
+    candidates = starting_mirror_candidates(world._area_keys_enabled())
+    eligible = {
+        item.name for item in multiworld.itempool
+        if item.player == world.player and item.name in candidates
+        and item.name not in world.options.non_local_items.value and not starts.get(item.name)
+    }
+    if not eligible or not eligible <= planned or eligible & item_link_touched_names(multiworld, world.player):
+        return False
+    # AP resolves early/non-early targets from the opening state. Delaying
+    # the reward must not change what either selector means for any slot.
+    if any(
+        block.count["max"] > 0 and world.player in block.worlds
+        and {"early_locations", "non_early_locations"}.intersection(block.locations)
+        for blocks in multiworld.plando_item_blocks.values() for block in blocks
+    ):
+        return False
+    # Leave AP's own sampled alternatives intact, but require that even the
+    # maximum valid demand leaves a reward in the original pool.
+    demand = sum(
+        min(block.count["max"], sum(name in eligible for name in block.items))
+        for block in multiworld.plando_item_blocks.get(world.player, ()) if block.from_pool
+    )
+    return demand < len(eligible)
+
+
+# Pool-backed planned names paired with each owner's pool count before Item Link.
+HubReservation = dict[str, int]
+
+
+def capture_hub_plando(multiworld: "MultiWorld", player: int, hub_connections: AbstractSet[str]) -> HubReservation:
+    names = pool_plando_requests(multiworld.plando_item_blocks.get(player, ())) & hub_connections
+    if not names:
+        return {}
+    # Include unlinked names: stock plando can synthesize missing items even
+    # without Item Link, and a late tutorial draw relies on the real pool.
+    owned = Counter(item.name for item in multiworld.itempool if item.player == player and item.name in names)
+    starts = pool_start_counts(multiworld.worlds[player])
+    locked = Counter(
+        location.item.name for location in multiworld.get_filled_locations()
+        if location.address is not None and location.item is not None
+        and location.item.player == player and location.item.name in names
+    )
+    return {name: locked[name] + max(0, owned[name] - starts.get(name, 0)) for name in names}
+
+
+def _uncovered_partial_replacement(
+    demand: Counter[tuple[int, str]],
+    partial_rounds: list[tuple[int, set[tuple[int, str]]]],
+) -> tuple[int, str] | None:
+    """Match demanded private copies to stock AP's limited partial-round slots."""
+    allocations: list[set[tuple[int, str]]] = [set() for _ in partial_rounds]
+    for key, copies in sorted(demand.items()):
+        for _ in range(copies):
+            # Find a free slot, allowing an already assigned claim to move to
+            # another group. One player can receive at most one copy per round.
+            queue = deque([key])
+            seen = {key}
+            parents: dict[int, tuple[int, str]] = {}
+            previous_group: dict[tuple[int, str], int] = {}
+            while queue:
+                claim = queue.popleft()
+                for group, (slots, eligible) in enumerate(partial_rounds):
+                    if claim not in eligible or claim in allocations[group] or group in parents:
+                        continue
+                    parents[group] = claim
+                    if len(allocations[group]) < slots:
+                        break
+                    for assigned in sorted(allocations[group] - seen):
+                        seen.add(assigned)
+                        previous_group[assigned] = group
+                        queue.append(assigned)
+                else:
+                    continue
+                while True:
+                    claim = parents[group]
+                    allocations[group].add(claim)
+                    if claim == key:
+                        break
+                    group = previous_group[claim]
+                    allocations[group].remove(claim)
+                break
+            else:
+                return key
+    return None
+
+
+def placed_and_pooled_item_count(multiworld: "MultiWorld", game: str) -> int:
+    """Count real items by owner, without counting Item Link's event grants."""
+    owners = set(multiworld.get_game_players(game))
+    owners.update(group_id for group_id, group in multiworld.groups.items() if group["game"] == game)
+    return sum(item.player in owners and item.code is not None for item in multiworld.itempool) + sum(
+        location.address is not None and location.item is not None
+        and location.item.code is not None and location.item.player in owners
+        for location in multiworld.get_filled_locations()
     )
 
 
-# For each planned name: (private copies before links, possible plando demand).
-HubReservation = dict[str, tuple[int, int]]
+def verify_linked_hub_plando(
+    multiworld: "MultiWorld", reservations: dict[int, HubReservation], game: str, original_count: int,
+) -> None:
+    """Reject private copies that AP could not have obtained from the pool.
 
-
-def validate_hub_link_plando(
-    multiworld: "MultiWorld", game: str, hub_connections: AbstractSet[str],
-) -> dict[int, HubReservation]:
-    """Preflight independent links; retain counts to check overlapping groups against AP's actual grants.
-
-    AP resolves include/exclude selectors and skip_if_solo before this stage.
-    Later links with overlapping membership can gain arbitrary replacement items
-    from earlier ones. Do not try to copy AP's random replacement logic.
+    Item Link preserves its donated items as addressless events. Its refill
+    can mint private copies, but only of the explicitly configured item and
+    at most once per complete replacement round (plus a possible partial round).
+    Count both placed and leftover copies: stock AP may mint a missing plando
+    item even if it chose silent mode or couldn't place it.
     """
-    groups = [
-        (group, names) for group in multiworld.groups.values()
-        if group["game"] == game and (names := group.get("item_pool"))
-    ]
-    pool_names = set().union(*(names for _, names in groups))
-    link_names = pool_names & hub_connections
-    if not link_names:
-        return {}
-    requests = {
-        player: {name: count for name, count in pool_plando_requests(
-            multiworld.plando_item_blocks.get(player, ()), forced_only=True
-        ).items() if name in link_names}
-        for player in multiworld.get_game_players(game)
-    }
-    if not any(requests.values()):
-        return {}
-
-    # AP omits group members with no copies of any selected item, so roster
-    # accounting includes more than the Hub Connections we diagnose here.
-    owned = {player: Counter[str]() for player in requests}
-    for item in multiworld.itempool:
-        if item.player in owned and item.name in pool_names:
-            owned[item.player][item.name] += 1
-    # No Kirby YAML option exposes pooled starts. If AP supplies them anyway,
-    # generated filler can alter membership, so defer those groups as well.
-    earlier_members = set()
-    for world in multiworld.get_game_worlds(game):
-        starts = pool_start_counts(world)
-        if starts:
-            owned[world.player].subtract(starts)
-            earlier_members.add(world.player)
-
-    overlap = False
-    for group, names in groups:
-        if earlier_members & group["players"]:
-            overlap = True
-        else:
-            players = [player for player in group["players"] if any(owned[player][name] > 0 for name in names)]
-            if players:
-                for name in sorted(names & link_names):
-                    common = min(owned[player][name] for player in players)
-                    if common > 0:
-                        for player in sorted(players):
-                            before = owned[player][name]
-                            if before - common < min(before, requests[player].get(name, 0)):
-                                raise _hub_plando_link_error(multiworld, player, name, group)
-        earlier_members.update(group["players"])
-
-    if overlap:
-        return {
-            player: {name: (max(0, owned[player][name]), count) for name, count in demand.items()}
-            for player, demand in requests.items() if demand
-        }
-    return {}
-
-
-def verify_linked_hub_plando(multiworld: "MultiWorld", reservations: dict[int, HubReservation]) -> None:
-    """Check the original-copy reservation against stock AP's ItemLink event grants before fill."""
     if not reservations:
         return
-    linked: Counter[tuple[int, str]] = Counter()
+    wanted = {(player, name) for player, counts in reservations.items() for name in counts}
+    granted: Counter[tuple[int, str]] = Counter()
+    full_replacements: Counter[tuple[int, str]] = Counter()
+    partial_rounds: list[tuple[int, set[tuple[int, str]]]] = []
+    donor_group: dict[tuple[int, str], str] = {}
     for group_id, group in multiworld.groups.items():
-        for location in multiworld.get_locations(group_id):
-            item = location.item
-            region = location.parent_region
-            if item is None or location.address is not None or region is None or region.hint_text != "ItemLink":
-                continue
-            counts = reservations.get(item.player, {}).get(item.name)
-            if counts is None:
-                continue
-            owned, needed = counts
+        grants = [
+            location.item for location in multiworld.get_filled_locations(group_id)
+            if location.address is None and location.parent_region is not None
+            and location.parent_region.hint_text == "ItemLink" and location.item is not None
+        ]
+        per_player = Counter(item.player for item in grants)
+        if not per_player:
+            continue
+        shared = next(iter(per_player.values()))
+        added = len(grants) - shared
+        for item in grants:
             key = (item.player, item.name)
-            linked[key] += 1
-            if owned - linked[key] < needed:
-                raise _hub_plando_link_error(multiworld, item.player, item.name, group)
+            if key in wanted:
+                granted[key] += 1
+                donor_group[key] = group["name"]
+        if not group.get("link_replacement", False):
+            members = len(group["players"])
+            if members:
+                rounds, slots = divmod(added, members)
+                eligible = {
+                    (player, name) for player, name in group.get("replacement_items", {}).items()
+                    if player in group["players"] and name is not None and (player, name) in wanted
+                }
+                for key in eligible:
+                    full_replacements[key] += rounds
+                if slots and eligible:
+                    partial_rounds.append((slots, eligible))
+
+    private = Counter((item.player, item.name) for item in multiworld.itempool
+                      if (item.player, item.name) in wanted)
+    for location in multiworld.get_filled_locations():
+        item = location.item
+        if location.address is not None and item is not None and (item.player, item.name) in wanted:
+            private[item.player, item.name] += 1
+
+    demand: Counter[tuple[int, str]] = Counter()
+    for player, initial in reservations.items():
+        explicit: Counter[str] = Counter()
+        for block in multiworld.plando_item_blocks.get(player, ()):
+            if not block.from_pool:
+                for name, count in Counter(block.items).items():
+                    explicit[name] += min(count, block.count["target"])
+        for name, count in sorted(initial.items()):
+            key = (player, name)
+            guaranteed = count - granted[key] + full_replacements[key] + explicit[name]
+            if private[key] > guaranteed:
+                demand[key] = private[key] - guaranteed
+
+    missing = _uncovered_partial_replacement(demand, partial_rounds)
+    if missing is None and demand:
+        # A feasible allocation above is not proof AP selected that owner in
+        # a partial round. Replacements conserve the combined real item total;
+        # synthesized from-pool items raise it. Leave explicitly extra plando
+        # items alone (AP may place fewer than its rolled target).
+        injections = sum(
+            block.count["target"] for player in multiworld.get_game_players(game)
+            for block in multiworld.plando_item_blocks.get(player, ()) if not block.from_pool
+        )
+        extra = placed_and_pooled_item_count(multiworld, game) - original_count - injections
+        if extra > 0:
+            raise OptionError(
+                f"{game}: Item Link and from-pool plando left {extra} unexpected item(s) after "
+                "partial replacements. Ensure every pool-backed plando item remains private, "
+                "or exclude the planned items from their Item Link groups."
+            )
+    if missing is not None:
+        player, name = missing
+        label = f"{multiworld.get_player_name(player)} (P{player})"
+        if group_name := donor_group.get(missing):
+            raise OptionError(
+                f"{label}: Item Link {group_name!r} would take {name!r} needed by from-pool plando. "
+                f"Add {name!r} to the exclude list for Item Link {group_name!r}."
+            )
+        raise OptionError(f"{label}: from-pool plando needs another private copy of {name!r}.")

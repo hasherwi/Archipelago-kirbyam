@@ -26,7 +26,8 @@ def test_starting_mirror_defaults_and_eligible_routes():
     assert KirbyAmWorld.item_name_to_id[STARTING_MIRROR_ITEM] == 3860416
     assert "HubConnections" in data.items[3860416].tags
     assert RandomStartingMirror.default == 1
-    assert any(group.name == "Make the game more random" and RandomStartingMirror in group.options for group in OPTION_GROUPS)
+    assert any(group.name == "Make the game more random" and RandomStartingMirror in group.options
+               for group in OPTION_GROUPS)
     assert set(starting_mirror_candidates(True)) == {
         STARTING_MIRROR_ITEM,
         "Rainbow Route East - Hub Connection",
@@ -458,3 +459,146 @@ def test_prior_item_link_replacement_can_change_later_group_pool(tmp_path, adds_
         assert _owned_locations(mw, "Cabbage Cavern Center - Hub Connection", early)
         assert _owned_locations(mw, "Mustard Mountain - Hub Connection", late)
         assert not mw.get_unfilled_locations()
+
+
+def test_plando_can_choose_one_of_all_tutorial_hubs(tmp_path, caplog):
+    from .support.integration_generation import load_multidata_from_archive
+
+    candidates = list(starting_mirror_candidates(True))
+    plan = (
+        "  plando_items:\n"
+        f"    - items: {candidates!r}\n"
+        "      locations: [Room 1-CENTRAL_CIRCLE]\n      count: 1\n      force: true\n"
+    )
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("All Alternatives", plan))
+    planned = mw.get_location("Room 1-CENTRAL_CIRCLE", 1).item
+    chest = mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
+    assert planned is not None and planned.name in candidates
+    assert chest.item is not None and chest.item.name in candidates and chest.item.name != planned.name
+    assert all(len(_owned_locations(mw, candidate, 1)) == 1 for candidate in candidates)
+    assert not mw.get_unfilled_locations()
+    packed, = (tmp_path / "output").glob("*.zip")
+    slot = load_multidata_from_archive(packed)["slot_data"][1]
+    assert slot["tracker"]["starting_mirror_tutorial_item"] == chest.item.name
+    assert "Could not remove" not in caplog.text
+    assert "Unable to place all items" not in caplog.text
+
+
+@pytest.mark.parametrize("private_replacement", [True, False])
+@pytest.mark.parametrize("warning_mode", ["", "      force: false\n", "      force: true\n"])
+def test_linked_plando_uses_private_replacement_or_rejects_synthesis(
+    tmp_path, caplog, private_replacement, warning_mode,
+):
+    from Options import OptionError
+
+    def links(replacement):
+        return (
+            "  item_links:\n"
+            "    - name: Early Hubs\n"
+            "      item_pool: [Cabbage Cavern Center - Hub Connection, Carrot Castle - Hub Connection]\n"
+            "      replacement_item: null\n"
+            "    - name: Later Hubs\n"
+            f"      item_pool: [{STARTING_MIRROR_ITEM}, Mustard Mountain - Hub Connection]\n"
+            f"      replacement_item: {replacement}\n"
+            "      link_replacement: false\n"
+        )
+
+    plan = (
+        "  plando_items:\n"
+        f"    - item: {STARTING_MIRROR_ITEM}\n"
+        "      location: Room 1-CENTRAL_CIRCLE\n"
+        + warning_mode
+    )
+    locality = _non_local_connections(
+        name for name in starting_mirror_candidates(True) if name != "Rainbow Route East - Hub Connection"
+    )
+    players = (
+        _player_yaml("First", links(STARTING_MIRROR_ITEM if private_replacement else "null") + plan),
+        _player_yaml("Second", links("null") + locality),
+    )
+    if not private_replacement:
+        with pytest.raises(OptionError, match=r"Item Link 'Later Hubs'.*needed by from-pool plando"):
+            generate_from_player_yamls(tmp_path, 526, *players)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+    mw = generate_from_player_yamls(tmp_path, 526, *players)
+    assert [(slot, name) for slot, name in _owned_locations(mw, STARTING_MIRROR_ITEM, 1)
+            if slot in mw.player_ids] == [(1, "Room 1-CENTRAL_CIRCLE")]
+    _, later = mw.groups
+    assert _owned_locations(mw, STARTING_MIRROR_ITEM, later)
+    assert not mw.get_unfilled_locations()
+    assert "Could not remove" not in caplog.text
+    assert "Unable to place all items" not in caplog.text
+
+
+def test_single_private_replacement_cannot_cover_two_from_pool_plans(tmp_path):
+    from Options import OptionError
+
+    setup = (
+        "  item_links:\n"
+        "    - name: Original Hub\n"
+        f"      item_pool: ['{STARTING_MIRROR_ITEM}']\n"
+        f"      replacement_item: {STARTING_MIRROR_ITEM}\n"
+        "      link_replacement: false\n"
+        "  plando_items:\n"
+        f"    - item: {STARTING_MIRROR_ITEM}\n"
+        "      location: Room 1-CENTRAL_CIRCLE\n"
+    )
+    with pytest.raises(OptionError, match=r"Item Link 'Original Hub'.*needed by from-pool plando"):
+        generate_from_player_yamls(tmp_path, 526, _player_yaml("First", setup), _player_yaml("Second", setup))
+    assert not list((tmp_path / "output").glob("*.zip"))
+
+
+def test_explicit_not_from_pool_hub_keeps_its_intentional_copy(tmp_path, caplog):
+    assert STARTING_MIRROR_ITEM in starting_mirror_candidates(True)
+    setup = (
+        "  plando_items:\n"
+        f"    - item: {STARTING_MIRROR_ITEM}\n"
+        "      location: Room 1-CENTRAL_CIRCLE\n"
+        "      force: true\n"
+        f"    - item: {STARTING_MIRROR_ITEM}\n"
+        "      location: Room 1-01\n"
+        "      from_pool: false\n"
+        "      force: true\n"
+    )
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("Explicit Copy", setup))
+    assert sorted(name for _, name in _owned_locations(mw, STARTING_MIRROR_ITEM, 1)) == [
+        "Room 1-01", "Room 1-CENTRAL_CIRCLE",
+    ]
+    assert "Could not remove" not in caplog.text
+
+
+@pytest.mark.parametrize(("seed", "owner_gets_replacement"), [(526, True), (515, False)])
+def test_partial_replacement_requires_an_actual_stock_draw(tmp_path, seed, owner_gets_replacement):
+    from Options import OptionError
+
+    def link(replacement):
+        return (
+            "  item_links:\n"
+            "    - name: Original Hub\n"
+            f"      item_pool: ['{STARTING_MIRROR_ITEM}']\n"
+            f"      replacement_item: {replacement}\n"
+            "      link_replacement: false\n"
+        )
+
+    plan = (
+        "  plando_items:\n"
+        f"    - item: {STARTING_MIRROR_ITEM}\n"
+        "      location: Room 1-CENTRAL_CIRCLE\n"
+    )
+    locality = _non_local_connections(
+        name for name in starting_mirror_candidates(True) if name != "Rainbow Route East - Hub Connection"
+    )
+    players = (
+        _player_yaml("First", link(STARTING_MIRROR_ITEM) + plan),
+        _player_yaml("Second", link("null") + locality),
+    )
+    if not owner_gets_replacement:
+        with pytest.raises(OptionError, match=r"1 unexpected item.*after partial replacements"):
+            generate_from_player_yamls(tmp_path, seed, *players)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+    mw = generate_from_player_yamls(tmp_path, seed, *players)
+    check = mw.get_location("Room 1-CENTRAL_CIRCLE", 1)
+    assert check.item is not None and (check.item.player, check.item.name) == (1, STARTING_MIRROR_ITEM)
+    assert not mw.get_unfilled_locations()

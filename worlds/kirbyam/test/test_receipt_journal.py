@@ -24,9 +24,7 @@ def make_client(ctx, auth=b'1234567890abcdef'):
     client = KirbyAmClient()
     client.initialize_client()
     client._health_rom_auth = auth
-    client._vitality_history_session = client._authenticated_session_key(ctx)
-    client._hub_connection_received_items_ready = True
-    client._hub_connection_received_items_socket = ctx.server.socket
+    client._mark_received_item_history_ready(ctx, ctx.server.socket)
     ctx.client_handler = client
     return client
 
@@ -165,7 +163,7 @@ async def test_journal_requires_index_zero_authority(receipt_env):
     ctx = receipt_env
     ctx.items_received = [NetworkItem(3860026, 1, 1)]
     client = make_client(ctx)
-    client._vitality_history_session = None
+    client._received_item_history = None
     box = Mailbox(client)
     await tick(client, ctx, box, AsyncMock())
     assert not box.offers

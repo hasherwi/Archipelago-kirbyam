@@ -70,7 +70,7 @@ async def test_ack_sounds_not_writes_or_replay_even_for_same_item(receipt_env):
 
     # A genuinely different seed/ROM clears queued cues before any transport.
     ctx.server_seed_name = "other seed"
-    restarted._vitality_history_session = restarted._authenticated_session_key(ctx)
+    restarted._mark_received_item_history_ready(ctx, ctx.server.socket)
     assert restarted._prepare_receipts(ctx)
     assert not restarted._receipt_sounds.pending
 

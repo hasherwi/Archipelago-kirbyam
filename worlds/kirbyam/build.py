@@ -17,10 +17,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
-import tempfile
+import uuid
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -261,20 +263,37 @@ def _package_files(world_root: Path) -> list[Path]:
     patch = world_root / "data/base_patch.bsdiff4"
     if not patch.stat().st_size:
         raise SystemExit("Cannot build APWorld; data/base_patch.bsdiff4 is empty.")
-    art = [path for path in world_root.glob("docs/color-palette*.png")
-           if _package_file_is_usable(world_root, path)]
+    # The published gallery is the source of truth; exclude unreferenced local PNGs.
+    gallery = world_root / "docs/color-palettes.md"
+    image_names = set(re.findall(r"\]\((color-palettes?-[\w-]+\.png)\)",
+                                 gallery.read_text(encoding="utf-8")))
+    if not image_names:
+        raise SystemExit("Cannot build APWorld; docs/color-palettes.md references no palette images.")
+    art = [gallery.parent / name for name in sorted(image_names)]
+    missing_art = [path.relative_to(world_root).as_posix() for path in art
+                   if not _package_file_is_usable(world_root, path) or not path.stat().st_size]
+    if missing_art:
+        raise SystemExit("Cannot build APWorld; required palette images are missing, empty, or linked:\n  "
+                         + "\n  ".join(missing_art))
     return sorted((*required, *art))
 
 
 @contextmanager
 def _stage_apworld(destination: Path) -> Iterator[Path]:
     """Publish on success using a sibling so replacement stays on one filesystem."""
-    # Close the temp handle before reopening or replacing it on Windows.
-    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=f".{destination.name}.", suffix=".tmp",
-                                     delete=False) as temp:
-        temp_path = Path(temp.name)
+    # Exclusive creation with normal file permissions honors the process umask.
+    temp_path = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
+    temp_path.touch(exist_ok=False)
     try:
         yield temp_path
+        if os.name == "posix":
+            try:
+                existing_mode = destination.lstat().st_mode
+            except FileNotFoundError:
+                pass
+            else:
+                if stat.S_ISREG(existing_mode):
+                    temp_path.chmod(existing_mode & 0o777)
         temp_path.replace(destination)
     finally:
         temp_path.unlink(missing_ok=True)
@@ -318,7 +337,7 @@ def install_apworld(apworld_path: Path, install_path: Path) -> None:
     """Preserve the installed archive until a complete, readable copy is ready."""
     install_path.parent.mkdir(parents=True, exist_ok=True)
     with _stage_apworld(install_path) as temp_path:
-        shutil.copy2(apworld_path, temp_path)
+        shutil.copyfile(apworld_path, temp_path)
         try:
             with zipfile.ZipFile(temp_path) as archive:
                 bad_member = archive.testzip()

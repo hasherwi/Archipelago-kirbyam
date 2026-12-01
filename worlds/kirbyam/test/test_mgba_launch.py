@@ -80,6 +80,26 @@ def test_export_preserves_conflicting_file_without_partial_writes(tmp_path):
     assert existing.read_text() == "player edited file"
 
 
+@pytest.mark.parametrize("readme", ["previous bundle README", "player's local instructions"])
+def test_main_reuses_default_connector_directory_with_existing_readme(tmp_path, monkeypatch, readme):
+    destination = tmp_path / "kirbyam" / "mgba-connector"
+    connector = launcher.export_connector(destination)
+    bundled_readme = destination / "README.md"
+    bundled_readme.write_text(readme, encoding="utf-8")
+    before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in destination.iterdir()}
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+
+    with patch.object(launcher.Utils, "init_logging"), \
+            patch.object(launcher, "_run_client", new_callable=AsyncMock) as run, \
+            patch.object(launcher, "_report_failure") as failure:
+        launcher.main("--nogui")
+
+    failure.assert_not_called()
+    run.assert_awaited_once()
+    assert run.await_args.args[1] == connector
+    assert before == {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in destination.iterdir()}
+
+
 def test_missing_dependency_does_not_create_output(tmp_path):
     with patch.object(launcher.Utils, "local_path", return_value=str(tmp_path / "missing.lua")):
         with pytest.raises(FileNotFoundError):

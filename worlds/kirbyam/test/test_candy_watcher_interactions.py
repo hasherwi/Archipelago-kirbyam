@@ -57,7 +57,7 @@ async def test_deferred_candy_does_not_block_checks_or_goal(
         mocks['_health_protocol_ready'].return_value = True
         mocks['_start_inventory_cursor_ready'].return_value = True
         mocks['_runtime_gameplay_state'].return_value = (gameplay, None if gameplay else 'goal_clear', ai)
-        stack.enter_context(patch.object(client, '_hub_connection_item_history_ready', return_value=True))
+        stack.enter_context(patch.object(client, '_received_item_history_ready', return_value=True))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.read', side_effect=box.read))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.write', side_effect=box.write))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock))

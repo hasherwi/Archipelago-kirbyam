@@ -38,9 +38,9 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
-- Preserve incoming DeathLink events during reconnect and accept events from players whose clocks disagree, without replaying Kirby’s own outgoing death. Both clients can recover from a wrong base-ROM selection. mGBA keeps an explicit server address when the patch has none, and headless mode never opens a file picker.
-- Keep the guaranteed Random Starting Mirror reward local and reserve it before Hub Connection Item Link. A forced plando that needs a copy the link would consume now stops with an actionable exclusion message instead of generating a duplicate. One-player link groups are handled too. Respect linked players’ health and life restrictions when choosing Item Link filler.
-- Repair saved Vitality even when the server omits an empty item-history replay. An interrupted APWorld install leaves the previous archive intact.
+- Preserve incoming DeathLink events during reconnect and accept events from players whose clocks disagree, without replaying Kirby’s own outgoing death. Both clients can recover from a wrong base-ROM selection. mGBA keeps an explicit server address when the patch has none, and headless mode never opens a file picker. Older or customized connector READMEs no longer block startup; differing Lua files are still reported.
+- Keep the guaranteed Random Starting Mirror reward local. If a plando only uses some of the eligible mirrors and none can be taken by Item Link, draw the tutorial reward from the copies actually left. Accept configured private Item Link replacements and reject unavailable from-pool Hub Connections regardless of plando warning mode. Respect linked players’ health and life restrictions when choosing Item Link filler.
+- Repair saved Vitality even when the server omits an empty item-history replay. An interrupted APWorld install leaves the previous archive intact, and replacing an existing archive preserves its POSIX permissions.
 - The Moonlight Mansion and Rainbow Route East Big Switches now report their own checks and display the correct reward sprites in newly generated seeds.
 - Keep pending traps and consumables from blocking item delivery after an emulator pause (PR #1142).
 - Restored previously received Area Keys and Hub Connections when switching Adventure files without restarting the emulator.
@@ -50,7 +50,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
-- Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld, reject incomplete builds before replacing the last valid archive, and keep development material in the repository.
+- Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld, require every image linked by the palette gallery, and reject incomplete builds before replacing the last valid archive. Keep development material in the repository.
 - Reuse normalized room metadata for client room, area and visit lookups. Consolidate item catalog references, Phone protocol bytes, ROM address handling, and test fixtures. Keep Kirby-specific patch validation and generation diagnostics inside the APWorld, and update developer documentation (Issue #1171).
 - Save routine KirbyAM client diagnostics by default without adding to live output, and tag invalid generation settings with the seed and validation stage (Issue #1176).
 
