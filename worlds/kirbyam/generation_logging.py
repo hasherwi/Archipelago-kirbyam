@@ -6,6 +6,8 @@ from time import perf_counter
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
+from Options import OptionError
+
 # Get or create logger for Kirby & The Amazing Mirror
 logger = logging.getLogger("Kirby & The Amazing Mirror")
 
@@ -121,6 +123,7 @@ _DIAGNOSTIC_OPTIONS = (
     "ability_randomization_statues", "ability_randomization_minibosses",
     "ability_randomization_boss_spawns", "ability_randomization_passive_enemies",
     "ability_gating", "advanced_logic", "area_keys", "accessibility", "goal", "room_sanity",
+    "minimum_health", "maximum_health", "one_hit_mode", "enemy_health_multiplier",
 )
 GENERATION_DIAGNOSTIC = "KirbyAM generation diagnostic: "
 
@@ -159,14 +162,12 @@ def log_terminal_rejection(world, stage: str, kind: str, **evidence) -> None:
 def log_option_validation_rejections(world) -> Iterator[None]:
     try:
         yield
-    except ValueError as error:
+    except OptionError as error:
         unsupported_profile = getattr(error, "_kirby_unsupported_options", False)
-        log_generation_diagnostic(
-            world, "invalid_settings", stage="option_validation",
-            reason="full_completion_live_random_no_ability" if unsupported_profile else "invalid_option_value",
-        )
+        reason = "full_completion_live_random_no_ability" if unsupported_profile else "invalid_option_value"
+        log_generation_diagnostic(world, "invalid_settings", stage="option_validation", reason=reason)
         if unsupported_profile:
-            log_terminal_rejection(world, "option_validation", "full_completion_live_random_no_ability")
+            log_terminal_rejection(world, "option_validation", reason)
         raise
 
 

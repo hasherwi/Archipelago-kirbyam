@@ -16,6 +16,7 @@ import json
 from typing import Any
 
 from BaseClasses import ItemClassification
+from Options import OptionError
 
 from .data import LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
@@ -149,12 +150,12 @@ def validate_phone_profile(world: Any, *, require_policy: bool = False) -> bool:
     values = {name: _value(world, name) for name in _SIGNATURE_OPTIONS}
     for name, value in values.items():
         if type(value) is not int:
-            raise ValueError(f"Phone route profile requires canonical {name}")
+            raise OptionError(f"Phone route profile requires canonical {name}")
     for name in ("ability_gating", "room_sanity"):
         if values[name] not in (0, 1):
-            raise ValueError(f"Phone route profile requires canonical {name}")
+            raise OptionError(f"Phone route profile requires canonical {name}")
     if values["ability_randomization_mode"] not in (0, 1, 2):
-        raise ValueError("Phone route profile requires canonical ability_randomization_mode")
+        raise OptionError("Phone route profile requires canonical ability_randomization_mode")
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if raw is None:
         if require_policy:

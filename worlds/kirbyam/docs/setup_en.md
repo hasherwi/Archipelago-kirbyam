@@ -184,10 +184,10 @@ configuration or GUI workflow. Follow the setup below and keep each seed's saves
    `python -m worlds.kirbyam.mgba_launcher path/to/seed.apkirbyam`.
    From the Launcher CLI use
    `ArchipelagoLauncher "KirbyAM mGBA Client" -- path/to/seed.apkirbyam`.
-   The Kirby-specific launcher validates and patches the ROM, then prints its path.
+   The Kirby-specific launcher validates and patches the ROM, then displays its path in the client window (or console with `--nogui`).
    It does not launch an emulator or change global emulator settings.
 4. The launcher exports its bundled Lua adapter and MIT notices alongside AP's
-   existing `base64.lua` and `json.lua`, and prints the exported script path.
+   existing `base64.lua` and `json.lua`, and displays the exported script path in the same place.
    The default directory is `kirbyam/mgba-connector` under Archipelago's user-data
    location (which can be its writable installation directory). To choose a
    directory, pass `--connector-dir path/to/connector` to the world launcher.
@@ -200,7 +200,7 @@ configuration or GUI workflow. Follow the setup below and keep each seed's saves
    seed. Verify the save destination before playing.
 6. Open the patched `.gba` in mGBA. In **Tools > Scripting**, use
    **File > Load script** to load the exported `connector_bizhawkclient_mgba.lua`
-   at the path printed by the launcher.
+   at the path shown by the client or console. These local paths are not written to the saved logs.
 7. Keep the scripting window and game running. Look for the connector's loopback
    listening message and `Connected (mGBA protocol 1)`, followed by Kirby ROM
    validation in the client. Connect the client to the AP room normally.

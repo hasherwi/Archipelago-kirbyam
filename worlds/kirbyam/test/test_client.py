@@ -7,6 +7,8 @@ import logging
 from pathlib import Path
 from contextlib import ExitStack
 from unittest.mock import AsyncMock, Mock, call, patch
+
+from . import patch_client_loggers
 from typing import Any
 
 import pytest
@@ -1109,7 +1111,7 @@ async def test_poll_major_chest_skips_already_server_acknowledged(mock_bizhawk_c
     with patch.dict(data.transport_ram_addresses, {"major_chest_flags": 0x0203B028}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [((1 << 6)).to_bytes(4, 'little')]
 
         await client._poll_major_chest_locations(mock_bizhawk_context)
@@ -1423,7 +1425,7 @@ async def test_poll_vitality_chest_skips_already_server_acknowledged(mock_bizhaw
     with patch.dict(data.transport_ram_addresses, {"vitality_chest_flags": 0x0203B02C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [((1 << 0)).to_bytes(4, 'little')]
 
         await client._poll_vitality_chest_locations(mock_bizhawk_context)
@@ -1628,7 +1630,7 @@ async def test_poll_hub_switch_suppresses_pre_session_stale_bits(mock_bizhawk_co
     with patch.dict(data.transport_ram_addresses, {"hub_switch_flags": 0x0203B04C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [((1 << 0)).to_bytes(4, 'little')]
 
         await client._poll_hub_switch_locations(mock_bizhawk_context)
@@ -1680,7 +1682,7 @@ async def test_poll_hub_switch_skips_already_server_acknowledged(mock_bizhawk_co
     with patch.dict(data.transport_ram_addresses, {"hub_switch_flags": 0x0203B04C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [((1 << moonlight_bit)).to_bytes(4, 'little')]
 
         await client._poll_hub_switch_locations(mock_bizhawk_context)
@@ -1750,7 +1752,7 @@ async def test_poll_room_entry_logging_logs_only_on_room_change(mock_bizhawk_con
     client._room_region_key_by_doors_idx = {42: "ROOM_SANITY_1_20"}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(0x0010).to_bytes(2, 'little')],
             [(42).to_bytes(2, 'little')],
@@ -1792,7 +1794,7 @@ async def test_poll_room_entry_logging_reads_doors_idx_from_rom_lookup(mock_bizh
     expected_rom_addr = _ROOM_PROPS_ROM_BASE + native_room_id * _ROOM_PROPS_STRIDE + _ROOM_PROPS_DOORS_IDX_OFFSET
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [native_room_id.to_bytes(2, 'little')],
             [(7).to_bytes(2, 'little')],
@@ -1832,7 +1834,7 @@ async def test_poll_room_entry_logging_handles_rom_lookup_failure(mock_bizhawk_c
     client._last_room_region_key = "REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP"
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(0x0003).to_bytes(2, 'little')],
             bizhawk.SyncError("lookup failed"),
@@ -1880,7 +1882,7 @@ async def test_poll_room_entry_logging_retries_after_short_rom_read(mock_bizhawk
     client._room_region_key_by_doors_idx = {11: "ROOM_SANITY_3_02"}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(0x0008).to_bytes(2, 'little')],
             [b'\x0b'],
@@ -1951,7 +1953,7 @@ async def test_poll_room_entry_logging_retries_after_bounce_send_failure(mock_bi
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(0x0020).to_bytes(2, 'little')],
             [(12).to_bytes(2, 'little')],
@@ -1985,7 +1987,7 @@ async def test_poll_room_entry_logging_is_always_file_only(mock_bizhawk_context)
     client._room_label_by_doors_idx = {9: "REGION_NOSTREAM_ROOM"}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(0x0012).to_bytes(2, 'little')],
             [(9).to_bytes(2, 'little')],
@@ -2426,7 +2428,7 @@ async def test_deliver_items_rom_counter_logs_hidden_from_stream_when_debug_disa
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock), \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [
             (0).to_bytes(4, 'little'),
             (2).to_bytes(4, 'little'),
@@ -2713,7 +2715,7 @@ async def test_deliver_items_pending_ack_log_is_file_only(mock_bizhawk_context):
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock), \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [
             (0).to_bytes(4, 'little'),
             (2).to_bytes(4, 'little'),
@@ -2748,7 +2750,7 @@ async def test_deliver_items_mailbox_write_log_is_file_only(mock_bizhawk_context
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock), \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [
             (0).to_bytes(4, 'little'),
             (0).to_bytes(4, 'little'),
@@ -3185,7 +3187,7 @@ async def test_goal_reporting_logs_native_signal_seen(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [(9999).to_bytes(4, 'little')]
         await client._maybe_report_goal(mock_bizhawk_context)
 
@@ -3211,7 +3213,7 @@ async def test_goal_reporting_logs_target_trace_once(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(9999).to_bytes(4, 'little')],
             [(9999).to_bytes(4, 'little')],
@@ -3239,7 +3241,7 @@ async def test_goal_reporting_logs_location_check_sent(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [(9999).to_bytes(4, 'little')]
         await client._maybe_report_goal(mock_bizhawk_context)
 
@@ -3265,7 +3267,7 @@ async def test_goal_reporting_logs_client_goal_status(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [(9999).to_bytes(4, 'little')]
         # Prime the native signal so it was "seen" before this call.
         client._native_goal_signal_seen = True
@@ -3294,7 +3296,7 @@ async def test_goal_reporting_logs_direct_client_goal_for_addressless_event(mock
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [(9999).to_bytes(4, 'little')]
         await client._maybe_report_goal(mock_bizhawk_context)
 
@@ -3445,7 +3447,7 @@ async def test_receive_notification_queue_log_emitted_file_only(mock_bizhawk_con
     mock_bizhawk_context.item_names.lookup_in_slot.return_value = "Mirror Shard"
 
     with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock), \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         await client._emit_receive_notification(mock_bizhawk_context, 0)
 
     mock_logger.info.assert_any_call(
@@ -3927,7 +3929,7 @@ def test_send_notification_queue_log_emitted_file_only(mock_bizhawk_context):
 
     with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock), \
          patch('worlds.kirbyam.client.Utils.async_start') as mock_async_start, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_async_start.side_effect = lambda coro: coro.close()
         client.on_package(mock_bizhawk_context, "PrintJSON", payload)
 
@@ -3955,7 +3957,7 @@ async def test_room_sanity_resend_log_is_file_only(mock_bizhawk_context):
     with patch.dict(data.native_ram_addresses, {"room_visit_flags_native": 0x02028CA0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [bytes(raw)]
 
         await client._poll_room_sanity_locations(mock_bizhawk_context)
@@ -4045,7 +4047,7 @@ async def test_probe_boss_candidates_logs_rising_edges(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"boss_mirror_table_native": 0x02028C14}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         # First probe establishes baseline with all zeros.
         mock_read.return_value = [bytes(32)]
         await client._probe_boss_defeat_candidates(mock_bizhawk_context)
@@ -4078,7 +4080,7 @@ async def test_probe_boss_candidates_resets_baseline_on_stream_change(mock_bizha
 
     with patch.dict(data.native_ram_addresses, {"boss_mirror_table_native": 0x02028C14}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         # Baseline with first stream.
         mock_read.return_value = [bytes(32)]
         await client._probe_boss_defeat_candidates(mock_bizhawk_context)
@@ -4120,7 +4122,7 @@ async def test_probe_unsafe_delivery_candidates_logs_counter_changes(mock_bizhaw
         },
         clear=False,
     ), patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [
             (0).to_bytes(4, 'little'),
             (0).to_bytes(4, 'little'),
@@ -4156,7 +4158,7 @@ async def test_probe_unsafe_delivery_candidates_rebaseline_on_stream_change(mock
         {"shadow_kirby_encounters_native": 0x020229D0},
         clear=False,
     ), patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [(0).to_bytes(4, 'little')]
         await client._probe_unsafe_delivery_candidates(mock_bizhawk_context)
 
@@ -4171,7 +4173,7 @@ def test_load_debug_settings_defaults_to_disabled(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
 
-    with patch('CommonClient.logger') as mock_logger:
+    with patch_client_loggers() as mock_logger:
         mock_logger.getEffectiveLevel.return_value = logging.INFO
         client._load_debug_settings(mock_bizhawk_context)
 
@@ -4182,7 +4184,7 @@ def test_load_debug_settings_honors_logger_debug_level(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
 
-    with patch('CommonClient.logger') as mock_logger:
+    with patch_client_loggers() as mock_logger:
         mock_logger.getEffectiveLevel.return_value = logging.DEBUG
         client._load_debug_settings(mock_bizhawk_context)
 
@@ -4266,7 +4268,7 @@ async def test_enforce_no_extra_lives_log_is_file_only(mock_bizhawk_context):
     with patch.dict(data.native_ram_addresses, {"kirby_lives_native": 0x02020FE2}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [(1).to_bytes(1, 'little')]
 
         await client._enforce_no_extra_lives(mock_bizhawk_context)
@@ -4445,7 +4447,7 @@ async def test_runtime_gameplay_state_logs_ai_and_demo_changes_with_heartbeat(mo
         {"hook_heartbeat": 0x0203B034},
         clear=False,
     ), patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [
                 (100).to_bytes(4, 'little'),
@@ -4516,7 +4518,7 @@ async def test_log_boss_shard_debug_window_emits_per_frame_while_active(mock_biz
         {"shard_bitfield_native": 0x02038970},
         clear=False,
     ), patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [
                 (5).to_bytes(4, 'little'),
@@ -4584,7 +4586,7 @@ async def test_log_boss_shard_debug_window_logs_completion_on_resume(mock_bizhaw
         {"shard_bitfield_native": 0x02038970},
         clear=False,
     ), patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [
                 (1).to_bytes(4, 'little'),
@@ -4669,7 +4671,7 @@ def test_log_slot_metadata_once_emits_file_only_diagnostics(mock_bizhawk_context
         "room_sanity": False,
     }
 
-    with patch("CommonClient.logger") as mock_logger:
+    with patch_client_loggers() as mock_logger:
         client._log_slot_metadata_once(mock_bizhawk_context)
 
     mock_logger.info.assert_called_once()
@@ -4692,7 +4694,7 @@ def test_log_slot_metadata_once_deduplicates_signature(mock_bizhawk_context):
         "goal": 0,
     }
 
-    with patch("CommonClient.logger") as mock_logger:
+    with patch_client_loggers() as mock_logger:
         client._log_slot_metadata_once(mock_bizhawk_context)
         client._log_slot_metadata_once(mock_bizhawk_context)
         mock_bizhawk_context.slot_data["goal"] = 1
@@ -4737,7 +4739,7 @@ async def test_game_watcher_recovers_locally_from_transport_errors(
     client._delivery_pending_frame = 17
     client._delivery_pending_item_index = 3
 
-    with patch('CommonClient.logger') as mock_logger, \
+    with patch_client_loggers() as mock_logger, \
          patch.object(client, '_sync_death_link_setting', new_callable=AsyncMock), \
          patch.object(client, '_runtime_gameplay_state', new_callable=AsyncMock) as mock_gate:
         mock_gate.side_effect = raised_exception
@@ -4909,7 +4911,7 @@ async def test_game_watcher_reconnect_entry_resets_transient_state_once(mock_biz
     client._unsafe_delivery_probe_stream_marker = object()
     client._last_unsafe_delivery_counter_values = {"shadow_kirby_encounters": 2}
 
-    with patch('CommonClient.logger') as mock_logger, \
+    with patch_client_loggers() as mock_logger, \
          patch.object(client, '_runtime_gameplay_state', new_callable=AsyncMock) as mock_gate, \
          patch.object(client, '_load_persistent_state', new_callable=AsyncMock) as mock_load, \
          patch.object(client, '_reconcile_native_map_ownership', new_callable=AsyncMock) as mock_reconcile_maps, \
@@ -4980,7 +4982,7 @@ async def test_game_watcher_reconnect_entry_emits_file_only_session_ready_log(mo
     client.initialize_client()
 
     with ExitStack() as stack:
-        mock_logger = stack.enter_context(patch('CommonClient.logger'))
+        mock_logger = stack.enter_context(patch_client_loggers())
         mock_gate = stack.enter_context(
             patch.object(client, '_runtime_gameplay_state', new_callable=AsyncMock)
         )
@@ -5411,7 +5413,7 @@ async def test_game_watcher_emits_file_only_runtime_gate_logs(mock_bizhawk_conte
          patch.object(client, '_deliver_items', new_callable=AsyncMock), \
          patch.object(client, '_maybe_report_goal', new_callable=AsyncMock), \
          patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock), \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_gate.return_value = (False, "non_gameplay_tutorial_or_menu", 0)
 
         await client.game_watcher(mock_bizhawk_context)
@@ -5455,7 +5457,7 @@ async def test_game_watcher_emits_runtime_gate_logs_file_only(mock_bizhawk_conte
         stack.enter_context(patch.object(client, '_deliver_items', new_callable=AsyncMock))
         stack.enter_context(patch.object(client, '_maybe_report_goal', new_callable=AsyncMock))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock))
-        mock_logger = stack.enter_context(patch('CommonClient.logger'))
+        mock_logger = stack.enter_context(patch_client_loggers())
         mock_gate.side_effect = [
             (False, "non_gameplay_tutorial_or_menu", 0),
             (True, "gameplay_active", 300),
@@ -5711,7 +5713,7 @@ async def test_poll_boss_defeat_sends_location_checks_for_set_bits(mock_bizhawk_
     with patch.dict(data.transport_ram_addresses, {"boss_defeat_flags": 0x0203B024}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         # Bit 0 set — Mustard Mountain boss defeated
         mock_read.return_value = [(0x01).to_bytes(4, 'little')]
 
@@ -5738,7 +5740,7 @@ async def test_poll_boss_defeat_skips_already_server_acknowledged(mock_bizhawk_c
     with patch.dict(data.transport_ram_addresses, {"boss_defeat_flags": 0x0203B024}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.return_value = [(0x01).to_bytes(4, 'little')]
 
         await client._poll_boss_defeat_locations(mock_bizhawk_context)
@@ -5857,7 +5859,7 @@ async def test_poll_enemy_ability_reroll_events_treats_counter_rollback_as_reset
     kirby_index_addr = data.transport_ram_addresses["ability_reroll_kirby_index_runtime"]
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(5).to_bytes(4, 'little')],
             [(0).to_bytes(4, 'little')],
@@ -5933,7 +5935,7 @@ async def test_poll_enemy_ability_reroll_events_resolves_rom_domain_source_addre
     mock_bizhawk_context.slot_data = {"ability_randomization_mode": 2}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(1).to_bytes(4, 'little')],
             [(2).to_bytes(4, 'little')],
@@ -5967,7 +5969,7 @@ async def test_poll_enemy_ability_reroll_events_logs_statue_grants_in_shuffled_m
     mock_bizhawk_context.slot_data = {"ability_randomization_mode": 1}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(7).to_bytes(4, 'little')],
             [(8).to_bytes(4, 'little')],
@@ -6001,7 +6003,7 @@ async def test_poll_enemy_ability_reroll_events_does_not_emit_unknown_detail_for
     mock_bizhawk_context.slot_data = {"ability_randomization_mode": 2}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(3).to_bytes(4, 'little')],
             [(4).to_bytes(4, 'little')],
@@ -6034,7 +6036,7 @@ async def test_poll_enemy_ability_reroll_events_logs_statue_gate_suppression_rea
     mock_bizhawk_context.slot_data = {"ability_randomization_mode": 2}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(5).to_bytes(4, 'little')],
             [(6).to_bytes(4, 'little')],
@@ -6067,7 +6069,7 @@ async def test_poll_enemy_ability_reroll_events_resolves_alternate_golem_form_ad
     mock_bizhawk_context.slot_data = {"ability_randomization_mode": 2}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(1).to_bytes(4, 'little')],
             [(2).to_bytes(4, 'little')],
@@ -6101,7 +6103,7 @@ async def test_poll_enemy_ability_reroll_events_resolves_large_mr_frosty_ice_cub
     mock_bizhawk_context.slot_data = {"ability_randomization_mode": 2}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(1).to_bytes(4, 'little')],
             [(2).to_bytes(4, 'little')],
@@ -6135,7 +6137,7 @@ async def test_poll_enemy_ability_reroll_events_resolves_boxy_spawned_object(moc
     mock_bizhawk_context.slot_data = {"ability_randomization_mode": 2}
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('CommonClient.logger') as mock_logger:
+         patch_client_loggers() as mock_logger:
         mock_read.side_effect = [
             [(1).to_bytes(4, 'little')],
             [(2).to_bytes(4, 'little')],

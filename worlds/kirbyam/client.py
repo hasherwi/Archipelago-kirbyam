@@ -72,9 +72,9 @@ if TYPE_CHECKING:
     from worlds.generic.shared_utils import NetworkItem
 
 
-# Inherit the Archipelago client handlers, not its normal INFO threshold.
-# Records from this fallback are still marked file-only by _log_verbose.
-_DIAGNOSTIC_LOGGER = logging.getLogger("Client.KirbyAMDiagnostics")
+# Keep one diagnostic logger independent of the shared client's level.
+# Archipelago's existing file, console and GUI handlers still handle the records.
+_DIAGNOSTIC_LOGGER = logging.getLogger("Client").getChild("KirbyAMDiagnostics")
 _DIAGNOSTIC_LOGGER.setLevel(logging.DEBUG)
 
 _CHEST_RECOVERY_RECORDS = load_json_data("chest_recovery.json")["records"]
@@ -932,10 +932,7 @@ class KirbyAmClient(BizHawkClient):
         Routine traces do not require a global DEBUG level. Additional emulator
         probes still follow the debug setting so normal polling does not change.
         """
-        logger_obj = self._get_logger()
-        if level == "debug" and not logger_obj.isEnabledFor(logging.DEBUG):
-            logger_obj = _DIAGNOSTIC_LOGGER
-        logger_func = getattr(logger_obj, level, logger_obj.info)
+        logger_func = getattr(_DIAGNOSTIC_LOGGER, level, _DIAGNOSTIC_LOGGER.info)
         extra = dict(kwargs.pop("extra", {}))
         extra["NoStream"] = True
         # Keep verbose diagnostics out of the live GUI log panel as well.
@@ -1360,28 +1357,21 @@ class KirbyAmClient(BizHawkClient):
                 writes.append((delivered_addr, int(desired_delivered).to_bytes(4, "little"), "System Bus"))
 
         if not writes:
-            self._log_verbose(
-                "debug",
-                "KirbyAM: reconcile shard tick result=additive-preserve (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)",
-                current_native & 0xFF,
-                current_delivered & 0xFF,
-                desired_bits & 0xFF,
-                self._delivered_item_index,
-            )
+            if self._debug_logging_enabled:
+                self._log_verbose(
+                    "debug",
+                    "KirbyAM: reconcile shard tick result=additive-preserve (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)",
+                    current_native & 0xFF,
+                    current_delivered & 0xFF,
+                    desired_bits & 0xFF,
+                    self._delivered_item_index,
+                )
             return
 
         await bizhawk.write(ctx.bizhawk_ctx, writes)
         self._log_verbose(
             "info",
             "KirbyAM: reconciled shard ownership (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)",
-            current_native & 0xFF,
-            current_delivered & 0xFF,
-            desired_bits & 0xFF,
-            self._delivered_item_index,
-        )
-        self._log_verbose(
-            "debug",
-            "KirbyAM: reconcile shard tick result=write-restore (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)",
             current_native & 0xFF,
             current_delivered & 0xFF,
             desired_bits & 0xFF,
@@ -1410,14 +1400,15 @@ class KirbyAmClient(BizHawkClient):
         desired_managed_bits = (current_bits & _MANAGED_NATIVE_MAP_BITMASK) | desired_map_bits
         desired_bits = (current_bits & ~_MANAGED_NATIVE_MAP_BITMASK) | desired_managed_bits
         if current_bits == desired_bits:
-            self._log_verbose(
-                "debug",
-                "KirbyAM: reconcile map tick result=additive-preserve (current=0x%08X, desired=0x%08X, start_with_all_maps=%s, delivered_item_index=%s)",
-                current_bits,
-                desired_bits,
-                self._start_with_all_maps_enabled(ctx),
-                self._delivered_item_index,
-            )
+            if self._debug_logging_enabled:
+                self._log_verbose(
+                    "debug",
+                    "KirbyAM: reconcile map tick result=additive-preserve (current=0x%08X, desired=0x%08X, start_with_all_maps=%s, delivered_item_index=%s)",
+                    current_bits,
+                    desired_bits,
+                    self._start_with_all_maps_enabled(ctx),
+                    self._delivered_item_index,
+                )
             return
 
         await bizhawk.write(
@@ -1428,14 +1419,6 @@ class KirbyAmClient(BizHawkClient):
         self._log_verbose(
             "info",
             "KirbyAM: reconciled native map ownership (current=0x%08X, desired=0x%08X, start_with_all_maps=%s, delivered_item_index=%s)",
-            current_bits,
-            desired_bits,
-            self._start_with_all_maps_enabled(ctx),
-            self._delivered_item_index,
-        )
-        self._log_verbose(
-            "debug",
-            "KirbyAM: reconcile map tick result=write-restore (current=0x%08X, desired=0x%08X, start_with_all_maps=%s, delivered_item_index=%s)",
             current_bits,
             desired_bits,
             self._start_with_all_maps_enabled(ctx),
@@ -2755,14 +2738,13 @@ class KirbyAmClient(BizHawkClient):
             self._last_transition_event_counter = event_counter
             return
 
-        logger = self._get_logger()
         pending = event_counter - self._last_transition_event_counter
         first = max(self._last_transition_event_counter + 1, event_counter - 7)
         if pending > 8:
-            logger.info(
+            self._log_verbose(
+                "info",
                 "KirbyAM: transition telemetry ring overran; %d attempt(s) are no longer available.",
                 pending - 8,
-                extra={"NoStream": True, "skip_gui": True},
             )
         for sequence in range(first, event_counter + 1):
             slot_addr = ring_addr + ((sequence % 8) * 12)
@@ -2801,14 +2783,14 @@ class KirbyAmClient(BizHawkClient):
                 5: "room-area metadata unavailable; fail-open compatibility path",
                 6: "Area Keys disabled for this seed",
             }.get(reason_id, f"reason {reason_id}")
-            logger.info(
+            self._log_verbose(
+                "info",
                 "KirbyAM: area transition attempt %s: method=%s source=0x%04X destination=0x%04X reason=%s.",
                 "allowed" if allowed else "denied",
                 method,
                 source_room,
                 destination_room,
                 reason,
-                extra={"NoStream": True, "skip_gui": True},
             )
             if not allowed and reason_id == 2 and self._area_keys_enabled(ctx):
                 # Resolve the destination's ROM doorsIdx through the same room
@@ -4532,8 +4514,6 @@ class KirbyAmClient(BizHawkClient):
         AP client stream). On room change, emits a typed Bounce payload to this
         slot for tracker consumers.
         """
-        from CommonClient import logger
-
         current_room_addr = self._native_addr(_CURRENT_ROOM_ADDR_KEY)
         if current_room_addr is None:
             return
@@ -4565,10 +4545,10 @@ class KirbyAmClient(BizHawkClient):
         try:
             doors_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(rom_doors_idx_addr, 2, "ROM")]))[0]
         except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
-            logger.info(
+            self._log_verbose(
+                "info",
                 "KirbyAM: room entry — native=0x%04x (doorsIdx lookup failed)",
                 native_room_id,
-                extra={"NoStream": True, "skip_gui": True},
             )
             return
 
@@ -4582,12 +4562,12 @@ class KirbyAmClient(BizHawkClient):
 
         if room_changed:
             self._last_native_room_id = native_room_id
-            logger.info(
+            self._log_verbose(
+                "info",
                 "KirbyAM: entered room %s (native=0x%04x, doorsIdx=%d)",
                 room_label,
                 native_room_id,
                 doors_idx,
-                extra={"NoStream": True, "skip_gui": True},
             )
 
         if ctx.slot is not None and send_pending:
@@ -4731,12 +4711,11 @@ class KirbyAmClient(BizHawkClient):
         if missing_on_server:
             room_log_state = ("resend", tuple(missing_on_server), tuple(already_acknowledged))
             if room_log_state != self._last_room_sanity_poll_log:
-                from CommonClient import logger as common_logger
-                common_logger.info(
+                self._log_verbose(
+                    "info",
                     "KirbyAM: resending room-sanity LocationChecks missing on server (missing=%s, acked=%s)",
                     missing_on_server,
                     already_acknowledged,
-                    extra={"NoStream": True, "skip_gui": True},
                 )
                 self._last_room_sanity_poll_log = room_log_state
 

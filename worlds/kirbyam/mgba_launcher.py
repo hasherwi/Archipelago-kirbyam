@@ -6,9 +6,12 @@ import asyncio
 import logging
 from pathlib import Path
 import pkgutil
-from typing import Any
+from typing import TYPE_CHECKING
 
 import Utils
+
+if TYPE_CHECKING:
+    from Patch import RomMeta
 
 logger = logging.getLogger("Client")
 _CONNECTOR_FILES = ("connector_bizhawkclient_mgba.lua", "LICENSE.bhc-substitutes", "README.md")
@@ -55,15 +58,14 @@ def _get_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _patch_game(patch_file: str) -> dict[str, Any]:
+def _patch_game(patch_file: str) -> tuple[RomMeta, str]:
     import Patch
     if not patch_file.lower().endswith(".apkirbyam"):
         raise ValueError("The KirbyAM mGBA launcher accepts only .apkirbyam patches")
     _ensure_base_rom_valid()
     metadata, output_file = Patch.create_rom_file(patch_file)
-    logger.info("Patched ROM ready: %s. Open it manually in mGBA.", output_file, extra={"NoFile": True})
     logger.info("KirbyAM mGBA: patched ROM created", extra={"NoStream": True, "skip_gui": True})
-    return metadata
+    return metadata, output_file
 
 
 def _ensure_base_rom_valid() -> None:
@@ -87,22 +89,52 @@ def _ensure_base_rom_valid() -> None:
         cfg.save()
 
 
-async def _run_client(args: argparse.Namespace) -> None:
-    from CommonClient import gui_enabled, server_loop
+def _show_setup_paths(connector: Path, patched_rom: str | None) -> None:
+    # The user's paths are needed to set up mGBA, not to diagnose it remotely.
+    if patched_rom is not None:
+        logger.info("Patched ROM ready: %s. Open it manually in mGBA.", patched_rom, extra={"NoFile": True})
+    logger.info("KirbyAM mGBA mode: open the patched ROM and load %s in Tools > Scripting.",
+                connector, extra={"NoFile": True})
+
+
+def _report_failure(stage: str, error: Exception, *, use_gui: bool) -> None:
+    # Exception messages and tracebacks can include user paths. Keep them local.
+    title = f"KirbyAM mGBA {stage} failed"
+    logger.error("%s (%s)", title, type(error).__name__)
+    if use_gui and Utils.gui_enabled:
+        try:
+            Utils.messagebox(title, str(error), True)
+            return
+        except Exception as dialog_error:
+            logger.error("KirbyAM mGBA error dialog unavailable (%s)", type(dialog_error).__name__)
+    logger.error("%s: %s", title, error, extra={"NoFile": True})
+
+
+async def _run_client(
+    args: argparse.Namespace, connector: Path, patched_rom: str | None, *, use_gui: bool,
+) -> None:
+    from CommonClient import server_loop
     from worlds._bizhawk import disconnect
     from worlds._bizhawk.context import BizHawkClientContext, _game_watcher
     from .mgba_transport import KirbyMGBATransport
     ctx = BizHawkClientContext(args.connect, args.password)
     ctx.bizhawk_ctx = KirbyMGBATransport()
     ctx.server_task = asyncio.create_task(server_loop(ctx), name="ServerLoop")
-    if gui_enabled and not getattr(args, "nogui", False):
+    if use_gui:
         ctx.run_gui()
+        # run_gui() schedules Kivy. Its on_start event follows construction
+        # of the log panel, which does not replay earlier records.
+        if ctx.ui is None:
+            raise RuntimeError("Could not initialize the mGBA client window")
+        ctx.ui.bind(on_start=lambda *_: _show_setup_paths(connector, patched_rom))
+    else:
+        _show_setup_paths(connector, patched_rom)
     ctx.run_cli()
     watcher_task = asyncio.create_task(_game_watcher(ctx), name="GameWatcher")
     try:
         await watcher_task
-    except Exception:
-        logger.exception("KirbyAM mGBA client watcher failed")
+    except Exception as exc:
+        _report_failure("client watcher", exc, use_gui=use_gui)
     finally:
         ctx.exit_event.set()
         disconnect(ctx.bizhawk_ctx)
@@ -116,27 +148,30 @@ def main(*launch_args: str) -> None:
     args = _get_parser().parse_args(launch_args)
     Utils.init_logging("KirbyAMmGBAClient", exception_logger="Client")
     colorama.just_fix_windows_console()
+    use_gui = gui_enabled and not getattr(args, "nogui", False)
+    stage = "patch selection"
     try:
-        if not args.patch_file and gui_enabled and not getattr(args, "nogui", False):
+        if not args.patch_file and use_gui:
             args.patch_file = Utils.open_filename(
                 "KirbyAM patch (cancel to connect without patching)",
                 [("KirbyAM patch", (".apkirbyam",))],
             ) or ""
+        stage = "connector export"
         connector_dir = args.connector_dir or Path(Utils.user_path("kirbyam", "mgba-connector"))
         connector = export_connector(connector_dir)
+        patched_rom = None
         if args.patch_file:
-            metadata = _patch_game(args.patch_file)
+            stage = "ROM patch"
+            metadata, patched_rom = _patch_game(args.patch_file)
             if "server" in metadata:
                 args.connect = metadata["server"]
-        logger.info("KirbyAM mGBA mode: open the patched ROM and load %s in Tools > Scripting.",
-                    connector, extra={"NoFile": True})
         logger.info("Use mGBA 0.10+ with scripting and only one connector instance. Notices appear in the "
                     "Archipelago Connector text panel, not over the game image. Shared transport logs still "
                     "use the name BizHawk; protocol 1 does not identify the emulator.")
-        asyncio.run(_run_client(args))
+        stage = "client startup"
+        asyncio.run(_run_client(args, connector, patched_rom, use_gui=use_gui))
     except Exception as exc:
-        logger.exception("KirbyAM mGBA startup failed")
-        Utils.messagebox("KirbyAM mGBA startup failed", str(exc), True)
+        _report_failure(stage, exc, use_gui=use_gui)
     finally:
         colorama.deinit()
 

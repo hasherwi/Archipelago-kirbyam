@@ -313,7 +313,7 @@ def test_client_starting_color_config_log_hidden_when_debug_disabled(mock_bizhaw
         "starting_kirby_color_name": "Pink",
     }
 
-    with patch("CommonClient.logger.info") as mock_info:
+    with patch("worlds.kirbyam.client._DIAGNOSTIC_LOGGER.info") as mock_info:
         client._log_starting_kirby_color_config_once(mock_bizhawk_context)
         client._log_starting_kirby_color_config_once(mock_bizhawk_context)
 
@@ -329,7 +329,7 @@ def test_client_starting_color_config_log_emits_once_when_debug_enabled(mock_biz
         "starting_kirby_color_name": "Pink",
     }
 
-    with patch("CommonClient.logger.info") as mock_info:
+    with patch("worlds.kirbyam.client._DIAGNOSTIC_LOGGER.info") as mock_info:
         client._log_starting_kirby_color_config_once(mock_bizhawk_context)
         client._log_starting_kirby_color_config_once(mock_bizhawk_context)
 
@@ -346,7 +346,7 @@ def test_client_starting_color_config_log_emits_after_debug_toggle_on(mock_bizha
         "starting_kirby_color_name": "Pink",
     }
 
-    with patch("CommonClient.logger.info") as mock_info:
+    with patch("worlds.kirbyam.client._DIAGNOSTIC_LOGGER.info") as mock_info:
         client._log_starting_kirby_color_config_once(mock_bizhawk_context)
 
         client._debug_logging_enabled = True
@@ -381,7 +381,7 @@ async def test_client_starting_color_sync_log_hidden_when_debug_disabled(mock_bi
             "worlds.kirbyam.client.bizhawk.write",
             new_callable=AsyncMock,
         ),
-        patch("CommonClient.logger.info") as mock_info,
+        patch("worlds.kirbyam.client._DIAGNOSTIC_LOGGER.info") as mock_info,
     ):
         await client._sync_starting_kirby_color_runtime_config(mock_bizhawk_context)
 
@@ -419,7 +419,7 @@ async def test_client_game_watcher_logs_starting_color_once_after_initial_ready_
         patch.object(client, "_display_client_message", new=AsyncMock()),
         patch.object(client, "_deliver_items", new=AsyncMock()),
         patch.object(client, "_maybe_report_goal", new=AsyncMock()),
-        patch("CommonClient.logger.info") as mock_info,
+        patch("worlds.kirbyam.client._DIAGNOSTIC_LOGGER.info") as mock_info,
     ):
         await client.game_watcher(mock_bizhawk_context)
         await client.game_watcher(mock_bizhawk_context)
