@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from hashlib import sha256
 import logging
 from pathlib import Path
 import pkgutil
@@ -17,13 +18,14 @@ logger = logging.getLogger("Client")
 _CONNECTOR_FILES = ("connector_bizhawkclient_mgba.lua", "LICENSE.bhc-substitutes", "README.md")
 
 
-def export_connector(destination: Path) -> Path:
+def export_connector(destination: Path | None = None) -> Path:
     """Materialize zipped APWorld assets beside AP's existing Lua dependencies.
 
     Never replace different existing files: the player may have edited them or
     chosen a directory holding another connector version. Choose a fresh directory
     for incompatible scripts. An existing README is kept and does not block
     launch. Read all assets and detect required conflicts before creating files.
+    The default path tracks the required bundle so upgrades leave old files intact.
     """
     package = __package__
     if not package:
@@ -36,6 +38,14 @@ def export_connector(destination: Path) -> Path:
         contents[name] = data
     for name in ("base64.lua", "json.lua"):
         contents[name] = Path(Utils.local_path("data", "lua", name)).read_bytes()
+    if destination is None:
+        # The launcher will never overwrite conflicting required files, even in
+        # its default directory. A changed bundle gets its own directory.
+        fingerprint = sha256()
+        for name, data in sorted(contents.items()):
+            if name != "README.md":
+                fingerprint.update(name.encode("ascii") + b"\0" + sha256(data).digest())
+        destination = Path(Utils.user_path("kirbyam", f"mgba-connector-{fingerprint.hexdigest()[:16]}"))
     for name, data in contents.items():
         target = destination / name
         if name != "README.md" and target.exists() and target.read_bytes() != data:
@@ -140,8 +150,7 @@ def main(*launch_args: str) -> None:
                 [("KirbyAM patch", (".apkirbyam",))],
             ) or ""
         stage = "connector export"
-        connector_dir = args.connector_dir or Path(Utils.user_path("kirbyam", "mgba-connector"))
-        connector = export_connector(connector_dir)
+        connector = export_connector(args.connector_dir)
         patched_rom = None
         if args.patch_file:
             stage = "ROM patch"

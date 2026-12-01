@@ -83,12 +83,12 @@ def test_export_preserves_conflicting_file_without_partial_writes(tmp_path):
 
 @pytest.mark.parametrize("readme", ["previous bundle README", "player's local instructions"])
 def test_main_reuses_default_connector_directory_with_existing_readme(tmp_path, monkeypatch, readme):
-    destination = tmp_path / "kirbyam" / "mgba-connector"
-    connector = launcher.export_connector(destination)
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+    connector = launcher.export_connector()
+    destination = connector.parent
     bundled_readme = destination / "README.md"
     bundled_readme.write_text(readme, encoding="utf-8")
     before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in destination.iterdir()}
-    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
 
     with patch.object(launcher.Utils, "init_logging"), \
             patch.object(launcher, "_run_client", new_callable=AsyncMock) as run, \
@@ -99,6 +99,56 @@ def test_main_reuses_default_connector_directory_with_existing_readme(tmp_path, 
     run.assert_awaited_once()
     assert run.await_args.args[1] == connector
     assert before == {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in destination.iterdir()}
+
+
+def test_gui_default_export_upgrades_without_overwriting_old_bundle(tmp_path, monkeypatch):
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+    # Simulate both the former unversioned directory and an earlier versioned export.
+    legacy = launcher.export_connector(tmp_path / "kirbyam" / "mgba-connector")
+    current = launcher.export_connector()
+    original_get_data = launcher.pkgutil.get_data
+
+    def upgraded_data(package, resource):
+        data = original_get_data(package, resource)
+        if resource.endswith("/connector_bizhawkclient_mgba.lua"):
+            return data + b"\n-- upgraded bundled connector\n"
+        return data
+
+    before = {script: script.read_bytes() for script in (legacy, current)}
+    monkeypatch.setattr(launcher.pkgutil, "get_data", upgraded_data)
+    with patch("CommonClient.gui_enabled", True), patch.object(launcher.Utils, "init_logging"), \
+            patch.object(launcher.Utils, "open_filename", return_value=""), \
+            patch.object(launcher, "_run_client", new_callable=AsyncMock) as run, \
+            patch.object(launcher, "_report_failure") as failure:
+        launcher.main()
+        launcher.main()
+
+    failure.assert_not_called()
+    upgraded, second = [call.args[1] for call in run.await_args_list]
+    assert upgraded.parent.parent == current.parent.parent
+    assert upgraded != current and upgraded != legacy and upgraded == second
+    assert all(call.kwargs["use_gui"] for call in run.await_args_list)
+    assert upgraded.read_bytes().endswith(b"-- upgraded bundled connector\n")
+    assert {script: script.read_bytes() for script in before} == before
+
+
+@pytest.mark.parametrize("dependency", ["base64.lua", "json.lua"])
+def test_default_connector_directory_tracks_archipelago_lua_dependencies(tmp_path, monkeypatch, dependency):
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+    deps = tmp_path / "stock"
+    deps.mkdir()
+    for name in ("base64.lua", "json.lua"):
+        (deps / name).write_text(f"-- AP bundled {name}\n")
+    monkeypatch.setattr(launcher.Utils, "local_path", lambda *parts: str(deps / parts[-1]))
+
+    original = launcher.export_connector()
+    before = (original.parent / dependency).read_bytes()
+    (deps / dependency).write_bytes(before + b"-- new bundled version\n")
+    updated = launcher.export_connector()
+    assert updated != original
+    assert launcher.export_connector() == updated
+    assert (original.parent / dependency).read_bytes() == before
+    assert (updated.parent / dependency).read_bytes() == (deps / dependency).read_bytes()
 
 
 def test_missing_dependency_does_not_create_output(tmp_path):

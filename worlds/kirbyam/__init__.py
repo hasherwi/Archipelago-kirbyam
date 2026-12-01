@@ -57,6 +57,7 @@ from .items import (
     get_item_classification,
     pool_plando_requests,
     pool_start_counts,
+    raw_pool_plando_requests,
     verify_pool_plando,
 )
 from .locations import KirbyAmLocation, create_location_label_to_id_map
@@ -432,16 +433,7 @@ class KirbyAmWorld(World):
         reserved = {name for name, quantity in self.options.start_inventory.value.items() if quantity > 0}
         from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
         reserved.update(name for name, quantity in from_pool.items() if quantity > 0)
-        for block in self.options.plando_items.value:
-            if not block.from_pool:
-                continue
-            # At this stage Archipelago has resolved active blocks and item
-            # groups, but has not chosen a subset of a multi-item block.
-            # Keep every possible pool-backed pick available to plando.
-            if isinstance(block.items, dict):
-                reserved.update(name for name, quantity in block.items.items() if quantity > 0)
-            else:
-                reserved.update(block.items)
+        reserved.update(raw_pool_plando_requests(self.options.plando_items.value))
         candidates = [f"{ability} Ability" for ability in GATEABLE_ENEMY_COPY_ABILITIES
                       if f"{ability} Ability" not in reserved]
         if count > len(candidates):
@@ -713,8 +705,7 @@ class KirbyAmWorld(World):
                     f"[P{self.player}] Random Starting Mirror needs a local Central Circle Hub Connection. "
                     "Remove at least one eligible connection from non_local_items."
                 )
-            if any(block.from_pool and candidates.keys() & block.items
-                   for block in self.options.plando_items.value):
+            if candidates.keys() & raw_pool_plando_requests(self.options.plando_items.value):
                 # Keep this location out of AP's plando targets without taking
                 # any of its possible rewards out of the real owner's pool.
                 # AP will parse its plando blocks before the reservation stage.

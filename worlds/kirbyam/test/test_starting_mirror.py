@@ -697,3 +697,31 @@ def test_off_pool_hub_placed_in_another_game_still_has_kirby_provenance(tmp_path
         (1, "Room 1-CENTRAL_CIRCLE"), (2, "Bottom Left Chest"),
     ]
     assert not mw.get_unfilled_locations()
+
+
+@pytest.mark.parametrize(("items", "count", "deferred"), [
+    (f"['{STARTING_MIRROR_ITEM}']", "{min: 0, max: 0}", False),
+    (f"{{'{STARTING_MIRROR_ITEM}': 0}}", "false", False),
+    (f"{{'{STARTING_MIRROR_ITEM}': 1}}", "{min: 0, max: 1}", True),
+])
+def test_raw_plando_defers_tutorial_only_for_possible_hub_rewards(tmp_path, monkeypatch, items, count, deferred):
+    original = KirbyAmWorld._place_tutorial_hub_connection
+    observed = []
+
+    def inspect_initial_lock(world, locations):
+        code = original(world, locations)
+        observed.append(getattr(world, "_starting_mirror_placeholder", None) is not None)
+        return code
+
+    monkeypatch.setattr(KirbyAmWorld, "_place_tutorial_hub_connection", inspect_initial_lock)
+    plan = (
+        "  plando_items:\n"
+        f"    - items: {items}\n"
+        "      locations: [Room 1-CENTRAL_CIRCLE]\n"
+        f"      count: {count}\n      force: false\n"
+    )
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("Tutorial Probe", plan))
+    assert observed == [deferred]
+    chest = mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
+    assert chest.locked and chest.item.name in starting_mirror_candidates(True)
+    assert not mw.get_unfilled_locations()

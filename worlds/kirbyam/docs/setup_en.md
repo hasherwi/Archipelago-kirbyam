@@ -190,11 +190,12 @@ configuration or GUI workflow. Follow the setup below and keep each seed's saves
    It does not launch an emulator or change global emulator settings.
 4. The launcher exports its bundled Lua adapter and MIT notices alongside AP's
    existing `base64.lua` and `json.lua`, and displays the exported script path in the same place.
-   The default directory is `kirbyam/mgba-connector` under Archipelago's user-data
+   The default directory is `kirbyam/mgba-connector-<bundle ID>` under Archipelago's user-data
    location (which can be its writable installation directory). To choose a
    directory, pass `--connector-dir path/to/connector` to the world launcher.
-   Different existing files are never replaced: use a fresh directory when
-   upgrading. The adapter is bundled inside the APWorld, so no shared AP source
+   When the bundle changes, load the new script shown in the client log. Old
+   exports are kept. A custom directory with different files still needs a new
+   destination. The adapter is bundled inside the APWorld, so no shared AP source
    edits or global `rom_start` changes are needed. See
    [connector provenance and license](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/mgba/README.md).
 5. Put the patched ROM in a fresh directory unique to this seed/team/slot. Configure

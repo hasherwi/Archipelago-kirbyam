@@ -5,7 +5,9 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### New Features`
 - `### Improvements`
 - `### Known Limitations`
-- `### Bug Fixes`
+- `### Bug Fixes
+- Ignore guaranteed-zero plando when reserving random starting abilities and choosing the tutorial Hub Connection.
+- Let the mGBA launcher export updated connector bundles without overwriting earlier exports or edited files.`
 - `### Internal Changes`
 
 ## Unreleased

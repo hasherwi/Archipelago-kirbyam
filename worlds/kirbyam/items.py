@@ -13,6 +13,7 @@ from .data import data
 
 if TYPE_CHECKING:
     from BaseClasses import Location, MultiWorld, PlandoItemBlock
+    from Options import PlandoItem
     from worlds.AutoWorld import World
 
     from . import KirbyAmWorld
@@ -53,6 +54,21 @@ def get_item_classification(item_code: int) -> ItemClassification:
 
 def pool_start_counts(world: "World") -> dict[str, int]:
     return getattr(getattr(world.options, "start_inventory_from_pool", None), "value", {})
+
+
+def raw_pool_plando_requests(blocks: "Iterable[PlandoItem]") -> set[str]:
+    """Possible pool requests before AP has resolved target locations or counts."""
+    names: set[str] = set()
+    for block in blocks:
+        # A raw scalar 0 (including False) tells AP to infer the count. An
+        # explicit range capped at zero cannot request anything.
+        if not block.from_pool or (isinstance(block.count, dict) and block.count.get("max") == 0):
+            continue
+        if isinstance(block.items, dict):
+            names.update(name for name, quantity in block.items.items() if quantity > 0)
+        else:
+            names.update(block.items)
+    return names
 
 
 def pool_plando_requests(blocks: "Iterable[PlandoItemBlock]") -> set[str]:

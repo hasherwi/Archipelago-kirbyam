@@ -31,8 +31,9 @@ and [`src/script/socket.c`](https://github.com/mgba-emu/mgba/blob/0.10.5/src/scr
 - Use the **KirbyAM mGBA Client** Launcher component, or
   `python -m worlds.kirbyam.mgba_launcher` from source. It exports this APWorld
   resource, its notices and AP's existing `base64.lua`/`json.lua` into the directory
-  printed in the client log. Load that exported script. `--connector-dir` selects
-  a fresh destination; differing existing files are preserved rather than replaced.
+  printed in the client log. Load that exported script again after an upgrade
+  changes the default bundle directory. `--connector-dir` selects an explicit
+  destination; differing existing files are preserved rather than replaced.
   The standard BizHawk client and patch association remain unchanged.
 - One mGBA connector instance at a time. The upstream cross-instance binding
   limitation is not solved by this adaptation. Close competing BizHawk connectors too.
