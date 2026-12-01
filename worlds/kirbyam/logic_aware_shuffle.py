@@ -9,7 +9,8 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field, replace
 import hashlib
-from itertools import combinations, islice, product
+import heapq
+from itertools import combinations, count, islice, product
 import json
 import logging
 from typing import Any, Callable
@@ -26,6 +27,8 @@ from .traversal_data import graph_items, room_traversal_targets
 
 # Search assignments, not world seeds. Keep work bounded even for custom pools.
 _MAX_CANDIDATES = 640
+_MAX_CLOSE_REPAIR_CANDIDATES = 640
+_MAX_CLOSE_REPAIR_GAPS = 3
 _CHOCOLATE_TARGET = "bomb_517_chocolate"
 _MAX_DONORS_PER_GRANT = 3
 _BRANCH_WIDTH = 4
@@ -396,6 +399,7 @@ def _constrain_shuffled_abilities(
 
     failures = tuple(i for i in range(len(constraints)) if not passes(i, assignments, initial))
     closest_pending = failures
+    closest: Assignment | None = None
 
     def neighbors(assignment: Assignment, index: int, reserve: bool):
         rule = constraints[index]
@@ -420,7 +424,7 @@ def _constrain_shuffled_abilities(
 
     def search(assignment: Assignment, unresolved: tuple[int, ...], base: dict[str, Any], *,
                reserve: bool) -> Assignment | None:
-        nonlocal closest_pending, remaining
+        nonlocal closest_pending, remaining, closest
         if not unresolved:
             return assignment
         if remaining <= 0:
@@ -447,6 +451,7 @@ def _constrain_shuffled_abilities(
                 # candidate without scoring any extra assignment.
                 if len(pending) < len(closest_pending):
                     closest_pending = pending
+                    closest = candidate
                 if not pending:
                     return candidate
                 options.append((candidate, pending))
@@ -459,10 +464,56 @@ def _constrain_shuffled_abilities(
                 return selected
         return None
 
+    def repair_closest(assignment: Assignment, pending: tuple[int, ...]) -> tuple[Assignment | None, int]:
+        """Try alternate inexpensive repairs near the best fully checked assignment.
+
+        A useful swap may transfer an unmet target to another rule. Keep such
+        alternatives in best-first order instead of committing to the first
+        branch. All moves stay within the original enemy/statue pools.
+        """
+        nonlocal closest_pending
+        serial = count()
+        queue = [(len(pending), len(assignment.swaps), next(serial), assignment, pending)]
+        depths = {tuple(assignment.grants[key] for key in priority): len(assignment.swaps)}
+        checked = 0
+        while queue:
+            _, depth, _, state, unresolved = heapq.heappop(queue)
+            if depth != depths[tuple(state.grants[key] for key in priority)]:
+                continue
+            for index in sorted(unresolved, key=lambda i: (
+                    constraints[i].name != "switch_533_room16", len(keys_by_rule[i]), i)):
+                for candidate in neighbors(state, index, False):
+                    key = tuple(candidate.grants[key] for key in priority)
+                    swaps = len(candidate.swaps)
+                    if key in depths and depths[key] <= swaps:
+                        continue
+                    if checked >= _MAX_CLOSE_REPAIR_CANDIDATES:
+                        return None, checked
+                    depths[key] = swaps
+                    checked += 1
+                    policy = SourcePolicy(candidate.policy(raw), include_statues)
+                    next_pending = tuple(i for i in range(len(constraints)) if not passes(i, candidate.grants, policy))
+                    if len(next_pending) < len(closest_pending):
+                        closest_pending = next_pending
+                    if not next_pending:
+                        return candidate, checked
+                    if len(next_pending) <= len(pending):
+                        heapq.heappush(queue, (len(next_pending), swaps, next(serial), candidate, next_pending))
+        return None, checked
+
     start = Assignment(assignments, {key: key for key in assignments})
     base = raw
     selected = search(start, failures, base, reserve=False)
     primary_evaluated = _MAX_CANDIDATES - remaining
+    close_evaluated = None
+    if (selected is None and require_all and not fallback and not reserve_pool and closest is not None
+            and len(closest_pending) <= _MAX_CLOSE_REPAIR_GAPS):
+        selected, close_evaluated = repair_closest(closest, closest_pending)
+        if selected is not None:
+            logging.getLogger("Kirby & The Amazing Mirror").info(
+                "KirbyAM Standard Shuffle recovered the closest assignment with %d extra candidate evaluations",
+                close_evaluated,
+            )
     reserve_evaluated = None
     shortage = None
     exchange_audit: dict[str, Any] = {}
@@ -556,8 +607,10 @@ def _constrain_shuffled_abilities(
             closest_candidate_unsatisfied_targets=[constraints[i].name for i in closest_pending],
             candidate_limit_per_pass=_MAX_CANDIDATES, candidate_evaluations=primary_evaluated,
             reservation_candidate_evaluations=reserve_evaluated,
+            close_repair_candidate_evaluations=close_evaluated,
             initial_roster_shortage=shortage, exchange_audit=exchange_audit,
             candidate_limit_reached=(max(primary_evaluated, reserve_evaluated or 0) == _MAX_CANDIDATES
+                                     or close_evaluated == _MAX_CLOSE_REPAIR_CANDIDATES
                                      or any(row["candidate_limit_reached"] for row in exchange_audit.get("attempts", ()))))
     if repair_chocolate:
         index = next((i for i, rule in enumerate(constraints) if rule.name == _CHOCOLATE_TARGET), None)

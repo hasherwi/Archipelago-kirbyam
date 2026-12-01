@@ -29,8 +29,9 @@ REPORT_PATH = OUTPUT_DIR / "report.json"
 METADATA_PATH = OUTPUT_DIR / "metadata.json"
 CLASSIFICATION_FILENAME = "classified_outcomes.json"
 KIRBY_GAME = "Kirby & The Amazing Mirror"
-TERMINAL_REJECTION = "KirbyAM terminal generation rejection: "
+CLASSIFICATION_SCHEMA_VERSION = 4
 CHECK_ERROR_TYPE = "worlds.kirbyam.check_accessibility.KirbyAmCheckAccessibilityError"
+
 
 def positive_int(value: str) -> int:
     parsed = int(value)
@@ -150,43 +151,26 @@ def _reported_failures(report: dict[str, Any]) -> list[tuple[str, str, int]]:
 
 
 TRACEBACK_HEADER = "Traceback (most recent call last):"
-TRACEBACK_FRAME = re.compile(r'^  File "([^\n]+)", line (\d+), in (\w+)$', re.MULTILINE)
+TRACEBACK_FRAME = re.compile(r'^  File "([^\n]+)", line (\d+), in ([^\n]+)$', re.MULTILINE)
 TRACEBACK_EXCEPTION = re.compile(r"^[\w.]+:.*$", re.MULTILINE)
 
 
 def _terminal_rejection(log: str) -> dict[str, Any]:
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from worlds.kirbyam.generation_logging import TERMINAL_REJECTION, TERMINAL_REJECTION_SCHEMA
+
     prefix = log.split(TRACEBACK_HEADER, 1)[0]
     lines = [line for line in log.splitlines() if line.startswith(TERMINAL_REJECTION)]
     if len(lines) != 1 or lines[0] not in prefix.splitlines():
         raise ValueError("missing, duplicated, or misplaced terminal rejection evidence")
     proof = json.loads(lines[0][len(TERMINAL_REJECTION):])
     if (not isinstance(proof, dict) or proof.keys() != {"schema", "stage", "kind", "player", "seed", "evidence"}
-            or type(proof["schema"]) is not int or proof["schema"] != 1
+            or type(proof["schema"]) is not int or proof["schema"] != TERMINAL_REJECTION_SCHEMA
             or type(proof["player"]) is not int or proof["player"] != 1
             or type(proof["seed"]) is not int or not isinstance(proof["evidence"], dict)):
         raise ValueError("invalid terminal rejection envelope")
     return proof
-
-
-def _is_relogged_early_exception(parts: list[str], error_type: str, message: str) -> bool:
-    """Require generation_stage to log precisely the same exception again."""
-    preamble, stage_trace, terminal_trace = parts
-    exception_line = error_type + ": " + message
-    stage_marker = (
-        r"\[P1\] Generation stage 'generate_early' failed after \d+\.\d{2}s: "
-        + re.escape(error_type.rsplit(".", 1)[1] + ": " + message)
-    )
-    if not re.fullmatch(stage_marker, preamble.rstrip().splitlines()[-1] if preamble.strip() else ""):
-        return False
-    if not stage_trace.rstrip().endswith("\n" + exception_line):
-        return False
-    if any(TRACEBACK_EXCEPTION.findall(trace) != [exception_line] for trace in (stage_trace, terminal_trace)):
-        return False
-    stage_frames = TRACEBACK_FRAME.findall(stage_trace)
-    terminal_frames = TRACEBACK_FRAME.findall(terminal_trace)
-    if len(stage_frames) < 2 or stage_frames[0][0].replace("\\", "/").rsplit("/", 1)[-1] != "generation_logging.py":
-        return False
-    return stage_frames[1:] == terminal_frames[-(len(stage_frames) - 1):]
 
 
 def _rejection_context(
@@ -199,22 +183,22 @@ def _rejection_context(
     parts = log.split(TRACEBACK_HEADER)
     early = stage != "final_check_audit"
     if (terminal_proof["stage"] != stage or any(marker in log for marker in mixed_markers)
-            or not (len(parts) == 2
-                    or early and len(parts) == 3 and _is_relogged_early_exception(parts, error_type, message))):
+            or len(parts) != 2):
         raise ValueError("wrong validation stage or missing, mixed, or chained exception traceback")
     terminal = parts[-1].rstrip()
-    if early:
-        # AutoWorld.call_single attaches exactly one player/method note on Python 3.11+.
-        terminal = re.sub(
-            r"\nException in <bound method KirbyAmWorld\.generate_early of "
-            r"<worlds\.kirbyam\.KirbyAmWorld object at 0x[0-9A-Fa-f]+>> "
-            r"for player 1, named [^\n]+\.\Z",
-            "", terminal, count=1,
-        )
-    if (not terminal.endswith("\n" + error_type + ": " + message)
-            or TRACEBACK_EXCEPTION.findall(terminal) != [error_type + ": " + message.split("\n", 1)[0]]):
+    typed_lines = list(TRACEBACK_EXCEPTION.finditer(terminal))
+    expected = error_type + ": " + message
+    if len(typed_lines) != 1 or typed_lines[0][0] != expected.split("\n", 1)[0]:
         raise ValueError("terminal exception does not match report and guard type")
-    trace_frames = TRACEBACK_FRAME.findall(terminal)
+    exception_start = typed_lines[0].start()
+    exception_and_notes = terminal[exception_start:]
+    if exception_and_notes != expected and not (
+            early and exception_and_notes.startswith(expected + "\n")
+            and not TRACEBACK_FRAME.search(exception_and_notes[len(expected):])):
+        raise ValueError("terminal exception does not match report and guard type")
+    # Early Archipelago exceptions can attach PEP 678 notes after the matching
+    # typed failure. Their wording is not part of the guard's proof protocol.
+    trace_frames = TRACEBACK_FRAME.findall(terminal[:exception_start])
     if not trace_frames or trace_frames[-1][0].replace("\\", "/").rsplit("/", 1)[-1] != validation_file:
         raise ValueError("missing expected validation module")
     rolled = re.findall(r"^P(\d+) Rolled options \(([^\n]+)\): (.+)$", log, re.MULTILINE)
@@ -431,7 +415,8 @@ def _matching_reproducer(case_dir: Path, context: dict[str, Any]) -> tuple[Path,
         docs = list(parse_yamls(raw))
     except yaml.YAMLError as exc:
         raise ValueError("malformed YAML reproducer") from exc
-    if len(docs) != 1 or not isinstance(docs[0], dict) or docs[0].get("game") != KIRBY_GAME:
+    if (len(docs) != 1 or not isinstance(docs[0], dict) or docs[0].get("game") != KIRBY_GAME
+            or not isinstance(docs[0].get(KIRBY_GAME), dict)):
         raise ValueError("YAML reproducer must select exactly one Kirby player")
     quantity = docs[0].get("quantity", 1)
     if type(quantity) is not int or quantity != 1:
@@ -455,16 +440,17 @@ def _matching_reproducer(case_dir: Path, context: dict[str, Any]) -> tuple[Path,
 
 def classify_minimal_rejections(report: dict[str, Any], output_dir: Path, *,
                                 minimal: bool = True, room16: bool = False,
-                                shuffle_roster: bool = False) -> dict[str, Any]:
+                                shuffle_roster: bool = False, unsupported_options: bool = False) -> dict[str, Any]:
     """Keep raw failures unchanged and add an auditable, narrowly scoped outcome."""
     result: dict[str, Any] = {
-        "schema_version": 3 if shuffle_roster else 2 if room16 else 1,
-        "policy": ("single_player_explicit_fixed_shuffle_roster_exclusions" if shuffle_roster else
-                   "single_player_explicit_room16_source_exclusions" if room16 else
-                   "single_player_minimal_placed_progression_only"),
+        "schema_version": CLASSIFICATION_SCHEMA_VERSION,
+        "policy": "single_player_explicit_rejections",
         "enabled_classifications": {"minimal_placement": minimal, "room16_source": room16,
-                                    **({"shuffle_fixed_roster": True} if shuffle_roster else {})},
+                                    "shuffle_fixed_roster": shuffle_roster,
+                                    "unsupported_options": unsupported_options},
         "raw_stats": report.get("stats"), "unsafe_rejected": [], "unclassified": [], "errors": [],
+        "unsupported_options": (classify_unsupported_options(report, output_dir) if unsupported_options
+                                else _empty_outcomes()),
     }
     try:
         cases = _reported_failures(report)
@@ -550,12 +536,17 @@ def _unsupported_option_evidence(log: str) -> dict[str, Any]:
     raise ValueError("production option guard did not reproduce the diagnostic")
 
 
+def _empty_outcomes() -> dict[str, list[Any]]:
+    return {"unsafe_rejected": [], "unclassified": [], "errors": []}
+
+
 def classify_unsupported_options(report: dict[str, Any], output_dir: Path) -> dict[str, Any]:
     """Classify only logged cases; do not rewrite the pinned fuzzer's raw stats."""
-    result: dict[str, Any] = {"unsafe_rejected": [], "unclassified": [], "errors": []}
+    result = _empty_outcomes()
     ignored_root = output_dir / "ignored"
     cases = list(ignored_root.glob("*/*"))
-    count = report.get("stats", {}).get("ignored")
+    stats = report.get("stats")
+    count = stats.get("ignored") if isinstance(stats, dict) else None
     if type(count) is not int or count != len(cases):
         result["errors"].append("ignored reproducer count does not match the raw report")
         return result
@@ -715,14 +706,12 @@ def report_result(args: argparse.Namespace, report: dict[str, Any], returncode: 
     unsupported_options = 0
     if args.classify_minimal_rejections or room16 or shuffle_roster or classify_options:
         outcomes = classify_minimal_rejections(report, OUTPUT_DIR, minimal=args.classify_minimal_rejections,
-                                               room16=room16, shuffle_roster=shuffle_roster)
+                                               room16=room16, shuffle_roster=shuffle_roster,
+                                               unsupported_options=classify_options)
         unsafe_rejected = len(outcomes["unsafe_rejected"])
-        classification_errors = outcomes["errors"]
-        if classify_options:
-            option_outcomes = classify_unsupported_options(report, OUTPUT_DIR)
-            outcomes["unsupported_options"] = option_outcomes
-            unsupported_options = len(option_outcomes["unsafe_rejected"])
-            classification_errors.extend(option_outcomes["errors"])
+        option_outcomes = outcomes["unsupported_options"]
+        unsupported_options = len(option_outcomes["unsafe_rejected"])
+        classification_errors = outcomes["errors"] + option_outcomes["errors"]
         (OUTPUT_DIR / CLASSIFICATION_FILENAME).write_text(json.dumps(outcomes, indent=2) + "\n", encoding="utf-8")
 
     validation_messages = validate_report(

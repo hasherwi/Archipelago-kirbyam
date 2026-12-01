@@ -1,10 +1,73 @@
 """Shared room-authored route guards keep their exact scope and physical weld."""
 from copy import deepcopy
+from dataclasses import replace
+import json
+from pathlib import Path
 
 import pytest
 
 from .. import conditional_routes as rules
-from ..traversal_data import _validate_conditional_routes
+from ..traversal_data import _room_catalog, _validate_conditional_routes
+
+
+@pytest.fixture(scope="module")
+def native_tile_data():
+    """Use decoded retail evidence without loading dev-docs in the APWorld."""
+    docs = Path(__file__).resolve().parents[1] / "dev-docs"
+    doors = json.loads((docs / "native-tile-door-inventory.json").read_text(encoding="utf-8"))
+    rooms = json.loads((docs / "native-room-wikirby-map.json").read_text(encoding="utf-8"))
+    assert doors["schema"] == 1
+    assert doors["rom_sha1"] == rooms["rom_sha1"]
+    assert doors["source_commit"] == rooms["source_commit"]
+    native_regions = {key: room["native_id"] for room in rooms["rooms"] for key in room["ap_keys"]}
+    directed_doors = {(int(origin), door["to_native_room"])
+                      for origin, entries in doors["doors_by_source_native_room"].items() for door in entries}
+    return native_regions, directed_doors
+
+
+def assert_retail_tile_path(name, graph, endpoint, native_tile_data):
+    """Check directed room adjacency, not trigger access or landing compartment."""
+    native_regions, directed_doors = native_tile_data
+    rooms = {node.key: node.room for node in graph.nodes}
+    assert {rooms[start.node] for start in graph.starts} == {native_regions[graph.access_region]}, name
+    assert {rooms[node] for node in graph.required_targets} == {native_regions[endpoint]}, name
+    for route in graph.routes:
+        crossing = rooms[route.source], rooms[route.target]
+        if crossing[0] != crossing[1]:
+            assert crossing in directed_doors, f"{name}: no directed retail tile door {crossing[0]} -> {crossing[1]}"
+
+
+def test_live_statue_route_crossings_match_retail_tile_doors(native_tile_data):
+    profiles = [(row, profile) for row in _room_catalog()[0]
+                for profile in row.get("conditional_routes", ()) if "live_statue" in profile["activation"]]
+    assert profiles, "Expected live statue conditional routes"
+    for row, profile in profiles:
+        name = profile["contract"]
+        for index in range(len(profile["witnesses"])):
+            assert_retail_tile_path(name, rules.graph(name, index), row.get("exit") or row["region"], native_tile_data)
+
+
+def test_retail_tile_path_rejects_an_unaudited_intermediate_room(native_tile_data):
+    name = "rainbow_wheel_race_west_live_statue"
+    row, _ = rules.contract(name)
+    graph = rules.graph(name)
+    changed = replace(graph, nodes=tuple(replace(node, room=110) if node.key == "room_1_07" else node
+                                         for node in graph.nodes))
+    with pytest.raises(AssertionError, match="no directed retail tile door"):
+        assert_retail_tile_path(name, changed, row["exit"], native_tile_data)
+
+
+def test_retail_tile_path_requires_the_forward_door(native_tile_data):
+    name = "rainbow_wheel_race_west_live_statue"
+    row, _ = rules.contract(name)
+    graph = rules.graph(name)
+    native_regions, directed_doors = native_tile_data
+    rooms = {node.key: node.room for node in graph.nodes}
+    edge = next(edge for edge in graph.routes if rooms[edge.source] != rooms[edge.target])
+    origin, destination = rooms[edge.source], rooms[edge.target]
+    reverse_only = (directed_doors - {(origin, destination)}) | {(destination, origin)}
+    with pytest.raises(AssertionError, match=f"no directed retail tile door {origin} -> {destination}"):
+        assert_retail_tile_path(name, graph, row["exit"], (native_regions, reverse_only))
 
 
 @pytest.mark.parametrize("name, count", [

@@ -9,6 +9,9 @@ from typing import Iterator, Optional
 # Get or create logger for Kirby & The Amazing Mirror
 logger = logging.getLogger("Kirby & The Amazing Mirror")
 
+TERMINAL_REJECTION = "KirbyAM terminal generation rejection: "
+TERMINAL_REJECTION_SCHEMA = 1
+
 
 class GenerationStageLogger:
     """Context manager for logging individual generation stages."""
@@ -36,9 +39,13 @@ class GenerationStageLogger:
         elapsed = perf_counter() - self.start_time
 
         if exc_type is not None:
+            # For these reviewed failures the source-planning guard emits proof
+            # and the caller logs the authoritative terminal traceback. Do not
+            # emit a second traceback that a reader must match against this one.
+            terminal_logged = getattr(exc_val, "_kirby_terminal_logged", False)
             logger.error(
                 f"[P{self.player}] Generation stage '{self.stage_name}' failed after {elapsed:.2f}s: {exc_type.__name__}: {exc_val}",
-                exc_info=(exc_type, exc_val, exc_tb),
+                exc_info=None if terminal_logged else (exc_type, exc_val, exc_tb),
             )
         else:
             logger.info(
@@ -136,13 +143,10 @@ def log_generation_diagnostic(world, kind: str, **evidence) -> None:
     }, sort_keys=True, separators=(",", ":")))
 
 
-TERMINAL_REJECTION = "KirbyAM terminal generation rejection: "
-
-
 def log_terminal_rejection(world, stage: str, kind: str, **evidence) -> None:
     """Log proof only where generation will actually propagate this rejection."""
     logger.info(TERMINAL_REJECTION + "%s", json.dumps({
-        "schema": 1,
+        "schema": TERMINAL_REJECTION_SCHEMA,
         "stage": stage,
         "kind": kind,
         "player": world.player,
@@ -181,6 +185,8 @@ def log_source_planning_failures(world) -> Iterator[None]:
                 log_terminal_rejection(world, "source_planning", kind,
                                        source_policy=world._enemy_copy_ability_policy,
                                        shortage=evidence["roster_shortage"])
+                setattr(error, "_kirby_terminal_logged", True)
             elif kind in {"room16_live_random_unsupported", "room16_shuffled_no_ability"}:
                 log_terminal_rejection(world, "source_planning", kind, **evidence)
+                setattr(error, "_kirby_terminal_logged", True)
         raise

@@ -51,9 +51,11 @@ report unchanged, never count a rejection as successful generation, and do
 not relax the production guard. A classifier requires one versioned terminal
 rejection record from the production guard. It checks the rejection kind,
 stage and seed against the independently logged roll and typed terminal
-exception. Renaming a helper or changing a diagnostic sentence does not
-change the verdict. The saved reproducer must parse as a single Kirby player
-and match the logged player name; its original bytes are hashed. Weighted
+exception. Early reviewed source rejections log a human-readable stage message
+without a duplicate stack trace, leaving exactly one terminal traceback to
+inspect. Renaming a helper or changing a diagnostic sentence does not change
+the verdict. The saved reproducer must parse as a single Kirby player with a
+Kirby options mapping and match the logged player name; its original bytes are hashed. Weighted
 options are read from the roll, not inferred from the YAML.
 
 **Minimal placed progression** (`--classify-minimal-rejections`) requires:
@@ -82,8 +84,11 @@ for the exact Full Completion profile with Completely Random abilities and
 reproduces the logged rejection. Other ignored option errors remain failures.
 
 Missing or mismatched evidence, timeouts, and unclassified failures stay red.
-The launcher writes `classified_outcomes.json` alongside the raw artifacts
-with case IDs, seeds, actual options, artifact hashes, and diagnostic details
+The launcher writes `classified_outcomes.json` in a fixed schema alongside the
+raw artifacts (when any of the four classifiers is enabled), regardless of
+which flags are enabled. All four booleans are present; ignored option errors
+belong only to the separate `unsupported_options` results. The file includes
+case IDs, seeds, actual options, artifact hashes, and diagnostic details
 such as stranded checks and reasons for unclassified failures.
 
 At least **50% of all attempts must still succeed** when this policy accepts

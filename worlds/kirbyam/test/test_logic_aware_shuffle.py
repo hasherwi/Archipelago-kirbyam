@@ -526,8 +526,8 @@ def shuffle_roster_replay(tmp_path, monkeypatch):
     return load
 
 
-@pytest.mark.parametrize("case", (319, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
-def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffle_roster_replay, case):
+@pytest.mark.parametrize("case", (319, 487, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
+def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog, shuffle_roster_replay, case):
     import Main
 
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -540,6 +540,8 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffl
 
     monkeypatch.setattr(Main, "main", capture)
     player, replay = shuffle_roster_replay(case)
+    if replay.get("closest_repair"):
+        caplog.set_level("INFO", logger=KirbyAmWorld.game)
     archive = generate_archive_from_fixture(player, tmp_path, seed=replay["seed"], player_filename=player.name)
     original, = originals
     decoded = load_multidata_from_archive(archive)
@@ -561,6 +563,11 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, shuffl
     before, after = shuffled_source_grants(raw, True), shuffled_source_grants(policy, True)
     assert Counter(before.values()) == Counter(after.values())
     assert counts_by_pool(raw, True)[0]["Normal"] == counts_by_pool(policy, True)[0]["Normal"]
+
+    if exchange is None:
+        assert counts_by_pool(raw, True) == counts_by_pool(policy, True)
+    if replay.get("closest_repair"):
+        assert "recovered the closest assignment" in caplog.text
 
 
 def test_expanded_fuzz_493_historical_east_hammer_707(tmp_path, monkeypatch, caplog, shuffle_roster_replay):
