@@ -1,5 +1,6 @@
 """Live connection rejects obsolete Kirby slots before emulator I/O."""
 
+from copy import deepcopy
 from unittest.mock import AsyncMock
 
 import pytest
@@ -51,8 +52,9 @@ def test_current_seed_bounds_cannot_be_masked_by_legacy_preset(generated_slot, c
 
 
 @pytest.mark.asyncio
-async def test_real_connected_callback_blocks_old_slot_and_allows_current_reconnect(
-    generated_slot, mock_bizhawk_context, monkeypatch,
+@pytest.mark.parametrize("fault", ["old_protocol", "contradictory_graph"])
+async def test_real_connected_callback_blocks_incompatible_slot_and_allows_current_reconnect(
+    generated_slot, mock_bizhawk_context, monkeypatch, fault,
 ):
     ctx = mock_bizhawk_context
     client = KirbyAmClient()
@@ -63,8 +65,12 @@ async def test_real_connected_callback_blocks_old_slot_and_allows_current_reconn
     log = []
     monkeypatch.setattr(client, "_log_client", lambda level, message, *args: log.append((level, message)))
 
-    legacy = {**generated_slot, "health_protocol_version": 1}
-    BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": legacy})
+    rejected = deepcopy(generated_slot)
+    if fault == "old_protocol":
+        rejected["health_protocol_version"] = 1
+    else:
+        rejected["tracker"]["options"]["room_sanity"] = int(not rejected["room_sanity"])
+    BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": rejected})
     await client.game_watcher(ctx)
     await client.game_watcher(ctx)
     connector_probe.assert_not_awaited()

@@ -1237,3 +1237,33 @@ def test_pool_plando_does_not_double_count_starting_key_fallback(tmp_path, monke
     with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Cell Phone Battery'"):
         generate_from_player_yamls(tmp_path, 526, player)
     assert not list((tmp_path / "output").glob("*.zip"))
+
+
+@pytest.mark.parametrize("pooled_copies", [1, 2])
+def test_pool_plando_distinguishes_optional_extra_with_identical_targets(tmp_path, caplog, pooled_copies):
+    stone = "Stone Ability"
+    targets = ["Room 1-CENTRAL_CIRCLE", "Room 1-01"]
+    pool = {"item": stone} if pooled_copies == 1 else {"items": {stone: pooled_copies}}
+    plans = [
+        {**pool, "locations": targets, "force": True},
+        {"item": stone, "locations": targets, "force": False, "from_pool": False},
+    ]
+    player = _plando_kirby_yaml("First", planned=plans)
+    if pooled_copies == 2:
+        # The forced plan fills both targets, one with a synthetic Stone.
+        # A matching optional plan does not prove that it placed anything.
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Stone Ability'"):
+            generate_from_player_yamls(tmp_path, 526, player)
+        assert "Could not remove Stone Ability" in caplog.text
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, player)
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"][1]
+    code = KirbyAmWorld.item_name_to_id[stone]
+    assert {check for check, award in locations.items() if award[:2] == (code, 1)} == {
+        mw.get_location(target, 1).address for target in targets
+    }
+    assert not mw.get_unfilled_locations()
+    assert "Could not remove" not in caplog.text

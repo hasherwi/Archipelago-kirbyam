@@ -1,9 +1,11 @@
 """Exercise stock server history, precollect authority and cursor migration."""
+import base64
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
 from MultiServer import Client, process_client_cmd
 from NetUtils import NetworkItem
+from .conftest import admit_test_slot
 from ..client import KirbyAmClient
 from ..data import data
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
@@ -18,8 +20,9 @@ async def validated_client(ctx):
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as read:
         read.side_effect = [[b'AGB KIRBY AM', b'B8KE', b'01'], [b'\x01' + bytes(15)], [b'\x00\xf0\x00\xf8']]
         assert await client.validate_rom(ctx)
-    import base64
     ctx.auth = base64.b64encode(b'\x01' + bytes(15)).decode()
+    # The simulated Connected packet must admit the validated ROM token.
+    admit_test_slot(ctx)
     return client
 
 

@@ -112,6 +112,88 @@ def test_tracker_and_live_client_reject_disagreeing_goal_contract(seed_options, 
         KirbyAmWorld.interpret_slot_data(slot)
 
 
+@pytest.mark.parametrize(("field", "changed_nested"), [
+    ("room_sanity", 0),
+    ("area_keys", 0),
+    ("ability_gating", 0),
+    ("advanced_logic", 0),
+    ("random_starting_mirror", 0),
+    ("start_with_all_maps", 1),
+    ("shards", 0),
+    ("ability_randomization_mode", 1),
+    ("ability_randomization_statues", 1),
+    ("ability_randomization_boss_spawns", 0),
+    ("ability_randomization_minibosses", 0),
+    ("ability_randomization_passive_enemies", 0),
+    ("ability_randomization_no_ability_weight", 56),
+])
+def test_tracker_and_live_client_reject_disagreeing_graph_options(field, changed_nested):
+    from ..client import _current_seed_slot
+
+    world = setup_multiworld(KirbyAmWorld, seed=1054, options={
+        "room_sanity": 1, "area_keys": 1, "ability_gating": 1, "advanced_logic": 1,
+        "random_starting_mirror": 1,
+    }).worlds[1]
+    slot = json.loads(json.dumps(world.fill_slot_data()))
+    assert _current_seed_slot(slot)
+    assert KirbyAmWorld.interpret_slot_data(slot) == slot
+    assert slot["tracker"]["options"][field] != changed_nested
+
+    slot["tracker"]["options"][field] = changed_nested
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"Invalid Kirby tracker {field}"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+@pytest.mark.parametrize(("field", "public", "nested"), [
+    ("room_sanity", 1, 1),
+    ("room_sanity", True, True),
+    ("room_sanity", True, 1.0),
+    ("ability_randomization_mode", True, 1),
+    ("ability_randomization_mode", 99, 99),
+    ("ability_randomization_no_ability_weight", 101, 101),
+])
+def test_tracker_and_live_client_reject_invalid_mirrored_types_and_values(field, public, nested):
+    from ..client import _current_seed_slot
+
+    world = setup_multiworld(KirbyAmWorld, seed=1054).worlds[1]
+    slot = world.fill_slot_data()
+    slot[field] = public
+    slot["tracker"]["options"][field] = nested
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"Invalid Kirby tracker {field}"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+def test_schema2_pre_starting_mirror_archives_retain_off_fallback():
+    from ..client import _current_seed_slot
+
+    slot = setup_multiworld(KirbyAmWorld, seed=1054, options={
+        "random_starting_mirror": 0,
+    }).worlds[1].fill_slot_data()
+    del slot["random_starting_mirror"]
+    del slot["tracker"]["options"]["random_starting_mirror"]
+    assert _current_seed_slot(slot)
+    assert reconstruct(slot).worlds[1].options.random_starting_mirror.value == 0
+
+    slot["random_starting_mirror"] = True
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match="Invalid Kirby tracker random_starting_mirror"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+def test_room_sanity_option_help_counts_additional_checks_not_always_active_landmarks():
+    from ..options import RoomSanity
+
+    def addresses(enabled):
+        multiworld = setup_multiworld(KirbyAmWorld, seed=1054, options={"room_sanity": enabled})
+        return {loc.address for loc in multiworld.get_locations() if loc.address is not None}
+
+    off, on = addresses(0), addresses(1)
+    assert off < on
+    assert f"adds {len(on - off)} locations" in RoomSanity.__doc__
+
+
 @pytest.mark.parametrize("mode", [1, 2])
 def test_tracker_schema_distinguishes_fixed_copy_room_statues(mode):
     from ..traversal_data import graph_items

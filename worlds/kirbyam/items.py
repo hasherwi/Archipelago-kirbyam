@@ -138,32 +138,40 @@ def placed_and_pooled_item_count(multiworld: "MultiWorld", game: str) -> int:
 class PoolPlandoBaseline:
     item_count: int
     occupied: frozenset["Location"]
-    preexisting_refills: tuple[KirbyAmItem, ...]
+    existing_items: tuple[KirbyAmItem, ...]
 
 
 def capture_pool_plando_baseline(multiworld: "MultiWorld", game: str) -> PoolPlandoBaseline:
     filled = frozenset(multiworld.get_filled_locations())
-    # Kirby's starting-key fallback can already have used create_filler().
-    # Hold references so identities cannot be reused after pooled-start removal.
+    # Hold references: AP can remove items during Link or pooled starts, and
+    # their identities must not be reused by newly created plando items.
     existing = (*multiworld.itempool, *(location.item for location in filled))
-    refills = tuple(item for item in existing if isinstance(item, KirbyAmItem) and item.random_pool_refill)
-    return PoolPlandoBaseline(placed_and_pooled_item_count(multiworld, game), filled, refills)
+    items = tuple(item for item in existing if isinstance(item, KirbyAmItem))
+    return PoolPlandoBaseline(placed_and_pooled_item_count(multiworld, game), filled, items)
 
 
 def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
-                           baseline: PoolPlandoBaseline) -> Counter[tuple[int, str]]:
+                           baseline: PoolPlandoBaseline, original_ids: set[int]) -> Counter[tuple[int, str]]:
     """Credit observed extra placements only when stock AP proves their source.
 
     Failed optional blocks leave no item. A new lock compatible with both
-    block types is ambiguous unless a forced off-pool minimum proves at least
-    one placement. Never infer provenance from a rolled target count.
+    block types is ambiguous unless a forced off-pool minimum or the limit
+    on pooled placements proves an extra. A rolled target is only a ceiling.
     """
-    actual = {
-        location: (item.player, item.name)
-        for location in multiworld.get_filled_locations()
-        if location not in baseline.occupied and location.locked and location.address is not None
-        and (item := location.item) is not None and item.code is not None
-    }
+    actual: dict[Location, tuple[int, str]] = {}
+    real_pool_locations: set[Location] = set()
+    for location in multiworld.get_filled_locations():
+        item = location.item
+        if (location in baseline.occupied or not location.locked or location.address is None
+                or not isinstance(item, KirbyAmItem) or item.code is None):
+            continue
+        actual[location] = (item.player, item.name)
+        # Off-pool plans use create_item(), so they cannot create either
+        # an existing object or an item built by the separate refill hook.
+        if id(item) in original_ids or item.random_pool_refill:
+            real_pool_locations.add(location)
+
+    pool_limits: Counter[tuple[int, str]] = Counter()
     minima: Counter[tuple[int, str]] = Counter()
     forced_blocks: list[tuple[int, set[Location]]] = []
     extra_targets: set[Location] = set()
@@ -176,8 +184,14 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
                 location for location in block.resolved_locations
                 if (key := actual.get(location)) is not None and key[0] == player and key[1] in counts
             }
-            (pool_targets if block.from_pool else extra_targets).update(compatible)
-            if block.from_pool or block.force is not True:
+            if block.from_pool:
+                pool_targets.update(compatible)
+                for name, copies in counts.items():
+                    pool_limits[player, name] += min(block.count["target"], copies)
+                continue
+            compatible.difference_update(real_pool_locations)
+            extra_targets.update(compatible)
+            if block.force is not True:
                 continue
             # AP would have aborted if it didn't place its minimum. Only
             # observed compatible locks can satisfy it, up to the name counts
@@ -192,7 +206,8 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
                     minima[index, name] = minimum
 
     exclusive = extra_targets - pool_targets
-    proven = Counter(actual[location] for location in exclusive)
+    exclusive_counts = Counter(actual[location] for location in exclusive)
+    proven = exclusive_counts.copy()
     if minima and exclusive:
         # To avoid crediting the same lock twice, maximize the possible overlap
         # between forced minima and exclusive locks in their own target sets.
@@ -205,7 +220,17 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
     for (index, name), quantity in minima.items():
         player, _ = forced_blocks[index]
         proven[player, name] += quantity
-    return proven
+
+    # Exact pooled objects consume that owner's allowance. If more remaining
+    # compatible locks exist than the pool blocks could have produced, the
+    # difference needs actual off-pool locks, whether or not they were forced.
+    real_pool = Counter(actual[location] for location in pool_targets & real_pool_locations)
+    ambiguous = Counter(actual[location] for location in extra_targets & pool_targets)
+    for key, quantity in ambiguous.items():
+        remaining_pool = max(0, pool_limits[key] - real_pool[key])
+        exclusive_counts[key] += max(0, quantity - remaining_pool)
+    # Both independent proofs can account for the same placement.
+    return proven | exclusive_counts
 
 
 def verify_pool_plando(
@@ -224,11 +249,11 @@ def verify_pool_plando(
     wanted = {(player, name) for player, counts in reservations.items() for name in counts}
     granted: Counter[tuple[int, str]] = Counter()
     random_refills: Counter[tuple[int, str]] = Counter()
-    preexisting_refills = {id(item) for item in baseline.preexisting_refills}
+    original_ids = {id(item) for item in baseline.existing_items}
 
     def count_random_refill(item: Item) -> None:
         # Unused partial-round candidates are never attached to this world.
-        if (isinstance(item, KirbyAmItem) and item.random_pool_refill and id(item) not in preexisting_refills
+        if (isinstance(item, KirbyAmItem) and item.random_pool_refill and id(item) not in original_ids
                 and (key := (item.player, item.name)) in wanted):
             random_refills[key] += 1
 
@@ -277,7 +302,7 @@ def verify_pool_plando(
             count_random_refill(item)
 
     demand: Counter[tuple[int, str]] = Counter()
-    explicit = _proven_off_pool_items(multiworld, game, baseline)
+    explicit = _proven_off_pool_items(multiworld, game, baseline, original_ids)
     for player, initial in reservations.items():
         for name, count in sorted(initial.items()):
             key = (player, name)

@@ -22,7 +22,7 @@ from .colors import (
     kirby_color_names_for_docs,
     load_kirby_colors,
 )
-from .data import data as kirby_data
+from .data import LocationCategory, data as kirby_data
 from .enemy_health_scaling import (
     ENEMY_HEALTH_MULTIPLIER_DEFAULT,
     ENEMY_HEALTH_MULTIPLIER_MAX,
@@ -467,8 +467,18 @@ class AreaKeys(DefaultOnToggle):
     display_name = "Area Keys"
 
 
+_OPTIONAL_ROOM_CHECK_COUNT = sum(
+    location.category == LocationCategory.ROOM_SANITY and "CoreLandmark" not in location.tags
+    for location in kirby_data.locations.values()
+)
+
+
 class RoomSanity(Toggle):
-    """Adds room-visit checks (for example, `Room X-*`). Off by default because it adds 263 locations."""
+    __doc__ = (
+        "Adds room-visit checks (for example, `Room X-*`). "
+        f"Off by default. Turning it on adds {_OPTIONAL_ROOM_CHECK_COUNT} locations "
+        "beyond the always-active core hub landmarks."
+    )
     display_name = "Room Sanity"
     default = 0
 

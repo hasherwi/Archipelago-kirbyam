@@ -1,9 +1,10 @@
 """Seed-exact Universal Tracker reconstruction, independent of UT imports."""
 from collections import Counter
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from BaseClasses import Item
+from Options import Choice, Range, Toggle
 from .capture_the_flag import flag_location_id
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .enemy_ability_data import resolve_slot_gateable_abilities
@@ -18,9 +19,42 @@ TRACKER_SCHEMA_VERSION = 2
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
 _OPTIONAL_TRACKER_OPTIONS = {"exclude_trap_types", "random_starting_mirror", "random_starting_abilities"}
+# Only options that also appear as the same setting in the public slot. Resolved
+# runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
+_MIRRORED_GRAPH_OPTIONS = (
+    "room_sanity", "area_keys", "ability_gating", "advanced_logic",
+    "random_starting_mirror", "start_with_all_maps", "shards",
+    "ability_randomization_mode", "ability_randomization_statues",
+    "ability_randomization_boss_spawns", "ability_randomization_minibosses",
+    "ability_randomization_passive_enemies", "ability_randomization_no_ability_weight",
+)
 
 if TYPE_CHECKING:
     from . import KirbyAmWorld
+
+
+def validate_tracker_option_binding(slot_data: Mapping[str, object], options: Mapping[str, object]) -> None:
+    """Keep the live client and Tracker bound to the same generated graph."""
+    validate_tracker_goal_binding(slot_data, options)
+    for name in _MIRRORED_GRAPH_OPTIONS:
+        option_type = KirbyAmOptions.type_hints[name]
+        # Older schema-2 seeds can omit the starting mirror option; preserve
+        # the existing off fallback rather than supplying the current YAML default.
+        default = False if name == "random_starting_mirror" else None
+        public = slot_data.get(name, default)
+        resolved = options.get(name, 0 if name == "random_starting_mirror" else None)
+        if issubclass(option_type, Toggle):
+            valid = type(public) is bool and type(resolved) is int and resolved in (0, 1) and public == bool(resolved)
+        elif issubclass(option_type, Choice):
+            valid = type(public) is int and type(resolved) is int and public in option_type.name_lookup and public == resolved
+        elif issubclass(option_type, Range):
+            valid = (type(public) is int and type(resolved) is int
+                     and option_type.range_start <= public <= option_type.range_end and public == resolved)
+        else:
+            raise AssertionError(f"Unsupported mirrored Kirby graph option: {name}")
+        if not valid:
+            raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
+                             "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
 
 
 def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
@@ -54,7 +88,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
                 "starting_kirby_color", "starting_kirby_color_name"):
         if key not in slot_data:
             raise ValueError(f"Missing Kirby tracker field: {key}")
-    validate_tracker_goal_binding(slot_data, options)
+    validate_tracker_option_binding(slot_data, options)
     if options["goal"] == Goal.option_capture_the_flag and flag_location_id(slot_data) is None:
         raise ValueError("Missing or invalid Kirby tracker Capture the Flag target.")
     candy912_fuse.enabled(slot_data)  # Reject invalid explicit seed intent.

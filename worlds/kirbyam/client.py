@@ -63,7 +63,6 @@ from .goal_reporting_data import (
     BOSS_DEFEAT_LOCATION_IDS,
     configured_area_boss_key,
     required_area_boss_count,
-    validate_tracker_goal_binding,
     LEGACY_HIDDEN_BOSS_GOAL_OPTION as _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
     goal_location_ids_by_option,
 )
@@ -282,6 +281,7 @@ def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:
 def _current_seed_slot(slot: object) -> bool:
     """Recognize slot contracts the current producer always exports."""
     from .completion import PHYSICAL_CHECK_SAVE_VERSION
+    from .tracker import validate_tracker_option_binding
 
     if not isinstance(slot, dict):
         return False
@@ -311,7 +311,7 @@ def _current_seed_slot(slot: object) -> bool:
             options = tracker.get("options") if isinstance(tracker, dict) else None
             if not isinstance(options, dict):
                 return False
-            validate_tracker_goal_binding(slot, options)
+            validate_tracker_option_binding(slot, options)
     except ValueError:
         return False
     return True
