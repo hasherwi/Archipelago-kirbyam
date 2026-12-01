@@ -272,10 +272,10 @@ def _room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
     checks = ast.literal_eval(diagnostic[1])
     if not isinstance(checks, list) or not all(isinstance(check, str) and check for check in checks):
         raise ValueError("invalid placed-progression diagnostics")
+    if checks:
+        raise ValueError("Room16 source exclusion does not explain additional placed-progression failures")
     context = _rejection_context(message, log)
     options = context["rolled_options"]
-    if options["accessibility"] == 0 and checks:
-        raise ValueError("full accessibility has additional placed-progression failures")
     lines = [line for line in log.splitlines() if line.startswith(ROOM16_EVIDENCE_PREFIX)]
     if len(lines) != 1 or log.index(lines[0]) > log.index("Traceback (most recent call last):"):
         raise ValueError("missing, duplicated, or misplaced Room16 source proof")

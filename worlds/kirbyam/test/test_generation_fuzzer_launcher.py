@@ -403,14 +403,25 @@ def test_room16_proof_reconstructs_actual_source_and_advanced_exclusion(
         assert outcomes['unsafe_rejected'][0]['source_policy_sha256']
 
 
-@pytest.mark.parametrize('accessibility,accepted', [(0, False), (2, True)])
-def test_room16_other_placement_failures_only_allowed_under_existing_minimal_contract(
-    tmp_path: Path, accessibility: int, accepted: bool,
+@pytest.mark.parametrize('accessibility', [0, 2])
+def test_room16_with_placement_failures_keeps_fuzz_run_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, accessibility: int,
 ) -> None:
     launcher = load_launcher()
     report, _ = room16_artifact(launcher, tmp_path, accessibility=accessibility, placed=['A chest'])
-    outcomes = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
-    assert bool(outcomes['unsafe_rejected']) is accepted
+    monkeypatch.setattr(launcher, 'OUTPUT_DIR', tmp_path)
+    args = launcher.parse_args([
+        '--runs', '4', '--classify-minimal-rejections', '--classify-room16-rejections',
+        '--classify-shuffle-roster-rejections', '--classify-unsupported-options',
+    ])
+
+    assert launcher.report_result(args, report, 1) == 1
+    outcomes = json.loads((tmp_path / launcher.CLASSIFICATION_FILENAME).read_text())
+    assert outcomes['unsafe_rejected'] == []
+    assert outcomes['unclassified'] == [{
+        'case': 1,
+        'reason': 'Room16 source exclusion does not explain additional placed-progression failures',
+    }]
 
 
 @pytest.mark.parametrize('change', [
@@ -515,18 +526,20 @@ def test_room16_opt_in_is_separate_and_preserves_raw_report_and_success_floor(
                                     unsafe_rejected=2) == ['fewer than 50% of attempts succeeded; safety rejections are not playable generations']
 
 
-def test_classifier_consumes_actual_validator_proof_schema(tmp_path: Path) -> None:
+@pytest.mark.parametrize('accessibility', [0, 2])
+def test_classifier_consumes_actual_validator_proof_schema(tmp_path: Path, accessibility: int) -> None:
     from ..check_accessibility import _room16_source_rejection_evidence
     launcher = load_launcher()
-    report, expected = room16_artifact(launcher, tmp_path)
+    report, expected = room16_artifact(launcher, tmp_path, accessibility=accessibility)
     raw = expected['source_policy']
     value = lambda n: SimpleNamespace(value=n)
-    options = SimpleNamespace(room_sanity=value(1), accessibility=value(0), advanced_logic=value(0),
+    options = SimpleNamespace(room_sanity=value(1), accessibility=value(accessibility), advanced_logic=value(0),
                               ability_randomization_mode=value(raw['mode']))
     mw = SimpleNamespace(players=1, seed=456,
                          worlds={1: SimpleNamespace(options=options, _enemy_copy_ability_policy=raw)})
     actual = _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], [])
     assert actual == expected
+    assert _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], ['A chest']) is None
     path = tmp_path / 'error/kirbyam/1/1.log'
     path.write_text(path.read_text().replace(json.dumps(expected),
                                             json.dumps(actual, sort_keys=True, separators=(',', ':'))))

@@ -24,17 +24,17 @@ def _room16_source_rejection_evidence(
     """Diagnostic evidence only; never change acceptance or suppress an error.
 
     Restrict this to an intentional source/option exclusion, not any failure to
-    reach Room16. The fuzzer independently reconstructs the actual raw policy.
+    reach Room16. A source exclusion alone does not explain additional locks.
+    The fuzzer independently reconstructs the actual raw policy.
     """
     from .traversal import SourcePolicy
     from .traversal_rules import extra_traversal_targets
 
-    if multiworld.players != 1 or player != 1 or unfilled or infeasible != ['Room 4-16']:
+    if multiworld.players != 1 or player != 1 or unfilled or infeasible != ['Room 4-16'] or fill_locked:
         return None
     world = multiworld.worlds[player]
     options = world.options
-    if (options.room_sanity.value != 1 or options.accessibility.value not in (0, 2)
-            or (options.accessibility.value == 0 and fill_locked)):
+    if options.room_sanity.value != 1 or options.accessibility.value not in (0, 2):
         return None
     raw = getattr(world, '_enemy_copy_ability_policy', None)
     if not isinstance(raw, dict) or not raw or raw.get('mode') != options.ability_randomization_mode.value:
