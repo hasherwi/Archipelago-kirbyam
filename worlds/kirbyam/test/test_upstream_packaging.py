@@ -1,4 +1,5 @@
 """APWorld builds and installs preserve container metadata and valid archives."""
+import bz2
 import errno
 import json
 import os
@@ -19,6 +20,16 @@ from ..build import _REQUIRED_PACKAGE_PATHS, build_apworld_in_place, install_apw
 from ..options import StartingKirbyColor
 
 
+def _minimal_patch(diff=b"", extra=b"data", *, output_size=4):
+    def offset(n):
+        return n.to_bytes(8, "little")
+
+    control = bz2.compress(offset(len(diff)) + offset(len(extra)) + offset(0))
+    difference = bz2.compress(diff)
+    return (b"BSDIFF40" + offset(len(control)) + offset(len(difference)) + offset(output_size)
+            + control + difference + bz2.compress(extra))
+
+
 @pytest.fixture
 def package_source(tmp_path):
     root = tmp_path / "kirbyam"
@@ -26,6 +37,7 @@ def package_source(tmp_path):
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}")
+    (root / "data/base_patch.bsdiff4").write_bytes(_minimal_patch())
     (root / "archipelago.json").write_text(json.dumps({"game": build.KIRBY_GAME_NAME}))
     (root / "docs/color-palettes.md").write_text("![Palette](color-palettes-custom-1.png)\n")
     (root / "docs/color-palettes-custom-1.png").write_bytes(b"image")
@@ -507,3 +519,28 @@ def test_packaged_verifier_only_accepts_expected_room16_rejection(expected, reas
             verify_generation(generate, KirbyAmRoom16SourceError, expected)
     else:
         assert verify_generation(generate, KirbyAmRoom16SourceError, expected) is (expected is None)
+
+@pytest.mark.parametrize("broken_patch", [
+    b"not a bsdiff patch",
+    _minimal_patch()[:-1],
+    _minimal_patch(output_size=5),
+    _minimal_patch()[:-1] + b"!extra bytes",
+])
+def test_broken_rom_patch_cannot_replace_good_build_or_install(package_source, tmp_path, broken_patch):
+    package = build_apworld_in_place(package_source, "kirbyam")
+    previous = package.read_bytes()
+    installed = tmp_path / "installed" / "kirbyam.apworld"
+    install_apworld(package, installed)
+
+    (package_source / "data/base_patch.bsdiff4").write_bytes(broken_patch)
+    with pytest.raises(SystemExit, match=r"data/base_patch\.bsdiff4"):
+        build_apworld_in_place(package_source, "kirbyam")
+    assert_previous_package_untouched(package_source, previous)
+
+    candidate = tmp_path / "candidate.apworld"
+    with zipfile.ZipFile(package) as original, zipfile.ZipFile(candidate, "w") as archive:
+        for name in original.namelist():
+            archive.writestr(name, broken_patch if name.endswith("/base_patch.bsdiff4") else original.read(name))
+    with pytest.raises(SystemExit, match=r"data/base_patch\.bsdiff4"):
+        install_apworld(candidate, installed)
+    assert_previous_package_untouched(installed.parent, previous)

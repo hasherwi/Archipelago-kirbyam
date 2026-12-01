@@ -5,9 +5,11 @@ import argparse
 import asyncio
 from hashlib import sha256
 import logging
+import os
 from pathlib import Path
 import pkgutil
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 import Utils
 
@@ -16,6 +18,29 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("Client")
 _CONNECTOR_FILES = ("connector_bizhawkclient_mgba.lua", "LICENSE.bhc-substitutes", "README.md")
+
+
+def _check_connector_file(target: Path, data: bytes) -> None:
+    if target.name != "README.md" and target.read_bytes() != data:
+        raise FileExistsError(f"Refusing to replace {target}; select a fresh --connector-dir")
+
+
+def _publish_connector_file(target: Path, data: bytes) -> None:
+    # Stage beside the destination. Do not expose partial bytes and do not
+    # replace existing paths, even if another launcher exports concurrently.
+    temp = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
+    try:
+        with temp.open("xb") as output:
+            output.write(data)
+        try:
+            if os.name == "nt":  # rename does not replace on Windows
+                temp.rename(target)
+            else:
+                os.link(temp, target)
+        except FileExistsError:
+            _check_connector_file(target, data)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def export_connector(destination: Path | None = None) -> Path:
@@ -46,17 +71,16 @@ def export_connector(destination: Path | None = None) -> Path:
             if name != "README.md":
                 fingerprint.update(name.encode("ascii") + b"\0" + sha256(data).digest())
         destination = Path(Utils.user_path("kirbyam", f"mgba-connector-{fingerprint.hexdigest()[:16]}"))
+    missing = {}
     for name, data in contents.items():
         target = destination / name
-        if name != "README.md" and target.exists() and target.read_bytes() != data:
-            raise FileExistsError(f"Refusing to replace {target}; select a fresh --connector-dir")
+        if target.exists():
+            _check_connector_file(target, data)
+        else:
+            missing[target] = data
     destination.mkdir(parents=True, exist_ok=True)
-    for name, data in contents.items():
-        target = destination / name
-        if not target.exists():
-            # Exclusive creation also protects a file created after the preflight.
-            with target.open("xb") as output:
-                output.write(data)
+    for target, data in missing.items():
+        _publish_connector_file(target, data)
     return destination / _CONNECTOR_FILES[0]
 
 

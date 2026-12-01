@@ -15,6 +15,7 @@ Key requirements:
 from __future__ import annotations
 
 import argparse
+import bz2
 import json
 import os
 import re
@@ -334,6 +335,54 @@ def _stage_apworld(destination: Path) -> Iterator[Path]:
         temp_path.unlink(missing_ok=True)
 
 
+def _bsdiff_offset(encoded: bytes) -> int:
+    # BSDIFF40 uses sign-magnitude, not two's complement.
+    value = int.from_bytes(encoded, "little")
+    return -(value & ((1 << 63) - 1)) if value >> 63 else value
+
+
+def _validate_base_patch(patch: bytes) -> None:
+    """Check the BSDIFF40 structure without requiring a player's base ROM."""
+    try:
+        if len(patch) < 32 or patch[:8] != b"BSDIFF40":
+            raise ValueError("invalid BSDIFF40 header")
+        control_size, diff_size, output_size = (
+            _bsdiff_offset(patch[start:start + 8]) for start in (8, 16, 24)
+        )
+        after_control = 32 + control_size
+        after_diff = after_control + diff_size
+        if not (0 < control_size and 0 < diff_size and after_diff < len(patch)
+                and 0 < output_size <= 32 * 1024 * 1024):
+            raise ValueError("invalid block sizes or GBA ROM size")
+
+        def expand(start: int, end: int, limit: int) -> bytes:
+            decoder = bz2.BZ2Decompressor()
+            block = decoder.decompress(patch[start:end], max_length=limit + 1)
+            if len(block) > limit or not decoder.eof or decoder.unused_data:
+                raise ValueError("invalid compressed block length")
+            return block
+
+        # The generated patch uses a small control table. Bound expansion of a
+        # broken input before checking the lengths required by that table.
+        control = expand(32, after_control, 8 * 1024 * 1024)
+        if len(control) % 24:
+            raise ValueError("incomplete control record")
+        diff_total = extra_total = 0
+        for start in range(0, len(control), 24):
+            diff, extra = (_bsdiff_offset(control[offset:offset + 8]) for offset in (start, start + 8))
+            if diff_total + extra_total >= output_size or diff < 0 or extra < 0:
+                raise ValueError("invalid control record")
+            diff_total += diff
+            extra_total += extra
+        if diff_total + extra_total != output_size:
+            raise ValueError("control records do not produce the declared ROM size")
+        if (len(expand(after_control, after_diff, diff_total)) != diff_total
+                or len(expand(after_diff, len(patch), extra_total)) != extra_total):
+            raise ValueError("patch data does not match control records")
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"data/base_patch.bsdiff4: {exc}") from exc
+
+
 def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:
     """Verify the staged bundle's CRCs, manifest, and exact shipped member set."""
     try:
@@ -386,6 +435,7 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:
             empty = sorted(name for name in nonempty if archive.getinfo(name).file_size == 0)
             if empty:
                 raise ValueError(f"empty required APWorld members: {', '.join(empty)}")
+            _validate_base_patch(archive.read(prefix + "data/base_patch.bsdiff4"))
     except (zipfile.BadZipFile, ValueError) as exc:
         raise SystemExit(f"Cannot {operation} APWorld; staged ZIP failed validation: {exc}") from exc
 

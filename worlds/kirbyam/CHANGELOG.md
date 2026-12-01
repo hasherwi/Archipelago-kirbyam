@@ -38,6 +38,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Reject structurally invalid ROM patch data before replacing a built or installed APWorld.
+- Let mGBA connector exports recover from interrupted writes without overwriting edits.
 - Keep a tutorial Hub Connection available when overlapping plans cannot actually fill all of its eligible checks.
 - Ignore ROM slot tokens that arrive after the emulator or Archipelago connection changes.
 - Retry Archipelago login on a temporary connector error while reading the ROM slot token.

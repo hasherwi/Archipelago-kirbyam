@@ -382,3 +382,58 @@ def test_headless_configuration_and_watcher_exit_status(tmp_path, failure, actua
     assert "Traceback" not in log
     if failure != "configuration":
         ctx.shutdown.assert_awaited_once()
+
+
+def test_retry_after_short_connector_export_does_not_conflict(tmp_path, monkeypatch):
+    import errno
+    from contextlib import contextmanager
+    from pathlib import Path
+    from worlds.kirbyam.mgba_launcher import export_connector
+
+    target = tmp_path / "connector_bizhawkclient_mgba.lua"
+    original = Path.open
+
+    class PartialWriter:
+        def __init__(self, stream):
+            self.stream = stream
+        def write(self, raw):
+            self.stream.write(raw[:12])
+            raise OSError(errno.ENOSPC, "disk full")
+
+    @contextmanager
+    def short_open(path, mode="r", *args, **kwargs):
+        with original(path, mode, *args, **kwargs) as stream:
+            yield PartialWriter(stream) if mode == "xb" and target.name in path.name else stream
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", short_open)
+        with pytest.raises(OSError, match="disk full"):
+            export_connector(tmp_path)
+
+    assert not target.exists()
+    assert not list(tmp_path.glob(".*.tmp"))
+    assert export_connector(tmp_path) == target
+    assert target.stat().st_size > 12
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_export_does_not_overwrite_target_created_after_preflight(tmp_path, monkeypatch, conflict):
+    from worlds.kirbyam import mgba_launcher
+
+    publish = mgba_launcher._publish_connector_file
+    target = tmp_path / "connector_bizhawkclient_mgba.lua"
+
+    def with_concurrent_writer(path, data):
+        if path == target:
+            path.write_bytes(b"user edit" if conflict else data)
+        return publish(path, data)
+
+    monkeypatch.setattr(mgba_launcher, "_publish_connector_file", with_concurrent_writer)
+    if conflict:
+        with pytest.raises(FileExistsError, match="Refusing to replace"):
+            mgba_launcher.export_connector(tmp_path)
+        assert target.read_bytes() == b"user edit"
+    else:
+        assert mgba_launcher.export_connector(tmp_path) == target
+        assert mgba_launcher.export_connector(tmp_path) == target
+    assert not list(tmp_path.glob(".*.tmp"))
