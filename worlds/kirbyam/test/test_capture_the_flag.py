@@ -26,7 +26,7 @@ ROM_AUTH = b"test-rom-auth456"
 def make_context(goal: int, active: set[int], checked: set[int], **slot_fields):
     ctx = SimpleNamespace(
         game=KirbyAmClient.game, slot_data={"goal": goal, **slot_fields},
-        server=SimpleNamespace(socket=SimpleNamespace(closed=False)),
+        server=SimpleNamespace(socket=SimpleNamespace(open=True, closed=False)),
         checked_locations=checked, missing_locations=active - checked, server_locations=active,
         auth=b64encode(ROM_AUTH).decode(), team=0, slot=1, finished_game=False, send_msgs=AsyncMock(), items_received=[],
         server_seed_name="current-seed", connected_identity=("current-seed", 0, 1),
@@ -68,7 +68,7 @@ def test_full_completion_does_not_use_stale_checks_after_disconnect() -> None:
     assert run_command(ctx)[0].startswith("1/99 checks done.")
     ctx.server.socket.closed = True
     assert "checks done" not in run_command(ctx)[0]
-    ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
     ctx.auth_status = AuthStatus.PENDING
     assert "checks done" not in run_command(ctx)[0]
     reconnected = make_context(Goal.option_full_completion, set(PHYSICAL_IDS), set())

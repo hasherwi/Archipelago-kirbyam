@@ -9,6 +9,7 @@ import pytest
 
 from ..client import KirbyAmClient
 from ..data import data
+from .conftest import admit_test_slot
 
 
 @pytest.mark.asyncio
@@ -86,7 +87,8 @@ async def test_reconnect_chaos_item_delivery_resumes_without_duplicate_first_ite
         await client.game_watcher(mock_bizhawk_context)
 
         # Cycle 3 (reconnected): ACK first item.
-        mock_bizhawk_context.server.socket = Mock(closed=False)
+        mock_bizhawk_context.server.socket = Mock(open=True, closed=False)
+        admit_test_slot(mock_bizhawk_context)
         client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
         mock_read.return_value = [
             (0).to_bytes(4, 'little'),
@@ -171,7 +173,8 @@ async def test_reconnect_chaos_goal_reporting_is_idempotent_across_cycles(
         await client.game_watcher(mock_bizhawk_context)
 
         # Cycle 3: reconnected; no duplicate status should be emitted.
-        mock_bizhawk_context.server.socket = Mock(closed=False)
+        mock_bizhawk_context.server.socket = Mock(open=True, closed=False)
+        admit_test_slot(mock_bizhawk_context)
         client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
         await client.game_watcher(mock_bizhawk_context)
 

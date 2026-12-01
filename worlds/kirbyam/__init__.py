@@ -1507,6 +1507,13 @@ class KirbyAmWorld(World):
     def create_item(self, name: str) -> KirbyAmItem:
         return self.create_item_by_code(self.item_name_to_id[name])
 
+    def create_filler(self) -> KirbyAmItem:
+        # Stock AP calls this for pool refills, not for explicitly planned items.
+        item = super().create_filler()
+        assert isinstance(item, KirbyAmItem)
+        item.random_pool_refill = True
+        return item
+
     # Helper method to create item by item code
     def create_item_by_code(self, item_code: int) -> KirbyAmItem:
         from .traversal_rules import permission_is_progression

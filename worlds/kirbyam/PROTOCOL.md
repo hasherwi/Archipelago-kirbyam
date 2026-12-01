@@ -825,7 +825,8 @@ Use a fresh native save for every generated ROM/seed. Resume only that seed's
 save; importing vanilla or another seed's save is unsupported. Native saves
 have no AP seed identifier, so their origin cannot be inferred automatically.
 Recovery uses the accepted `Connected` packet for the exact AP socket and
-slot, plus the verified ROM and emulator transport. A late pending status
+slot, plus the verified ROM and emulator transport. The AP socket must still be
+open; the closing handshake is not an active session. A late pending status
 from the login send cannot undo that receipt; an open replacement socket with
 retained slot data cannot supply one. The watcher checks the same binding
 around awaited gameplay I/O, so a read from an old slot or ROM cannot publish
@@ -1242,8 +1243,9 @@ one whitelisted copy; a new link replacement is never a tutorial fallback.
 For a deferred draw, Archipelago resolves `early_locations` and
 `non_early_locations` from the opening state without assuming the unresolved
 tutorial reward. Kirby checks actual Item Link grants and private inventory
-before normal fill. The same audit rejects synthesized pool-backed progression
-items, not only connections, even when the plando warning mode is silent. An explicit off-pool placement only
+before normal fill. The same audit checks coded pool-backed items, not only
+connections, even when the plando warning mode is silent. A real random
+refill can count toward inventory; a possible refill cannot. An explicit off-pool placement only
 counts toward the audit when Archipelago's result proves it; use distinct
 targets if otherwise-ambiguous optional off-pool and from-pool blocks request
 the same item. Leave one legal local connection available, exclude a needed

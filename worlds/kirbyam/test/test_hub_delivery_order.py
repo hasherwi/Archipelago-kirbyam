@@ -13,6 +13,7 @@ from ..client import COPY_ROOM_CONTEXT_ADDRESS, KirbyAmClient, _MAILBOX_ACK_TIME
 from ..copy_room_protocol import COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET
 from ..data import data
 from ..receipts import ReceiptJournal, receipt_key
+from .conftest import admit_test_slot
 
 
 class Bridge:
@@ -157,7 +158,7 @@ async def test_reconnect_during_ownership_ack_defers_hub_offer(mock_bizhawk_cont
 
     def invalidate() -> None:
         if change == 'socket':
-            ctx.server.socket = Mock(closed=False)
+            ctx.server.socket = Mock(open=True, closed=False)
             client.on_package(ctx, 'ReceivedItems', {'index': 0})
         elif change == 'streams':
             ctx.bizhawk_ctx.streams = object()
@@ -190,7 +191,7 @@ async def test_changed_ownership_or_busy_mailbox_guard_defers_offer(
 async def test_unknown_reconnect_history_never_offers_hub_item(mock_bizhawk_context: Any) -> None:
     ctx = mock_bizhawk_context
     client, bridge = await setup_client(ctx)
-    ctx.server.socket = Mock(closed=False)
+    ctx.server.socket = Mock(open=True, closed=False)
     with patch.object(client, '_prepare_receipts', return_value=True):
         await client._deliver_items(ctx)
     assert bridge.offers == []
@@ -213,7 +214,7 @@ async def test_lost_offer_ack_reads_busy_mailbox_before_retry(mock_bizhawk_conte
 async def test_reconnect_during_offer_does_not_attach_old_pending_state(mock_bizhawk_context: Any) -> None:
     ctx = mock_bizhawk_context
     client, bridge = await setup_client(ctx)
-    bridge.after_offer = lambda: setattr(ctx.server, 'socket', Mock(closed=False))
+    bridge.after_offer = lambda: setattr(ctx.server, 'socket', Mock(open=True, closed=False))
     with patch.object(client, '_prepare_receipts', return_value=True):
         await client._deliver_items(ctx)
     assert bridge.offers == [(3860409, 0x220)]
@@ -237,8 +238,9 @@ async def test_recovery_installs_complete_ownership_before_retry(mock_bizhawk_co
                 await client._deliver_items(ctx)
             bridge.lose_mask_reply = False
         else:
-            ctx.server.socket = Mock(closed=False)
+            ctx.server.socket = Mock(open=True, closed=False)
             await client._deliver_items(ctx)
+            admit_test_slot(ctx)
             client.on_package(ctx, 'ReceivedItems', {'index': 0})
         assert bridge.offers == []
         await client._deliver_items(ctx)
@@ -328,6 +330,7 @@ async def test_file_restore_only_grants_confirmed_prior_permanent_receipts(
     from ..client import bizhawk
     ctx = mock_bizhawk_context
     ctx.slot_data = {"copy_ability_room_protocol_version": 2, "area_keys": int(keys_enabled)}
+    admit_test_slot(ctx)
     ctx.items_received = [
         NetworkItem(3860401, 1, 1, 0), NetworkItem(3860041, 2, 1, 0),
         NetworkItem(3860027, 3, 1, 0), NetworkItem(3860402, 4, 1, 0),
@@ -390,6 +393,7 @@ async def test_file_restore_keeps_unresolved_transient_queue_suspended(
 
     ctx = mock_bizhawk_context
     ctx.slot_data = {"copy_ability_room_protocol_version": 2, "area_keys": 1}
+    admit_test_slot(ctx)
     ctx.items_received = [
         NetworkItem(3860401, 11, 1, 0), NetworkItem(3860041, 12, 1, 0),
         NetworkItem(3860031, 13, 1, 0), NetworkItem(3860402, 14, 1, 0),

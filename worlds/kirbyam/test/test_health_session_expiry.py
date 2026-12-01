@@ -1,8 +1,11 @@
 """Pending ROM reads must not diagnose an ordinary AP disconnect as a bad patch."""
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from websockets.legacy.protocol import WebSocketCommonProtocol
+from websockets.protocol import State
 
 from CommonClient import CommonContext
 from ..client import KirbyAmClient, bizhawk
@@ -72,9 +75,9 @@ async def test_expired_rom_poll_is_quiet_and_has_no_side_effects(mock_bizhawk_co
             elif change == 'close':
                 ctx.server.socket.closed = True
             elif change == 'server':
-                ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+                ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
             elif change == 'socket':
-                ctx.server.socket = SimpleNamespace(closed=False)
+                ctx.server.socket = SimpleNamespace(open=True, closed=False)
             elif change == 'slot':
                 ctx.slot += 1
             else:
@@ -236,7 +239,7 @@ async def test_same_slot_reconnect_waits_for_connected_before_runtime_work(
         assert client._incoming_death_link_pending
         assert list(client._received_death_links) == [(100.0, "Isolated peer")]
 
-        ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+        ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
         ctx.server_seed_name = original[3]
         await BizHawkClientContext.server_auth(ctx)
         assert ctx.auth == original[0]
@@ -299,7 +302,6 @@ def stock_admission(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_stock_connect_drain_cannot_undo_accepted_admission(stock_admission, monkeypatch):
-    import asyncio
     import json
     import Utils
     from worlds._bizhawk import ConnectionStatus
@@ -337,9 +339,55 @@ async def test_stock_connect_drain_cannot_undo_accepted_admission(stock_admissio
     assert not client._server_session_ready(ctx)
 
 
+def _open_stock_websocket():
+    """Use the pinned WebSocket's real open/closed properties without a network."""
+    socket = WebSocketCommonProtocol()
+    socket.state = State.OPEN
+    socket.transfer_data_task = asyncio.get_running_loop().create_future()
+    socket.send = AsyncMock()
+    socket.close = AsyncMock()
+    return socket
+
+
+@pytest.mark.asyncio
+async def test_closing_websocket_cannot_admit_or_send_for_existing_poll(stock_admission):
+    import base64
+    from worlds._bizhawk.context import BizHawkClientContext
+    from .. import runtime_session as runtime
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = KirbyAmClient()
+    ctx.client_handler.initialize_client()
+    auth = bytes(range(16))
+    ctx.auth = base64.b64encode(auth).decode()
+    socket = _open_stock_websocket()
+    await stock_admission(ctx, socket=socket)
+    socket.send.reset_mock()
+    admission = runtime.admitted_slot(ctx)
+    connector = ctx.bizhawk_ctx
+    poll = runtime.RuntimePoll(ctx, admission, connector, connector.streams, (0xF00000, auth, 'ROM'))
+
+    async def identity_read(_, requests):
+        socket.state = State.CLOSING
+        assert not socket.open and not socket.closed
+        return [auth]
+
+    token = runtime.active_poll.set(poll)
+    try:
+        with patch.object(bizhawk, 'read', side_effect=identity_read), pytest.raises(runtime.PollExpired):
+            await runtime.send_msgs(ctx, [{'cmd': 'LocationChecks', 'locations': [1]}])
+    finally:
+        runtime.active_poll.reset(token)
+
+    assert not poll.current()
+    assert runtime.admitted_slot(ctx) is None
+    assert runtime.ConnectedSlot.from_context(ctx) is None
+    socket.send.assert_not_awaited()
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize('phase', ['chest', 'death', 'challenge', 'persistent', 'hud'])
-@pytest.mark.parametrize('gap', ['same_slot', 'different_slot', 'emulator_stream', 'same_stream_wrong_rom'])
+@pytest.mark.parametrize('gap', ['same_slot', 'different_slot', 'emulator_stream', 'same_stream_wrong_rom', 'closing_socket'])
 async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, monkeypatch, phase, gap):
     import base64
     from worlds._bizhawk.context import BizHawkClientContext
@@ -358,7 +406,9 @@ async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, mo
     client._health_protocol_version = 2
     bit, checks = next(iter(client._major_chest_location_ids_by_bit.items()))
     ctx.bizhawk_ctx.streams = object()
-    first_send = send = await stock_admission(ctx, missing=checks)
+    socket = _open_stock_websocket()
+    await stock_admission(ctx, missing=checks, socket=socket)
+    first_send = send = socket.send
     first_send.reset_mock()
     client._incoming_death_link_pending = True
     client._death_link_enabled = True
@@ -407,6 +457,9 @@ async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, mo
                 client._death_link_enabled = True
             elif gap == 'emulator_stream':
                 ctx.bizhawk_ctx.streams = object()
+            elif gap == 'closing_socket':
+                socket.state = State.CLOSING
+                assert not socket.open and not socket.closed
             else:
                 wrong_rom = True
         return [
@@ -437,8 +490,8 @@ async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, mo
 
 
 @pytest.mark.asyncio
-async def test_queued_write_cannot_target_replacement_stream(stock_admission):
-    import asyncio
+@pytest.mark.parametrize("change", ["replacement_stream", "closing_socket"])
+async def test_queued_write_cannot_cross_runtime_boundary(stock_admission, change):
     from worlds._bizhawk.context import BizHawkClientContext
     from .. import runtime_session as runtime
 
@@ -446,7 +499,8 @@ async def test_queued_write_cannot_target_replacement_stream(stock_admission):
     ctx.client_handler = KirbyAmClient()
     ctx.client_handler.initialize_client()
     ctx.auth = 'test-auth'
-    await stock_admission(ctx)
+    socket = _open_stock_websocket()
+    await stock_admission(ctx, socket=socket)
     connector = ctx.bizhawk_ctx
     old_writer, new_writer = AsyncMock(), AsyncMock()
     connector.streams = (object(), old_writer)
@@ -466,7 +520,11 @@ async def test_queued_write_cannot_target_replacement_stream(stock_admission):
     async with lock:
         task = asyncio.create_task(queued_write())
         await entered.wait()  # The task is suspended on the transport lock.
-        connector.streams = (object(), new_writer)
+        if change == "replacement_stream":
+            connector.streams = (object(), new_writer)
+        else:
+            socket.state = State.CLOSING
+            assert not socket.open and not socket.closed
     with pytest.raises(runtime.PollExpired):
         await task
     assert not lock.locked()

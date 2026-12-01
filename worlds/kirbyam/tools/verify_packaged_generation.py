@@ -2,24 +2,28 @@
 
 Run with the selected AP runtime as cwd and its Python interpreter. The runtime
 must load only the candidate Kirby APWorld (no loose Kirby world). --output keeps
-summaries and any failing case; successful temporary archives are removed after
-checking their multidata and embedded patch bytes. No ROM or emulator is used.
+summaries and unexpected failures; verified cases are removed after checking
+their archive or their exact expected rejection. No ROM or emulator is used.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import io
 import itertools
 import json
 import logging
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import time
-import importlib
 import zipfile
+
+
+_ROOM16_ZERO_ABILITY = "room16_shuffled_no_ability"
 
 
 def matrix_cases():
@@ -46,6 +50,38 @@ def matrix_cases():
         }
 
 
+def player_profiles(options, players):
+    """Yield the actual per-player options, including heterogeneous slots."""
+    yield dict(options)
+    if players == 2:
+        yield dict(options, room_sanity=1-options['room_sanity'], minimum_health=1,
+                   maximum_health=10, one_hit_mode=0)
+
+
+def expected_rejection(profiles):
+    """The matrix's non-completion, standard-logic Room16 has no local carrier."""
+    if any(profile['room_sanity'] and profile['ability_randomization_mode'] == 1
+           and profile['ability_randomization_no_ability_weight'] == 100
+           for profile in profiles):
+        return _ROOM16_ZERO_ABILITY
+    return None
+
+
+def verify_generation(generate, rejection_type, expected):
+    """Only accept the exact documented source-planning rejection."""
+    try:
+        generate()
+    except rejection_type as error:
+        if expected is None or getattr(error, '_kirby_source_planning', None) != (
+            expected, {'full_completion': False}
+        ):
+            raise
+        return False
+    if expected is not None:
+        raise AssertionError(f'Generation succeeded but expected {expected}')
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apworld', type=Path, required=True)
@@ -65,6 +101,7 @@ def main():
     import Utils
     import worlds.kirbyam as world_module
     from worlds.kirbyam.data import LocationCategory, data
+    from worlds.kirbyam.logic_aware_shuffle import KirbyAmRoom16SourceError
     from MultiServer import Context
 
     package = args.apworld.resolve()
@@ -83,6 +120,7 @@ def main():
                           'start_inventory': {'Copy Ability Room Access': 1}})
                  for index in range(2)]
     passed = slots = 0
+    rejections = []
     coverage: dict[str, set[str]] = {}
     started = time.monotonic()
     logging.disable(logging.CRITICAL)
@@ -94,12 +132,8 @@ def main():
             case_root = Path(tempfile.mkdtemp(prefix=f'case-{index}-{seed}-', dir=args.output))
             player_dir = case_root / 'players'
             player_dir.mkdir()
-            for player in range(1, players + 1):
-                selected = dict(options)
-                if player == 2:
-                    # Include heterogeneous room-sanity and health within multiworlds.
-                    selected.update(room_sanity=1-options['room_sanity'], minimum_health=1,
-                                    maximum_health=10, one_hit_mode=0)
+            profiles = list(player_profiles(options, players))
+            for player, selected in enumerate(profiles, start=1):
                 (player_dir / f'{player}.yaml').write_text(yaml.safe_dump({
                     'name': f'Probe{player}', 'game': 'Kirby & The Amazing Mirror',
                     'Kirby & The Amazing Mirror': selected,
@@ -111,7 +145,12 @@ def main():
                 ])
                 settings.weights_file_path = settings.meta_file_path = None
                 settings.race = False
-                Main.main(*Generate.main(settings))
+                rejection = expected_rejection(profiles)
+                if not verify_generation(lambda: Main.main(*Generate.main(settings)), KirbyAmRoom16SourceError,
+                                         rejection):
+                    rejections.append({'case': index, 'seed': seed, 'players': players, 'reason': rejection})
+                    shutil.rmtree(case_root)
+                    continue
                 archives = list((case_root / 'output').glob('*.zip'))
                 assert len(archives) == 1
                 with zipfile.ZipFile(archives[0]) as archive:
@@ -141,7 +180,6 @@ def main():
                 print(f'FAIL case={index} seed={seed} players={players}; retained {case_root}', flush=True)
                 raise
             else:
-                import shutil
                 shutil.rmtree(case_root)
                 passed += 1
                 slots += players
@@ -149,6 +187,7 @@ def main():
                 print(f'PASS archives={passed} slots={slots}', flush=True)
     result = {'runtime': Utils.__version__, 'artifact_sha256': hashlib.sha256(package.read_bytes()).hexdigest(),
               'cases': len(cases), 'seeds': args.seeds, 'archives': passed, 'slots': slots,
+              'expected_rejections': rejections,
               'seconds': round(time.monotonic()-started, 2),
               'option_values': {k: sorted(v) for k, v in coverage.items()},
               'scope': 'Cartesian graph factors; cycling other boundaries, not all option tuples or seeds'}

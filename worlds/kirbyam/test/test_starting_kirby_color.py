@@ -16,6 +16,7 @@ from ..colors import (
 )
 from ..data import data
 from ..options import StartingKirbyColor
+from .conftest import admit_test_slot
 
 
 def test_starting_kirby_color_framework_random_resolves_to_concrete_color() -> None:
@@ -400,7 +401,8 @@ async def test_client_game_watcher_logs_starting_color_once_after_initial_ready_
         "starting_kirby_color": 0,
         "starting_kirby_color_name": "Pink",
     }
-    mock_bizhawk_context.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+    mock_bizhawk_context.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
+    admit_test_slot(mock_bizhawk_context)
     mock_bizhawk_context.items_received = []
     client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
     mock_bizhawk_context.bizhawk_ctx = object()

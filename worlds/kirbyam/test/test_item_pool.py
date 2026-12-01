@@ -1063,9 +1063,9 @@ def test_linked_filler_respects_all_kirby_members(tmp_path, split_restrictions):
     assert replacements and replacements <= {"Cell Phone Battery", "Invincibility Candy"}
 
 
-def _plando_kirby_yaml(name, *, links=None, planned=None):
+def _plando_kirby_yaml(name, *, links=None, planned=None, **overrides):
     game = KirbyAmWorld.game
-    options = {"area_keys": True, "room_sanity": True, "ability_gating": True}
+    options = {"area_keys": True, "room_sanity": True, "ability_gating": True, **overrides}
     if links is not None:
         options["item_links"] = [links]
     if planned is not None:
@@ -1133,3 +1133,107 @@ def test_pool_plando_distinguishes_real_and_extra_area_keys_without_links(tmp_pa
     assert {check for check, award in locations.items() if award[:2] == (code, 1)} == {
         mw.get_location(plan["location"], 1).address for plan in plans
     }
+
+
+@pytest.mark.parametrize("case", ["disjoint", "overlapping_forced", "synthetic"])
+def test_pool_plando_credits_distinct_extra_locks_only_once(tmp_path, caplog, case):
+    stone = "Stone Ability"
+    first, second, third, fourth = "Room 1-CENTRAL_CIRCLE", "Room 1-01", "Room 1-02", "Room 1-10"
+    if case == "disjoint":
+        plans = [
+            {"item": stone, "locations": [first, second], "force": True},
+            {"item": stone, "location": second, "force": True, "from_pool": False},
+            {"item": stone, "location": third, "from_pool": False},
+        ]
+        expected = {first, second, third}
+    elif case == "overlapping_forced":
+        # Both minima could match the same exclusive check, but only one may claim it.
+        plans = [
+            {"item": stone, "locations": [first, second, third], "force": True},
+            {"item": stone, "location": fourth, "force": True, "from_pool": False},
+            {"item": stone, "locations": [third, fourth], "force": True, "from_pool": False},
+        ]
+        expected = None
+    else:
+        plans = [
+            {"item": stone, "location": first, "force": True},
+            {"item": stone, "location": second, "force": True, "from_pool": False},
+            {"item": stone, "location": third, "force": True},
+        ]
+        expected = None
+
+    if case == "synthetic":
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Stone Ability'"):
+            generate_from_player_yamls(tmp_path, 526, _plando_kirby_yaml("First", planned=plans))
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, _plando_kirby_yaml("First", planned=plans))
+    checks = {
+        loc.name for loc in mw.get_filled_locations()
+        if loc.address is not None and loc.item is not None and loc.item.name == stone
+    }
+    assert len(checks) == 3
+    if expected is not None:
+        assert checks == expected
+    else:
+        assert fourth in checks and checks <= {first, second, third, fourth}
+    assert "Could not remove" not in caplog.text
+    assert not mw.get_unfilled_locations()
+
+
+@pytest.mark.parametrize(("linked", "seed", "first_player_refills"), [
+    (False, 526, False), (True, 526, True), (True, 4, False),
+])
+def test_pool_plando_checks_actual_random_refill(tmp_path, caplog, monkeypatch, linked, seed, first_player_refills):
+    battery = "Cell Phone Battery"
+    location = "Room 1-CENTRAL_CIRCLE"
+    trap_only = {"enable_traps": True, "trap_fill_percentage": 100}
+    plan = {"item": battery, "location": location, "force": True}
+    links = {"name": "Stone link", "item_pool": ["Stone Ability"], "replacement_item": None,
+             "link_replacement": False} if linked else None
+    generated_refills = []
+    create_filler = KirbyAmWorld.create_filler
+
+    def record_refill(world):
+        item = create_filler(world)
+        generated_refills.append((item.player, item.name))
+        return item
+
+    monkeypatch.setattr(KirbyAmWorld, "create_filler", record_refill)
+    players = [_plando_kirby_yaml("First", links=links, planned=[plan], **trap_only)]
+    if linked:
+        players.append(_plando_kirby_yaml("Second", links=links, **trap_only))
+    if not first_player_refills:
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Cell Phone Battery'"):
+            generate_from_player_yamls(tmp_path, seed, *players)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        if linked:
+            # Both players draw a battery, but stock Item Link selects only the second player's.
+            assert generated_refills == [(1, battery), (2, battery)]
+        else:
+            assert not generated_refills
+        return
+
+    mw = generate_from_player_yamls(tmp_path, seed, *players)
+    item = mw.get_location(location, 1).item
+    assert item is not None and item.name == battery and item.player == 1 and item.random_pool_refill
+    assert "Could not remove" not in caplog.text
+    assert not mw.get_unfilled_locations()
+
+
+def test_pool_plando_does_not_double_count_starting_key_fallback(tmp_path, monkeypatch):
+    from worlds import kirbyam as world_module
+
+    battery = "Cell Phone Battery"
+    # Exercise the real early fallback and keep its one refill deterministic.
+    monkeypatch.setattr(world_module, "EARLY_REACHABLE_CHECK_THRESHOLD", 10_000)
+    monkeypatch.setattr(KirbyAmWorld, "get_filler_item_name", lambda _world: battery)
+    plans = [
+        {"item": battery, "location": check, "force": True}
+        for check in ("Room 1-CENTRAL_CIRCLE", "Room 1-01")
+    ]
+    player = _plando_kirby_yaml("First", planned=plans, enable_traps=True, trap_fill_percentage=100)
+    with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Cell Phone Battery'"):
+        generate_from_player_yamls(tmp_path, 526, player)
+    assert not list((tmp_path / "output").glob("*.zip"))

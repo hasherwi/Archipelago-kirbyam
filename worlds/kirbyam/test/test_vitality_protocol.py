@@ -239,7 +239,7 @@ async def test_stock_connect_history_controls_vitality_repair(monkeypatch, histo
     ctx.client_handler = client
     ctx.game = KirbyAmClient.game
     ctx.server_seed_name = "seed-a"
-    ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
     ctx.send_msgs = AsyncMock()
     ctx.slot_data = {}
     client._notification_settings_loaded = True
@@ -283,7 +283,7 @@ async def test_stock_connect_history_controls_vitality_repair(monkeypatch, histo
             await process_server_cmd(ctx, packet)
 
         if history == "obsolete_socket":
-            ctx.server.socket = SimpleNamespace(closed=False)
+            ctx.server.socket = SimpleNamespace(open=True, closed=False)
         elif history == "obsolete_slot":
             ctx.slot_data = slot_data.copy()  # A replacement slot must earn its own authority.
         if not replay:

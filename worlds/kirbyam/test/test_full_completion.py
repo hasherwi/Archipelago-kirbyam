@@ -18,6 +18,7 @@ from ..completion import (
 )
 from ..vitality import VITALITY_ITEM_IDS
 from .test_client import _run_goal_command
+from .conftest import admit_test_slot
 from . import test_post_clear_gameplay
 
 completed_save = test_post_clear_gameplay.completed_save
@@ -139,6 +140,7 @@ def setup_client(ctx: Any, physical_version: int = 1) -> Any:
     ctx.finished_game = False
     ctx.items_received = [SimpleNamespace(item=item, location=100, player=1) for item in REQUIRED_ITEM_IDS]
     client._health_rom_auth = AUTH
+    admit_test_slot(ctx)
     client._mark_received_item_history_ready(ctx, ctx.server.socket)
     client._lever_checked_session = client._authenticated_session_key(ctx)
     client._post_clear_player_task_active = AsyncMock(return_value=True)

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 class KirbyAmItem(Item):
     game: str = "Kirby & The Amazing Mirror"
     tags: frozenset[str]
+    random_pool_refill: bool = False
 
     def __init__(self, name: str, classification: ItemClassification, code: int | None, player: int) -> None:
         super().__init__(name, classification, code, player)
@@ -64,16 +65,9 @@ PoolPlandoCounts = dict[str, int]
 
 
 def capture_pool_plando(world: "KirbyAmWorld", planned: set[str]) -> PoolPlandoCounts:
-    """Snapshot coded plans AP can audit without predicting random filler draws.
-
-    AP's pooled-start substitutions and Item Link's implicit replacements can
-    draw ordinary filler. Those names need upstream origin tracking, not an
-    inferred private ceiling. Progression and all non-random coded items are
-    checked, including absent names that AP would otherwise synthesize.
-    """
+    """Snapshot coded plans, including names that AP might otherwise synthesize."""
     multiworld, player = world.multiworld, world.player
-    filler_names, _ = world._active_filler_weighted_pool()
-    names = (planned & world.item_name_to_id.keys()) - set(filler_names)
+    names = planned & world.item_name_to_id.keys()
     if not names:
         return {}
     # Include unlinked names: stock plando can synthesize missing items even
@@ -88,23 +82,23 @@ def capture_pool_plando(world: "KirbyAmWorld", planned: set[str]) -> PoolPlandoC
     return {name: locked[name] + max(0, owned[name] - starts.get(name, 0)) for name in names}
 
 
-def _uncovered_partial_replacement(
+def _unmatched_claims(
     demand: Counter[tuple[int, str]],
-    partial_rounds: list[tuple[int, set[tuple[int, str]]]],
-) -> tuple[int, str] | None:
-    """Match demanded private copies to stock AP's limited partial-round slots."""
-    allocations: list[set[tuple[int, str]]] = [set() for _ in partial_rounds]
+    capacity: list[tuple[int, set[tuple[int, str]]]],
+) -> Counter[tuple[int, str]]:
+    """Match claims to slots; a distinct claim may use each slot group once."""
+    allocations: list[set[tuple[int, str]]] = [set() for _ in capacity]
+    unmatched: Counter[tuple[int, str]] = Counter()
     for key, copies in sorted(demand.items()):
         for _ in range(copies):
-            # Find a free slot, allowing an already assigned claim to move to
-            # another group. One player can receive at most one copy per round.
+            # Find a free slot, allowing an already assigned claim to move to another group.
             queue = deque([key])
             seen = {key}
             parents: dict[int, tuple[int, str]] = {}
             previous_group: dict[tuple[int, str], int] = {}
             while queue:
                 claim = queue.popleft()
-                for group, (slots, eligible) in enumerate(partial_rounds):
+                for group, (slots, eligible) in enumerate(capacity):
                     if claim not in eligible or claim in allocations[group] or group in parents:
                         continue
                     parents[group] = claim
@@ -125,8 +119,8 @@ def _uncovered_partial_replacement(
                     allocations[group].remove(claim)
                 break
             else:
-                return key
-    return None
+                unmatched[key] += 1
+    return unmatched
 
 
 def placed_and_pooled_item_count(multiworld: "MultiWorld", game: str) -> int:
@@ -144,12 +138,16 @@ def placed_and_pooled_item_count(multiworld: "MultiWorld", game: str) -> int:
 class PoolPlandoBaseline:
     item_count: int
     occupied: frozenset["Location"]
+    preexisting_refills: tuple[KirbyAmItem, ...]
 
 
 def capture_pool_plando_baseline(multiworld: "MultiWorld", game: str) -> PoolPlandoBaseline:
-    return PoolPlandoBaseline(
-        placed_and_pooled_item_count(multiworld, game), frozenset(multiworld.get_filled_locations()),
-    )
+    filled = frozenset(multiworld.get_filled_locations())
+    # Kirby's starting-key fallback can already have used create_filler().
+    # Hold references so identities cannot be reused after pooled-start removal.
+    existing = (*multiworld.itempool, *(location.item for location in filled))
+    refills = tuple(item for item in existing if isinstance(item, KirbyAmItem) and item.random_pool_refill)
+    return PoolPlandoBaseline(placed_and_pooled_item_count(multiworld, game), filled, refills)
 
 
 def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
@@ -166,28 +164,48 @@ def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
         if location not in baseline.occupied and location.locked and location.address is not None
         and (item := location.item) is not None and item.code is not None
     }
-    guaranteed: Counter[tuple[int, str]] = Counter()
+    minima: Counter[tuple[int, str]] = Counter()
+    forced_blocks: list[tuple[int, set[Location]]] = []
     extra_targets: set[Location] = set()
     pool_targets: set[Location] = set()
     for player in multiworld.get_game_players(game):
         coded_names = multiworld.worlds[player].item_name_to_id
         for block in multiworld.plando_item_blocks.get(player, ()):
             counts = Counter(block.items)
-            targets = pool_targets if block.from_pool else extra_targets
-            targets.update(
+            compatible = {
                 location for location in block.resolved_locations
                 if (key := actual.get(location)) is not None and key[0] == player and key[1] in counts
-            )
+            }
+            (pool_targets if block.from_pool else extra_targets).update(compatible)
             if block.from_pool or block.force is not True:
                 continue
-            # AP would have aborted if it didn't place its minimum. The
-            # other candidates cap how many of this name it could skip.
-            for name, count in counts.items():
-                if name in coded_names:
-                    guaranteed[player, name] += max(0, block.count["min"] - (len(block.items) - count))
-    exclusive = Counter(actual[location] for location in extra_targets - pool_targets)
-    # Forced minima and exclusive observations may prove the same placement.
-    return exclusive | guaranteed
+            # AP would have aborted if it didn't place its minimum. Only
+            # observed compatible locks can satisfy it, up to the name counts
+            # allowed by the block, even when the plan offers several names.
+            observed = Counter(actual[location][1] for location in compatible) & counts
+            index = len(forced_blocks)
+            forced_blocks.append((player, compatible))
+            observed_total = observed.total()
+            for name, copies in observed.items():
+                minimum = block.count["min"] - (observed_total - copies)
+                if name in coded_names and minimum > 0:
+                    minima[index, name] = minimum
+
+    exclusive = extra_targets - pool_targets
+    proven = Counter(actual[location] for location in exclusive)
+    if minima and exclusive:
+        # To avoid crediting the same lock twice, maximize the possible overlap
+        # between forced minima and exclusive locks in their own target sets.
+        capacity = [
+            (1, {(index, actual[location][1]) for index, (_, targets) in enumerate(forced_blocks)
+                 if location in targets})
+            for location in sorted(exclusive)
+        ]
+        minima = _unmatched_claims(minima, capacity)
+    for (index, name), quantity in minima.items():
+        player, _ = forced_blocks[index]
+        proven[player, name] += quantity
+    return proven
 
 
 def verify_pool_plando(
@@ -196,8 +214,8 @@ def verify_pool_plando(
     """Reject private copies that AP could not have obtained from the pool.
 
     Item Link preserves its donated items as addressless events. Its refill
-    can mint private copies, but only of the explicitly configured item and
-    at most once per complete replacement round (plus a possible partial round).
+    can mint random filler or explicitly configured private copies. Observe
+    surviving random filler objects; configured copies have a per-round limit.
     Count both placed and leftover copies: stock AP may mint a missing plando
     item even if it chose silent mode or couldn't place it.
     """
@@ -205,6 +223,15 @@ def verify_pool_plando(
         return
     wanted = {(player, name) for player, counts in reservations.items() for name in counts}
     granted: Counter[tuple[int, str]] = Counter()
+    random_refills: Counter[tuple[int, str]] = Counter()
+    preexisting_refills = {id(item) for item in baseline.preexisting_refills}
+
+    def count_random_refill(item: Item) -> None:
+        # Unused partial-round candidates are never attached to this world.
+        if (isinstance(item, KirbyAmItem) and item.random_pool_refill and id(item) not in preexisting_refills
+                and (key := (item.player, item.name)) in wanted):
+            random_refills[key] += 1
+
     full_replacements: Counter[tuple[int, str]] = Counter()
     partial_rounds: list[tuple[int, set[tuple[int, str]]]] = []
     donor_group: dict[tuple[int, str], str] = {}
@@ -223,6 +250,7 @@ def verify_pool_plando(
             key = (item.player, item.name)
             if key in wanted:
                 granted[key] += 1
+                count_random_refill(item)
                 donor_group[key] = group["name"]
         if not group.get("link_replacement", False):
             members = len(group["players"])
@@ -237,23 +265,27 @@ def verify_pool_plando(
                 if slots and eligible:
                     partial_rounds.append((slots, eligible))
 
-    private = Counter((item.player, item.name) for item in multiworld.itempool
-                      if (item.player, item.name) in wanted)
+    private: Counter[tuple[int, str]] = Counter()
+    for item in multiworld.itempool:
+        if (key := (item.player, item.name)) in wanted:
+            private[key] += 1
+            count_random_refill(item)
     for location in multiworld.get_filled_locations():
         item = location.item
         if location.address is not None and item is not None and (item.player, item.name) in wanted:
             private[item.player, item.name] += 1
+            count_random_refill(item)
 
     demand: Counter[tuple[int, str]] = Counter()
     explicit = _proven_off_pool_items(multiworld, game, baseline)
     for player, initial in reservations.items():
         for name, count in sorted(initial.items()):
             key = (player, name)
-            guaranteed = count - granted[key] + full_replacements[key] + explicit[key]
+            guaranteed = count - granted[key] + full_replacements[key] + random_refills[key] + explicit[key]
             if private[key] > guaranteed:
                 demand[key] = private[key] - guaranteed
 
-    missing = _uncovered_partial_replacement(demand, partial_rounds)
+    missing = min(_unmatched_claims(demand, partial_rounds), default=None)
     if missing is None and demand:
         # A feasible allocation above is not proof AP selected that owner in
         # a partial round. Replacements conserve the combined real item total;

@@ -426,3 +426,48 @@ def test_packaged_data_listing_uses_a_package_anchor(monkeypatch, tmp_path):
     monkeypatch.setattr(data_module, "__file__", str(tmp_path / "kirbyam.apworld/kirbyam/data.py"))
     monkeypatch.setattr(data_module.resources, "files", package_only_files)
     assert "rooms.json" in data_module._list_data_files("regions")
+
+
+def test_packaged_verifier_uses_effective_second_player_room_sanity():
+    from ..tools import verify_packaged_generation as verifier
+
+    # Matrix case 5 has RoomSanity off in the base profile, but on for player 2.
+    options = dict(verifier.matrix_cases())[5]
+    assert verifier.expected_rejection(verifier.player_profiles(options, 1)) is None
+    assert verifier.expected_rejection(verifier.player_profiles(options, 2)) == "room16_shuffled_no_ability"
+    assert verifier.expected_rejection(verifier.player_profiles(
+        dict(options, ability_randomization_mode=2), 2)) is None
+
+
+@pytest.mark.parametrize(("expected", "reason", "full_completion", "failure"), [
+    (None, None, False, None),
+    ("room16_shuffled_no_ability", "room16_shuffled_no_ability", False, None),
+    (None, "room16_shuffled_no_ability", False, "rejection"),
+    ("room16_shuffled_no_ability", "room16_live_random_unsupported", False, "rejection"),
+    ("room16_shuffled_no_ability", "room16_shuffled_no_ability", True, "rejection"),
+    ("room16_shuffled_no_ability", "unrelated_failure", False, "other"),
+    ("room16_shuffled_no_ability", None, False, "success"),
+])
+def test_packaged_verifier_only_accepts_expected_room16_rejection(expected, reason, full_completion, failure):
+    from ..generation_logging import source_planning_failure
+    from ..logic_aware_shuffle import KirbyAmRoom16SourceError
+    from ..tools.verify_packaged_generation import verify_generation
+
+    def generate():
+        if reason == "unrelated_failure":
+            raise ValueError(reason)
+        if reason is not None:
+            raise source_planning_failure(KirbyAmRoom16SourceError(reason), reason,
+                                          full_completion=full_completion)
+
+    if failure == "success":
+        with pytest.raises(AssertionError, match="Generation succeeded but expected"):
+            verify_generation(generate, KirbyAmRoom16SourceError, expected)
+    elif failure == "rejection":
+        with pytest.raises(KirbyAmRoom16SourceError, match=reason):
+            verify_generation(generate, KirbyAmRoom16SourceError, expected)
+    elif failure == "other":
+        with pytest.raises(ValueError, match=reason):
+            verify_generation(generate, KirbyAmRoom16SourceError, expected)
+    else:
+        assert verify_generation(generate, KirbyAmRoom16SourceError, expected) is (expected is None)

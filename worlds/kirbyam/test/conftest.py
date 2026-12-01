@@ -140,10 +140,9 @@ def mock_bizhawk_context() -> Mock:
     ctx.team = 0
     ctx.server_seed_name = "test_seed"
     ctx.auth = "test_auth_token"
+    ctx.server.socket.open = True
     ctx.auth_status = AuthStatus.AUTHENTICATED
-    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
-    from ..runtime_session import ConnectedSlot
-    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
+    admit_test_slot(ctx)
 
     async def send_msgs_side_effect(messages):
         request_id = next(_IO_SEQUENCE)
@@ -354,3 +353,12 @@ def deathlink_clock(monkeypatch):
 def synthetic_slot_admission(monkeypatch):
     """Permit partial mock slots in connector tests that isolate post-admission behavior."""
     monkeypatch.setattr("worlds.kirbyam.client._current_seed_slot", lambda _: True)
+
+
+def admit_test_slot(ctx):
+    """Simulate a Connected receipt in tests that bypass stock packet dispatch."""
+    from ..runtime_session import ConnectedSlot
+
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
+    assert ctx._kirby_connected_slot is not None

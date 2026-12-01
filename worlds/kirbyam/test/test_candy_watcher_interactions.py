@@ -89,7 +89,7 @@ async def test_reconnect_restores_hub_ownership_behind_deferred_candy(synthetic_
     client, bridge = await setup_client(ctx)
     client._delivered_item_index = 0
     ctx.items_received = [NetworkItem(CANDY_ITEM_ID, 1, 1), NetworkItem(3860405, 2, 1)]
-    ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
     client.on_package(ctx, 'Connected', {})
     client.on_package(ctx, 'ReceivedItems', {'index': 0})
     hp = client._native_addr('kirby_hp_native')

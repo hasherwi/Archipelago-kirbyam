@@ -8,6 +8,12 @@ from typing import Any
 from worlds import _bizhawk as bizhawk
 
 
+def _socket_open(socket) -> bool:
+    # Both flags are false during WebSocket CLOSING. Match CommonClient's
+    # send eligibility so a silent no-op cannot look like a successful send.
+    return bool(getattr(socket, "open", False) and not getattr(socket, "closed", True))
+
+
 def _identity(ctx):
     return (getattr(ctx, "server_seed_name", None), getattr(ctx, "team", None), getattr(ctx, "slot", None))
 
@@ -25,7 +31,7 @@ class ConnectedSlot:
         seed, team, slot = _identity(ctx)
         auth = getattr(ctx, "auth", None)
         data = getattr(ctx, "slot_data", None)
-        if (socket is None or getattr(socket, "closed", True)
+        if (not _socket_open(socket)
                 or not isinstance(seed, str) or not seed or type(team) is not int or type(slot) is not int
                 or not isinstance(auth, str) or not auth or not isinstance(data, dict)
                 or getattr(ctx, "connected_identity", None) != (seed, team, slot)):
@@ -40,7 +46,7 @@ class ConnectedSlot:
         return (getattr(ctx, "_kirby_connected_slot", None) is self
                 and getattr(ctx, "auth_status", None) in (AuthStatus.AUTHENTICATED, AuthStatus.PENDING)
                 and getattr(getattr(ctx, "server", None), "socket", None) is self.socket
-                and not getattr(self.socket, "closed", True)
+                and _socket_open(self.socket)
                 and getattr(ctx, "connected_identity", None) == self.identity == _identity(ctx)
                 and getattr(ctx, "auth", None) == self.auth
                 and getattr(ctx, "slot_data", None) is self.slot_data)
