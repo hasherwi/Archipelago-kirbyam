@@ -2304,7 +2304,7 @@ async def test_empty_index_zero_snapshot_marks_known_empty_inventory_ready(mock_
 
 
 @pytest.mark.asyncio
-async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock_bizhawk_context):
+async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock_bizhawk_context, synthetic_slot_admission):
     client = KirbyAmClient()
     client.initialize_client()
     client._notification_settings_loaded = True
@@ -2323,6 +2323,7 @@ async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock
         assert mock_write.await_args.args[1] == [(mask_addr, (0xFFFFFFFF).to_bytes(4, "little"), "System Bus")]
         assert client._received_item_history_ready(mock_bizhawk_context) is False
 
+        client.on_package(mock_bizhawk_context, "Connected", {})
         mock_bizhawk_context.items_received = [Mock(item=3860415, player=1)]
         client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
         await client._sync_hub_connection_item_ownership(mock_bizhawk_context)
@@ -2331,7 +2332,7 @@ async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock
         assert old_socket is not mock_bizhawk_context.server.socket
 
 
-def test_received_item_history_requires_the_same_authenticated_slot(mock_bizhawk_context):
+def test_received_item_history_requires_the_same_authenticated_slot(mock_bizhawk_context, synthetic_slot_admission):
     client = KirbyAmClient()
     client.initialize_client()
     client._notification_settings_loaded = True
@@ -2346,6 +2347,7 @@ def test_received_item_history_requires_the_same_authenticated_slot(mock_bizhawk
     assert not client._received_item_history_ready(ctx)
     assert not client._server_session_ready(ctx)
     ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    client.on_package(ctx, "Connected", {})
     client.on_package(ctx, "ReceivedItems", {"index": 0, "items": []})
     assert client._received_item_history_ready(ctx)
 
@@ -3823,7 +3825,8 @@ async def test_receive_notification_not_emitted_on_fast_forward_stale_flag(mock_
     mock_display.assert_not_awaited()
 
 
-def test_send_notification_dedupes_outgoing_printjson_events(mock_bizhawk_context):
+@pytest.mark.asyncio
+async def test_send_notification_dedupes_outgoing_printjson_events(mock_bizhawk_context):
     """Outgoing ItemSend PrintJSON should notify once and dedupe reconnect echoes."""
     client = KirbyAmClient()
     client.initialize_client()
@@ -3842,13 +3845,13 @@ def test_send_notification_dedupes_outgoing_printjson_events(mock_bizhawk_contex
 
     with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display, \
          patch('worlds.kirbyam.client.Utils.async_start') as mock_async_start:
-        mock_async_start.side_effect = lambda coro: coro.close()
-
         client.on_package(mock_bizhawk_context, "PrintJSON", printjson_payload)
         client.on_package(mock_bizhawk_context, "PrintJSON", printjson_payload)
 
-    assert mock_async_start.call_count == 1
-    assert mock_display.call_count == 1
+        mock_async_start.assert_called_once()
+        await mock_async_start.call_args.args[0]
+
+    mock_display.assert_awaited_once()
     display_args = mock_display.call_args.args
     # Format: "You sent <item> to <receiver> at <location>"
     message = display_args[1]

@@ -195,6 +195,7 @@ _REQUIRED_PACKAGE_PATHS = (
     "reward_art_types.py",
     "rom.py",
     "rules.py",
+    "runtime_session.py",
     "sanity_check.py",
     "starting_mirror.py",
     "statue_seed.py",
@@ -333,7 +334,7 @@ def _stage_apworld(destination: Path) -> Iterator[Path]:
         temp_path.unlink(missing_ok=True)
 
 
-def _validate_apworld(path: Path, *, operation: str, world_name: str | None = None) -> None:
+def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:
     """Verify the staged bundle's CRCs, manifest, and exact shipped member set."""
     try:
         with zipfile.ZipFile(path) as archive:
@@ -341,10 +342,8 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str | None = No
                 raise ValueError(f"invalid ZIP member: {bad_member}")
             names = archive.namelist()
             top_levels = {name.partition("/")[0] for name in names}
-            if world_name is None and len(top_levels) == 1:
-                world_name = next(iter(top_levels))
-            if world_name is None or not world_name.isidentifier() or top_levels != {world_name}:
-                raise ValueError("expected one APWorld package directory")
+            if not world_name.isidentifier() or top_levels != {world_name}:
+                raise ValueError(f"expected one APWorld package directory matching {world_name}.apworld")
             prefix = f"{world_name}/"
             required = {prefix + name for name in _REQUIRED_PACKAGE_PATHS}
             if len(names) != len(set(names)):
@@ -360,6 +359,19 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str | None = No
             # runtime: the CLI can build packages for newer container versions.
             if type(version) is not int or type(compatible) is not int or not 1 <= compatible <= version:
                 raise ValueError("invalid APWorld container version")
+            # The stock loader parses these optional values as three numeric
+            # components. Validate their shape without tying the package to
+            # this checkout's Archipelago version.
+            versions = {}
+            for key in ("world_version", "minimum_ap_version", "maximum_ap_version"):
+                if key in manifest:
+                    value = manifest[key]
+                    if not isinstance(value, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value):
+                        raise ValueError(f"manifest {key} must be a major.minor.build version")
+                    versions[key] = tuple(map(int, value.split(".")))
+            if {"minimum_ap_version", "maximum_ap_version"} <= versions.keys():
+                if versions["minimum_ap_version"] > versions["maximum_ap_version"]:
+                    raise ValueError("manifest minimum_ap_version exceeds maximum_ap_version")
             gallery = archive.read(prefix + "docs/color-palettes.md").decode("utf-8")
             images = {prefix + f"docs/{image}" for image in _gallery_image_names(gallery)}
             available = set(names)
@@ -379,6 +391,8 @@ def build_apworld_in_place(
     world_root: Path, world_name: str, apcontainer_version: int = DEFAULT_APCONTAINER_VERSION,
 ) -> Path:
     """Build and verify a sibling ZIP before replacing the last good APWorld."""
+    if world_name.lower() != world_name or not world_name.isidentifier():
+        raise SystemExit("World name must be a lowercase Python identifier.")
     files = {f"{world_name}/{path.relative_to(world_root).as_posix()}": path
              for path in _package_files(world_root)}
     manifest = load_json(world_root / "archipelago.json")
@@ -409,11 +423,12 @@ def get_default_install_path(world_name: str) -> Path | None:
 
 def install_apworld(apworld_path: Path, install_path: Path) -> None:
     """Preserve the installed archive until a complete, readable copy is ready."""
+    if install_path.suffix != ".apworld" or not install_path.stem.isidentifier():
+        raise SystemExit("Cannot install APWorld; destination must be named <world>.apworld.")
     install_path.parent.mkdir(parents=True, exist_ok=True)
     with _stage_apworld(install_path) as temp_path:
         shutil.copyfile(apworld_path, temp_path)
-        _validate_apworld(temp_path, operation="install")
-
+        _validate_apworld(temp_path, operation="install", world_name=install_path.stem)
 
 
 def parse_args() -> argparse.Namespace:
@@ -440,7 +455,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--install-path",
         default=None,
-        help="Path to install the built .apworld after packaging. Defaults to %%ProgramData%%\\Archipelago\\custom_worlds\\<world>.apworld on Windows.",
+        help="Install path, ending in <world>.apworld. Defaults to "
+             "%%ProgramData%%\\Archipelago\\custom_worlds\\<world>.apworld on Windows.",
     )
     p.add_argument(
         "--skip-install",
@@ -557,8 +573,11 @@ def main() -> None:
     args = parse_args()
     world_name = args.world
 
-    if world_name.lower() != world_name:
-        raise SystemExit("World name must be lowercase.")
+    if world_name.lower() != world_name or not world_name.isidentifier():
+        raise SystemExit("World name must be a lowercase Python identifier.")
+    if (not args.skip_install and args.install_path
+            and Path(args.install_path).name != f"{world_name}.apworld"):
+        raise SystemExit(f"Install destination must be named {world_name}.apworld.")
 
     world_root = Path(__file__).resolve().parent
     args = _prepare_args_for_patch(args, world_root)

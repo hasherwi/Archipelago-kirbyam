@@ -49,7 +49,16 @@ from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, configured_area_boss_
 from .groups import ITEM_GROUPS, LOCATION_GROUPS, resolve_item_group
 from .health import HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT, resolve_health_range
 from .item_pool_policy import ITEM_POOL_POLICY
-from .items import KirbyAmItem, create_item_label_to_code_map, get_item_classification
+from .items import (
+    KirbyAmItem,
+    capture_pool_plando,
+    capture_pool_plando_baseline,
+    create_item_label_to_code_map,
+    get_item_classification,
+    pool_plando_requests,
+    pool_start_counts,
+    verify_pool_plando,
+)
 from .locations import KirbyAmLocation, create_location_label_to_id_map
 from .options import (
     Goal,
@@ -66,7 +75,7 @@ from .rom import KirbyAmProcedurePatch, write_tokens
 if TYPE_CHECKING:
     from NetUtils import MultiData
 
-    from .starting_mirror import HubPlandoBaseline, HubReservation
+    from .items import PoolPlandoBaseline, PoolPlandoCounts
 
 
 def launch_mgba_client(*args: str) -> None:
@@ -153,9 +162,9 @@ class KirbyAmWorld(World):
     _resolved_configured_area_boss_goal_key: str | None
     _flag_location_id: int | None = None
     _requested_fill_accessibility: Accessibility | None = None
-    _hub_link_reservation: "HubReservation | None" = None
+    _pool_plando_counts: "PoolPlandoCounts | None" = None
     _deferred_tutorial_candidates: frozenset[str] = frozenset()
-    _hub_plando_baseline: "HubPlandoBaseline | None" = None
+    _pool_plando_baseline: "PoolPlandoBaseline | None" = None
 
     # Generation stages
     # Keep the historical public test-facing views derived from the policy.
@@ -180,13 +189,11 @@ class KirbyAmWorld(World):
             ROOM16_FOLEY_SWAP, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS,
         )
 
-        from .starting_mirror import verify_linked_hub_plando
-
         worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
-        baseline = worlds[0]._hub_plando_baseline if worlds else None
+        baseline = worlds[0]._pool_plando_baseline if worlds else None
         if baseline is not None:
-            verify_linked_hub_plando(multiworld, {
-                world.player: reservation for world in worlds if (reservation := world._hub_link_reservation)
+            verify_pool_plando(multiworld, {
+                world.player: counts for world in worlds if (counts := world._pool_plando_counts)
             }, cls.game, baseline)
         for world in worlds:
             if candidates := world._deferred_tutorial_candidates:
@@ -686,7 +693,6 @@ class KirbyAmWorld(World):
     def _place_tutorial_hub_connection(self, locations_by_key: dict[str, KirbyAmLocation]) -> int | None:
         from .starting_mirror import (
             TUTORIAL_WORLD_MAP_KEY,
-            pool_start_counts,
             random_starting_mirror_enabled,
             starting_mirror_candidates,
         )
@@ -738,7 +744,7 @@ class KirbyAmWorld(World):
         placeholder = getattr(self, "_starting_mirror_placeholder", None)
         if placeholder is None:
             return
-        from .starting_mirror import pool_start_counts, starting_mirror_candidates
+        from .starting_mirror import starting_mirror_candidates
 
         chest = placeholder.location
         assert chest is not None and chest.item is placeholder
@@ -1202,9 +1208,7 @@ class KirbyAmWorld(World):
 
     @classmethod
     def stage_generate_basic(cls, multiworld: MultiWorld) -> None:
-        from .starting_mirror import (
-            capture_hub_plando, capture_hub_plando_baseline, deferred_tutorial_candidates, pool_plando_requests,
-        )
+        from .starting_mirror import deferred_tutorial_candidates
 
         worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
         for world in worlds:
@@ -1214,11 +1218,10 @@ class KirbyAmWorld(World):
                 world._deferred_tutorial_candidates = deferred_tutorial_candidates(world, planned)
                 if not world._deferred_tutorial_candidates:
                     world._reserve_tutorial_reward(planned)
-            world._hub_link_reservation = capture_hub_plando(
-                multiworld, world.player, cls.item_name_groups["HubConnections"],
-            )
-        if any(world._hub_link_reservation for world in worlds):
-            worlds[0]._hub_plando_baseline = capture_hub_plando_baseline(multiworld, cls.game)
+            if planned:
+                world._pool_plando_counts = capture_pool_plando(world, planned)
+        if any(world._pool_plando_counts for world in worlds):
+            worlds[0]._pool_plando_baseline = capture_pool_plando_baseline(multiworld, cls.game)
 
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():

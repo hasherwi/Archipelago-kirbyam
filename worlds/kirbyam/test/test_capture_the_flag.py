@@ -14,6 +14,7 @@ from .. import KirbyAmWorld
 from ..capture_the_flag import FLAG_SLOT_KEY, GOAL_EVENT, LOCATION_NAMES, eligible_locations, resolve_flag
 from ..client import KirbyAmClient, _build_kirbyam_command_processor
 from ..completion import PHYSICAL_CHECK_NAMES, PHYSICAL_IDS
+from ..runtime_session import ConnectedSlot
 from ..options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
 from ..tracker import validate_tracker_data
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
@@ -23,7 +24,7 @@ ROM_AUTH = b"test-rom-auth456"
 
 
 def make_context(goal: int, active: set[int], checked: set[int], **slot_fields):
-    return SimpleNamespace(
+    ctx = SimpleNamespace(
         game=KirbyAmClient.game, slot_data={"goal": goal, **slot_fields},
         server=SimpleNamespace(socket=SimpleNamespace(closed=False)),
         checked_locations=checked, missing_locations=active - checked, server_locations=active,
@@ -31,6 +32,8 @@ def make_context(goal: int, active: set[int], checked: set[int], **slot_fields):
         server_seed_name="current-seed", connected_identity=("current-seed", 0, 1),
         auth_status=AuthStatus.AUTHENTICATED, bizhawk_ctx=object(),
     )
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
+    return ctx
 
 
 def run_command(ctx, command="/goal", expected=True):
@@ -81,7 +84,7 @@ def test_flag_reveal_is_explicit_and_local() -> None:
     assert LOCATION_NAMES[target] not in plain and "/goal reveal" in plain and "spoiler" in plain
     assert run_command(ctx, "/goal reveal") == [f"Capture the Flag location: {LOCATION_NAMES[target]}"]
     assert LOCATION_NAMES[target] not in run_command(ctx, "/goal yes", False)[0]
-    ctx.auth_status = AuthStatus.PENDING
+    ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
     assert "waiting" in run_command(ctx, "/goal reveal", False)[0]
     ctx.auth_status = AuthStatus.AUTHENTICATED
     ctx.connected_identity = ("old-seed", 0, 1)

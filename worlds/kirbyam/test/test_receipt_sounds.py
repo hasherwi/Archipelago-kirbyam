@@ -22,7 +22,7 @@ def test_mateos_classes_prioritize_trap_then_progression(flags, cue):
 
 
 @pytest.mark.asyncio
-async def test_ack_sounds_not_writes_or_replay_even_for_same_item(receipt_env):
+async def test_ack_sounds_not_writes_or_replay_even_for_same_item(receipt_env, synthetic_slot_admission):
     ctx = receipt_env
     # A starting item is silent. A useful remote receipt and a self-sent copy
     # with the same item ID remain distinct. The trap has mixed flags.
@@ -71,7 +71,8 @@ async def test_ack_sounds_not_writes_or_replay_even_for_same_item(receipt_env):
     # A genuinely different seed/ROM clears queued cues before any transport.
     ctx.server_seed_name = "other seed"
     ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
-    restarted._mark_received_item_history_ready(ctx, ctx.server.socket)
+    restarted.on_package(ctx, "Connected", {})
+    restarted.on_package(ctx, "ReceivedItems", {"index": 0})
     assert restarted._prepare_receipts(ctx)
     assert not restarted._receipt_sounds.pending
 
@@ -87,8 +88,8 @@ async def test_native_mailbox_hold_spacing_retry_and_scope_guard():
         read.return_value = [pack("<III", request, result, ready), pack("<I", frame)]
         await sounds.pump(None, auth_offset=0xF00000, auth=b"test identity", frame_addr=0x0203B01C)
 
-    with patch("worlds.kirbyam.receipt_sounds.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_sounds.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await pump(0, 0, 0, 10)  # Menu/transition/mixer busy.
         assert write.await_count == 0
         await pump(0, 0, 14, 11)
@@ -115,8 +116,8 @@ async def test_native_mailbox_hold_spacing_retry_and_scope_guard():
 async def test_old_rom_does_not_receive_audio_writes():
     sounds = ReceiptSounds()
     sounds.pending.append(1)
-    with patch("worlds.kirbyam.receipt_sounds.bizhawk.read", AsyncMock(return_value=[bytes(8)])), \
-         patch("worlds.kirbyam.receipt_sounds.bizhawk.guarded_write", AsyncMock()) as write:
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", AsyncMock(return_value=[bytes(8)])), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", AsyncMock()) as write:
         await sounds.pump(None, auth_offset=0xF00000, auth=b"test identity", frame_addr=0x0203B01C)
     assert sounds.supported is False and not sounds.pending
     write.assert_not_awaited()

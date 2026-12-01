@@ -1,7 +1,7 @@
 """Goal Game completion flags in the authenticated native three-file save."""
 import base64
 
-from worlds import _bizhawk as bizhawk
+from . import runtime_session as runtime
 from .copy_room_protocol import (
     COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
 )
@@ -36,11 +36,11 @@ async def poll_goal_games(ctx) -> set[int] | None:
         return
     if len(auth) != 16:
         return
-    raw = await bizhawk.read(ctx.bizhawk_ctx, [
+    raw = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 36, 'System Bus'),
         (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (0xF00000, 16, 'ROM'),
     ])
-    fence = await bizhawk.read(ctx.bizhawk_ctx, [
+    fence = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 12, 'System Bus'),
         (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (0xF00000, 16, 'ROM'),
     ])
@@ -63,5 +63,5 @@ async def poll_goal_games(ctx) -> set[int] | None:
     checks = {GOAL_LOCATION_BASE + bit for bit in range(16) if bits & (1 << bit)}
     missing = sorted(checks & set(ctx.missing_locations) - set(ctx.checked_locations))
     if missing:
-        await ctx.send_msgs([{'cmd': 'LocationChecks', 'locations': missing}])
+        await runtime.send_msgs(ctx, [{'cmd': 'LocationChecks', 'locations': missing}])
     return checks

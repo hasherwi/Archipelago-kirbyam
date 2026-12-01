@@ -142,6 +142,8 @@ def mock_bizhawk_context() -> Mock:
     ctx.auth = "test_auth_token"
     ctx.auth_status = AuthStatus.AUTHENTICATED
     ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    from ..runtime_session import ConnectedSlot
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
 
     async def send_msgs_side_effect(messages):
         request_id = next(_IO_SEQUENCE)

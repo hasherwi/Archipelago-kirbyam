@@ -8,6 +8,7 @@ import pytest
 from worlds._bizhawk import NotConnectedError, RequestFailedError
 
 from ..client import KirbyAmClient
+from ..runtime_session import ConnectedSlot
 from .test_deathlink_delivery import deathlink_session, sent_deaths  # noqa: F401
 
 
@@ -124,6 +125,7 @@ def test_changed_identity_has_its_own_deathlink_history(mock_bizhawk_context, fi
     client._incoming_death_link_pending = False
     setattr(ctx, field, value)
     ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
     client.on_package(ctx, "Bounced", packet(99.0))
     assert client._incoming_death_link_pending
     assert list(client._received_death_links) == [(99.0, "Isolated peer")]

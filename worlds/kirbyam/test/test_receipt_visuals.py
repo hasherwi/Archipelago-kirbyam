@@ -116,8 +116,8 @@ async def test_custom_ability_art_is_gated_on_the_rom_marker(present):
         [CUSTOM_STATUE_ART_MARKER if present else bytes(8)],
     ])
     write = AsyncMock(return_value=True)
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
     assert q.in_flight & 127 == (RewardArt.ABILITY_MAGIC + 1 if present else VISUAL_GEM)
     assert ((CUSTOM_STATUE_ART_ROM_OFFSET, CUSTOM_STATUE_ART_MARKER, "ROM")
@@ -142,8 +142,8 @@ async def test_native_mailbox_accept_reject_ambiguous_reset_busy_and_distinct_ar
         await q.pump(None, auth_offset=0xF00000, auth=b"rom identity", frame_addr=0x0203B01C,
                      session_current=lambda: True)
 
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await pump(0, 0, ready, 1, 10)
         await pump(0, 0, 0, 0, 10)
         await pump(0, 0, 1 << VISUAL_TRAP, 0, 10)  # Stale bitmask is not a valid ready value.
@@ -177,8 +177,8 @@ async def test_high_collectible_opcode_and_frame_wrap_keep_the_reject_bit_free()
     read = AsyncMock(return_value=[pack("<IIII", 0, 0, 1, 0),
                                   pack("<I", 0xFFFFFFFF)])
     write = AsyncMock(return_value=True)
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
     assert q.in_flight == (VISUAL_FRAME_MASK << VISUAL_ART_BITS) | opcode
     assert q.in_flight & VISUAL_REJECTED == 0
@@ -190,8 +190,8 @@ async def test_high_collectible_opcode_and_frame_wrap_keep_the_reject_bit_free()
 async def test_marker_is_optional_and_same_socket_history_replacement_fences_async_pump(marker):
     q = ReceiptVisuals()
     q._enqueue(VISUAL_GEM)
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", AsyncMock(return_value=[marker])), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", AsyncMock()) as write:
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", AsyncMock(return_value=[marker])), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", AsyncMock()) as write:
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
         assert q.supported is False and not q.pending
         write.assert_not_awaited()
@@ -204,8 +204,8 @@ async def test_marker_is_optional_and_same_socket_history_replacement_fences_asy
         q.baseline(socket, ("online",), [])
         return [VISUAL_ROM_MARKER]
 
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", side_effect=invalidate), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", AsyncMock()) as write:
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", side_effect=invalidate), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", AsyncMock()) as write:
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
         assert q.supported is None and not q.pending
         write.assert_not_awaited()
@@ -304,8 +304,8 @@ async def test_unassigned_wire_opcode_is_dropped_not_sent_even_if_7_bits_would_f
     q._enqueue(VISUAL_GEM)
     read = AsyncMock(return_value=[pack("<IIII", 0, 0, 1, 0), pack("<I", 19)])
     write = AsyncMock(return_value=True)
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
         write.assert_not_awaited()
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
@@ -324,8 +324,8 @@ async def test_rejection_cap_advances_to_next_art_instead_of_retrying_forever():
         read.return_value = [pack("<IIII", 0, result, 1, 0), pack("<I", frame)]
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
 
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await pump(1)
         for frame in range(2, VISUAL_MAX_ATTEMPTS + 2):
             await pump(frame, q.in_flight | VISUAL_REJECTED)
@@ -345,8 +345,8 @@ async def test_busy_or_paused_native_queue_expires_in_real_time_even_at_frame_wr
     q.supported = True
     q._enqueue(VISUAL_GEM)
     read = AsyncMock(return_value=[pack("<IIII", 0, 0, 0, 1), pack("<I", 0xFFFFFFFF)])
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", AsyncMock()) as write:
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", AsyncMock()) as write:
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
         assert q.pending
         time[0] += VISUAL_MAX_AGE_SECONDS
@@ -369,8 +369,8 @@ async def test_expired_inflight_is_fenced_and_late_result_does_not_belong_to_nex
         read.return_value = [pack("<IIII", request, result, 1, 0), pack("<I", frame)]
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
 
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await pump()
         expired_token = q.in_flight
         now[0] += VISUAL_MAX_AGE_SECONDS - 1
@@ -409,8 +409,8 @@ async def test_expiry_while_mailbox_read_is_awaited_prevents_publishing():
         now[0] = VISUAL_MAX_AGE_SECONDS
         return [pack("<IIII", 0, 0, 1, 0), pack("<I", 1)]
 
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", side_effect=read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", AsyncMock()) as write:
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", side_effect=read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", AsyncMock()) as write:
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
         write.assert_not_awaited()
         assert not q.pending and not q.in_flight
@@ -441,8 +441,8 @@ async def test_expired_paused_request_is_retracted_without_touching_other_mailbo
     async def pump():
         await q.pump(None, auth_offset=123, auth=b"identity", frame_addr=8, session_current=lambda: True)
 
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", side_effect=read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", side_effect=guarded_write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", side_effect=read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", side_effect=guarded_write):
         await pump()
         token = q.in_flight
         assert token == words[0] and len(writes) == 1
@@ -480,8 +480,8 @@ async def test_custom_rom_marker_read_cannot_publish_an_expired_ability():
         return [pack("<IIII", 0, 0, 1, 0), pack("<I", 12)]
 
     write = AsyncMock(return_value=True)
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
         write.assert_not_awaited()
         assert [entry.opcode for entry in q.pending] == [VISUAL_GEM]
@@ -503,7 +503,7 @@ async def test_live_key_receipt_uses_custom_art_only_when_its_rom_tile_exists(ar
     q.supported = True
     read = AsyncMock(side_effect=[[pack("<IIII", 0, 0, 1, 0), pack("<I", 20)], [header]])
     write = AsyncMock(return_value=True)
-    with patch("worlds.kirbyam.receipt_visuals.bizhawk.read", read), \
-         patch("worlds.kirbyam.receipt_visuals.bizhawk.guarded_write", write):
+    with patch("worlds.kirbyam.runtime_session.bizhawk.read", read), \
+         patch("worlds.kirbyam.runtime_session.bizhawk.guarded_write", write):
         await q.pump(None, auth_offset=5, auth=b"id", frame_addr=8, session_current=lambda: True)
     assert q.in_flight & 0x7f == expected

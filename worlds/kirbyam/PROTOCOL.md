@@ -824,13 +824,15 @@ hooks, source provenance, and remaining emulator acceptance checks.
 Use a fresh native save for every generated ROM/seed. Resume only that seed's
 save; importing vanilla or another seed's save is unsupported. Native saves
 have no AP seed identifier, so their origin cannot be inferred automatically.
-Recovery reads only after the server authenticates the current socket and
-slot and the client verifies the ROM/slot pairing. An open replacement socket
-and retained slot data do not mean that the new connection is authenticated.
-While waiting for `Connected`, leave queued DeathLink events, item history and
-server-controlled ROM state alone. Recovery then intersects the active server
-locations (tutorial polling is limited to its map). No saved native bits are
-cleared or reinterpreted as item ownership.
+Recovery uses the accepted `Connected` packet for the exact AP socket and
+slot, plus the verified ROM and emulator transport. A late pending status
+from the login send cannot undo that receipt; an open replacement socket with
+retained slot data cannot supply one. The watcher checks the same binding
+around awaited gameplay I/O, so a read from an old slot or ROM cannot publish
+checks or drive a write in a new one. Preserve queued same-slot DeathLink
+events when an interrupted poll has not delivered them. Recovery intersects
+the active server locations (tutorial polling stays limited to its map).
+No saved native bits are reinterpreted as item ownership.
 
 After index-zero `ReceivedItems`, the complete authenticated history defines
 unique Vitality ownership, including duplicates and precollects. The client
@@ -1240,8 +1242,8 @@ one whitelisted copy; a new link replacement is never a tutorial fallback.
 For a deferred draw, Archipelago resolves `early_locations` and
 `non_early_locations` from the opening state without assuming the unresolved
 tutorial reward. Kirby checks actual Item Link grants and private inventory
-before normal fill. It rejects a synthesized from-pool connection even when
-the plando warning mode is silent. An explicit off-pool placement only
+before normal fill. The same audit rejects synthesized pool-backed progression
+items, not only connections, even when the plando warning mode is silent. An explicit off-pool placement only
 counts toward the audit when Archipelago's result proves it; use distinct
 targets if otherwise-ambiguous optional off-pool and from-pool blocks request
 the same item. Leave one legal local connection available, exclude a needed

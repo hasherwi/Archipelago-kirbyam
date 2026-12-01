@@ -4320,6 +4320,1353 @@
             }
           ],
           "previous_sha256": "8fc52ed8205d814bc324175a18b844dea17c40152232ea743b8c07a9c3b49f96"
+        },
+        {
+          "scope": "Authoritative stock Connected admission and a shared AP/ROM fence for runtime I/O; no historical or native evidence rebaseline.",
+          "integrated_sha256": "987916ae5b812626eaa60f40a706a94a8a912a0a356a284169acfd5c8dd7cfc6",
+          "previous_sha256": "3ff746efe3109b15369d4d44c1bd7a51cf258aff61982404392d03d528e8f8f9",
+          "reverse_slices": [
+            {
+              "start": 20,
+              "stop": 21,
+              "current": [
+                "from . import runtime_session as runtime\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 756,
+              "stop": 757,
+              "current": [
+                "        self._last_runtime_poll: runtime.RuntimePoll | None = None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 847,
+              "stop": 849,
+              "current": [
+                "        \"\"\"Require this socket's accepted Connected packet, not a local ROM token.\"\"\"\n",
+                "        return runtime.admitted_slot(ctx) is not None\n"
+              ],
+              "main": [
+                "        \"\"\"Require a live AP-authenticated slot, not a token read from the ROM.\"\"\"\n",
+                "        from worlds._bizhawk.context import AuthStatus\n",
+                "\n",
+                "        socket = getattr(getattr(ctx, \"server\", None), \"socket\", None)\n",
+                "        seed = getattr(ctx, \"server_seed_name\", None)\n",
+                "        team, slot = getattr(ctx, \"team\", None), getattr(ctx, \"slot\", None)\n",
+                "        return (\n",
+                "            socket is not None\n",
+                "            and not getattr(socket, \"closed\", True)\n",
+                "            and isinstance(getattr(ctx, \"slot_data\", None), dict)\n",
+                "            and getattr(ctx, \"auth_status\", None) == AuthStatus.AUTHENTICATED\n",
+                "            and isinstance(seed, str) and bool(seed) and type(team) is int and type(slot) is int\n",
+                "            and getattr(ctx, \"connected_identity\", None) == (seed, team, slot)\n",
+                "        )\n"
+              ]
+            },
+            {
+              "start": 1067,
+              "stop": 1068,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(room_visit_addr, read_width, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(room_visit_addr, read_width, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 1262,
+              "stop": 1263,
+              "current": [
+                "            await runtime.read(ctx.bizhawk_ctx, [(area_key_addr, 4, \"System Bus\")])\n"
+              ],
+              "main": [
+                "            await bizhawk.read(ctx.bizhawk_ctx, [(area_key_addr, 4, \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 1268,
+              "stop": 1269,
+              "current": [
+                "        await runtime.write(\n"
+              ],
+              "main": [
+                "        await bizhawk.write(\n"
+              ]
+            },
+            {
+              "start": 1299,
+              "stop": 1300,
+              "current": [
+                "        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)\n"
+              ],
+              "main": [
+                "        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)\n"
+              ]
+            },
+            {
+              "start": 1337,
+              "stop": 1338,
+              "current": [
+                "        await runtime.write(ctx.bizhawk_ctx, writes)\n"
+              ],
+              "main": [
+                "        await bizhawk.write(ctx.bizhawk_ctx, writes)\n"
+              ]
+            },
+            {
+              "start": 1363,
+              "stop": 1364,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(map_addr, 4, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(map_addr, 4, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 1380,
+              "stop": 1381,
+              "current": [
+                "        await runtime.write(\n"
+              ],
+              "main": [
+                "        await bizhawk.write(\n"
+              ]
+            },
+            {
+              "start": 1629,
+              "stop": 1630,
+              "current": [
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(0x1000000, 8, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(0x1000000, 8, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 1666,
+              "stop": 1667,
+              "current": [
+                "            await runtime.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, \"System Bus\")])\n"
+              ],
+              "main": [
+                "            await bizhawk.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 1681,
+              "stop": 1682,
+              "current": [
+                "        await runtime.write(\n"
+              ],
+              "main": [
+                "        await bizhawk.write(\n"
+              ]
+            },
+            {
+              "start": 1877,
+              "stop": 1878,
+              "current": [
+                "            await runtime.display_message(ctx.bizhawk_ctx, message)\n"
+              ],
+              "main": [
+                "            await bizhawk.display_message(ctx.bizhawk_ctx, message)\n"
+              ]
+            },
+            {
+              "start": 1944,
+              "stop": 1945,
+              "current": [
+                "                self._queue_send_popup(ctx, summary)\n"
+              ],
+              "main": [
+                "                Utils.async_start(bizhawk.display_message(ctx.bizhawk_ctx, summary))\n"
+              ]
+            },
+            {
+              "start": 1970,
+              "stop": 1994,
+              "current": [
+                "        self._queue_send_popup(ctx, message)\n",
+                "\n",
+                "    def _queue_send_popup(self, ctx: \"BizHawkClientContext\", message: str) -> None:\n",
+                "        # Packet callbacks are not part of the watcher task. Bind before\n",
+                "        # scheduling so a queued popup cannot follow a replacement session.\n",
+                "        admission = runtime.admitted_slot(ctx)\n",
+                "        if admission is None:\n",
+                "            return\n",
+                "        connector = ctx.bizhawk_ctx\n",
+                "        runtime.bind_connector(connector)\n",
+                "        auth = self._health_rom_auth\n",
+                "        guard = (data.rom_addresses[\"gArchipelagoInfo\"], auth, \"ROM\") if auth is not None else None\n",
+                "        poll = runtime.RuntimePoll(ctx, admission, connector, getattr(connector, \"streams\", None), guard)\n",
+                "\n",
+                "        async def popup():\n",
+                "            token = runtime.active_poll.set(poll)\n",
+                "            try:\n",
+                "                await self._display_client_message(ctx, message)\n",
+                "            except runtime.PollExpired:\n",
+                "                pass\n",
+                "            finally:\n",
+                "                runtime.active_poll.reset(token)\n",
+                "\n",
+                "        Utils.async_start(popup())\n"
+              ],
+              "main": [
+                "        Utils.async_start(bizhawk.display_message(ctx.bizhawk_ctx, message))\n"
+              ]
+            },
+            {
+              "start": 1998,
+              "stop": 1999,
+              "current": [
+                "            await runtime.display_message(ctx.bizhawk_ctx, message)\n"
+              ],
+              "main": [
+                "            await bizhawk.display_message(ctx.bizhawk_ctx, message)\n"
+              ]
+            },
+            {
+              "start": 2030,
+              "stop": 2031,
+              "current": [
+                "            title_bytes, game_code_bytes, maker_code_bytes = await runtime.read(\n"
+              ],
+              "main": [
+                "            title_bytes, game_code_bytes, maker_code_bytes = await bizhawk.read(\n"
+              ]
+            },
+            {
+              "start": 2064,
+              "stop": 2065,
+              "current": [
+                "                config_raw = (await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "                config_raw = (await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2079,
+              "stop": 2080,
+              "current": [
+                "            auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "            auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2104,
+              "stop": 2105,
+              "current": [
+                "            hook_bytes = (await runtime.read(ctx.bizhawk_ctx, [(_MAIN_HOOK_OFFSET, 4, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "            hook_bytes = (await bizhawk.read(ctx.bizhawk_ctx, [(_MAIN_HOOK_OFFSET, 4, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2161,
+              "stop": 2162,
+              "current": [
+                "        auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "        auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2199,
+              "stop": 2200,
+              "current": [
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(GOAL_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(GOAL_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2207,
+              "stop": 2208,
+              "current": [
+                "            config = (await runtime.read(ctx.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "            config = (await bizhawk.read(ctx.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2220,
+              "stop": 2221,
+              "current": [
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(FULL_COMPLETION_MARKER_OFFSET, len(expected), \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(FULL_COMPLETION_MARKER_OFFSET, len(expected), \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2227,
+              "stop": 2228,
+              "current": [
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2237,
+              "stop": 2238,
+              "current": [
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2252,
+              "stop": 2253,
+              "current": [
+                "                if self._health_rom_auth is None and not require_identity and runtime.active_poll.get() is None:\n"
+              ],
+              "main": [
+                "                if self._health_rom_auth is None and not require_identity:\n"
+              ]
+            },
+            {
+              "start": 2257,
+              "stop": 2258,
+              "current": [
+                "            title, config, auth = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "            title, config, auth = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2274,
+              "stop": 2275,
+              "current": [
+                "                    marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                    marker = (await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2280,
+              "stop": 2281,
+              "current": [
+                "                    marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                    marker = (await bizhawk.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2285,
+              "stop": 2286,
+              "current": [
+                "            runtime.bind_validated_rom(ctx, (auth_addr, bytes(auth), \"ROM\"))\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2317,
+              "stop": 2318,
+              "current": [
+                "            self._last_runtime_poll = None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2329,
+              "stop": 2334,
+              "current": [
+                "        admission = runtime.admitted_slot(ctx)\n",
+                "        connector = ctx.bizhawk_ctx\n",
+                "        runtime.bind_connector(connector)\n",
+                "        poll = runtime.RuntimePoll(ctx, admission, connector, getattr(connector, \"streams\", None), None)\n",
+                "        token = runtime.active_poll.set(poll)\n"
+              ],
+              "main": [
+                "        if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):\n",
+                "            return\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 2335,
+              "stop": 2339,
+              "current": [
+                "            if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):\n",
+                "                return\n",
+                "            poll = runtime.active_poll.get()\n",
+                "            poll.check()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2342,
+              "stop": 2342,
+              "current": [],
+              "main": [
+                "            socket = ctx.server.socket\n",
+                "            session = self._authenticated_session_key(ctx)\n",
+                "            slot_data = ctx.slot_data\n"
+              ]
+            },
+            {
+              "start": 2343,
+              "stop": 2346,
+              "current": [
+                "            if self._last_runtime_poll is not None and not self._last_runtime_poll.current():\n",
+                "                self._mark_bizhawk_watcher_transport_error(\"runtime_endpoint_changed\")\n",
+                "            self._last_runtime_poll = poll\n"
+              ],
+              "main": [
+                "            def same_session() -> bool:\n",
+                "                return (self._server_session_ready(ctx) and ctx.server.socket is socket\n",
+                "                        and self._authenticated_session_key(ctx) == session and ctx.slot_data is slot_data)\n",
+                "\n",
+                "            await self._sync_death_link_setting(ctx)\n",
+                "            if not same_session():\n",
+                "                return\n",
+                "            await self._sync_enemy_copy_ability_runtime_config(ctx)\n",
+                "            if not same_session():\n",
+                "                return\n",
+                "            await self._sync_challenge_runtime_config(ctx)\n",
+                "            if not same_session():\n",
+                "                return\n"
+              ]
+            },
+            {
+              "start": 2356,
+              "stop": 2363,
+              "current": [
+                "            await self._sync_death_link_setting(ctx)\n",
+                "            poll.check()\n",
+                "            await self._sync_enemy_copy_ability_runtime_config(ctx)\n",
+                "            poll.check()\n",
+                "            await self._sync_challenge_runtime_config(ctx)\n",
+                "            poll.check()\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2365,
+              "stop": 2366,
+              "current": [
+                "            poll.check()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2525,
+              "stop": 2528,
+              "current": [
+                "        except runtime.PollExpired:\n",
+                "            self._mark_bizhawk_watcher_transport_error(\"expired_runtime_poll\")\n",
+                "            return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2544,
+              "stop": 2546,
+              "current": [
+                "        finally:\n",
+                "            runtime.active_poll.reset(token)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2559,
+              "stop": 2560,
+              "current": [
+                "        runtime.check_poll()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2661,
+              "stop": 2662,
+              "current": [
+                "            mode_raw, seed_lo_raw, seed_hi_raw, weight_raw, mask_raw, gate_raw, unlock_raw = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "            mode_raw, seed_lo_raw, seed_hi_raw, weight_raw, mask_raw, gate_raw, unlock_raw = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2700,
+              "stop": 2701,
+              "current": [
+                "        await runtime.write(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        await bizhawk.write(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2727,
+              "stop": 2728,
+              "current": [
+                "            cookie_raw, counter_raw = (await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "            cookie_raw, counter_raw = (await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2761,
+              "stop": 2762,
+              "current": [
+                "                raw = (await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "                raw = (await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2810,
+              "stop": 2811,
+              "current": [
+                "                    doors_idx_raw = (await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "                    doors_idx_raw = (await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2828,
+              "stop": 2829,
+              "current": [
+                "                    await runtime.display_message(ctx.bizhawk_ctx, f\"You need the {area_name} Area Key.\")\n"
+              ],
+              "main": [
+                "                    await bizhawk.display_message(ctx.bizhawk_ctx, f\"You need the {area_name} Area Key.\")\n"
+              ]
+            },
+            {
+              "start": 2850,
+              "stop": 2851,
+              "current": [
+                "        counter_raw = (await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        counter_raw = (await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 2873,
+              "stop": 2874,
+              "current": [
+                "        payload_raw = await runtime.read(ctx.bizhawk_ctx, payload_reads)\n"
+              ],
+              "main": [
+                "        payload_raw = await bizhawk.read(ctx.bizhawk_ctx, payload_reads)\n"
+              ]
+            },
+            {
+              "start": 2961,
+              "stop": 2962,
+              "current": [
+                "        current_lives_raw = (await runtime.read(ctx.bizhawk_ctx, [(lives_addr, 1, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        current_lives_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(lives_addr, 1, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2966,
+              "stop": 2967,
+              "current": [
+                "        await runtime.write(ctx.bizhawk_ctx, [(lives_addr, (0).to_bytes(1, \"little\"), \"System Bus\")])\n"
+              ],
+              "main": [
+                "        await bizhawk.write(ctx.bizhawk_ctx, [(lives_addr, (0).to_bytes(1, \"little\"), \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 2999,
+              "stop": 3000,
+              "current": [
+                "        results = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        results = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 3024,
+              "stop": 3025,
+              "current": [
+                "            applied = await runtime.guarded_write(ctx.bizhawk_ctx, writes, [\n"
+              ],
+              "main": [
+                "            applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, writes, [\n"
+              ]
+            },
+            {
+              "start": 3079,
+              "stop": 3080,
+              "current": [
+                "            one_hit_raw, no_extra_lives_raw = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "            one_hit_raw, no_extra_lives_raw = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 3090,
+              "stop": 3091,
+              "current": [
+                "        await runtime.write(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        await bizhawk.write(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 3215,
+              "stop": 3216,
+              "current": [
+                "        current_hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        current_hp_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 3222,
+              "stop": 3223,
+              "current": [
+                "        await runtime.write(ctx.bizhawk_ctx, [(hp_addr, (0).to_bytes(1, \"little\"), \"System Bus\")])\n"
+              ],
+              "main": [
+                "        await bizhawk.write(ctx.bizhawk_ctx, [(hp_addr, (0).to_bytes(1, \"little\"), \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 3236,
+              "stop": 3237,
+              "current": [
+                "        hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        hp_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 3270,
+              "stop": 3271,
+              "current": [
+                "        await runtime.send_msgs(ctx, [{\n"
+              ],
+              "main": [
+                "        await ctx.send_msgs([{\n"
+              ]
+            },
+            {
+              "start": 3289,
+              "stop": 3290,
+              "current": [
+                "        values = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        values = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 3300,
+              "stop": 3301,
+              "current": [
+                "        headers = await runtime.read(ctx.bizhawk_ctx, [(task, 20, \"System Bus\")])\n"
+              ],
+              "main": [
+                "        headers = await bizhawk.read(ctx.bizhawk_ctx, [(task, 20, \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 3321,
+              "stop": 3322,
+              "current": [
+                "        final = await runtime.read(ctx.bizhawk_ctx, final_reads)\n"
+              ],
+              "main": [
+                "        final = await bizhawk.read(ctx.bizhawk_ctx, final_reads)\n"
+              ]
+            },
+            {
+              "start": 3359,
+              "stop": 3360,
+              "current": [
+                "        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)\n"
+              ],
+              "main": [
+                "        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)\n"
+              ]
+            },
+            {
+              "start": 3454,
+              "stop": 3455,
+              "current": [
+                "        raw_preflight = await runtime.read(ctx.bizhawk_ctx, preflight_reads)\n"
+              ],
+              "main": [
+                "        raw_preflight = await bizhawk.read(ctx.bizhawk_ctx, preflight_reads)\n"
+              ]
+            },
+            {
+              "start": 3487,
+              "stop": 3488,
+              "current": [
+                "            raw_details = await runtime.read(ctx.bizhawk_ctx, detail_reads)\n"
+              ],
+              "main": [
+                "            raw_details = await bizhawk.read(ctx.bizhawk_ctx, detail_reads)\n"
+              ]
+            },
+            {
+              "start": 3583,
+              "stop": 3584,
+              "current": [
+                "                await runtime.write(\n"
+              ],
+              "main": [
+                "                await bizhawk.write(\n"
+              ]
+            },
+            {
+              "start": 3599,
+              "stop": 3600,
+              "current": [
+                "        await runtime.write(\n"
+              ],
+              "main": [
+                "        await bizhawk.write(\n"
+              ]
+            },
+            {
+              "start": 3648,
+              "stop": 3649,
+              "current": [
+                "        await runtime.write(ctx.bizhawk_ctx, [(addr, int(value & 0xFFFFFFFF).to_bytes(4, \"little\"), \"System Bus\")])\n"
+              ],
+              "main": [
+                "        await bizhawk.write(ctx.bizhawk_ctx, [(addr, int(value & 0xFFFFFFFF).to_bytes(4, \"little\"), \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 3668,
+              "stop": 3669,
+              "current": [
+                "        raw_list = await runtime.read(ctx.bizhawk_ctx, reads)\n"
+              ],
+              "main": [
+                "        raw_list = await bizhawk.read(ctx.bizhawk_ctx, reads)\n"
+              ]
+            },
+            {
+              "start": 3710,
+              "stop": 3711,
+              "current": [
+                "        record = await runtime.guarded_read(ctx.bizhawk_ctx,\n"
+              ],
+              "main": [
+                "        record = await bizhawk.guarded_read(ctx.bizhawk_ctx,\n"
+              ]
+            },
+            {
+              "start": 3732,
+              "stop": 3733,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(boss_addr, 4, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(boss_addr, 4, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 3756,
+              "stop": 3757,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 3794,
+              "stop": 3795,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 3818,
+              "stop": 3819,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 3844,
+              "stop": 3845,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 3867,
+              "stop": 3868,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 3897,
+              "stop": 3898,
+              "current": [
+                "        values = await runtime.read(ctx.bizhawk_ctx, [(address, 16, \"System Bus\")])\n"
+              ],
+              "main": [
+                "        values = await bizhawk.read(ctx.bizhawk_ctx, [(address, 16, \"System Bus\")])\n"
+              ]
+            },
+            {
+              "start": 3909,
+              "stop": 3910,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing}])\n"
+              ]
+            },
+            {
+              "start": 3929,
+              "stop": 3930,
+              "current": [
+                "        raw = await runtime.read(ctx.bizhawk_ctx, [(address, 4, \"System Bus\") for address in addresses])\n"
+              ],
+              "main": [
+                "        raw = await bizhawk.read(ctx.bizhawk_ctx, [(address, 4, \"System Bus\") for address in addresses])\n"
+              ]
+            },
+            {
+              "start": 3946,
+              "stop": 3947,
+              "current": [
+                "        applied = await runtime.guarded_write(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 3998,
+              "stop": 3999,
+              "current": [
+                "        values = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        values = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 4020,
+              "stop": 4021,
+              "current": [
+                "            applied = await runtime.guarded_write(ctx.bizhawk_ctx, writes, [\n"
+              ],
+              "main": [
+                "            applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, writes, [\n"
+              ]
+            },
+            {
+              "start": 4061,
+              "stop": 4062,
+              "current": [
+                "        raw_values = await runtime.read(\n"
+              ],
+              "main": [
+                "        raw_values = await bizhawk.read(\n"
+              ]
+            },
+            {
+              "start": 4140,
+              "stop": 4141,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\n"
+              ]
+            },
+            {
+              "start": 4156,
+              "stop": 4157,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 4179,
+              "stop": 4180,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 4205,
+              "stop": 4206,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(switch_addr, 4, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(switch_addr, 4, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 4259,
+              "stop": 4260,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 4321,
+              "stop": 4322,
+              "current": [
+                "            saved = await runtime.guarded_read(connector, reads, guards)\n"
+              ],
+              "main": [
+                "            saved = await bizhawk.guarded_read(connector, reads, guards)\n"
+              ]
+            },
+            {
+              "start": 4332,
+              "stop": 4333,
+              "current": [
+                "                await runtime.guarded_write(connector, [(PHYSICAL_SAVE_ADDRESS, updated, \"System Bus\")],\n"
+              ],
+              "main": [
+                "                await bizhawk.guarded_write(connector, [(PHYSICAL_SAVE_ADDRESS, updated, \"System Bus\")],\n"
+              ]
+            },
+            {
+              "start": 4336,
+              "stop": 4337,
+              "current": [
+                "        raw = await runtime.read(connector, [\n"
+              ],
+              "main": [
+                "        raw = await bizhawk.read(connector, [\n"
+              ]
+            },
+            {
+              "start": 4352,
+              "stop": 4353,
+              "current": [
+                "        await runtime.guarded_write(connector, [\n"
+              ],
+              "main": [
+                "        await bizhawk.guarded_write(connector, [\n"
+              ]
+            },
+            {
+              "start": 4370,
+              "stop": 4371,
+              "current": [
+                "        raw = (await runtime.read(ctx.bizhawk_ctx, [(lever_addr, 4, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(lever_addr, 4, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 4398,
+              "stop": 4399,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 4458,
+              "stop": 4459,
+              "current": [
+                "            await runtime.write(\n"
+              ],
+              "main": [
+                "            await bizhawk.write(\n"
+              ]
+            },
+            {
+              "start": 4507,
+              "stop": 4508,
+              "current": [
+                "            raw = (await runtime.read(\n"
+              ],
+              "main": [
+                "            raw = (await bizhawk.read(\n"
+              ]
+            },
+            {
+              "start": 4546,
+              "stop": 4547,
+              "current": [
+                "            raw = (await runtime.read(ctx.bizhawk_ctx, [(current_room_addr, 2, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "            raw = (await bizhawk.read(ctx.bizhawk_ctx, [(current_room_addr, 2, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 4570,
+              "stop": 4571,
+              "current": [
+                "            doors_raw = (await runtime.read(ctx.bizhawk_ctx, [(rom_doors_idx_addr, 2, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "            doors_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(rom_doors_idx_addr, 2, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 4599,
+              "stop": 4600,
+              "current": [
+                "                await runtime.send_msgs(ctx, [{\n"
+              ],
+              "main": [
+                "                await ctx.send_msgs([{\n"
+              ]
+            },
+            {
+              "start": 4624,
+              "stop": 4625,
+              "current": [
+                "                await runtime.send_msgs(ctx, [{\n"
+              ],
+              "main": [
+                "                await ctx.send_msgs([{\n"
+              ]
+            },
+            {
+              "start": 4746,
+              "stop": 4747,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 4802,
+              "stop": 4803,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": missing_on_server}])\n"
+              ]
+            },
+            {
+              "start": 4836,
+              "stop": 4837,
+              "current": [
+                "        raw = (await runtime.read(\n"
+              ],
+              "main": [
+                "        raw = (await bizhawk.read(\n"
+              ]
+            },
+            {
+              "start": 4899,
+              "stop": 4900,
+              "current": [
+                "        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)\n"
+              ],
+              "main": [
+                "        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)\n"
+              ]
+            },
+            {
+              "start": 4927,
+              "stop": 4928,
+              "current": [
+                "        room, task, flags, hp = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        room, task, flags, hp = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 4940,
+              "stop": 4941,
+              "current": [
+                "        room, demo, hp = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        room, demo, hp = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 4998,
+              "stop": 4999,
+              "current": [
+                "        raw, owned, request, rom, marker = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        raw, owned, request, rom, marker = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 5026,
+              "stop": 5027,
+              "current": [
+                "        await runtime.guarded_write(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "        await bizhawk.guarded_write(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 5081,
+              "stop": 5082,
+              "current": [
+                "        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)\n"
+              ],
+              "main": [
+                "        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)\n"
+              ]
+            },
+            {
+              "start": 5298,
+              "stop": 5299,
+              "current": [
+                "                    if not await runtime.guarded_write(ctx.bizhawk_ctx, clear, [\n"
+              ],
+              "main": [
+                "                    if not await bizhawk.guarded_write(ctx.bizhawk_ctx, clear, [\n"
+              ]
+            },
+            {
+              "start": 5347,
+              "stop": 5348,
+              "current": [
+                "                    await runtime.write(ctx.bizhawk_ctx, clear)\n"
+              ],
+              "main": [
+                "                    await bizhawk.write(ctx.bizhawk_ctx, clear)\n"
+              ]
+            },
+            {
+              "start": 5485,
+              "stop": 5486,
+              "current": [
+                "                    marker, = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "                    marker, = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 5506,
+              "stop": 5507,
+              "current": [
+                "                    raw_file, file_fence = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "                    raw_file, file_fence = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 5582,
+              "stop": 5583,
+              "current": [
+                "                    native_file, auth = await runtime.read(ctx.bizhawk_ctx, [\n"
+              ],
+              "main": [
+                "                    native_file, auth = await bizhawk.read(ctx.bizhawk_ctx, [\n"
+              ]
+            },
+            {
+              "start": 5604,
+              "stop": 5605,
+              "current": [
+                "                if not progress_offer_current() or not await runtime.guarded_write(ctx.bizhawk_ctx, offer, guards):\n"
+              ],
+              "main": [
+                "                if not progress_offer_current() or not await bizhawk.guarded_write(ctx.bizhawk_ctx, offer, guards):\n"
+              ]
+            },
+            {
+              "start": 5609,
+              "stop": 5610,
+              "current": [
+                "                if not await runtime.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):\n"
+              ],
+              "main": [
+                "                if not await bizhawk.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):\n"
+              ]
+            },
+            {
+              "start": 5621,
+              "stop": 5622,
+              "current": [
+                "                await runtime.write(ctx.bizhawk_ctx, offer)\n"
+              ],
+              "main": [
+                "                await bizhawk.write(ctx.bizhawk_ctx, offer)\n"
+              ]
+            },
+            {
+              "start": 5651,
+              "stop": 5652,
+              "current": [
+                "            raw = (await runtime.read(ctx.bizhawk_ctx, [(ai_state_addr, _AI_STATE_ADDR_WIDTH, \"System Bus\")]))[0]\n"
+              ],
+              "main": [
+                "            raw = (await bizhawk.read(ctx.bizhawk_ctx, [(ai_state_addr, _AI_STATE_ADDR_WIDTH, \"System Bus\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 5738,
+              "stop": 5739,
+              "current": [
+                "        raw = await runtime.guarded_read(connector, reads, guards)\n"
+              ],
+              "main": [
+                "        raw = await bizhawk.guarded_read(connector, reads, guards)\n"
+              ]
+            },
+            {
+              "start": 5756,
+              "stop": 5757,
+              "current": [
+                "        verified = await runtime.guarded_read(connector, [], guards + snapshot_guards + player_guards)\n"
+              ],
+              "main": [
+                "        verified = await bizhawk.guarded_read(connector, [], guards + snapshot_guards + player_guards)\n"
+              ]
+            },
+            {
+              "start": 5760,
+              "stop": 5761,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ]
+            },
+            {
+              "start": 5827,
+              "stop": 5828,
+              "current": [
+                "        valid = await runtime.guarded_read(connector, [], [\n"
+              ],
+              "main": [
+                "        valid = await bizhawk.guarded_read(connector, [], [\n"
+              ]
+            },
+            {
+              "start": 5860,
+              "stop": 5861,
+              "current": [
+                "        await runtime.send_msgs(ctx, [{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ],
+              "main": [
+                "        await ctx.send_msgs([{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ]
+            },
+            {
+              "start": 5983,
+              "stop": 5984,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ]
+            },
+            {
+              "start": 6002,
+              "stop": 6003,
+              "current": [
+                "                await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": [goal_location_id]}])\n"
+              ],
+              "main": [
+                "                await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": [goal_location_id]}])\n"
+              ]
+            },
+            {
+              "start": 6011,
+              "stop": 6012,
+              "current": [
+                "                    await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": [goal_location_id]}])\n"
+              ],
+              "main": [
+                "                    await ctx.send_msgs([{\"cmd\": \"LocationChecks\", \"locations\": [goal_location_id]}])\n"
+              ]
+            },
+            {
+              "start": 6019,
+              "stop": 6020,
+              "current": [
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ],
+              "main": [
+                "            await ctx.send_msgs([{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n"
+              ]
+            },
+            {
+              "start": 6033,
+              "stop": 6035,
+              "current": [
+                "            ctx._kirby_connected_slot = None if rejected else runtime.ConnectedSlot.from_context(ctx)\n",
+                "            if not self._server_session_ready(ctx):\n"
+              ],
+              "main": [
+                "            if rejected or not self._server_session_ready(ctx):\n"
+              ]
+            }
+          ]
         }
       ]
     },

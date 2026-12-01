@@ -18,6 +18,7 @@ import Utils
 import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import BizHawkClient
 
+from . import runtime_session as runtime
 from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, AREA_NAME_BY_ID
 from .candy import CANDY_ITEM_ID, candy_delivery_ready
 from .narcolepsy import NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
@@ -753,6 +754,7 @@ class KirbyAmClient(BizHawkClient):
         # Runtime gameplay-state gate tracking
         self._last_runtime_gate_reason: str | None = None
         self._watcher_server_ready: bool = False
+        self._last_runtime_poll: runtime.RuntimePoll | None = None
         self._watcher_requires_bizhawk_resync: bool = False
         self._last_watcher_transport_error: str | None = None
         # A live slot_data object and old items_received list can survive a
@@ -843,20 +845,8 @@ class KirbyAmClient(BizHawkClient):
 
     @staticmethod
     def _server_session_ready(ctx: "BizHawkClientContext") -> bool:
-        """Require a live AP-authenticated slot, not a token read from the ROM."""
-        from worlds._bizhawk.context import AuthStatus
-
-        socket = getattr(getattr(ctx, "server", None), "socket", None)
-        seed = getattr(ctx, "server_seed_name", None)
-        team, slot = getattr(ctx, "team", None), getattr(ctx, "slot", None)
-        return (
-            socket is not None
-            and not getattr(socket, "closed", True)
-            and isinstance(getattr(ctx, "slot_data", None), dict)
-            and getattr(ctx, "auth_status", None) == AuthStatus.AUTHENTICATED
-            and isinstance(seed, str) and bool(seed) and type(team) is int and type(slot) is int
-            and getattr(ctx, "connected_identity", None) == (seed, team, slot)
-        )
+        """Require this socket's accepted Connected packet, not a local ROM token."""
+        return runtime.admitted_slot(ctx) is not None
 
     @staticmethod
     def _synced_server_checks(ctx: "BizHawkClientContext") -> set[int] | None:
@@ -1075,7 +1065,7 @@ class KirbyAmClient(BizHawkClient):
             return None
 
         read_width = _ROOM_VISIT_FLAGS_ENTRY_COUNT * 2
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(room_visit_addr, read_width, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(room_visit_addr, read_width, "System Bus")]))[0]
 
         if len(raw) != read_width:
             self._log_verbose(
@@ -1270,13 +1260,13 @@ class KirbyAmClient(BizHawkClient):
 
         desired_bits = self._ap_owned_area_key_bits(ctx)
         current_raw = (
-            await bizhawk.read(ctx.bizhawk_ctx, [(area_key_addr, 4, "System Bus")])
+            await runtime.read(ctx.bizhawk_ctx, [(area_key_addr, 4, "System Bus")])
         )[0]
         current_bits = self._u32_le(current_raw)
         if current_bits == desired_bits:
             return
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(area_key_addr, desired_bits.to_bytes(4, "little"), "System Bus")],
         )
@@ -1307,7 +1297,7 @@ class KirbyAmClient(BizHawkClient):
             reads.append((native_addr, 1, "System Bus"))
         if delivered_addr is not None:
             reads.append((delivered_addr, 4, "System Bus"))
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
 
         next_index = 0
         current_native = 0
@@ -1345,7 +1335,7 @@ class KirbyAmClient(BizHawkClient):
                 )
             return
 
-        await bizhawk.write(ctx.bizhawk_ctx, writes)
+        await runtime.write(ctx.bizhawk_ctx, writes)
         self._log_verbose(
             "info",
             "KirbyAM: reconciled shard ownership (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)",
@@ -1371,7 +1361,7 @@ class KirbyAmClient(BizHawkClient):
         if map_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(map_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(map_addr, 4, "System Bus")]))[0]
         current_bits = self._u32_le(raw)
         desired_map_bits = self._ap_owned_native_map_bits(ctx)
         desired_managed_bits = (current_bits & _MANAGED_NATIVE_MAP_BITMASK) | desired_map_bits
@@ -1388,7 +1378,7 @@ class KirbyAmClient(BizHawkClient):
                 )
             return
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(map_addr, desired_bits.to_bytes(4, "little"), "System Bus")],
         )
@@ -1637,7 +1627,7 @@ class KirbyAmClient(BizHawkClient):
             return True
         if self._curated_color_rom_confirmed is None:
             try:
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(0x1000000, 8, "ROM")]))[0]
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(0x1000000, 8, "ROM")]))[0]
             except bizhawk.RequestFailedError:
                 return False
             self._curated_color_rom_confirmed = bytes(marker) == expected
@@ -1674,7 +1664,7 @@ class KirbyAmClient(BizHawkClient):
         # the next room change; only an invalid/reset sentinel restores the generated
         # initial color.
         current_raw = (
-            await bizhawk.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, "System Bus")])
+            await runtime.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, "System Bus")])
         )[0]
         current_color_id = int.from_bytes(current_raw, "little")
         if (
@@ -1689,7 +1679,7 @@ class KirbyAmClient(BizHawkClient):
             self._starting_kirby_color_synced_id = color_id
             return
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(color_transport_addr, int(color_id).to_bytes(4, "little"), "System Bus")],
         )
@@ -1885,7 +1875,7 @@ class KirbyAmClient(BizHawkClient):
             lookup_slot,
         )
         try:
-            await bizhawk.display_message(ctx.bizhawk_ctx, message)
+            await runtime.display_message(ctx.bizhawk_ctx, message)
         except Exception:
             self._log_client(
                 "warning",
@@ -1952,7 +1942,7 @@ class KirbyAmClient(BizHawkClient):
                     "KirbyAM: send notification burst suppression summary (suppressed=%s)",
                     suppressed_count,
                 )
-                Utils.async_start(bizhawk.display_message(ctx.bizhawk_ctx, summary))
+                self._queue_send_popup(ctx, summary)
             self._send_notify_window_start = now
             self._send_notify_window_count = 0
             self._send_notify_window_suppressed = 0
@@ -1978,12 +1968,35 @@ class KirbyAmClient(BizHawkClient):
             receiver_name,
             location_name,
         )
-        Utils.async_start(bizhawk.display_message(ctx.bizhawk_ctx, message))
+        self._queue_send_popup(ctx, message)
+
+    def _queue_send_popup(self, ctx: "BizHawkClientContext", message: str) -> None:
+        # Packet callbacks are not part of the watcher task. Bind before
+        # scheduling so a queued popup cannot follow a replacement session.
+        admission = runtime.admitted_slot(ctx)
+        if admission is None:
+            return
+        connector = ctx.bizhawk_ctx
+        runtime.bind_connector(connector)
+        auth = self._health_rom_auth
+        guard = (data.rom_addresses["gArchipelagoInfo"], auth, "ROM") if auth is not None else None
+        poll = runtime.RuntimePoll(ctx, admission, connector, getattr(connector, "streams", None), guard)
+
+        async def popup():
+            token = runtime.active_poll.set(poll)
+            try:
+                await self._display_client_message(ctx, message)
+            except runtime.PollExpired:
+                pass
+            finally:
+                runtime.active_poll.reset(token)
+
+        Utils.async_start(popup())
 
     async def _display_client_message(self, ctx: "BizHawkClientContext", message: str) -> None:
         """Best-effort popup helper for player-facing messages."""
         try:
-            await bizhawk.display_message(ctx.bizhawk_ctx, message)
+            await runtime.display_message(ctx.bizhawk_ctx, message)
         except Exception:
             self._log_client(
                 "warning",
@@ -2015,7 +2028,7 @@ class KirbyAmClient(BizHawkClient):
             )
 
         try:
-            title_bytes, game_code_bytes, maker_code_bytes = await bizhawk.read(
+            title_bytes, game_code_bytes, maker_code_bytes = await runtime.read(
                 ctx.bizhawk_ctx,
                 [
                     (0xA0, 12, "ROM"),
@@ -2049,7 +2062,7 @@ class KirbyAmClient(BizHawkClient):
         health_protocol_version = 2 if rom_title == HEALTH_ROM_TITLE.decode().lower() else 1
         if health_protocol_version == 2:
             try:
-                config_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+                config_raw = (await runtime.read(ctx.bizhawk_ctx, [
                     (HEALTH_CONFIG_OFFSET, 4, "ROM")]))[0]
                 if len(config_raw) != 4:
                     raise ValueError("truncated health config")
@@ -2064,7 +2077,7 @@ class KirbyAmClient(BizHawkClient):
             return await _fail("missing_auth_address", "Unable to load ROM: patch metadata address is missing.")
 
         try:
-            auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+            auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
         except bizhawk.RequestFailedError as exc:
             self._log_verbose("info", "KirbyAM: ROM auth read failed during validation: %s", exc)
             return await _fail("auth_read_failed", "Unable to load ROM: could not read patch metadata.")
@@ -2089,7 +2102,7 @@ class KirbyAmClient(BizHawkClient):
 
         # Require the expected patched callsite so we only claim explicitly KirbyAM-patched ROMs.
         try:
-            hook_bytes = (await bizhawk.read(ctx.bizhawk_ctx, [(_MAIN_HOOK_OFFSET, 4, "ROM")]))[0]
+            hook_bytes = (await runtime.read(ctx.bizhawk_ctx, [(_MAIN_HOOK_OFFSET, 4, "ROM")]))[0]
             if not is_thumb_bl_instruction(bytes(hook_bytes)):
                 self._log_client(
                     "error",
@@ -2146,7 +2159,7 @@ class KirbyAmClient(BizHawkClient):
         if auth_addr is None:
             raise Exception("Missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json")
 
-        auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+        auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
         ctx.auth = base64.b64encode(auth_raw).decode("utf-8")
 
     async def _health_protocol_ready(self, ctx: Any, *, require_identity: bool = True) -> bool:
@@ -2184,7 +2197,7 @@ class KirbyAmClient(BizHawkClient):
         version = getattr(self, "_health_protocol_version", 1)
         try:
             if goal_slot_version(slot):
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(GOAL_MARKER_OFFSET, 8, "ROM")]))[0]
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(GOAL_MARKER_OFFSET, 8, "ROM")]))[0]
                 if session_expired():
                     return False
                 if bytes(marker) != GOAL_MARKER:
@@ -2192,7 +2205,7 @@ class KirbyAmClient(BizHawkClient):
             # The GBA bus remains addressable for older, shorter ROMs. Their
             # mirrored/open-bus bytes have no Phone marker and remain legacy.
             # Probe on every poll so a ROM/config swap cannot reuse permission.
-            config = (await bizhawk.read(ctx.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")]))[0]
+            config = (await runtime.read(ctx.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")]))[0]
             if session_expired():
                 return False
             phone_version = validate_phone_pairing(slot, bytes(config))
@@ -2205,14 +2218,14 @@ class KirbyAmClient(BizHawkClient):
                 expected = physical_check_save_marker(physical_version)
                 if expected is None:
                     raise ValueError("unsupported physical check save protocol")
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM")]))[0]
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM")]))[0]
                 if session_expired():
                     return False
                 if bytes(marker) != expected:
                     raise ValueError("physical check persistence requires a regenerated ROM patch")
             copy_room_version = copy_room_slot_version(slot)
             if copy_room_version:
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
                 if session_expired():
                     return False
                 if bytes(marker) != COPY_ROOM_MARKER:
@@ -2222,7 +2235,7 @@ class KirbyAmClient(BizHawkClient):
                 raise ValueError("Copy Ability Room item received without a compatible slot")
             hub_version = hub_slot_version(slot)
             if hub_version:
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
                 if session_expired():
                     return False
                 if bytes(marker) != HUB_MARKER:
@@ -2237,12 +2250,12 @@ class KirbyAmClient(BizHawkClient):
             if version == 1:
                 if plan.count > 4:
                     raise ValueError("legacy ROM supports only four counters")
-                if self._health_rom_auth is None and not require_identity:
+                if self._health_rom_auth is None and not require_identity and runtime.active_poll.get() is None:
                     return True
             if version not in (1, 2) or self._health_rom_auth is None:
                 raise ValueError("unvalidated health protocol")
             auth_addr = data.rom_addresses["gArchipelagoInfo"]
-            title, config, auth = await bizhawk.read(ctx.bizhawk_ctx, [
+            title, config, auth = await runtime.read(ctx.bizhawk_ctx, [
                 (0xA0, 12, "ROM"), (HEALTH_CONFIG_OFFSET, 4, "ROM"),
                 (auth_addr, _AUTH_TOKEN_SIZE, "ROM")])
             if session_expired():
@@ -2259,17 +2272,18 @@ class KirbyAmClient(BizHawkClient):
                 validate_health_protocol(bytes(title).rstrip(b"\0"),
                                          int.from_bytes(config, "little"), slot_version, plan)
                 if not copy_room_version:
-                    marker = (await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
+                    marker = (await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
                     if session_expired():
                         return False
                     if bytes(marker) == COPY_ROOM_MARKER:
                         raise ValueError("Copy Ability Room ROM requires a compatible slot")
                 if not hub_version:
-                    marker = (await bizhawk.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
+                    marker = (await runtime.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
                     if session_expired():
                         return False
                     if bytes(marker) == HUB_MARKER:
                         raise ValueError("Hub ROM requires a compatible Hub slot")
+            runtime.bind_validated_rom(ctx, (auth_addr, bytes(auth), "ROM"))
             return True
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError,
                 bizhawk.ConnectorError, bizhawk.SyncError) as exc:
@@ -2301,6 +2315,7 @@ class KirbyAmClient(BizHawkClient):
             if self._receipt_visuals.socket is not None:
                 self._receipt_visuals = ReceiptVisuals()
             self._watcher_server_ready = False
+            self._last_runtime_poll = None
             self._watcher_requires_bizhawk_resync = False
             self._last_watcher_transport_error = None
             self._received_item_history = None
@@ -2312,30 +2327,23 @@ class KirbyAmClient(BizHawkClient):
             self._suppress_next_local_death_send = False
             return
 
-        if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):
-            return
-
+        admission = runtime.admitted_slot(ctx)
+        connector = ctx.bizhawk_ctx
+        runtime.bind_connector(connector)
+        poll = runtime.RuntimePoll(ctx, admission, connector, getattr(connector, "streams", None), None)
+        token = runtime.active_poll.set(poll)
         try:
+            if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):
+                return
+            poll = runtime.active_poll.get()
+            poll.check()
             self._load_notification_settings(ctx)
             self._load_debug_settings(ctx)
             self._log_slot_metadata_once(ctx)
-            socket = ctx.server.socket
-            session = self._authenticated_session_key(ctx)
-            slot_data = ctx.slot_data
 
-            def same_session() -> bool:
-                return (self._server_session_ready(ctx) and ctx.server.socket is socket
-                        and self._authenticated_session_key(ctx) == session and ctx.slot_data is slot_data)
-
-            await self._sync_death_link_setting(ctx)
-            if not same_session():
-                return
-            await self._sync_enemy_copy_ability_runtime_config(ctx)
-            if not same_session():
-                return
-            await self._sync_challenge_runtime_config(ctx)
-            if not same_session():
-                return
+            if self._last_runtime_poll is not None and not self._last_runtime_poll.current():
+                self._mark_bizhawk_watcher_transport_error("runtime_endpoint_changed")
+            self._last_runtime_poll = poll
 
             if not self._watcher_server_ready:
                 self._log_verbose("info", "KirbyAM: AP session ready; reconnect-safe reconciliation active")
@@ -2346,8 +2354,16 @@ class KirbyAmClient(BizHawkClient):
                 self._reset_reconnect_transient_state()
                 self._watcher_requires_bizhawk_resync = False
 
+            await self._sync_death_link_setting(ctx)
+            poll.check()
+            await self._sync_enemy_copy_ability_runtime_config(ctx)
+            poll.check()
+            await self._sync_challenge_runtime_config(ctx)
+            poll.check()
+
             # Restore the payload's full item-ownership view before checks or delivery.
             await self._sync_hub_connection_item_ownership(ctx)
+            poll.check()
             if not self._received_item_history_ready(ctx):
                 # Wait for the current connection's complete ReceivedItems
                 # replay. Slot data may still be present from the old session.
@@ -2507,6 +2523,9 @@ class KirbyAmClient(BizHawkClient):
             # Goal reporting
             await self._maybe_report_goal(ctx, ai_state_override=ai_state)
             self._last_watcher_transport_error = None
+        except runtime.PollExpired:
+            self._mark_bizhawk_watcher_transport_error("expired_runtime_poll")
+            return
         except bizhawk.RequestFailedError as exc:
             reason = exc.args[0] if exc.args else "request_failed"
             if self._mark_bizhawk_watcher_transport_error(reason):
@@ -2523,6 +2542,8 @@ class KirbyAmClient(BizHawkClient):
                     "KirbyAM: BizHawk disconnected during watcher tick; waiting for reconnect",
                 )
             return
+        finally:
+            runtime.active_poll.reset(token)
 
     async def _sync_death_link_setting(self, ctx: "BizHawkClientContext") -> None:
         """Mirror slot_data death_link into AP DeathLink tag state with de-dupe."""
@@ -2536,6 +2557,7 @@ class KirbyAmClient(BizHawkClient):
         session = self._authenticated_session_key(ctx)
         socket = ctx.server.socket
         await ctx.update_death_link(enabled)
+        runtime.check_poll()
         if (not self._server_session_ready(ctx) or ctx.server.socket is not socket
                 or self._authenticated_session_key(ctx) != session):
             return
@@ -2637,7 +2659,7 @@ class KirbyAmClient(BizHawkClient):
                 return
             self._ability_runtime_config_revalidate_counter = 0
 
-            mode_raw, seed_lo_raw, seed_hi_raw, weight_raw, mask_raw, gate_raw, unlock_raw = await bizhawk.read(ctx.bizhawk_ctx, [
+            mode_raw, seed_lo_raw, seed_hi_raw, weight_raw, mask_raw, gate_raw, unlock_raw = await runtime.read(ctx.bizhawk_ctx, [
                 (mode_addr, 4, "System Bus"),
                 (seed_lo_addr, 4, "System Bus"),
                 (seed_hi_addr, 4, "System Bus"),
@@ -2676,7 +2698,7 @@ class KirbyAmClient(BizHawkClient):
                 unlocked_mask & 0xFFFFFFFF,
             )
 
-        await bizhawk.write(ctx.bizhawk_ctx, [
+        await runtime.write(ctx.bizhawk_ctx, [
             (mode_addr, int(mode).to_bytes(4, "little"), "System Bus"),
             (seed_lo_addr, int(seed_lo).to_bytes(4, "little"), "System Bus"),
             (seed_hi_addr, int(seed_hi).to_bytes(4, "little"), "System Bus"),
@@ -2703,7 +2725,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         try:
-            cookie_raw, counter_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+            cookie_raw, counter_raw = (await runtime.read(ctx.bizhawk_ctx, [
                 (cookie_addr, 4, "System Bus"),
                 (counter_addr, 4, "System Bus"),
             ]))
@@ -2737,7 +2759,7 @@ class KirbyAmClient(BizHawkClient):
         for sequence in range(first, event_counter + 1):
             slot_addr = ring_addr + ((sequence % 8) * 12)
             try:
-                raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+                raw = (await runtime.read(ctx.bizhawk_ctx, [
                     (slot_addr, 12, "System Bus"),
                 ]))[0]
             except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
@@ -2786,7 +2808,7 @@ class KirbyAmClient(BizHawkClient):
                 # stay silent rather than naming the wrong key.
                 room_props_addr = _ROOM_PROPS_ROM_BASE + destination_room * _ROOM_PROPS_STRIDE
                 try:
-                    doors_idx_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+                    doors_idx_raw = (await runtime.read(ctx.bizhawk_ctx, [
                         (room_props_addr + _ROOM_PROPS_DOORS_IDX_OFFSET, 2, "System Bus"),
                     ]))[0]
                 except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
@@ -2804,7 +2826,7 @@ class KirbyAmClient(BizHawkClient):
                     continue
                 self._transition_notice_last_at[signature] = now
                 try:
-                    await bizhawk.display_message(ctx.bizhawk_ctx, f"You need the {area_name} Area Key.")
+                    await runtime.display_message(ctx.bizhawk_ctx, f"You need the {area_name} Area Key.")
                 except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
                     pass
         self._last_transition_event_counter = event_counter
@@ -2826,7 +2848,7 @@ class KirbyAmClient(BizHawkClient):
         callsite_pc_addr = self._transport_addr("ability_reroll_callsite_pc_runtime")
         kirby_index_addr = self._transport_addr("ability_reroll_kirby_index_runtime")
 
-        counter_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+        counter_raw = (await runtime.read(ctx.bizhawk_ctx, [
             (counter_addr, 4, "System Bus"),
         ]))[0]
         event_counter = self._u32_le(counter_raw)
@@ -2849,7 +2871,7 @@ class KirbyAmClient(BizHawkClient):
             payload_reads.append((callsite_pc_addr, 4, "System Bus"))
         if kirby_index_addr is not None:
             payload_reads.append((kirby_index_addr, 4, "System Bus"))
-        payload_raw = await bizhawk.read(ctx.bizhawk_ctx, payload_reads)
+        payload_raw = await runtime.read(ctx.bizhawk_ctx, payload_reads)
 
         source_raw = payload_raw[0]
         ability_raw = payload_raw[1]
@@ -2937,12 +2959,12 @@ class KirbyAmClient(BizHawkClient):
         if lives_addr is None:
             return
 
-        current_lives_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(lives_addr, 1, "System Bus")]))[0]
+        current_lives_raw = (await runtime.read(ctx.bizhawk_ctx, [(lives_addr, 1, "System Bus")]))[0]
         current_lives = int.from_bytes(current_lives_raw[:1], "little", signed=False)
         if current_lives == 0:
             return
 
-        await bizhawk.write(ctx.bizhawk_ctx, [(lives_addr, (0).to_bytes(1, "little"), "System Bus")])
+        await runtime.write(ctx.bizhawk_ctx, [(lives_addr, (0).to_bytes(1, "little"), "System Bus")])
 
         self._log_verbose(
             "info",
@@ -2975,7 +2997,7 @@ class KirbyAmClient(BizHawkClient):
         if vitality_addr is None or hp_addr is None or max_hp_addr is None:
             return
 
-        results = await bizhawk.read(ctx.bizhawk_ctx, [
+        results = await runtime.read(ctx.bizhawk_ctx, [
             (vitality_addr, _KIRBY_VITALITY_COUNTER_READ_WIDTH, "System Bus"),
             (hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus"),
             (max_hp_addr, _KIRBY_MAX_HP_READ_WIDTH, "System Bus"),
@@ -3000,7 +3022,7 @@ class KirbyAmClient(BizHawkClient):
         if writes:
             # Guard the snapshot atomically: a hit/death/respawn or vitality
             # delivery between read and write must not be overwritten or revived.
-            applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, writes, [
+            applied = await runtime.guarded_write(ctx.bizhawk_ctx, writes, [
                 (vitality_addr, vitality_raw, "System Bus"),
                 (hp_addr, hp_raw, "System Bus"),
                 (max_hp_addr, max_hp_raw, "System Bus"),
@@ -3055,7 +3077,7 @@ class KirbyAmClient(BizHawkClient):
                 return
             self._challenge_runtime_config_revalidate_counter = 0
 
-            one_hit_raw, no_extra_lives_raw = await bizhawk.read(ctx.bizhawk_ctx, [
+            one_hit_raw, no_extra_lives_raw = await runtime.read(ctx.bizhawk_ctx, [
                 (one_hit_addr, 4, "System Bus"),
                 (no_extra_lives_addr, 4, "System Bus"),
             ])
@@ -3066,7 +3088,7 @@ class KirbyAmClient(BizHawkClient):
                 return
 
         self._challenge_runtime_config_revalidate_counter = 0
-        await bizhawk.write(ctx.bizhawk_ctx, [
+        await runtime.write(ctx.bizhawk_ctx, [
             (one_hit_addr, one_hit_mode.to_bytes(4, "little"), "System Bus"),
             (no_extra_lives_addr, no_extra_lives.to_bytes(4, "little"), "System Bus"),
         ])
@@ -3191,14 +3213,14 @@ class KirbyAmClient(BizHawkClient):
         if hp_addr is None:
             return
 
-        current_hp_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
+        current_hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
         current_hp = self._s8(current_hp_raw)
         if current_hp <= 0:
             self._incoming_death_link_pending = False
             self._last_local_alive_state = False
             return
 
-        await bizhawk.write(ctx.bizhawk_ctx, [(hp_addr, (0).to_bytes(1, "little"), "System Bus")])
+        await runtime.write(ctx.bizhawk_ctx, [(hp_addr, (0).to_bytes(1, "little"), "System Bus")])
         self._incoming_death_link_pending = False
         self._suppress_next_local_death_send = True
         self._log_verbose("info", "KirbyAM: applied incoming DeathLink (hp_addr=0x%08X)", hp_addr)
@@ -3212,7 +3234,7 @@ class KirbyAmClient(BizHawkClient):
         if hp_addr is None:
             return
 
-        hp_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
+        hp_raw = (await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
         hp_value = self._s8(hp_raw)
         alive_now = hp_value > 0
 
@@ -3246,7 +3268,7 @@ class KirbyAmClient(BizHawkClient):
         source = self._player_name(ctx, ctx.slot)
         self._sent_death_links.append((event_time, source))
         ctx.last_death_link = event_time  # Keep the common client's native UI suppression.
-        await ctx.send_msgs([{
+        await runtime.send_msgs(ctx, [{
             "cmd": "Bounce", "tags": ["DeathLink"],
             "data": {"time": event_time, "source": source, "cause": cause},
         }])
@@ -3265,7 +3287,7 @@ class KirbyAmClient(BizHawkClient):
         if hp_addr is None or room_addr is None or demo_addr is None:
             return False
         owner_addr = hp_addr + _KIRBY_TASK_OFFSET_FROM_HP
-        values = await bizhawk.read(ctx.bizhawk_ctx, [
+        values = await runtime.read(ctx.bizhawk_ctx, [
             (owner_addr, 4, "System Bus"),
             (room_addr, 2, "System Bus"),
             (hp_addr + _KIRBY_ROOM_OFFSET_FROM_HP, 2, "System Bus"),
@@ -3276,7 +3298,7 @@ class KirbyAmClient(BizHawkClient):
         room = int.from_bytes(values[1], "little")
         if not room or values[1] != values[2] or task & 3 or not 0x03000000 <= task <= 0x03007FEC:
             return False
-        headers = await bizhawk.read(ctx.bizhawk_ctx, [(task, 20, "System Bus")])
+        headers = await runtime.read(ctx.bizhawk_ctx, [(task, 20, "System Bus")])
         if len(headers) != 1 or len(headers[0]) != 20:
             return False
         header = headers[0]
@@ -3297,7 +3319,7 @@ class KirbyAmClient(BizHawkClient):
             (demo_addr, 4, "System Bus"), (hp_addr, 1, "System Bus"),
             (room_addr, 2, "System Bus"), (hp_addr + _KIRBY_ROOM_OFFSET_FROM_HP, 2, "System Bus"),
         ]
-        final = await bizhawk.read(ctx.bizhawk_ctx, final_reads)
+        final = await runtime.read(ctx.bizhawk_ctx, final_reads)
         valid = (len(final) == 7 and final[0] == b"\0" and final[1] == values[0] and final[2] == header
                  and len(final[3]) == 4 and not self._u32_le(final[3]) & _POST_CLEAR_NON_GAMEPLAY_FLAGS
                  and len(final[4]) == 1 and self._s8(final[4]) == expected_hp
@@ -3335,7 +3357,7 @@ class KirbyAmClient(BizHawkClient):
         if self._debug_logging_enabled and heartbeat_addr is not None:
             reads.append((heartbeat_addr, 4, "System Bus"))
 
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
         ai_state = self._u32_le(raw_values[0])
         next_read_index = 1
 
@@ -3430,7 +3452,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         values: dict[str, int] = {}
-        raw_preflight = await bizhawk.read(ctx.bizhawk_ctx, preflight_reads)
+        raw_preflight = await runtime.read(ctx.bizhawk_ctx, preflight_reads)
         for label, raw in zip(preflight_labels, raw_preflight):
             values[label] = self._u32_le(raw)
 
@@ -3463,7 +3485,7 @@ class KirbyAmClient(BizHawkClient):
             detail_labels.append(label)
 
         if detail_reads:
-            raw_details = await bizhawk.read(ctx.bizhawk_ctx, detail_reads)
+            raw_details = await runtime.read(ctx.bizhawk_ctx, detail_reads)
             for label, raw in zip(detail_labels, raw_details):
                 values[label] = self._u32_le(raw) if len(raw) >= 4 else int.from_bytes(raw, "little")
 
@@ -3559,7 +3581,7 @@ class KirbyAmClient(BizHawkClient):
             # payload treats this sentinel as unknown and waits for a complete
             # ReceivedItems index-zero replay before applying door ownership.
             if socket is not None and self._hub_connection_unknown_mask_socket is not socket:
-                await bizhawk.write(
+                await runtime.write(
                     ctx.bizhawk_ctx,
                     [(mask_addr, (0xFFFFFFFF).to_bytes(4, "little"), "System Bus")],
                 )
@@ -3575,7 +3597,7 @@ class KirbyAmClient(BizHawkClient):
             if door_index is not None and 1 <= door_index <= STARTING_MIRROR_MASK_BIT:
                 item_mask |= 1 << door_index
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(mask_addr, item_mask.to_bytes(4, "little"), "System Bus")],
         )
@@ -3624,7 +3646,7 @@ class KirbyAmClient(BizHawkClient):
         addr = self._transport_addr(key)
         if addr is None:
             return
-        await bizhawk.write(ctx.bizhawk_ctx, [(addr, int(value & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus")])
+        await runtime.write(ctx.bizhawk_ctx, [(addr, int(value & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus")])
 
     async def _load_persistent_state(self, ctx: KirbyAmBizHawkClientContext) -> None:
         """
@@ -3644,7 +3666,7 @@ class KirbyAmClient(BizHawkClient):
         if not reads:
             return
 
-        raw_list = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_list = await runtime.read(ctx.bizhawk_ctx, reads)
 
         for key, raw in zip(keys_in_order, raw_list):
             val = self._u32_le(raw)
@@ -3686,7 +3708,7 @@ class KirbyAmClient(BizHawkClient):
         if config is None or cookie is None:
             return None
         auth_addr = data.rom_addresses["gArchipelagoInfo"]
-        record = await bizhawk.guarded_read(ctx.bizhawk_ctx,
+        record = await runtime.guarded_read(ctx.bizhawk_ctx,
             [(PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (SAVE_ID_ADDRESS, 2, "System Bus")],
             [(auth_addr, auth, "ROM"), (BOSS_FLAG_CONFIG_ROM_OFFSET, config, "ROM"),
              (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus")])
@@ -3708,7 +3730,7 @@ class KirbyAmClient(BizHawkClient):
         if boss_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(boss_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(boss_addr, 4, "System Bus")]))[0]
         boss_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -3732,7 +3754,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_boss_poll_log = boss_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             boss_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if boss_log_state != self._last_boss_poll_log:
@@ -3770,7 +3792,7 @@ class KirbyAmClient(BizHawkClient):
         if chest_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
         chest_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -3794,7 +3816,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_major_chest_poll_log = chest_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             chest_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if chest_log_state != self._last_major_chest_poll_log:
@@ -3820,7 +3842,7 @@ class KirbyAmClient(BizHawkClient):
         if chest_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
         chest_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -3843,7 +3865,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_vitality_chest_poll_log = chest_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             chest_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if chest_log_state != self._last_vitality_chest_poll_log:
@@ -3873,7 +3895,7 @@ class KirbyAmClient(BizHawkClient):
         if not self._server_session_ready(ctx) or not active or address is None:
             return
         session = self._authenticated_session_key(ctx)
-        values = await bizhawk.read(ctx.bizhawk_ctx, [(address, 16, "System Bus")])
+        values = await runtime.read(ctx.bizhawk_ctx, [(address, 16, "System Bus")])
         if (len(values) != 1 or len(values[0]) != 16
                 or session != self._authenticated_session_key(ctx)):
             return
@@ -3885,7 +3907,7 @@ class KirbyAmClient(BizHawkClient):
         await self._observe_capture_flag(ctx, checks, flag_session)
         missing = sorted(checks - ctx.checked_locations)
         if missing:
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing}])
 
     async def _start_inventory_cursor_ready(self, ctx):
         """Adopt prefixed history only at a fresh mailbox, or resume its marker.
@@ -3905,7 +3927,7 @@ class KirbyAmClient(BizHawkClient):
         addresses = [self._transport_addr(key) for key in keys]
         if any(address is None for address in addresses):
             return False
-        raw = await bizhawk.read(ctx.bizhawk_ctx, [(address, 4, "System Bus") for address in addresses])
+        raw = await runtime.read(ctx.bizhawk_ctx, [(address, 4, "System Bus") for address in addresses])
         if (len(raw) != 5 or any(len(value) != 4 for value in raw)
                 or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket
                 or session != self._authenticated_session_key(ctx)):
@@ -3922,7 +3944,7 @@ class KirbyAmClient(BizHawkClient):
                                  "do not load a savestate made with the older client.")
                 self._legacy_start_inventory_warned = True
             return False
-        applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+        applied = await runtime.guarded_write(ctx.bizhawk_ctx, [
             (addresses[0], (bits | _START_INVENTORY_HISTORY_BIT).to_bytes(4, "little"), "System Bus")
         ], [(address, value, "System Bus") for address, value in zip(addresses, raw)])
         if applied:
@@ -3974,7 +3996,7 @@ class KirbyAmClient(BizHawkClient):
         if any(address is None for address in addresses):
             return
         widths = [4, 2, 1, 1]
-        values = await bizhawk.read(ctx.bizhawk_ctx, [
+        values = await runtime.read(ctx.bizhawk_ctx, [
             (address, width, "System Bus") for address, width in zip(addresses, widths)])
         if (len(values) != 4 or any(len(value) != width for value, width in zip(values, widths))
                 or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket
@@ -3996,7 +4018,7 @@ class KirbyAmClient(BizHawkClient):
         writes = [(address, value, "System Bus") for address, value, before
                   in zip(addresses, desired, values) if value != before]
         if writes:
-            applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, writes, [
+            applied = await runtime.guarded_write(ctx.bizhawk_ctx, writes, [
                 (address, value, "System Bus") for address, value in zip(addresses, values)])
             if applied:
                 self._log_verbose("info", "KirbyAM: restored unique Vitality ownership mask=0x%X count=%s", mask, count)
@@ -4037,7 +4059,7 @@ class KirbyAmClient(BizHawkClient):
         if counter_addr is None or ring_addr is None:
             return
 
-        raw_values = await bizhawk.read(
+        raw_values = await runtime.read(
             ctx.bizhawk_ctx,
             [
                 (counter_addr, 4, "System Bus"),
@@ -4116,7 +4138,7 @@ class KirbyAmClient(BizHawkClient):
             self._pending_minor_chest_locations.intersection_update(active_location_ids)
         self._pending_minor_chest_locations.difference_update(ctx.checked_locations)
         if self._pending_minor_chest_locations:
-            await ctx.send_msgs([{
+            await runtime.send_msgs(ctx, [{
                 "cmd": "LocationChecks", "locations": sorted(self._pending_minor_chest_locations),
             }])
 
@@ -4132,7 +4154,7 @@ class KirbyAmClient(BizHawkClient):
         if chest_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
         chest_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -4155,7 +4177,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_sound_player_chest_poll_log = chest_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             chest_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if chest_log_state != self._last_sound_player_chest_poll_log:
@@ -4181,7 +4203,7 @@ class KirbyAmClient(BizHawkClient):
         if switch_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(switch_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(switch_addr, 4, "System Bus")]))[0]
         switch_bits = self._u32_le(raw)
 
         # Keep baseline across AP reconnects, but re-baseline on BizHawk/ROM stream
@@ -4235,7 +4257,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_hub_switch_poll_log = switch_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             switch_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if switch_log_state != self._last_hub_switch_poll_log:
@@ -4297,7 +4319,7 @@ class KirbyAmClient(BizHawkClient):
                       (FULL_COMPLETION_MARKER_OFFSET, marker, "ROM"),
                       (cookie_addr, (0x4B41504D).to_bytes(4, "little"), "System Bus")]
             reads = [(PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (SAVE_ID_ADDRESS, 2, "System Bus")]
-            saved = await bizhawk.guarded_read(connector, reads, guards)
+            saved = await runtime.guarded_read(connector, reads, guards)
             if (saved is None or len(saved) != 2 or len(saved[0]) != 20 or len(saved[1]) != 2
                     or int.from_bytes(saved[1], "little") > 2 or not self._server_session_ready(ctx)
                     or ctx.server is not server or server.socket is not socket or ctx.bizhawk_ctx is not connector
@@ -4308,11 +4330,11 @@ class KirbyAmClient(BizHawkClient):
             if updated != saved[0]:
                 # Update the existing native RAM save buffer, never SRAM/checksums.
                 # The payload restores its volatile latches from this record.
-                await bizhawk.guarded_write(connector, [(PHYSICAL_SAVE_ADDRESS, updated, "System Bus")],
+                await runtime.guarded_write(connector, [(PHYSICAL_SAVE_ADDRESS, updated, "System Bus")],
                                             guards + [(PHYSICAL_SAVE_ADDRESS, saved[0], "System Bus"),
                                                       (SAVE_ID_ADDRESS, saved[1], "System Bus")])
             return
-        raw = await bizhawk.read(connector, [
+        raw = await runtime.read(connector, [
             (lever_addr, 4, "System Bus"), (cookie_addr, 4, "System Bus")])
         if (len(raw) != 2 or any(len(value) != 4 for value in raw)
                 or self._u32_le(raw[1]) != 0x4B41504D
@@ -4328,7 +4350,7 @@ class KirbyAmClient(BizHawkClient):
         # ROM auth is guarded in the same request, preventing a ROM/slot swap
         # after the watcher's identity check from receiving the previous mask.
         auth_addr = data.rom_addresses["gArchipelagoInfo"]
-        await bizhawk.guarded_write(connector, [
+        await runtime.guarded_write(connector, [
             (lever_addr, (bits | mask).to_bytes(4, "little"), "System Bus")
         ], [(lever_addr, raw[0], "System Bus"),
             (cookie_addr, raw[1], "System Bus"), (auth_addr, auth, "ROM")])
@@ -4346,7 +4368,7 @@ class KirbyAmClient(BizHawkClient):
         if lever_addr is None or not self._lever_location_ids_by_bit:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(lever_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(lever_addr, 4, "System Bus")]))[0]
         if len(raw) != 4:
             return
         lever_bits = self._u32_le(raw)
@@ -4374,7 +4396,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_lever_poll_log = lever_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             lever_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if lever_log_state != self._last_lever_poll_log:
@@ -4434,7 +4456,7 @@ class KirbyAmClient(BizHawkClient):
         )
 
         try:
-            await bizhawk.write(
+            await runtime.write(
                 ctx.bizhawk_ctx,
                 [
                     (
@@ -4483,7 +4505,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         try:
-            raw = (await bizhawk.read(
+            raw = (await runtime.read(
                 ctx.bizhawk_ctx,
                 [(current_room_addr, 2, "System Bus")],
             ))[0]
@@ -4522,7 +4544,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         try:
-            raw = (await bizhawk.read(ctx.bizhawk_ctx, [(current_room_addr, 2, "System Bus")]))[0]
+            raw = (await runtime.read(ctx.bizhawk_ctx, [(current_room_addr, 2, "System Bus")]))[0]
         except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
             # Room-entry diagnostics are best-effort and must never block watcher progress.
             return
@@ -4546,7 +4568,7 @@ class KirbyAmClient(BizHawkClient):
         # Resolve doorsIdx via gRoomProps[native_room_id].doorsIdx (ROM read).
         rom_doors_idx_addr = _ROOM_PROPS_ROM_BASE + native_room_id * _ROOM_PROPS_STRIDE + _ROOM_PROPS_DOORS_IDX_OFFSET
         try:
-            doors_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(rom_doors_idx_addr, 2, "ROM")]))[0]
+            doors_raw = (await runtime.read(ctx.bizhawk_ctx, [(rom_doors_idx_addr, 2, "ROM")]))[0]
         except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
             self._log_verbose(
                 "info",
@@ -4575,7 +4597,7 @@ class KirbyAmClient(BizHawkClient):
 
         if ctx.slot is not None and send_pending:
             try:
-                await ctx.send_msgs([{
+                await runtime.send_msgs(ctx, [{
                     "cmd": "Bounce",
                     "slots": [ctx.slot],
                     "data": {
@@ -4600,7 +4622,7 @@ class KirbyAmClient(BizHawkClient):
 
         if tracker_room_pending and room_key:
             try:
-                await ctx.send_msgs([{
+                await runtime.send_msgs(ctx, [{
                     "cmd": "Set",
                     "key": room_key,
                     "default": "0_S",
@@ -4722,7 +4744,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_room_sanity_poll_log = room_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             room_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if room_log_state != self._last_room_sanity_poll_log:
@@ -4778,7 +4800,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_area_visit_poll_log = area_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             area_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if area_log_state != self._last_area_visit_poll_log:
@@ -4812,7 +4834,7 @@ class KirbyAmClient(BizHawkClient):
             self._boss_probe_stream_marker = stream_marker
             self._last_boss_probe_snapshot = None
 
-        raw = (await bizhawk.read(
+        raw = (await runtime.read(
             ctx.bizhawk_ctx,
             [(base_addr, _BOSS_MIRROR_TABLE_PROBE_BYTES, "System Bus")],
         ))[0]
@@ -4875,7 +4897,7 @@ class KirbyAmClient(BizHawkClient):
             self._unsafe_delivery_probe_stream_marker = stream_marker
             self._last_unsafe_delivery_counter_values = {}
 
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
 
         for label, raw in zip(labels, raw_values):
             current_value = self._u32_le(raw)
@@ -4903,7 +4925,7 @@ class KirbyAmClient(BizHawkClient):
         if hp_address is None:
             return False
         kirby = hp_address - 0x100
-        room, task, flags, hp = await bizhawk.read(ctx.bizhawk_ctx, [
+        room, task, flags, hp = await runtime.read(ctx.bizhawk_ctx, [
             (kirby + 0x60, 2, "System Bus"), (kirby + 0xCC, 4, "System Bus"),
             (kirby + 0x0C, 4, "System Bus"), (hp_address, 1, "System Bus"),
         ])
@@ -4916,7 +4938,7 @@ class KirbyAmClient(BizHawkClient):
         addresses = [self._native_addr(key) for key in keys]
         if any(address is None for address in addresses):
             return False
-        room, demo, hp = await bizhawk.read(ctx.bizhawk_ctx, [
+        room, demo, hp = await runtime.read(ctx.bizhawk_ctx, [
             (addresses[0], 2, "System Bus"), (addresses[1], 4, "System Bus"),
             (addresses[2], 1, "System Bus"),
         ])
@@ -4974,7 +4996,7 @@ class KirbyAmClient(BizHawkClient):
         ownership_addr = 0x02028C64
         request_addr = PROGRESS_RESTORE_ADDRESS
         domain = "System Bus"
-        raw, owned, request, rom, marker = await bizhawk.read(ctx.bizhawk_ctx, [
+        raw, owned, request, rom, marker = await runtime.read(ctx.bizhawk_ctx, [
             (COPY_ROOM_CONTEXT_ADDRESS, 36, domain), (ownership_addr, 4, domain),
             (request_addr + 4, 4, domain), (auth_addr, 16, "ROM"),
             (COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), "ROM"),
@@ -5002,7 +5024,7 @@ class KirbyAmClient(BizHawkClient):
             mask &= ~owned_value
         if self._u32_le(request):
             return False
-        await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+        await runtime.guarded_write(ctx.bizhawk_ctx, [
             (request_addr, mask.to_bytes(4, "little") + fence[:4], domain),
         ], [
             (flag_addr, bytes(4), domain),
@@ -5057,7 +5079,7 @@ class KirbyAmClient(BizHawkClient):
             reads.append((frame_addr, 4, "System Bus"))
         if heartbeat_addr is not None:
             reads.append((heartbeat_addr, 4, "System Bus"))
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
 
         if receipt_session != (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None)):
             return
@@ -5274,7 +5296,7 @@ class KirbyAmClient(BizHawkClient):
                     if (flag != 1 or counter_addr is None or rom_received_count is None
                             or rom_received_count != self._receipt_offer_count):
                         return
-                    if not await bizhawk.guarded_write(ctx.bizhawk_ctx, clear, [
+                    if not await runtime.guarded_write(ctx.bizhawk_ctx, clear, [
                         (flag_addr, flag.to_bytes(4, "little"), "System Bus"),
                         (counter_addr, rom_received_count.to_bytes(4, "little"), "System Bus"),
                         *self._progress_receipt_fence,
@@ -5323,7 +5345,7 @@ class KirbyAmClient(BizHawkClient):
                         )
                     self._delivery_payload_stall_warned = True
                 if not pending_progress:
-                    await bizhawk.write(ctx.bizhawk_ctx, clear)
+                    await runtime.write(ctx.bizhawk_ctx, clear)
                 self._delivery_pending = False
                 self._delivery_pending_frame = None
                 self._delivery_pending_time = None
@@ -5461,7 +5483,7 @@ class KirbyAmClient(BizHawkClient):
                         if item_id == NARCOLEPSY_ITEM_ID else
                         (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, "Random Teleport")
                     )
-                    marker, = await bizhawk.read(ctx.bizhawk_ctx, [
+                    marker, = await runtime.read(ctx.bizhawk_ctx, [
                         (marker_offset, len(expected_marker), "ROM"),
                     ])
                     if not special_offer_current():
@@ -5482,7 +5504,7 @@ class KirbyAmClient(BizHawkClient):
                     if (mask is None or not special_offer_current()
                             or not self._received_item_history_ready(ctx)):
                         return
-                    raw_file, file_fence = await bizhawk.read(ctx.bizhawk_ctx, [
+                    raw_file, file_fence = await runtime.read(ctx.bizhawk_ctx, [
                         (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
                         (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"),
                     ])
@@ -5558,7 +5580,7 @@ class KirbyAmClient(BizHawkClient):
                 if durable_progress or item_id == STARTING_MIRROR_ITEM_ID:
                     auth_addr = data.rom_addresses["gArchipelagoInfo"]
                     read_size = 36 if item_id == STARTING_MIRROR_ITEM_ID else 12
-                    native_file, auth = await bizhawk.read(ctx.bizhawk_ctx, [
+                    native_file, auth = await runtime.read(ctx.bizhawk_ctx, [
                         (COPY_ROOM_CONTEXT_ADDRESS, read_size, "System Bus"),
                         (auth_addr, 16, "ROM"),
                     ])
@@ -5580,12 +5602,12 @@ class KirbyAmClient(BizHawkClient):
                     if mask is None or mask_addr is None or not mask & (1 << hub_door):
                         return
                     guards.append((mask_addr, mask.to_bytes(4, "little"), "System Bus"))
-                if not progress_offer_current() or not await bizhawk.guarded_write(ctx.bizhawk_ctx, offer, guards):
+                if not progress_offer_current() or not await runtime.guarded_write(ctx.bizhawk_ctx, offer, guards):
                     return
                 if not progress_offer_current():
                     return  # An in-flight offer may have committed; reconcile by readback.
             elif teleport_guards is not None and teleport_request is not None:
-                if not await bizhawk.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):
+                if not await runtime.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):
                     # False means a guard rejected the complete write, not a
                     # successful or ambiguous offer. Transport exceptions keep
                     # the durable reservation untouched for explicit recovery.
@@ -5597,7 +5619,7 @@ class KirbyAmClient(BizHawkClient):
                 if not special_offer_current():
                     return
             else:
-                await bizhawk.write(ctx.bizhawk_ctx, offer)
+                await runtime.write(ctx.bizhawk_ctx, offer)
             if receipt_session != (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None)):
                 return  # An outstanding transient reservation remains explicitly unresolved.
             self._receipt_active = pending_receipt
@@ -5627,7 +5649,7 @@ class KirbyAmClient(BizHawkClient):
             if ai_state_addr is None:
                 return False
 
-            raw = (await bizhawk.read(ctx.bizhawk_ctx, [(ai_state_addr, _AI_STATE_ADDR_WIDTH, "System Bus")]))[0]
+            raw = (await runtime.read(ctx.bizhawk_ctx, [(ai_state_addr, _AI_STATE_ADDR_WIDTH, "System Bus")]))[0]
             ai_state = self._u32_le(raw)
 
         if slot_goal != Goal.option_dark_mind:
@@ -5714,7 +5736,7 @@ class KirbyAmClient(BizHawkClient):
         if hp_addr is None:
             return
         reads = [*NATIVE_READS, (PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (hp_addr, 1, "System Bus")]
-        raw = await bizhawk.guarded_read(connector, reads, guards)
+        raw = await runtime.guarded_read(connector, reads, guards)
         if raw is None or len(raw) != len(reads) or not session_valid():
             return
         progress = native_progress(raw[:len(NATIVE_READS)])
@@ -5732,11 +5754,11 @@ class KirbyAmClient(BizHawkClient):
         # Guard every observed byte again before reporting. No stale snapshot can
         # bridge a reset, slot change, concurrent receipt or savestate rewind.
         snapshot_guards = [(address, value, domain) for (address, _size, domain), value in zip(reads, raw)]
-        verified = await bizhawk.guarded_read(connector, [], guards + snapshot_guards + player_guards)
+        verified = await runtime.guarded_read(connector, [], guards + snapshot_guards + player_guards)
         if verified is None or not session_valid():
             return
         if getattr(ctx, "finished_game", False) is not True:
-            await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+            await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             if not session_valid():
                 return
             ctx.finished_game = True
@@ -5803,7 +5825,7 @@ class KirbyAmClient(BizHawkClient):
             return
         auth_addr = data.rom_addresses["gArchipelagoInfo"]
         server, socket, connector, slot_data = ctx.server, ctx.server.socket, ctx.bizhawk_ctx, ctx.slot_data
-        valid = await bizhawk.guarded_read(connector, [], [
+        valid = await runtime.guarded_read(connector, [], [
             (auth_addr, self._health_rom_auth, "ROM"),
             (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus"),
         ])
@@ -5836,7 +5858,7 @@ class KirbyAmClient(BizHawkClient):
         if self._captured_flag_key != key:
             return
         server, socket, slot_data = ctx.server, ctx.server.socket, ctx.slot_data
-        await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+        await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
         if (self._capture_flag_key(ctx) == key and ctx.server is server and server.socket is socket
                 and ctx.slot_data is slot_data):
             ctx.finished_game = True
@@ -5959,7 +5981,7 @@ class KirbyAmClient(BizHawkClient):
                 slot_goal,
             )
             await self._display_client_message(ctx, "Goal complete")
-            await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+            await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             ctx.finished_game = True
             self._goal_reported = True
             return
@@ -5978,7 +6000,7 @@ class KirbyAmClient(BizHawkClient):
                     "KirbyAM: sending goal location check (location_id=%s)",
                     goal_location_id,
                 )
-                await ctx.send_msgs([{"cmd": "LocationChecks", "locations": [goal_location_id]}])
+                await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": [goal_location_id]}])
                 locations_checked.add(goal_location_id)
             else:
                 if not self._goal_location_reported:
@@ -5987,7 +6009,7 @@ class KirbyAmClient(BizHawkClient):
                         "KirbyAM: sending goal location check (location_id=%s)",
                         goal_location_id,
                     )
-                    await ctx.send_msgs([{"cmd": "LocationChecks", "locations": [goal_location_id]}])
+                    await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": [goal_location_id]}])
                     self._goal_location_reported = True
             return
 
@@ -5995,7 +6017,7 @@ class KirbyAmClient(BizHawkClient):
             from NetUtils import ClientStatus
             self._log_verbose("info", "KirbyAM: goal complete; sending CLIENT_GOAL status (goal_option=%s)", slot_goal)
             await self._display_client_message(ctx, "Goal complete")
-            await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+            await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             ctx.finished_game = True
             self._goal_reported = True
 
@@ -6009,7 +6031,8 @@ class KirbyAmClient(BizHawkClient):
                 self._log_client("error", _REGENERATE_SEED_MESSAGE)
             self._connected_slot_rejected = rejected
 
-            if rejected or not self._server_session_ready(ctx):
+            ctx._kirby_connected_slot = None if rejected else runtime.ConnectedSlot.from_context(ctx)
+            if not self._server_session_ready(ctx):
                 return
             self._receipt_visuals = ReceiptVisuals()
             self._sync_death_link_event_session(ctx)

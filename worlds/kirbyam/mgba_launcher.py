@@ -93,7 +93,7 @@ def _report_failure(stage: str, error: Exception, *, use_gui: bool) -> None:
 
 async def _run_client(
     args: argparse.Namespace, connector: Path, patched_rom: str | None, *, use_gui: bool,
-) -> None:
+) -> bool:
     from CommonClient import server_loop
     from worlds._bizhawk import disconnect
     from worlds._bizhawk.context import BizHawkClientContext, _game_watcher
@@ -116,10 +116,12 @@ async def _run_client(
         await watcher_task
     except Exception as exc:
         _report_failure("client watcher", exc, use_gui=use_gui)
+        return False
     finally:
         ctx.exit_event.set()
         disconnect(ctx.bizhawk_ctx)
         await ctx.shutdown()
+    return True
 
 
 def main(*launch_args: str) -> None:
@@ -150,11 +152,14 @@ def main(*launch_args: str) -> None:
                     "Archipelago Connector text panel, not over the game image. Shared transport logs still "
                     "use the name BizHawk; protocol 1 does not identify the emulator.")
         stage = "client startup"
-        asyncio.run(_run_client(args, connector, patched_rom, use_gui=use_gui))
+        clean_exit = asyncio.run(_run_client(args, connector, patched_rom, use_gui=use_gui))
     except Exception as exc:
         _report_failure(stage, exc, use_gui=use_gui)
+        clean_exit = False
     finally:
         colorama.deinit()
+    if not use_gui and not clean_exit:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

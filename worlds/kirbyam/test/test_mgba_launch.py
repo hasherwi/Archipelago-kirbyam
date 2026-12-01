@@ -3,10 +3,11 @@ import argparse
 import asyncio
 import importlib
 import logging
-from pathlib import Path
+import runpy
 import sys
-from unittest.mock import AsyncMock, Mock, patch
 import zipfile
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -170,8 +171,9 @@ async def test_watcher_failure_closes_transport_and_shuts_down():
             patch.object(context, "BizHawkClientContext", return_value=ctx), \
             patch.object(context, "_game_watcher", new_callable=AsyncMock, side_effect=RuntimeError("broken")), \
             patch("worlds._bizhawk.disconnect") as disconnect:
-        await launcher._run_client(argparse.Namespace(connect=None, password=None), Path("connector.lua"), None,
-                                   use_gui=False)
+        assert not await launcher._run_client(
+            argparse.Namespace(connect=None, password=None), Path("connector.lua"), None, use_gui=False,
+        )
     assert ctx.exit_event.is_set()
     assert isinstance(ctx.bizhawk_ctx, KirbyMGBATransport)
     disconnect.assert_called_once_with(ctx.bizhawk_ctx)
@@ -261,7 +263,12 @@ def test_connector_conflict_logs_sanitized_stage_but_shows_local_error(
             patch.object(launcher.Utils, "gui_enabled", use_gui), \
             patch.object(launcher.Utils, "messagebox") as dialog, \
             patch.object(launcher, "_run_client", new_callable=AsyncMock) as run:
-        launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+        if use_gui:
+            launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+        else:
+            with pytest.raises(SystemExit) as failed:
+                launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+            assert failed.value.code == 1
 
     run.assert_not_called()
     if use_gui:
@@ -286,3 +293,42 @@ def test_error_dialog_failure_keeps_private_details_out_of_log(tmp_path, actual_
     assert str(destination) in capsys.readouterr().out
     assert "error dialog unavailable (RuntimeError)" in actual_mgba_log()
     assert str(destination) not in actual_mgba_log()
+
+
+def test_headless_module_preflight_exits_nonzero(tmp_path, monkeypatch, actual_mgba_log):
+    monkeypatch.setattr(sys, "argv",
+                        ["mgba_launcher", "--nogui", "invalid.apz5", "--connector-dir", str(tmp_path / "connector")])
+    with pytest.warns(RuntimeWarning, match="found in sys[.]modules"), pytest.raises(SystemExit) as failed:
+        runpy.run_module(launcher.__name__, run_name="__main__")
+    assert failed.value.code == 1
+    assert "ROM patch failed (ValueError)" in actual_mgba_log()
+    assert "Traceback" not in actual_mgba_log()
+
+
+@pytest.mark.parametrize("failure", ["configuration", "watcher", None])
+def test_headless_configuration_and_watcher_exit_status(tmp_path, failure, actual_mgba_log):
+    ctx = Mock()
+    ctx.exit_event = asyncio.Event()
+    ctx.shutdown = AsyncMock()
+    error = RuntimeError(str(tmp_path / "private"))
+    with patch("CommonClient.server_loop", new_callable=AsyncMock), \
+            patch.object(context, "BizHawkClientContext", return_value=ctx,
+                         side_effect=error if failure == "configuration" else None), \
+            patch.object(context, "_game_watcher", new_callable=AsyncMock,
+                         side_effect=error if failure == "watcher" else None), \
+            patch("worlds._bizhawk.disconnect"):
+        args = ("--nogui", "--connector-dir", str(tmp_path / "connector"))
+        if failure is None:
+            launcher.main(*args)
+        else:
+            with pytest.raises(SystemExit) as failed:
+                launcher.main(*args)
+            assert failed.value.code == 1
+    log = actual_mgba_log()
+    if failure is not None:
+        stage = "client startup" if failure == "configuration" else "client watcher"
+        assert f"{stage} failed (RuntimeError)" in log
+    assert str(tmp_path) not in log
+    assert "Traceback" not in log
+    if failure != "configuration":
+        ctx.shutdown.assert_awaited_once()

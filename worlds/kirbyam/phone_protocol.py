@@ -6,7 +6,7 @@ its own request queue. Empty histories cannot revoke either item.
 import base64
 from typing import Any, Callable
 
-from worlds import _bizhawk as bizhawk
+from . import runtime_session as runtime
 from .data import data
 from .copy_room_protocol import (
     COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
@@ -87,8 +87,8 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
     reads = [(COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
              (PHONE_CONTEXT_ADDRESS, 16, "System Bus"),
              (0xF00000, 16, "ROM"), (PHONE_CONFIG_OFFSET, 12, "ROM")]
-    raw = await bizhawk.read(ctx.bizhawk_ctx, reads)
-    fence = await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), *reads[1:]])
+    raw = await runtime.read(ctx.bizhawk_ctx, reads)
+    fence = await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), *reads[1:]])
     if (session != _session(ctx) or ctx.slot_data is not slot or not history_ready(ctx)
             or any(type(slot.get(key, missing)) is not type(value) or slot.get(key, missing) != value
                    for key, value in grant_config.items())
@@ -104,7 +104,7 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
         return False
     if saved:
         return True
-    return await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+    return await runtime.guarded_write(ctx.bizhawk_ctx, [
         (PHONE_REQUEST_ADDRESS + 4, (1).to_bytes(4, "little"), "System Bus"),
         (PHONE_REQUEST_ADDRESS, epoch.to_bytes(4, "little"), "System Bus"),
     ], [

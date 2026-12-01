@@ -261,3 +261,235 @@ async def test_same_slot_reconnect_waits_for_connected_before_runtime_work(
         assert client._received_item_history_ready(ctx)
         assert client._incoming_death_link_pending
         assert list(client._received_death_links) == [(100.0, "Isolated peer"), (101.0, "Isolated peer")]
+
+
+@pytest.fixture
+def stock_admission(monkeypatch):
+    """Use stock AP dispatch and genuine current-goal admission, with no network."""
+    import Utils
+    from CommonClient import process_server_cmd
+    from ..completion import PHYSICAL_CHECK_SAVE_VERSION
+    from ..options import Goal
+
+    monkeypatch.setattr(Utils, 'persistent_store', lambda *_: None)
+
+    async def connected(ctx, *, slot=1, missing=(), send=None, socket=None):
+        if send is None:
+            send = AsyncMock()
+        ctx.server = SimpleNamespace(socket=socket or SimpleNamespace(open=True, closed=False, send=send, close=AsyncMock()))
+        ctx.game = KirbyAmClient.game
+        ctx.server_seed_name = 'runtime-test-seed'
+        await process_server_cmd(ctx, {
+            'cmd': 'Connected', 'team': 0, 'slot': slot, 'slot_info': {}, 'players': [],
+            'missing_locations': list(missing), 'checked_locations': [],
+            'slot_data': dict(
+                death_link=True, health_protocol_version=2,
+                physical_check_save_version=PHYSICAL_CHECK_SAVE_VERSION,
+                goal_game_protocol_version=3, hub_connection_protocol_version=2,
+                copy_ability_room_protocol_version=2, phone_protocol_version=1,
+                goal=Goal.option_full_completion, area_keys=False, starting_area_key_bitfield=0,
+                enemy_copy_ability_policy={}, minimum_health=6, maximum_health=10,
+            ),
+        })
+        assert ctx.client_handler._server_session_ready(ctx)
+        return send
+
+    return connected
+
+
+@pytest.mark.asyncio
+async def test_stock_connect_drain_cannot_undo_accepted_admission(stock_admission, monkeypatch):
+    import asyncio
+    import json
+    import Utils
+    from worlds._bizhawk import ConnectionStatus
+    from worlds._bizhawk.context import AuthStatus, BizHawkClientContext
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = client = KirbyAmClient()
+    client.initialize_client()
+    ctx.auth = 'rom-token'
+    ctx.items_handling = 7
+    ctx.bizhawk_ctx.connection_status = ConnectionStatus.CONNECTED
+    monkeypatch.setattr(Utils, 'get_unique_identifier', lambda: 'runtime-client')
+    written, drain = asyncio.Event(), asyncio.Event()
+
+    async def send(wire):
+        if json.loads(wire)[0]['cmd'] == 'Connect':
+            written.set()
+            await drain.wait()
+
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False, send=send))
+    ctx.game = client.game
+    auth_task = asyncio.create_task(ctx.server_auth())
+    try:
+        await asyncio.wait_for(written.wait(), 2)
+        assert not client._server_session_ready(ctx)
+        socket = ctx.server.socket
+        await stock_admission(ctx, send=send, socket=socket)
+        assert client._server_session_ready(ctx)
+    finally:
+        drain.set()
+        await auth_task
+    assert ctx.auth_status is AuthStatus.PENDING
+    assert client._server_session_ready(ctx)
+    ctx.server.socket = SimpleNamespace(open=True, closed=False)
+    assert not client._server_session_ready(ctx)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('phase', ['chest', 'death', 'challenge', 'persistent', 'hud'])
+@pytest.mark.parametrize('gap', ['same_slot', 'different_slot', 'emulator_stream', 'same_stream_wrong_rom'])
+async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, monkeypatch, phase, gap):
+    import base64
+    from worlds._bizhawk.context import BizHawkClientContext
+    from ..data import data
+    from ..completion import FULL_COMPLETION_MARKER, FULL_COMPLETION_MARKER_OFFSET
+    from ..copy_room_protocol import COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET
+    from ..goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET
+    from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS, PHONE_ENABLED_CONFIG
+    from ..vitality import HEALTH_ROM_TITLE, VitalityPlan
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = client = KirbyAmClient()
+    client.initialize_client()
+    auth = client._health_rom_auth = bytes(range(16))
+    ctx.auth = base64.b64encode(auth).decode()
+    client._health_protocol_version = 2
+    bit, checks = next(iter(client._major_chest_location_ids_by_bit.items()))
+    ctx.bizhawk_ctx.streams = object()
+    first_send = send = await stock_admission(ctx, missing=checks)
+    first_send.reset_mock()
+    client._incoming_death_link_pending = True
+    client._death_link_enabled = True
+    client._receipt_sounds.supported = True
+    client._receipt_sounds.pending.append(1)
+    client._watcher_server_ready = True
+    client._last_challenge_runtime_config_signature = (0, 1)
+    client._challenge_runtime_config_revalidate_counter = 100_000
+    ctx.slot_data.update(no_extra_lives=True)
+    preflight = {
+        (GOAL_MARKER_OFFSET, 'ROM'): GOAL_MARKER,
+        (PHONE_CONFIG_BUS_ADDRESS, 'System Bus'): PHONE_ENABLED_CONFIG,
+        (FULL_COMPLETION_MARKER_OFFSET, 'ROM'): FULL_COMPLETION_MARKER,
+        (COPY_ROOM_MARKER_OFFSET, 'ROM'): COPY_ROOM_MARKER,
+        (HUB_MARKER_OFFSET, 'ROM'): HUB_MARKER,
+        (0xA0, 'ROM'): HEALTH_ROM_TITLE,
+        (0x15F690, 'ROM'): VitalityPlan(6, 10).config_word.to_bytes(4, 'little'),
+        (data.rom_addresses['gArchipelagoInfo'], 'ROM'): auth,
+    }
+
+    side_effect = {
+        'chest': client._poll_major_chest_locations,
+        'death': client._apply_pending_death_link,
+        'challenge': client._sync_challenge_runtime_config,
+        'persistent': client._load_persistent_state,
+        'hud': client._pump_receipt_sounds,
+    }[phase]
+    monkeypatch.setattr(client, '_sync_death_link_setting', side_effect)
+    monkeypatch.setattr(client, '_sync_enemy_copy_ability_runtime_config', AsyncMock())
+    monkeypatch.setattr(client, '_sync_hub_connection_item_ownership', AsyncMock())
+    monkeypatch.setattr(client, '_received_item_history_ready', lambda _: False)
+    hit = False
+    wrong_rom = False
+
+    async def read(_, requests):
+        nonlocal hit, send, wrong_rom
+        if all((address, domain) in preflight for address, _, domain in requests):
+            return [preflight[address, domain] for address, _, domain in requests]
+        if not hit:
+            hit = True
+            if gap in ('same_slot', 'different_slot'):
+                await ctx.connection_closed()
+                ctx.auth = base64.b64encode(auth).decode()
+                send = await stock_admission(ctx, slot=2 if gap == 'different_slot' else 1, missing=checks)
+                send.reset_mock()
+                client._death_link_enabled = True
+            elif gap == 'emulator_stream':
+                ctx.bizhawk_ctx.streams = object()
+            else:
+                wrong_rom = True
+        return [
+            (bytes(16) if wrong_rom else auth) if address == data.rom_addresses['gArchipelagoInfo'] else
+            ((1 << bit).to_bytes(4, 'little') if phase == 'chest' else
+             bytes([0 if wrong_rom else 3]).ljust(size, b'\0') if phase == 'death' else
+             (11).to_bytes(size, 'little') if phase == 'persistent' else bytes(size))
+            for address, size, _ in requests
+        ]
+
+    with patch.object(bizhawk, 'read', side_effect=read), \
+            patch.object(bizhawk, 'write', new_callable=AsyncMock) as write, \
+            patch.object(bizhawk, 'guarded_write', new_callable=AsyncMock) as guarded:
+        await client.game_watcher(ctx)
+        assert hit
+        assert client._delivered_item_index == 0
+        assert client._incoming_death_link_pending is (gap != 'different_slot')
+        first_send.assert_not_awaited()
+        send.assert_not_awaited()
+        guarded.assert_not_awaited()
+        write.assert_not_awaited()
+        if phase == 'death' and gap == 'same_slot':
+            # A queued death survives expiry and is applied only by a fresh poll.
+            await client.game_watcher(ctx)
+            hp = client._native_addr('kirby_hp_native')
+            assert any(call.args[1] == [(hp, bytes(1), 'System Bus')] for call in guarded.await_args_list)
+            assert not client._incoming_death_link_pending
+
+
+@pytest.mark.asyncio
+async def test_queued_write_cannot_target_replacement_stream(stock_admission):
+    import asyncio
+    from worlds._bizhawk.context import BizHawkClientContext
+    from .. import runtime_session as runtime
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = KirbyAmClient()
+    ctx.client_handler.initialize_client()
+    ctx.auth = 'test-auth'
+    await stock_admission(ctx)
+    connector = ctx.bizhawk_ctx
+    old_writer, new_writer = AsyncMock(), AsyncMock()
+    connector.streams = (object(), old_writer)
+    entered = asyncio.Event()
+
+    async def queued_write():
+        poll = runtime.RuntimePoll(ctx, runtime.admitted_slot(ctx), connector, connector.streams, None)
+        token = runtime.active_poll.set(poll)
+        try:
+            entered.set()
+            await runtime.write(connector, [(0x02000000, b'\x01', 'System Bus')])
+        finally:
+            runtime.active_poll.reset(token)
+
+    lock = connector._lock
+    runtime.bind_connector(connector)
+    async with lock:
+        task = asyncio.create_task(queued_write())
+        await entered.wait()  # The task is suspended on the transport lock.
+        connector.streams = (object(), new_writer)
+    with pytest.raises(runtime.PollExpired):
+        await task
+    assert not lock.locked()
+    old_writer.write.assert_not_called()
+    new_writer.write.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_queued_send_popup_cannot_follow_replacement_emulator(stock_admission, monkeypatch):
+    import Utils
+    from worlds._bizhawk.context import BizHawkClientContext
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = client = KirbyAmClient()
+    client.initialize_client()
+    client._health_rom_auth = bytes(range(16))
+    ctx.auth = 'test-auth'
+    await stock_admission(ctx)
+    queued = []
+    monkeypatch.setattr(Utils, 'async_start', queued.append)
+    client._queue_send_popup(ctx, 'An item from the old poll')
+    assert len(queued) == 1
+    ctx.bizhawk_ctx.streams = object()
+    with patch.object(bizhawk, 'send_requests', new_callable=AsyncMock) as wire:
+        await queued[0]
+    wire.assert_not_awaited()

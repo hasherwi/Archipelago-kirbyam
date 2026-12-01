@@ -4,9 +4,15 @@ import json
 import os
 import pickle
 import stat
+import subprocess
+import sys
+import zipimport
+from pathlib import Path
 import zipfile
 
 import pytest
+
+from worlds.Files import APWorldContainer
 
 from .. import build
 from ..build import _REQUIRED_PACKAGE_PATHS, build_apworld_in_place, install_apworld
@@ -41,6 +47,81 @@ def test_package_manifest_does_not_mutate_source(package_source):
         with zipfile.ZipFile(package) as archive:
             built = json.loads(archive.read("kirbyam/archipelago.json"))
         assert built == {**json.loads(source), "version": version, "compatible_version": version}
+
+
+@pytest.mark.parametrize("version", [7, 8])
+def test_standalone_cli_installs_stock_loader_compatible_package(package_source, tmp_path, version):
+    manifest_path = package_source / "archipelago.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    manifest.update(world_version="0.6.0", minimum_ap_version="0.6.8", maximum_ap_version="9.0.0")
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    script = package_source / "build.py"
+    script.write_bytes(Path(build.__file__).read_bytes())
+    destination = tmp_path / "installed/kirbyam.apworld"
+    args = [sys.executable, str(script), "--skip-patch", "--non-interactive",
+            "--apcontainer-version", str(version), "--install-path"]
+    wrong_name = destination.with_name("renamed.apworld")
+    wrong_name.parent.mkdir()
+    wrong_name.write_bytes(b"previous")
+    rejected = subprocess.run([*args, str(wrong_name)], capture_output=True, text=True, check=False)
+    assert rejected.returncode != 0
+    assert "Install destination must be named kirbyam.apworld" in rejected.stderr
+    assert wrong_name.read_bytes() == b"previous"
+    assert not (package_source / "kirbyam.apworld").exists()
+
+    valid = subprocess.run([*args, str(destination)], capture_output=True, text=True, check=False)
+    assert valid.returncode == 0, valid.stderr
+    assert destination.read_bytes() == (package_source / "kirbyam.apworld").read_bytes()
+    container = APWorldContainer(str(destination))
+    # Simulate the corresponding stock container reader for a future format.
+    container.version = version
+    container.read()
+    assert container.world_version == (0, 6, 0)
+    assert container.minimum_ap_version == (0, 6, 8)
+    assert container.maximum_ap_version == (9, 0, 0)
+    assert zipimport.zipimporter(str(destination)).find_spec("worlds.kirbyam") is not None
+
+
+@pytest.mark.parametrize("bad_name", ["renamed.apworld", "kirbyam.zip", "kirbyam.APWORLD"])
+def test_install_rejects_mismatched_destination(package_source, tmp_path, bad_name):
+    artifact = build_apworld_in_place(package_source, "kirbyam")
+    destination = tmp_path / bad_name
+    destination.write_bytes(b"previous")
+    with pytest.raises(SystemExit, match="Cannot install APWorld"):
+        install_apworld(artifact, destination)
+    assert destination.read_bytes() == b"previous"
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("world_version", "0.6"),
+    ("minimum_ap_version", None),
+    ("maximum_ap_version", "0.6.0.rc1"),
+    ("minimum_ap_version", "1.0.1"),
+])
+def test_invalid_manifest_versions_cannot_replace_build_or_install(package_source, tmp_path, key, value):
+    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
+    manifest_path = package_source / "archipelago.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    manifest.update(minimum_ap_version="0.6.8", maximum_ap_version="1.0.0")
+    manifest[key] = value
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(SystemExit, match=key):
+        build_apworld_in_place(package_source, "kirbyam")
+    assert_previous_package_untouched(package_source, previous)
+
+    package = package_source / "kirbyam.apworld"
+    installed = tmp_path / "installed/kirbyam.apworld"
+    install_apworld(package, installed)
+    candidate = tmp_path / "candidate.apworld"
+    with zipfile.ZipFile(package) as original, zipfile.ZipFile(candidate, "w") as archive:
+        for name in original.namelist():
+            data = (json.dumps(dict(manifest, version=7, compatible_version=7))
+                    if name.endswith("/archipelago.json") else original.read(name))
+            archive.writestr(name, data)
+    with pytest.raises(SystemExit, match=key):
+        install_apworld(candidate, installed)
+    assert_previous_package_untouched(installed.parent, previous)
 
 
 def test_package_includes_only_runtime_assets(package_source):
@@ -272,11 +353,7 @@ def test_dynamic_starting_color_can_be_pickled_for_webhost():
 
 def test_built_apworld_generates_single_and_multi_player_archives(tmp_path):
     """Exercise the installed ZIP, including room sanity, not a loose-source import."""
-    import os
-    from pathlib import Path
     import shutil
-    import subprocess
-    import sys
 
     world_root = Path(__file__).resolve().parents[1]
     staged = tmp_path / 'kirbyam'

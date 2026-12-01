@@ -6,6 +6,7 @@ import pytest
 from NetUtils import NetworkItem
 from ..client import KirbyAmClient, _build_kirbyam_command_processor
 from ..narcolepsy import NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER_OFFSET
+from ..runtime_session import ConnectedSlot
 from ..receipts import ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key
 from .test_reset_counter_gaps import Mailbox
 
@@ -25,6 +26,7 @@ def make_client(ctx, auth=b'1234567890abcdef'):
     client.initialize_client()
     client._health_rom_auth = auth
     ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
     client._mark_received_item_history_ready(ctx, ctx.server.socket)
     ctx.client_handler = client
     return client
@@ -338,7 +340,7 @@ async def test_missing_offer_counter_cannot_confirm_transient(receipt_env, monke
 
 
 @pytest.mark.asyncio
-async def test_scope_change_on_same_handler_does_not_reuse_index_sets(receipt_env):
+async def test_scope_change_on_same_handler_does_not_reuse_index_sets(receipt_env, synthetic_slot_admission):
     ctx = receipt_env
     ctx.items_received = [NetworkItem(3860027, 42, 1)]
     client = make_client(ctx)
@@ -346,6 +348,7 @@ async def test_scope_change_on_same_handler_does_not_reuse_index_sets(receipt_en
     await drain(client, ctx, Mailbox(client), display)
     ctx.slot = 2
     ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    client.on_package(ctx, 'Connected', {})
     client.on_package(ctx, 'ReceivedItems', {'index': 0})
     box = Mailbox(client)
     await drain(client, ctx, box, display)

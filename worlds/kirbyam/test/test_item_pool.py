@@ -1,20 +1,23 @@
 # mypy: ignore-errors
 
+import json
 import random
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
-from collections import Counter
 
 import pytest
 
 from BaseClasses import ItemClassification
+from Options import OptionError
 
-from ..starting_mirror import STARTING_MIRROR_ITEM_ID
 from .. import KirbyAmWorld
 from ..data import BASE_OFFSET, LocationCategory, data, load_json_data
 from ..items import get_item_classification
 from ..locations import KirbyAmLocation
 from ..options import OneHitMode, RandomizeShards
+from ..starting_mirror import STARTING_MIRROR_ITEM_ID
+from .support.integration_generation import generate_from_player_yamls, load_multidata_from_archive
 
 
 class _DummyMultiWorld:
@@ -1058,3 +1061,75 @@ def test_linked_filler_respects_all_kirby_members(tmp_path, split_restrictions):
         if loc.item is not None and loc.item.player == group and loc.item.name in KirbyAmWorld.ACTIVE_FILLER_POOL
     }
     assert replacements and replacements <= {"Cell Phone Battery", "Invincibility Candy"}
+
+
+def _plando_kirby_yaml(name, *, links=None, planned=None):
+    game = KirbyAmWorld.game
+    options = {"area_keys": True, "room_sanity": True, "ability_gating": True}
+    if links is not None:
+        options["item_links"] = [links]
+    if planned is not None:
+        options["plando_items"] = planned
+    return json.dumps({"name": name, "game": game, game: options})
+
+
+@pytest.mark.parametrize("plan_type", ["missing_private", "excluded_from_link", "explicit_extra"])
+def test_pool_plando_checks_linked_stone_in_stock_generation(tmp_path, caplog, plan_type):
+    stone = "Stone Ability"
+    link = {"name": "Copy Abilities", "item_pool": [stone], "replacement_item": None}
+    if plan_type == "excluded_from_link":
+        link.update(item_pool=[stone, "Sword Ability"], exclude=[stone])
+    plan = {"item": stone, "location": "Room 1-CENTRAL_CIRCLE", "force": True}
+    if plan_type == "explicit_extra":
+        plan["from_pool"] = False
+    players = (
+        _plando_kirby_yaml("First", links=link, planned=[plan]),
+        _plando_kirby_yaml("Second", links=link),
+    )
+    if plan_type == "missing_private":
+        with pytest.raises(OptionError, match=r"Item Link 'Copy Abilities'.*'Stone Ability'.*from-pool plando"):
+            generate_from_player_yamls(tmp_path, 526, *players)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, *players)
+    assert not mw.get_unfilled_locations()
+    assert "Could not remove" not in caplog.text
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"]
+    code = KirbyAmWorld.item_name_to_id[stone]
+    owners = Counter(award[1] for checks in locations.values() for award in checks.values() if award[0] == code)
+    check = mw.get_location(plan["location"], 1).address
+    assert tuple(locations[1][check]) == (code, 1, ItemClassification.progression)
+    group, = mw.groups
+    if plan_type == "explicit_extra":
+        assert owners == {1: 1, group: 1}
+    else:
+        assert owners == {1: 1, 2: 1}
+        sword_code = KirbyAmWorld.item_name_to_id["Sword Ability"]
+        assert any(award[:2] == (sword_code, group) for checks in locations.values() for award in checks.values())
+
+
+@pytest.mark.parametrize("explicit_extra", [False, True])
+def test_pool_plando_distinguishes_real_and_extra_area_keys_without_links(tmp_path, caplog, explicit_extra):
+    key = "Moonlight Mansion - Area Key"
+    plans = [
+        {"item": key, "location": "Room 1-CENTRAL_CIRCLE", "force": True},
+        {"item": key, "location": "Room 1-01", "force": True, "from_pool": not explicit_extra},
+    ]
+    player = _plando_kirby_yaml("First", planned=plans)
+    if not explicit_extra:
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of .*Moonlight Mansion"):
+            generate_from_player_yamls(tmp_path, 526, player)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, player)
+    assert not mw.get_unfilled_locations()
+    assert "Could not remove" not in caplog.text
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"][1]
+    code = KirbyAmWorld.item_name_to_id[key]
+    assert {check for check, award in locations.items() if award[:2] == (code, 1)} == {
+        mw.get_location(plan["location"], 1).address for plan in plans
+    }

@@ -8,6 +8,7 @@ import pytest
 
 from ..client import KirbyAmClient
 from ..data import data
+from ..runtime_session import ConnectedSlot
 from ..rom import KirbyAmPatchExtension
 from ..vitality import HEALTH_ROM_TITLE, LEGACY_ROM_TITLE, VitalityPlan, VITALITY_ITEM_IDS
 
@@ -18,6 +19,7 @@ def _identity(client: Any, ctx: Any, version: int = 2, minimum: int = 1,
     client._health_protocol_version = version
     client._health_rom_auth = auth
     ctx.auth = base64.b64encode(auth).decode()
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
     ctx.slot_data.update(health_protocol_version=version, minimum_health=minimum, maximum_health=maximum)
     return {
         (0x0900FFC8, 'System Bus'): bytes(12),  # pre-Phone ROM bus probe

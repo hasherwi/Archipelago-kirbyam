@@ -3,7 +3,7 @@ import base64
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from worlds import _bizhawk as bizhawk
+from . import runtime_session as runtime
 from .data import data
 
 COPY_ROOM_ITEM_ID = data.item_key_to_id["COPY_ABILITY_ROOM_ACCESS"]
@@ -82,9 +82,9 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         return False
     if len(auth) != 16:
         return False
-    raw = await bizhawk.read(ctx.bizhawk_ctx, [
+    raw = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"), (0xF00000, 16, "ROM")])
-    fence = await bizhawk.read(ctx.bizhawk_ctx, [
+    fence = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), (0xF00000, 16, "ROM")])
     if (session != _session(ctx) or ctx.slot_data is not slot or not history_ready(ctx)
             or any(type(slot.get(key, missing)) is not type(value) or slot.get(key, missing) != value
@@ -99,7 +99,7 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         return True
     # The native handler checks the epoch, selected/loaded file, live task and
     # saved seed identity again. Publish request epoch last, never write WORLD.
-    return await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+    return await runtime.guarded_write(ctx.bizhawk_ctx, [
         (COPY_ROOM_REQUEST_ADDRESS + 4, (1).to_bytes(4, "little"), "System Bus"),
         (COPY_ROOM_REQUEST_ADDRESS, snapshot.epoch.to_bytes(4, "little"), "System Bus"),
     ], [

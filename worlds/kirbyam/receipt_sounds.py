@@ -2,7 +2,7 @@
 from collections import deque
 from struct import pack, unpack
 
-import worlds._bizhawk as bizhawk
+from . import runtime_session as runtime
 
 CUE_ROM_OFFSET = 0x1000020
 CUE_ROM_MARKER = b"APCUE01\0"
@@ -38,13 +38,13 @@ class ReceiptSounds:
         if not self.pending or self.supported is False:
             return
         if self.supported is None:
-            marker, = await bizhawk.read(transport, [(CUE_ROM_OFFSET, len(CUE_ROM_MARKER), "ROM")])
+            marker, = await runtime.read(transport, [(CUE_ROM_OFFSET, len(CUE_ROM_MARKER), "ROM")])
             self.supported = marker == CUE_ROM_MARKER
             if not self.supported:
                 self.pending.clear()
                 return
 
-        mailbox, native_frame = await bizhawk.read(transport, [
+        mailbox, native_frame = await runtime.read(transport, [
             (CUE_MAILBOX, 12, BUS), (frame_addr, 4, BUS),
         ])
         if len(mailbox) != 12 or len(native_frame) != 4:
@@ -66,7 +66,7 @@ class ReceiptSounds:
         # Publish request last. Guard the ROM and idle state atomically; a
         # connector exception after write is ambiguous, not a safe retry.
         self.in_flight = token
-        if not await bizhawk.guarded_write(transport, [
+        if not await runtime.guarded_write(transport, [
             (CUE_MAILBOX + 4, bytes(4), BUS),
             (CUE_MAILBOX, pack("<I", token), BUS),
         ], [

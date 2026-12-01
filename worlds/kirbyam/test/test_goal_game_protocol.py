@@ -46,7 +46,7 @@ def test_checks_offline_reconnect_and_fenced_identity(monkeypatch, mutation):
         if mutation == 'disconnect': ctx.server.socket.closed = True
         if mutation == 'slot_data': ctx.slot_data = dict(ctx.slot_data)
         return [bytes(12) if mutation == 'epoch' else raw[:12], bytes(20) if mutation == 'record_change' else record, bytes(16) if mutation == 'auth' else auth]
-    monkeypatch.setattr(goals.bizhawk, 'read', read)
+    monkeypatch.setattr(goals.runtime.bizhawk, 'read', read)
     asyncio.run(goals.poll_goal_games(ctx))
     if mutation != 'none':
         assert messages == []
@@ -85,7 +85,7 @@ def test_each_completion_reports_exact_location_without_copy_room_ownership(monk
     async def read(_ctx, requests):
         return [raw if requests[0][1] == 36 else raw[:12], record, auth]
 
-    monkeypatch.setattr(goals.bizhawk, 'read', read)
+    monkeypatch.setattr(goals.runtime.bizhawk, 'read', read)
     asyncio.run(goals.poll_goal_games(ctx))
     assert messages == [{'cmd': 'LocationChecks', 'locations': [3960700 + bit]}]
 
@@ -106,6 +106,6 @@ def test_old_layout_and_permission_only_records_never_report_goals(monkeypatch, 
     record = auth + struct.pack('<I', flags)
     async def read(_ctx, requests):
         return [raw if requests[0][1] == 36 else raw[:12], record, auth]
-    monkeypatch.setattr(goals.bizhawk, 'read', read)
+    monkeypatch.setattr(goals.runtime.bizhawk, 'read', read)
     asyncio.run(goals.poll_goal_games(ctx))
     assert messages == []

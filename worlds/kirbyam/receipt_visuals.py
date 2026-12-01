@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from struct import pack, unpack
 from time import monotonic
 
-import worlds._bizhawk as bizhawk
+from . import runtime_session as runtime
 
 from .reward_art_types import (
     CUSTOM_STATUE_ART_MARKER, CUSTOM_STATUE_ART_ROM_OFFSET, CUSTOM_STATUE_REWARDS,
@@ -142,7 +142,7 @@ class ReceiptVisuals:
         if not self.pending and not self.in_flight:
             return
         if self.supported is None:
-            marker, = await bizhawk.read(transport, [(VISUAL_ROM_OFFSET, len(VISUAL_ROM_MARKER), "ROM")])
+            marker, = await runtime.read(transport, [(VISUAL_ROM_OFFSET, len(VISUAL_ROM_MARKER), "ROM")])
             if not current():
                 return
             self.supported = marker == VISUAL_ROM_MARKER
@@ -153,7 +153,7 @@ class ReceiptVisuals:
             if not self.pending and not self.in_flight:
                 return
 
-        mailbox, native_frame = await bizhawk.read(transport, [
+        mailbox, native_frame = await runtime.read(transport, [
             (VISUAL_MAILBOX, 16, BUS), (frame_addr, 4, BUS),
         ])
         if len(mailbox) != 16 or len(native_frame) != 4 or not current():
@@ -167,7 +167,7 @@ class ReceiptVisuals:
                     # exact unconsumed request in this ROM; never clear its
                     # result or associated active/ready state. If native already
                     # consumed it, this guard fails and the next poll drains it.
-                    await bizhawk.guarded_write(transport, [
+                    await runtime.guarded_write(transport, [
                         (VISUAL_MAILBOX, bytes(4), BUS),
                     ], [
                         (auth_offset, auth, "ROM"),
@@ -196,7 +196,7 @@ class ReceiptVisuals:
         area_key_guard = []
         if RewardArt.KEY_RAINBOW + 1 <= opcode <= RewardArt.KEY_COPY_ROOM + 1:
             if self._area_key_art_header is None:
-                header, = await bizhawk.read(transport, [(AREA_KEY_ART_HEADER_OFFSET, 12, "ROM")])
+                header, = await runtime.read(transport, [(AREA_KEY_ART_HEADER_OFFSET, 12, "ROM")])
                 if not current():
                     return
                 self._area_key_art_header = bytes(header)
@@ -216,7 +216,7 @@ class ReceiptVisuals:
                 area_key_guard = [(AREA_KEY_ART_HEADER_OFFSET, header, "ROM")]
         elif opcode - 1 in CUSTOM_STATUE_REWARDS:
             if self.custom_statue_art_supported is None:
-                marker, = await bizhawk.read(transport, [
+                marker, = await runtime.read(transport, [
                     (CUSTOM_STATUE_ART_ROM_OFFSET, len(CUSTOM_STATUE_ART_MARKER), "ROM"),
                 ])
                 if not current():
@@ -238,7 +238,7 @@ class ReceiptVisuals:
         self.in_flight = token
         self._in_flight_item = item
         old_token, self._last_token = self._last_token, token
-        written = await bizhawk.guarded_write(transport, [
+        written = await runtime.guarded_write(transport, [
             (VISUAL_MAILBOX + 4, bytes(4), BUS),
             (VISUAL_MAILBOX, pack("<I", token), BUS),
         ], [
