@@ -3,9 +3,23 @@ from pathlib import Path
 
 import pytest
 from .. import check_accessibility
-from ..peg_traversal import KirbyAmRoom16SourceError
+from ..logic_aware_shuffle import KirbyAmRoom16SourceError
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
 from .support.check_accessibility import audit_local_checks
+
+
+def _omit_later_east_statue_witness(monkeypatch):
+    """Reproduce the historical route catalog as well as the draw order."""
+    from .. import conditional_routes
+
+    mode_scoped_graphs = conditional_routes.mode_scoped_graphs
+
+    def historical(row, *args, **kwargs):
+        if row["id"] == "switch_533_room16":
+            return ()
+        return mode_scoped_graphs(row, *args, **kwargs)
+
+    monkeypatch.setattr(conditional_routes, "mode_scoped_graphs", historical)
 
 
 def _emulate_legacy_room_statues(monkeypatch):
@@ -30,11 +44,12 @@ def _emulate_legacy_room_statues(monkeypatch):
 def test_exact_ci_seed_exhaustion_and_full_archive(monkeypatch, tmp_path, historical_statues, cap,
                                                   attempts, winning_seed):
     import worlds.kirbyam as kirby
+    _omit_later_east_statue_witness(monkeypatch)
     if historical_statues:
         # Replay the former grant rules only for the historical failure control.
         _emulate_legacy_room_statues(monkeypatch)
 
-    original = kirby.validate_peg_assignment
+    original = kirby.select_source_assignment
     validate = check_accessibility.validate_all_checks
     draws = 0
     last = None
@@ -56,13 +71,14 @@ def test_exact_ci_seed_exhaustion_and_full_archive(monkeypatch, tmp_path, histor
         if cap is not None:
             kwargs['max_attempts'] = cap
             kwargs['allow_room16_shuffle_repair'] = False
+        kwargs["logic_aware_shuffle"] = False
         return original(initial, counted, statues, **kwargs)
 
     def audit(world, players):
         audited.append(world)
         return validate(world, players)
 
-    monkeypatch.setattr(kirby, 'validate_peg_assignment', select)
+    monkeypatch.setattr(kirby, 'select_source_assignment', select)
     monkeypatch.setattr(check_accessibility, 'validate_all_checks', audit)
     fixture = Path(__file__).parent / 'data/fuzz_room16_source_budget_202.yaml'
     if winning_seed is None:
@@ -86,19 +102,19 @@ def test_exact_ci_seed_exhaustion_and_full_archive(monkeypatch, tmp_path, histor
 
 def test_room16_prerequisite_short_circuits_without_reordering_candidates(monkeypatch):
     from types import SimpleNamespace
-    from .. import peg_traversal as peg, traversal_rules as rules, wheel_traversal as wheel
+    from .. import logic_aware_shuffle as planner, traversal_rules as rules, wheel_traversal as wheel
     policies = [{'mode': 1, 'seed': index} for index in range(3)]
-    monkeypatch.setattr(peg, 'SourcePolicy', lambda raw, statues: SimpleNamespace(mode=1, policy=raw))
+    monkeypatch.setattr(planner, 'SourcePolicy', lambda raw, statues: SimpleNamespace(mode=1, policy=raw))
     checked = []
     monkeypatch.setattr(rules, 'static_room16_witness', lambda p, **kwargs: p.policy['seed'] > 0)
     def wheel_check(p):
         checked.append(p.policy['seed'])
         return p.policy['seed'] == 2
     monkeypatch.setattr(wheel, 'static_wheel_witness', wheel_check)
-    monkeypatch.setattr(peg, '_assignment_has_witness', lambda *args: True)
+    monkeypatch.setattr(planner, 'assignment_has_peg_witness', lambda *args, **kwargs: True)
     monkeypatch.setattr(rules, 'static_extra_witness', lambda *args, **kwargs: True)
     stream = iter(policies[1:])
-    result = peg.validate_peg_assignment(policies[0], lambda: next(stream), False,
+    result = planner.select_source_assignment(policies[0], lambda: next(stream), False,
                                        max_attempts=3, require_room16=True)
     assert result is policies[2]
     assert checked == [1, 2]
@@ -110,7 +126,7 @@ def test_room16_prerequisite_short_circuits_without_reordering_candidates(monkey
     ("fixture", "seed", "initial_policy_seed", "weight", "completion", "natural_policy_seed"),
     [
         ("369", 89287592, 6697895001130690181, 83, False, 39282560134454757),
-        ("497", 353521934, 16414413953470095692, 96, True, 5719372416106836257),
+        ("497", 353521934, 16414413953470095692, 96, True, 7017083540016299060),
     ],
     ids=["CI-369-room-sanity", "CI-497-full-completion"],
 )
@@ -128,16 +144,18 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         ROOM16_FOLEY_SWAP, build_enemy_copy_spoiler_rows,
     )
     from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch
-    from ..room16_timer import ROM_OFFSET
+    from ..conditional_routes import Room16TimerContract as timer
     from ..traversal import SourcePolicy
-    from ..traversal_rules import static_room16_witness
+    from ..traversal_rules import graph_succeeds, static_extra_witness, static_room16_witness, target_graphs
+    from ..traversal_data import graph_items, room_traversal_targets
 
+    _omit_later_east_statue_witness(monkeypatch)
     if historical_statues:
         # Retain the exact CI repair regressions under the grant semantics
         # that exhausted the natural stream. Production fixed statues are
         # separately required to use their first natural qualifying policy.
         _emulate_legacy_room_statues(monkeypatch)
-    select = kirby.validate_peg_assignment
+    select = kirby.select_source_assignment
     validate = check_accessibility.validate_all_checks
     audited = []
 
@@ -146,13 +164,14 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         assert kwargs['require_room16'] == (not completion)
         assert kwargs['room16_for_completion'] == completion
         assert kwargs['allow_room16_shuffle_repair']
+        kwargs['logic_aware_shuffle'] = False  # Replay the historical retry stream.
         return select(initial, *args, **kwargs)
 
     def audit(world, players):
         audited.append(world)
         return validate(world, players)
 
-    monkeypatch.setattr(kirby, 'validate_peg_assignment', capture)
+    monkeypatch.setattr(kirby, 'select_source_assignment', capture)
     monkeypatch.setattr(check_accessibility, 'validate_all_checks', audit)
     archive = generate_archive_from_fixture(
         Path(__file__).parent / f'data/fuzz_room16_source_budget_{fixture}.yaml', tmp_path, seed=seed,
@@ -177,6 +196,21 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
     if not historical_statues:
         assert ROOM16_FOLEY_SWAP not in policy
         assert policy['seed'] == natural_policy_seed
+        if fixture == "497":
+            # The old winner still qualifies for Room16, but its only Olive
+            # cannon witness exceeds the Standard carry limit.
+            old = SourcePolicy({**policy, 'seed': 5719372416106836257}, True)
+            current = SourcePolicy(policy, True)
+            olive, = [row for row in room_traversal_targets('fuse') if row['id'] == 'fuse_827']
+            graphs = target_graphs(olive, False, advanced=False)
+
+            def olive_source(resolver, *, unlimited=False):
+                return any(graph_succeeds(graph, resolver, graph_items(graph), False,
+                                          retries=False, advanced=unlimited) for graph in graphs)
+
+            assert static_room16_witness(old) and olive_source(old, unlimited=True)
+            assert not olive_source(old) and not static_extra_witness(old)
+            assert olive_source(current) and static_extra_witness(current)
         assert world.early_items[1].get("Stone Ability", 0) == 0
         return
 
@@ -202,7 +236,7 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         source, = (row for row in ABILITY_SOURCES if row.key == source_key)
         patched_id = ABILITY_NAME_TO_ID[new[source.kind, source_key]]
         assert all(patched[address] == patched_id for address in source.addresses)
-    assert patched[ROM_OFFSET:ROM_OFFSET + 2] == b'\x00\x00'
+    assert patched[timer.ROM_OFFSET:timer.ROM_OFFSET + 2] == b'\x00\x00'
 
 
 @pytest.mark.parametrize("existing", ["none", "local request", "global request", "precollected", "planned", "not needed"])

@@ -82,6 +82,36 @@ def test_missing_or_malformed_tracker_data_fails_explicitly(slot):
         KirbyAmWorld.interpret_slot_data(slot)
 
 
+@pytest.mark.parametrize(("seed_options", "path", "replacement", "error"), [
+    ({"goal": "defeat_area_boss"}, ("tracker", "options", "goal"), 1, "goal"),
+    ({"goal": "defeat_any_area_boss"}, ("tracker", "options", "goal"), True, "goal"),
+    ({"goal": "defeat_area_boss_count", "required_area_bosses": 3},
+     ("tracker", "options", "required_area_bosses"), 1, "required area boss count"),
+    ({"goal": "defeat_area_boss_count", "required_area_bosses": 3},
+     ("required_area_bosses",), "3", "required area boss count"),
+    ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
+     ("goal_configured_area_boss_key",), "BOSS_DEFEAT_5", "configured area boss"),
+    ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
+     ("tracker", "options", "configured_area_boss"), 5, "configured area boss"),
+    ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
+     ("configured_area_boss",), False, "configured area boss"),
+])
+def test_tracker_and_live_client_reject_disagreeing_goal_contract(seed_options, path, replacement, error):
+    from ..client import _current_seed_slot
+
+    world = setup_multiworld(KirbyAmWorld, seed=1054, options=seed_options).worlds[1]
+    slot = json.loads(json.dumps(world.fill_slot_data()))
+    assert _current_seed_slot(slot)
+    assert KirbyAmWorld.interpret_slot_data(slot) == slot
+    parent = slot
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = replacement
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"Invalid Kirby tracker {error}"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
 @pytest.mark.parametrize("mode", [1, 2])
 def test_tracker_schema_distinguishes_fixed_copy_room_statues(mode):
     from ..traversal_data import graph_items
@@ -101,7 +131,8 @@ def test_tracker_schema_distinguishes_fixed_copy_room_statues(mode):
         reconstruct(legacy)
 
     restored = reconstruct(slot)
-    assert restored.worlds[1]._enemy_copy_ability_policy == original.worlds[1]._enemy_copy_ability_policy
+    # JSON serializes the Shuffle swap tuples as lists; compare the exact slot representation.
+    assert restored.worlds[1]._enemy_copy_ability_policy == slot["enemy_copy_ability_policy"]
     for mw in (original, restored):
         world = mw.worlds[1]
         state = CollectionState(mw)
@@ -302,7 +333,7 @@ def test_phone_profile_and_ownership_roundtrip(qualified, starting_phone):
 
 
 def test_candy_linked_fuse_restores_separate_seed_intent_and_preserves_legacy_rule():
-    from .. import candy912_fuse
+    from ..conditional_routes import CANDY_FUSE as candy912_fuse
     from ..data import data
 
     original = setup_multiworld(KirbyAmWorld, seed=912, options={
@@ -324,3 +355,27 @@ def test_candy_linked_fuse_restores_separate_seed_intent_and_preserves_legacy_ru
             assert chest.access_rule(state) is expected
     with pytest.raises(ValueError, match="linked fuse patch contract"):
         reconstruct({**slot, candy912_fuse.SLOT_KEY: 1})
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_beam_gate_matches_the_seed_not_the_current_catalog(legacy):
+    from .test_beam538_crossover import EDGE, UPSTREAM
+
+    original = setup_multiworld(KirbyAmWorld, seed=773, options={
+        "ability_randomization_mode": 0, "ability_gating": 1, "area_keys": 0,
+    })
+    slot = json.loads(json.dumps(original.worlds[1].fill_slot_data()))
+    if legacy:
+        slot["ability_gateable_abilities"].remove("Beam")
+    world = reconstruct(slot).worlds[1]
+    state = CollectionState(world.multiworld)
+    edge = world.multiworld.get_entrance(EDGE, 1)
+    state.can_reach_region = lambda name, player: name == UPSTREAM
+    assert edge.access_rule(state) is legacy
+    state.collect(world.create_item("Beam Ability"), prevent_sweep=True)
+    assert edge.access_rule(state)
+    assert world.fill_slot_data()["ability_gateable_abilities"] == slot["ability_gateable_abilities"]
+    # The prior supported schema-2 slot omitted Beam from the random pool too.
+    pool = Counter(item.name for item in world.multiworld.itempool)
+    assert pool["Beam Ability"] == (0 if legacy else 1)
+    assert pool["Ice Ability"] == 1

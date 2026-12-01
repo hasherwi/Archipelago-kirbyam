@@ -17,8 +17,7 @@ io: Any = protocol.io
 @pytest.mark.asyncio
 @pytest.mark.parametrize('normal', [[], [NetworkItem(3860026, 3960566, 1)]])
 @pytest.mark.parametrize('copies', [1, 2])
-async def test_stock_precollects_recover_unique_vitality_after_cold_ram_reset(
-    mock_bizhawk_context: Any, normal: list[NetworkItem], copies: int,
+async def test_stock_precollects_recover_unique_vitality_after_cold_ram_reset(synthetic_slot_admission, mock_bizhawk_context: Any, normal: list[NetworkItem], copies: int,
 ) -> None:
     ctx = mock_bizhawk_context
     client = await validated_client(ctx)

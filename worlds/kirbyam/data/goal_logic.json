@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "dark_mind_prerequisite_event": "Defeat Dark Meta Knight (Dimension Mirror)",
+  "retired_goal": {"slot_option": 3, "goal_location": "GOAL_HIDDEN_AREA_BOSS"},
+  "area_boss_targets": {
+    "king_golem": {"location": "BOSS_DEFEAT_2", "name": "King Golem (Moonlight Mansion)"},
+    "moley": {"location": "BOSS_DEFEAT_6", "name": "Moley (Cabbage Cavern)"},
+    "kracko": {"location": "BOSS_DEFEAT_1", "name": "Kracko (Mustard Mountain)"},
+    "mega_titan": {"location": "BOSS_DEFEAT_7", "name": "Mega Titan (Carrot Castle)"},
+    "gobbler": {"location": "BOSS_DEFEAT_4", "name": "Gobbler (Olive Ocean)"},
+    "wiz": {"location": "BOSS_DEFEAT_5", "name": "Wiz (Peppermint Palace)"},
+    "dark_meta_knight": {"location": "BOSS_DEFEAT_8", "name": "Dark Meta Knight (Radish Ruins)"},
+    "master_hand_crazy_hand_pair": {"location": "BOSS_DEFEAT_3", "name": "Master Hand + Crazy Hand (Candy Constellation)"}
+  },
+  "goals": {
+    "capture_the_flag": {
+      "goal_event": "Capture the Flag"
+    },
+    "dark_mind": {
+      "goal_location": "GOAL_DARK_MIND",
+      "all_of": ["all_shards", "dark_mind_prerequisite_event"]
+    },
+    "defeat_any_area_boss": {
+      "goal_location": "GOAL_ANY_AREA_BOSS",
+      "all_of": [{"reachable_bosses": 1}]
+    },
+    "defeat_area_boss": {
+      "goal_location": "GOAL_CONFIGURED_AREA_BOSS",
+      "all_of": ["configured_boss"]
+    },
+    "defeat_area_boss_count": {
+      "goal_location": "GOAL_AREA_BOSS_COUNT",
+      "all_of": [{"reachable_bosses": {"option": "required_area_bosses"}}]
+    },
+    "full_completion": {
+      "goal_location": "GOAL_100_PERCENT",
+      "all_of": [
+        "dark_mind_prerequisite_event",
+        "completion_items",
+        "completion_rooms",
+        "completion_checks"
+      ]
+    }
+  }
+}

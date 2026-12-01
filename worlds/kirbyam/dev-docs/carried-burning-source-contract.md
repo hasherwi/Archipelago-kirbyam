@@ -246,3 +246,35 @@ placements. Replaying those placements under the new rules also remains rejected
 counterfactual safety check, not a generated seed or a claim that adding physical
 routes alone reduces reachability. No guard, retry budget, starting inventory, or
 accessibility option was weakened to make the test pass.
+
+
+## Native 141 fixed Shuffle Smash
+
+Seed 105100, Standard fixed Shuffle with randomized statues and zero No
+Ability weight, assigned Smash to the original west n190 statue 0x088B7DA0
+(STATUE:3538FC). The playtest was ungated, with Area Keys off. The separate
+Normal approach from lower, pre-rope n143 took the native (1,18) door to the
+right side of n190 and flew across to the west statue without touching the
+east one. The installed witness requires that specific n143 AP region to be
+reachable first; it does not use the metal-gated inner or east region to
+justify acquiring Smash. All carrier edges are in Rainbow Route; the normal
+world approach still enforces any applicable Area Keys.
+
+The carried route takes two transitions: n190 (14,8) to lower n143, then
+to n141 lower right. The startup-only fixture begins separately at the west
+statue. P1 hurt protection was used for the lower n141 approach, not for the
+two banks. At stock timing the left bank (5-6,7-8) cleared at frames
+3468-3469 and Kirby crossed x112 at 3690. Omitting the left attack left all
+four blocks intact. Controller trace SHA-256:
+d732ea6baf50d8ceb8967c6dfb8818bd344857cbee582ae95ef93ac6a6688954.
+
+The continuous extension clears the right bank (27-28,9-10) at frames
+4354 and 4416, crosses x464 at 4473, and reaches x600 at 4649. Omitting the
+right attack leaves that bank intact. There are no additional writes.
+Controller trace SHA-256:
+1d540e68fc08901e5f2ce18237826b00a7582502b40ea035f43aeca4b54c7637.
+
+Only these two forward edges use the new source. Require a matching fixed
+Smash grant and, when gated, its permission. Do not infer reverse travel,
+room-reload persistence, live RNG retries, One-Hit feasibility, AP server
+acknowledgment, or a Normal-only route from this proof.

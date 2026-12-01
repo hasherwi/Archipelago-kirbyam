@@ -62,8 +62,9 @@ The generated ROM carries two seed-specific configuration masks:
 
 `rom.py` always writes both words. The statue mask is built from the same
 normalized pool used for static table writes, so runtime and fallback behavior
-agree on the custom whitelist and `ability_randomization_minny`. The masks are
-in ROM rather than new mailbox fields so they are available before BizHawk
+agree on the custom whitelist and always exclude Mini, regardless of the
+legacy `ability_randomization_minny` field. The masks are in ROM rather than new
+mailbox fields so they are available before BizHawk
 connects and do not change the client transport layout. Once connected, the
 client remains authoritative for the live gate and unlock masks.
 
@@ -75,7 +76,7 @@ state.
 
 ## Option matrix
 
-| Configuration | Regular statue behavior |
+| Configuration | Participating world statue behavior |
 |---|---|
 | Randomization off | Native ability; locked gated abilities become Normal. |
 | Statues toggle off | Native ability in every mode; gating still applies. |
@@ -83,12 +84,32 @@ state.
 | Completely random + statues on | Fresh per-touch draw from the statue-specific, currently unlocked pool. |
 | Ability gating off | No abilities are removed from the configured statue pool. |
 | Ability gating on | Locked gateable abilities are excluded before the random draw. |
-| Custom whitelist | Runtime mask contains exactly the supported whitelisted abilities. |
-| Minny off | Mini is removed from both static and live statue pools. |
+| Custom whitelist | Statue pools use the supported whitelist, except Mini. |
+| Minny | The legacy setting has no effect on statues. Mini is excluded from both static and live statue pools. |
 | No-ability weight | Ignored by statues; randomized statues always draw an ability when one is available. |
 | Passive enemies | Does not affect statues. |
 | Minibosses / boss spawns | Do not affect statues. |
+| Copy Ability Room (native room 970) | Always uses the retail grant. No Shuffle assignment or Completely Random reroll applies. Ability gating still applies. |
 | Master Sword stand | Never randomized; final gating authority remains available. |
+
+## Physical statue inventory
+
+The 19 shared retail table slots back 95 fixed ordinary placements:
+57 in the main world, 19 in the fixed Copy Ability Room (native room 970), and
+19 in the Boss Endurance starting room (950). These are placements, not 95
+independent patch offsets. Boss Endurance is not an Adventure ability source.
+
+The Boss Endurance controller in room 951 spawns two distinct choices from the
+same 19 slot keys (`src/ability_objects.c`, `sub_080AA6F8` and `sub_080AA588`).
+Those two children are cataloged separately from the fixed placements and have
+no guaranteed native grant. Retouching a child does not change its selected
+retail index. Completely Random mode can still reroll the ability through the
+ordinary statue touch hook. The [native acceptance evidence](generated-statue-native-acceptance.json)
+verifies local vanilla and shuffled contact and retouch, including gating a
+locked grant. It does not verify Completely Random in room 951, a new controller
+selection after a room reset, or an Adventure route. The Master Sword stand in
+room 801 is separate and is not patched as an ordinary statue. An inventory
+placement alone does not prove acquisition or access within the carry limit.
 
 ## Telemetry
 
@@ -103,8 +124,11 @@ active Kirby index. Telemetry is diagnostic only and does not control gameplay.
   header, covering callsite boundaries, mode/toggle behavior, gating masks,
   empty pools, uniform set-bit selection, and transition-flag preservation.
 - `test_enemy_copy_ability_runtime_patch.py` covers the generated statue mask,
-  custom whitelists, Minny inclusion/exclusion, no-ability independence, and
+  custom whitelists, fixed Mini exclusion, no-ability independence, and
   disabled combinations.
+- `test_ability_source_inventory.py` checks every fixed placement against the
+  retail patch slots, the two dynamic choices, and static/live Mini exclusion
+  under both legacy setting values.
 - `test_rom_tokens.py` verifies both per-seed mask writes, exact little-endian
   encoding, gating-on/off behavior, and one-write semantics.
 - `test_statue_runtime_config.py` covers structured and legacy client runtime

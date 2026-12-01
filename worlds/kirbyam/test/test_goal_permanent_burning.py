@@ -93,10 +93,12 @@ def test_historical_raw_fingerprints_after_reviewed_extensions() -> None:
     assert {'mini_321_right_lower/local', 'fuse_323/local'} <= set(baseline)
     assert set(baseline) | {target + "/" + witness for target, witness in CASES} <= set(current)
     assert {key: current[key] for key in baseline} == baseline
+    from .support.stock_short_carrier_history import before_stock_short_target
+
     for row in room_traversal_targets('metal'):
         if row['id'] in TARGETS:
             assert 'requires_guaranteed_source' not in row
-            assert len(row['graphs']) == 3
+            assert len(before_stock_short_target(row)['graphs']) == 3
 
 
 @pytest.mark.parametrize('target,witness', CASES)

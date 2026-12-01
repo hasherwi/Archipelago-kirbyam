@@ -40,8 +40,11 @@ from .hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
 from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
 from .enemy_ability_data import ABILITY_NAME_TO_ID
-from .enemy_ability_data import STARTING_COPY_ABILITIES, resolve_slot_gateable_abilities, starting_copy_abilities
-from .generated_hub_switch_contract import HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY
+from .enemy_ability_data import resolve_slot_gateable_abilities
+from .generated_hub_switch_contract import (
+    HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
+    HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY,
+)
 from .health import (
     MAXIMUM_HEALTH_DEFAULT,
     MINIMUM_HEALTH_DEFAULT,
@@ -53,6 +56,15 @@ from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET,
                        validate_health_protocol)
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
 from .options import Goal, OneHitMode, RANDOM_AREA_BOSS_SLOT_KEY
+from .goal_reporting_data import (
+    AREA_BOSS_NAMES,
+    BOSS_DEFEAT_LOCATION_IDS,
+    configured_area_boss_key,
+    required_area_boss_count,
+    validate_tracker_goal_binding,
+    LEGACY_HIDDEN_BOSS_GOAL_OPTION as _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
+    goal_location_ids_by_option,
+)
 from .types import KirbyAmBizHawkClientContext
 
 if TYPE_CHECKING:
@@ -72,20 +84,6 @@ _AI_STATE_ADDR_WIDTH = 4
 _AI_STATE_TUTORIAL = 100
 _GOAL_STATE_DARK_MIND_CLEAR = 9999
 _GOAL_STATE_FULL_CLEAR = 10000
-# Legacy v0.2/v0.3 slot-data value retained only so newer clients can finish
-# already-generated defeat_random_hidden_area_boss seeds. New generation never
-# emits goal value 3 after Issue #872.
-_LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS = 3
-_GOAL_BOSS_NAMES: dict[str, str] = {
-    "BOSS_DEFEAT_1": "Kracko (Mustard Mountain)",
-    "BOSS_DEFEAT_2": "King Golem (Moonlight Mansion)",
-    "BOSS_DEFEAT_3": "Master Hand + Crazy Hand (Candy Constellation)",
-    "BOSS_DEFEAT_4": "Gobbler (Olive Ocean)",
-    "BOSS_DEFEAT_5": "Wiz (Peppermint Palace)",
-    "BOSS_DEFEAT_6": "Moley (Cabbage Cavern)",
-    "BOSS_DEFEAT_7": "Mega Titan (Carrot Castle)",
-    "BOSS_DEFEAT_8": "Dark Meta Knight (Radish Ruins)",
-}
 _MAILBOX_ACK_TIMEOUT_FRAMES = 30
 _MAILBOX_ACK_TIMEOUT_SECONDS = 1.0  # Fallback when frame_counter is stuck
 _MAILBOX_ACK_RETRY_BACKOFF_SECONDS = 0.5
@@ -257,10 +255,43 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
 )
 
 
-def _required_area_boss_count(slot_data: dict) -> int | None:
-    """Validate the serialized threshold without coercing malformed data."""
-    count = slot_data.get("required_area_bosses")
-    return count if type(count) is int and 1 <= count <= 8 else None
+_REGENERATE_SEED_MESSAGE = "KirbyAM: This seed is not compatible with this client. Regenerate the seed and ROM patch; game writes are paused."
+
+
+def _current_seed_slot(slot: object) -> bool:
+    """Recognize slot contracts the current producer always exports."""
+    from .completion import PHYSICAL_CHECK_SAVE_VERSION
+
+    if not isinstance(slot, dict):
+        return False
+    protocols = {
+        "health_protocol_version": 2,
+        "physical_check_save_version": PHYSICAL_CHECK_SAVE_VERSION,
+        "goal_game_protocol_version": 3,
+        "hub_connection_protocol_version": 2,
+        "copy_ability_room_protocol_version": 2,
+        "phone_protocol_version": 1,
+    }
+    if any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items()):
+        return False
+    if (type(slot.get("goal")) is not int or slot["goal"] not in Goal.name_lookup
+            or type(slot.get("area_keys")) is not bool
+            or type(slot.get("starting_area_key_bitfield")) is not int
+            or not 0 <= slot["starting_area_key_bitfield"] <= _MANAGED_AREA_KEY_BITMASK
+            or slot["starting_area_key_bitfield"] & ~_MANAGED_AREA_KEY_BITMASK
+            or not isinstance(slot.get("enemy_copy_ability_policy"), dict)):
+        return False
+    try:
+        resolve_health_range(slot.get("minimum_health"), slot.get("maximum_health"))
+        if "tracker" in slot:
+            tracker = slot["tracker"]
+            options = tracker.get("options") if isinstance(tracker, dict) else None
+            if not isinstance(options, dict):
+                return False
+            validate_tracker_goal_binding(slot, options)
+    except ValueError:
+        return False
+    return True
 
 
 def _acknowledged_area_boss_count(ctx: KirbyAmBizHawkClientContext) -> int:
@@ -268,7 +299,7 @@ def _acknowledged_area_boss_count(ctx: KirbyAmBizHawkClientContext) -> int:
     checked_locations = getattr(ctx, "checked_locations", None)
     if not isinstance(checked_locations, set):
         return 0
-    return sum(data.locations[key].location_id in checked_locations for key in _GOAL_BOSS_NAMES)
+    return len(BOSS_DEFEAT_LOCATION_IDS & checked_locations)
 
 
 def _build_kirbyam_command_processor(base_command_processor: type) -> type:
@@ -320,9 +351,11 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
         if type(goal) is not int:
             self.output("Goal unavailable: unsupported or malformed KirbyAM goal data.")
             return False
-        hidden_boss = (goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS
-                       or (goal == Goal.option_defeat_area_boss
-                           and slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True))
+        if goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS:
+            self.output(_REGENERATE_SEED_MESSAGE)
+            return False
+        hidden_boss = (goal == Goal.option_defeat_area_boss
+                       and slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True)
         flag_goal = goal == Goal.option_capture_the_flag
         if arguments:
             if arguments != ("reveal",) or not (flag_goal or hidden_boss):
@@ -340,9 +373,8 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
                     return False
                 self.output(f"Capture the Flag location: {LOCATION_NAMES[target]}")
                 return True
-            key = slot_data.get("goal_hidden_area_boss_key" if goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS
-                                else "goal_configured_area_boss_key")
-            boss = _GOAL_BOSS_NAMES.get(key) if isinstance(key, str) else None
+            key = configured_area_boss_key(slot_data)
+            boss = AREA_BOSS_NAMES[key] if key is not None else None
             if boss is None:
                 self.output("Boss target unavailable: missing or unsupported in slot data.")
                 return False
@@ -379,14 +411,14 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             description = "Defeat any one area boss."
         elif goal == Goal.option_defeat_area_boss:
             # This resolved key is also used by goal reporting, including random choices.
-            key = slot_data.get("goal_configured_area_boss_key")
-            boss = _GOAL_BOSS_NAMES.get(key) if isinstance(key, str) else None
+            key = configured_area_boss_key(slot_data)
+            boss = AREA_BOSS_NAMES[key] if key is not None else None
             if boss is None:
                 self.output("Goal: Defeat the configured area boss; target missing or unsupported in slot data.")
                 return False
             description = f"Defeat {boss}."
         elif goal == Goal.option_defeat_area_boss_count:
-            count = _required_area_boss_count(slot_data)
+            count = required_area_boss_count(slot_data)
             if count is None:
                 self.output("Goal unavailable: required_area_bosses must be an integer from 1 to 8 in slot data.")
                 return False
@@ -608,24 +640,11 @@ class KirbyAmClient(BizHawkClient):
         self._all_location_ids_sorted: list[int] = [
             loc.location_id for loc in sorted(data.locations.values(), key=lambda l: l.location_id)
         ]
-        self._goal_location_ids_by_option: dict[int, int] = {}
-        self._non_goal_location_ids_sorted: list[int] = []
-        for loc in sorted(data.locations.values(), key=lambda l: l.location_id):
-            if loc.category.name == "GOAL":
-                if loc.name == "GOAL_DARK_MIND":
-                    self._goal_location_ids_by_option[Goal.option_dark_mind] = loc.location_id
-                elif loc.name == "GOAL_ANY_AREA_BOSS":
-                    self._goal_location_ids_by_option[Goal.option_defeat_any_area_boss] = loc.location_id
-                elif loc.name == "GOAL_CONFIGURED_AREA_BOSS":
-                    self._goal_location_ids_by_option[Goal.option_defeat_area_boss] = loc.location_id
-                elif loc.name == "GOAL_100_PERCENT":
-                    self._goal_location_ids_by_option[Goal.option_full_completion] = loc.location_id
-                elif loc.name == "GOAL_AREA_BOSS_COUNT":
-                    self._goal_location_ids_by_option[Goal.option_defeat_area_boss_count] = loc.location_id
-                elif loc.name == "GOAL_HIDDEN_AREA_BOSS":
-                    self._goal_location_ids_by_option[_LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS] = loc.location_id
-            else:
-                self._non_goal_location_ids_sorted.append(loc.location_id)
+        self._goal_location_ids_by_option = goal_location_ids_by_option()
+        self._non_goal_location_ids_sorted = [
+            loc.location_id for loc in sorted(data.locations.values(), key=lambda loc: loc.location_id)
+            if loc.category != LocationCategory.GOAL
+        ]
         # Boss defeat bitfield -> location IDs (BOSS_DEFEAT category; polled from boss_defeat_flags)
         self._boss_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.BOSS_DEFEAT)
         self._boss_location_ids_all: set[int] = {
@@ -659,6 +678,7 @@ class KirbyAmClient(BizHawkClient):
         self._health_rom_auth = None
         self._last_health_protocol_error = None
         self._vitality_history_session = None
+        self._connected_slot_rejected = False
         self._legacy_start_inventory_warned = False
         self._last_minor_chest_event_counter: int | None = None
         self._pending_minor_chest_locations: set[int] = set()
@@ -671,25 +691,14 @@ class KirbyAmClient(BizHawkClient):
         # Sound Player chest bitfield -> location IDs (SOUND_PLAYER_CHEST category).
         self._sound_player_chest_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.SOUND_PLAYER_CHEST)
 
-        # Hub switch bitfield -> location IDs (HUB_SWITCH category).
-        self._hub_switch_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.HUB_SWITCH)
-
-        # Compatibility aliases sourced from the generated hub-switch contract.
-        # This keeps fallback bits synchronized with payload/client mapping rules.
-        for location_key, compatibility_bits in HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY.items():
-            location = data.locations.get(location_key)
-            if location is None:
-                self._log_verbose(
-                    "warning",
-                    "KirbyAM: hub-switch compatibility mapping references unknown location key '%s'; alias bits=%s",
-                    location_key,
-                    list(compatibility_bits),
-                )
-                continue
-            for compatibility_bit in compatibility_bits:
-                fallback_ids = self._hub_switch_location_ids_by_bit.setdefault(compatibility_bit, [])
-                if location.location_id not in fallback_ids:
-                    fallback_ids.append(location.location_id)
+        # Decode the ROM's physical-switch bits, not the catalog indices.
+        # Keep the persisted ROM bits and Archipelago location IDs unchanged.
+        self._hub_switch_location_ids_by_bit = {}
+        for location_key, runtime_bit in HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY.items():
+            location_id = data.locations[location_key].location_id
+            self._hub_switch_location_ids_by_bit[runtime_bit] = [location_id]
+            for compatibility_bit in HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY.get(location_key, ()):
+                self._hub_switch_location_ids_by_bit[compatibility_bit] = [location_id]
         self._hub_switch_location_ids_all: set[int] = {
             location_id
             for location_ids in self._hub_switch_location_ids_by_bit.values()
@@ -1209,11 +1218,11 @@ class KirbyAmClient(BizHawkClient):
         return self._cached_delivered_shard_bits & _MANAGED_NATIVE_SHARD_BITMASK
 
     def _area_keys_enabled(self, ctx: "BizHawkClientContext") -> bool:
-        """Older Area Key seeds omit the option and retain their enabled gates."""
+        """Read the explicit Area Key option from an admitted slot."""
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
             return True
-        return self._coerce_u32(slot_data.get("area_keys", 1)) != 0
+        return self._coerce_bool(slot_data.get("area_keys", False), False)
 
     def _starting_area_key_bits(self, ctx: "BizHawkClientContext") -> int:
         if not self._area_keys_enabled(ctx):
@@ -1271,7 +1280,6 @@ class KirbyAmClient(BizHawkClient):
         """Reconcile the ROM Area Key gate bitfield with confirmed AP ownership."""
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict) or "starting_area_key_bitfield" not in slot_data:
-            # Backward compatibility for seeds generated before Area Keys existed.
             return
 
         area_key_addr = self._transport_addr("area_key_bitfield_runtime")
@@ -2341,7 +2349,7 @@ class KirbyAmClient(BizHawkClient):
             self._suppress_next_local_death_send = False
             return
 
-        if not await self._health_protocol_ready(ctx):
+        if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):
             return
 
         self._load_notification_settings(ctx)
@@ -2566,39 +2574,13 @@ class KirbyAmClient(BizHawkClient):
             return
 
         policy = slot_data.get("enemy_copy_ability_policy")
-        allowed_abilities_raw: object
+        if not isinstance(policy, dict):
+            return
         try:
-            if isinstance(policy, dict):
-                mode = int(policy.get("mode", 0)) & 0xFFFFFFFF
-                seed = int(policy.get("seed", 0)) & 0xFFFFFFFFFFFFFFFF
-                no_ability_weight = int(
-                    policy.get("ability_randomization_no_ability_weight", 0)
-                ) & 0xFFFFFFFF
-                allowed_abilities_raw = policy.get("allowed_abilities", [])
-            else:
-                # Compatibility for worlds generated before the structured
-                # enemy_copy_ability_policy field existed.  Ability gating is
-                # independent of randomization, so returning early here would
-                # leave the payload gate/unlock masks at zero and let direct
-                # statue grants bypass progression rules (Issue #874).
-                legacy_config_keys = {
-                    "ability_gating",
-                    "ability_gateable_abilities",
-                    "ability_unlock_items",
-                    "ability_randomization_mode",
-                    "ability_randomization_no_ability_weight",
-                    "enemy_copy_ability_whitelist",
-                }
-                if not any(key in slot_data for key in legacy_config_keys):
-                    return
-                mode = int(slot_data.get("ability_randomization_mode", 0)) & 0xFFFFFFFF
-                seed = 0
-                no_ability_weight = int(
-                    slot_data.get("ability_randomization_no_ability_weight", 0)
-                ) & 0xFFFFFFFF
-                allowed_abilities_raw = slot_data.get(
-                    "enemy_copy_ability_whitelist", []
-                )
+            mode = int(policy.get("mode", 0)) & 0xFFFFFFFF
+            seed = int(policy.get("seed", 0)) & 0xFFFFFFFFFFFFFFFF
+            no_ability_weight = int(policy.get("ability_randomization_no_ability_weight", 0)) & 0xFFFFFFFF
+            allowed_abilities_raw = policy.get("allowed_abilities", [])
         except (TypeError, ValueError):
             return
 
@@ -4957,8 +4939,8 @@ class KirbyAmClient(BizHawkClient):
             return False
         item_id = cls._coerce_u32(getattr(item, "item", None))
         entry = data.items.get(item_id)
-        return (entry is not None and entry.label in
-                {f"{name} Ability" for name in (*STARTING_COPY_ABILITIES, *starting_copy_abilities(0))})
+        # Current explicit start_inventory permissions may be delivered in tutorial.
+        return entry is not None and "Abilities" in entry.tags
 
     async def _restore_confirmed_file_progress(
         self, ctx: KirbyAmBizHawkClientContext, flag_addr: int,
@@ -5676,21 +5658,11 @@ class KirbyAmClient(BizHawkClient):
         """Return whether the server has acknowledged enough distinct area defeats."""
         return _acknowledged_area_boss_count(ctx) >= required_bosses
 
-    def _hidden_area_boss_goal_signal_active(self, ctx: KirbyAmBizHawkClientContext, hidden_goal_key: str) -> bool:
-        """Return whether the selected hidden area boss has been acknowledged by the server."""
-        hidden_goal = data.locations.get(hidden_goal_key)
-        if hidden_goal is None or hidden_goal.location_id is None:
-            return False
-
-        checked_locations = getattr(ctx, "checked_locations", None)
-        if not isinstance(checked_locations, set):
-            return False
-        return hidden_goal.location_id in checked_locations
-
     def _area_boss_goal_signal_active(self, ctx: KirbyAmBizHawkClientContext, configured_goal_key: str) -> bool:
         """Return whether the selected area-boss target has been acknowledged by the server."""
         configured_goal = data.locations.get(configured_goal_key)
-        if configured_goal is None or configured_goal.location_id is None:
+        if (configured_goal is None or configured_goal.category != LocationCategory.BOSS_DEFEAT
+                or configured_goal.location_id is None):
             return False
 
         checked_locations = getattr(ctx, "checked_locations", None)
@@ -5916,44 +5888,26 @@ class KirbyAmClient(BizHawkClient):
             Goal.option_defeat_any_area_boss,
             Goal.option_defeat_area_boss,
             Goal.option_defeat_area_boss_count,
-            _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
         ):
             self._log_client("warning", "KirbyAM: missing or unsupported goal data; goal reporting disabled.")
             return
 
         required_bosses = None
         if slot_goal == Goal.option_defeat_area_boss_count:
-            required_bosses = _required_area_boss_count(slot_data)
+            required_bosses = required_area_boss_count(slot_data)
             if required_bosses is None:
                 self._log_client("warning", "KirbyAM: required_area_bosses must be an integer from 1 to 8; "
                                  "goal reporting disabled.")
                 return
 
-        hidden_goal_key: str | None = None
         configured_goal_key: str | None = None
         goal_location_id = self._goal_location_ids_by_option.get(slot_goal)
         if slot_goal == Goal.option_defeat_area_boss:
-            configured_goal_key_raw = ctx.slot_data.get("goal_configured_area_boss_key")
-            if isinstance(configured_goal_key_raw, str):
-                configured_goal = data.locations.get(configured_goal_key_raw)
-                if configured_goal is not None and configured_goal.location_id is not None:
-                    configured_goal_key = configured_goal_key_raw
+            configured_goal_key = configured_area_boss_key(slot_data)
             if goal_location_id is None or configured_goal_key is None:
                 self._log_client(
                     "warning",
                     "KirbyAM: area-boss target missing or invalid; goal reporting disabled.",
-                )
-                return
-        if slot_goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS:
-            hidden_goal_key_raw = ctx.slot_data.get("goal_hidden_area_boss_key")
-            if isinstance(hidden_goal_key_raw, str):
-                hidden_goal = data.locations.get(hidden_goal_key_raw)
-                if hidden_goal is not None and hidden_goal.location_id is not None:
-                    hidden_goal_key = hidden_goal_key_raw
-            if goal_location_id is None or hidden_goal_key is None:
-                self._log_client(
-                    "warning",
-                    "KirbyAM: hidden goal target missing or invalid; goal reporting disabled.",
                 )
                 return
         if goal_location_id is None:
@@ -5962,10 +5916,9 @@ class KirbyAmClient(BizHawkClient):
         if not self._goal_target_trace_logged:
             self._log_verbose(
                 "info",
-                "KirbyAM: goal target trace (goal_option=%s, configured_key=%s, hidden_key=%s, goal_location_id=%s)",
+                "KirbyAM: goal target trace (goal_option=%s, configured_key=%s, goal_location_id=%s)",
                 slot_goal,
                 configured_goal_key if configured_goal_key is not None else "<none>",
-                hidden_goal_key if hidden_goal_key is not None else "<none>",
                 goal_location_id,
             )
             self._goal_target_trace_logged = True
@@ -5981,9 +5934,8 @@ class KirbyAmClient(BizHawkClient):
             elif slot_goal == Goal.option_defeat_area_boss_count:
                 self._native_goal_signal_seen = self._area_boss_count_goal_signal_active(ctx, required_bosses)
             elif slot_goal == Goal.option_defeat_area_boss:
-                self._native_goal_signal_seen = self._area_boss_goal_signal_active(ctx, configured_goal_key)
-            elif slot_goal == _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS:
-                self._native_goal_signal_seen = self._hidden_area_boss_goal_signal_active(ctx, hidden_goal_key)
+                self._native_goal_signal_seen = (configured_goal_key is not None
+                                                 and self._area_boss_goal_signal_active(ctx, configured_goal_key))
             else:
                 self._native_goal_signal_seen = await self._native_goal_signal_active(
                     ctx,
@@ -6058,6 +6010,13 @@ class KirbyAmClient(BizHawkClient):
             self._goal_reported = True
 
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
+        if cmd == "Connected":
+            rejected = not _current_seed_slot(getattr(ctx, "slot_data", None))
+            if rejected and not self._connected_slot_rejected:
+                self._log_client("error", _REGENERATE_SEED_MESSAGE)
+            self._connected_slot_rejected = rejected
+        if self._connected_slot_rejected:
+            return
         if cmd == "Connected":
             self._receipt_visuals = ReceiptVisuals()
             self._sync_death_link_event_session(ctx)

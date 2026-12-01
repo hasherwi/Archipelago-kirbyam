@@ -14,6 +14,7 @@ from .support.normal110_history import before_normal110
 from .support.master719_history import before_master719
 from .support.green138_history import before_green138
 from .support.advanced_crash_history import before_advanced_crash
+from .support.historical_graphs import historical_main_raw
 
 TARGET = 'frozen_825_sound_effects'
 
@@ -108,11 +109,11 @@ def test_main_order_ice_precollection_does_not_double_collect(count: int) -> Non
         item = world.create_item('Ice Ability')
         assert item.classification == ItemClassification.progression
         multiworld.push_precollected(item)
-    assert multiworld.state.count('Ice Ability', 1) == max(1, count)
+    assert multiworld.state.count('Ice Ability', 1) == count
     world.create_regions()
     world.set_rules()
-    assert multiworld.state.count('Ice Ability', 1) == max(1, count)
-    assert len([item for item in multiworld.precollected_items[1] if item.name == 'Ice Ability']) == max(1, count)
+    assert multiworld.state.count('Ice Ability', 1) == count
+    assert len([item for item in multiworld.precollected_items[1] if item.name == 'Ice Ability']) == count
 
 
 def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
@@ -141,21 +142,32 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
                 from .support.mirra141_history import before_mirra141_targets
                 assert before_mirra141_targets([{'owner': region, 'target': {'region': region, **row}}]) == []
                 continue
-            if row['id'] in {'frozen_825_sound_effects', 'bomb_517_chocolate'}:
-                from .support.mirra141_history import before_mirra141_targets
-                projected, = before_mirra141_targets([{'owner': region, 'target': row}])
-                row = projected['target']
             assert row['id'] not in catalogs['targets']
             # These unchanged pins describe the reviewed parents before the later
             # additions. Strict projections pin each complete added graph.
             from .support.kibble310_history import before_kibble310
+            from .support.stock_short_carrier_history import before_stock_short_target
+            row = before_stock_short_target(row)
+            if row is None:
+                continue
+            # Project the current Chocolate admission before Mirra's older
+            # Cabbage projector can remove the same authored field.
+            if row['id'] in {'frozen_825_sound_effects', 'bomb_517_chocolate'}:
+                from .support.mirra141_history import before_mirra141_targets
+                projected, = before_mirra141_targets([{'owner': region, 'target': row}])
+                row = projected['target']
             row = before_kibble310(row)
             catalogs['targets'][row['id']] = before_normal110(
                 before_master719(before_green138(before_advanced_crash({'region': region, **row}))))
         for kind in ('graph_parts', 'source_sets'):
             for key, value in traversal.get(kind, {}).items():
+                if kind == 'graph_parts':
+                    from .support.stock_short_carrier_history import before_stock_short_part
+                    value = before_stock_short_part(key, value)
+                    if value is None:
+                        continue
                 assert key not in catalogs[kind]
-                catalogs[kind][key] = value
+                catalogs[kind][key] = historical_main_raw(value, key, '') if kind == 'graph_parts' else value
     for kind, entries in catalogs.items():
         actual = {key: hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
                   for key, value in entries.items()}

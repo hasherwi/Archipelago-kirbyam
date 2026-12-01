@@ -31,6 +31,21 @@ def load_json_data(data_name: str) -> list[Any] | dict[str, Any]:
     return cast(list[Any] | dict[str, Any], orjson.loads(raw.decode("utf-8-sig")))
 
 
+# Evidence-backed source scopes and fixtures shared by traversal and generation.
+def _load_traversal_source_scopes() -> dict[str, Any]:
+    catalog = load_json_data("traversal_source_scopes.json")
+    if (not isinstance(catalog, dict) or type(catalog.get("schema")) is not int
+            or catalog["schema"] != 1 or not isinstance(catalog.get("special_route_profiles"), dict)
+            or any(not isinstance(catalog.get(key), list) for key in
+                   ("single_source_scopes", "alternative_source_scopes", "directed_source_scopes"))):
+        raise ValueError("Unsupported Kirby traversal source scopes schema")
+    return catalog
+
+
+SOURCE_SCOPE_CATALOG = _load_traversal_source_scopes()
+SPECIAL_ROUTE_PROFILES = SOURCE_SCOPE_CATALOG["special_route_profiles"]
+
+
 def _list_data_files(subdir: str) -> list[str]:
     """
     Lists files under worlds/kirbyam/data/<subdir>/ in a way that works both:
@@ -308,11 +323,13 @@ class LocationData(NamedTuple):
     tags: frozenset[str]
     # Exact ROM file offset of a source object for event-driven checks.
     source_rom_offset: int | None = None
+    big_switch_event: str | None = None
 
 
 class EventData(NamedTuple):
     name: str
     parent_region: str
+    source_check: str | None = None
 
 
 @dataclass
@@ -375,103 +392,86 @@ def _classification_from_string(s: str) -> ItemClassification:
     raise ValueError(f"Unknown classification: {s}")
 
 
-def _init() -> None:  # noqa: C901
-    # Optional addresses.json.
-    # Supports both old flat schema:
-    #   {"ram": {"key": "0x..."}, "rom": {...}}
-    # and new grouped schema:
-    #   {"ram": {"transport": {...}, "native": {...}}, "rom": {...}}
-    addresses_json = _maybe_load_json_data("addresses.json")
-    if isinstance(addresses_json, dict):
-        ram = addresses_json.get("ram", {})
-        rom = addresses_json.get("rom", {})
+def _parse_item_catalog(
+    raw: object,
+) -> tuple[dict[int, ItemData], dict[str, int], tuple[str, ...]]:
+    """Read stable AP item identities without allocating IDs or defaulting bad data."""
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError("items.json must be a nonempty JSON object mapping item keys to attributes")
 
-        def _load_addr_map(src: dict[str, Any], dst: dict[str, int]) -> None:
-            for k, v in src.items():
-                dst[k] = _parse_int(v)
+    items: dict[int, ItemData] = {}
+    key_to_id: dict[str, int] = {}
+    id_owners: dict[int, str] = {}
+    label_owners: dict[str, str] = {}
+    traps: list[str] = []
+    for key, attrs in raw.items():
+        if not isinstance(key, str) or not key or not isinstance(attrs, dict):
+            raise ValueError(f"Invalid KirbyAM item record in items.json: {key!r}")
+        label = attrs.get("label")
+        if not isinstance(label, str) or not label or label != label.strip():
+            raise ValueError(f"Invalid label for KirbyAM item {key!r} in items.json")
+        if label in label_owners:
+            raise ValueError(f"Duplicate KirbyAM item label {label!r}: {label_owners[label]!r} and {key!r}")
+        class_name = attrs.get("classification")
+        if not isinstance(class_name, str):
+            raise ValueError(f"Missing or invalid classification for KirbyAM item {key!r}")
+        classification = _classification_from_string(class_name)
+        tags = attrs.get("tags")
+        if not isinstance(tags, list) or any(
+            not isinstance(tag, str) or not tag or tag != tag.strip() for tag in tags
+        ):
+            raise ValueError(f"Invalid tags for KirbyAM item {key!r} in items.json")
+        if len(tags) != len(set(tags)):
+            raise ValueError(f"Duplicate tags for KirbyAM item {key!r} in items.json")
+        item_id = attrs.get("item_id")
+        if type(item_id) is not int or item_id <= 0:
+            raise ValueError(f"A positive explicit item_id is required for KirbyAM item {key!r}")
+        if item_id in id_owners:
+            raise ValueError(f"Duplicate KirbyAM item_id {item_id}: {id_owners[item_id]!r} and {key!r}")
 
-        if isinstance(ram, dict):
-            transport = ram.get("transport")
-            native = ram.get("native")
-            if isinstance(transport, dict) or isinstance(native, dict):
-                if isinstance(transport, dict):
-                    _load_addr_map(transport, data.transport_ram_addresses)
-                if isinstance(native, dict):
-                    _load_addr_map(native, data.native_ram_addresses)
-            else:
-                # Backward compatibility with flat ram schema.
-                _load_addr_map(ram, data.transport_ram_addresses)
-
-            # Preserve legacy access path while introducing grouped maps.
-            data.ram_addresses.update(data.transport_ram_addresses)
-            data.ram_addresses.update(data.native_ram_addresses)
-
-        if isinstance(rom, dict):
-            for k, v in rom.items():
-                data.rom_addresses[k] = _normalize_gba_rom_address(_parse_int(v))
-
-    # Load items.json
-    # Expected forms:
-    #   { "ITEM_NAME": {"label":"...", "classification":"PROGRESSION", "tags":[...], "item_id":123} }
-    # or without item_id (auto-assigned)
-    items_json = load_json_data("items.json")
-    if not isinstance(items_json, dict):
-        raise TypeError("items.json must be a JSON object mapping item keys to attributes")
-
-    next_item_id = BASE_OFFSET + 1
-    used_item_ids: set[int] = set()
-    explicit_item_id_owner: dict[int, str] = {}
-    # Build a helper mapping from item_key (string) -> item_id regardless of whether
-    # the JSON specified an explicit item_id.
-    item_key_to_id: dict[str, int] = {}
-    parsed_items: list[tuple[str, str, ItemClassification, frozenset[str], int | None]] = []
-
-    for item_key, attrs in items_json.items():
-        if not isinstance(item_key, str) or not isinstance(attrs, dict):
-            continue
-
-        label = attrs.get("label", item_key)
-        classification = _classification_from_string(attrs.get("classification", "FILLER"))
-        tags = frozenset(attrs.get("tags", []))
-
-        item_id_val = attrs.get("item_id")
-        explicit_item_id: int | None
-        # Treat 0 as "unset" to allow placeholder JSON during early development.
-        if item_id_val in (None, 0, "0"):
-            explicit_item_id = None
-        else:
-            explicit_item_id = _parse_int(item_id_val)
-            if explicit_item_id in used_item_ids:
-                first_key = explicit_item_id_owner.get(explicit_item_id, "<unknown>")
-                raise ValueError(
-                    "Duplicate KirbyAM item_id detected in items.json: "
-                    f"item_id={explicit_item_id} is used by '{first_key}' and '{item_key}'"
-                )
-            used_item_ids.add(explicit_item_id)
-            explicit_item_id_owner[explicit_item_id] = item_key
-
-        parsed_items.append((item_key, label, classification, tags, explicit_item_id))
-
-    available_traps: list[str] = []
-    for item_key, label, classification, tags, explicit_item_id in parsed_items:
-        if explicit_item_id is None:
-            while next_item_id in used_item_ids:
-                next_item_id += 1
-            item_id = next_item_id
-            next_item_id += 1
-            used_item_ids.add(item_id)
-        else:
-            item_id = explicit_item_id
-
-        data.items[item_id] = ItemData(label=label, item_id=item_id, classification=classification, tags=tags)
-        item_key_to_id[item_key] = item_id
+        items[item_id] = ItemData(label=label, item_id=item_id, classification=classification, tags=frozenset(tags))
+        key_to_id[key] = item_id
+        id_owners[item_id] = key
+        label_owners[label] = key
         if classification == ItemClassification.trap:
-            available_traps.append(label)
+            traps.append(label)
+    return items, key_to_id, tuple(traps)
 
-    data.item_key_to_id = dict(item_key_to_id)
-    data.available_trap_item_labels = tuple(available_traps)
 
-    # Load locations.json (+ optional locations_*.json fragments)
+def _parse_address_catalog(raw: object) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+    if not isinstance(raw, dict) or set(raw) != {"ram", "rom"}:
+        raise ValueError("addresses.json must declare ram and rom maps")
+    ram, rom = raw["ram"], raw["rom"]
+    if not isinstance(ram, dict) or set(ram) != {"transport", "native"}:
+        raise ValueError("addresses.json ram must declare transport and native maps")
+
+    def parse_map(values: object) -> dict[str, int]:
+        if not isinstance(values, dict):
+            raise ValueError("addresses.json address maps must be objects")
+        return {name: _parse_int(value) for name, value in values.items()}
+
+    transport, native = parse_map(ram["transport"]), parse_map(ram["native"])
+    if transport.keys() & native.keys():
+        raise ValueError("addresses.json repeats a key in transport and native RAM")
+    normalized_rom = {name: _normalize_gba_rom_address(value) for name, value in parse_map(rom).items()}
+    return transport, native, normalized_rom
+
+
+def _init() -> None:  # noqa: C901
+    transport, native, rom = _parse_address_catalog(load_json_data("addresses.json"))
+    data.transport_ram_addresses.update(transport)
+    data.native_ram_addresses.update(native)
+    data.ram_addresses.update(transport)
+    data.ram_addresses.update(native)
+    data.rom_addresses.update(rom)
+
+    (
+        data.items,
+        data.item_key_to_id,
+        data.available_trap_item_labels,
+    ) = _parse_item_catalog(load_json_data("items.json"))
+
+    # Load physical checks from the single authored location catalog.
     # Expected forms:
     #   { "LOC_KEY": {"label":"...", "parent_region":"REGION_X", "default_item":"ITEM_KEY" or item_id,
     #                "category":"SHARD", "tags":[...], "location_id":123,
@@ -482,20 +482,6 @@ def _init() -> None:  # noqa: C901
         raise TypeError("locations.json must be a JSON object mapping location keys to attributes")
 
     merged_locations_json: dict[str, Any] = dict(locations_json)
-    for filename in _list_data_files(""):
-        if not isinstance(filename, str):
-            continue
-        if not filename.lower().startswith("locations_") or not filename.lower().endswith(".json"):
-            continue
-        fragment = load_json_data(filename)
-        if not isinstance(fragment, dict):
-            raise TypeError(f"{filename} must be a JSON object mapping location keys to attributes")
-        duplicate_keys = set(merged_locations_json.keys()) & set(fragment.keys())
-        if duplicate_keys:
-            dup_list = sorted(duplicate_keys)
-            raise ValueError(f"Location keys defined multiple times across location datasets: {dup_list}")
-        merged_locations_json.update(fragment)
-
     # Build Room Sanity locations from room topology metadata.
     room_sanity_locations = _load_room_sanity_locations_from_room_subareas()
     duplicate_room_sanity = set(merged_locations_json.keys()) & set(room_sanity_locations.keys())
@@ -543,8 +529,8 @@ def _init() -> None:  # noqa: C901
         default_item_raw = attrs.get("default_item")
         default_item_id: int | None = None
         if isinstance(default_item_raw, int) or isinstance(default_item_raw, str):
-            if isinstance(default_item_raw, str) and default_item_raw in item_key_to_id:
-                default_item_id = item_key_to_id[default_item_raw]
+            if isinstance(default_item_raw, str) and default_item_raw in data.item_key_to_id:
+                default_item_id = data.item_key_to_id[default_item_raw]
             else:
                 try:
                     default_item_id = _parse_int(default_item_raw)
@@ -583,6 +569,7 @@ def _init() -> None:  # noqa: C901
             category=category,
             tags=tags,
             source_rom_offset=source_rom_offset,
+            big_switch_event=_parse_big_switch_event(loc_key, category, attrs),
         )
 
     # Load/merge region json files from data/regions/*.json
@@ -826,9 +813,11 @@ def _init() -> None:  # noqa: C901
             )
         room_sanity_by_region.setdefault(loc.parent_region, []).append(loc_key)
 
+    visit_aliases = _load_room_visit_aliases(room_sanity_by_region.keys(), merged_regions)
     for region_name, loc_keys in sorted(room_sanity_by_region.items()):
         region = data.regions[region_name]
-        if region_name in logical_subregions_by_parent:
+        extra = visit_aliases.get(region_name, [])
+        if region_name in logical_subregions_by_parent or extra:
             # A visit to any compartment sets the same native physical-room bit.
             # Put the singleton check in a sink: never connect compartments to
             # the canonical room, whose exits could permit unintended traversal.
@@ -839,10 +828,11 @@ def _init() -> None:  # noqa: C901
             data.regions[check_region_name] = region
             sources = [region_name, *(
                 logical_region_names[(region_name, key)]
-                for key in logical_subregions_by_parent[region_name]
-            )]
+                for key in logical_subregions_by_parent.get(region_name, {})
+            ), *extra]
             for source in sources:
-                data.regions[source].exits.append(check_region_name)
+                if check_region_name not in data.regions[source].exits:
+                    data.regions[source].exits.append(check_region_name)
         for loc_key in sorted(
             loc_keys,
             key=lambda key: (
@@ -852,6 +842,85 @@ def _init() -> None:  # noqa: C901
         ):
             region.locations.append(loc_key)
             claimed_locations.add(loc_key)
+    _bind_check_events(data)
+    validate_check_placement(data)
+
+
+def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: dict[str, Any]) -> dict[str, list[str]]:
+    """RoomSanity owners list top-level compartments sharing their native bit."""
+    mapping = {}
+    for owner, definition in authored_regions.items():
+        if not isinstance(definition, dict):
+            continue
+        room_meta = definition.get("room_sanity")
+        if not isinstance(room_meta, dict):
+            locations = definition.get("locations")
+            room_meta = locations.get("room_sanity") if isinstance(locations, dict) else None
+        if isinstance(room_meta, dict) and "additional_visit_compartments" in room_meta:
+            mapping[owner] = room_meta["additional_visit_compartments"]
+    canonical = set(visit_owners)
+    authored = set(authored_regions)
+    seen = set(canonical)
+    for owner, aliases in mapping.items():
+        if owner not in canonical or not isinstance(aliases, list) or not aliases:
+            raise ValueError(f"Invalid Kirby room visit owner: {owner}")
+        for alias in aliases:
+            if (not isinstance(alias, str) or alias in seen or alias not in authored
+                    or not alias.startswith(owner.split("/")[0] + "/ROOM_")):
+                raise ValueError(f"Invalid or duplicate Kirby visit compartment: {owner} → {alias}")
+            seen.add(alias)
+    return mapping
+
+
+def _parse_big_switch_event(loc_key: str, category: LocationCategory, attrs: dict[str, Any]) -> str | None:
+    """Every physical Big Switch declares one addressless event; other checks declare none."""
+    if category != LocationCategory.HUB_SWITCH:
+        if "big_switch_event" in attrs:
+            raise ValueError(f"Only Big Switch checks may declare big_switch_event: {loc_key}")
+        return None
+    label = attrs.get("big_switch_event")
+    prefix = "Activate Big Switch - "
+    if not isinstance(label, str) or not label.startswith(prefix) or not label[len(prefix):].strip():
+        raise ValueError(f"Invalid Big Switch event for {loc_key}: {label!r}")
+    return label
+
+
+def _bind_check_events(catalog: KirbyAmData) -> None:
+    """Bind addressless switch facts to their physical check rather than an area visit."""
+    for key, loc in catalog.locations.items():
+        if loc.big_switch_event is not None:
+            region = catalog.regions[loc.parent_region]
+            region.events.append(EventData(loc.big_switch_event, region.name, key))
+
+
+def validate_check_placement(catalog: KirbyAmData) -> None:
+    """Fail closed on duplicate ownership instead of picking a region by iteration order."""
+    owners: dict[str, str] = {}
+    ids: set[int] = set()
+    names: set[str] = set()
+    for key, loc in catalog.locations.items():
+        if loc.location_id in ids or loc.label in names:
+            raise ValueError(f"Duplicate Kirby location ID or label: {key}")
+        ids.add(loc.location_id)
+        names.add(loc.label)
+    for region in catalog.regions.values():
+        for key in region.locations:
+            if key in owners:
+                raise ValueError(f"Kirby location {key} has multiple owners: {owners[key]}, {region.name}")
+            loc = catalog.locations[key]
+            parent = loc.parent_region
+            if (region.name != parent and not (
+                    loc.category == LocationCategory.ROOM_SANITY and region.name == f"{parent}__ROOM_CHECK")):
+                raise ValueError(f"Kirby location {key} owner {region.name} differs from {parent}")
+            owners[key] = region.name
+        for event in region.events:
+            if event.parent_region != region.name or event.name in names:
+                raise ValueError(f"Duplicate or misplaced Kirby event: {event.name} in {region.name}")
+            if event.source_check is not None and event.source_check not in region.locations:
+                raise ValueError(f"Kirby event {event.name} is not in the region of {event.source_check}")
+            names.add(event.name)
+    if missing := catalog.locations.keys() - owners.keys():
+        raise ValueError(f"Kirby locations without an owner: {sorted(missing)}")
 
 
 data = KirbyAmData()

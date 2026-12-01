@@ -137,3 +137,30 @@ async def test_reconnect_room_sanity_resends_once_then_dedupes(mock_bizhawk_cont
     mock_bizhawk_context.send_msgs.assert_awaited_once_with([
         {"cmd": "LocationChecks", "locations": [room_1_central_circle]}
     ])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("word,rooms,reported", [(0x8000, True, True), (0x7FFF, True, False),
+                                                  (0x8000, False, False)])
+async def test_exact_candy_n406_visit_does_not_report_sound_player(
+        mock_bizhawk_context, word, rooms, reported):
+    client = KirbyAmClient()
+    client.initialize_client()
+    mock_bizhawk_context.slot_data["room_sanity"] = rooms
+    mock_bizhawk_context.checked_locations = set()
+    visit = data.locations["ROOM_SANITY_9_CHEST_1"]
+    assert (visit.location_id, visit.bit_index) == (3961236, 148)
+    assert data.locations["SOUND_PLAYER_CHEST"].location_id == 3960304
+    memory = bytearray(_room_visit_bytes())
+    offset = 2 * visit.bit_index
+    assert 0x02028CA0 + offset == 0x02028DC8
+    memory[offset:offset + 2] = word.to_bytes(2, "little")
+    with patch.dict(data.native_ram_addresses, {"room_visit_flags_native": 0x02028CA0}, clear=False), \
+         patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
+         patch.object(mock_bizhawk_context, "send_msgs", new_callable=AsyncMock) as mock_send:
+        mock_read.return_value = [bytes(memory)]
+        await client._poll_room_sanity_locations(mock_bizhawk_context)
+    if reported:
+        mock_send.assert_awaited_once_with([{"cmd": "LocationChecks", "locations": [3961236]}])
+    else:
+        mock_send.assert_not_awaited()

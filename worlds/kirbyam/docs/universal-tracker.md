@@ -34,6 +34,9 @@ and separates historical evidence from current-head validation.
    generated enemy ability policy. Weighted/random YAML values are not rerolled.
    Starting items subsequently come from the server's received-item history,
    including multiplicity; do not manually grant the same starting abilities.
+   Tracker and the current client reject contradictory goal data rather than
+   letting the two disagree on the victory condition, configured boss, or
+   required boss count.
 
 The current Kirby release has a fixed entrance topology. Area Keys, Hub
 Connections, RoomSanity, enemy-source assignments and goal options change access

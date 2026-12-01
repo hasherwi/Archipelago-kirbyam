@@ -7,9 +7,10 @@ from typing import Any
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..data import data, load_json_data
-from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
+from ..traversal import METAL_BREAKING_ABILITIES, Node, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_goal2 import simulate_burning_gating
 from .test_metal_room707 import CENTRAL, CABBAGE, CONNECTIONS, KEYS, PERMISSION
@@ -130,7 +131,7 @@ def test_installed_branch_uses_one_or_target_not_generic_room_access(
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
                             can_reach_region=lambda name, player: name == access)
     assert target.access_rule(state) is (access in {CENTRAL, CABBAGE})
-    assert set(indirect) == {CENTRAL, CABBAGE}
+    assert set(indirect) == {CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY"}
     owned.remove("Burning Ability")
     assert not target.access_rule(state)
     owned.add("Burning Ability")
@@ -149,6 +150,8 @@ def test_room_check_sink_cannot_restore_closed_or_unreviewed_routes(start: str) 
     mw.get_region("Menu", 1).connect(mw.get_region(start, 1))
     state = CollectionState(mw)
     expected = {LEFT, UPPER, CHECK} if start in {LEFT, UPPER} else {start, CHECK}
+    if start == BOTTOM_RIGHT:
+        expected.add(RIGHT_TOP)  # independent Normal ascent, never an exit from the check sink
     assert {name for name in SIDES if state.can_reach_region(name, 1)} == expected
     check, = (loc for loc in mw.get_locations(1) if loc.address == 3961062)
     assert check.can_reach(state) and check.parent_region.name == CHECK
@@ -160,9 +163,9 @@ def test_exact_arrival_and_return_edges_do_not_cross_c_divider() -> None:
     assert isinstance(rooms, dict)
     assert rooms[LOWER706]["logical_exit_overrides"] == {LEFT: "RIGHT_TOP"}
     assert RIGHT_TOP in data.regions[LOWER706].exits and LEFT not in data.regions[LOWER706].exits
-    assert set(data.regions[RIGHT_TOP].exits) == {LOWER706, CHECK}
+    assert set(data.regions[RIGHT_TOP].exits) == {LOWER706, CHECK, MAIN743, DEAD743}
     assert set(data.regions[BOTTOM_LEFT].exits) == {MAIN743, CHECK}
-    assert set(data.regions[BOTTOM_RIGHT].exits) == {DEAD743, CHECK}
+    assert set(data.regions[BOTTOM_RIGHT].exits) == {DEAD743, RIGHT_TOP, CHECK}
     assert BOTTOM_LEFT in data.regions[MAIN743].exits
     assert BOTTOM_RIGHT in data.regions[DEAD743].exits
     # The new native join uses retained Burning. Do not export it as a generic
@@ -172,12 +175,16 @@ def test_exact_arrival_and_return_edges_do_not_cross_c_divider() -> None:
     assert not data.regions[DEAD743].events
     assert set(rooms[MAIN743]["locations"]) == {"room_sanity", "LEVER_MOONLIGHT_MANSION_2_11"}
     assert rooms[MAIN743]["locations"]["room_sanity"] == {
-        "included": True, "location_id": 3961072, "bit_index": 82}
+        "included": True, "location_id": 3961072, "bit_index": 82,
+        "additional_visit_compartments": [DEAD743, MAIN743 + "_AFTER_LEVER"],
+    }
     assert rooms[MAIN743]["events"] == ["Activate Lever - Moonlight Mansion 2-11"]
     assert rooms[MAIN743 + "_AFTER_LEVER"]["locations"] == {}
     assert LEFT not in data.regions[RIGHT].exits
     assert rooms[LEFT]["locations"]["room_sanity"] == {
-        "included": True, "location_id": 3961062, "bit_index": 72}
+        "included": True, "location_id": 3961062, "bit_index": 72,
+        "additional_visit_compartments": [BOTTOM_LEFT, BOTTOM_RIGHT, RIGHT, UPPER],
+    }
 
 
 @pytest.mark.parametrize("start", [MAIN743, MAIN743 + "_AFTER_LEVER"])
@@ -226,3 +233,323 @@ def test_required_permission_or_hub_item_cannot_be_borrowed_from743(
     assert not state.has(missing, 1) and downstream not in state.advancements
     state.collect(world.create_item(missing), prevent_sweep=True)
     assert state.can_reach_region(MAIN743, 1) and downstream.can_reach(state)
+
+
+@pytest.mark.parametrize(("identity", "destination"), [
+    ("bomb_708_right_c_main", MAIN743), ("bomb_708_right_c_dead_end", DEAD743),
+])
+def test_right_top_c_branches_use_exact_local_finite_flamer(
+    monkeypatch: pytest.MonkeyPatch, identity: str, destination: str,
+) -> None:
+    simulate_burning_gating(monkeypatch)
+    source_room = "REGION_MOONLIGHT_MANSION/ROOM_2_05"
+    row = next(row for row in room_traversal_targets("block") if row["id"] == identity)
+    assert (row["region"], row["exit"]) == (RIGHT_TOP, destination)
+    assert row["new_connection"] and not row["required_for_generation"]
+    for area_keys in (False, True):
+        graph = room_traversal_graph(identity, "stock_west_flamer", area_keys)
+        assert graph.access_region == source_room
+        assert len(graph.placements) == 1
+        assert graph.placements[0].source_key == "FLAMER"
+        assert graph.placements[0].identity == "0x088BDE80"
+        assert sum(r.room_transition for r in graph.routes) == 2
+        assert graph.routes[-1].capability == "bomb_708_right_c_burning"
+        assert graph.required_targets == {identity + ":c_door"}
+        assert rules.graph_succeeds(graph, SourcePolicy({"mode": 0}), PERMISSION, True, retries=False)
+        assert not rules.graph_succeeds(graph, SourcePolicy({"mode": 0}), frozenset(), True, retries=False)
+        assert rules.graph_succeeds(graph, SourcePolicy({"mode": 0}), frozenset(), False, retries=False)
+        assert not rules.graph_succeeds(graph, policy(2, pool=["Beam"]), PERMISSION, True, retries=False)
+
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
+    target = SimpleNamespace(access_rule=lambda state: state.base)
+    registered: list[str] = []
+    world = SimpleNamespace(
+        player=1,
+        _enemy_copy_ability_policy={"mode": 0},
+        _ability_gating_enabled=lambda: True,
+        _area_keys_enabled=lambda: False,
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        multiworld=SimpleNamespace(get_entrance=lambda name, player: target,
+                                   get_region=lambda name, player: name,
+                                   register_indirect_condition=lambda name, entrance: registered.append(name)),
+    )
+    rules.install_extra_traversal_rules(world)
+    state = SimpleNamespace(base=True, has=lambda name, player: name in PERMISSION,
+                            can_reach_region=lambda name, player: name == RIGHT_TOP)
+    assert registered == [source_room]
+    assert target.access_rule(state) is (destination == DEAD743)
+    state.can_reach_region = lambda name, player: name == source_room
+    assert target.access_rule(state)
+    state.base = False
+    assert not target.access_rule(state)
+    state.base = True
+    world._enemy_copy_ability_policy = None
+    rules.install_extra_traversal_rules(world)
+    assert not target.access_rule(state)
+
+
+@pytest.mark.parametrize("identity", ["bomb_708_right_c_main", "bomb_708_right_c_dead_end"])
+@pytest.mark.parametrize("advanced", [False, True])
+@pytest.mark.parametrize(("mode", "pool", "weight", "allowed"), [
+    (0, None, 0, True),
+    (1, ["Burning"], 0, True), (1, ["Fire"], 0, False),
+    (2, ["Burning"], 0, True), (2, ["Burning", "Fire"], 0, False),
+    (2, ["Burning"], 100, False),
+])
+def test_installed_right_c_copy_carry_cap(
+    monkeypatch: pytest.MonkeyPatch, identity: str, advanced: bool, mode: int,
+    pool: list[str] | None, weight: int, allowed: bool,
+) -> None:
+    rows = tuple(row for row in rules.extra_traversal_targets() if row["native_room"] == 708)
+    row = next(row for row in rows if row["id"] == identity)
+    assert {r["id"] for r in rows if r.get("enforce_standard_carry_limit")} == {
+        "bomb_708_right_c_main", "bomb_708_right_c_dead_end"
+    }
+    graph = room_traversal_graph(identity, "stock_west_flamer")
+    assert len(graph.routes) == 3 and sum(r.room_transition for r in graph.routes) == 2
+
+    # Inject two additional native crossings before the exact capability in
+    # the same installed rule. This is a guard test, not a claimed game route.
+    first, middle, action = graph.routes
+    detour = replace(graph, nodes=graph.nodes + (Node("detour-a", 120), Node("detour-b", 121)),
+                     routes=(first, replace(middle, target="detour-a"),
+                             replace(middle, source="detour-a", target="detour-b"),
+                             replace(middle, source="detour-b"), action))
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
+    # Isolate the copy witness here; the independent Normal witness is
+    # exercised by test_right_top_c_branches_use_exact_local_finite_flamer.
+    monkeypatch.setattr(rules, "target_graphs", lambda *args, **kwargs: (graph,))
+    target = SimpleNamespace(access_rule=lambda state: True)
+    world = SimpleNamespace(
+        player=1,
+        _enemy_copy_ability_policy=policy(mode, pool=pool, weight=weight).policy,
+        _ability_gating_enabled=lambda: True,
+        _area_keys_enabled=lambda: False,
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=advanced)),
+        multiworld=SimpleNamespace(get_entrance=lambda name, player: target,
+                                   get_region=lambda name, player: name,
+                                   register_indirect_condition=lambda *_: None),
+    )
+    state = SimpleNamespace(has=lambda name, player: name in PERMISSION | {"Fire Ability"},
+                            can_reach_region=lambda name, player: name == graph.access_region)
+    rules.install_extra_traversal_rules(world)
+    assert target.access_rule(state) is allowed
+    state.has = lambda name, player: False
+    assert not target.access_rule(state)
+    state.has = lambda name, player: name in PERMISSION | {"Fire Ability"}
+    state.can_reach_region = lambda name, player: name == RIGHT_TOP
+    assert not target.access_rule(state)
+    state.can_reach_region = lambda name, player: name == graph.access_region
+    target.access_rule = lambda state: True
+    monkeypatch.setattr(rules, "target_graphs", lambda *args, **kwargs: (detour,))
+    rules.install_extra_traversal_rules(world)
+    assert target.access_rule(state) is (allowed and advanced)
+
+
+@pytest.mark.parametrize("identity", TARGETS)
+def test_short_shuffled_golem_missile_distinguishes_all_three_destinations(identity: str) -> None:
+    graph = room_traversal_graph(identity, "short_golem_missile")
+    resolver = policy(1, pool=["Missile"])
+    endpoint = TARGETS[identity][2]
+    permission = frozenset({"Missile Ability"})
+    assert graph.access_region == "REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY"
+    assert [(s.source_key, s.identity) for s in graph.placements] == [("GOLEM", "0x088BC580")]
+    assert graph.required_targets == {endpoint}
+    result = graph.evaluate(resolver, permission, True, advanced_logic=False)
+    assert result.reaches(endpoint)
+    assert not any(result.reaches(other) for _, _, other in TARGETS.values() if other != endpoint)
+    assert not graph.evaluate(resolver, frozenset(), True, advanced_logic=False).reaches(endpoint)
+    assert not graph.evaluate(SourcePolicy({"mode": 0}), permission, True, advanced_logic=False).reaches(endpoint)
+    assert sum(r.room_transition for r in graph.routes) == 1
+    assert any(r.loses_equipment for r in graph.routes) is (identity == "metal_708_743_dead_end")
+
+
+@pytest.mark.parametrize("seed,mode,keys,weight,advanced,accessibility", [
+    (105100, 0, 0, 0, 0, "minimal"),
+    (105100, 1, 1, 0, 0, "minimal"),
+    (517, 2, 1, 0, 0, "full"),
+    (1197, 2, 0, 100, 0, "minimal"),
+    (105100, 0, 1, 0, 1, "full"),
+])
+def test_right_c_dead_end_carry_cap_preserves_generated_seed_and_tracker(
+    monkeypatch, tmp_path, seed, mode, keys, weight, advanced, accessibility,
+):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state, _target_reach
+
+    row = next(row for row in rules.extra_traversal_targets() if row["id"] == "bomb_708_right_c_dead_end")
+    assert row["region"] == RIGHT_TOP and row["exit"] == DEAD743
+    assert row["enforce_standard_carry_limit"] is True
+    options = {
+        "random_starting_mirror": 0, "ability_randomization_mode": mode,
+        "ability_randomization_no_ability_weight": weight, "ability_randomization_statues": 1,
+        "ability_gating": 1, "area_keys": keys, "room_sanity": 0,
+        "advanced_logic": advanced, "accessibility": accessibility,
+    }
+
+    def generate(cap):
+        run = tmp_path / ("capped" if cap else "baseline")
+        run.mkdir()
+        with monkeypatch.context() as patch:
+            if not cap:
+                patch.setitem(row, "enforce_standard_carry_limit", False)
+            original, decoded, _ = _generate(patch, run, seed, [options])
+            tracker = _rebuild_filled_archive(decoded, original)
+            generated = _target_reach(original, row, _swept_state(original))
+            assert generated == _target_reach(tracker, row, _swept_state(tracker))
+            assert generated.checks == frozenset(decoded["locations"][1]) and generated.goal
+            assert generated.target
+            return generated, decoded
+
+    original, base = generate(False)
+    capped, verified = generate(True)
+    assert capped == original
+    for field in ("locations", "slot_data", "precollected_items"):
+        assert base[field] == verified[field], field
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
+def test_east_statue_hammer_generation_and_tracker(monkeypatch, tmp_path, gating, keys) -> None:
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 174, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = (frozenset(decoded["locations"][1]), True)
+    for world in (original, tracker):
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        state, checks, goal = _swept_state(world)
+        assert (checks, goal) == expected
+        assert state.can_reach_region(CENTRAL, 1)
+        assert resolver.grant("STATUE:353901", lambda _: True).guaranteed == {"Hammer"}
+
+        for name in ("metal_708_forward", "metal_708_743_dead_end"):
+            graph = room_traversal_graph(name, "east_statue_hammer", bool(keys))
+            assert graph.access_region == CENTRAL
+            source, = graph.placements
+            assert source.identity == "0x088BDE14"
+            assert sum(route.room_transition for route in graph.routes) == 3  # 2 after the statue
+            target, = graph.required_targets
+            owned = graph_items(graph) | {"Hammer Ability"}
+            rule = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+            assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(target)
+            access = {LEFT, RIGHT, BOTTOM_RIGHT, DEAD743}
+            control = SimpleNamespace(has=lambda item, _: item in owned,
+                                      can_reach_region=lambda region, _: region in access)
+            assert not rule(control)
+            access.add(CENTRAL)
+            assert rule(control)
+            blocked = graph_items(graph) | {"Hammer Ability"}
+            for missing in blocked:
+                assert not graph.evaluate(resolver, blocked - {missing}, True, advanced_logic=False).reaches(target)
+            assert not replace(graph, placements=(replace(source, node=target),)).evaluate(
+                resolver, owned, False).reaches(target)
+            no_capability = replace(graph, routes=tuple(route for route in graph.routes if route.capability != "metal"))
+            assert not no_capability.evaluate(resolver, owned, False).reaches(target)
+            if name == "metal_708_743_dead_end":
+                omit_c = replace(graph, routes=tuple(route for route in graph.routes
+                                                     if route.target != "metal_708:east_hammer_c_right"))
+                assert not omit_c.evaluate(resolver, owned, False).reaches(target)
+
+    assert "east_statue_hammer" not in target_row("metal_708_743_main")["graphs"]
+
+
+@pytest.mark.parametrize("mode,statues,pool", [(0, False, ["Hammer"]), (1, True, ["Sword"]),
+                                              (2, False, ["Hammer"]), (2, True, ["Hammer"])])
+def test_east_statue_hammer_fails_for_wrong_or_live_grant(mode, statues, pool) -> None:
+    resolver = policy(mode, statues=statues, pool=pool, weight=0)
+    grant = resolver.grant("STATUE:353901", lambda _: True)
+    assert grant.randomized or grant.guaranteed != {"Hammer"}
+    graph = room_traversal_graph("metal_708_743_dead_end", "east_statue_hammer")
+    target, = graph.required_targets
+    assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(target)
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_frosty_missile_generation_and_tracker(monkeypatch, tmp_path, gating, keys) -> None:
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    identity = "metal_708_743_main"
+    name = "short_frosty_missile"
+    graph = room_traversal_graph(identity, name, bool(keys))
+    endpoint, = graph.required_targets
+    assert endpoint == TARGETS[identity][2]
+    assert graph.access_region == CENTRAL
+    source, = graph.placements
+    assert (source.identity, source.source_key) == ("0x088BD6F8", "MR_FROSTY")
+    assert sum(route.room_transition for route in graph.routes) == 3  # one after the parent
+    assert all(name not in target_row(other)["graphs"] for other in TARGETS if other != identity)
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 283, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    owned = graph_items(graph) | {"Missile Ability"}
+    for world in (original, tracker):
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        state, checks, goal = _swept_state(world)
+        assert (checks, goal) == (frozenset(decoded["locations"][1]), True)
+        assert resolver.grant("MR_FROSTY", lambda _: True).guaranteed == {"Missile"}
+        code = data.item_key_to_id["ABILITY_UNLOCK_MISSILE"]
+        assert rules.permission_is_progression(kirby, code) is bool(gating)
+        rule = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        assert state.can_reach_region(MAIN743, 1)
+        # Minimal can finish with another MAIN route and skip Missile. Test
+        # this exact route on each reconstructed world independently of fill.
+        if gating and not state.has("Missile Ability", 1):
+            assert not rule(state)
+            unlock = kirby.create_item("Missile Ability")
+            assert unlock.advancement
+            state.collect(unlock, prevent_sweep=True)
+        assert rule(state)
+        blocked = SimpleNamespace(has=lambda item, _: item in owned,
+                                  can_reach_region=lambda region, _: region in SIDES | {MAIN743, DEAD743})
+        assert not rule(blocked)
+        for missing in owned:
+            assert not graph.evaluate(resolver, owned - {missing}, True, advanced_logic=False).reaches(endpoint)
+        for omitted in graph.routes:
+            reduced = replace(graph, routes=tuple(route for route in graph.routes if route is not omitted))
+            assert not reduced.evaluate(resolver, owned, False, advanced_logic=False).reaches(endpoint)
+        assert not replace(graph, placements=()).evaluate(resolver, owned, False).reaches(endpoint)
+
+
+@pytest.mark.parametrize("resolver", [policy(0), policy(1, minibosses=False, pool=["Missile"]),
+                                       policy(1, pool=["Hammer"]), policy(2, pool=["Missile"])])
+def test_short_frosty_missile_rejects_stock_wrong_and_live_source(resolver) -> None:
+    graph = room_traversal_graph("metal_708_743_main", "short_frosty_missile")
+    endpoint, = graph.required_targets
+    assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(endpoint)
+
+@pytest.mark.parametrize("mode,minibosses,grant,gating,main_exists,expected", [
+    (1, True, "Missile", True, True, True),
+    (1, True, "Missile", False, True, False),
+    (1, True, "Missile", True, False, False),
+    (1, False, "Missile", True, True, False),
+    (1, True, "Hammer", True, True, False),
+    (2, True, "Missile", True, True, False),
+    (0, True, "Missile", True, True, False),
+])
+def test_frosty_missile_promotion_is_exact(mode, minibosses, grant, gating, main_exists, expected):
+    resolver = policy(mode, minibosses=minibosses, pool=[grant])
+    called = []
+
+    def get_entrance(name, player):
+        called.append((name, player))
+        if not main_exists:
+            raise KeyError(name)
+
+    world = SimpleNamespace(player=1, _enemy_copy_ability_policy=resolver.policy,
+                            _ability_gating_enabled=lambda: gating,
+                            multiworld=SimpleNamespace(get_entrance=get_entrance))
+    assert permission_probe._route_is_progression(world, "Missile", "moonlight_2_01_frosty_missile",
+                                       require_binding=True) is expected
+    assert called == ([(f"{RIGHT} -> {BOTTOM_LEFT}", 1)] if gating else [])

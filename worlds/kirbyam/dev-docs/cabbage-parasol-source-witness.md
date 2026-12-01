@@ -110,3 +110,14 @@ It does not prove game-start Hub2 access, source renewal, arbitrary arrivals,
 other targets/exits, RoomSanity, helper/Phone alternatives, general Parasol
 range or intermediate health interpolation. Repository tests validate host
 logic and retained evidence; they do not replay a ROM.
+
+
+The finite local Doo must count as well as the two Hub2 statues when
+classifying the Parasol unlock. In hosted replay seed 87941112 (case 387),
+Doo grants Parasol, whereas the Hub2 statues grant Hammer and Cupid.
+Neither statue can satisfy the reviewed chocolate route. Without the
+finite Doo binding, even all-inventory search omits the useful-only
+Parasol item and cannot reach check 3960511. With the binding, Generator
+and Tracker reach all 395 archive checks and the goal under the unchanged
+fixed policy. Removing the binding alone reproduces the exact rejection.
+No attack conditions, substitute grants, retries, or audit checks changed.

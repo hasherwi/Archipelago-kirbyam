@@ -84,7 +84,7 @@ async def test_deferred_candy_does_not_block_checks_or_goal(
 
 
 @pytest.mark.asyncio
-async def test_reconnect_restores_hub_ownership_behind_deferred_candy(mock_bizhawk_context: Any) -> None:
+async def test_reconnect_restores_hub_ownership_behind_deferred_candy(synthetic_slot_admission, mock_bizhawk_context: Any) -> None:
     ctx = mock_bizhawk_context
     client, bridge = await setup_client(ctx)
     client._delivered_item_index = 0

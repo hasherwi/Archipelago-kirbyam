@@ -1,5 +1,6 @@
 """Structured logging utilities for KirbyAM generation."""
 
+import json
 import logging
 from time import perf_counter
 from contextlib import contextmanager
@@ -7,6 +8,9 @@ from typing import Iterator, Optional
 
 # Get or create logger for Kirby & The Amazing Mirror
 logger = logging.getLogger("Kirby & The Amazing Mirror")
+
+TERMINAL_REJECTION = "KirbyAM terminal generation rejection: "
+TERMINAL_REJECTION_SCHEMA = 1
 
 
 class GenerationStageLogger:
@@ -35,9 +39,13 @@ class GenerationStageLogger:
         elapsed = perf_counter() - self.start_time
 
         if exc_type is not None:
+            # For these reviewed failures the source-planning guard emits proof
+            # and the caller logs the authoritative terminal traceback. Do not
+            # emit a second traceback that a reader must match against this one.
+            terminal_logged = getattr(exc_val, "_kirby_terminal_logged", False)
             logger.error(
                 f"[P{self.player}] Generation stage '{self.stage_name}' failed after {elapsed:.2f}s: {exc_type.__name__}: {exc_val}",
-                exc_info=(exc_type, exc_val, exc_tb),
+                exc_info=None if terminal_logged else (exc_type, exc_val, exc_tb),
             )
         else:
             logger.info(
@@ -106,3 +114,79 @@ def log_patch_created(player: int, patch_file: str, size: int) -> None:
 def log_slot_data(player: int, slot_data: dict) -> None:
     """Log slot data."""
     logger.debug(f"[P{player}] Slot data: {slot_data}")
+
+
+_DIAGNOSTIC_OPTIONS = (
+    "ability_randomization_mode", "ability_randomization_no_ability_weight",
+    "ability_randomization_statues", "ability_randomization_minibosses",
+    "ability_randomization_boss_spawns", "ability_randomization_passive_enemies",
+    "ability_gating", "advanced_logic", "area_keys", "accessibility", "goal", "room_sanity",
+)
+GENERATION_DIAGNOSTIC = "KirbyAM generation diagnostic: "
+
+
+def log_generation_diagnostic(world, kind: str, **evidence) -> None:
+    # Emit a separate line so existing validation messages and fuzz signatures
+    # remain intact. Do not infer a configuration from generic failure text.
+    options = getattr(world, "options", None)
+    profile = {}
+    for name in _DIAGNOSTIC_OPTIONS:
+        value = getattr(getattr(options, name, None), "value", None)
+        if type(value) in (bool, int, str):
+            profile[name] = value
+    policy = getattr(world, "_enemy_copy_ability_policy", None)
+    logger.info(GENERATION_DIAGNOSTIC + "%s", json.dumps({
+        "schema": 1, "kind": kind, "player": world.player,
+        "seed": getattr(world.multiworld, "seed", None),
+        "source_policy_seed": policy.get("seed") if isinstance(policy, dict) else None,
+        "profile": profile, **evidence,
+    }, sort_keys=True, separators=(",", ":")))
+
+
+def log_terminal_rejection(world, stage: str, kind: str, **evidence) -> None:
+    """Log proof only where generation will actually propagate this rejection."""
+    logger.info(TERMINAL_REJECTION + "%s", json.dumps({
+        "schema": TERMINAL_REJECTION_SCHEMA,
+        "stage": stage,
+        "kind": kind,
+        "player": world.player,
+        "seed": getattr(world.multiworld, "seed", None),
+        "evidence": evidence,
+    }, sort_keys=True, separators=(",", ":")))
+
+
+@contextmanager
+def log_option_validation_rejections(world) -> Iterator[None]:
+    try:
+        yield
+    except ValueError as error:
+        if getattr(error, "_kirby_unsupported_options", False):
+            log_terminal_rejection(world, "option_validation", "full_completion_live_random_no_ability")
+        raise
+
+
+def source_planning_failure(error: ValueError, kind: str, **evidence) -> ValueError:
+    # Preserve the original class, text and traceback for callers. The world
+    # that owns generation adds the exact rolled options to this evidence.
+    setattr(error, "_kirby_source_planning", (kind, evidence))
+    return error
+
+
+@contextmanager
+def log_source_planning_failures(world) -> Iterator[None]:
+    try:
+        yield
+    except ValueError as error:
+        planning = getattr(error, "_kirby_source_planning", None)
+        if planning is not None:
+            kind, evidence = planning
+            log_generation_diagnostic(world, kind, stage="source_planning", **evidence)
+            if kind == "reviewed_roster_shortage":
+                log_terminal_rejection(world, "source_planning", kind,
+                                       source_policy=world._enemy_copy_ability_policy,
+                                       shortage=evidence["roster_shortage"])
+                setattr(error, "_kirby_terminal_logged", True)
+            elif kind in {"room16_live_random_unsupported", "room16_shuffled_no_ability"}:
+                log_terminal_rejection(world, "source_planning", kind, **evidence)
+                setattr(error, "_kirby_terminal_logged", True)
+        raise

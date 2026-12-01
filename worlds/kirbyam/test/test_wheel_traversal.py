@@ -2,17 +2,23 @@
 
 from pathlib import Path
 from contextlib import ExitStack
+from dataclasses import replace
+import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from BaseClasses import CollectionState
+from test.general import setup_multiworld
 
-from ..traversal import SourcePolicy
+from .. import KirbyAmWorld
+from ..traversal import STANDARD_CARRY_LIMIT, Grant, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph
 from ..wheel_traversal import (
-    CENTRAL_REGION, COPY_ROOM_REGION, HUB_SWITCH_LABELS, RACE, RACE_ENTRANCE, wheel_graph,
+    CENTRAL_REGION, COPY_ROOM_REGION, HUB_SWITCH_LABELS, LOCAL_SOURCE_REGION, RACE, RACE_ENTRANCE, wheel_graph,
 )
 from .test_mini_traversal import make_world
+from .test_universal_tracker import reconstruct
 
 
 @pytest.mark.parametrize("mode", [0, 1, 2])
@@ -27,7 +33,7 @@ def test_all_mode_statue_fallback_uses_actual_assignment(mode: int, statues: boo
         graph = room_traversal_graph(RACE["id"], witness, True)
         # Source feasibility resampling may put Wheel on a970-only statue
         # (for example Smash). The statues toggle does not guarantee that the
-        # ordinary hub graph has a provider; production ORs all three graphs.
+        # ordinary hub graph has a provider; production ORs the graph alternatives.
         providers = []
         for source in graph.placements:
             grant = policy.grant(source.source_key, lambda _: True)
@@ -42,6 +48,84 @@ def test_all_mode_statue_fallback_uses_actual_assignment(mode: int, statues: boo
                               allow_documented_retries=True).reaches("chest") == (expected and not gating)
         reachable.append(actual)
     assert any(reachable)
+
+
+@pytest.mark.parametrize("gating", [0, 1], ids=["native-profile", "gated-control"])
+def test_exact_fixed_hot_head_wheel_route_matches_generator_and_tracker(monkeypatch, tmp_path, gating):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_traversal import policy
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal="defeat_any_area_boss",
+                   area_keys=0, ability_gating=gating, ability_randomization_mode=1,
+                   ability_randomization_no_ability_weight=0, ability_randomization_statues=0,
+                   ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
+                   room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 473, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960567 in locations
+
+    local = room_traversal_graph(RACE["id"], "local_fixed_hot_head_wheel")
+    assert local.access_region == LOCAL_SOURCE_REGION == "REGION_RAINBOW_ROUTE/ROOM_1_07"
+    assert not RACE.get("enforce_standard_carry_limit") and not graph_items(local)
+    source, = local.placements
+    assert (source.identity, source.source_key, source.renewable) == ("0x088B7144", "HOT_HEAD", False)
+    assert local.required_guaranteed_source == ("HOT_HEAD", "Wheel") and local.requires_fixed_grant
+    rooms = {node.key: node.room for node in local.nodes}
+    approach, race = local.routes
+    assert approach.room_transition and approach.required_equipment == {"Normal"}
+    assert (rooms[approach.source], rooms[approach.target]) == (140, 108)
+    assert rooms[source.node] == rooms[race.source] == rooms[race.target] == 108
+    assert race.capability == "wheel_race" and race.allowed_abilities == {"Wheel"}
+    assert not any(edge.resets_room_instance for edge in local.routes)
+
+    def probe(items, region=LOCAL_SOURCE_REGION):
+        return SimpleNamespace(has=lambda name, player: name in items,
+                               can_reach_region=lambda name, player: name == region)
+
+    owned = frozenset({"Wheel Ability"})
+    original_grant = SourcePolicy.grant
+
+    def hot_head_only(self, key, permit, native_grants=(), *, native_room=None):
+        if key == "HOT_HEAD":
+            return original_grant(self, key, permit, native_grants, native_room=native_room)
+        return Grant(frozenset())
+
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        state, checks, goal = _swept_state(multiworld)
+        assert (checks, goal) == (locations, True)
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("HOT_HEAD", lambda _: True).guaranteed == {"Wheel"}
+        entrance = multiworld.get_entrance(RACE_ENTRANCE, 1)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960567)
+        assert entrance.can_reach(state) and chest.can_reach(state)
+        result = local.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(position.node == "chest" and position.equipped == "Wheel"
+                   and position.carried_room_transitions == 0 for position in result.positions)
+        assert not replace(local, placements=()).evaluate(
+            resolver, owned, bool(gating), advanced_logic=False).reaches("chest")
+
+        with monkeypatch.context() as isolated:
+            isolated.setattr(SourcePolicy, "grant", hot_head_only)
+            assert entrance.access_rule(probe(owned))
+            assert not entrance.access_rule(probe(owned, RACE["region"]))
+            assert entrance.access_rule(probe(frozenset())) is not bool(gating)
+            isolated.setattr(SourcePolicy, "grant", lambda *args, **kwargs: Grant(frozenset()))
+            assert not entrance.access_rule(probe(owned))
+
+        with monkeypatch.context() as cut:
+            cut.setattr(entrance, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(LOCAL_SOURCE_REGION, 1)
+            assert 3960567 not in checks and not chest.can_reach(independent)
+
+    for wrong in (policy(0), policy(1, pool=["Fire"]), policy(1, pool=["Wheel"], weight=100),
+                  policy(2, pool=["Wheel"])):
+        assert not local.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches("chest")
+    assert wheel_graph(False).evaluate(policy(0), owned, bool(gating),
+                                      advanced_logic=False).reaches("chest")
 
 
 def test_only_audited_return_resets_room_and_retains_wheel() -> None:
@@ -97,7 +181,7 @@ def test_normal_race_witnesses_are_not_wheel_gated() -> None:
 def test_wheel_and_mini_archive_accessibility(
         tmp_path: Path, monkeypatch, mode: int, statues: bool, gating: bool, room_sanity: int) -> None:
     from .. import check_accessibility
-    from ..peg_traversal import KirbyAmRoom16SourceError
+    from ..logic_aware_shuffle import KirbyAmRoom16SourceError
     validated, validate = [], check_accessibility.validate_all_checks
 
     def capture_validation(multiworld, players):
@@ -126,7 +210,8 @@ def test_wheel_and_mini_archive_accessibility(
     decoded = load_multidata_from_archive(archive)
     starts = decoded["precollected_items"][1]
     pool = {entry[0] for entry in decoded["locations"][1].values()}
-    assert 3860107 in starts  # Beam is the sole automatic ability.
+    assert 3860107 not in starts and (3860107 in pool) == bool(gating)
+    assert 3860102 not in starts and (3860102 in pool) == bool(gating)
     assert 3860103 not in starts and 3860108 not in starts
     assert 3860104 not in starts and 3860123 not in starts
     assert (3860104 in pool) == bool(gating)
@@ -142,3 +227,118 @@ def test_all_indirect_source_regions_are_registered() -> None:
     expected = {world.multiworld.get_region(name, 1)
                 for name in (LOCAL_SOURCE_REGION, CENTRAL_REGION, COPY_ROOM_REGION)}
     assert all(entrance in world.multiworld.indirect_connections.get(region, set()) for region in expected)
+
+
+def test_missile_alternative_requires_advanced_and_independent_source_side():
+    from ..wheel_traversal import missile_graph
+
+    witness = missile_graph()
+    source, = witness.placements
+    assert source.identity == "room:503/template:0x088B8E64"
+    for advanced in (False, True):
+        world = make_world(0, False, advanced_logic=advanced, area_keys=1)
+        state = CollectionState(world.multiworld)
+        entrance = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
+        with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == witness.access_region):
+            assert entrance.access_rule(state) is advanced
+        with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == RACE["region"]):
+            assert not entrance.access_rule(state)
+        with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == LOCAL_SOURCE_REGION):
+            assert entrance.access_rule(state)  # Existing Wheel alternative stays Standard.
+
+
+@pytest.mark.parametrize(("mode", "advanced", "keys", "expected_with_permission"), [
+    (0, 1, 1, True), (0, 0, 1, False), (0, 1, 0, False), (2, 1, 1, False),
+])
+def test_missile_gating_requires_permission_in_supported_profiles(mode, advanced, keys, expected_with_permission):
+    from ..wheel_traversal import missile_graph
+
+    world = make_world(mode, True, advanced_logic=advanced, area_keys=keys)
+    state = CollectionState(world.multiworld)
+    entrance = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
+    with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == missile_graph().access_region):
+        assert not entrance.access_rule(state)
+        state.collect(world.create_item("Missile Ability"), prevent_sweep=True)
+        assert entrance.access_rule(state) is expected_with_permission
+
+
+def test_missile_witness_depends_on_real_equipment_and_award():
+    from dataclasses import replace
+    from ..data import data
+    from ..data import SPECIAL_ROUTE_PROFILES
+    from ..wheel_traversal import missile_graph
+
+    graph = missile_graph()
+    profile = SPECIAL_ROUTE_PROFILES["rainbow_wheel_race_missile"]
+    location = data.locations[profile["check"]]
+    assert location.location_id == profile["location_id"] == 3960567
+    assert location.source_rom_offset == 0x008B7288
+    target, = graph.required_targets
+    policy = SourcePolicy({"mode": 0})
+    assert graph.evaluate(policy, frozenset(), False).reaches(target)
+    assert not replace(graph, placements=()).evaluate(policy, frozenset({"Missile Ability"}), False).reaches(target)
+    assert not replace(graph, routes=graph.routes[:-1]).evaluate(policy, frozenset(), False).reaches(target)
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2], ids=["off", "shuffle", "completely-random"])
+def test_copy_room_wheel_access_and_carry_limit_are_distinct(mode: int) -> None:
+    generated = setup_multiworld(KirbyAmWorld, seed=773, options={
+        "ability_randomization_mode": mode, "ability_gating": 1, "ability_randomization_statues": 1,
+        "ability_randomization_no_ability_weight": 100, "room_sanity": 0, "random_starting_mirror": 0,
+        "advanced_logic": 0,
+    }).worlds[1]
+    rebuilt = reconstruct(json.loads(json.dumps(generated.fill_slot_data()))).worlds[1]
+    copy_access = "Copy Ability Room Access"
+    permission = "Wheel Ability"
+    east = "Rainbow Route East - Hub Connection"
+    long = wheel_graph(True)
+
+    rooms = {node.key: node.room for node in long.nodes}
+    crossings = [(rooms[route.source], rooms[route.target]) for route in long.routes
+                 if rooms[route.source] != rooms[route.target]]
+    assert crossings == [(970, 801), (801, 190), (190, 140), (140, 108), (108, 110), (110, 108)]
+    wheel, = (source for source in long.placements if source.source_key == "STATUE:353904")
+    assert rooms[wheel.node] == 970 and wheel.identity.endswith("0x088D6078")
+
+    for world in (generated, rebuilt):
+        assert world._enemy_copy_ability_policy["mode"] == mode
+        entrance = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
+        policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert policy.grant(wheel.source_key, lambda _: True, native_room=970).guaranteed == {"Wheel"}
+
+        for names, open_room, can_race in (
+            ((east, permission), False, False),
+            ((east, copy_access), True, False),
+            ((east, copy_access, permission), True, True),
+        ):
+            state = CollectionState(world.multiworld)
+            for item in names:
+                state.collect(world.create_item(item), prevent_sweep=True)
+            assert state.can_reach_region(COPY_ROOM_REGION, 1) is open_room
+            # Select the real production Copy Room branch without crediting the
+            # independent Wheelie or hub-statue source, either of which may work.
+            only_copy_room = SimpleNamespace(
+                has=state.has,
+                can_reach_region=lambda name, player: (
+                    name == COPY_ROOM_REGION and state.can_reach_region(name, player)),
+            )
+            assert entrance.access_rule(only_copy_room) is can_race
+
+        # The production Wheel wrapper does not yet opt into this cutoff.
+        # Exercise the actual recorded graph with the Standard evaluator and no new routes.
+        owned = frozenset({east, permission, copy_access})
+        standard = long.evaluate(policy, owned, True, advanced_logic=False)
+        assert any(position.node == "step6" and position.equipped == "Wheel"
+                   and position.carried_room_transitions == STANDARD_CARRY_LIMIT + 1
+                   for position in standard.positions)
+        assert not standard.reaches("chest")
+        assert long.evaluate(policy, owned, True, advanced_logic=True).reaches("chest")
+
+
+def test_native_wheelie_three_crossing_route_is_standard_positive_control() -> None:
+    graph = wheel_graph(False)
+    standard = graph.evaluate(SourcePolicy({"mode": 0}), graph_items(graph) | {"Wheel Ability"},
+                              True, advanced_logic=False)
+    assert any(position.node == "chest" and position.equipped == "Wheel"
+               and position.carried_room_transitions == STANDARD_CARRY_LIMIT
+               for position in standard.positions)

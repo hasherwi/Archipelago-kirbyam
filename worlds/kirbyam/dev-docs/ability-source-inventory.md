@@ -28,6 +28,15 @@ Neither possession of a permission nor an inventory row equips Kirby. Gating off
 still requires physical acquisition. Moving a source behind its own barrier
 cannot justify reaching it.
 
+Obtaining a copy ability by swallowing an enemy projectile is **Advanced
+only**, including boss and miniboss projectiles. This applies in Off, Shuffle,
+and Completely Random, even when no room transition is needed. A projectile
+is not the same source as the enemy that launches it: swallowing the defeated
+enemy may still qualify for Standard if that acquisition and carry route are
+verified. For example, Bombar itself and Bombar’s spawned missiles are separate
+source records. The projectile’s presence does not establish that Kirby can
+leave the encounter with its ability or complete a downstream check.
+
 Encounter source types are rejected from standard room graphs, including when
 introduced through reusable graph parts or source sets. Advanced graphs still
 need an explicit acquisition witness. The encounter census records 126
@@ -95,9 +104,51 @@ python worlds/kirbyam/tools/audit_ability_source_coverage.py \
   --output worlds/kirbyam/dev-docs/ability-source-coverage.json
 ```
 
+To audit the checked-in inventory without changing it, substitute `--verify`
+for `--output`. The full native rebuild matches all 983 slots and 3,476
+templates, including 1,841 ordinary enemies, 37 minibosses, 15 bosses and
+95 fixed statues. It also matches 37 spawner outputs, the two generated
+statue slots, 126 native call-site candidate records, and 731 indexed
+encounter outputs. A mismatch reports the section and first differing
+identity or count. Run `audit_source_compartments.py` separately for the
+read-only AP ownership crosswalk: authored sides must cite an existing
+developer evidence record and cannot contradict an independently reviewed
+graph pocket. The audit checks the 27 reviewed sides without assigning the
+other 1,961 placements a physical side.
+
+The ROM-free loader also validates every encounter output against its native
+root, call site, candidate type, grant, and per-room index. This checks the
+integrity of the candidate census, not whether any attack occurs in play.
+Unknown spawn/acquisition, access and repeatability stay unresolved. Neither
+audit adds a route, alters timing, or changes what Generator or Tracker admits.
+
 The extractor checks the ROM size/SHA-1, bounds, table namespace, record sizes,
 and terminators. It does not start an emulator or read/write any playthrough
 save. The #1059 playthrough remains paused.
+
+## Step 5 acquisition backlog (#1170)
+
+Build a room-by-room review queue from the existing inventory and traversal
+references, without a ROM, emulator, or new playthrough results:
+
+```sh
+python worlds/kirbyam/tools/audit_ability_source_coverage.py \
+  --output /tmp/kirby-ability-source-coverage.json \
+  --acquisition-backlog /tmp/kirby-ability-acquisition-backlog.json
+```
+
+The backlog separates static placements, generated statue slots, spawner
+children and encounter outputs, including potential randomized sources whose
+stock grant is Normal. Existing inventory references, including alternatives
+and legacy bindings, are excluded; that does not certify all uses of a
+referenced source. Known outside-Adventure candidates are counted but not
+queued. AP region names are candidate aliases only, not source access in
+every subroom. Empty aliases mean no known mapping in the inventory.
+
+Review each candidate's exact acquisition compartment, activation, lifetime,
+and directed route separately. This report does not add routes, prove
+three-room carry, certify a dynamic spawn, or affect generation. It is a
+physical-source backlog, not a count of remaining playthrough checks.
 
 ## Remaining acceptance gaps
 
@@ -144,8 +195,91 @@ not an empty physical room. Native empty object lists remain separately recorded
 in `rooms`.
 
 A parent/native-room join does not assign its enemies to every compartment.
-Compartment placement membership remains unresolved until the existing reviewed
-source bindings and acquisition graphs establish it. In particular, similarly
+Compartment placement membership remains unresolved unless its physical side
+is explicitly documented in the exact placement record. A verified label does
+not map the placement to a whole AP region or enable a traversal rule. In particular, similarly
 named legacy regions such as `ROOM_1_24_UPPER` do not inherit the base region's
 sources or the Hub3 entry merely because their names share a prefix. These
 coverage rows add no access rule, carry route, grant or renewable source.
+
+
+### Physical aliases and declared compartments
+
+The inventory's native room rows list the actual room-sanity/door-index aliases.
+Logical children remain separate in `ap_region_inventory`, inheriting only
+their parent's native room association. They do not inherit traversability or
+the sibling's exit. The [directional mirror records](native-door-reconciliation.json)
+separately pin Peppermint 7-10's n229 arrivals at (17,29), (23,29), and
+(29,29), and Candy 9-13's n419 arrivals at (3,4) and (3,15).
+
+Two witness IDs also resolve to their exact extracted template rows:
+Candy 9-12's [lower Waddle Doo](candy-room12-beam-witness.md) at
+`402:0x088C5BC8` (stock Beam), and Olive Goal Game 2's
+[lower Hot Head](olive-sound-effects-fire.md) at `825:0x088CD3A8`
+(stock Fire). Their graphs already name these exact physical placements.
+The legacy lookup is an identity join only; it establishes no new route,
+permission, or acquisition case.
+
+### Reviewed physical sides and room-by-room source report
+
+The only authoritative record of a reviewed side is the placement's
+`reviewed_source_compartment` in `ability_source_inventory.json`. Seven initial
+placements have this field: Sir Kibble (310), Waddle Doo (517), the east Hub 4
+statue (590), both Hub 2 statues (591), and the two Sparky platforms (730).
+The next twelve cover reviewed direct parents, enemies and ordinary
+statues in the [short/long route comparisons](priority-obstacle-rules.md),
+including distinct Moonlight entry sides. Other sides are explicitly
+**unknown** in the report. Native or runtime copy results do not make a
+placement reachable or renewable.
+
+Generate the human view from that inventory; do not maintain another catalog:
+
+```sh
+python worlds/kirbyam/tools/audit_ability_source_coverage.py \
+  --output /tmp/kirby-ability-coverage.json \
+  --room-source-review /tmp/kirby-room-source-review.md
+```
+
+Without slot data the report shows stock grants and conditional native slot or
+phase choices. With `--slot-policy /path/to/one-slot.json` (the already
+generated KirbyAM `slot_data` object), it uses the production copy resolver
+and installed statue toggle. A fixed result is bound to that slot, not to the
+room for all seeds. A live pool is only positive support before ability unlock
+filtering, not a guaranteed roll or even a usable route. Dedicated Copy Ability
+Room statues retain the resolver's fixed grants; Boss Endurance sources remain
+outside Adventure. Generated statue selections are not mapped to an arbitrary
+fixed slot.
+
+The room report groups encounter-generated objects under the exact parent
+identity, including an object-spawned parent when the inventory records one.
+A parent body grant (for example, a defeated Bombar) is distinct from that
+parent's projectile grants. Child rows include the native call site, available
+trigger and phase details, and audited swallow/copy results. Normal, immunity
+to swallowing, native roulette, and unknown are separate outcomes. A source
+policy changes the candidate copy result, not whether the child is present,
+can be reached, can be acquired at that location, or qualifies as a route.
+The JSON coverage totals and acquisition backlog are unchanged.
+
+The room report opens with a prioritized evidence queue. Add
+`--encounter-readiness /tmp/kirby-encounter-readiness.json` to export exact
+child and parent IDs, trigger/branch facts, side and acquisition status,
+repeatability, and explicit witness references. This queue is based on native
+evidence, independent of the optional slot policy. Its counts are inventory
+rows, not distinct encounters, completed playthroughs, or newly usable routes.
+
+For example, the Olive Goal Game 2 `generated_ice` graph lists both n825
+Frosty cube sizes as exclusive alternatives. Both cubes have exact bounded
+acquisition fixtures: the small cube from a configured lower arrival and the
+large cube from seven matched native intake controls in the upper arena.
+Neither result proves retry, arbitrary arrival, or carry clearance. The n955
+small-cube fixture has evidence too, but remains outside Adventure and is not
+queued as another candidate. Keep each witness within its demonstrated scope.
+A fixed non-Normal child with a documented trigger and branch is a more useful
+next acquisition test than a child missing those basics. Normal-only, immune, roulette and unknown outcomes
+stay separate in the export.
+
+The ROM extractor preserves authored side evidence only when the canonical
+source identity, type, native room, template and coordinates still match.
+If a source moves or is missing, extraction stops for revalidation. The report
+needs no ROM or emulator; a fresh retail extraction still needs the lawful ROM
+and decompilation named above.

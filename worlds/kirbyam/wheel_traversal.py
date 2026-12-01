@@ -1,23 +1,35 @@
 """Rainbow108 closing-chain route with local and item-gated statue sources.
 
-The carry detour uses a fresh, unoccupied108 reset. This is an explicit
+The local Wheelie also has a direct native140-to-108 race witness. The
+separate carry detour uses a fresh, unoccupied108 reset. This is an explicit
 single-player opportunity assumption, not every door transition or a bounded
 AI-vacancy guarantee. Native level.c318-358 rebuilds collision only for a fresh
 slot. The race itself has a Wheel emulator witness from110 arrival34,19.
 """
 from __future__ import annotations
 
+from functools import cache
 from typing import Any
+
+from .conditional_routes import active_graphs, live_statue_enabled
+from .data import SPECIAL_ROUTE_PROFILES
 
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
     HUB_SWITCH_LABELS as HUB_SWITCH_LABELS,
-    graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
+    compile_room_graph,
+    graph_items, requires_all_traversal_witnesses,
     room_traversal_graph, room_traversal_targets,
+)
+from .traversal_rules import (
+    advanced_traversal_enabled, fixed_source_profile_enabled, graph_succeeds, register_witness_dependencies,
+    witness_access_rule, witness_items,
 )
 
 RACE = room_traversal_targets("wheel")[0]
 RACE_ENTRANCE = f"{RACE['region']} -> {RACE['exit']}"
+WEST_LIVE_STATUE = "rainbow_wheel_race_west_live_statue"
+MISSILE_PROFILE = "rainbow_wheel_race_missile"
 
 
 def wheel_graph(statue_room: bool) -> TraversalGraph:
@@ -32,46 +44,46 @@ assert len(HUB_SWITCH_LABELS) == 15
 
 def static_wheel_witness(policy: SourcePolicy) -> bool:
     return any(
-        graph.evaluate(policy, graph_items(graph), False)
-        .reaches("chest")
+        graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
         for graph in (room_traversal_graph(RACE["id"], witness) for witness in RACE["graphs"])
     )
 
 
+@cache
+def missile_graph() -> TraversalGraph:
+    """The independent Bang-Bang carry and named Advanced exception."""
+    profile = SPECIAL_ROUTE_PROFILES[MISSILE_PROFILE]
+    return compile_room_graph(profile["witness"], {}, advanced=True, require_inventory=True)
+
+
+def missile_allowed(world: Any, policy: SourcePolicy) -> bool:
+    # The graph resolves the actual Bang-Bang grant and permission; an
+    # unlock is not equipment and a live draw is not a fixed assignment.
+    return advanced_traversal_enabled(world) and fixed_source_profile_enabled(world, MISSILE_PROFILE, policy.mode)
+
+
 def install_wheel_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
-    from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
         return
-    policy = SourcePolicy(raw, bool(world.options.ability_randomization_statues.value))
+    policy = SourcePolicy.for_world(world, raw)
     graphs = tuple(room_traversal_graph(RACE["id"], witness, world._area_keys_enabled()) for witness in RACE["graphs"])
+    if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
+        graphs += active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy)
+    if missile_allowed(world, policy):
+        graphs += (missile_graph(),)
     gating = world._ability_gating_enabled()
-    all_items = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
-    all_items |= frozenset(item for graph in graphs for item in graph_items(graph))
+    all_items = witness_items(graphs)
     if requires_all_traversal_witnesses(world) and not any(
-        graph.evaluate(policy, all_items, gating, allow_documented_retries=True).reaches("chest")
-        for graph in graphs
+        graph_succeeds(graph, policy, all_items, gating, retries=True) for graph in graphs
     ):
         raise ValueError(
             "No reviewed Wheel source witness for these options; "
             "unreviewed alternatives are not declared impossible. Try another seed."
         )
 
-    def rule(state: Any) -> bool:
-        owned = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES
-                          if state.has(f"{name} Ability", world.player))
-        for graph in graphs:
-            if not has_graph_access(world, state, graph):
-                continue
-            items = owned | frozenset(item for item in graph_items(graph)
-                                      if state.has(item, world.player))
-            if graph.evaluate(policy, items, gating, allow_documented_retries=True).reaches("chest"):
-                return True
-        return False
-
     entrance = world.multiworld.get_entrance(RACE_ENTRANCE, world.player)
-    add_rule(entrance, rule)
-    for name in {name for graph in graphs for name in graph_access_regions(graph)}:
-        world.multiworld.register_indirect_condition(world.multiworld.get_region(name, world.player), entrance)
+    add_rule(entrance, witness_access_rule(world, policy, graphs, gating, retries=True))
+    register_witness_dependencies(world, entrance, graphs)

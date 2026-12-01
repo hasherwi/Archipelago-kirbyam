@@ -1,0 +1,18 @@
+{
+  "bomb_138_green": {
+    "upper_left_entry": "aeaef227599a338717badc3dd74020984aed383f6ed29cb87cb52ff3a8f82626",
+    "upper_left_normal_slide": "c9e2ebfe9806497b8378647f2cc40fae21b9e253f6b1832de778342f4e23f1cf"
+  },
+  "bomb_617_radish_map": {
+    "normal_entry": "f94e475e7edd89f3d439477b827b8d98e65956f28e963b5d5b30f7409461567f"
+  },
+  "bomb_402_candy_chest": {
+    "local_smash": "6df2894d57a784dabb2b5347d091bcbcf6ea8ac859de63d154e9b519ce5734f4",
+    "local_beam": "96c7e69d397fe8dd3a47929c4191f85ed3306b6cef8e5b9b02d8227dca22e27e"
+  },
+  "bomb_719_room13": {
+    "central_master": "a3dcf2890ddfcad438d74e10c68d11c930f28c24930a0811e3d021e247e9b617",
+    "room5_entry": "2687c1ce466f52c3d9b1b3914aa09c0652cc4bdce67542ecbc0bbd6b30220ba7",
+    "room5_fighter_entry": "a09bf5c41db9e189eb0cb5dc3daee46829d82868d8f556c25194695773b0e24b"
+  }
+}

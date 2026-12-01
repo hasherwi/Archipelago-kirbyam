@@ -252,7 +252,11 @@ def bombar_output_contract(source_hash: str, type_id: int) -> dict | None:
     if type_id == 178:
         result.update(
             generation_function='sub_080D95A4', attack_callback='sub_080D8F34',
-            activation='direction/subtype-specific horizontal threshold during bomb attack',
+            activation='sub_080D8F34 bomb-run callback after its early-exit check',
+            branch=('template subtype1 nonzero: x >> 8 >= unkA0; '
+                    'template subtype1 zero: unk83 == 0 and x >> 8 <= unkA0'),
+            threshold_spacing='unk9E selects 0x24 when nonzero or 0x30 when zero; add for rightward, subtract for leftward',
+            spawn_offset='(x >> 8, (y >> 8) + 8)',
             constructor_calls_per_helper_invocation=1,
             collision_expiry='sub_080D9708: collision mask0x4 triggers destruction',
             native_grant_source_key='BOMBAR_BOMB',
@@ -261,6 +265,11 @@ def bombar_output_contract(source_hash: str, type_id: int) -> dict | None:
         result.update(
             generation_function='sub_080D9764', attack_callback='sub_080D9388',
             activation='animation6 and header.unk1 == 3',
+            branch='Rand16() & 1 selects constructor argument 0 when nonzero, 1 otherwise; either branch attempts both missiles',
+            spawn_offsets={
+                'facing_flag1_set': [[-12, 10], [16, 10]],
+                'facing_flag1_clear': [[12, 10], [-16, 10]],
+            },
             constructor_calls_per_helper_invocation=2,
             output_relationship='two simultaneous objects at separate offsets, not alternative outputs',
             native_subtype_branch='Rand16() & 1 selects subtype0; otherwise subtype1; same subtype for both missiles',
@@ -479,6 +488,65 @@ def other_encounter_contract(source_hashes: dict, type_id: int, callsite: str) -
         result['parent_expiry_limit'] = ('bronto_burt.c:CreateBrontoBurt explicitly sets unk7C to NULL; '
             'wiz.c:sub_080EA1C0 assigns parent only, so attachment does not install sub_0809F840')
     return result
+
+
+PROJECTILE_INHALE_HASHES = {
+    'asm/code_08032E98.s': 'e06b6dd2bcac9a2aef40cc1452f431cd689b9e63c03674c13524a2f439f6a30a',
+    'data/object.s': '5e0dd34698e64ad26dc9a688b720c142f80b21faaa502915fb746f9d80f12ae1',
+    'src/kirby.c': '041be2e8ff2c61026179d8c840b4680c9daa7308ecb76e0567c911d60efbf722',
+    'src/object.c': OBJECT_REVIEW_SHA256,
+}
+
+
+def late_projectile_contract(rom: bytes, source_hashes: dict, type_id: int, callsite: str) -> dict | None:
+    if (type_id, callsite) not in {
+        (181, 'src/wiz.c:732'), (183, 'src/wiz.c:857'), (183, 'src/wiz.c:866'),
+        (212, 'src/dark_mind.c:11621'), (212, 'src/dark_mind.c:11638'),
+    }:
+        return None
+    native = callsite.split(':')[0]
+    expected = (DARK_MIND_REVIEW_SHA256 if type_id == 212 else OTHER_ENCOUNTER_REVIEW_SHA256['wiz'])
+    hashes = {native: expected, **PROJECTILE_INHALE_HASHES}
+    if any(source_hashes.get(path) != digest for path, digest in hashes.items()):
+        raise ValueError('Late encounter projectile contracts require the reviewed native source hashes')
+    address = 0x35164E + 24 * type_id
+    if rom[address] != 0:
+        raise ValueError('Late projectile native copy table does not match the reviewed Normal byte')
+    contract = {
+        'status': 'conditional_native_contract', 'source_sha256': expected,
+        'dependency_sha256': hashes, 'attack_entry_guaranteed': False,
+        'allocation_success_certified': False, 'acquisition': 'not_certified',
+        'repeatability': 'not_certified',
+    }
+    if type_id == 212:
+        first = callsite.endswith(':11621')
+        contract.update(
+            generation_function='sub_08117964' if first else 'sub_08117A9C',
+            activation='later DarkMindTrigger attack invokes the corresponding launch helper',
+            branch=('optional horizontal spread when a4 is nonzero' if first
+                    else 'facing-dependent horizontal offset and caller-specified vertical offset'),
+            parent_attachment=('launch helper explicitly assigns original parent' if first
+                               else 'launch helper does not explicitly assign a parent after construction'),
+            root_to_phase_lineage='unresolved for candidate controller contexts',
+            intake_gate=('sub_08117BBC sets unk5C mask 0x20; _080367A6 rejects the inhale '
+                         'branch for type <= 0xD4. Both launch callbacks retain that mask.'),
+        )
+    else:
+        optional = callsite.endswith(':866')
+        contract.update(
+            generation_function='sub_080E9384' if type_id == 181 else 'sub_080E96F8',
+            activation='sub_080E9034: header.unk1 == 0x28 invokes the hat item selector',
+            branch=('selector0 or selector8 with the second binary draw nonzero' if type_id == 181 else
+                    'selector2 or selector9 with the second binary draw nonzero; ' +
+                    ('second balloon attempted only if a2 ? (Rand16() & 3) != 0 : (Rand16() & 3) == 0'
+                     if optional else 'first balloon attempted when helper runs')),
+            parent_attachment='creating Wiz', parent_expiry_callback='sub_0809F840',
+            output_relationship=('one football constructor call' if type_id == 181
+                                 else 'one first balloon plus a separate conditional second balloon'),
+            intake_gate=('native live object uses ordinary intake; constructor and flight callback do not set '
+                         'unk5C mask 0x20. The initialized copy byte is Normal, not a randomized source.'),
+        )
+    return contract
 
 
 def parent_expiry_predicate(contract, source_hashes):
@@ -721,12 +789,27 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
     names = {int(value, 16): name for name, value in
              re.findall(r'#define\s+(OBJ_\w+)\s+(0x[0-9A-Fa-f]+)', header)}
     source_types = {}
+    parent_audit_keys = {}
+    encounter_output_audit_keys = {}
     for key, spec in enemies.items():
-        for address in spec['addresses']:
+        for native in spec.get('parent_copy_audit', {}).get('native_types', ()):
+            typ = native['id']
+            if names.get(typ) != native['name'] or typ in parent_audit_keys:
+                raise ValueError(f'Wrong or duplicated encounter parent type for {key}')
+            parent_audit_keys[typ] = key
+        for output in spec.get('encounter_copy_audit', ()):
+            typ = output['native_type']
+            if names.get(typ) != output['native_name'] or typ in encounter_output_audit_keys:
+                raise ValueError(f'Wrong or duplicated encounter output type for {key}')
+            encounter_output_audit_keys[typ] = key
+        for address in spec.get('addresses', ()):
             offset = int(address, 0) if isinstance(address, str) else address
             delta = offset - 0x35164E
             if delta >= 0 and delta % 24 == 0:
-                source_types[delta // 24] = (key, spec)
+                typ = delta // 24
+                if typ in source_types:
+                    raise ValueError(f'Duplicate native grant table slot: {key} and {source_types[typ][0]}')
+                source_types[typ] = (key, spec)
 
     ability_names = {value['runtime_ability_id']: key for key, value in
                      json.loads((ROOT / 'data/abilities.json').read_text()).items()}
@@ -783,7 +866,10 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                 'unused_room_slot': index == 0xFFFF}
         for raw in ([] if index == 0xFFFF else lists[index]):
             record = dict(raw)
-            record.update(id=f"room:{room_id}/template:{raw['template_address']}", native_room=room_id)
+            record['id'] = f"room:{room_id}/template:{raw['template_address']}"
+            if raw['spawn_table'] == 1 and raw['type_id'] in parent_audit_keys:
+                record['parent_copy_audit_key'] = parent_audit_keys[raw['type_id']]
+            record['native_room'] = room_id
             classify(record)
             placements.append(record)
             room['placements'].append(record['id'])
@@ -794,6 +880,8 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
     for parent in placements:
         if parent['source_type'] == 'object_spawner':
             child = spawner_output(rom, parent)
+            if child['spawn_table'] == 1 and child['type_id'] in parent_audit_keys:
+                child = {'id': child['id'], 'parent_copy_audit_key': parent_audit_keys[child['type_id']], **child}
             classify(child)
             spawner_outputs.append(child)
             if child['type_id'] in ENCOUNTERS:
@@ -831,7 +919,8 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
     source_hashes = {'include/constants/object_types.h':
                      hashlib.sha256((decomp / 'include/constants/object_types.h').read_bytes()).hexdigest()}
     for relative in ('src/waddle_dee.c', 'src/waddle_doo.c', 'src/parasol.c', 'src/bronto_burt.c', 'src/golem.c', 'include/data.h', 'include/object.h', 'src/code_080023A4.c', 'src/ability_objects.c',
-                     'src/object.c', 'src/bonus.c', 'src/chest.c', 'src/level.c'):
+                     'src/object.c', 'src/bonus.c', 'src/chest.c', 'src/level.c',
+                     'src/kirby.c', 'asm/code_08032E98.s', 'data/object.s'):
         source_hashes[relative] = hashlib.sha256((decomp / relative).read_bytes()).hexdigest()
     calls = []
     pending_types = set(encounter_types)
@@ -919,6 +1008,9 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                 source_hashes.get('src/object.c', ''), record['type_id'], record['generation']['callsite'])
             if contract is not None:
                 record['native_contract'] = contract
+        contract = late_projectile_contract(rom, source_hashes, record['type_id'], record['generation']['callsite'])
+        if contract is not None:
+            record['native_contract'] = contract
         contract = other_encounter_contract(source_hashes, record['type_id'], record['generation']['callsite'])
         if contract is not None:
             record['native_contract'] = contract
@@ -976,6 +1068,13 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                 'record': 'dev-docs/generated-frosty825-native-acceptance.json',
                 'compartment': 'room825 lower arrival to upper arena, live original Frosty',
                 'scope': 'Nine matched 1 HP cases; conditional small-cube acquisition only. Other attack timings and safe combat/carry suffix remain uncertified.'}
+        if record['id'] == 'room:825/template:0x088CD3F0/encounter:56/src/mr_frosty.c:765/type:167':
+            record['bounded_native_evidence'] = {
+                'record': 'dev-docs/frosty825-large-cube-controls.json',
+                'compartment': 'room825 upper arena, released large cube from the live original Frosty',
+                'scope': ('Seven matched finite intake controls, including native Normal, wrong grant, '
+                          'permission held or omitted, and singleton live Ice. No joined chest replay, '
+                          'arbitrary arrival, guaranteed attack entry, renewal or carry is certified.')}
         if record['id'] == 'room:955/template:0x088D5CD0/encounter:56/src/mr_frosty.c:762/type:166':
             record['bounded_native_evidence'] = {
                 'record': 'dev-docs/generated-frosty-native-acceptance.json',
@@ -1014,12 +1113,17 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
     by_template = {(p['native_room'], p['template_address'].lower()): p for p in placements}
 
     def bind(source, native_room):
+        # Explicit inventory bindings and source choices need not have a single
+        # legacy source_key; leave those to the authored witness.
+        source_key = source.get('source_key')
+        if source_key is None:
+            return
         matches = re.findall(r'(?:0x)?(08[89][0-9a-fA-F]{5}|8[89][0-9a-fA-F]{5})', source.get('id', ''))
         if not matches:
             return
         address = f"0x{int(matches[-1], 16):08x}"
         placement = by_template.get((native_room, address))
-        if placement is not None and placement['source_key'] == source['source_key']:
+        if placement is not None and placement['source_key'] == source_key:
             bindings[f"{native_room}:{source['id']}"] = placement['id']
 
     for traversal in iter_traversals(rooms):
@@ -1038,6 +1142,9 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                 'status': 'outside_adventure', 'mode': 'boss_endurance',
                 'evidence': 'dev-docs/native-room-wikirby-map.md#native-969-boss-endurance-nonparticipant-holding-room',
                 'reason': 'Dedicated Boss Endurance room; local configured fixtures are not Adventure entries.'}
+    for record in encounter_sources:
+        if record['type_id'] in encounter_output_audit_keys:
+            record['encounter_copy_audit_key'] = encounter_output_audit_keys[record['type_id']]
     return {'version': 1, 'rom_sha1': USA_SHA1, 'decomp_reference_commit': DECOMP_REFERENCE_COMMIT,
             'decomp_file_sha256': source_hashes,
             'scope': 'All native room object lists, including empty and aliased rooms; dynamic census is unresolved.',
@@ -1051,16 +1158,73 @@ def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dic
                                    for key, spec in enemies.items() if spec['kind'] == 'boss_spawned']}
 
 
+def preserve_reviewed_compartments(previous: dict, current: dict) -> None:
+    """Keep authored side evidence only while the same physical placement exists."""
+    records = {row['id']: row for row in current['placements']}
+    identity_fields = ('native_room', 'template_address', 'source_type', 'source_key', 'position_pixels')
+    metadata_fields = {'status', 'compartment', 'gate_side', 'evidence'}
+    for old in previous['placements']:
+        review = old.get('reviewed_source_compartment')
+        if review is None:
+            continue
+        row = records.get(old['id'])
+        if (row is None or row.get('source_type') not in {'enemy', 'statue', 'miniboss'}
+                or any(row.get(key) != old.get(key) for key in identity_fields)):
+            raise ValueError(f"Reviewed source compartment needs revalidation: {old['id']}")
+        if (not isinstance(review, dict) or set(review) != metadata_fields
+                or review['status'] != 'verified_physical_side'
+                or any(not isinstance(value, str) or not value.strip() for value in review.values())
+                or not review['evidence'].startswith('dev-docs/')
+                or not (ROOT / review['evidence']).resolve().is_relative_to(ROOT / 'dev-docs')
+                or not (ROOT / review['evidence']).is_file()):
+            raise ValueError(f"Invalid reviewed source compartment evidence: {old['id']}")
+        row['reviewed_source_compartment'] = dict(review)
+
+
+def verify_inventory_matches(reviewed: dict, rebuilt: dict) -> None:
+    """Identify drift without editing the catalog or accepting new assumptions."""
+    for section in sorted(reviewed.keys() | rebuilt.keys()):
+        if section not in reviewed or section not in rebuilt:
+            raise ValueError(f'Source inventory section drift: {section}')
+        expected, actual = reviewed[section], rebuilt[section]
+        if expected == actual:
+            continue
+        if isinstance(expected, list) and isinstance(actual, list):
+            for index, (before, after) in enumerate(zip(expected, actual)):
+                if before != after:
+                    identity = before.get('id', before.get('evidence', index)) if isinstance(before, dict) else index
+                    if isinstance(before, dict) and isinstance(after, dict):
+                        fields = sorted(k for k in before.keys() | after.keys()
+                                        if k not in before or k not in after or before[k] != after[k])
+                        raise ValueError(f'Source inventory drift: {section}[{identity}], fields: {", ".join(fields)}')
+                    raise ValueError(f'Source inventory drift: {section}[{identity}]')
+            raise ValueError(f'Source inventory count drift: {section}, catalog {len(expected)}, native {len(actual)}')
+        if isinstance(expected, dict) and isinstance(actual, dict):
+            keys = sorted(k for k in expected.keys() | actual.keys()
+                          if k not in expected or k not in actual or expected[k] != actual[k])
+            raise ValueError(f'Source inventory drift: {section}, first differing key: {keys[0]}')
+        raise ValueError(f'Source inventory drift: {section}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rom', type=Path, required=True)
     parser.add_argument('--decomp', type=Path, required=True)
-    parser.add_argument('--output', type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output', type=Path)
+    mode.add_argument('--verify', action='store_true',
+                      help='Compare a complete native rebuild against the checked-in inventory without writing.')
     args = parser.parse_args()
     result = build_inventory(args.rom.read_bytes(), args.decomp,
-                             json.loads((ROOT / 'data/regions/rooms.json').read_text()),
-                             json.loads((ROOT / 'data/enemies.json').read_text()))
-    args.output.write_text(json.dumps(result, indent=2) + '\n')
+                             json.loads((ROOT / 'data/regions/rooms.json').read_text(encoding='utf-8')),
+                             json.loads((ROOT / 'data/enemies.json').read_text(encoding='utf-8')))
+    previous = json.loads((ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+    preserve_reviewed_compartments(previous, result)
+    if args.verify:
+        verify_inventory_matches(previous, result)
+        print('Native rebuild matches the checked-in source inventory.')
+    else:
+        args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(f"{len(result['rooms'])} rooms, {len(result['placements'])} placements, "
           f"{len(result['encounter_calls'])} controller/call-site candidate pairs")
 

@@ -50,20 +50,34 @@ remain separate from those results.
 
 Every enabled Kirby check must be reachable in a generated seed, including when
 `accessibility: minimal` is selected. Static source-assignment validation uses
-the same bounded search for full and minimal; it does not change the option
-value or force individual grants. The selected AP accessibility still controls
-normal fill. A Kirby-specific final audit therefore runs after every world's
-finalizer and progression balancing, before output, including `--skip-output`.
-It sweeps actual reachable progression across the whole multiworld and rejects
-stranded Kirby checks with their names and player. An all-inventory state is
-used only to distinguish source/graph failures from actual placement cycles.
-It is not accepted as proof that the player can acquire those items.
+the same bounded search for full and minimal; it does not force individual
+grants. During AP's restrictive fill, Kirby requests full reachability for
+Minimal slots whose goal can finish without every check, including Dark Mind,
+area-boss goals and Capture the Flag. The existing Standard Shuffle guard
+also covers Minimal slots with the 100% Completion goal. Kirby restores the selected option before
+balancing, validation and output. Other worlds keep their accessibility settings.
+Nothing is moved to starting inventory to break a placement cycle.
 
-This safety check does not make every minimal seed generate successfully. Use
-full accessibility for stronger fill guarantees; other players may keep their
-own selected accessibility. Unsupported source assignments or fills fail
-clearly rather than producing an unsafe archive. Missing native rules remain a
-separate coverage issue that neither state audit can detect. See the
+A Kirby-specific final audit still runs after progression balancing, before
+output, including `--skip-output`. It sweeps actual reachable progression across
+the multiworld and rejects stranded Kirby checks with their names and player.
+An all-inventory state separates missing logical routes from failed placement;
+it never counts as proof that players can acquire those items. For a placement
+failure, the structured `placed_progression_probe` reports items found at
+stranded checks that immediately open checks when granted individually. The
+probe is bounded, does not deliver any item, and does not prove a unique cycle
+or rule out a multi-item or remote dependency.
+
+Standard Shuffle first searches swaps within each enabled source pool. If a
+proven capacity cut needs one more copy of a single enemy ability, it can trade
+one eligible randomized world statue's grant for a spare enemy grant. This
+keeps the seed, total ability counts, and Normal enemy count unchanged. Only
+one such trade can be used; the usual reviewed-route and filled-world checks
+still apply. Copy Ability Room statues and fixed enemy grants are ineligible.
+
+Unsupported source assignments or failed fills still reject rather than
+producing unsafe archives. Missing native rules remain a separate coverage
+issue that neither state audit can detect. See the
 [starting-permission dependency audit](../dev-docs/starting-permission-removal-audit.md)
 for the exact baseline matrix, examples, benchmarks and remaining blockers.
 
@@ -90,7 +104,7 @@ the Copy Room integration, case 69 and case 95 both passed the configured AP
 accessibility and an all-inventory reachability check. That was not proof of
 actual progression accessibility. The later fresh-state audit finds 19 stranded
 checks in case 69's solo fill, and 16 or 2 in its default/95 mixed-world variants.
-Those exact fixtures now fail clearly before output. Case 95 full still passes.
+Those historical fills failed before output. Case 95 full passed.
 Case 69 retains its original live-random policy seed `4994526115634732429`; the
 failure is placement reachability, not a missing theoretical Copy Room source.
 The tests retain the per-player room-access negatives on the captured final
@@ -161,6 +175,22 @@ separate ordinary-enemy lifetime evidence; Boxy and Batafire remain finite defea
 random enemy outputs; statue output pools ignore that enemy weight. All gateable
 outputs still require their unlock items.
 
+## Where traversal facts belong
+
+For a contributor walkthrough, see [Fix a KirbyAM logic bug after 1.0.0](../dev-docs/fixing-logic-bugs.md).
+
+| To change | Edit |
+| --- | --- |
+| A route, obstacle, compartment, or check requirement | The owning room in `data/regions/rooms.json`; keep shared graph parts and source sets there, referenced by ID. |
+| An ability or native enemy type | `data/abilities.json` or `data/enemies.json`. |
+| An exact native enemy, spawn, or statue placement | `data/ability_source_inventory.json`, reproduced with the extractor. Reference its stable ID from the route; do not duplicate the placement. |
+| An addressed check's identity | `data/locations.json`; keep access requirements with the owning room. |
+
+Keep native case facts in the owning data instead of adding a file per witness.
+Use Python for schema validation, option resolution, random selection, and graph
+evaluation. Keep historical traces and negative controls in developer evidence;
+a trace proves only what that trial observed and does not itself enable a route.
+
 ## Room-owned traversal schema
 
 `data/regions/rooms.json` stores executable traversal metadata alongside each
@@ -209,7 +239,10 @@ regions as indirect dependencies for entrance rules.
 Mini, peg, Wheel, rope, and fuse targets use room-owned witness metadata and the
 resolved source policy, rather than parallel route/source catalogs. Research-only
 non-AP pegs and rope platforms belong in the evidence censuses below, not
-executable AP targets. Burning, Stone, and Cutter are progression unlocks; only Beam is automatically precollected.
+executable AP targets. There are no hard-coded starting copy-ability permissions.
+With Ability Gating on, Beam and Ice follow the same grant and unlock rules as
+other gateable abilities. Explicit starting inventory and the opt-in Random
+Starting Abilities option can provide permissions, but neither equips Kirby.
 
 ## Ordinary hub statue network
 
@@ -770,6 +803,85 @@ bounds. Source-object positions in the source tables are pixels. Transition
 rows give the source-door tile and destination spawn tile separately. Hexadecimal
 addresses are native record/object addresses, not stable shuffled assignments.
 
+### Moonlight 2-17 local UFO swimming
+
+Real fixed Shuffle seed 252 takes the original mirror n143 (27,4) to
+n145 (3,7) at f1162 as Normal. The original near dry Sparky
+`0x088BB8B8` is swallowed at f1689 and equips UFO at f1820. UFO crosses
+the submerged corridor near y302 and rises through the east chimney
+by steering only; no post-copy attacks, ladders, or floor-weight
+interaction are used. Up opens original Music Sheet #8 chest
+`0x088BBAF8` (AP #3960521, native bit 11 and event) at f3033.
+
+Separate genuine 6 HP and fixed 1 HP builds both repeat the same cold
+hitless route without damage protection, healing, or writes during
+play. Source/approach, dive, chimney, and reward omissions were
+controlled. The fixture starts at the n143 mirror approach and
+does not prove upstream arrival, keys, or AP acknowledgement.
+The existing location remains unrestricted once its room is reached:
+this is safe movement with one possible local source, not a UFO
+unlock requirement or evidence of an underwater UFO attack.
+
+Controller SHA-256:
+`d6985742c5cff1d4cb364db38f450a4001a57b3992938acf08e925abec2b5887` (6 HP),
+`bcf570290323da1e6f050f5a05cce6afbd245a6ed46ae13bee688f6b90a82ead` (1 HP).
+
+### Moonlight Goal 2 upper RoomSanity visit as Normal
+
+Two matching cold US retail runs start at the n146 upper mirror and
+enter original n147 from the west. Normal climbs the west route, then
+drops through the centered upper ladder. Kirby actuates
+the original switch without Phone or a co-present helper (f2818).
+The stock 35-frame delay is unchanged: the shutter opens at f2908 and
+the route clears it at f2922. An ordinary puff hits east F1 (34,14),
+opening the linked lower floor to the original n147 (18,18) mirror.
+
+That mirror enters native n148 (19,6), the upper-right strip, at f3780.
+Native visit bit 15 rises at f3788 (AP RoomSanity #3961055). Omitting
+final Up leaves the exact bit clear; the ladder and shutter approach
+were separately controlled. The hitless prefix is not asserted: Kirby
+starts at 6 HP and finishes with 1 HP after ordinary damage. No guard,
+One-Hit certification, AP acknowledgement, Chalk chest #3960513, or
+Goal Game #3960704 is implied. If the route stops here, the AP upper-right passage grants only the shared
+visit; Chalk and the Goal Game retain separate compartments. Controller SHA-256
+`a4e8a85100aa49911e76202fd1a2288edb57593d2214e21a69d63caaee40025c`.
+
+#### Continuation to the separate Moonlight Goal Game
+
+A second retail witness continues from the upper strip through the
+original east mirror into n149 at f5282. Normal slides through the dry
+F0 pair (38,13)/(39,13), passes below the floor, and uses the underwater
+west seam into the lower-right n148 pocket at f7935. Four Normal puffs
+defeat the original Boxy by f15279. A P1 hurt guard is active only from
+f5391 through f15331 because the upper route had left Kirby at 1 HP.
+It does not supply equipment or attacks and is off before the later
+Normal puff triggers n148 F1 at f15661 (linked F2 clear f15679).
+The actual Goal Game mirror enters n981 at f16156; its result returns
+to n801 at f17775. Omit the Goal mirror input and the minigame is not
+entered. This proves the physical continuation of the existing
+upper-right → Room 2-20 → bottom-right → main route without Phone or
+copy equipment, not a hitless or One-Hit run, a requirement to fight every
+Boxy encounter, or a server acknowledgement for #3960704.
+Controller SHA-256
+`a7960006ea8e2f9c9cb30c73d2ffdc1cafaace4e3ac1d0da1bbfa2f1f342d896`.
+
+#### Separate Chalk chest with Normal and Phone
+
+A distinct retail replay starts from the n145 east approach and takes
+the real n145→146 entry f2293. One human Phone call consumes one charge
+(f2454, 3→2). The helpers are Normal and only help move the Heave-Ho;
+the original block shifts from x160 to x107.5 by f3675. The actual
+n146 (13,8) mirror lands in n148 (3,6) at f3715, separate from both the
+upper-right visit and lower-right Goal Game entry. The original
+`0x088BC114` Chalk chest's native bit 13 rises at f3897, with all four
+Kirbys Normal and the human still at 6 HP. Omitting the call neither
+moves the block nor awards Chalk; omitting the final Up reaches the
+chest without setting the bit. No guard, equipment change, or AP receipt is
+claimed, and this does not establish a refill or alternate entrance.
+The existing Phone and reachable Goal Game recharge requirement remain.
+Controller SHA-256
+`4d828b54e4b04c0212d952d7a64327029830d220b364ba2d44e9633c85950ed7`.
+
 ### Mini evidence: all four native 0x59 corridor rooms
 
 Native collision `0x59` / `sub_080088CC` requires actual Mini equipment. These
@@ -822,6 +934,20 @@ upward-only, not undirected flood-fill connections.
 - Source: Object: 0x88bc434; Kind: Giant Rocky; Vanilla: Stone; Before peg: yes.
 - Exit gated: no.
 
+**Local fixed Giant Rocky Hammer.** In genuine fixed Shuffle seed 191,
+Normal takes original n148 (59,5) to n149 (2,10) at f1162 and directly
+swallows original Giant Rocky `0x088BC434` before either obstacle, equipping
+Hammer at f1791. The dry F0 pair (38,13)/(39,13) opens at f2241, the exact
+F6 peg (35,18) at f2385, and its linked cell at f2391. No underwater F7 is
+broken or needed. The original chest `0x088BC4A0` (AP #3960569) sets native
+bit 14 at f2588. Separate genuine 6 HP and 1 HP builds each produce two
+identical cold hitless runs without damage guards or writes during play.
+Omitting the source, dry F0 attack, exact peg, or final Up defeats its
+matched control. This verifies the existing local graph without implying
+a carried crossing, new room access, or AP acknowledgement. SHA-256:
+`17716c6962337f0f3f7ec72d9a9c5666b1c58bdef3ae61f40cd557a5f339b67b` (6 HP),
+`1360165efeb0d711fe523580d797ea792b4a29e9d615552a4aa029ec37568fe3` (1 HP).
+
 **Reviewed carry evidence.**
 
 - Path: 190, 143, 145, 146, 147, 148, 149.
@@ -868,6 +994,31 @@ none; Pengy/Cookin/Chip/BrontoBurt
 
 - Path: 190, 801, 290, 210, 227, 204.
 - Qualification: Ordinary BoxBoxer combat retaining Stone assumed; native strength/damage eligibility verified. Post-boss Stone puff and210-to227 transition replayed, not full combat. Only alternate227 Happy Notes entrance is peg gated.
+
+**Fixed local Cookin Smash alternative.**
+
+Seed 234 starts at the canonical n204 east arrival (73,4) from n203
+(1,18). Kirby reaches the original Cookin 0x088BEA6C as Normal without
+opening the peg. Wait for Cookin to deflate, then inhale the body;
+the genuine fixed-Shuffle grant is Smash (original swallow callback
+f1769). Smoke and other spawned objects are not copy sources.
+
+Grounded Right+B uses the Hammer move while holding Smash. The original
+F6 at (62,4) clears at f2364, opening the exact n204 (64,8) mirror
+to n227 (27,2). Original chest 0x088C026C sets event 1 and native
+flag 27 mask 0x08 at f2848 for Music Sheet #2, check #3960515. The
+neighboring ordinary mirror and check are not granted. The two cold
+runs match. Omitting Cookin intake, the strike, portal Up or chest Up
+each suppresses the native reward. The P1 hurt guard is used only
+during enemy approach, acquisition/retention and post-portal approach,
+not for the peg, mirror or exact award. Stock timing, no AP receipt
+or One-Hit claim. Controller SHA-256
+`0f3e209f891dbfe862fcb8e0c507e4cd75dcfb11d75f9317a1d110a47b6e5010`.
+
+The fixed branch requires independent n203 access and retains the
+Peppermint Area Key and Smash unlock requirements when enabled. The
+archived seed 831451984 already assigns Smash to Cookin. This branch
+removes that initial blocker but does not make the seed generate.
 
 #### `peg_218_9_33`
 
@@ -951,14 +1102,67 @@ AP region: `REGION_PEPPERMINT_PALACE/ROOM_7_22`.
 - Object: 0x088C192C; Type: GIANT_ROCKY; Pixel position: 816, 160; Ability: Stone; Prerequisite: Hold inhale until strength3 Super Inhale (about48 ticks). No multi-Kirby requirement.
 - Object: 0x088C1A4C; Type: GIANT_ROCKY; Pixel position: 768, 288; Ability: Stone; Prerequisite: Same. Lower-right chamber, outside peg-linked tunnel.
 
+**Local fixed upper Giant Rocky Smash.** Genuine fixed Shuffle seed 172
+takes the original n225 (4,88) mirror to n221 (58,5) at f1162. Normal directly
+inhales original upper Giant Rocky `0x088C192C` at f1476 and equips fixed
+Smash at f1566; the lower Giant Rocky is not needed. Grounded B activates
+the exact F1 at (49,10) at f1639 from x806/y168.996, before the original Batty
+dive. Down+B opens the exact peg at f2248; the linked tunnel opens by f2404
+and original chest `0x088C1ADC` (AP #3960500) sets native event 1 and bit 37
+at f3211. Both cold runs were hitless at 6 HP without guard, healing, or
+writes during play; four omission controls were replayed. The source is
+already represented by the local graph; no carried crossing, different
+arrival, or AP acknowledgement is implied. Trace SHA-256
+`9b782a269f18f1be0d72d579f72453bac1c117914982321ab6b0ab4df9561e68`.
+A separate build of seed 172 with 1 minimum/maximum HP produced the
+same native f3211 award with Smash and 1 HP, also hitless and unguarded.
+SHA-256 `05adc7ec1ae4ea2e9493fd33bb32c7c077e22c4f9b3290711ff0fcce02ba23ef`.
+
 **Caveats.**
 
 - Point connectivity allowing slopes passable and every OTHER mutation destroyed still leaves top chest disconnected until peg chain removed. This is a useful no-other-bomb-bypass proof under that model, not movement feasibility.
-- GiantRocky availability is native-vanilla; ability shuffling/randomization must use resolved source assignment, and Super Inhale reach geometry still needs testing.
+- GiantRocky availability is native-vanilla; ability shuffling/randomization must use the resolved source assignment. The exact upper route above confirms Super Inhale from the n225 arrival; it does not validate every other approach or the lower sibling.
 
 **Reviewed carry contract.**
 
 Actual resolved statue slots STATUE:353900 and STATUE:3538FC; independently reachable hub190; explicit hub/area requirements. Renewable randomized statues use documented possible-acquisition assumption.
+
+
+**Short fixed UFO-source alternative.**
+
+On the matched Standard Shuffle seed 182, the canonical n203 entrance
+into n204 lands at (73,4). Normal can fly over the unopened n204 peg and
+take n204 (1,7) to n220 (59,5); neither the n204 peg nor access from n232
+is needed. The next original mirror, n220 (17,4), reaches n232 (134,5).
+The separate Normal feeder matches in two cold runs, keeps the n204
+F6 intact, and fails to reach n220 when the n204 mirror Up is omitted.
+Feeder SHA-256
+`11cbe635de3a8bffe5fb164eaf800b8ee009babfb4d370a073525ca9582dea7b`.
+Swallow the original ordinary east UFO (0x088C0C88) for its fixed Stone
+grant. This is the enemy body, not equipping vanilla UFO or assuming a
+live random roll.
+
+Carry Stone through original n232 (33,6) to n225 upper (13,7), descend the
+stock zigzag, and take n225 (4,88) to n221 (58,5). These are two equipped
+crossings; reaching the source from n220 is unpowered. In n221 Stone
+activates the original F1 (49,10), then drives the exact F6 peg (41,12).
+The 31 linked blocks open the original winding chest route. Ordinary Up
+at chest 0x088C1ADC sets native event 1 and flag 37 mask 0x20 for check
+#3960500, not the unrelated lower bomb or any other route. The graph needs
+independently reachable n220 plus the Peppermint key and Stone permission
+when enabled.
+
+Two cold repetitions of the n220-to-chest route matched: the UFO copy
+callback was observed at f2937 and native event 1 and flag 37 rose together
+at f8791 with 6 HP. The approved P1 damage guard was used for approach and
+retention only, not for the actual n221 F1, peg activation, or reward.
+Omitting the source, F1 attack, both possible peg hits, or final Up each
+suppresses the exact award. No AP acknowledgement or One-Hit claim.
+Controller SHA-256 `da4d7f5bc23d48a2e26128ad23c442021fdcd943b89e1021183c1fd9f3e6ce9c`.
+
+Archived generation seed 831451984 starts with this same fixed ordinary
+UFO Stone grant. This route removes one initial blocker, but the seed
+still exhausts the 640-candidate budget and generates no archive.
 
 #### `peg_401_28_30`
 
@@ -996,12 +1200,82 @@ AP region: `REGION_CANDY_CONSTELLATION/ROOM_9_06`.
 **Caveats.**
 
 - Reverse incoming406 starts in lower-right door pocket, below unpressed shaft. Do not assume it can activate peg from there.
-- Incoming407 lower-left access to upper area is bomb-shortcut dependent; abilityless bomb reach/attack angle not emulator-tested.
+- The lower-left bomb shortcut is separate. The verified Smash route below bypasses it by flying up the central-right shaft; this is not evidence for a Normal-only route.
 - Slope-relaxed connectivity overconnects this map; strict tile graph supports shaft separation but cannot prove movement or absence of bypass.
 
 **Reviewed carry contract.**
 
 Actual resolved statue slots STATUE:353900 and STATUE:3538FC; independently reachable hub190; explicit hub/area requirements. Renewable randomized statues use documented possible-acquisition assumption.
+
+**Candy east-statue Smash route.** With independent Candy hub access and the
+actual east-statue Smash grant (same seed 303 setup as the Vitality route below),
+carry Smash through n490 → n407 → n401, two crossings before the peg. Use
+Smash's forward swing on the n407 trigger near (13,3), then airborne Down+B to
+break the floor bomb group near (39–40,6), before taking door (41,12) to n401.
+Fly the lower corridor and central-right shaft without attacking the n401
+lower-left bomb. Use airborne Down+B on peg (28,30) and enter n406 through the
+revealed door. The Sound Player chest (`0x088C644C`, AP location `3960304`)
+raised its native transport bit at frame 14455. Two continuous traces
+matched (SHA-256
+`725c68985ea450fba7622f85de0f70dd7a434f6153d7d1d8c8d82a949db75509`).
+Omitting only the peg attack left Kirby alive in n401 without the award.
+A separate live BizHawk replay reproduced the award and the local AP server
+acknowledged `3960304`, sending a Cell Phone Battery (`3860027`). RoomSanity
+was disabled, so the native visit does not establish a RoomSanity server receipt.
+
+**Candy east-statue fixed Hammer route.** Standard fixed Shuffle seed
+175 started from the prepared canonical n490 Candy hub arrival. Independently
+reachable Candy Hub and a fixed Hammer grant from original east statue
+`0x088C8C60` (`STATUE:35390E`) are required; gating also requires Hammer
+permission. Kirby carries Hammer through n490 → n407 → n401, two crossings
+before the peg. Grounded Right+B opens n407 F1 (13,3) at frame 1767,
+with linked F2 and F1 (17,3) changes; the floor F3 at (39–40,6) remains
+intact. Omitting the separate Smash-style floor attack and subsequent
+standalone B still enters n401 at frame 2788 with the same position,
+Hammer, and 6 HP. The lower n401 corridor and central-right shaft lead
+to the original peg (28,30), driven by a grounded attack at frame 3625
+without using the separate lower-left F1. Kirby enters n406 and awards
+Sound Player chest `0x088C644C` (`3960304`) at frame 4292 with 6 HP.
+The native award flag, transport bit, and event were observed; no server
+acknowledgment or RoomSanity claim is made. Positive trace SHA-256
+`784f1154a188d4561418203e96e07991cf14ebc6b2cdcfa2f03dab46170e9ae5`;
+n407 omission control
+`5ead1359bc7e7a5fa81657d4df1d449c4c71f8dd841fae0fb6e16322fdc2ac60`.
+This Hammer branch is separate from Smash and does not grant access to
+the hub itself or admit a live-random Hammer draw.
+
+**Candy local fixed Cupie Hammer route.** Standard fixed Shuffle seed
+460 starts at the prepared canonical lower n490 arrival, not a new
+Central-to-Hub witness. With the Candy Hub independently reachable, stay
+Normal and take the original n490 (1,5) mirror into n407 (12,4) at frame
+1237 without touching any statue. A grounded slide opens F1 (13,3) at
+1314 while the floor F3 stays intact. The original n407 (41,12) door
+lands in lower n401 (3,49) at 2238, still Normal at 6 HP. Directly inhale
+original lower Cupie `0x088C5A80`: the seed's fixed Hammer is pending at
+2591 and equipped at 2677, at 5 HP after one pre-copy hit. Grounded B
+drives peg (28,30) at 3336 with zero post-copy room crossings. The
+original n401 (28,48) exit enters n406 at 3755, and exact Sound Player
+chest `0x088C644C` (`3960304`) raises its native award flag and transport
+bit at 4003. Two matching cold replays and separate omitted slide,
+source, peg, and award controls were verified; no server acknowledgment,
+RoomSanity, or One-Hit claim. Sealed trace SHA-256
+`44b42ea4d591591267a45cb9823d869bb416eb3bdd33097f06c70eba30bdf666`.
+The graph admits only the original Cupie's fixed Hammer with its
+permission when gated, not a live draw or a statue grant.
+
+**Separate RoomSanity-only replay.** Standard fixed Shuffle seed 176 has
+RoomSanity on, Area Keys and ability gating off, and the original east
+n490 statue `0x088C8C60` actually equips Smash (raw22) at f1325. Retain
+it on the same n490→n407→n401 feeder and exact peg route, then use the
+original entrance to n406 at f3657 (x104/y120.996). At f3664, the
+`gVisitedDoors[148]` word at `0x02028DC8` changes from 0x0000 to 0x8000:
+bit 15 of that word maps to Room 9 Chest 1 (#3961236). The Sound Player
+transport flag stays zero; no chest award, server receipt or new route
+is inferred. Two matching cold runs and three omission controls are
+sealed with SHA-256
+`e9b0eb7cd6399c151ffdb14ef6a8209dad6c5ee299064d44b5d7d764a58ab214`.
+The existing peg witness already covers this entrance. The generated
+room check remains separate from the Sound Player location.
 
 #### `peg_411_4_3`
 
@@ -1048,6 +1322,50 @@ AP region: `REGION_CANDY_CONSTELLATION/ROOM_9_08`.
 **Reviewed carry contract.**
 
 Actual resolved statue slots STATUE:353900 and STATUE:3538FC; independently reachable hub190; explicit hub/area requirements. Renewable randomized statues use documented possible-acquisition assumption.
+
+**Shorter natural Stone route.** Start at n408 and take its top entrance to n401 as Normal. Swallow the original lower Rocky (`0x088C5864`), then carry Stone through n401 (1,48) → n407, n407 (10,3) → n490, and n490 (14,5) → n411. Preserve the n407 temporary ceiling until crossing. Drive peg (4,3), discard Stone, and use the actual n411 (2,7) → n405 door (native bit 147). The later Vitality chest (`0x088C5EC4`) also completed as Normal after the n403 Phan Phan fight; this is not a separate Stone or helper requirement. Ability Trials rows 72 and 122; controller SHA-256 `abe3291af3bdcc5534084d5b5d17d5e6507dc452d748afe930db9dca281167bd`. No AP acknowledgment.
+
+**Candy east-statue Smash route.** With access to the Candy hub, seed 303
+(Standard, Completely Random, randomized world statues, 100% enemy no-ability
+weight, gating on, keys and RoomSanity off) obtained Smash from the east statue
+(`STATUE:35390E`, `0x088C8C60`). Only the hub connection and Smash permission were
+precollected; the statue equipped the ability. Carry Smash one crossing through
+n490 (14,5) to n411, then use airborne Down+B at peg (4,3). Discard Smash and take
+the revealed door to n405. Continue to n403, defeat Phan Phan with three Normal
+spit stars, and open the Vitality Chest (`0x088C5EC4`, AP location `3960303`).
+Two 1 HP runs from the same seed checkpoint matched (trace SHA-256
+`0fe94c52072f5c84c6c7c3323874a14157b4228ecf7f43500338301868bdc6b9`); omitting
+Down+B left the peg shut and the chest unawarded. The native award bit rose at
+frame 18170. A separate live BizHawk replay reproduced the award and the local
+AP server acknowledged `3960303`, sending Hunk of Meat (`3860031`). The logic requires the actual statue grant and Smash permission when
+gated; the vanilla Cupid statue is not a Smash source. It does not infer an
+ability source from a permission, or add a connection to the other chest side.
+
+**Candy east-statue fixed Hammer route.** Fixed-Shuffle seed 175 starts from
+the canonical lower Candy hub (n490) landing x120/y136.996, with the original
+Central-to-Candy portal independently replayed in AP-owned seed 303. The
+seed 175 fixture changes only the startup presentation, then Kirby obtains
+Hammer from the original east statue `0x088C8C60` (`STATUE:35390E`) at f1325.
+Carry Hammer one crossing to n411, drive peg (4,3) at f2110, and take its
+native mirror to n405 at f2435. The witness ends at that peg-controlled
+entrance. The already-modeled downstream branch is n405 to the n403 Vitality
+side, not the n403 Spray Paint 06 side.
+
+Continuing with Hammer reaches n403 at f5214, defeats original Phan Phan at
+f5658, and opens exact big chest `0x088C5EC4` (native vitality bit 3,
+AP location `3960303`) at f6362. Peg, fight, and chest-input omission
+controls do not award it. The canonical run used a hurt guard only for
+the fight; a separate native east-presentation run cleared the full
+route with no guard. Public-safe controller SHA-256:
+`4128af3bbf3cec7a46045cf04cc71db88ae07f8f808d09f3ec4145a50afcb385`
+(canonical landing), `2299131dfabf7b39fc9f82874572f34a373c06f90302f2125c5546f8ed3418af`
+(east presentation). No AP acknowledgment in these Hammer runs.
+
+The new peg witness requires separately reachable Central upper platforms,
+the Candy Hub Connection, the Candy Area Key when enabled, and Hammer
+permission when gated. It does not require Hammer to fight Phan Phan on an
+otherwise valid approach. No live statue outcome, 100% no-ability profile,
+or other n403 compartment is inferred by this witness.
 
 #### `peg_509_32_2`
 
@@ -1101,7 +1419,7 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_09`.
 **Routes.**
 
 - From: 509 via spawn4,6 upper; To: chest0x088C9114 at96,456; Alternatives: (peg_510_7_7) OR (ordinary blocks x24..26,y10..26, then bomb_510_21_28, then metal x8..17,y28); Status: peg shaft and metal barrier verified; alternate route movement untested.
-- From: 501 via spawn24,29 lower-right; To: same chest; Alternatives: (bomb_510_21_28, then metal x8..17,y28) OR (bomb_510_21_28, then peg_510_7_7); Status: static action-graph alternatives; traversal untested.
+- From: 501 via spawn24,29 lower-right; To: same chest; Alternatives: (bomb_510_21_28, then metal x8..17,y28) OR (bomb_510_21_28, then peg_510_7_7); Status: the dry lower Burning metal route is now replayed below; the lower-to-peg alternative remains unverified.
 - From: upper; To: exit24,28 to501; Requires: ordinary block shaft, independent of peg; Status: collision route verified, movement untested.
 
 **Source observations.**
@@ -1115,7 +1433,80 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_09`.
 - Path: 592, 528, 513, 509, 510.
 - Qualification: 528 wall puff and upper513 transition retain Stone.513 exit0889D458 ->509spawn43,17;509 exit0889B9AC ->510spawn4,6. Exact13px-body initial-map paths reach upperpeg with no prior peg/rope/metal. ChestUFO cannot bootstrap. Horizontalmetal alternate uncredited, not declared impossible.
 
+**Natural Hammer alternative.** From the proved n527 upper exit (not the lower chest door), enter n515 as Normal, defeat Bonkers and swallow the original parent (`0x088C9FB4`). Retain Hammer across n515→n513 lower; clear (5,18) and climb back up to n513 (8,2)→n509; then take n509 (41,3)→n510. Low aerial Hammer opens peg (7,7); the exact chest `0x088C9114` raised the native ring 5→6 at 9 HP. Three carries, no AP acknowledgment. Matched no-attack leaves peg and award unchanged. Controller SHA-256 `991ebf58a6de29742027cc99c4aea068b97454f0b4d5ecb96bbb757aaa353dac`; Ability Trials row 118.
+
+**Shuffle Rocky-to-Smash alternative (Area Keys off).** Seed 105100 used
+Standard Logic, fixed Shuffle at 0% No Ability Weight, randomized world statues,
+gating on, RoomSanity off and Minimal accessibility. The West Hub and Smash
+permission were precollected for setup, not equipment. Enter n528 from n513's
+west door as Normal, slide through the two F0 blocks and inhale the exact
+original Rocky (`0x088C93A0`) across the shaft wall. The fixed grant equipped
+Smash. Keep it for all three directed crossings (n528 to n513 to n509 to n510),
+swimming the n509 shaft. From the dry n510 ledge use airborne Down+B on peg
+(7,7), then open exact chest `0x088C9114` (`3960576`) at frame 15760.
+Two uninterrupted traces matched (SHA-256
+`bd71dbf2e75143f349c96c079ceffc7565453f72f0a6bddd8bf695e08d97a89a`);
+omitting the peg input left the peg idle and the chest unawarded. A separate
+live AP replay confirmed the chest and awarded Music Sheet #7 (`3860220`).
+The route reuses the same three-crossing Rocky graph; only the witnessed
+keys-off equipment substitution is enabled. The existing Stone and Hammer
+paths and production carry cutoff are unchanged.
+
+**Short lower Burning alternative.** Enter native n514 from independently
+reachable Cabbage 3-07 and take its actual west mirror (1,4) to the n501
+right arrival (28,12) as Normal. In the stock replay this occurs at f1162.
+Kirby swallows the first original Flamer (`0x088C95C4`, callback f3311),
+equipping Burning at f3480. The original n501 (14,3) mirror leads to the
+n510 lower-right landing (24,29) at f4378: one room crossing with Burning.
+The original lower Bomb Block approach and dry Burning attacks clear all ten
+lower F5 at x8-17/y28 at f4620, leaving the upper F6 peg (7,7) intact.
+Up at exact native chest `0x088C9114` sets the local award for `3960576` at
+f4683. There is no AP acknowledgment for this stock controller trace.
+
+Two cold stock runs matched; four omissions (mirror, swallow, bank, and
+chest inputs) did not produce the award. P1 hurt protection was active only
+while approaching/retaining the ability in n501, f1251 through before f4299;
+doors, the n510 bank, and award were unguarded. The same tape with no guard
+did not survive the source approach, so it does not prove One-Hit completion.
+Controller SHA-256 `6436f3cef67852e70b5dd3f28d3e7e4449f3976e7f3b8ba89d123f9ecd0f86c4`.
+
+**Lower Sparky alternate.** Native Standard fixed-Shuffle seed 183 uses
+the same independent n514 (1,4) → n501 (28,12) arrival as Normal
+(f1162), but descends to the original lower Sparky `0x088C9654`.
+Directly inhale that parent (callback f2820); its actual fixed grant
+is Burning. No Flamer, projectile, or temporary equipment is assumed.
+Retain Burning through n501 (14,3) → n510 lower (24,29) at f5153, then
+the same dry leftward attack clears the ten F5 at f5395 and the exact
+native `0x088C9114` chest rings and sets bit53 at f5458, HP6. The
+upper F6 peg remains intact. Guard was limited to the n501 approach,
+not the carry mirror, F5, or award. Two cold repeats plus matching
+source, mirror, attack and award omission controls; no AP receipt.
+SHA-256 `78b30c74871c5f339367fa174ad1272d9a9f8bbf30ee791fead5423338e63b5a`.
+Keys and gating were off natively; the model keeps the existing
+independent Cabbage access prerequisite and gated Burning permission.
+The archived seed 831451984 still reaches its full 395-check archive
+and goal with the Olive alternative, now with four within-pool roster
+swaps instead of fourteen. Omitting Olive still produces the bounded
+rejection; this separate Cabbage route removes only the exact Cabbage
+3-09 initial gap in that omission control.
+An independent shorter-start corroboration used the other Flamer,
+`0x088C95E8`, not the source claimed by the main witness.
+
+The fixed native grant must actually be Burning; the route does not infer
+a live random drop. It respects Burning permission under ability gating.
+The two mirrors are within Cabbage: the independently reachable 3-07
+feeder already applies the area's entry requirements when keys are enabled.
+This chest-only OR witness does not change the existing Stone/Hammer
+routes, either exit of n510, or the production carry cutoff.
+
 #### `peg_513_4_7`
+
+**Short Smash witness.** The original n528 Rocky at `0x088C93A0` grants
+Smash when that is its seed assignment. Enter independently via the n513
+west mirror into n528, then carry Smash one crossing back to the n513 upper
+west peg. Two matching runs struck (4,7), broke (5,18), and took the original
+(27,18) mirror into the **upper** n515 shaft. Omitting the peg strike left the
+peg and bomb intact. This does not award the separate lower chest.
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_13`.
 
@@ -1138,20 +1529,51 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_13`.
 
 **Routes.**
 
-- From: 501 spawn27,5 or528 spawn4,6 upper; To: exit27,18 to515 spawn12,3; Requires: peg_513_4_7, then bomb_513_5_18; Status: ordered collision action graph; movement untested.
+- From: 501 spawn27,5 or528 spawn4,6 upper; To: exit27,18 to515 spawn12,3; Requires: peg_513_4_7, then bomb_513_5_18; Status: stock Stone traversal physically verified; see controller witness below.
 - From: 515 spawn27,19 lower; To: upper exits; Requires: bomb_513_5_18; Note: opens alternative middle passage without activating peg; Status: optimistic reverse bypass; physical movement untested.
 - From: upper; To: 509 exit8,2 /501 exit27,4 /528 exit2,5; Requires: none; Status: same initial collision component.
 
 **Source observations.**
 
-none; upper Haley/Foley/Chip, lower Shooty/Foley
+Original Rocky in the n528 east shaft (template `0x088C93A0`) is accessible from the n513 upper compartment before the peg. The upper n513 Haley/Foley/Chip and lower Shooty/Foley are not assumed to grant peg equipment.
 
 **Reviewed carry evidence.**
 
 - Path: 592, 528, 513.
 - Qualification: 528 ordinary wall puff and transition retain Stone.513 upper arrivals4,6/27,5 require peg4,7 then bomb5,18 to descend. Lower arrival27,19 can activate bomb then ascend without peg. Exact native terrain body[-6,-5,6,7] and upward-only0F preserve this directed distinction.
 
+- Stock Rocky replay: enter n528 from the upper n513 west door as Normal, get Stone from the original Rocky, and return through n528 (21,31) to n513 (4,6). From there Stone pounded (4,7) (F6→00); a regular slide cleared the lower F1 at (5,18); the actual n513 door (27,18), record `0x0889D7E2`, reached n515 (12,3). One native transition carried to the peg, two through the exit, 9 HP and Stone retained; no AP award was tested. Controller trace SHA-256: `f0b387fad2d1376dd9180ce33476e79f36c16644038a641f5608010b12329517`.
+
+- Shuffled seed 1071 replay: in an isolated boot-location-only fixture, Normal took the real n528 mirror to n513 (4,6), swallowed the original upper Foley (`0x088C9B50`, not a projectile) for its seed-assigned Stone, then pounded (4,7), slid through the lower F1 at (5,18), and used the same door to n515. Zero transitions carrying Stone to the peg and one through the exit; 6 HP retained. The n515 destination is the isolated upper-right return shaft, not the lower small-chest compartment. No check award or AP report was tested. Controller trace SHA-256: `47fcc9ad78e5b9237e423bf8810c7c3ccb51ba959772673d800a00d40eb84e81`.
+
+**Fixed upper Foley Hammer alternative.**
+
+Seed 176 repeats the existing upper approach: an independently reachable
+upper n513 can use (2,5) to n528 (21,32) as Normal. The new replay starts at
+that canonical n528 landing, then takes the original n528 (21,31) mirror
+back to n513 (4,6). Swallowing original upper Foley 0x088C9B50 at f1253
+gives actual fixed Hammer (copy byte 17). It is the original fallen parent,
+not a leaf or a live grant. Hammer clears exact F6 peg (4,7) at f1467
+without an equipped room crossing. The first two crossings were Normal.
+
+The proof verifies the same-room upper-to-lower transition only. It
+also shows the separate lower F1 (5,18) and actual n513 (27,18) mirror
+to the isolated n515 (12,3) upper arrival, not a 3-15 chest or the rest of
+n515. Two cold runs match. Omitting the copy, F6, F1, or final mirror stops
+at its expected stage. P1 damage-only guard is used on the Foley approach
+and later lower approach, not during either actual obstacle hit or mirror;
+no AP receipt or One-Hit claim. Controller SHA-256
+`311477083a17fea19ce8a27dfe22e7b89e0f685dcc95604d1394b3bd7d5686dd`.
+
 #### `peg_527_18_13`
+
+**Short Smash witness.** From the same n513 west entry, copy the original
+n528 Rocky at `0x088C93A0` when it grants Smash. Carry Smash one crossing
+through n528's lower east mirror into n527. Use the original timed switch,
+clear the upper (38,8) bomb, and use airborne Down+B on the west peg (18,13).
+The exact Sapphire chest `0x088CA520` (#3960507) awarded at f18281 in two
+matching runs with HP5 maintained. Omitting the peg strike retained the
+obstacle and prevented the award. No timing change or live server credit.
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 
@@ -1172,13 +1594,13 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 **Routes.**
 
 - From: 528 spawn3,17 main; To: lower exit69,17 to515 spawn5,24; Requires: peg_527_56_16; Status: initial tile separation and peg opening verified.
-- From: 528 spawn3,17 main; To: upper exit69,5 to515 spawn2,3; Requires: none; Note: no peg tile separates this port; dynamic gate/movement constraints separate; Status: static component only.
+- From: 528 spawn3,17 main; To: upper exit69,5 to515 spawn2,3; Requires: none; Note: no peg tile separates this port; dynamic gate/movement constraints separate; Status: the original upper exit was taken as Normal before either peg.
 - From: upper-left peg approach; To: Sapphire chest0x088CA520 at224,280; Requires: peg_527_18_13; Status: opened local approach verified.
-- From: main lower passage; To: Sapphire; Requires: reach bomb_527_38_8 via timed gate, bomb_527_38_8, peg_527_18_13; Note: Prior bomb_527_24_14 bypass disproved by directed0F platform graph. Dynamic gate timing still not simulated.; Status: directed tile separation verified; full movement/timer untested.
+- From: main lower passage; To: Sapphire; Requires: reach bomb_527_38_8 via timed gate, bomb_527_38_8, peg_527_18_13; Note: Prior bomb_527_24_14 bypass disproved by directed0F platform graph. Status: original timer and full route replayed with local Stone and carried Hammer.
 
 **Source observations.**
 
-- Source: GiantRocky; Pixel position: 752, 288; Record: 0x088CA568; Vanilla: Stone; Status: same optimistic main lower component before second peg; dynamic/movement confirmation pending.
+- Source: GiantRocky; Pixel position: 752, 288; Record: 0x088CA568; Vanilla: Stone; Status: Normal reaches and swallows the exact original Giant Rocky from the west n527 arrival with both pegs untouched.
 
 **Timed gate.**
 
@@ -1189,7 +1611,7 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 - Shared room state slot: 1.
 - Switch unk18: 100.
 - Door initial bounds: -8, -32, 8, 0.
-- Note: time-bounded gate; complete timing route not simulated; door absent from point graph.
+- Note: Time-bounded gate; both archived controller runs passed the unmodified gate.
 
 **Reviewed carry evidence.**
 
@@ -1197,7 +1619,64 @@ AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 - Sequence: ordinary timed switch route, bomb38,8, peg18,13, Sapphire.
 - Qualification: Wiki Room14 documents ordinary run through gate. Native timer100 loads102, gradual4px/7-update door animation, ordinary jump/horizontal movement shared by held Stone,176px clear waypoint route. Vanilla timed traversal assumed; no integrated frame schedule or emulator timing replay. No forced damage or ability drop.
 
+**Controller witnesses.**
+
+- Vanilla: Normal takes n528 (22,47), record `0x0889CBC8`, into n527 (3,17), then crosses with flight and ordinary block attacks to swallow original Giant Rocky (`0x088CA568`). With Stone, hit the timed switch, clear the upper F1 at (38,8), and drive (18,13); the other peg stays intact. The replay includes one recovery of Kirby's own dropped Stone star, not a required damage boost. Exact Sapphire chest `0x088CA520` awarded; no AP acknowledgment. Zero rooms carrying Stone. Controller trace SHA-256: `988699207f1f8d934c3ea6349066bae0d8fdadfb8fb7ac17e369c60e9ccd78fc`.
+- Hammer: from the same west arrival, use n527's upper door (69,5) as Normal, before activating either peg. In n515 defeat and swallow the original Bonkers (`0x088C9FB4`). Carry Hammer through n515 (10,2) → n513 (27,19), n513 (2,5) → n528 (21,32), and n528 (22,47) → n527 (3,17). This is three native transitions to the peg. The Hammer branch passed the original timed route and earned the same Sapphire chest.
+
+- Upper Foley Hammer: independently return through n528 (21,31) to n513
+  (4,6), swallow the original upper Foley at `0x088C9B50`, and carry its
+  fixed Hammer through n513 (2,5) to n528 (21,32) at f1491 and n528
+  (22,47) to n527 (3,17) at f3394. The native gate opens f4752 and starts
+  closing f4891 after crossing, with its separate F1 cleared. Hammer Flip
+  (Up+B) opens the exact west peg f5502 and chest `0x088CA520` (#3960507)
+  sets bit58 f5987. East peg untouched. Two identical cold runs plus
+  source, switch, peg and final award omission controls, SHA-256
+  `998e5e258e5567236faf4ff96ac894e102daf3b8943916b6cd59b958ebcdfcee`.
+  Physical seed 176 had gating and area keys off; no AP receipt.
+
 #### `peg_527_56_16`
+
+**Short Smash witness.** From the independent n513 west entry, copy the
+original n528 Rocky at `0x088C93A0` when it grants Smash and carry it into
+n527. Use airborne Down+B on the east peg (56,16), take the lower mirror to
+n515, then break the separate (7,23) bomb with Smash. The exact chest
+`0x088C9FFC` (#3960577) awarded at f17945 in two matching runs, still HP5.
+Omitting the east peg kept the lower exit blocked. The west peg was untouched.
+
+**Local Sword Knight Smash witness.** In fixed Shuffle seed 199 with Area
+Keys on, a cold fixture starts at the existing n528 lower approach and takes
+the actual (22,47) mirror to n527 (3,17) at f1162 as Normal. After a 44-frame
+wait in the safe upper alcove, descend and directly inhale the exact original
+lower Sword Knight `0x088CA6D0`: native callback f3548 and fixed Smash
+equipped f3620. No peg is required to reach this source. Airborne Down+B
+opens the east F6 and linked tiles at f4105/f4111/f4117 without touching the
+west peg. The actual lower n515 entry is f4470; clear the separate lower F1
+at f4652, and the exact `0x088C9FFC` chest (#3960577, native bit 56 and
+ring) awards at f5023 with Smash and all 6 HP. Two cold runs were identical,
+hitless, and did not use damage protection; the source, east peg, award,
+and safety-wait omissions were also replayed. The Area Key condition stays
+on the independently modeled entrance; the native fixture did not deliver
+a key or receive an AP acknowledgement. No carried crossing is needed
+before the east peg. Trace SHA-256
+`32ba85293567ddd8400b4a155a8ce4218f167c5c2e857d2c65ac04bb8519674d`.
+A separate genuine Area Keys-on build of seed 199 with 1 minimum/maximum
+HP also awards at f5023 with Smash and 1 HP after two cold hitless repeats
+and the same four omission controls. SHA-256
+`08509a3861d89f56ec331205c782b8789ba6d7d16798e328a82017db08e4d745`.
+
+**Upper Foley Hammer witness.** Same independently verified acquisition and
+two carried mirrors as the west branch. Jump and Down+B on east F6 (56,16)
+(f4765), clearing linked F2 (f4771/f4777), and use n527 (69,17) to
+n515 (5,24) at f5142. Without guard, stand x105.996/y376.996, press Right+B
+(f5322), and clear the original separate n515 F1 (7,23) at f5332. The exact
+`0x088C9FFC` chest (#3960577) sets bit56 f5695 at 6 HP, still Hammer.
+The west switch and peg are not prerequisites. Two identical cold runs;
+omitting the original source, east peg or pickup suppresses the award.
+Trace SHA-256 `140ca91e5ac6c7d291a2e5d861de2a9f234e0539e6f73c75c0c4ad639fb62a38`.
+The runtime production gate uses only the exact peg/exit, not a synthetic
+chest rule or a second visit credit. Fixed grant and relevant unlock/Area
+Key are checked; no live retry or AP acknowledgement implied.
 
 AP region: `REGION_CABBAGE_CAVERN/ROOM_3_14`.
 
@@ -1214,6 +1693,9 @@ Shares arrivals, exits, Giant Rocky, timed-gate observations, and route alternat
 
 - Path: 592, 528, 527.
 - Qualification: Lower515 entrance only. Carry avoids timed-door and rock-body envelopes. Flight terrain bounds(-6,-5,6,7) fit ordinary16px corridors.515 lower chest separate from common exits and isolated513 arrival.
+
+- The same vanilla Giant Rocky approach proved the east peg (56,16) and the original lower exit n527 (69,17), record `0x0889E918`, to n515 (5,24). The west peg remained intact. Stone crossed the exit at 9 HP; after a normal slide into the branch and an unrelated hit the exact small chest (`0x088C9FFC`) was awarded. Zero carries to the peg, one across the exit; no AP acknowledgment. Controller trace SHA-256: `cf8727b0c4b76b04672e4fce7d5127cf4f4c1bae8e7a9edaf4a227019fda2fdf`.
+- Hammer from the same Bonkers route cleared the exact east peg and took the exact lower door at three carries to the peg. Hammer was still equipped on the fourth transition, but only the peg requires it; the following chest branch does not. The archived chest trial retains its four-transition Advanced classification.
 
 #### `peg_605_12_24`
 
@@ -1258,6 +1740,36 @@ Shares arrivals, exits, Giant Rocky, timed-gate observations, and route alternat
 592 ->801 ->191 ->890 ->811 ->830 ->810 ->802 ->816; resolved Stone from either592 regular statue. Avoids rock bodies and opposing currents; ordinary underwater puff activates811/802 bombs while retainingStone. Requires CabbageWest/East andOliveHub connections, Cabbage/OliveAreaKeys whenenabled. No full emulator carry replay claimed.
 
 
+**Local fixed Bonkers UFO alternative.** In generated Standard Shuffle
+seed 196, Normal starts at the canonical n802→n816 water-inlet landing
+(2,4), swims to the original upper Bonkers, and uses its original nuts as
+Normal ammunition. Directly swallowing the defeated original parent
+`0x088CE8FC` (callback f4171) gives the authorized fixed UFO assignment.
+Without further guard, UFO flies around the outside and fires a full
+left shot from the dry lane at x822/y212.992. This clears original F1
+(44,13) at f4928 and its linked wall at f4964, leaving F6 (26,3) unchanged.
+Fly west and take the original Map chest `0x088CE86C` (#3960201), whose
+ring event and transport bit6 change at f5140. UFO remains equipped and
+HP6; the route never uses a ladder or a weight-operated floor. No
+persistent obstacle opening or AP acknowledgment is inferred.
+
+Two matching cold runs plus source, charge and Up omissions are sealed
+with SHA-256
+`6c234a98a8e3787839bdc329abaac2d260df8c71ea470c9421aff15e4dc8f242`.
+The same artifact independently repeats the late n802 current entrance:
+the six automatic exit cells (29–30,43–45) lead to the exact n816 inlet
+as Normal at f1144, from the canonical lower stream. Earlier n802 cannon
+and area access are not claimed; the AP alternative starts from existing
+reachable Room 6-20. Native replay was keys/gating off. The game logic
+still requires independent approach and the actual fixed source and
+equipment unlock when enabled.
+
+Archived solo fuzz seed 831451984 now produces its complete 395-check
+archive and goal in Generator and Tracker, retaining Bonkers UFO; the
+fixed Shuffle solver uses 14 within-pool swaps, not a pool exchange.
+Removing this exact alternative alone restores the prior bounded-search
+rejection. The solver budget and gating policy are unchanged.
+
 ### Wheel evidence: Rainbow108 race and source carry
 
 The reviewed `wheel_race` provider is Wheel. Its sufficiency is witnessed;
@@ -1288,6 +1800,72 @@ room slot; `kirby.c` transitions retain non-Mini equipment. Ordinary single-play
 play is assumed able to obtain the opportunity. It is not guaranteed on every door
 use, under adversarial AI occupancy, or within bounded attempts; unlimited phone
 battery is not assumed.
+
+### Direct stock Wheelie route
+
+Stock native140 Wheelie `0x088B765C` supplies Wheel, followed by a single
+direct native140 → native108 crossing at frame 13380. From that first
+lower approach the player won the stock-timing race and set native
+chest check `3960567` at frame 14014, with no native110 detour or reload.
+Canonical trace SHA-256:
+`27757bc58bd9c7badaf2f8529570caa586feae2b552d60c23a59ab5663169dc4`.
+
+The local graph starts unequipped and still applies the current source's
+actual grant and Wheel unlock policy. The existing reset route remains a
+separate option. This proof does not establish a direct statue start or
+enable a carry cap for the whole Wheel Race check.
+
+
+### Local fixed Hot Head Wheel route
+
+Standard fixed Shuffle seed 473 began at a prepared canonical east n140
+arrival at 6 HP. The graph uses the existing independently reachable
+Rainbow Route Room 1-07 (n140), not a new Central-to-room route. Kirby stays
+Normal through original n140 (1,8) → east n108 (58,12) at frame 2949, at
+4 HP after two ordinary feeder hits. Directly swallow original Hot Head
+`0x088B7144` at frame 3116 to equip that seed's fixed Wheel at 3191. No
+n140 Wheelie, fixture grant, room reset, or post-copy crossing is used.
+The stock two-launch race reaches event `0x088B7288` at frame 3754 and
+sets the native chest flag for exact lower chest `3960567`, with 4 HP
+throughout n108. Two cold replays match, and omitting the inhale, final
+Wheel launch, or chest Up prevents the award. Sealed trace SHA-256
+`2f35235eeb860f11d9b9e72940eb71f378efa355ae29d578e9b16f43c1135e95`.
+No AP acknowledgment or One-Hit claim. Require the exact fixed grant and
+Wheel permission when gating is enabled. The other Wheel witnesses,
+unverified profiles, and the production carry cutoff are unchanged.
+
+### Direct west n190 live statue route
+
+The reviewed live-statue profile is Completely Random, randomized statues,
+100% No Ability Weight, ability gating on, Area Keys and RoomSanity off,
+stock enemy HP and ordinary six-HP start (not One Hit Mode). The exact west
+statue `room:190/template:0x088B7DA0` (`STATUE:3538FC`) produced Sword and
+then Wheel on a repeat touch at f21428, with Wheel equipped at f21450.
+The route crossed native190 → 140 at f21588 and native140 → 108 at f22846,
+then collected native chest `3960567` at f23472. Two independent same-ROM
+traces have SHA-256
+`2524ba1ba2d3aa32b3afd8cfabdc8f91b350bb36edf477c9b213dae96e33e398`;
+a separate live replay confirmed the AP server recorded the check.
+
+The acquisition starts from independently reachable Central Circle with
+the Rainbow Route East Hub Connection. Two directed crossings are carried
+with Wheel, no native110 detour, timer modification, reset, or new grant.
+The base rule still requires the player's Wheel unlock and the randomized
+west statue to have Wheel support. Retouch is an eventual-draw assumption,
+not a bounded result. This graph does not qualify fixed or Shuffle statues,
+the east statue, Copy Ability Room, or other profile/timer variants.
+The production carry cutoff is still off for Wheel Race as a whole.
+
+### Advanced Missile alternative
+
+The exact Bang-Bang in native503 (`0x088B8E64`) can supply an independent
+route through n110 to the lower n108 race entrance. This route is Advanced-only,
+even though it uses just two equipped native room crossings. In the reviewed
+Area Keys-on layout, Off and fixed Shuffle can use it only when the original
+Bang-Bang actually grants Missile. Ability Gating additionally requires the
+Missile unlock; permission alone never supplies the ability. A completely
+random draw and Area Keys-off layout are not admitted by this witness.
+The normal Wheel routes are unchanged.
 
 ### Local Wheelie and Giant Rocky retries
 
@@ -1483,6 +2061,8 @@ providers retain ordinary movement here.
 
 Source: https://wikirby.com/wiki/Peppermint_Palace_-_Room_20
 
+**Shorter natural Sword route.** Start from independent n221 access, take the n225 lower entrance, and copy the original Sword Knight (`0x088C2514`), not the other spawn. Carry back through n221 to n217 and cut both exact rope cells. After dropping Sword, Kirby reached n223 and n224 as Normal (visit bits 113/114), went on to open the exact Goal 2 chest separately, and completed the native Goal Game. The vanilla object inventory identifies the arena miniboss as Phan Phan. No AP acknowledgment. Ability Trials rows 79–80 and 119–120; controller SHA-256 `a94e6a90d0414ed388440ef07dd6f1bf9ca7b629e827a360389d7fe89ede6118`.
+
 ### rope_227_20_12
 
 Owner: Peppermint Room6. Bind only MINOR_CHEST_PEPPERMINT_PALACE_7_06_OBJECT_03,
@@ -1529,6 +2109,8 @@ same right-hand bomb approach above, without replacing the carried ability.
 
 Source: https://wikirby.com/wiki/Peppermint_Palace_-_Room_9
 
+**Natural Sword alternative.** From n290 take the n210 lower arrival and swallow original Sword Knight `0x088BF658`, the same source used for the distinct n227 rope. Carry through n210→n205→n228, take the outer Bomb (22,15) approach, cut the exact two rope tiles with a jump slash, and award Sparerib `0x088C04D8` (ring 4→5 at 9 HP). Two carries; no AP acknowledgment. Controller SHA-256 `aff50f57c03488ac49efa0b8e66160de9d0e03ef23b63f75ce3438bdbf6217de`; Ability Trials row 27.
+
 ### rope_316_35_5
 
 Owner: Mustard Room10. Bind only MINOR_CHEST_MUSTARD_MOUNTAIN_4_10_OBJECT_01,
@@ -1553,6 +2135,8 @@ crumble block is required. Path after activation:
 All five providers retain ordinary flight and puffing.
 
 Source: https://wikirby.com/wiki/Mustard_Mountain_-_Room_10 (oldid574589)
+
+**Shorter natural Cupid route.** Original lower Cupie (`0x088C3DEC`) in n308, one carried transition from n308 (26,3) to n316, exact rope cells (34/35,5) and native chest `0x088C4798`, event ring 0→1. No AP acknowledgment. Ability Trials row 95; controller SHA-256 `510423d881417b16a89e7c2b8769f70f99df862e40d98cdc0d322aed97426e16`.
 
 ### rope_553_26_7
 
@@ -1639,7 +2223,7 @@ cutting ability; ownership alone is not equipment.
 The complete native object inventory contains four fuse cannons and four fuse ends, in
 native rooms 126, 323, 502, and 827. The 57 rotating eight-direction cannons are a different
 object type and do not belong to this capability. This historical mechanism audit did not
-change starting abilities; the current source-backed release precollects only Beam.
+change starting abilities; use the current permission rules above for new seeds.
 
 ### Native attack capability
 

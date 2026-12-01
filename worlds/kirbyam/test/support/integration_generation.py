@@ -12,7 +12,9 @@ from typing import Any
 from MultiServer import Context as MultiServerContext
 
 
-def generate_archive_from_fixture(fixture_yaml: Path, output_dir: Path, seed: int = 367) -> Path:
+def generate_archive_from_fixture(
+    fixture_yaml: Path, output_dir: Path, seed: int = 367, *, player_filename: str = "1.yaml",
+) -> Path:
     """Generate a single-player archive from a fixture yaml and return the output zip path."""
     import Generate
     import Main
@@ -21,7 +23,7 @@ def generate_archive_from_fixture(fixture_yaml: Path, output_dir: Path, seed: in
     original_argv = list(sys.argv)
     try:
         with TemporaryDirectory(prefix="kirbyam_issue367_players_") as players_dir:
-            player_yaml = Path(players_dir) / "1.yaml"
+            player_yaml = Path(players_dir) / player_filename
             shutil.copy2(fixture_yaml, player_yaml)
 
             sys.argv = [

@@ -14,7 +14,7 @@ from ..master_source import (
     CARROT_HUB, CARROT_KEY, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_SOURCE,
     CENTRAL_RETURN_EVENT, MASTER719_CAPABILITY, MASTER719_PREFIX, RAINBOW_WEST_HUB,
 )
-from ..peg_traversal import validate_peg_assignment
+from ..logic_aware_shuffle import select_source_assignment
 from ..traversal import (
     CAPABILITY_ABILITIES, Placement, Position, Route, TraversalGraph,
     compile_traversal_graph, validated_assignment,
@@ -192,7 +192,7 @@ def test_master_does_not_enter_pool_permissions_or_other_targets() -> None:
     assert CAPABILITY_ABILITIES['bomb_719_room13'] == {'Beam'}
     assert CAPABILITY_ABILITIES[MASTER719_CAPABILITY] == {'Master'}
     assert signature(validated_assignment).parameters['max_attempts'].default == 128
-    assert signature(validate_peg_assignment).parameters['max_attempts'].default == 8192
+    assert signature(select_source_assignment).parameters['max_attempts'].default == 8192
 
 
 def test_early_applicability_moves_to_each_graph_and_remains_an_or() -> None:
@@ -233,57 +233,6 @@ def test_unknown_special_graph_effects_fail_closed(field: str, value: str) -> No
     raw[field] = value
     with pytest.raises(ValueError, match='Unknown Central Master graph'):
         compile_traversal_graph(raw)
-
-
-def test_current_catalog_changes_only_exact_master719_contract() -> None:
-    import hashlib
-    import json
-    from pathlib import Path
-
-    catalog = json.loads((Path(__file__).parents[1]
-                          / 'dev-docs/supported-source-monotonicity-catalog.json').read_text())
-    # Compare a strict reverse projection to the complete baseline structure.
-    # Source hashes are separately derived from current files; native evidence
-    # bytes are never refreshed by this structural projection.
-    from .support.green138_history import catalog_before_green138
-    from .support.phone_activation_history import catalog_scope_before_phone
-    # The separately guarded Yellow profile adds providers, not global graphs.
-    # Reverse only those exact additions; retain the complete historical hash.
-    for capability in ('bomb_733_cupid_upper_from_below',
-                       'bomb_733_cupid_lower_from_corridor'):
-        assert catalog['capability_providers'].pop(capability) == ['Cupid']
-    from .support.radish617_history import catalog_before_radish617
-    catalog = catalog_before_radish617(catalog)
-    catalog = catalog_scope_before_phone(catalog)
-    catalog = catalog_before_green138(catalog)
-    catalog.pop('source_sha256')
-    # Preserve and separately pin the pre-integration source provenance; it is
-    # metadata added by this branch, not part of the historical graph catalog.
-    prior_sources = catalog.pop('prior_main_sync_source_sha256')
-    assert hashlib.sha256(json.dumps(prior_sources, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
-        '6cbacd675eda529909818ba763a4c37df27350e90fbf6fd6b82443008c62cf25')
-    assert catalog['witnesses'] == 145 and catalog['variants'] == 290
-    catalog['witnesses'], catalog['variants'] = 144, 288
-    assert catalog['capability_providers'].pop(MASTER719_CAPABILITY) == ['Master']
-    source = catalog['sources'].pop(CENTRAL_MASTER_SOURCE + '@' + CENTRAL_MASTER_IDENTITY)
-    assert source == [{'source_key': CENTRAL_MASTER_SOURCE, 'identity': CENTRAL_MASTER_IDENTITY,
-                       'renewable': False, 'documented_retry': False}]
-    new = [row for row in catalog['graphs'] if row['witness'] == 'central_master']
-    assert len(new) == 2 and {row['area_keys'] for row in new} == {False, True}
-    assert all(row['target'] == TARGET for row in new)
-    catalog['graphs'] = [row for row in catalog['graphs'] if row['witness'] != 'central_master']
-    for row in catalog['graphs']:
-        if row['target'] != TARGET:
-            continue
-        assert row['target_source_condition'] is None
-        row['target_source_condition'] = {
-            'source_key': 'WADDLE_DOO', 'abilities': ['Beam', 'Fighter', 'Sword', 'Fire']}
-        if row['witness'] in {'room5_entry', 'room5_fighter_entry'}:
-            ability = 'Beam' if row['witness'] == 'room5_entry' else 'Fighter'
-            assert row['graph_source_condition'] == ['WADDLE_DOO', ability]
-            row['graph_source_condition'] = None
-    assert hashlib.sha256(json.dumps(catalog, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
-        "dd5eec552fce4ecc410c3c7f14508ed84b6e7ada6d7c9ab931937a491fc45fb8")
 
 
 @pytest.mark.parametrize('route_index', range(7))

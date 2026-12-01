@@ -24,7 +24,7 @@ def _event(sequence: int, source: int, destination: int, method: int, allowed: b
 async def test_transition_event_logs_allowed_and_denied_fields(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     client._last_transition_event_counter = 4
     ring_addr = 0x0203B0C8
     source_room, destination_room = 790, 801  # Moonlight Hub -> Central Circle mirror.
@@ -81,7 +81,7 @@ async def test_transition_event_logs_allowed_and_denied_fields(mock_bizhawk_cont
 async def test_missing_area_key_shows_destination_specific_bizhawk_notice(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     client._last_transition_event_counter = 0
     client._room_area_id_by_doors_idx = {77: 4}
     ring_addr = 0x0203B0C8
@@ -120,7 +120,7 @@ async def test_denied_then_allowed_retry_logs_both_and_notifies_only_on_denial(
 ) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     client._last_transition_event_counter = 0
     client._room_area_id_by_doors_idx = {77: 4}
     ring_addr = 0x0203B0C8
@@ -164,7 +164,7 @@ async def test_denied_then_allowed_retry_logs_both_and_notifies_only_on_denial(
 async def test_allowed_transition_never_shows_area_key_notice(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     client._last_transition_event_counter = 0
     ring_addr = 0x0203B0C8
 
@@ -191,10 +191,11 @@ async def test_allowed_transition_never_shows_area_key_notice(mock_bizhawk_conte
 
 
 @pytest.mark.asyncio
-async def test_repeated_blocked_exit_notice_is_rate_limited(mock_bizhawk_context: Any) -> None:
+async def test_repeated_blocked_exit_notice_is_rate_limited(mock_bizhawk_context: Any, deathlink_clock: Any) -> None:
+    deathlink_clock.monotonic.side_effect = (100.0, 100.5)
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     client._last_transition_event_counter = 0
     client._room_area_id_by_doors_idx = {77: 4}
     ring_addr = 0x0203B0C8
@@ -218,7 +219,7 @@ async def test_repeated_blocked_exit_notice_is_rate_limited(mock_bizhawk_context
         "transition_event_telemetry_cookie_runtime": 0x0203B130,
     }, clear=False), patch(
         "worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock, side_effect=read
-    ), patch("worlds.kirbyam.client.time.monotonic", side_effect=(100.0, 100.5)), patch(
+    ), patch(
         "worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock
     ) as display:
         await client._poll_transition_attempt_events(mock_bizhawk_context)
@@ -233,7 +234,7 @@ async def test_repeated_blocked_exit_notice_is_rate_limited(mock_bizhawk_context
 async def test_transition_event_counter_baseline_and_reconnect_replay(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     with patch.dict(data.native_ram_addresses, {
         "transition_event_counter_runtime": 0x0203B0C4,
         "transition_event_ring_runtime": 0x0203B0C8,
@@ -269,7 +270,7 @@ async def test_transition_event_counter_baseline_and_reconnect_replay(mock_bizha
 async def test_transition_event_poller_ignores_rom_without_telemetry_cookie(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     with patch.dict(data.native_ram_addresses, {
         "transition_event_counter_runtime": 0x0203B0C4,
         "transition_event_ring_runtime": 0x0203B0C8,
@@ -304,7 +305,7 @@ async def test_denied_event_without_area_mapping_is_logged_without_guessing_key(
 ) -> None:
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
+    mock_bizhawk_context.slot_data.update(area_keys=True, starting_area_key_bitfield=0)
     client._last_transition_event_counter = 0
     client._room_area_id_by_doors_idx = {}
     ring_addr = 0x0203B0C8

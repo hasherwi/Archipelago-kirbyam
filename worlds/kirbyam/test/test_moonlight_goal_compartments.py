@@ -20,6 +20,7 @@ PREFIX = "REGION_MOONLIGHT_MANSION/ROOM_2_"
 ROOM_18 = PREFIX + "18"
 BOTTOM_RIGHT = ROOM_18 + "_BOTTOM_RIGHT"
 GOAL_MAIN = PREFIX + "GOAL_2"
+GOAL_VISIT = GOAL_MAIN + "__ROOM_CHECK"
 UPPER_LEFT = GOAL_MAIN + "_UPPER_LEFT"
 CHALK = "MINOR_CHEST_SPRAY_PAINT_14"
 MAIN_CHEST = "MINOR_CHEST_MOONLIGHT_MANSION_2_GOAL_2_OBJECT_01"
@@ -150,7 +151,7 @@ def test_native_return_door_targets_room_18_bottom_right_only() -> None:
         "locations": {CHALK: None},
         "exits": {BOTTOM_RIGHT: None},
     }
-    assert data.regions[UPPER_LEFT].exits == [BOTTOM_RIGHT]
+    assert data.regions[UPPER_LEFT].exits == [BOTTOM_RIGHT, GOAL_VISIT]
     assert not data.regions[UPPER_LEFT].exit_requirements
     assert not data.regions[UPPER_LEFT].location_requirements
     # The native return spawns at (13, 9), inside the bottom-right compartment.
@@ -166,7 +167,14 @@ def test_other_moonlight_checks_and_exits_are_unchanged() -> None:
     rooms = cast(dict[str, Any], load_json_data("regions/rooms.json"))
     assert rooms[GOAL_MAIN] == {
         "locations": {
-            "room_sanity": {"included": True, "location_id": 3961055, "bit_index": 64},
+            "room_sanity": {
+                "included": True,
+                "location_id": 3961055,
+                "bit_index": 64,
+                "additional_visit_compartments": [
+                    UPPER_LEFT, GOAL_MAIN + "_UPPER_RIGHT", GOAL_MAIN + "_BOTTOM_RIGHT",
+                ],
+            },
             MAIN_CHEST: None,
             "GOAL_GAME_2_GOAL_2": {"all": ["can_fly", "can_break_floating_block"]},
         },
@@ -182,7 +190,12 @@ def test_other_moonlight_checks_and_exits_are_unchanged() -> None:
     }
     assert rooms[ROOM_18] == {
         "locations": {
-            "room_sanity": {"included": True, "location_id": 3961053, "bit_index": 62},
+            "room_sanity": {
+                "included": True,
+                "location_id": 3961053,
+                "bit_index": 62,
+                "additional_visit_compartments": [BOTTOM_RIGHT, ROOM_18 + "_UPPER_LEFT"],
+            },
         },
         "exits": {
             ROOM_18 + "_UPPER_LEFT": "can_climb",
@@ -214,15 +227,16 @@ def test_built_regions_and_slot_data_keep_correct_compartments(
     assert chalk.address == 3960513
     assert sum(location.address == chalk.address for location in multiworld.get_locations(1)) == 1
     assert multiworld.get_location(data.locations[MAIN_CHEST].label, 1).parent_region is main
-    assert {location.address for location in main.locations} == (
-        {data.locations[MAIN_CHEST].location_id, 3960704, 3961055} if room_sanity
-        else {data.locations[MAIN_CHEST].location_id, 3960704}
-    )
+    assert {location.address for location in main.locations} == {data.locations[MAIN_CHEST].location_id, 3960704}
+    room_visit = multiworld.get_region(GOAL_VISIT, 1)
+    assert {location.address for location in room_visit.locations} == ({3961055} if room_sanity else set())
+    assert not room_visit.exits
     door = multiworld.get_entrance(f"{UPPER_LEFT} -> {BOTTOM_RIGHT}", 1)
     assert door.connected_region is multiworld.get_region(BOTTOM_RIGHT, 1)
     assert door.access_rule(CollectionState(multiworld))
     assert {exit.connected_region.name for exit in upper_left.exits if exit.connected_region} == {
-        BOTTOM_RIGHT, "REGION_MOONLIGHT_MANSION/MAIN",
+        BOTTOM_RIGHT, GOAL_VISIT, "REGION_MOONLIGHT_MANSION/MAIN",
+        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
     }
     with pytest.raises(KeyError):
         multiworld.get_entrance(f"{UPPER_LEFT} -> {ROOM_18}", 1)
@@ -250,3 +264,143 @@ def test_return_reachability_does_not_skip_internal_room_18_edge() -> None:
     # Preserve the existing solo-compatible policy, with no new Phone item gate.
     internal.access_rule = existing_rule
     assert multiworld.get_region(ROOM_18, 1).can_reach(CollectionState(multiworld))
+
+
+@pytest.mark.parametrize("gating", [0, 1])
+def test_room_17_music_chest_does_not_turn_swimming_into_an_ability_gate(tmp_path, monkeypatch, gating):
+    from ..traversal import Node, Position, Route, SourcePolicy, attack_provider, reachable_positions
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    owner = PREFIX + "17"
+    key = "MINOR_CHEST_MUSIC_NOTE_08"
+    chest = data.locations[key]
+    assert (chest.parent_region, chest.location_id, chest.source_rom_offset) == (owner, 3960521, 0x8BBAF8)
+    rooms = load_json_data("regions/rooms.json")
+    assert rooms[owner]["locations"][key] is None
+    assert rooms["REGION_RAINBOW_ROUTE/ROOM_1_42_CUT"]["exits"][owner] == {
+        "all": ["can_break_block", {"any": ["can_fly", "can_climb"]}]
+    }
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, area_keys=0, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=0, ability_randomization_passive_enemies=0,
+                   ability_randomization_minibosses=1, room_sanity=0, accessibility="minimal")
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 252, [options])
+    expected = frozenset(decoded["locations"][1])
+    assert 3960521 in expected
+    for multiworld in (original, _rebuild_filled_archive(decoded, original)):
+        world = multiworld.worlds[1]
+        state, checked, goal = _swept_state(multiworld)
+        assert (checked, goal) == (expected, True)
+        assert state.can_reach_region(owner, 1)
+        grant = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert grant.grant("SPARKY", lambda _: True).guaranteed == {"UFO"}
+        location = multiworld.get_location(chest.label, 1)
+        empty = CollectionState(multiworld)
+        assert not empty.has("UFO Ability", 1)
+        assert location.access_rule(empty)  # The location itself adds no copy requirement.
+
+        # Movement retaining equipment is separate from an equipment-based attack.
+        nodes = [Node("surface", 145), Node("pool", 145), Node("attack_only", 145)]
+        routes = [
+            Route("surface", "pool", required_equipment=frozenset({"UFO"}), water_state="swimming"),
+            Route("pool", "attack_only", capability="peg", water_state="swimming"),
+        ]
+        result = reachable_positions(nodes, routes, [], [Position("surface", "UFO")], grant,
+                                     frozenset({"UFO Ability"}), bool(gating), False)
+        assert attack_provider("UFO", "swimming") != "UFO"
+        assert any(pos.node == "pool" and pos.equipped == "UFO" for pos in result.positions)
+        assert not result.reaches("attack_only")
+
+
+@pytest.mark.parametrize("source_mode", [0, 1, 2])
+@pytest.mark.parametrize("return_path", [False, True], ids=["upper-only", "via-room20"])
+def test_normal_goal2_route_keeps_chalk_separate(source_mode, return_path):
+    from .test_universal_tracker import reconstruct
+
+    upper_right = GOAL_MAIN + "_UPPER_RIGHT"
+    room19, room20 = PREFIX + "19", PREFIX + "20"
+    goal_bottom_right = GOAL_MAIN + "_BOTTOM_RIGHT"
+    original = setup_multiworld(KirbyAmWorld, seed=1086, options={
+        "room_sanity": 1, "ability_gating": 1, "ability_randomization_mode": source_mode,
+    })
+    tracker = reconstruct(original.worlds[1].fill_slot_data())
+    for multiworld in (original, tracker):
+        source = ROOM_18 + "_UPPER_LEFT"
+        menu = multiworld.get_region("Menu", 1)
+        # Isolate the native room/compartment sequence, without replacing its access rules.
+        menu.connect(multiworld.get_region(source, 1), "Test Normal n146 upper arrival")
+        segments = {
+            "Menu": {source}, source: {ROOM_18}, ROOM_18: {room19}, room19: {upper_right},
+            upper_right: {GOAL_VISIT},
+        }
+        if return_path:
+            segments[upper_right].add(room20)
+            segments.update({room20: {goal_bottom_right}, goal_bottom_right: {GOAL_MAIN}, GOAL_MAIN: set()})
+        for before, destinations in segments.items():
+            for entrance in multiworld.get_region(before, 1).exits:
+                if entrance.connected_region.name not in destinations:
+                    entrance.access_rule = lambda _: False
+        state = CollectionState(multiworld)
+        entrance = multiworld.get_entrance(f"{room19} -> {upper_right}", 1)
+        assert not any(state.has(f"{ability} Ability", 1) for ability in ("Hammer", "Smash", "Stone", "Tornado"))
+        assert entrance.can_reach(state)
+        visit, = (loc for loc in multiworld.get_locations(1) if loc.address == 3961055)
+        assert visit.parent_region.name == GOAL_VISIT and visit.can_reach(state)
+        chalk, = (loc for loc in multiworld.get_locations(1) if loc.address == 3960513)
+        goal_game, = (loc for loc in multiworld.get_locations(1) if loc.address == 3960704)
+        assert chalk.parent_region.name == UPPER_LEFT and not chalk.can_reach(state)
+        assert goal_game.parent_region.name == GOAL_MAIN and goal_game.can_reach(state) is return_path
+        if return_path:
+            water_return = multiworld.get_entrance(f"{room20} -> {goal_bottom_right}", 1)
+            water_return.access_rule = lambda _: False
+            severed = CollectionState(multiworld)
+            assert visit.can_reach(severed) and not goal_game.can_reach(severed)
+        entrance.access_rule = lambda _: False
+        assert not visit.can_reach(CollectionState(multiworld))
+
+
+def test_isolated_normal_chalk_route_still_needs_phone_and_charge():
+    from ..phone_traversal import EAST_HUB, ENTRANCE, PHONE, SOURCE_REGION
+    from .test_universal_tracker import reconstruct
+
+    original = setup_multiworld(KirbyAmWorld, seed=1086, options={
+        "room_sanity": 1, "ability_gating": 0, "ability_randomization_mode": 0, "area_keys": 0,
+    })
+    tracker = reconstruct(original.worlds[1].fill_slot_data())
+    recharge = "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1"
+    source = PREFIX + "17"
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        menu = multiworld.get_region("Menu", 1)
+        multiworld.get_entrance("Start Game", 1).access_rule = lambda _: False
+        for region in (source, SOURCE_REGION):
+            menu.connect(multiworld.get_region(region, 1), f"Test Chalk start {region}")
+        charge_entry = menu.connect(multiworld.get_region(recharge, 1), "Test repeatable recharge")
+        isolated = {
+            source: {ROOM_18}, SOURCE_REGION: set(), recharge: set(),
+            ROOM_18: {BOTTOM_RIGHT}, BOTTOM_RIGHT: {UPPER_LEFT},
+            UPPER_LEFT: {GOAL_VISIT}, GOAL_VISIT: set(),
+        }
+        for before, destinations in isolated.items():
+            for entrance in multiworld.get_region(before, 1).exits:
+                if entrance.connected_region.name not in destinations:
+                    entrance.access_rule = lambda _: False
+
+        def state_with_phone(*, phone):
+            state = CollectionState(multiworld)
+            state.collect(world.create_item(EAST_HUB), prevent_sweep=True)
+            if phone:
+                state.collect(world.create_item(PHONE), prevent_sweep=True)
+            return state
+
+        gate = multiworld.get_entrance(ENTRANCE, 1)
+        chalk = multiworld.get_location(data.locations[CHALK].label, 1)
+        game, = (loc for loc in multiworld.get_locations(1) if loc.address == 3960704)
+        assert not gate.can_reach(state_with_phone(phone=False))
+        charged = state_with_phone(phone=True)
+        assert gate.can_reach(charged) and chalk.can_reach(charged) and not game.can_reach(charged)
+        charge_entry.access_rule = lambda _: False
+        assert not gate.can_reach(state_with_phone(phone=True))
+        assert not chalk.can_reach(state_with_phone(phone=True))

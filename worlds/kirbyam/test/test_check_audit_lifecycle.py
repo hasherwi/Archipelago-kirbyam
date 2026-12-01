@@ -67,14 +67,14 @@ def test_generation_requests_all_source_witnesses_without_changing_accessibility
     import worlds.kirbyam as kirby
     from .test_mini_traversal import make_world
 
-    from ..peg_traversal import validate_peg_assignment as original
+    from ..logic_aware_shuffle import select_source_assignment as original
     requested: list[bool] = []
 
     def validate(*args: object, **kwargs: object) -> object:
         requested.append(kwargs.get("require_all_witnesses") is True)
         return original(*args, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(kirby, "validate_peg_assignment", validate)
+    monkeypatch.setattr(kirby, "select_source_assignment", validate)
     world = make_world(mode, True, accessibility=accessibility)  # type: ignore[no-untyped-call]
     assert requested == [True]
     assert world.options.accessibility.current_key == accessibility

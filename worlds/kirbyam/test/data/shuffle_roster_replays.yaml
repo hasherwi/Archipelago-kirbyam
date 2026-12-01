@@ -1,0 +1,1602 @@
+# Exact profiles from the 2,000-seed replay and later hosted runs. Preserve player filenames and active RNG triggers.
+'319':
+  seed: 453082770
+  policy_seed: 12982040749460247816
+  checks: 395
+  exchange:
+  - METAL_GUARDIAN
+  - STATUE:35390D
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 38
+      accessibility: full
+      shards: vanilla
+      goal: full_completion
+      configured_area_boss: dark_meta_knight
+      required_area_bosses: 8
+      start_with_all_maps: 'true'
+      random_starting_abilities: 6
+      area_keys: 'true'
+      minimum_health: 4
+      maximum_health: 9
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'true'
+      trap_fill_percentage: 64
+      exclude_trap_types:
+      - Narcolepsy
+      - Random Teleport Trap
+      - Battery Drain Trap
+      - Hub Teleport Trap
+      - Life Wipeout Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 379
+      death_link: 'true'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 34
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: bright
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+'493':
+  seed: 361512893
+  policy_seed: 6511953855151131244
+  checks: 140
+  exchange: null
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 88
+      accessibility: minimal
+      shards: vanilla
+      goal: full_completion
+      configured_area_boss: gobbler
+      required_area_bosses: 4
+      start_with_all_maps: 'false'
+      random_starting_abilities: 7
+      area_keys: 'true'
+      minimum_health: 10
+      maximum_health: 6
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'true'
+      trap_fill_percentage: 23
+      exclude_trap_types:
+      - Life Down Trap
+      - Battery Drain Trap
+      - Bomb Trap
+      - Health Down Trap
+      - Narcolepsy
+      - Hub Teleport Trap
+      - Random Teleport Trap
+      - Life Wipeout Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 216
+      death_link: 'false'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'true'
+      ability_randomization_no_ability_weight: 61
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: pink
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'736':
+  seed: 4609340
+  policy_seed: 15726558015345566189
+  checks: 140
+  exchange: null
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 24
+      accessibility: minimal
+      shards: vanilla
+      goal: full_completion
+      configured_area_boss: moley
+      required_area_bosses: 3
+      start_with_all_maps: 'true'
+      random_starting_abilities: 4
+      area_keys: 'false'
+      minimum_health: 10
+      maximum_health: 5
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 71
+      exclude_trap_types:
+      - Hub Teleport Trap
+      - Life Down Trap
+      - Narcolepsy
+      - Bomb Trap
+      - Health Down Trap
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 402
+      death_link: 'true'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 1
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: sapphire
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'832':
+  seed: 507329131
+  policy_seed: 3390106213557694496
+  checks: 395
+  exchange:
+  - BOMBER
+  - STATUE:353905
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 76
+      accessibility: minimal
+      shards: vanilla
+      goal: capture_the_flag
+      configured_area_boss: moley
+      required_area_bosses: 5
+      start_with_all_maps: 'true'
+      random_starting_abilities: 7
+      area_keys: 'true'
+      minimum_health: 10
+      maximum_health: 6
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'true'
+      trap_fill_percentage: 100
+      exclude_trap_types:
+      - Health Down Trap
+      - Bomb Trap
+      - Life Wipeout Trap
+      - Random Teleport Trap
+      - Hub Teleport Trap
+      - Battery Drain Trap
+      - Life Down Trap
+      - Narcolepsy
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 248
+      death_link: 'false'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 37
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: snow
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'998':
+  seed: 268481217
+  policy_seed: 1887958721696767135
+  checks: 395
+  exchange:
+  - PARASOL_OBJECT
+  - STATUE:3538FE
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 39
+      accessibility: full
+      shards: completely_random
+      goal: full_completion
+      configured_area_boss: master_hand_crazy_hand_pair
+      required_area_bosses: 2
+      start_with_all_maps: 'false'
+      random_starting_abilities: 9
+      area_keys: 'true'
+      minimum_health: 3
+      maximum_health: 7
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 0
+      exclude_trap_types:
+      - Hub Teleport Trap
+      - Random Teleport Trap
+      - Life Down Trap
+      - Health Down Trap
+      - Bomb Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 489
+      death_link: 'false'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 20
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: kdl3_pink
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+'1050':
+  seed: 810510492
+  policy_seed: 6449169258088973262
+  checks: 140
+  exchange:
+  - PARASOL_OBJECT
+  - STATUE:353900
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 88
+      accessibility: full
+      shards: completely_random
+      goal: defeat_area_boss_count
+      configured_area_boss: gobbler
+      required_area_bosses: 5
+      start_with_all_maps: 'false'
+      random_starting_abilities: 19
+      area_keys: 'true'
+      minimum_health: 9
+      maximum_health: 6
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'true'
+      trap_fill_percentage: 92
+      exclude_trap_types:
+      - Life Down Trap
+      - Hub Teleport Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 257
+      death_link: 'false'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 48
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: edgey
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+'1162':
+  seed: 719313998
+  policy_seed: 14562937398934470275
+  checks: 140
+  exchange: null
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 77
+      accessibility: minimal
+      shards: completely_random
+      goal: dark_mind
+      configured_area_boss: gobbler
+      required_area_bosses: 4
+      start_with_all_maps: 'false'
+      random_starting_abilities: 3
+      area_keys: 'false'
+      minimum_health: 6
+      maximum_health: 5
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'false'
+      trap_fill_percentage: 39
+      exclude_trap_types:
+      - Health Down Trap
+      - Hub Teleport Trap
+      - Bomb Trap
+      - Life Down Trap
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 393
+      death_link: 'false'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 97
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: toad
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+'1657':
+  seed: 444917797
+  policy_seed: 3697588151523540960
+  checks: 140
+  exchange:
+  - MOLEY_LARGE_ROCK
+  - STATUE:353903
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 55
+      accessibility: full
+      shards: vanilla
+      goal: full_completion
+      configured_area_boss: gobbler
+      required_area_bosses: 7
+      start_with_all_maps: 'true'
+      random_starting_abilities: 20
+      area_keys: 'false'
+      minimum_health: 3
+      maximum_health: 7
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'false'
+      trap_fill_percentage: 89
+      exclude_trap_types:
+      - Life Wipeout Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 114
+      death_link: 'true'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 39
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: pumpkin
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+'1665':
+  seed: 515330527
+  policy_seed: 9597587448766294413
+  checks: 140
+  exchange:
+  - NODDY
+  - STATUE:353903
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 35
+      accessibility: full
+      shards: vanilla
+      goal: capture_the_flag
+      configured_area_boss: mega_titan
+      required_area_bosses: 8
+      start_with_all_maps: 'false'
+      random_starting_abilities: 17
+      area_keys: 'true'
+      minimum_health: 3
+      maximum_health: 3
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'false'
+      trap_fill_percentage: 92
+      exclude_trap_types:
+      - Battery Drain Trap
+      - Narcolepsy
+      - Random Teleport Trap
+      - Hub Teleport Trap
+      - Life Down Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 444
+      death_link: 'false'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 95
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: link
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+'1418':
+  seed: 314579376
+  policy_seed: 7396662723830368474
+  checks: 140
+  exchange:
+  - BANG_BANG
+  - STATUE:35390C
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 10
+      accessibility: full
+      shards: completely_random
+      goal: defeat_any_area_boss
+      configured_area_boss: wiz
+      required_area_bosses: 4
+      start_with_all_maps: 'true'
+      random_starting_abilities: 21
+      area_keys: 'true'
+      minimum_health: 10
+      maximum_health: 5
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'false'
+      trap_fill_percentage: 27
+      exclude_trap_types: []
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 234
+      death_link: 'true'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 84
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: royal
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'2':
+  seed: 831451984
+  policy_seed: 2748227365434791647
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 27
+      accessibility: minimal
+      shards: completely_random
+      goal: defeat_any_area_boss
+      configured_area_boss: mega_titan
+      required_area_bosses: 5
+      start_with_all_maps: 'true'
+      random_starting_abilities: 22
+      area_keys: 'true'
+      minimum_health: 2
+      maximum_health: 9
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 88
+      exclude_trap_types:
+      - Life Down Trap
+      - Random Teleport Trap
+      - Life Wipeout Trap
+      - Battery Drain Trap
+      - Health Down Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 436
+      death_link: 'true'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 39
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: meconopsis_blue_poppy
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'498':
+  seed: 544068596
+  policy_seed: 11356048271808969069
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 31
+      accessibility: full
+      shards: vanilla
+      goal: defeat_any_area_boss
+      configured_area_boss: master_hand_crazy_hand_pair
+      required_area_bosses: 5
+      start_with_all_maps: 'false'
+      random_starting_abilities: 16
+      area_keys: 'true'
+      minimum_health: 7
+      maximum_health: 9
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 16
+      exclude_trap_types:
+      - Health Down Trap
+      - Hub Teleport Trap
+      - Life Wipeout Trap
+      - Life Down Trap
+      - Battery Drain Trap
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 370
+      death_link: 'true'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'true'
+      ability_randomization_no_ability_weight: 89
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: ultra_fire
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'86':
+  seed: 713084401
+  policy_seed: 16256554472960012378
+  checks: 140
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 25
+      accessibility: minimal
+      shards: vanilla
+      goal: full_completion
+      configured_area_boss: king_golem
+      required_area_bosses: 3
+      start_with_all_maps: 'false'
+      random_starting_abilities: 10
+      area_keys: 'true'
+      minimum_health: 10
+      maximum_health: 3
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'true'
+      trap_fill_percentage: 27
+      exclude_trap_types:
+      - Life Down Trap
+      - Battery Drain Trap
+      - Bomb Trap
+      - Health Down Trap
+      - Hub Teleport Trap
+      - Narcolepsy
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 293
+      death_link: 'true'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 23
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: strawberry_peach
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'1837':
+  seed: 2847381
+  policy_seed: 8404626386905572325
+  checks: 140
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 66
+      accessibility: full
+      shards: completely_random
+      goal: full_completion
+      configured_area_boss: moley
+      required_area_bosses: 1
+      start_with_all_maps: 'true'
+      random_starting_abilities: 8
+      area_keys: 'false'
+      minimum_health: 9
+      maximum_health: 4
+      room_sanity: 'false'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 5
+      exclude_trap_types:
+      - Hub Teleport Trap
+      - Battery Drain Trap
+      - Bomb Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 255
+      death_link: 'true'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 58
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: ultra_fire
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+'463':
+  seed: 827363793
+  checks: 395
+  policy_seed: 62644275000542453
+  exchange: null
+  player_yaml:
+    game: Kirby & The Amazing Mirror
+    Kirby & The Amazing Mirror:
+      progression_balancing: 34
+      accessibility: full
+      shards: completely_random
+      goal: defeat_area_boss_count
+      configured_area_boss: master_hand_crazy_hand_pair
+      required_area_bosses: 1
+      start_with_all_maps: 'false'
+      random_starting_abilities: 24
+      area_keys: 'true'
+      minimum_health: 2
+      maximum_health: 9
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'true'
+      enable_traps: 'false'
+      trap_fill_percentage: 62
+      exclude_trap_types:
+      - Battery Drain Trap
+      - Random Teleport Trap
+      - Life Down Trap
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 345
+      death_link: 'false'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 23
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: marx
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+'387':
+  seed: 87941112
+  policy_seed: 18113093584889445395
+  checks: 395
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 44
+      accessibility: full
+      shards: vanilla
+      goal: capture_the_flag
+      configured_area_boss: kracko
+      required_area_bosses: 7
+      start_with_all_maps: 'true'
+      random_starting_abilities: 16
+      area_keys: 'true'
+      minimum_health: 6
+      maximum_health: 7
+      room_sanity: 'true'
+      advanced_logic: 'true'
+      ability_gating: 'true'
+      enable_traps: 'true'
+      trap_fill_percentage: 92
+      exclude_trap_types:
+      - Health Down Trap
+      - Life Wipeout Trap
+      - Hub Teleport Trap
+      - Battery Drain Trap
+      - Random Teleport Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 179
+      death_link: 'true'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'true'
+      ability_randomization_no_ability_weight: 89
+      ability_randomization_boss_spawns: 'true'
+      ability_randomization_minibosses: 'false'
+      starting_kirby_color: green
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+
+# Exact hosted case 399 from the Expanded KirbyAM fuzz.
+'399':
+  seed: 266628070
+  policy_seed: 11652093676896543940
+  checks: 395
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 96
+      accessibility: minimal
+      shards: completely_random
+      goal: dark_mind
+      configured_area_boss: mega_titan
+      required_area_bosses: 6
+      start_with_all_maps: 'false'
+      random_starting_abilities: 22
+      area_keys: 'true'
+      minimum_health: 10
+      maximum_health: 4
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'false'
+      trap_fill_percentage: 37
+      exclude_trap_types:
+      - Life Wipeout Trap
+      - Bomb Trap
+      no_extra_lives: 'false'
+      enemy_health_multiplier: 253
+      death_link: 'false'
+      random_starting_mirror: 'true'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 44
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: green
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10
+
+# Hosted run 46560073886, case 487; original random triggers retained.
+'487':
+  seed: 780870713
+  policy_seed: 5266748507230786985
+  checks: 395
+  exchange: null
+  closest_repair: true
+  player_yaml:
+    description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
+    game: Kirby & The Amazing Mirror
+    requires:
+      version: 0.6.8
+    Kirby & The Amazing Mirror:
+      progression_balancing: 60
+      accessibility: minimal
+      shards: vanilla
+      goal: defeat_area_boss
+      configured_area_boss: mega_titan
+      required_area_bosses: 8
+      start_with_all_maps: 'false'
+      random_starting_abilities: 14
+      area_keys: 'false'
+      minimum_health: 4
+      maximum_health: 8
+      room_sanity: 'true'
+      advanced_logic: 'false'
+      ability_gating: 'false'
+      enable_traps: 'true'
+      trap_fill_percentage: 63
+      exclude_trap_types:
+      - Battery Drain Trap
+      - Random Teleport Trap
+      - Health Down Trap
+      - Bomb Trap
+      - Narcolepsy
+      - Hub Teleport Trap
+      no_extra_lives: 'true'
+      enemy_health_multiplier: 128
+      death_link: 'false'
+      random_starting_mirror: 'false'
+      ability_randomization_mode: shuffled
+      ability_randomization_statues: 'true'
+      ability_randomization_passive_enemies: 'false'
+      ability_randomization_no_ability_weight: 92
+      ability_randomization_boss_spawns: 'false'
+      ability_randomization_minibosses: 'true'
+      starting_kirby_color: ramias_scale_and_star_stone
+      local_items: []
+      non_local_items: []
+      start_inventory: {}
+      start_hints: []
+      start_location_hints: []
+      exclude_locations: []
+      priority_locations: []
+      item_links: []
+      plando_items: []
+    triggers:
+    - option_category: Kirby & The Amazing Mirror
+      option_name: ability_gating
+      option_result: 'false'
+      options:
+        Kirby & The Amazing Mirror:
+          random_starting_abilities: 0
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 1
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-1-5
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 2
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-2-6
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 3
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-3-7
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 4
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-4-8
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 5
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-5-9
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 6
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-6-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 7
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-7-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 8
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-8-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 9
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-9-10
+    - option_category: Kirby & The Amazing Mirror
+      option_name: minimum_health
+      option_result: 10
+      options:
+        Kirby & The Amazing Mirror:
+          maximum_health: random-range-10-10

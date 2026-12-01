@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 from Options import Accessibility
 
+from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
 from ..options import AdvancedLogic
 from ..traversal import CAPABILITY_ABILITIES
@@ -56,6 +57,10 @@ def test_generated_yaml_keeps_advanced_off_by_default(monkeypatch, tmp_path):
     assert 'traversal_logic' not in options
     harder = text.split('# Make the game harder #', 1)[1].split('# Ability Randomization #', 1)[0]
     assert 'advanced_logic:' in harder
+    comments = harder.split('advanced_logic:', 1)[1].split("'false':", 1)[0]
+    for technique in ('Using Crash or Magic', 'an enemy projectile',
+                      'more than three room transitions', 'Missile for the Wheel Race'):
+        assert technique in comments
     assert AdvancedLogic.from_any(False).value == AdvancedLogic.default == 0
     assert AdvancedLogic.from_any(True).value == 1
 
@@ -132,24 +137,24 @@ def test_crash_progression_requires_advanced():
     world = SimpleNamespace(options=SimpleNamespace(advanced_logic=AdvancedLogic(0)),
                             _enemy_copy_ability_policy=policy(1, pool=['Crash']).policy,
                             _ability_gating_enabled=lambda: True)
-    assert not rules.mustard_crash_is_progression(world)
+    assert not permission_probe.mustard_crash_is_progression(world)
     world.options.advanced_logic = AdvancedLogic(1)
-    assert rules.mustard_crash_is_progression(world)
+    assert permission_probe.mustard_crash_is_progression(world)
 
 
 @pytest.mark.parametrize('advanced', [False, True])
 def test_assignment_resampling_uses_selected_logic(monkeypatch, advanced):
-    from .. import peg_traversal, wheel_traversal
+    from .. import logic_aware_shuffle, wheel_traversal
     first = dict(policy(1).policy, seed=1)
     second = dict(first, seed=2)
     monkeypatch.setattr(wheel_traversal, 'static_wheel_witness', lambda policy: True)
-    monkeypatch.setattr(peg_traversal, '_assignment_has_witness', lambda row, policy: True)
+    monkeypatch.setattr(logic_aware_shuffle, 'assignment_has_peg_witness', lambda row, policy, **kwargs: True)
     seen = []
     def witness(policy, *, advanced=False):
         seen.append((policy.policy['seed'], advanced))
         return advanced or policy.policy['seed'] == 2
     monkeypatch.setattr(rules, 'static_extra_witness', witness)
-    chosen = peg_traversal.validate_peg_assignment(first, lambda: second, False,
+    chosen = logic_aware_shuffle.select_source_assignment(first, lambda: second, False,
                                                   max_attempts=2, advanced=advanced)
     assert chosen is (first if advanced else second)
     assert seen == ([(1, True)] if advanced else [(1, False), (2, False)])

@@ -6,7 +6,8 @@ import pytest
 
 from ..traversal import SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
-from ..traversal_rules import cabbage_source_is_progression, target_applies
+from ..traversal_rules import reviewed_renewable_witness, target_applies
+from .support.source_policy import cabbage_source_is_progression
 from .test_traversal import policy
 
 TARGET = 'bomb_517_chocolate'
@@ -87,9 +88,15 @@ def test_live_statue_permission_filter_is_not_a_bounded_guarantee():
     # Runtime filters unavailable permissions, but later unlocks expand this
     # pool. Bounded logic must not rely on a temporarily singleton draw.
     assert p.grant('STATUE:353906', lambda a: a == 'Beam').guaranteed == frozenset({'Beam'})
-    assert not g.evaluate(p, frozenset(), True).reaches(goal)
-    assert not g.evaluate(p, frozenset({'Sword Ability'}), True).reaches(goal)
-    assert g.evaluate(p, frozenset(), True, allow_documented_retries=True).reaches(goal)
+    no_permissions = frozenset()
+    beam = frozenset({'Beam Ability'})
+    sword = frozenset({'Sword Ability'})
+    assert not g.evaluate(p, no_permissions, True, allow_documented_retries=True).reaches(goal)
+    assert not g.evaluate(p, beam, True).reaches(goal)
+    assert not g.evaluate(p, sword, True).reaches(goal)
+    assert not g.evaluate(p, beam | sword, True).reaches(goal)
+    assert g.evaluate(p, beam, True, allow_documented_retries=True).reaches(goal)
+    assert g.evaluate(p, beam | sword, True, allow_documented_retries=True).reaches(goal)
 
 
 @pytest.mark.parametrize('gating', [False, True])
@@ -123,3 +130,69 @@ def test_installed_statue_route_requires_independent_access(monkeypatch, gating,
     assert chest.access_rule(state) is (not gating)
     state.collect(item, prevent_sweep=True)
     assert chest.access_rule(state)
+
+
+@pytest.mark.parametrize('mode,statues,pool,reviewed', [
+    (1, True, ['Sleep', 'Cook'], False),
+    (2, True, ['Sleep', 'Cook'], False),
+    (2, True, ['Sleep', 'Spark'], True),
+    (2, False, ['Sleep', 'Spark'], False),
+])
+def test_chocolate_live_retry_applies_only_to_authored_physical_statue(mode, statues, pool, reviewed):
+    p = policy(mode, pool=pool, statues=statues, weight=100)
+    assert reviewed_renewable_witness(row(), p) is reviewed
+    if reviewed:
+        assert target_applies(row(), p)
+        assert not p.grant('STATUE:353906', lambda _: True).guaranteed
+        assert not p.grant('WADDLE_DOO', lambda _: True).abilities
+
+
+@pytest.mark.parametrize('area_keys', [0, 1])
+@pytest.mark.parametrize('gating', [0, 1])
+def test_installed_chocolate_live_retry_needs_hub_and_supported_permission(monkeypatch, area_keys, gating):
+    from BaseClasses import CollectionState, ItemClassification
+    from .. import KirbyAmWorld
+    from .support.source_policy import set_rule_test_policy
+    from .test_mini_traversal import make_world
+    from .test_cabbage_parasol import CHEST, OWNER, UPSTREAM
+    from ..data import data
+
+    p = policy(2, pool=['Spark', 'Sleep'], statues=True, weight=100)
+    set_rule_test_policy(monkeypatch, lambda: p.policy)
+    monkeypatch.setattr(KirbyAmWorld, 'ENABLE_MINOR_CHESTS', True)
+    world = make_world(2, gating, area_keys=area_keys, accessibility='minimal',
+                       ability_randomization_statues=1)
+    state = CollectionState(world.multiworld)
+    chest = world.multiworld.get_location(data.locations[CHEST].label, world.player)
+    spark = world.create_item('Spark Ability')
+    state.can_reach_region = lambda name, player: name == OWNER
+    if gating:
+        assert spark.classification == ItemClassification.progression
+        state.collect(spark, prevent_sweep=True)
+    assert not chest.access_rule(state)  # Ownership and arrival on the wrong side are not acquisition.
+    if gating:
+        state.remove(spark)
+    state.can_reach_region = lambda name, player: name == UPSTREAM
+    assert chest.access_rule(state) is not bool(gating)
+    if gating:
+        state.collect(spark, prevent_sweep=True)
+        assert chest.access_rule(state)
+
+
+@pytest.mark.parametrize('gating', [0, 1])
+def test_generated_chocolate_has_a_real_archive_under_mixed_live_statues(tmp_path, gating):
+    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+
+    player = tmp_path / 'player.yaml'
+    player.write_text(
+        'name: Chocolate\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'
+        '  ability_randomization_mode: completely_random\n  ability_randomization_statues: true\n'
+        '  ability_randomization_no_ability_weight: 0\n  accessibility: full\n'
+        f'  ability_gating: {gating}\n', encoding='utf-8',
+    )
+    archive = generate_archive_from_fixture(player, tmp_path / 'out', seed=517)
+    multidata = load_multidata_from_archive(archive)
+    p = SourcePolicy(multidata['slot_data'][1]['enemy_copy_ability_policy'], include_statues=True)
+    assert len(p.grant('STATUE:353906', lambda _: True).abilities) > 1
+    assert reviewed_renewable_witness(row(), p)
+    assert 3960511 in multidata['locations'][1]

@@ -12,6 +12,10 @@ on:
         description: "Number of parallel fuzzer workers"
         required: false
         default: "4"
+      mixed_suite_seed:
+        description: "Replay seed for the two-player Kirby + APQuest matrix"
+        required: false
+        default: "1170"
 
 permissions:
   contents: read
@@ -60,6 +64,7 @@ jobs:
           python -m pytest -q worlds/kirbyam/test/test_permission_generation_audit.py worlds/kirbyam/test/test_generation_fuzzer_launcher.py
 
       - name: Run KirbyAM generation fuzzer
+        id: solo-fuzz
         env:
           FUZZ_RUNS: ${{ inputs.runs || '500' }}
           FUZZ_JOBS: ${{ inputs.jobs || '4' }}
@@ -69,7 +74,24 @@ jobs:
             --jobs "$FUZZ_JOBS" \
             --timeout 60 \
             --classify-minimal-rejections \
-            --classify-room16-rejections
+            --classify-room16-rejections \
+            --classify-shuffle-roster-rejections \
+            --classify-unsupported-options
+
+      - name: Fuzz mixed KirbyAM and APQuest generation
+        if: ${{ !cancelled() && steps.solo-fuzz.outcome != 'skipped' }}
+        env:
+          MIXED_SUITE_SEED: ${{ inputs.mixed_suite_seed || '1170' }}
+        run: python -m tools.run_kirbyam_mixed_fuzz --suite-seed "$MIXED_SUITE_SEED"
+
+      - name: Upload mixed generation artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kirbyam-mixed-generation-fuzz-${{ github.run_id }}
+          path: mixed_fuzz_output/**
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload generation-fuzz artifacts
         if: always()

@@ -4,7 +4,9 @@ import inspect
 import random
 import textwrap
 from pathlib import Path
-from typing import cast
+import json
+import subprocess
+import sys
 from itertools import product
 
 import pytest
@@ -18,8 +20,8 @@ from ..traversal_data import _room_catalog, room_traversal_graph, graph_items
 
 def test_public_generation_cannot_remove_beam_from_the_pool() -> None:
     assert 'Beam' in VALID_ENEMY_COPY_ABILITIES
-    assert 'Beam' not in GATEABLE_ENEMY_COPY_ABILITIES
-    assert ability_permission('Beam', frozenset(), True)
+    assert 'Beam' in GATEABLE_ENEMY_COPY_ABILITIES
+    assert not ability_permission('Beam', frozenset(), True)
     assert (inspect.signature(build_enemy_copy_ability_policy).parameters['whitelist'].default
             == VALID_ENEMY_COPY_ABILITIES)
     assert not any('whitelist' in name or 'ability_pool' in name
@@ -49,10 +51,12 @@ def test_live_supported_source_and_statue_pools_always_retain_beam() -> None:
         for key in keys:
             for owned in (frozenset(), frozenset({'Hammer Ability', 'Stone Ability'}), all_owned):
                 grant = resolver.grant(key, lambda name: ability_permission(name, owned, True))
-                if grant.randomized and grant.abilities:
-                    assert 'Beam' in grant.abilities, (key, weight, owned)
                 if grant.randomized:
-                    assert not (grant.guaranteed - {'Beam'}), (key, grant)
+                    raw_grant = resolver.grant(key, lambda _: True)
+                    assert grant.abilities == frozenset(
+                        name for name in raw_grant.abilities if ability_permission(name, owned, True))
+                    assert ('Beam' in grant.abilities) == (
+                        'Beam' in raw_grant.abilities and 'Beam Ability' in owned)
 
 
 def test_installed_beam_routes_require_raw_source_scope_or_source_free_water_gun() -> None:
@@ -121,7 +125,7 @@ def test_installed_beam_routes_require_raw_source_scope_or_source_free_water_gun
         ('bomb_719_room13', 'room5_entry', 'bomb_719_room13'),
     }
     assert recovery == {'mini_321_cross_to_right', 'mini_134_ocean_spray'}
-    assert len(seen) == 330  # All 165 witnesses, both key modes, including logical subregions.
+    assert len(seen) == 2 * sum(len(target['graphs']) for target in targets)
 
 
 @pytest.mark.parametrize('target,witness', [('metal_176_goal2_drink', 'local'),
@@ -209,92 +213,74 @@ def test_supported_installed_rule_cannot_cache_a_transient_source_or_bootstrap_a
         assert edge.access_rule(state) and location.can_reach(state)
 
 
-def test_saved_catalog_enumerates_every_source_and_provider_variant() -> None:
-    import json
-    from pathlib import Path
-    record = json.loads((Path(__file__).parents[1] / 'dev-docs/supported-source-monotonicity-catalog.json').read_text())
-    actual = {(target['id'], witness, keys): room_traversal_graph(target['id'], witness, keys)
-              for target in _room_catalog()[0] for witness in target['graphs'] for keys in (False, True)}
-    saved = {(row['target'], row['witness'], row['area_keys']): row for row in record['graphs']}
-    assert len(saved) == len(record['graphs']) == record['variants'] == 330
-    assert record['witnesses'] == 165 and set(saved) == set(actual)
-    assert record['ungated_pool_abilities'] == ['Beam']
-    assert record['capability_providers'] == {key: sorted(values) for key, values in CAPABILITY_ABILITIES.items()}
-    source_ids = set()
+
+def test_compiled_report_enumerates_authoritative_variants_and_native_sources() -> None:
+    from ..tools.build_supported_source_monotonicity_catalog import build_catalog
+
+    report = build_catalog()
     targets = {target['id']: target for target in _room_catalog()[0]}
-    for identity, graph in actual.items():
-        target, witness, _ = identity
-        raw = targets[target]
-        assert saved[identity]['target_source_condition'] == raw.get('requires_guaranteed_source')
-        assert saved[identity]['target_source_alternatives'] == raw.get('requires_any_guaranteed_source')
-        assert saved[identity]['graph_source_condition'] == (
-            list(graph.required_guaranteed_source) if graph.required_guaranteed_source else None)
-        assert saved[identity]['equipment_routes'] == [
-            {'from': route.source, 'to': route.target, 'required_equipment': sorted(route.required_equipment)}
-            for route in graph.routes if route.required_equipment is not None]
-        assert all(source.identity is not None for source in graph.placements)
-        expected = sorted({source.source_key + '@' + cast(str, source.identity) for source in graph.placements})
-        assert saved[identity]['source_ids'] == expected
-        source_ids.update(expected)
+    expected = {(target, witness, keys) for target, row in targets.items()
+                for witness in row['graphs'] for keys in (False, True)}
+    rows = report['graphs']
+    assert {(r['target'], r['witness'], r['area_keys']) for r in rows} == expected
+    assert len(rows) == len(expected) == report['variants'] == 2 * report['witnesses']
+    assert report['ungated_pool_abilities'] == []
+    assert report['valid_pool'] == sorted(VALID_ENEMY_COPY_ABILITIES)
+    assert report['capability_providers'] == {key: sorted(values) for key, values in CAPABILITY_ABILITIES.items()}
+    seen_sources = set()
+    for row in rows:
+        graph = room_traversal_graph(row['target'], row['witness'], row['area_keys'])
+        identities = set()
         for source in graph.placements:
-            assert source.identity is not None
+            assert source.identity
+            assert not source.retry_evidence or source.renewable
+            key = f"{source.source_key}@{source.identity}"
+            identities.add(key)
             assert {
                 'source_key': source.source_key, 'identity': source.identity,
-                'renewable': source.renewable, 'documented_retry': bool(source.retry_evidence)
-            } in record['sources'][source.source_key + '@' + source.identity]
-        expected_routes = []
+                'renewable': source.renewable, 'documented_retry': bool(source.retry_evidence),
+                **({'native_grants': list(source.native_grants)} if source.native_grants else {}),
+            } in report['sources'][key]
+        assert sorted(identities) == row['source_ids']
+        seen_sources |= identities
+        target = targets[row['target']]
+        assert row['target_source_condition'] == target.get('requires_guaranteed_source')
+        assert row['target_source_alternatives'] == target.get('requires_any_guaranteed_source')
+        assert row['graph_source_condition'] == (
+            list(graph.required_guaranteed_source) if graph.required_guaranteed_source else None)
+        assert row['equipment_routes'] == [
+            {'from': route.source, 'to': route.target, 'required_equipment': sorted(route.required_equipment)}
+            for route in graph.routes if route.required_equipment is not None]
+        attacks = iter(row['capability_routes'])
         for route in graph.routes:
             if not route.capability:
                 continue
-            allowed = (CAPABILITY_ABILITIES[route.capability]
-                       if route.allowed_abilities is None else route.allowed_abilities)
-            expected_routes.append({
+            actual = next(attacks)
+            providers = (CAPABILITY_ABILITIES[route.capability] if route.allowed_abilities is None
+                         else route.allowed_abilities)
+            assert actual == {
                 'from': route.source, 'to': route.target, 'capability': route.capability,
-                'water_state': route.water_state, 'allowed_abilities': sorted(allowed),
+                'water_state': route.water_state, 'allowed_abilities': sorted(providers),
                 'beam_provider': attack_provider('Beam', route.water_state),
-                'beam_accepted': attack_provider('Beam', route.water_state) in allowed,
-                'normal_accepted': attack_provider('Normal', route.water_state) in allowed,
-                'recover_dropped_ability': route.recover_dropped_ability})
-        assert saved[identity]['capability_routes'] == expected_routes
-    assert source_ids == set(record['sources']) and len(source_ids) == 117
+                'beam_accepted': attack_provider('Beam', route.water_state) in providers,
+                'normal_accepted': attack_provider('Normal', route.water_state) in providers,
+                'recover_dropped_ability': route.recover_dropped_ability,
+            }
+        assert next(attacks, None) is None
+    assert seen_sources == report['sources'].keys()
 
 
-def test_saved_catalog_is_reproducible_and_hashes_current_sources() -> None:
-    import json
-    from ..tools.build_supported_source_monotonicity_catalog import CATALOG, build_catalog
-    record = json.loads(CATALOG.read_text())
-    assert build_catalog(record) == record
-
-
-@pytest.mark.parametrize('line_ending', [b'\n', b'\r\n'], ids=['LF', 'CRLF'])
-def test_catalog_hashes_accept_checkout_line_endings(line_ending: bytes, tmp_path: Path,
-                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    import json
-    from ..tools import build_supported_source_monotonicity_catalog as builder
-    record = json.loads(builder.CATALOG.read_text())
-    for name in record['source_sha256']:
-        source = (builder.ROOT / name).read_bytes().replace(b'\r\n', b'\n')
-        destination = tmp_path / name
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(source.replace(b'\n', line_ending))
-    monkeypatch.setattr(builder, 'ROOT', tmp_path)
-    assert builder.build_catalog(record) == record
-
-
-@pytest.mark.parametrize('line_ending', [b'\n', b'\r\n'], ids=['LF', 'CRLF'])
-@pytest.mark.parametrize('before,after', [
-    (b'from copy import deepcopy', b'from copy import copy'),
-    (b'from copy import deepcopy', b'from  copy import deepcopy'),
-    (b'from copy import deepcopy\n', b'from copy import deepcopy \n'),
-    (b'from copy import deepcopy\n', b'from copy import deepcopy\r'),
-], ids=['content', 'internal-space', 'trailing-space', 'bare-CR'])
-def test_catalog_hashes_reject_non_checkout_changes(line_ending: bytes, before: bytes, after: bytes,
-                                                    tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import hashlib
-    from ..tools import build_supported_source_monotonicity_catalog as builder
-    source = b'from copy import deepcopy\n'
-    # A minimal previous catalog isolates the hashing contract from graph inputs.
-    record = {'source_sha256': {'source.py': hashlib.sha256(source).hexdigest()}, 'graphs': []}
-    (tmp_path / 'source.py').write_bytes(source.replace(before, after).replace(b'\n', line_ending))
-    monkeypatch.setattr(builder, 'ROOT', tmp_path)
-    assert builder.build_catalog(record)['source_sha256'] != record['source_sha256']
+def test_report_cli_is_reproducible_and_refuses_overwrite(tmp_path: Path) -> None:
+    outputs = [tmp_path / 'first.json', tmp_path / 'second.json']
+    for output in outputs:
+        command = [sys.executable, '-c', (
+            'import unittest; '
+            'from worlds.kirbyam.tools.build_supported_source_monotonicity_catalog import main; main()'
+        ), '--output', str(output)]
+        subprocess.run(command, check=True, timeout=30, cwd=Path(__file__).resolve().parents[3])
+    assert outputs[0].read_bytes() == outputs[1].read_bytes()
+    report = json.loads(outputs[0].read_bytes())
+    assert 'source_sha256' not in report and report['graphs']
+    result = subprocess.run(command, capture_output=True, timeout=30, cwd=Path(__file__).resolve().parents[3])
+    assert result.returncode != 0 and b'FileExistsError' in result.stderr
+    assert outputs[0].read_bytes() == outputs[1].read_bytes()

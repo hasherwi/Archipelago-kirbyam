@@ -31,7 +31,7 @@ from ..client import (
 )
 from ..options import OneHitMode
 from ..rom import KirbyAmProcedurePatch
-from ..enemy_ability_data import ABILITY_NAME_TO_ID, LEGACY_SLOT_GATEABLE_ABILITIES
+from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
 
 
 def _load_world_version_from_manifest() -> str:
@@ -80,7 +80,6 @@ def _run_goal_command(slot_data: Any, game: str | None = KirbyAmClient.game, exp
 @pytest.mark.parametrize("goal,message", [
     (0, "Defeat Dark Mind."),
     (1, "Defeat any one area boss."),
-    (3, "Defeat the randomly selected hidden area boss. Use /goal reveal to see which boss (spoiler)."),
 ])
 def test_goal_command_modes(goal, message):
     assert _run_goal_command({"goal": goal}) == [f"Goal: {message}"]
@@ -119,12 +118,10 @@ def test_goal_command_prefers_authoritative_target_over_option():
     ]
 
 
-@pytest.mark.parametrize("option,key,boss", _GOAL_TARGET_CASES)
-def test_goal_command_does_not_disclose_legacy_hidden_boss(option, key, boss):
-    assert _run_goal_command({"goal": 3, "goal_hidden_area_boss_key": key,
-                              "goal_configured_area_boss_key": key, "configured_area_boss": option}) == [
-        "Goal: Defeat the randomly selected hidden area boss. Use /goal reveal to see which boss (spoiler).",
-    ]
+def test_goal_command_rejects_retired_hidden_boss():
+    from ..client import _REGENERATE_SEED_MESSAGE
+    assert _run_goal_command({"goal": 3, "goal_hidden_area_boss_key": "BOSS_DEFEAT_1"},
+                             expected=False) == [_REGENERATE_SEED_MESSAGE]
 
 
 @pytest.mark.parametrize("slot_data", [None, {}, [], "invalid", 0])
@@ -193,7 +190,7 @@ def test_abilities_command_lists_unlocked_and_always_available_abilities(mock_bi
     mock_bizhawk_context.slot_data = {"ability_gating": True, "ability_gateable_abilities": []}
     mock_bizhawk_context.items_received = []
 
-    unlocked = sorted(set(ABILITY_NAME_TO_ID) - set(LEGACY_SLOT_GATEABLE_ABILITIES) - {"Wait"})
+    unlocked = sorted(set(ABILITY_NAME_TO_ID) - set(GATEABLE_ENEMY_COPY_ABILITIES) - {"Wait"})
     assert _run_abilities_command(mock_bizhawk_context) == [
         f"Unlocked Abilities for {KirbyAmClient.game}",
         *unlocked,
@@ -205,7 +202,7 @@ def test_abilities_command_includes_received_unlocks_once_and_ignores_other_item
     mock_bizhawk_context.slot_data = {"ability_gating": True}
     gated_ability = next(
         item for item in data.items.values()
-        if item.label.endswith(" Ability") and item.label.removesuffix(" Ability") in LEGACY_SLOT_GATEABLE_ABILITIES
+        if item.label.endswith(" Ability") and item.label.removesuffix(" Ability") in GATEABLE_ENEMY_COPY_ABILITIES
     )
     filler_item = next(item for item in data.items.values() if "Abilities" not in item.tags)
     mock_bizhawk_context.items_received = [
@@ -216,7 +213,7 @@ def test_abilities_command_includes_received_unlocks_once_and_ignores_other_item
     ]
 
     unlocked = sorted(
-        (set(ABILITY_NAME_TO_ID) - set(LEGACY_SLOT_GATEABLE_ABILITIES) - {"Wait"})
+        (set(ABILITY_NAME_TO_ID) - set(GATEABLE_ENEMY_COPY_ABILITIES) - {"Wait"})
         | {gated_ability.label.removesuffix(" Ability")}
     )
     assert _run_abilities_command(mock_bizhawk_context) == [
@@ -250,8 +247,9 @@ def test_abilities_command_hides_wait_without_removing_real_abilities(
     output = _run_abilities_command(mock_bizhawk_context)
 
     assert "Wait" not in output
-    assert "Beam" in output
     gating = not isinstance(slot_data, dict) or slot_data.get("ability_gating", True)
+    assert ("Beam" in output) == (not gating)
+    assert ("Ice" in output) == (not gating)
     assert ("Cutter" in output) == (received_cutter or not gating)
     assert output[1:] == sorted(set(output[1:]))
     # Wait is still needed by native ability logic; hide it only in this display.
@@ -913,6 +911,7 @@ def test_area_key_client_mapping_follows_item_catalog_and_shared_label_contract(
 def test_ap_owned_area_key_bits_uses_starting_and_confirmed_delivery_prefix(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = (1 << 2) | (1 << 31)
     mock_bizhawk_context.items_received = [
         Mock(item=3860042, player=77),
@@ -938,6 +937,7 @@ def test_ap_owned_area_key_bits_never_reads_network_item_sender(mock_bizhawk_con
 
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
     mock_bizhawk_context.items_received = [ReceivedAreaKey()]
     client._delivered_item_index = 1
@@ -948,6 +948,7 @@ def test_ap_owned_area_key_bits_never_reads_network_item_sender(mock_bizhawk_con
 def test_ap_owned_area_key_bits_rebuilds_exact_mask_after_delivery_cursor_rewind(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 1 << 7
     mock_bizhawk_context.items_received = [
         Mock(item=3860041, player=9),
@@ -967,6 +968,7 @@ def test_ap_owned_area_key_bits_rebuilds_exact_mask_after_delivery_cursor_rewind
 def test_area_key_delivery_cache_resets_for_reconnect_rebuild(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 0
     mock_bizhawk_context.items_received = [
         Mock(item=3860041, player=1),
@@ -990,6 +992,7 @@ def test_area_key_delivery_cache_resets_for_reconnect_rebuild(mock_bizhawk_conte
 async def test_sync_area_key_runtime_config_writes_exact_confirmed_mask(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 1 << 2
     mock_bizhawk_context.items_received = [
         Mock(item=3860042, player=88),
@@ -1027,6 +1030,7 @@ async def test_sync_area_key_runtime_config_writes_exact_confirmed_mask(mock_biz
 async def test_sync_area_key_runtime_config_skips_write_when_mask_matches(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
+    mock_bizhawk_context.slot_data["area_keys"] = True
     mock_bizhawk_context.slot_data["starting_area_key_bitfield"] = 1 << 2
     client._delivered_item_index = 0
     area_key_addr = 0x0203B0C0
@@ -1540,18 +1544,14 @@ async def test_poll_lever_locations_skips_when_transport_address_missing(mock_bi
     mock_send.assert_not_awaited()
 
 
+@pytest.mark.parametrize(("transport_bit", "location_id"), [
+    (11, 3960401),  # Native door 1: Moonlight Mansion.
+    (1, 3960411),   # Native door 2: Rainbow Route East.
+])
 @pytest.mark.asyncio
-async def test_poll_hub_switch_sends_location_checks_for_set_bits(mock_bizhawk_context):
-    """Set transport hub-switch bits after baseline should map to LocationChecks."""
+async def test_poll_hub_switch_reports_only_the_pressed_switch(mock_bizhawk_context, transport_bit, location_id):
     client = KirbyAmClient()
     client.initialize_client()
-
-    moonlight = data.locations["HUB_SWITCH_MOONLIGHT"].location_id
-    moonlight_bit = data.locations["HUB_SWITCH_MOONLIGHT"].bit_index
-    assert moonlight_bit is not None
-    rainbow_east = data.locations["HUB_SWITCH_RAINBOW_ROUTE_EAST"].location_id
-    rainbow_east_bit = data.locations["HUB_SWITCH_RAINBOW_ROUTE_EAST"].bit_index
-    assert rainbow_east_bit is not None
     mock_bizhawk_context.checked_locations = set()
 
     with patch.dict(data.transport_ram_addresses, {"hub_switch_flags": 0x0203B04C}, clear=False), \
@@ -1559,14 +1559,35 @@ async def test_poll_hub_switch_sends_location_checks_for_set_bits(mock_bizhawk_c
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send:
         mock_read.side_effect = [
             [(0).to_bytes(4, 'little')],
-            [((1 << moonlight_bit) | (1 << rainbow_east_bit)).to_bytes(4, 'little')],
+            [(1 << transport_bit).to_bytes(4, 'little')],
         ]
 
         await client._poll_hub_switch_locations(mock_bizhawk_context)
         await client._poll_hub_switch_locations(mock_bizhawk_context)
 
     mock_send.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [moonlight, rainbow_east]}
+        {"cmd": "LocationChecks", "locations": [location_id]}
+    ])
+
+
+@pytest.mark.parametrize(("transport_bit", "location_id"), [(11, 3960401), (1, 3960411)])
+@pytest.mark.asyncio
+async def test_poll_hub_switch_reads_existing_saved_bits_without_migration(
+    mock_bizhawk_context, transport_bit, location_id,
+):
+    client = KirbyAmClient()
+    client.initialize_client()
+    # Simulate reconnect to a seed with existing checks and a restored ROM flag.
+    mock_bizhawk_context.checked_locations = {data.locations["HUB_SWITCH_CARROT"].location_id}
+
+    with patch.dict(data.transport_ram_addresses, {"hub_switch_flags": 0x0203B04C}, clear=False), \
+         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
+         patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send:
+        mock_read.return_value = [(1 << transport_bit).to_bytes(4, 'little')]
+        await client._poll_hub_switch_locations(mock_bizhawk_context)
+
+    mock_send.assert_awaited_once_with([
+        {"cmd": "LocationChecks", "locations": [location_id]}
     ])
 
 
@@ -1653,8 +1674,7 @@ async def test_poll_hub_switch_skips_already_server_acknowledged(mock_bizhawk_co
     client._debug_logging_enabled = True
 
     moonlight = data.locations["HUB_SWITCH_MOONLIGHT"].location_id
-    moonlight_bit = data.locations["HUB_SWITCH_MOONLIGHT"].bit_index
-    assert moonlight_bit is not None
+    moonlight_bit = 11  # ROM/SRAM transport bit, not the catalog index.
     mock_bizhawk_context.checked_locations = {moonlight}
 
     with patch.dict(data.transport_ram_addresses, {"hub_switch_flags": 0x0203B04C}, clear=False), \
@@ -1697,8 +1717,7 @@ async def test_poll_hub_switch_rebaselines_on_stream_marker_change(mock_bizhawk_
     client.initialize_client()
 
     rainbow_east = data.locations["HUB_SWITCH_RAINBOW_ROUTE_EAST"].location_id
-    rainbow_east_bit = data.locations["HUB_SWITCH_RAINBOW_ROUTE_EAST"].bit_index
-    assert rainbow_east_bit is not None
+    rainbow_east_bit = 1  # ROM/SRAM transport bit, not the catalog index.
     mock_bizhawk_context.checked_locations = set()
     mock_bizhawk_context.bizhawk_ctx.streams = object()
 
@@ -3014,6 +3033,24 @@ async def test_goal_area_boss_does_not_trigger_for_non_target_boss(mock_bizhawk_
 
 
 @pytest.mark.asyncio
+async def test_goal_area_boss_rejects_an_acknowledged_non_boss_target(mock_bizhawk_context):
+    client = KirbyAmClient()
+    client.initialize_client()
+    chest_key = "MAJOR_CHEST_CABBAGE_CAVERN"
+    chest_id = data.locations[chest_key].location_id
+    mock_bizhawk_context.slot_data.update(goal=2, goal_configured_area_boss_key=chest_key)
+    mock_bizhawk_context.checked_locations = {chest_id}
+    mock_bizhawk_context.server_locations = {chest_id}
+    mock_bizhawk_context.finished_game = False
+
+    await client._maybe_report_goal(mock_bizhawk_context)
+
+    mock_bizhawk_context.send_msgs.assert_not_awaited()
+    assert not mock_bizhawk_context.finished_game
+    assert not client._native_goal_signal_seen
+
+
+@pytest.mark.asyncio
 async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_bizhawk_context):
     """The selected boss check itself must activate the consolidated area-boss goal."""
     from NetUtils import ClientStatus
@@ -3042,10 +3079,8 @@ async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_
 
 
 @pytest.mark.asyncio
-async def test_legacy_hidden_area_boss_goal_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Hidden random boss goal should wait for goal-location acknowledgement before sending CLIENT_GOAL."""
-    from NetUtils import ClientStatus
-
+async def test_retired_hidden_area_boss_never_reports_goal(mock_bizhawk_context):
+    """Retired random boss goal no longer sends an AP completion."""
     client = KirbyAmClient()
     client.initialize_client()
 
@@ -3054,43 +3089,7 @@ async def test_legacy_hidden_area_boss_goal_server_exposed_goal_reports_location
 
     mock_bizhawk_context.slot_data["goal"] = 3
     mock_bizhawk_context.slot_data["goal_hidden_area_boss_key"] = hidden_goal_key
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {hidden_goal_id}
-    mock_bizhawk_context.finished_game = False
-
-    client._native_goal_signal_seen = True
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [hidden_goal_id]}
-    ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(hidden_goal_id)
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
-async def test_legacy_hidden_area_boss_goal_does_not_trigger_for_non_target_boss(mock_bizhawk_context):
-    """Hidden random boss goal should ignore non-target boss defeats."""
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    hidden_goal_key = "BOSS_DEFEAT_3"
-    non_target_key = "BOSS_DEFEAT_1"
-    hidden_goal_id = data.locations["GOAL_HIDDEN_AREA_BOSS"].location_id
-
-    mock_bizhawk_context.slot_data["goal"] = 3
-    mock_bizhawk_context.slot_data["goal_hidden_area_boss_key"] = hidden_goal_key
-    mock_bizhawk_context.checked_locations = {data.locations[non_target_key].location_id}
+    mock_bizhawk_context.checked_locations = {data.locations[hidden_goal_key].location_id}
     mock_bizhawk_context.server_locations = {hidden_goal_id}
     mock_bizhawk_context.finished_game = False
 
@@ -6181,7 +6180,7 @@ async def test_sync_enemy_copy_ability_runtime_config_revalidates_each_tick_for_
     no_ability_weight = 55
     allowed_mask = 0
     ability_gating_enabled = True
-    gated_mask = 0x03FFFE76  # Frozen legacy catalog, not the current generation catalog.
+    gated_mask = 0x03FFFFFE  # Current gate catalog.
     unlocked_mask = 0
     client._last_ability_runtime_config_signature = (
         mode,
@@ -6233,7 +6232,7 @@ async def test_sync_enemy_copy_ability_runtime_config_rewrites_when_revalidation
     no_ability_weight = 55
     allowed_mask = 0
     ability_gating_enabled = True
-    gated_mask = 0x03FFFE76  # Frozen legacy catalog, not the current generation catalog.
+    gated_mask = 0x03FFFFFE  # Current gate catalog.
     unlocked_mask = 0
     client._last_ability_runtime_config_signature = (
         mode,

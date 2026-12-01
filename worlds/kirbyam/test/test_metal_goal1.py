@@ -9,13 +9,16 @@ from typing import Any
 import pytest
 from BaseClasses import CollectionState
 from Options import Accessibility
+from test.general import setup_multiworld
 
+from .. import KirbyAmWorld
 from .. import traversal_rules as rules
 from ..data import data
-from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
+from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy, TraversalGraph
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world
 from .test_traversal import policy
+from .test_universal_tracker import reconstruct
 
 
 TARGET = "metal_557_goal1_tomato"
@@ -194,3 +197,198 @@ def test_finite_smash_pool_gate_filter_is_distinct_from_mixed_uncertainty() -> N
     assert not graph.evaluate(resolver, frozenset({'Smash Ability'}), True).reaches(target)
     assert not graph.evaluate(resolver, frozenset({'Smash Ability', 'Burning Ability'}), True).reaches(target)
     assert not graph.evaluate(resolver, frozenset(), True).reaches(target)
+
+
+@pytest.mark.parametrize("source_position", ["before-obstacle", "behind-obstacle", "disconnected-arena"])
+def test_generation_tracker_require_master_hand_before_the_metal(
+    monkeypatch: pytest.MonkeyPatch, source_position: str,
+) -> None:
+    actual_graph = rules.room_traversal_graph
+
+    def with_source_fixture(target_id: str, witness: str, area_keys: bool = False) -> TraversalGraph:
+        graph = actual_graph(target_id, witness, area_keys)
+        if (target_id, witness) != (TARGET, "local") or source_position == "before-obstacle":
+            return graph
+        source, = graph.placements
+        if source_position == "behind-obstacle":
+            return replace(graph, placements=(replace(source, node=TARGET + ":chest"),))
+        # Keep the source in the same native room but make the arena inaccessible.
+        # Join entry to launch so only acquisition, not the path to the barrier, is lost.
+        return replace(graph, routes=(replace(graph.routes[0], target=TARGET + ":launch"), graph.routes[-1]))
+
+    monkeypatch.setattr(rules, "room_traversal_graph", with_source_fixture)
+    generated = setup_multiworld(KirbyAmWorld, seed=557, options={
+        "accessibility": Accessibility.option_minimal, "ability_gating": 1, "ability_randomization_mode": 0,
+    })
+    slot = json.loads(json.dumps(generated.worlds[1].fill_slot_data()))
+    for multiworld in (generated, reconstruct(slot)):
+        world = multiworld.worlds[1]
+        chest = multiworld.get_location(data.locations[LOCATION].label, 1)
+        owner = multiworld.get_region(OWNER, 1)
+        state = CollectionState(multiworld)
+        assert not state.can_reach_region(OWNER, 1)
+
+        # Supply only entry to Rainbow Goal Room 1; retain the installed chest
+        # rule, upstream game logic and actual vanilla Master Hand grant.
+        multiworld.get_region("Menu", 1).connect(owner)
+        state = CollectionState(multiworld)
+        assert state.can_reach_region(OWNER, 1)
+        assert not chest.can_reach(state)
+        state.collect(world.create_item("Smash Ability"), prevent_sweep=True)
+        assert not state.has("Burning Ability", 1)  # Do not enable the distinct statue witness.
+        assert chest.can_reach(state) is (source_position == "before-obstacle")
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_fixed_sparky_burning_source_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from ..traversal_data import graph_items
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    # The archived native seed 183 produced Burning; with the current complete
+    # route catalog the fixed grant is read from the generated archive, not assumed from seed number.
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 183, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960581 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "short_sparky_burning", bool(keys))
+    access = "REGION_RAINBOW_ROUTE/ROOM_1_10"
+    assert graph.access_region == access
+    assert not graph_items(graph)  # All mirror transitions stay within Rainbow Route.
+    source, = graph.placements
+    assert (source.source_key, source.identity, source.renewable) == ("SPARKY", "0x088B90F0", False)
+    assert graph.requires_fixed_grant and graph.required_guaranteed_source == ("SPARKY", "Burning")
+    nodes = {node.key: node.room for node in graph.nodes}
+    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [(555, 556), (556, 557)]
+    assert graph.routes[0].required_equipment == {"Normal"}
+    defeat, bank = graph.routes[-2:]
+    assert defeat.required_equipment == {"Burning"} and defeat.target == bank.source
+    assert bank.water_state == "dry" and bank.allowed_abilities == {"Burning"}
+    assert not any(route.opens or route.source == bank.target for route in graph.routes)
+    permission = "Burning Ability"
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("SPARKY", lambda _: True).guaranteed == {"Burning"}
+        owned = frozenset({permission})
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(pos.node == bank.target and pos.carried_room_transitions == 1 for pos in result.positions)
+        rule = rules.witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
+        state = SimpleNamespace(has=lambda name, player: name == permission,
+                                can_reach_region=lambda region, player: region == access)
+        assert rule(state)
+        state.can_reach_region = lambda name, player: name == OWNER
+        assert not rule(state)
+        state.can_reach_region = lambda name, player: name == access
+        state.has = lambda *args: False
+        assert rule(state) is not bool(gating)
+        for missing in (defeat, bank):
+            broken = replace(graph, routes=tuple(route for route in graph.routes if route != missing))
+            assert not broken.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(bank.target)
+        for wrong in (policy(0), policy(1, pool=["Spark"]), policy(2, pool=["Burning"]),
+                      policy(2, pool=["Burning"], weight=100)):
+            assert not graph.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(bank.target)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960581)
+        with monkeypatch.context() as cut:
+            cut.setattr(chest, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(access, 1) and 3960581 not in checks
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_fixed_first_rocky_hammer_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from ..traversal_data import graph_items
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 205, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert 3960581 in locations
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "short_first_rocky_hammer", bool(keys))
+    access = "REGION_RAINBOW_ROUTE/ROOM_1_09"
+    assert graph.access_region == access
+    assert not graph_items(graph)  # Keys are already honored by the cross-area entrances.
+    source, = graph.placements
+    assert (source.source_key, source.identity, source.renewable) == ("ROCKY", "0x088B8AF8", False)
+    assert graph.requires_fixed_grant and graph.required_guaranteed_source == ("ROCKY", "Hammer")
+    nodes = {node.key: node.room for node in graph.nodes}
+    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [
+        (554, 555), (555, 556), (556, 557),
+    ]
+    assert graph.routes[0].required_equipment == {"Normal"}
+    defeat, bank = graph.routes[-2:]
+    assert defeat.required_equipment == {"Hammer"} and defeat.target == bank.source
+    assert bank.water_state == "dry" and bank.allowed_abilities == {"Hammer"}
+    assert not any(route.opens or route.source == bank.target for route in graph.routes)
+    permission = "Hammer Ability"
+    for multiworld in (original, tracker):
+        world = multiworld.worlds[1]
+        resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+        assert resolver.grant("ROCKY", lambda _: True).guaranteed == {"Hammer"}
+        owned = frozenset({permission})
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(pos.node == bank.target and pos.carried_room_transitions == 3 for pos in result.positions)
+        rule = rules.witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
+        state = SimpleNamespace(has=lambda name, player: name == permission,
+                                can_reach_region=lambda region, player: region == access)
+        assert rule(state)
+        state.can_reach_region = lambda region, player: region in {OWNER, "REGION_RAINBOW_ROUTE/ROOM_1_08"}
+        assert not rule(state)
+        state.can_reach_region = lambda region, player: region == access
+        state.has = lambda *args: False
+        assert rule(state) is not bool(gating)
+        for missing in (defeat, bank):
+            broken = replace(graph, routes=tuple(route for route in graph.routes if route != missing))
+            assert not broken.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(bank.target)
+        for wrong in (policy(0), policy(1, pool=["Stone"]), policy(2, pool=["Hammer"]),
+                      policy(2, pool=["Hammer"], weight=100)):
+            assert not graph.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(bank.target)
+        chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960581)
+        entry = multiworld.get_entrance("REGION_RAINBOW_ROUTE/ROOM_1_08 -> " + access, 1)
+        with monkeypatch.context() as cut:
+            cut.setattr(chest, "access_rule", lambda _: False)
+            independent, checks, _ = _swept_state(multiworld)
+            assert independent.can_reach_region(access, 1) and 3960581 not in checks
+        with monkeypatch.context() as cut:
+            cut.setattr(entry, "access_rule", lambda _: False)
+            cut_state, _, _ = _swept_state(multiworld)
+            assert not cut_state.can_reach_region(access, 1) and not rule(cut_state)
+
+
+def test_short_fixed_first_flamer_burning_shares_suffix_but_not_source():
+    flamer = room_traversal_graph(TARGET, "short_first_flamer_burning", area_keys=True)
+    sparky = room_traversal_graph(TARGET, "short_sparky_burning", area_keys=True)
+    assert flamer.nodes == sparky.nodes and flamer.routes == sparky.routes
+    assert flamer.access_region == sparky.access_region == "REGION_RAINBOW_ROUTE/ROOM_1_10"
+    assert flamer.requires_fixed_grant and flamer.required_guaranteed_source == ("FLAMER", "Burning")
+    source, = flamer.placements
+    assert (source.source_key, source.identity, source.renewable) == ("FLAMER", "0x088B9114", False)
+
+    stock = policy(0)
+    native = policy(1, pool=["Burning"])
+    assert native.grant("FLAMER", lambda _: True).guaranteed == {"Burning"}
+    target, = flamer.required_targets
+    permission = frozenset({"Burning Ability"})
+    evaluated = flamer.evaluate(native, permission, True, advanced_logic=False)
+    assert any(p.node == target and p.carried_room_transitions == 1 for p in evaluated.positions)
+    assert flamer.evaluate(stock, permission, True, advanced_logic=False).reaches(target)
+    for wrong in (policy(1, pool=["Fighter"]), policy(2, pool=["Burning"])):
+        assert not flamer.evaluate(wrong, permission, True, allow_documented_retries=True).reaches(target)
+    assert not flamer.evaluate(native, frozenset(), True).reaches(target)
+    # The local source only improves this target after the actual climb/fight and dry bank.
+    for route in flamer.routes[-2:]:
+        broken = replace(flamer, routes=tuple(other for other in flamer.routes if route != other))
+        assert not broken.evaluate(native, permission, True).reaches(target)

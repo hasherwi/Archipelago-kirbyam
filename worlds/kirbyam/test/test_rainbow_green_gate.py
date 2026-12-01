@@ -9,6 +9,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 from test.general import setup_multiworld
 
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..traversal import Grant, SourcePolicy
@@ -59,7 +60,7 @@ def test_actual_world_guaranteed_source_policy_and_classification(
     state.remove(world.create_item("Spark Ability"))
     assert chest.access_rule(state) is True
     assert world.create_item("Spark Ability").classification == (
-        ItemClassification.progression if rules.cabbage_element_is_progression(world, "Spark")
+        ItemClassification.progression if permission_probe.cabbage_element_is_progression(world, "Spark")
         else ItemClassification.useful)
 
 

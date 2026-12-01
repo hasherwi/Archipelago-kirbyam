@@ -97,6 +97,18 @@ class InventoryDecoderTests(unittest.TestCase):
         calls = list(extract.macro_calls('CreateObjTemplateAndObj(a, f(1, 2), (x + y));'))
         self.assertEqual(calls, [(1, ['a', 'f(1, 2)', '(x + y)'])])
 
+    def test_inventory_verification_identifies_exact_drift_without_mutating_inputs(self):
+        original = {'placements': [{'id': 'source', 'native_room': 191, 'native_grant': 'Wheel'}]}
+        identical = {'placements': [dict(original['placements'][0])]}
+        extract.verify_inventory_matches(original, identical)
+        identical['placements'][0]['native_grant'] = 'Normal'
+        with self.assertRaisesRegex(ValueError, r'placements\[source\], fields: native_grant'):
+            extract.verify_inventory_matches(original, identical)
+        with self.assertRaisesRegex(ValueError, 'count drift: placements'):
+            extract.verify_inventory_matches(original, {'placements': []})
+        self.assertEqual(original['placements'][0]['native_grant'], 'Wheel')
+
+
     def test_wrong_rom_is_rejected_before_source_access(self):
         with self.assertRaisesRegex(ValueError, 'USA ROM'):
             extract.build_inventory(b'wrong', Path('/not-needed'), {}, {})
@@ -161,6 +173,42 @@ class CoverageAuditTests(unittest.TestCase):
         self.assertEqual(report['unmapped_ap_regions'], ['unknown'])
 
 
+    def test_acquisition_backlog_preserves_room_and_grant_uncertainty(self):
+        module = importlib.import_module('audit_ability_source_coverage')
+        def row(identity, room, **extras):
+            return {'id': identity, 'native_room': room, 'source_type': 'enemy', **extras}
+
+        inventory = {
+            'reviewed_bindings': {'2:legacy': 'legacy'}, 'rooms': [],
+            'placements': [row('legacy', 2, source_key='BEAM'), row('explicit', 2, source_key='BEAM'),
+                           row('alt1', 2, source_key='BEAM'), row('alt2', 2, source_key='FIRE'),
+                           row('no_grant', 2, native_grant='Normal'),
+                           row('potential_shuffle', 2, source_key='WADDLE_DEE', native_grant='Normal')],
+            'encounter_calls': [], 'dynamic_grant_types': [], 'spawner_outputs': [],
+            'generated_statue_slots': [row('statue', 9, possible_source_keys=['FIRE', 'BEAM'])],
+            'encounter_sources': [row('phase', 2, native_grant_states=[{}]),
+                                  row('outside', 8, source_key='BEAM',
+                                      world_access={'status': 'outside_adventure'})],
+            'ap_region_inventory': [{'region': 'base', 'native_rooms': [2],
+                                     'mapping_evidence': 'native_door_list_alias'},
+                                    {'region': 'lower', 'native_rooms': [2],
+                                     'mapping_evidence': 'declared_parent'}],
+        }
+        report = module.audit(inventory, {'sources': [{'inventory_id': 'explicit'},
+                                                       {'inventory_alternatives': ['alt1', 'alt2']}]},
+                              include_references=True)
+        backlog = module.acquisition_backlog(inventory, report)
+        self.assertEqual(backlog['outside_adventure_candidates_omitted'], 1)
+        self.assertEqual(backlog['candidate_counts_by_inventory_kind'],
+                         {'encounter_sources': 1, 'generated_statue_slots': 1, 'placements': 1})
+        room, unknown = backlog['rooms']
+        self.assertEqual(room['candidate_ap_regions'], ['base', 'lower'])
+        self.assertEqual([source['id'] for source in room['sources']], ['phase', 'potential_shuffle'])
+        self.assertTrue(room['sources'][0]['has_phase_dependent_grant'])
+        self.assertEqual(unknown['candidate_ap_regions'], [])
+        self.assertEqual(unknown['sources'][0]['possible_source_keys'], ['FIRE', 'BEAM'])
+
+
 class BonkersNativeContractTests(unittest.TestCase):
     def test_branch_and_collision_contract_does_not_certify_access(self):
         contracts = [extract.bonkers_nut_contract(extract.BONKERS_REVIEW_SHA256, t) for t in (168, 169)]
@@ -194,6 +242,13 @@ class BombarNativeContractTests(unittest.TestCase):
         self.assertEqual(bomb['constructor_calls_per_helper_invocation'], 1)
         self.assertEqual(missile['constructor_calls_per_helper_invocation'], 2)
         self.assertIn('simultaneous', missile['output_relationship'])
+        self.assertIn('unk83 == 0 and x >> 8 <= unkA0', bomb['branch'])
+        self.assertIn('x >> 8 >= unkA0', bomb['branch'])
+        self.assertEqual(bomb['spawn_offset'], '(x >> 8, (y >> 8) + 8)')
+        self.assertIn('either branch attempts both missiles', missile['branch'])
+        self.assertEqual(missile['spawn_offsets'], {
+            'facing_flag1_set': [[-12, 10], [16, 10]], 'facing_flag1_clear': [[12, 10], [-16, 10]],
+        })
         self.assertFalse(missile['behavior_counter_is_expiry'])
         self.assertEqual(missile['behavior_counter_initial'], 256)
         self.assertEqual(missile['homing_speed_caps'], {'subtype0': 416, 'subtype1': 512})
@@ -219,6 +274,25 @@ class BombarNativeContractTests(unittest.TestCase):
             self.assertEqual(row['logic'], 'advanced')
             self.assertEqual(generation_contract_before_shared_expiry(row, inventory), extract.bombar_output_contract(
                 inventory['decomp_file_sha256']['src/bombar.c'], row['type_id']))
+
+
+class BoundedEncounterEvidenceTests(unittest.TestCase):
+    def test_frosty_large_cube_checks_exact_control_without_claiming_renewal(self):
+        import json
+
+        inventory = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+        identity = 'room:825/template:0x088CD3F0/encounter:56/src/mr_frosty.c:765/type:167'
+        row = next(r for r in inventory['encounter_sources'] if r['id'] == identity)
+        evidence = row['bounded_native_evidence']
+        controls = json.loads((extract.ROOT / evidence['record']).read_text(encoding='utf-8'))
+        self.assertEqual(controls['inventory_id'], identity)
+        self.assertEqual(len(controls['cases']), 7)
+        self.assertEqual({case['intake_type'] for case in controls['cases']}, {167})
+        self.assertEqual({case['intake_parent_template'] for case in controls['cases']}, {'0x088CD3F0'})
+        self.assertEqual({case['final']['ability'] for case in controls['cases']}, {0, 2, 7})
+        self.assertEqual(row['access']['status'], 'unresolved')
+        self.assertEqual(row['repeatability'], 'unresolved')
+        self.assertIn('No joined chest replay', evidence['scope'])
 
 
 class MinibossActivationContractTests(unittest.TestCase):
@@ -491,7 +565,7 @@ class ParentExpiryPredicateTests(unittest.TestCase):
                 self.assertEqual(expected['parent_trigger'],{'any':[{'flags_mask_set':4096},{'hp_lte':0}]})
                 self.assertEqual(expected['child_protection'],{'field':'base.unkC','mask':1024,'must_be_clear':True})
                 self.assertIn('spawner slot reclamation',expected['not_certified'])
-        self.assertEqual(recorded,210)
+        self.assertEqual(recorded, 213)  # Includes the three exact Wiz output call sites.
 
     def test_parent_attachment_without_callback_has_no_expiry_predicate(self):
         self.assertIsNone(extract.parent_expiry_predicate({'parent_attachment':'Wiz','initial_parent_expiry_callback':None},{}))
@@ -516,3 +590,58 @@ class SpawnerSlotBoundaryTests(unittest.TestCase):
             self.assertFalse(contract['safe_exhaustion_or_recovery_certified'])
             self.assertEqual(row['configured_child_capacity'],1)
             self.assertFalse(row['reclaims_destroyed_slots'])
+
+
+def test_reviewed_compartments_survive_only_identical_physical_regeneration():
+    from copy import deepcopy
+    import json
+
+    original = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+    clean = deepcopy(original)
+    for row in clean['placements']:
+        row.pop('reviewed_source_compartment', None)
+    assert clean != original
+    extract.preserve_reviewed_compartments(original, clean)
+    assert clean == original
+    row = next(r for r in clean['placements'] if 'reviewed_source_compartment' in r)
+    row['position_pixels'][0] += 1
+    with unittest.TestCase().assertRaisesRegex(ValueError, 'needs revalidation'):
+        extract.preserve_reviewed_compartments(original, clean)
+
+class LateProjectileContractTests(unittest.TestCase):
+    def test_pinned_balloon_spawn_calls_and_d4_later_phase_are_distinct(self):
+        import json
+
+        inventory = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+        rows = [r for r in inventory['encounter_sources'] if r['type_id'] in {181, 183, 212}]
+        self.assertEqual(len(rows), 25)
+        hashes = inventory['decomp_file_sha256']
+        copy_table = bytes(0x352A2F)
+        for row in rows:
+            callsite = row['generation']['callsite']
+            contract = extract.late_projectile_contract(copy_table, hashes, row['type_id'], callsite)
+            self.assertEqual(generation_contract_before_shared_expiry(row, inventory), contract)
+            self.assertEqual(row['access']['status'], 'unresolved')
+            self.assertEqual(row['native_grant'], 'Normal')
+            self.assertIsNone(row['source_key'])
+            self.assertFalse(contract['attack_entry_guaranteed'])
+            self.assertEqual(contract['repeatability'], 'not_certified')
+            if row['type_id'] == 212:
+                self.assertIn('type <= 0xD4', contract['intake_gate'])
+                self.assertIn('unresolved', contract['root_to_phase_lineage'])
+            elif row['type_id'] == 183:
+                self.assertIn('second balloon attempted only if' if callsite.endswith(':866')
+                              else 'first balloon attempted', contract['branch'])
+
+    def test_changed_inhale_hook_or_copy_byte_invalidates_contract(self):
+        import json
+
+        inventory = json.loads((extract.ROOT / 'data/ability_source_inventory.json').read_text(encoding='utf-8'))
+        hashes = inventory['decomp_file_sha256']
+        copy_table = bytearray(0x352A2F)
+        with self.assertRaisesRegex(ValueError, 'reviewed native source hashes'):
+            extract.late_projectile_contract(
+                copy_table, dict(hashes, **{'asm/code_08032E98.s': 'changed'}), 212, 'src/dark_mind.c:11621')
+        copy_table[0x352776] = 1
+        with self.assertRaisesRegex(ValueError, 'native copy table'):
+            extract.late_projectile_contract(copy_table, hashes, 183, 'src/wiz.c:857')

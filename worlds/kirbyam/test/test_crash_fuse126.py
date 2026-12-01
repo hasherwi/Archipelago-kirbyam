@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
-from .. import traversal_rules as rules
+from .support import source_policy as permission_probe
 from ..traversal import Position, Route, SourcePolicy
 from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world as _make_world
@@ -71,9 +71,9 @@ def test_source_policy_and_conditional_progression(mode, pool, weight, success, 
     assert g.evaluate(resolver, frozenset({'Crash Ability', 'Fire Ability'}), True,
                       allow_documented_retries=True).reaches(next(iter(g.required_targets))) is success
     world = SimpleNamespace(options=SimpleNamespace(advanced_logic=SimpleNamespace(value=1)), _enemy_copy_ability_policy=resolver.policy, _ability_gating_enabled=lambda: True)
-    assert rules.mustard_crash_is_progression(world) is success
+    assert permission_probe.mustard_crash_is_progression(world) is success
     world._ability_gating_enabled = lambda: False
-    assert not rules.mustard_crash_is_progression(world)
+    assert not permission_probe.mustard_crash_is_progression(world)
 
 
 def test_same_target_and_prior_graphs_preserved():

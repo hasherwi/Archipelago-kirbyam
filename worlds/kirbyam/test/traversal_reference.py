@@ -17,7 +17,7 @@ from typing import Iterable
 from ..traversal import (
     CAPABILITY_ABILITIES, CAPABILITY_CONSUMED_ABILITIES, Grant, Node, Placement,
     Position, Route, SourcePolicy, TraversalResult, _SOURCE_BY_KEY,
-    ability_permission, attack_provider,
+    ability_permission, attack_provider, MOVEMENT_RESTRICTIONS,
 )
 
 
@@ -189,6 +189,9 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                                       position.expired, position.active))
         for route in outgoing[position.node]:
             if not route.items <= owned:
+                continue
+            if (route.movement is not None
+                    and position.equipment_outcomes.intersection(MOVEMENT_RESTRICTIONS[route.movement])):
                 continue
             if route.required_equipment is not None and (
                 not position.equipment_outcomes or not position.equipment_outcomes <= route.required_equipment

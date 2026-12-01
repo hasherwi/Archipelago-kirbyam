@@ -60,3 +60,31 @@ graph and its target-level OR condition rather than replacing historical hashes.
 
 This resolves the bounded route investigated in #1117. Other source-policy
 fallbacks and dynamic-source evidence remain tracked separately in #1118/#1119.
+
+
+### Native local Fire alternative
+
+Actual Standard Shuffle seed 340, RoomSanity on, gives Fire to the exact
+original (176,88) Sir Kibble (0x088C3FEC). The replay starts at the native
+n534 door position and enters n310 normally. The shared independent Hub 4
+approach is retained in the graph; no source is assumed at chest arrival.
+The two approach crossings occur as Normal, before acquisition.
+
+Kirby retains Fire across the dry roof and reaches the east pocket at
+x374/y136.996. Left+B at f2309 through f2328 reaches the stock switch
+through the wall, and the original gate opens at f2402. Kirby crosses,
+defeats the original Sword Knight with right-facing Fire, clears the
+original F1 (35,8) at f2531, and opens the exact Map chest at f2725.
+Native chest bit39 and local check transport bit4 rise; there is no server
+acknowledgement. No calls, other sources, hurt guard, damage or runtime
+writes. Two cold runs agree; removing switch breath, terminal F1 breath
+or final Up suppresses the award. HP6 sealed controller digest
+`b4e8c7b594fae7691df813be26e71d345e52e3b4c1f8a31f0d964761d525f455`.
+
+Separate actual fixed-1HP cold runs at 100% and 500% enemy health also
+earn the exact chest without taking a hit, with an adapted longer attack at
+500%; digest `ef602848678e5435c15f340379fdba4ccfd1a36c367667bfb47835e679a5340d`.
+The software route is initially limited to stock enemy health and exact
+fixed Shuffle Fire, not an invitation to use a live draw or to extend
+the combat timing by interpolation. The old Cutter route remains
+independent; the native gate timer and other modes are unchanged.

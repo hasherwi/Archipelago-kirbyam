@@ -7,6 +7,7 @@ import pytest
 
 from BaseClasses import ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld
 from .. import traversal_rules as rules
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -47,7 +48,7 @@ def test_unconditional_binding_and_lifecycle(
     world = SimpleNamespace(_ability_gating_enabled=lambda: gating, ENABLE_MINOR_CHESTS=enabled,
                             item_id_to_name=KirbyAmWorld.item_id_to_name,
                             multiworld=SimpleNamespace(), player=1)
-    assert rules.goal2_ice_is_progression(world) is (enabled and gating)
+    assert permission_probe.goal2_ice_is_progression(world) is (enabled and gating)
     item = KirbyAmWorld.create_item_by_code(cast(KirbyAmWorld, world), KirbyAmWorld.item_name_to_id['Ice Ability'])
     assert item.classification == (ItemClassification.progression if enabled and gating
                                    else ItemClassification.useful)
@@ -107,9 +108,9 @@ def test_real_world_item_pool_and_installed_chest(
     world = make_world(mode, gating, accessibility='minimal', ability_randomization_no_ability_weight=100,
                        room_sanity=not enabled)
     world.create_items()
-    assert not any(item.name == 'Ice Ability' for item in world.multiworld.itempool)
-    ice_items = [item for item in world.multiworld.precollected_items[1] if item.name == 'Ice Ability']
-    assert len(ice_items) == 1
+    ice_items = [item for item in world.multiworld.itempool if item.name == 'Ice Ability']
+    assert len(ice_items) == int(gating)
+    assert not any(item.name == 'Ice Ability' for item in world.multiworld.precollected_items[1])
     assert any(item.classification & ItemClassification.progression for item in ice_items) is expected_progression
     label = data.locations['MINOR_CHEST_MUSIC_NOTE_10'].label
     if not enabled:
@@ -118,7 +119,6 @@ def test_real_world_item_pool_and_installed_chest(
         return
     target = world.multiworld.get_location(label, 1)
     state = CollectionState(world.multiworld)
-    state.remove(ice_items[0])  # Test the route without the guaranteed permission.
     assert target.access_rule(state) is (not expected_progression)
     if expected_progression:
         state.collect(ice_items[0], prevent_sweep=True)

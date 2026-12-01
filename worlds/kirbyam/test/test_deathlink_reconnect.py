@@ -31,7 +31,7 @@ def set_playable_runtime(client, box, hp, state):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("native_state", [300, 9999, 10000])
-async def test_same_slot_reconnect_does_not_repeat_native_death(deathlink_session, native_state):
+async def test_same_slot_reconnect_does_not_repeat_native_death(synthetic_slot_admission, deathlink_session, native_state):
     client, ctx, box, hp, display = deathlink_session
     set_playable_runtime(client, box, hp, native_state)
     ctx.items_received = []

@@ -1,0 +1,107 @@
+"""Live connection rejects obsolete Kirby slots before emulator I/O."""
+
+from unittest.mock import AsyncMock
+
+import pytest
+
+from test.general import setup_multiworld
+from worlds._bizhawk.context import BizHawkClientContext
+
+from .. import KirbyAmWorld
+from ..client import KirbyAmClient, _REGENERATE_SEED_MESSAGE, _current_seed_slot
+from ..options import Goal
+
+
+@pytest.fixture
+def generated_slot():
+    world = setup_multiworld(
+        KirbyAmWorld, seed=1170,
+        steps=("generate_early", "create_regions", "create_items", "set_rules"),
+        options={"goal": Goal.option_full_completion},
+    ).worlds[1]
+    return world.fill_slot_data()
+
+
+@pytest.mark.parametrize(("field", "legacy_value"), [
+    ("area_keys", None),
+    ("starting_area_key_bitfield", None),
+    ("health_protocol_version", 1),
+    ("minimum_health", None),
+    ("goal_game_protocol_version", 2),
+    ("hub_connection_protocol_version", None),
+    ("physical_check_save_version", 1),
+    ("phone_protocol_version", None),
+    ("copy_ability_room_protocol_version", 1),
+    ("goal", 3),
+    ("enemy_copy_ability_policy", None),
+    ("phone_protocol_version", True),
+])
+def test_current_generated_slot_admission_rejects_downgraded_contract(generated_slot, field, legacy_value):
+    assert _current_seed_slot(generated_slot)
+    old_slot = {**generated_slot, field: legacy_value}
+    if legacy_value is None:
+        del old_slot[field]
+    assert not _current_seed_slot(old_slot)
+
+
+@pytest.mark.asyncio
+async def test_real_connected_callback_blocks_old_slot_and_allows_current_reconnect(
+    generated_slot, mock_bizhawk_context, monkeypatch,
+):
+    ctx = mock_bizhawk_context
+    client = KirbyAmClient()
+    client.initialize_client()
+    ctx.client_handler = client
+    connector_probe = AsyncMock(return_value=False)
+    monkeypatch.setattr(client, "_health_protocol_ready", connector_probe)
+    log = []
+    monkeypatch.setattr(client, "_log_client", lambda level, message, *args: log.append((level, message)))
+
+    legacy = {**generated_slot, "health_protocol_version": 1}
+    BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": legacy})
+    await client.game_watcher(ctx)
+    await client.game_watcher(ctx)
+    connector_probe.assert_not_awaited()
+    ctx.send_msgs.assert_not_awaited()
+    assert log == [("error", _REGENERATE_SEED_MESSAGE)]
+
+    ctx.server.socket = type(ctx.server.socket)()
+    ctx.server.socket.closed = False
+    BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": generated_slot})
+    await client.game_watcher(ctx)
+    connector_probe.assert_awaited_once_with(ctx)
+    assert log == [("error", _REGENERATE_SEED_MESSAGE)]
+
+@pytest.mark.asyncio
+async def test_current_slot_and_current_patch_pass_native_identity_contract(
+    generated_slot, mock_bizhawk_context, monkeypatch,
+):
+    from ..client import bizhawk
+    from ..completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker
+    from ..copy_room_protocol import COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET
+    from ..goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET
+    from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET
+    from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS, PHONE_ENABLED_CONFIG
+    from .test_vitality_protocol import _identity
+
+    ctx = mock_bizhawk_context
+    client = KirbyAmClient()
+    client.initialize_client()
+    ctx.client_handler = client
+    memory = _identity(client, ctx, 2, generated_slot["minimum_health"], generated_slot["maximum_health"])
+    memory.update({
+        (GOAL_MARKER_OFFSET, "ROM"): GOAL_MARKER,
+        (HUB_MARKER_OFFSET, "ROM"): HUB_MARKER,
+        (COPY_ROOM_MARKER_OFFSET, "ROM"): COPY_ROOM_MARKER,
+        (FULL_COMPLETION_MARKER_OFFSET, "ROM"):
+            physical_check_save_marker(generated_slot["physical_check_save_version"]),
+        (PHONE_CONFIG_BUS_ADDRESS, "System Bus"): PHONE_ENABLED_CONFIG,
+    })
+
+    async def read(_, requests):
+        return [memory[address, domain] for address, _, domain in requests]
+
+    monkeypatch.setattr(bizhawk, "read", read)
+    BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": generated_slot})
+    assert not client._connected_slot_rejected
+    assert await client._health_protocol_ready(ctx)

@@ -212,7 +212,7 @@ async def test_marker_is_optional_and_same_socket_history_replacement_fences_asy
 
 
 @pytest.mark.asyncio
-async def test_client_ack_visuals_separate_from_sound_start_history_self_and_rewind(receipt_env):
+async def test_client_ack_visuals_separate_from_sound_start_history_self_and_rewind(synthetic_slot_admission, receipt_env):
     ctx = receipt_env
     client = make_client(ctx)
     client._notification_settings_loaded = True
@@ -259,7 +259,7 @@ async def test_client_ack_visuals_separate_from_sound_start_history_self_and_rew
 
 
 @pytest.mark.asyncio
-async def test_first_live_remote_item_after_empty_login_without_journal(receipt_env):
+async def test_first_live_remote_item_after_empty_login_without_journal(synthetic_slot_admission, receipt_env):
     ctx = receipt_env
     client = make_client(ctx)
     client._notification_settings_loaded = True

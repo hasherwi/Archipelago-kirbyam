@@ -1,0 +1,191 @@
+"""Reject invalid declarative progression and client goal bindings."""
+from copy import deepcopy
+import hashlib
+import json
+
+import pytest
+
+from .. import goal_reporting_data, rules, traversal_rules
+from ..data import _parse_address_catalog, data, load_json_data
+from ..options import Goal
+
+
+def test_client_goal_bindings_only_include_current_locations() -> None:
+    ids = goal_reporting_data.goal_location_ids_by_option()
+    assert ids == {
+        Goal.option_dark_mind: data.locations["GOAL_DARK_MIND"].location_id,
+        Goal.option_defeat_any_area_boss: data.locations["GOAL_ANY_AREA_BOSS"].location_id,
+        Goal.option_defeat_area_boss: data.locations["GOAL_CONFIGURED_AREA_BOSS"].location_id,
+        Goal.option_defeat_area_boss_count: data.locations["GOAL_AREA_BOSS_COUNT"].location_id,
+        Goal.option_full_completion: data.locations["GOAL_100_PERCENT"].location_id,
+    }
+    assert goal_reporting_data.LEGACY_HIDDEN_BOSS_GOAL_OPTION == 3
+    assert 3960010 not in ids.values()
+    assert data.locations["GOAL_HIDDEN_AREA_BOSS"].location_id == 3960010
+
+
+@pytest.mark.parametrize("field,value", [("slot_option", Goal.option_dark_mind),
+                                         ("goal_location", "GOAL_DARK_MIND")])
+def test_retired_goal_cannot_overlap_current_binding(field, value) -> None:
+    payload = deepcopy(load_json_data("goal_logic.json"))
+    assert isinstance(payload, dict)
+    payload["retired_goal"][field] = value
+    with pytest.raises(ValueError, match="retired goal reservation"):
+        goal_reporting_data.parse_goal_catalog(payload)
+
+
+def test_flag_has_a_seed_selected_event_not_a_static_goal_location() -> None:
+    payload = deepcopy(load_json_data("goal_logic.json"))
+    assert isinstance(payload, dict)
+    flag = Goal.option_capture_the_flag
+    assert rules._GOAL_LOCATION_LABELS[flag] == "Capture the Flag"
+    assert flag not in goal_reporting_data.goal_location_ids_by_option()
+    payload["goals"]["capture_the_flag"] = payload["goals"]["full_completion"]
+    with pytest.raises(ValueError, match="Capture the Flag goal event"):
+        goal_reporting_data.parse_goal_catalog(payload)
+
+
+def test_goal_catalog_drives_generation_and_reported_ids() -> None:
+    catalog = goal_reporting_data.GOAL_CATALOG
+    reports = goal_reporting_data.goal_location_ids_by_option()
+    assert rules._GOAL_LOGIC == {mode: (goal.label, goal.clauses) for mode, goal in catalog.modes.items()}
+    assert rules._GOAL_LOCATION_LABELS == {mode: goal.label for mode, goal in catalog.modes.items()}
+    assert reports == {
+        mode: goal.location_id for mode, goal in catalog.modes.items() if goal.location_id is not None
+    }
+    assert catalog.retired_slot_option not in rules._GOAL_LOGIC
+    assert catalog.retired_slot_option not in reports
+    reports.clear()
+    assert goal_reporting_data.goal_location_ids_by_option()
+
+
+def test_goal_catalog_rejects_reportable_goal_with_no_rule() -> None:
+    payload = deepcopy(load_json_data("goal_logic.json"))
+    assert isinstance(payload, dict)
+    payload["goals"]["dark_mind"]["all_of"] = []
+    with pytest.raises(ValueError, match="must declare requirements"):
+        goal_reporting_data.parse_goal_catalog(payload)
+
+
+def test_goal_catalog_rejects_a_second_default() -> None:
+    payload = deepcopy(load_json_data("goal_logic.json"))
+    assert isinstance(payload, dict)
+    payload["default_goal"] = "capture_the_flag"
+    with pytest.raises(ValueError, match="Unexpected field in Kirby goal catalog"):
+        goal_reporting_data.parse_goal_catalog(payload)
+
+
+@pytest.mark.parametrize(("field", "replacement", "error"), [
+    ("location", "GOAL_DARK_MIND", "Invalid Kirby area boss target"),
+    ("location", "BOSS_DEFEAT_5", "must uniquely cover"),
+    ("name", "", "Invalid Kirby area boss target"),
+])
+def test_goal_catalog_rejects_invalid_area_boss_bindings(field, replacement, error) -> None:
+    payload = deepcopy(load_json_data("goal_logic.json"))
+    assert isinstance(payload, dict)
+    payload["area_boss_targets"]["king_golem"][field] = replacement
+    with pytest.raises(ValueError, match=error):
+        goal_reporting_data.parse_goal_catalog(payload)
+
+
+def _permission_catalogs():
+    return deepcopy(load_json_data("regions/rooms.json")), deepcopy(load_json_data("abilities.json"))
+
+
+def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
+    routes, items = traversal_rules._progression_permissions()
+    # Reconstruct the exact migration baseline without the later additions.
+    key = "peppermint_7_19_local_kibble"
+    assert routes[key] == {"all_of": [
+        {"physical_minor_check": "MINOR_CHEST_PEPPERMINT_PALACE_7_19"},
+        {"reviewed_graph_sources": {"target": "metal_216_chest", "witnesses": ["peppermint291_local_missile"]}},
+    ]}
+    race = "rainbow_wheel_race_missile"
+    assert routes[race] == {"all_of": [
+        "advanced_logic",
+        {"fixed_source_profile": race},
+        {"guaranteed_source": "BANG_BANG"},
+        {"physical_minor_check": "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER"},
+    ]}
+    ufo = "peppermint_7_19_east_statue_ufo"
+    bonkers_ufo = "peppermint_7_07_bonkers_ufo"
+    throw = "rainbow_goal_2_giant_rocky_throw"
+    frosty = "moonlight_2_01_frosty_missile"
+    routes = {name: deepcopy(rule) for name, rule in routes.items()
+              if name not in {key, race, ufo, bonkers_ufo, throw, frosty}}
+    chocolate, = (rule["reviewed_graph_sources"] for rule in
+                  routes["cabbage_chocolate_carry"]["all_of"] if "reviewed_graph_sources" in rule)
+    assert chocolate["target"] == "bomb_517_chocolate"
+    assert chocolate["witnesses"] == [
+        "hub2_entry", "hub2_missile_entry", "hub2_parasol_entry", "hub2_spark_entry",
+        "hub2_ice_entry", "hub2_fighter_entry", "hub2_statues_entry",
+    ]
+    chocolate["witnesses"] = ["hub2_entry", "hub2_statues_entry"]
+    code = next(code for code, item in data.items.items() if item.label == "Missile Ability")
+    items = dict(items)
+    ufo_code = next(code for code, item in data.items.items() if item.label == "UFO Ability")
+    assert items.pop(ufo_code) == (ufo, bonkers_ufo)
+    throw_code = next(code for code, item in data.items.items() if item.label == "Throw Ability")
+    assert items.pop(throw_code) == (throw,)
+    assert {key, race, frosty} <= set(items[code])
+    items[code] = tuple(name for name in items[code] if name not in {key, race, frosty})
+    # Canonical semantic projection of the deleted standalone catalog.
+    normalized = json.dumps([routes, items], sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(normalized).hexdigest() == (
+        "d8927448d3662dcc2ad9117a0d0524dfa0e866fd560195387a339e3dbafe5ceb"
+    )
+
+
+@pytest.mark.parametrize("clause", [
+    {"route": "olive_goal_2_ice"},
+    {"guaranteed_source": "not_an_enemy"},
+    {"fixed_source_profile": "not_a_profile"},
+    {"entrance_exists": {"from_region": "REGION_GAME_START", "to_region": "REGION_WRONG"}},
+    {"reviewed_graph_sources": {"target": "bomb_517_chocolate", "witnesses": ["not_a_witness"]}},
+])
+def test_invalid_permission_route_fails_validation(clause) -> None:
+    rooms, abilities = _permission_catalogs()
+    rooms["REGION_OLIVE_OCEAN/ROOM_6_GOAL_2"]["permission_progression_routes"]["olive_goal_2_ice"] = clause
+    with pytest.raises(ValueError, match="Invalid Kirby permission predicate"):
+        traversal_rules._compile_progression_permissions(rooms, abilities)
+
+
+def test_duplicate_permission_route_across_rooms_fails_validation() -> None:
+    rooms, abilities = _permission_catalogs()
+    rooms["REGION_MUSTARD_MOUNTAIN/ROOM_4_16"]["permission_progression_routes"]["olive_goal_2_ice"] = (
+        "advanced_logic"
+    )
+    with pytest.raises(ValueError, match="Duplicate or invalid Kirby permission route"):
+        traversal_rules._compile_progression_permissions(rooms, abilities)
+
+
+@pytest.mark.parametrize("replacement", [
+    {"item": "BATTERY", "routes": ["olive_goal_2_ice"]},
+    {"item": "ABILITY_UNLOCK_SPARK", "routes": ["olive_goal_2_ice"]},
+    {"item": "ABILITY_UNLOCK_ICE", "routes": ["does_not_exist"]},
+    {"item": "ABILITY_UNLOCK_ICE", "routes": ["olive_goal_2_ice", "olive_goal_2_ice"]},
+    {"item": ["ABILITY_UNLOCK_ICE"], "routes": ["olive_goal_2_ice"]},
+    {"item": "ABILITY_UNLOCK_ICE", "routes": "olive_goal_2_ice"},
+    {"item": "ABILITY_UNLOCK_ICE", "routes": []},
+    {},
+    None,
+])
+def test_invalid_permission_binding_fails_validation(replacement) -> None:
+    rooms, abilities = _permission_catalogs()
+    abilities["Ice"]["progression_permission"] = replacement
+    with pytest.raises(ValueError, match="Invalid Kirby permission promotion"):
+        traversal_rules._compile_progression_permissions(rooms, abilities)
+
+
+
+def test_addresses_require_the_current_transport_and_native_groups() -> None:
+    raw = load_json_data("addresses.json")
+    transport, native, rom = _parse_address_catalog(raw)
+    assert transport == data.transport_ram_addresses
+    assert native == data.native_ram_addresses
+    assert rom == data.rom_addresses
+    assert data.ram_addresses == transport | native
+    with pytest.raises(ValueError, match="transport and native maps"):
+        _parse_address_catalog({"ram": {"legacy": "0x02000000"}, "rom": {}})
+    with pytest.raises(ValueError, match="repeats a key"):
+        _parse_address_catalog({"ram": {"transport": {"a": 1}, "native": {"a": 2}}, "rom": {}})

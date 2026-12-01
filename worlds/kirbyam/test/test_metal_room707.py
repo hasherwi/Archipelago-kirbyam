@@ -57,7 +57,7 @@ def test_minimal_real592_route_and_exact_missing_guards(
     (0, False, None, 0, True, True),
     (1, False, ["Hammer"], 0, True, True),
     (1, True, ["Burning"], 0, True, True),
-    (1, True, ["Hammer"], 0, False, False),
+    (1, True, ["Smash"], 0, False, False),
     (2, False, ["Hammer"], 100, True, True),
     (2, True, ["Burning"], 100, True, True),
     (2, True, ["Burning", "Hammer"], 0, False, True),
@@ -81,7 +81,7 @@ def test_exact_statue_policy_and_documented_retouch_only(
     # legacy permission-only exit. Mode1 feasibility may resample whole policies.
     assert rules.target_applies(target_row(), resolver)
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
-    assert rules.static_extra_witness(resolver) is finite
+    assert rules.static_extra_witness(resolver) is (finite or (mode == 1 and pool == ["Smash"]))
 
 
 def test_source_identity_and_no_synthetic790_or_local_enemy_credit() -> None:
@@ -150,7 +150,7 @@ def test_one_installed_target_ors_access_alternatives_and_keeps_base_rule(
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
                             can_reach_region=lambda name, player: name == access)
     assert target.access_rule(state) is (access is not None)
-    assert set(indirect) == {CENTRAL, CABBAGE}
+    assert set(indirect) == {CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_04"}
     owned.remove("Burning Ability")
     assert not target.access_rule(state)
     owned.add("Burning Ability")
@@ -186,14 +186,14 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(monkeypatch:
 
 
 def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(monkeypatch: pytest.MonkeyPatch) -> None:
-    from .. import peg_traversal, wheel_traversal
+    from .. import logic_aware_shuffle, wheel_traversal
     from ..ability_randomization import build_enemy_copy_ability_policy
 
     wrong, good = (build_enemy_copy_ability_policy(random.Random(seed), 1, True, True,
                                                    include_passive_enemies=True) for seed in (0, 1))
     assert {key: value for key, value in wrong.items() if key != "seed"} == {
         key: value for key, value in good.items() if key != "seed"}
-    monkeypatch.setattr(peg_traversal, "PEG_ROUTES", ())
+    monkeypatch.setattr(logic_aware_shuffle, "PEG_ROUTES", ())
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda _: True)
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
     calls: list[int] = []
@@ -202,10 +202,10 @@ def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(mon
         calls.append(1)
         return good
 
-    assert peg_traversal.validate_peg_assignment(wrong, candidate, True, max_attempts=2) is good
+    assert logic_aware_shuffle.select_source_assignment(wrong, candidate, True, max_attempts=2) is good
     assert calls == [1]
     with pytest.raises(ValueError, match="search budget exhausted"):
-        peg_traversal.validate_peg_assignment(wrong, lambda: wrong, True, max_attempts=2)
+        logic_aware_shuffle.select_source_assignment(wrong, lambda: wrong, True, max_attempts=2)
 
 
 @pytest.mark.parametrize("accessibility", ["full", "minimal"])
@@ -215,7 +215,7 @@ def test_unsupported_statue_policy_rejects_or_stays_closed_without_fallback(
     from Options import Accessibility
 
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
-    resolver = policy(1, statues=True, pool=["Hammer"])  # type: ignore[no-untyped-call]
+    resolver = policy(1, statues=True, pool=["Sword"])  # type: ignore[no-untyped-call]
     target = SimpleNamespace(access_rule=lambda state: True)
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy=resolver.policy,
@@ -234,3 +234,143 @@ def test_unsupported_statue_policy_rejects_or_stays_closed_without_fallback(
         rules.install_extra_traversal_rules(world)
         state = SimpleNamespace(has=lambda name, player: True, can_reach_region=lambda name, player: True)
         assert not target.access_rule(state)
+
+
+def test_local_shuffled_doo_missile_reaches_exact_712_with_permission() -> None:
+    graph = room_traversal_graph("metal_707_to_712", "local_doo_missile")
+    resolver = policy(1, pool=["Missile"])
+    owned = frozenset({"Missile Ability"})
+    endpoint, = graph.required_targets
+    assert graph.access_region == "REGION_MOONLIGHT_MANSION/ROOM_2_04"
+    assert [(s.source_key, s.identity) for s in graph.placements] == [("WADDLE_DOO", "0x088BCCDC")]
+    assert sum(route.room_transition for route in graph.routes) == 0
+    assert graph.evaluate(resolver, owned, True, advanced_logic=False).reaches(endpoint)
+    assert not graph.evaluate(resolver, frozenset(), True, advanced_logic=False).reaches(endpoint)
+    assert not graph.evaluate(SourcePolicy({"mode": 0}), owned, True, advanced_logic=False).reaches(endpoint)
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
+def test_east_statue_hammer_exact_712_generator_and_tracker(monkeypatch, tmp_path, gating, keys):
+    from ..traversal_rules import witness_access_rule
+    from ..traversal_data import graph_items, room_traversal_graph
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    opts = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 174, [opts])
+    tracker = _rebuild_filled_archive(decoded, original)
+    expected = (frozenset(decoded["locations"][1]), True)
+    graph = room_traversal_graph(TARGET, "east_statue_hammer", bool(keys))
+    assert graph.access_region == CENTRAL
+    source, = graph.placements
+    target, = graph.required_targets
+    transitions = [route for route in graph.routes if route.room_transition]
+    assert source.identity == "0x088BDE14" and len(transitions) == 3  # two after acquisition
+    timed = next(route for route in graph.routes if route.target == "metal_707:east_hammer_timed_passage")
+    metal = next(route for route in graph.routes if route.capability == "metal")
+    assert timed.capability is None and metal.source == timed.target
+    owned = graph_items(graph) | {"Hammer Ability"}
+
+    for world in (original, tracker):
+        _, checks, goal = _swept_state(world)
+        assert (checks, goal) == expected
+        kirby = world.worlds[1]
+        resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        assert resolver.grant("STATUE:353901", lambda _: True).guaranteed == {"Hammer"}
+        assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(target)
+        for missing in owned:
+            assert not graph.evaluate(resolver, owned - {missing}, True, advanced_logic=False).reaches(target)
+        for omitted in (timed, metal):
+            blocked = replace(graph, routes=tuple(route for route in graph.routes if route != omitted))
+            assert not blocked.evaluate(resolver, owned, False).reaches(target)
+
+        # An entrance after the timed wall cannot satisfy independent Central access.
+        access = {"REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
+                  "REGION_MOONLIGHT_MANSION/ROOM_2_13"}
+        state = SimpleNamespace(has=lambda item, _: item in owned,
+                                can_reach_region=lambda region, _: region in access)
+        witness = witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
+        assert not witness(state)
+        access.add(CENTRAL)
+        assert witness(state)
+
+
+@pytest.mark.parametrize("mode,statues,pool", [(0, False, ["Hammer"]), (1, True, ["Sword"]),
+                                              (2, False, ["Hammer"]), (2, True, ["Hammer"])])
+def test_east_statue_hammer_707_rejects_wrong_and_live_grants(mode, statues, pool):
+    graph = room_traversal_graph(TARGET, "east_statue_hammer")
+    resolver = policy(mode, statues=statues, pool=pool, weight=0)
+    grant = resolver.grant("STATUE:353901", lambda _: True)
+    assert grant.randomized or grant.guaranteed != {"Hammer"}
+    target, = graph.required_targets
+    assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(target)
+
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
+def test_short_upper_batty_smash_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 187, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    graph = room_traversal_graph(TARGET, "short_upper_batty_smash", bool(keys))
+    assert graph.access_region == CENTRAL
+    source, = graph.placements
+    assert (source.identity, source.source_key, source.renewable) == ("0x088BCA2C", "BATTY", False)
+    node_rooms = {node.key: node.room for node in graph.nodes}
+    assert [(node_rooms[r.source], node_rooms[r.target]) for r in graph.routes if r.room_transition] == [
+        (801, 790), (790, 706), (706, 707),
+    ]
+    assert graph.required_guaranteed_source == ("BATTY", "Smash") and graph.requires_fixed_grant
+    assert graph.routes[1].required_equipment == {"Normal"}
+    timed, bank, mirror = graph.routes[-3:]
+    assert timed.capability is None and timed.target == bank.source
+    assert bank.allowed_abilities == {"Smash"} and bank.water_state == "dry"
+    assert graph.required_targets == {mirror.target}
+    assert all(r.opens is None for r in graph.routes) and not any(r.source == mirror.target for r in graph.routes)
+    required = {"Moonlight Mansion - Hub Connection"}
+    if keys:
+        required.add("Moonlight Mansion - Area Key")
+    assert graph_items(graph) == required
+    owned = frozenset(required | {"Smash Ability"})
+    for multiworld in (original, tracker):
+        kirby = multiworld.worlds[1]
+        raw = kirby._enemy_copy_ability_policy
+        resolver = SourcePolicy.for_world(kirby, raw)
+        assert resolver.grant("BATTY", lambda _: True).guaranteed == {"Smash"}
+        result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
+        assert any(pos.node == mirror.target and pos.carried_room_transitions == 1 for pos in result.positions)
+        for missing in required:
+            assert not graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(mirror.target)
+        assert not graph.evaluate(resolver, frozenset(required), True).reaches(mirror.target)
+        for omitted in (timed, bank, mirror):
+            blocked = replace(graph, routes=tuple(r for r in graph.routes if r != omitted))
+            assert not blocked.evaluate(resolver, owned, False).reaches(mirror.target)
+        for wrong in (policy(0), policy(1, pool=["Sword"]), policy(2, pool=["Smash"]),
+                      policy(2, pool=["Smash"], weight=100)):
+            assert not graph.evaluate(wrong, owned, False, allow_documented_retries=True).reaches(mirror.target)
+        state = SimpleNamespace(has=lambda item, _: item in owned,
+                                can_reach_region=lambda region, _: region == EXIT)
+        witness = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=False, advanced=False)
+        assert not witness(state)
+        state.can_reach_region = lambda region, _: region == CENTRAL
+        assert witness(state)
+        actual, _, _ = _swept_state(multiworld)
+        target = multiworld.get_entrance(f"{OWNER} -> {EXIT}", 1)
+        assert target.can_reach(actual)
+        with monkeypatch.context() as cut:
+            cut.setattr(target, "access_rule", lambda _: False)
+            pre_target, _, _ = _swept_state(multiworld)
+            assert pre_target.can_reach_region(CENTRAL, 1)
+            assert all(pre_target.has(item, 1) for item in required)

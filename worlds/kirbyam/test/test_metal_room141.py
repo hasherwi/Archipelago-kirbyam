@@ -160,3 +160,64 @@ def test_reverse_bomb_crossing_starts_with_fresh_intact_wall() -> None:
     end = record["segments"][-1]["checkpoints"][-1]
     assert end["room"] == 141 and end["ability"] == 0 and end["hp"] == 6
     assert (end["x"], end["y"]) == (544.9140625, 56.99609375)
+
+
+@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
+def test_west_statue_smash_generation_and_tracker(monkeypatch, tmp_path, gating, keys) -> None:
+    from types import SimpleNamespace
+
+    from ..traversal_data import has_graph_access
+    from ..traversal_rules import witness_access_rule
+    from .test_cutter_progression import _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
+                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
+                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
+    original, decoded, _ = _generate(monkeypatch, tmp_path, 105100, [options])
+    tracker = _rebuild_filled_archive(decoded, original)
+    locations = frozenset(decoded["locations"][1])
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    for multiworld in (original, tracker):
+        kirby = multiworld.worlds[1]
+        policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
+        state = _swept_state(multiworld)[0]
+        assert policy.grant("STATUE:3538FC", lambda _: True).guaranteed == {"Smash"}
+        for name in ("metal_141_left_forward", "metal_141_right_forward"):
+            graph = room_traversal_graph(name, "west_statue_smash", bool(keys))
+            assert has_graph_access(kirby, state, graph)
+            assert graph.access_region == "REGION_RAINBOW_ROUTE/ROOM_1_42"
+            source, = graph.placements
+            assert source.identity == "0x088B7DA0"
+            target, = graph.required_targets
+            owned = frozenset({"Smash Ability"})
+            assert graph.evaluate(policy, owned, bool(gating), advanced_logic=False).reaches(target)
+            # Inventory and even the far side cannot bootstrap the west statue.
+            reachable = {LOWER, INNER, EAST}
+            control = SimpleNamespace(has=lambda item, _: item in owned,
+                                      can_reach_region=lambda region, _: region in reachable)
+            route = witness_access_rule(kirby, policy, (graph,), bool(gating), retries=True, advanced=False)
+            assert not route(control)
+            reachable.add(graph.access_region)
+            assert route(control)
+            assert not graph.evaluate(policy, frozenset(), True, advanced_logic=False).reaches(target)
+            stock = SourcePolicy({"mode": 0})
+            assert not graph.evaluate(stock, owned, False, allow_documented_retries=True).reaches(target)
+            assert not replace(graph, placements=(replace(source, node=target),)).evaluate(
+                policy, owned, False).reaches(target)
+
+    reverse = row_for("metal_141_left_reverse")
+    assert "west_statue_smash" not in reverse["graphs"]
+
+
+@pytest.mark.parametrize("mode,statues,pool", [(0, False, ["Smash"]), (1, True, ["Hammer"]), (2, False, ["Smash"]), (2, True, ["Smash"])])
+def test_west_statue_smash_rejects_wrong_or_live_grant(mode, statues, pool) -> None:
+    from .test_traversal import policy
+
+    resolver = policy(mode, statues=statues, pool=pool, weight=0)
+    grant = resolver.grant("STATUE:3538FC", lambda _: True)
+    assert grant.randomized or grant.guaranteed != {"Smash"}
+    graph = room_traversal_graph("metal_141_left_forward", "west_statue_smash")
+    target, = graph.required_targets
+    assert not graph.evaluate(resolver, frozenset(), False, allow_documented_retries=True).reaches(target)

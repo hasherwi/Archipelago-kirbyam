@@ -1,5 +1,8 @@
 """A beatable minimal seed and an all-inventory state do not prove all checks."""
 
+import json
+import logging
+from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
@@ -196,3 +199,147 @@ def test_successful_production_audit_never_constructs_all_inventory(monkeypatch:
     place(multiworld, add_check(multiworld, "Open check"), "Filler", classification=ItemClassification.filler)
     monkeypatch.setattr(multiworld, "get_all_state", lambda: pytest.fail("Success needs only the actual fill sweep"))
     validate_all_checks(multiworld, (1,))
+
+
+@pytest.mark.parametrize("case", ["50", "232", "303"])
+def test_minimal_fill_avoids_reproduced_progression_cycles(caplog, monkeypatch, tmp_path, case) -> None:
+    """Replay the Cabbage hub cycle and the direct Wheel and Mustard self-locks."""
+    import settings
+    import Utils
+    import yaml
+
+    from .. import KirbyAmWorld, check_accessibility
+    from ..generation_logging import GENERATION_DIAGNOSTIC
+    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    fixtures = Path(__file__).with_name("data") / "minimal_fill_replays.yaml"
+    replay = yaml.safe_load(fixtures.read_text(encoding="utf-8"))[case]
+    monkeypatch.setattr(settings, "skip_autosave", True)
+    monkeypatch.setattr(settings, "no_gui", True)
+    monkeypatch.setattr(Utils, "init_logging", lambda *args, **kwargs: None)
+    filename = f"{case}-0.yaml"
+    player_yaml = tmp_path / filename
+    player_yaml.write_text(yaml.safe_dump(replay["player_yaml"], sort_keys=False), encoding="utf-8")
+
+    real_validate = check_accessibility.validate_all_checks
+    exact_placements = replay["locked_placements"]
+    expected_dependencies = {}
+    legacy = True
+    generated = None
+
+    def inspect(multiworld, players):
+        nonlocal generated
+        assert multiworld.worlds[1].options.accessibility == Accessibility.option_minimal
+        assert not {item.code for item in multiworld.precollected_items[1]} & set(exact_placements.values())
+        audit = audit_local_checks(multiworld, 1)
+        assert audit.inventory_unreachable == audit.unfilled == ()
+        addressed = {location.address: location for location in multiworld.get_locations(1) if location.address}
+        if legacy:
+            assert len(audit.progression_unreachable) == replay["stranded_checks"]
+            for location, item in exact_placements.items():
+                assert addressed[location].name in audit.progression_unreachable
+                assert addressed[location].item.code == item
+                expected_dependencies[addressed[location].item.name] = addressed[location].name
+        else:
+            assert audit.progression_unreachable == ()
+            generated = multiworld
+        real_validate(multiworld, players)
+
+    monkeypatch.setattr(check_accessibility, "validate_all_checks", inspect)
+    baseline = tmp_path / "baseline"
+    with monkeypatch.context() as previous:
+        # These Off/Advanced Shuffle profiles did not request full fill before the fix.
+        previous.setattr(KirbyAmWorld, "fill_hook", lambda self, *args: None)
+        with (caplog.at_level(logging.INFO, logger="Kirby & The Amazing Mirror"),
+              pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError, match="all-check validation failed")):
+            generate_archive_from_fixture(player_yaml, baseline, replay["seed"], player_filename=filename)
+    assert not list(baseline.glob("*.zip"))
+    reports = [json.loads(record.message[len(GENERATION_DIAGNOSTIC):]) for record in caplog.records
+               if record.message.startswith(GENERATION_DIAGNOSTIC)]
+    failure, = [report for report in reports if report["kind"] == "check_accessibility_failure"]
+    probe = failure["placed_progression_probe"]
+    assert 1 <= probe["tested"] <= min(32, probe["candidate_count"])
+    assert len(probe["immediate_unlocks"]) <= 5
+    for item, check in expected_dependencies.items():
+        row, = [row for row in probe["immediate_unlocks"] if row["item"] == item]
+        assert row["opens_own_placement"] == [check]
+        assert row["placement_checks"] == [check]
+        assert row["owner"] == 1
+        assert row["immediate_check_count"] == (353 if case == "50" else 1)
+
+    legacy = False
+    archive = generate_archive_from_fixture(player_yaml, tmp_path / "fixed", replay["seed"], player_filename=filename)
+    decoded = load_multidata_from_archive(archive)
+    placed = {item for item, owner, _ in decoded["locations"][1].values() if owner == 1}
+    assert set(exact_placements.values()) <= placed
+    assert generated is not None
+    tracker = _rebuild_filled_archive(decoded, generated)
+    assert _swept_state(tracker)[1:] == _swept_state(generated)[1:] == (frozenset(decoded["locations"][1]), True)
+
+@pytest.mark.parametrize(("case", "self_locked"), [
+    ("242", ("Moonlight Mansion - Goal Game 2", "Rainbow Route East - Hub Connection")),
+    ("394", ("Candy Constellation Sound Player - Big Chest", "Stone Ability")),
+    ("490", None),
+])
+def test_dark_mind_minimal_fills_optional_branches(tmp_path, monkeypatch, case, self_locked):
+    import settings
+    import Utils
+    import yaml
+
+    from .. import KirbyAmWorld, check_accessibility
+    from ..options import Goal
+    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    fixtures = Path(__file__).with_name("data") / "minimal_fill_replays.yaml"
+    replay = yaml.safe_load(fixtures.read_text(encoding="utf-8"))[case]
+    filename = f"{case}-0.yaml"
+    source = tmp_path / filename
+    source.write_text(yaml.safe_dump(replay["player_yaml"], sort_keys=False), encoding="utf-8")
+    monkeypatch.setattr(settings, "skip_autosave", True)
+    monkeypatch.setattr(settings, "no_gui", True)
+    monkeypatch.setattr(Utils, "init_logging", lambda *args, **kwargs: None)
+    before = True
+    generated = None
+    prior_start = None
+    real_validate = check_accessibility.validate_all_checks
+
+    def inspect(multiworld, players):
+        nonlocal generated, prior_start
+        world = multiworld.worlds[1]
+        assert world.options.goal.value == Goal.option_dark_mind
+        assert world.options.accessibility == Accessibility.option_minimal
+        precollected = sorted(item.code for item in multiworld.precollected_items[1])
+        audit = audit_local_checks(multiworld, 1)
+        assert audit.inventory_unreachable == audit.unfilled == ()
+        if before:
+            prior_start = precollected
+            assert len(audit.progression_unreachable) == replay["stranded_checks"]
+            if self_locked:
+                check_name, item_name = self_locked
+                state, _, _ = _swept_state(multiworld)
+                check = multiworld.get_location(check_name, 1)
+                assert check.item.name == item_name and not check.can_reach(state)
+                state.collect(check.item, prevent_sweep=True)
+                assert check.can_reach(state)
+        else:
+            assert precollected == prior_start
+            assert not audit.progression_unreachable
+            generated = multiworld
+        real_validate(multiworld, players)
+
+    monkeypatch.setattr(check_accessibility, "validate_all_checks", inspect)
+    rejected = tmp_path / "rejected"
+    with monkeypatch.context() as previous:
+        previous.setattr(KirbyAmWorld, "fill_hook", lambda self, *args: None)
+        with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError):
+            generate_archive_from_fixture(source, rejected, replay["seed"], player_filename=filename)
+    assert not list(rejected.glob("*.zip"))
+
+    before = False
+    archive = generate_archive_from_fixture(source, tmp_path / "fixed", replay["seed"], player_filename=filename)
+    decoded = load_multidata_from_archive(archive)
+    assert generated is not None
+    tracker = _rebuild_filled_archive(decoded, generated)
+    assert _swept_state(tracker)[1:] == _swept_state(generated)[1:] == (frozenset(decoded["locations"][1]), True)

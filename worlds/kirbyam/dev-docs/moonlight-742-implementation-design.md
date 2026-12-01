@@ -174,3 +174,55 @@ not prove the main Flamer is renewable. A future live-random witness may
 investigate the actual main Flamer's offscreen respawn contract and safe Normal
 reacquisition, then add explicit retry evidence if warranted. No such retry,
 renewability, room-reset or mixed-pool guarantee is installed by this increment.
+
+## Standard carry trial: lower-to-Warp only
+
+The paired generator/Tracker trial applies the three-crossing cutoff only
+to `metal_742_lower_to_warp`; it leaves the separate Sparerib target alone.
+Off keeps the original n741 main Flamer. In Standard Shuffle 105100
+(0% No Ability Weight, Area Keys off or on), the uncapped seed gives that
+Flamer Stone. With the proposed cutoff, the existing Shuffle solver gives
+it Burning instead. Both fresh capped seeds reach the exact directed
+entrance, every check, and the goal in the generator and Tracker. Shuffle
+1197 at 99% also repairs the Flamer from UFO to Burning.
+
+The cap is not ready across supported modes:
+
+- Standard Shuffle 1197 at 100% with either statue setting emits an uncapped
+  archive and reaches Warp. The cap newly refuses generation during
+  reviewed-source assignment. The n741 Flamer has no ability outcome.
+- Standard Completely Random 517 at 0%, Full accessibility and Area Keys on,
+  emits an uncapped archive. The staged cap fails source validation: the
+  n741 finite Flamer can roll Burning among 25 outcomes, but no safe
+  acquisition retry is reviewed. With Minimal and keys off, seed 517 can
+  still generate with the staged cap, but this directed entrance disappears
+  in both the generator and Tracker; the checks, goal, and archive placements
+  still match. This does not prove the route remains usable.
+- Standard Completely Random 1197 at 100%, Minimal and randomized statues,
+  likewise loses this entrance without losing its archived checks or goal.
+  Its Flamer pool is empty. A different fill cannot create Burning there.
+
+The existing local action starts from the original n741 corridor Flamer
+`0x088BD8AC` at (200,224), then takes (1,17) to clean n742 (30,29).
+It needs Burning for the shaft and F5 before crossing (27,2) into n705.
+A directed tile-door search over n742 and its three-hop predecessors
+(n741, n712 and n707) finds no static copy statue there. The two n712
+stock Burning templates share FLAMER's grant policy and do not solve
+100%. The closest possible existing hub witness at n790 still takes
+five carry crossings before the F5 action; the stock n592 Burning source
+takes seven along n592 -> n801 -> n790 -> n706 -> n707 -> n712 -> n741 -> n742.
+
+**Next native test, for positive live support only:** reach the original
+n741 main Flamer independently from n712, swallow it on a non-Burning
+outcome, then test whether ordinary movement or an exact n712 return
+renews that original template and preserves the clean lower route. Record
+the original Flamer spawn bit, source side, room lifetime and a later
+actual Burning intake, then follow the existing clean Warp sequence.
+Reaching generic n742, the upper-return arrival (19,8), or another Warp
+entrance cannot stand in for this directed check. If no repeat is verified,
+continue to treat the Flamer as finite. A repeat would not help at 100%;
+that profile needs a separate ability-independent or eligible short
+source witness.
+
+The [paired replay](../test/test_warp742_carry_replay.py) does not enable the
+cap, change source policy, or alter timing in production.

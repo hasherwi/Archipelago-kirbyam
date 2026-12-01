@@ -114,6 +114,44 @@ terminal, with no persistent opened flag, new source, dropped-star recovery or
 implicit reset. Each graph has 19 nodes, 33 routes and 30 real renewable statues.
 No kernel, cache, source-outcome, option or starting-inventory change is needed.
 
+## Independent west Flamer route via right-top arrival
+
+A separate stock-source controller witness (SHA-256
+`ade29938d68606f4a9f5506f9090683d7b27af961ae5b89385372ad98039d404`)
+swallows the west Flamer at native 702 template `0x088BDE80` (168,288).
+It retains Burning and 9 HP through the west 702 mirror (2,11) to lower
+706 (25,19), then the 706 mirror (1,18) to 708 right-top (43,3).
+From that exact arrival, it descends the right shaft to (697.996,456.996).
+Two independent continuations hit Bomb C with Burning, respectively crossing
+the closing divider to the (22,28) doorway into 743 main, and staying on
+its right to take (28,28) into the dead end. Neither continuation breaks
+the F5 metal barrier. These are separate terminal optional traversal graphs,
+not proof of repeatable acquisition, a shared open state, or a new F5 bypass.
+
+The same carrier also returns up the right shaft and uses (43,2) to 706
+lower. The existing right-top-to-706 adjacency already covers this endpoint
+and remains available without Burning; the certified detached climb gives
+no new Metal or 707 route. No generic RIGHT_TOP descent or bottom-side join
+is granted.
+
+### Standard carry guard on the optional right C dead end
+
+The exact `bomb_708_right_c_dead_end` exit now uses the three-native-room
+Standard guard, matching the already capped optional right C main branch.
+Its two-crossing west Flamer witness is unchanged. The independent
+`normal_from_right_top` witness from the actual n706 lower arrival is also
+unchanged: Normal activates C and takes n708 `(28,28)` from the right bank.
+It gives neither the main branch nor a crossing through the metal divider.
+
+The [paired generation test](../test/test_metal_room708.py) compares the
+actual filled archive and Tracker with and without this one flag in Off,
+Shuffle, and Completely Random (including 100% No Ability Weight), and
+checks Advanced separately. The sampled check placements, slot settings,
+precollects, all-check reachability, and goal are identical. A synthetic
+four-crossing negative control for each copy witness is rejected in
+Standard and retained in Advanced; it is not a new physical route. No
+other n708 entrance, check, timing, or source roster changes.
+
 ## Remaining qualifications
 
 Fresh right-to-left metal passage, RIGHT_TOP descent, bottom-return ascent and
@@ -162,3 +200,112 @@ P1-owned Stone effects with no foreign caster, and audits both renewable Hammer
 205/228 carriers. It preserves all original source/fixture and reset limits.
 These are exact-trace audits, not a claim about all possible AI mechanisms or
 unreviewed routes. No AI-isolation patch is substituted in these replays.
+
+## Short Missile and independent Normal approaches (#1170)
+
+The original Golem in the Moonlight entry (native 195, template
+`0x088BC580`) grants Missile in Shuffled seed 1078. Its real swallow and the
+door `195 (28,8) → 708 (3,24)` are a one-native-transition carrier to the
+west bank. The same native F5 cells (36–37,23), doors, and timers were
+unchanged. Normal in vanilla does not make this Golem a Missile source.
+The current source policy and Missile permission must both allow it.
+
+- Forward exit: Missile crosses both F5s; the right shaft reaches
+  `708 (43,2) → 706 lower` at 2 HP.
+- C main: Missile from the right bank beats the closing divider. Door
+  `708 (22,28) → 743 main` reaches the main compartment; it does not prove
+  the following lever. Both endpoints use trace SHA-256
+  `9ea3ec9f8a14acf850130dbd45eeb0584fcad682242ce52e2d69c5a52c1737a0`.
+- C dead end from the west: Missile reaches the bank, Kirby drops it, and
+  Normal takes `708 (28,28) → 743 dead end`. It is not the same as C main.
+  Trace SHA-256 `f6790833e54b868e9ccf2eef96aaee989389c6bf0e3a86965cde7d6d26618edb`.
+- Independent right-top arrival: Normal can descend, fly back to the actual
+  lower-706 return, and in a separate branch use crouch-slides and take the
+  C dead-end door with F5 intact. C main did not pass in the attempted
+  timings. Trace SHA-256 `ff7cc3a5f7239bb8c9ff899c2929424dce30d307c30e18fe24fba95e945b1cf2`.
+
+A separate Normal→Golem→Stone attempt carried one door and reached the exact
+west stance. Grounded and rising/falling contact left both side-wall F5s intact;
+the solid cap blocked the tested vertical drop. No Stone crossing is modeled.
+
+In Moonlight 2-04, a local Waddle Doo (`0x088BCCDC`, native 707) granted
+Missile in Shuffled seed 1087. From the canonical west arrival, Normal cleared
+the three western ordinary blocks before acquiring it. Kirby then beat the
+stock timed slider and upper F5 wall and used `707 (72,2) → 712`. This is the
+native room visit for AP check 3961066, not a live server acknowledgement; the
+test had RoomSanity off. No ability carry is needed before the obstacle.
+Trace SHA-256 `2f2699d2e194f8f0547a8d4b054bfbb953d830a3cdaf5d7735350fd6847d622a`.
+
+
+## Fixed Shuffle east Hammer
+
+The new alternatives require an independent Central Circle start with the
+Moonlight Mansion Hub Connection and, if enabled, its Area Key. The native
+801 (28,11) mirror enters n790 at (9,3). A separate genuine AP-owned Central
+entry was observed in seed 517. In a startup-only seed 174 replay starting at
+that exact n790 landing, Normal Kirby reached the original east statue
+(0x088BDE14, STATUE:353901) and acquired the assigned Hammer at frame 1196,
+HP6, with standard controls and no memory writes. The route does not assume
+that a lower n706 arrival can reach the upper passage to n790, or that n790
+can be reached through an n708 target that itself needs Hammer.
+
+The seed 174 carrier replay, with Standard fixed Shuffle and randomized
+statues, starts separately beside the east statue. Actual n790 to n740 to
+n708-west gives two carried room transitions. A P1 hurt guard was used during
+the named approach portions only, not for the metal or either door suffix.
+Hammer clears the two original F5 tiles at (36-37,23) at frame 5893. In two
+matched trials, the exact C switch triggered at frame 6605 before the
+(28,28) door reached n743 DEAD_END at frame 6951 (x184, y40.996). The
+separate forward suffix takes (43,2) to n706 LOWER at frame 6816
+(x40, y296.996). Omitting the corresponding attack or doorway interaction
+leaves the expected obstacle intact or Kirby in n708. Trace SHA-256:
+87c0aa39170c2096da83d53f5936e0a633de105bd4900a239f9d6f036d4bd78e;
+combined endpoint trace:
+6e1bda550cf62fd7355f358bcf9df34879968863c9928d7d37a9f2583c5d8610.
+
+The production requirements are exact fixed Hammer, permission when gated,
+and the guarded Central feeder. Physical replay was ungated, Area Keys off.
+This says nothing about live draws, a C-free route, n743 MAIN, its lever or
+any chest, persistence or reverse traversal, or an AP acknowledgment.
+This n708 proof alone did not recover exact fuzz seed 361512893: it replaces
+the DEAD_END demand but not the separate n743 MAIN Golem Missile demand.
+The independent n707 Hammer proof then relieved the Waddle Doo demand,
+allowing the retained Golem Missile route to serve MAIN.
+
+## Fixed Shuffle Frosty Missile
+
+An independent Central Circle Moonlight landing uses the same Hub Connection
+and optional Area Key as the east statue branch, but does not use the statue.
+In generated seed 283, Normal Kirby takes n790 (1,8) to n740 (44,6), clears
+the original east F0 by crouch-slide and the upper F1 by puff, defeats the
+original Mr. Frosty (0x088BD6F8) with spat ice as ammunition, and directly
+inhales the defeated parent to get its fixed Missile. Ice projectiles are
+never used to copy an ability. The only equipped room carry is n740 (1,8)
+to n708 (32,3).
+
+Retain Missile down the n708 ladders, slide through the approach F1, and
+use Missile on the original west F5 bank. Drop into the east pit, slide
+through the original outer F1, and launch Left+B from x568, crossing the
+stock closing C divider. Cancel Missile and take the actual (22,28) mirror
+to n743 MAIN, distinct from DEAD_END. Production accepts only a fixed
+parent grant of Missile and, when enabled, its equipment permission. The
+Missile unlock participates in fill for this witness only with gating on,
+the exact MAIN entrance defined, and that fixed source actually granting
+Missile. Native
+replay did not deliver AP items, exercise keys/gating, touch the lever, or
+establish an exit, reverse opening, persistent C state, or AP receipt.
+
+Two identical cold runs from the canonical n790 landing plus three matched
+omissions verify the F5 attack, C rocket and final Up are each necessary for
+this controller sequence. Defeated parent callback at f5035, n708 arrival
+f5483, two F5 clears f7491/f7500, stock C activation f8020 and divider
+crossing f8049 before closure f8050/f8056, then n743 (6,3) f8120 with
+Missile and 6 HP. The P1 hurt guard was limited to f1338-1714, f1768-5224
+and f5542-7408; off at the carry mirror, F5 bank, C crossing and MAIN
+endpoint. Native trace SHA-256
+`dcab6d63e243c1768d2a0a626867c2955a031f3a5b4638e3e21e4488e9939832`.
+
+Archived fuzz case 2 (831451984) now satisfies the initial MAIN route with
+its fixed Frosty Missile. The bounded assignment search still reaches its
+unchanged 640-evaluation limit with 13 other initial targets unresolved; no
+archive or Tracker result exists for that input.

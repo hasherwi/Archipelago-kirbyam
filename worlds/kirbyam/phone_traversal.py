@@ -1,22 +1,133 @@
 """One qualified Phone cooperation witness, not a generic helper capability.
 
-All seeds require Phone ownership on the 146 lower-pocket edge; only the
-qualified profile adds the reviewed cooperation witness. This does not assert Phone necessity: unqualified solo/ambient-helper
-histories remain unmodeled, not physically impossible. The witness uses a
-post-tutorial same-file reset (three batteries), two calls, native Sir Kibble
-Cutter for the approach, then human Normal and collective inhale. Helpers do
-not supply attacks, equipment or discarded-star sources to this rule.
+All seeds require Phone and a charge source on the 146 lower-pocket edge.
+Only the qualified profile adds the reviewed cooperation witness. This does not
+assert Phone necessity: unqualified solo/ambient-helper histories remain
+unmodeled, not physically impossible. Generation requires a repeatable Goal
+Game before the Phone gate; battery consumables do not replace that route.
+Helpers do not supply attacks, equipment or discarded-star sources to this
+rule.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from functools import cache
+import json
 from typing import Any
 
-PHONE = "Phone a Friend"
-EAST_HUB = "Rainbow Route East - Hub Connection"
-MOONLIGHT_KEY = "Moonlight Mansion - Area Key"
-SOURCE_REGION = "REGION_RAINBOW_ROUTE/ROOM_1_42"
-MAIN = "REGION_MOONLIGHT_MANSION/ROOM_2_18"
-POCKET = "REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT"
+from BaseClasses import ItemClassification
+
+from .data import LocationCategory, data, load_json_data
+from .enemy_ability_data import ABILITY_SOURCES
+from .enemy_health_scaling import ENEMY_HEALTH_MULTIPLIER_DEFAULT
+from .options import AbilityGating, AbilityRandomizationMode
+
+
+@dataclass(frozen=True)
+class PhoneCooperationWitness:
+    hub_connection: str
+    area_key: str
+    source_region: str
+    options: tuple[tuple[str, int], ...]
+    source_key: str
+    ability: str
+
+
+@dataclass(frozen=True)
+class PhoneChargeData:
+    phone: str
+    battery: str
+    main: str
+    pocket: str
+    check: str
+    witness: PhoneCooperationWitness
+
+
+def _item_label(key: object, tag: str, classification: ItemClassification) -> str:
+    code = data.item_key_to_id.get(key) if isinstance(key, str) else None
+    item = data.items.get(code) if code is not None else None
+    if item is None or tag not in item.tags or item.classification != classification:
+        raise ValueError(f"Phone logic item {key!r} must resolve to a {tag} {classification.name} item")
+    return item.label
+
+
+def _cooperation_witness(raw: object) -> PhoneCooperationWitness:
+    if not isinstance(raw, dict) or set(raw) != {
+        "hub_connection", "area_key", "source_region", "options", "guaranteed_source"
+    }:
+        raise ValueError("Invalid Phone cooperation witness fields")
+    region = raw["source_region"]
+    if not isinstance(region, str) or region not in data.regions:
+        raise ValueError("Phone cooperation source_region must be a known region")
+    # Only the witnessed stock enemy/HP profile is reviewed. Do not infer
+    # support for another profile from a merely well-typed JSON edit.
+    stock_profile = {
+        "ability_randomization_mode": AbilityRandomizationMode.option_off,
+        "ability_gating": AbilityGating.option_false,
+        "enemy_health_multiplier": ENEMY_HEALTH_MULTIPLIER_DEFAULT,
+    }
+    options = raw["options"]
+    if (not isinstance(options, dict) or options != stock_profile
+            or any(type(value) is not int for value in options.values())):
+        raise ValueError("Phone cooperation options must declare the exact stock profile")
+    pair = raw["guaranteed_source"]
+    if (not isinstance(pair, dict) or set(pair) != {"source_key", "ability"}
+            or not all(isinstance(value, str) and value for value in pair.values())
+            or not any(source.key == pair["source_key"] and source.can_be_swallowed
+                       and source.default_ability_name == pair["ability"] for source in ABILITY_SOURCES)):
+        raise ValueError("Phone cooperation guaranteed_source must match a canonical native copy grant")
+    return PhoneCooperationWitness(
+        _item_label(raw["hub_connection"], "HubConnections", ItemClassification.progression),
+        _item_label(raw["area_key"], "AreaKeys", ItemClassification.progression),
+        region, tuple((name, options[name]) for name in stock_profile), pair["source_key"], pair["ability"],
+    )
+
+
+@cache
+def _charge_data() -> PhoneChargeData:
+    raw = load_json_data("phone_logic.json")
+    if not isinstance(raw, dict) or type(raw.get("schema")) is not int or raw["schema"] != 1:
+        raise ValueError("Unsupported Phone charge logic data")
+    rows = raw.get("phone_required_checks")
+    # This version binds the single currently modeled Phone route.
+    if not isinstance(rows, list) or len(rows) != 1:
+        raise ValueError("Phone charge schema 1 requires exactly one check")
+    row = rows[0]
+    if not isinstance(row, dict) or row.keys() != {"from_region", "to_region", "check", "check_route"}:
+        raise ValueError("Invalid Phone check and entrance declaration")
+    phone = _item_label(raw.get("phone_item"), "Phone", ItemClassification.progression)
+    battery = _item_label(raw.get("battery_item"), "Battery", ItemClassification.useful)
+    witness = _cooperation_witness(raw.get("cooperation_witness"))
+    if raw.get("repeatable_refill_category") != "GOAL_GAME":
+        raise ValueError("Phone refill category must be GOAL_GAME")
+    main, pocket, check = row["from_region"], row["to_region"], row["check"]
+    if main not in data.regions or pocket not in data.regions[main].exits:
+        raise ValueError("Phone charge data refers to an unknown entrance")
+    route = row["check_route"]
+    if not isinstance(route, list) or any(not isinstance(region, str) for region in route):
+        raise ValueError("Phone-required check route must list region keys")
+    # The Phone is needed at the gate, not when opening the downstream chest.
+    # Verify its directed exit sequence without moving the gate onto the award.
+    owner = pocket
+    visited = {main, pocket}
+    for region in route:
+        if region in visited or region not in data.regions[owner].exits:
+            raise ValueError("Phone-required check route must follow directed exits from the gate")
+        visited.add(region)
+        owner = region
+    location = data.locations.get(check)
+    if location is None or location.parent_region != owner or check not in data.regions[owner].locations:
+        raise ValueError("Phone-required check must belong to the end of its declared route")
+    return PhoneChargeData(phone, battery, main, pocket, check, witness)
+
+
+_PHONE_DATA = _charge_data()
+_WITNESS = _PHONE_DATA.witness
+PHONE, BATTERY = _PHONE_DATA.phone, _PHONE_DATA.battery
+MAIN, POCKET, PHONE_CHECK = _PHONE_DATA.main, _PHONE_DATA.pocket, _PHONE_DATA.check
+EAST_HUB, MOONLIGHT_KEY = _WITNESS.hub_connection, _WITNESS.area_key
+SOURCE_REGION = _WITNESS.source_region
+_REFILL_CATEGORY = LocationCategory.GOAL_GAME
 ENTRANCE = f"{MAIN} -> {POCKET}"
 
 
@@ -26,8 +137,7 @@ def _value(world: Any, name: str, default: Any = None) -> Any:
 
 
 # Player damage in a replay is execution history, not an acquisition prerequisite.
-_PROFILE = {"ability_randomization_mode": 0, "ability_gating": 0,
-            "enemy_health_multiplier": 100}
+_SIGNATURE_OPTIONS = (*(name for name, _ in _WITNESS.options), "room_sanity")
 
 
 def validate_phone_profile(world: Any, *, require_policy: bool = False) -> bool:
@@ -36,9 +146,7 @@ def validate_phone_profile(world: Any, *, require_policy: bool = False) -> bool:
     Valid other profiles remain supported. Malformed or changed installed
     profiles cannot publish a stale qualified rule.
     """
-    import json
-    values = {name: _value(world, name)
-              for name in (*_PROFILE, "room_sanity")}
+    values = {name: _value(world, name) for name in _SIGNATURE_OPTIONS}
     for name, value in values.items():
         if type(value) is not int:
             raise ValueError(f"Phone route profile requires canonical {name}")
@@ -61,31 +169,43 @@ def validate_phone_profile(world: Any, *, require_policy: bool = False) -> bool:
     installed = getattr(world, "_phone_route_signature", None)
     if installed is not None and signature != installed:
         raise ValueError("Phone route profile changed after rule installation")
-    return (all(values[name] == value for name, value in _PROFILE.items())
-            and source.grant("SIR_KIBBLE", lambda _: True).guaranteed == frozenset({"Cutter"}))
+    return (all(values[name] == value for name, value in _WITNESS.options)
+            and source.grant(_WITNESS.source_key, lambda _: True).guaranteed == frozenset({_WITNESS.ability}))
 
 
 def install_phone_rules(world: Any) -> None:
-    import json
     from worlds.generic.Rules import add_rule
     qualified = validate_phone_profile(world, require_policy=True)
-    values = {name: _value(world, name)
-              for name in (*_PROFILE, "room_sanity")}
+    values = {name: _value(world, name) for name in _SIGNATURE_OPTIONS}
     world._phone_route_signature = (tuple(values.items()), json.dumps(
         world._enemy_copy_ability_policy, sort_keys=True, separators=(",", ":")))
-    entrance = world.multiworld.get_entrance(ENTRANCE, world.player)
-
-    if not qualified:
-        # Ownership-only conservative constraint, not a physical helper witness.
-        add_rule(entrance, lambda state: state.has(PHONE, world.player))
-        return
+    mw, player = world.multiworld, world.player
+    entrance = mw.get_entrance(ENTRANCE, player)
+    # Ask whether the actually instantiated Goal Game location is reachable,
+    # not merely its room. The AP region search computes a least fixed point
+    # and retries this gate when a relevant parent region becomes reachable.
+    locations = getattr(mw, "get_locations", None)
+    goal_games = tuple(
+        location for location in (locations(player) if callable(locations) else ())
+        if (meta := data.locations.get(getattr(location, "key", None))) is not None
+        and meta.category == _REFILL_CATEGORY
+    )
 
     def rule(state: Any) -> bool:
-        return (state.has(PHONE, world.player)
-                and state.has(EAST_HUB, world.player)
-                and (not world._area_keys_enabled() or state.has(MOONLIGHT_KEY, world.player))
-                and state.can_reach_region(SOURCE_REGION, world.player))
+        if not state.has(PHONE, player):
+            return False
+        if qualified and not (
+                state.has(EAST_HUB, player)
+                and (not world._area_keys_enabled() or state.has(MOONLIGHT_KEY, player))
+                and state.can_reach_region(SOURCE_REGION, player)):
+            return False
+        return any(game.can_reach(state) for game in goal_games)
 
     add_rule(entrance, rule)
-    world.multiworld.register_indirect_condition(
-        world.multiworld.get_region(SOURCE_REGION, world.player), entrance)
+    dependencies = {game.parent_region for game in goal_games}
+    for region in sorted(dependencies, key=lambda region: region.name):
+        mw.register_indirect_condition(region, entrance)
+    if qualified:
+        source = mw.get_region(SOURCE_REGION, player)
+        if source not in dependencies:
+            mw.register_indirect_condition(source, entrance)

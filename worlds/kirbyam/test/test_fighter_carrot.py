@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..traversal import ROOM_SCOPED_CAPABILITIES, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets, load_room_traversal
@@ -63,7 +64,7 @@ def test_source_scope_and_progression(mode, pool, weight, applies, promotes, sta
     assert rules.target_applies(before_master719(row), resolver) is applies
     assert rules.target_applies(row, resolver)
     world = SimpleNamespace(_enemy_copy_ability_policy=resolver.policy, _ability_gating_enabled=lambda: gating)
-    assert rules.carrot_fighter_is_progression(world) is (promotes and gating)
+    assert permission_probe.carrot_fighter_is_progression(world) is (promotes and gating)
     cabbage = next(r for r in room_traversal_targets('block') if r['id'] == 'bomb_517_chocolate')
     # Chocolate has its own later finite Fighter witness; neither graph grants the other's attack.
     if pool and 'Fighter' in pool:
@@ -94,13 +95,9 @@ def test_source_condition_cannot_spread_to_another_surface():
 @pytest.mark.parametrize('room_sanity,minor_chests', [(0, False), (1, True)])
 @pytest.mark.parametrize('statues', [0, 1])
 def test_actual_world_binding_and_collect_remove(monkeypatch, gating, area_keys, room_sanity, minor_chests, statues):
-    generate = KirbyAmWorld.generate_early
+    from .support.source_policy import set_rule_test_policy
 
-    def generate_policy(world):
-        generate(world)
-        world._enemy_copy_ability_policy = manifest()['source_policy']
-
-    monkeypatch.setattr(KirbyAmWorld, 'generate_early', generate_policy)
+    set_rule_test_policy(monkeypatch, lambda: manifest()['source_policy'])
     monkeypatch.setattr(KirbyAmWorld, 'ENABLE_MINOR_CHESTS', minor_chests)
     world = make_world(1, gating, area_keys=area_keys, room_sanity=room_sanity,
                        ability_randomization_statues=statues, accessibility=2)

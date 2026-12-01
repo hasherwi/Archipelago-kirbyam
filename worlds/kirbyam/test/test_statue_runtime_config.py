@@ -23,10 +23,10 @@ def _written_u32_by_address(mock_write: AsyncMock) -> dict[int, int]:
 
 
 @pytest.mark.asyncio
-async def test_legacy_slot_data_still_syncs_statue_gating_masks(
+async def test_current_vanilla_policy_syncs_statue_gating_masks(
     mock_bizhawk_context: Any,
 ) -> None:
-    """Legacy worlds without structured policy still enforce gating (Issue #874)."""
+    """Current vanilla worlds still enforce statue gating (Issue #874)."""
     client = KirbyAmClient()
     client.initialize_client()
 
@@ -43,16 +43,19 @@ async def test_legacy_slot_data_still_syncs_statue_gating_masks(
 
     mock_bizhawk_context.slot_data = {
         "ability_gating": True,
-        "ability_randomization_mode": 0,
-        "ability_randomization_no_ability_weight": 0,
-        "enemy_copy_ability_whitelist": ["Beam", "Magic"],
+        "enemy_copy_ability_policy": {
+            "mode": 0,
+            "seed": 0,
+            "ability_randomization_no_ability_weight": 0,
+            "allowed_abilities": ["Beam", "Magic"],
+        },
     }
     mock_bizhawk_context.items_received = [Mock(item=magic_item_id)]
 
     with patch("worlds.kirbyam.client.bizhawk.write", new_callable=AsyncMock) as mock_write:
         await client._sync_enemy_copy_ability_runtime_config(mock_bizhawk_context)
 
-    gate_mask = 0x03FFFE76  # Frozen legacy catalog, independent of future generation.
+    gate_mask = 0x03FFFFFE  # Current gate catalog.
     assert client._last_ability_runtime_config_signature == (
         0,
         0,

@@ -20,8 +20,8 @@ import pytest
 
 from .. import KirbyAmWorld, check_accessibility
 from ..check_accessibility import KirbyAmCheckAccessibilityError
-from ..peg_traversal import KirbyAmRoom16SourceError, validate_peg_assignment
-from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES, starting_copy_abilities
+from ..logic_aware_shuffle import KirbyAmRoom16SourceError, select_source_assignment
+from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
 from .support.check_accessibility import LocalCheckAudit, audit_local_checks
 from .test_cutter_progression import _generate, _gate_words
 
@@ -36,12 +36,9 @@ PROFILES = (
 )
 
 
-# Beam+Ice starts, Goal Game slots and Chocolate statue progression change fill.
-# Classify every retained minimal sample explicitly: neither outcome is optional,
-# and no seed is replaced.
-EXPECTED_REFUSED_MINIMAL_ARCHIVES = frozenset({
-    (0, 1, 1), (0, 2, 1), (1, 0, 1), (2, 2, 1),
-})
+# Current layouts are accepted only after auditing all placed checks below.
+# Historical refusals and a controlled self-lock remain separate regressions.
+EXPECTED_REFUSED_MINIMAL_ARCHIVES: frozenset[tuple[int, int, int]] = frozenset()
 REQUIRED_MINIMAL_ARCHIVES = frozenset(
     (profile, mode, gating)
     for profile in range(len(PROFILES)) for mode in range(3) for gating in range(2)
@@ -54,32 +51,67 @@ assert {(mode, gating) for _, mode, gating in REQUIRED_MINIMAL_ARCHIVES} == {
 ROOM16_SOURCE_REFUSALS = frozenset({(2, 1)})
 
 
+def test_kirby_minimal_checks_progression_during_fill_only():
+    from Options import Accessibility
+    from ..options import Goal
+    from test.general import setup_multiworld
+    from worlds.AutoWorld import AutoWorldRegister
+
+    foreign = AutoWorldRegister.world_types["APQuest"]
+    mw = setup_multiworld([KirbyAmWorld] * 9 + [foreign], steps=(), seed=105100)
+    cases = (
+        (1, 0, "minimal", Goal.option_dark_mind),
+        (1, 1, "minimal", Goal.option_defeat_area_boss_count),
+        (2, 0, "minimal", Goal.option_capture_the_flag),
+        (1, 0, "full", Goal.option_defeat_any_area_boss),
+        (0, 0, "minimal", Goal.option_dark_mind),
+        (2, 0, "minimal", Goal.option_full_completion),
+        (0, 1, "minimal", Goal.option_defeat_area_boss),
+        (2, 1, "minimal", Goal.option_dark_mind),
+        (1, 0, "minimal", Goal.option_full_completion),
+    )
+    for player, (mode, advanced, accessibility, goal) in enumerate(cases, 1):
+        options = mw.worlds[player].options
+        options.ability_randomization_mode.value = mode
+        options.advanced_logic.value = advanced
+        options.accessibility = Accessibility.from_text(accessibility)
+        options.goal.value = goal
+    mw.worlds[10].options.accessibility = Accessibility.from_text("minimal")
+    original = tuple(world.options.accessibility for world in mw.worlds.values())
+
+    for world in mw.worlds.values():
+        if isinstance(world, KirbyAmWorld):
+            world.fill_hook([], [], [], [])
+    assert all(mw.worlds[player].options.accessibility == "full" for player in (1, 2, 3, 5, 7, 8, 9))
+    assert all(mw.worlds[player].options.accessibility is original[player - 1] for player in (4, 6, 10))
+
+    for world in mw.worlds.values():
+        if isinstance(world, KirbyAmWorld):
+            world.post_fill()
+    assert all(world.options.accessibility is original[player - 1] for player, world in mw.worlds.items())
+
+
 def assert_generation_contract(
     multiworld: MultiWorld, decoded: dict[str, Any], archive: Path, player: int,
 ) -> tuple[LocalCheckAudit, float]:
     world = cast(KirbyAmWorld, multiworld.worlds[player])
     gating = bool(world.options.ability_gating.value)
-    from ..room16_timer import POLICY_KEY, ROM_OFFSET, TIMER_FRAMES
+    from ..conditional_routes import Room16TimerContract as timer
     source_policy = decoded["slot_data"][player]["enemy_copy_ability_policy"]
-    expected_timer = TIMER_FRAMES if world.options.ability_randomization_mode.value == 2 else 0
-    assert source_policy.get(POLICY_KEY, 0) == expected_timer
-    assert _gate_words(archive, ROM_OFFSET, 2)[player] == expected_timer
-    automatic = {world.item_name_to_id[f"{name} Ability"]
-                 for name in starting_copy_abilities(world.options.ability_randomization_mode.value)}
+    expected_timer = timer.TIMER_FRAMES if world.options.ability_randomization_mode.value == 2 else 0
+    assert source_policy.get(timer.POLICY_KEY, 0) == expected_timer
+    assert _gate_words(archive, timer.ROM_OFFSET, 2)[player] == expected_timer
     gateable = {world.item_name_to_id[f"{name} Ability"] for name in GATEABLE_ENEMY_COPY_ABILITIES}
     inventory = Counter(decoded["precollected_items"][player])
-    assert automatic <= inventory.keys()
-    assert gateable.intersection(inventory) == gateable.intersection(automatic)
-    assert all(inventory[code] == 1 for code in automatic)
     placed = Counter(item[0] for locations in decoded["locations"].values()
                      for item in locations.values() if item[1] == player)
-    assert not automatic.intersection(placed)
+    assert not gateable.intersection(inventory)
     assert placed[3860501] == 1 and inventory[3860501] == 0
     assert decoded["slot_data"][player]["phone_protocol_version"] == 1
     assert decoded["slot_data"][player]["starting_phone_access"] is False
     assert "phone_progression" not in decoded["slot_data"][player]
 
-    assert {code: placed[code] for code in gateable} == {code: int(gating and code not in automatic) for code in gateable}
+    assert {code: placed[code] for code in gateable} == {code: int(gating) for code in gateable}
     expected_gate = sum(1 << ABILITY_NAME_TO_ID[name] for name in GATEABLE_ENEMY_COPY_ABILITIES) if gating else 0
     assert _gate_words(archive)[player] == expected_gate
     assert set(decoded["slot_data"][player]["ability_gateable_abilities"]) == (
@@ -100,7 +132,7 @@ def test_generated_all_check_smoke_matrix(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, record_property: Callable[[str, object], None],
     mode: int, gating: int, accessibility: str, profile: int,
 ) -> None:
-    assert inspect.signature(validate_peg_assignment).parameters["max_attempts"].default == 8192
+    assert inspect.signature(select_source_assignment).parameters["max_attempts"].default == 8192
     validate = check_accessibility.validate_all_checks
     audited_worlds = []
 
@@ -129,12 +161,12 @@ def test_generated_all_check_smoke_matrix(
             return factory()
 
         try:
-            return validate_peg_assignment(initial, counted_factory, include_statues, **kwargs)
+            return select_source_assignment(initial, counted_factory, include_statues, **kwargs)
         finally:
             record_property("source_assignment_attempts", attempts)
             record_property("source_assignment_seconds", perf_counter() - start)
 
-    monkeypatch.setattr(kirby, "validate_peg_assignment", timed_source_selection)
+    monkeypatch.setattr(kirby, "select_source_assignment", timed_source_selection)
     weight, statues, passive, minibosses, bosses, rooms, keys = PROFILES[profile]
     options = {
         "random_starting_mirror": 0,
@@ -160,16 +192,6 @@ def test_generated_all_check_smoke_matrix(
         # not by changing the option or silently treating the selected goal as all checks.
         assert accessibility == "minimal"
         assert (profile, mode, gating) in EXPECTED_REFUSED_MINIMAL_ARCHIVES, "Known safe minimal archive regressed"
-        if (profile, mode, gating) == (1, 0, 1):
-            # Native Spark/Fighter progression changes deterministic minimal fill,
-            # not physical feasibility. Pin the new strand and preserve refusal.
-            assert audit_local_checks(audited_worlds[-1], 1) == LocalCheckAudit((), (
-                'Cabbage Cavern 3-09 - Small Chest', 'Cabbage Cavern 3-14 - Spray Paint #8 Chest',
-                'Cabbage Cavern 3-15 - Small Chest', 'Candy Constellation Sound Player - Big Chest',
-                'Candy Constellation Vitality - Big Chest', 'Peppermint Palace 7-06 - Music Sheet #2 Chest',
-                'Peppermint Palace 7-22 - Spray Paint #1 Chest', 'Radish Ruins Vitality - Big Chest',
-                'Rainbow Route 1-39 - Music Sheet #1 Chest', 'Room 8-CHEST_1', 'Room 9-09',
-                'Room 9-CHEST_1'), ())
         assert "Try full accessibility" in str(error)
         assert "unreachable from placed progression=" in str(error)
         assert "unfilled=[]; unavailable even with all inventory=[]" in str(error)
@@ -185,13 +207,23 @@ def test_generated_all_check_smoke_matrix(
     record_property("inventory_unreachable", audit.inventory_unreachable)
     record_property("progression_unreachable", audit.progression_unreachable)
     assert audit.inventory_unreachable == audit.progression_unreachable == ()
+    if (profile, mode, gating, accessibility) in ((1, 0, 1, "minimal"), (0, 1, 1, "minimal")):
+        # Regression: this exact archive used to fail closed. Independently
+        # replay AP's placed-item spheres and verify every serialized location.
+        reached = set()
+        for sphere in multiworld.get_spheres():
+            if not sphere:  # AP next emits the remainder as an unreachable set.
+                break
+            reached.update(loc.address for loc in sphere if loc.player == 1 and loc.address is not None)
+        assert reached == set(decoded["locations"][1])
+        assert multiworld.worlds[1].options.accessibility == "minimal"
 
 
 def test_seed105101_is_now_safe_after_source_backed_goal_reconstruction(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     # Retain this exact old refusal as an accepted-output regression. The Goal
-    # Game slots change the old hub-item placement here into ordinary filler.
+    # Game slots change the old hub-item placement here into a consumable with no progression effect.
     options = {
         "random_starting_mirror": 0,
         "ability_randomization_mode": 1, "ability_gating": 0, "accessibility": "minimal",
@@ -201,17 +233,16 @@ def test_seed105101_is_now_safe_after_source_backed_goal_reconstruction(
     }
     multiworld, decoded, archive = _generate(monkeypatch, tmp_path, 105101, [options])
     location = multiworld.get_location("Room 2-05", 1)
-    assert location.item and location.item.name == "Max Tomato"
+    assert location.item and "Consumable" in location.item.tags and not location.item.advancement
     audit, _ = assert_generation_contract(multiworld, decoded, archive, 1)
     assert audit.inventory_unreachable == audit.progression_unreachable == ()
 
 
 @pytest.mark.parametrize("mode", [1, 2])
-def test_seed105103_refuses_new_goal_game_fill_lock(
+def test_seed105103_replays_old_goal_game_fill_lock_with_current_pool(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: int,
 ) -> None:
-    # Keep the formerly accepted exact sample: Goal Game slots change its fill
-    # into a progression lock, which the unchanged guard must refuse.
+    # This exact historical refusal now generates with the current ability pool.
     options = {
         "random_starting_mirror": 0,
         "ability_randomization_mode": mode, "ability_gating": 1, "accessibility": "minimal",
@@ -219,17 +250,14 @@ def test_seed105103_refuses_new_goal_game_fill_lock(
         "ability_randomization_passive_enemies": 0, "ability_randomization_minibosses": 0,
         "ability_randomization_boss_spawns": 0, "room_sanity": 0, "area_keys": 1,
     }
-    with pytest.raises(KirbyAmCheckAccessibilityError) as caught:
-        _generate(monkeypatch, tmp_path, 105103, [options])
-    message = str(caught.value)
-    assert "Player 1" in message and "Cabbage Cavern - Goal Game" in message
-    assert "unfilled=[]; unavailable even with all inventory=[]" in message
-    assert not tuple((tmp_path / "output").glob("*.zip"))
+    multiworld, decoded, archive = _generate(monkeypatch, tmp_path, 105103, [options])
+    audit, _ = assert_generation_contract(multiworld, decoded, archive, 1)
+    assert audit == LocalCheckAudit((), (), ())
 
 
 @pytest.mark.parametrize("mode,controlled_smash_lock", [(1, False), (1, True), (2, False)],
                          ids=["mode1-original", "mode1-controlled-smash-lock", "mode2-original"])
-def test_seed105100_refuses_original_and_controlled_smash_lock(
+def test_seed105100_accepts_current_fill_but_refuses_controlled_smash_lock(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, controlled_smash_lock: bool, mode: int,
 ) -> None:
     original = check_accessibility.validate_all_checks
@@ -237,13 +265,10 @@ def test_seed105100_refuses_original_and_controlled_smash_lock(
 
     def inspect_dependency(multiworld: MultiWorld, players: Iterable[int]) -> None:
         location = multiworld.get_location("Moonlight Mansion 2-20 - Small Chest", 1)
-        assert location.item and location.item.name == "Spray Paint #8"
+        assert location.item and not location.item.advancement
         if not controlled_smash_lock:
-            # Chocolate statue progression changes fill; pin the four remaining strands.
             actual = audit_local_checks(multiworld, 1)
-            assert actual == LocalCheckAudit((), (
-                'Carrot Castle Vitality - Big Chest', 'Olive Ocean 6-06 - Spray Paint #7 Chest',
-                'Peppermint Palace 7-09 - Small Chest', 'Peppermint Palace 7-10 - Small Chest #2'), ()), actual
+            assert actual == LocalCheckAudit((), (), ()), actual
             inspected.append(True)
             original(multiworld, players)
             return
@@ -289,14 +314,18 @@ def test_seed105100_refuses_original_and_controlled_smash_lock(
         "ability_randomization_passive_enemies": 0, "ability_randomization_minibosses": 0,
         "ability_randomization_boss_spawns": 0, "room_sanity": 0, "area_keys": 1,
     }
-    with pytest.raises(KirbyAmCheckAccessibilityError) as caught:
-        _generate(monkeypatch, tmp_path, 105100, [options])
-    message = str(caught.value)
-    assert "unfilled=[]; unavailable even with all inventory=[]" in message
-    expected = "Moonlight Mansion 2-20 - Small Chest" if controlled_smash_lock else "Carrot Castle Vitality - Big Chest"
-    assert "Player 1" in message and expected in message
+    if not controlled_smash_lock:
+        multiworld, decoded, archive = _generate(monkeypatch, tmp_path, 105100, [options])
+        audit, _ = assert_generation_contract(multiworld, decoded, archive, 1)
+        assert audit == LocalCheckAudit((), (), ())
+    else:
+        with pytest.raises(KirbyAmCheckAccessibilityError) as caught:
+            _generate(monkeypatch, tmp_path, 105100, [options])
+        message = str(caught.value)
+        assert "unfilled=[]; unavailable even with all inventory=[]" in message
+        assert "Player 1" in message and "Moonlight Mansion 2-20 - Small Chest" in message
+        assert not tuple((tmp_path / "output").glob("*.zip"))
     assert inspected == [True]
-    assert not tuple((tmp_path / "output").glob("*.zip"))
 
 
 def test_historical_native105100_refusal_remains_distinct_from_goal_game_fill() -> None:

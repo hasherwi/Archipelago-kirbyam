@@ -8,7 +8,8 @@ import pytest
 from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
-from .. import KirbyAmWorld, yellow_cupid as y
+from .. import KirbyAmWorld
+from ..conditional_routes import YellowCupidContract as y
 from ..data import data
 from ..rom import KirbyAmProcedurePatch, write_tokens
 from ..traversal import SourcePolicy
