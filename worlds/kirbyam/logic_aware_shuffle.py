@@ -447,8 +447,8 @@ def _constrain_shuffled_abilities(
                 if not passes(index, candidate.grants, p):
                     continue
                 pending = tuple(i for i in range(len(constraints)) if not passes(i, candidate.grants, p))
-                # Failure evidence only: keep the first closest fully checked
-                # candidate without scoring any extra assignment.
+                # Keep the first closest fully checked assignment for both
+                # the bounded rescue pass and exhaustion diagnostics.
                 if len(pending) < len(closest_pending):
                     closest_pending = pending
                     closest = candidate
@@ -472,6 +472,13 @@ def _constrain_shuffled_abilities(
         branch. All moves stay within the original enemy/statue pools.
         """
         nonlocal closest_pending
+        from .traversal_rules import target_applies
+
+        chocolate_index = next((i for i, rule in enumerate(constraints) if rule.name == _CHOCOLATE_TARGET),
+                               None) if repair_chocolate else None
+        chocolate = (next(row for row in room_traversal_targets("block") if row["id"] == _CHOCOLATE_TARGET)
+                     if chocolate_index is not None else None)
+
         serial = count()
         queue = [(len(pending), len(assignment.swaps), next(serial), assignment, pending)]
         depths = {tuple(assignment.grants[key] for key in priority): len(assignment.swaps)}
@@ -493,6 +500,11 @@ def _constrain_shuffled_abilities(
                     checked += 1
                     policy = SourcePolicy(candidate.policy(raw), include_statues)
                     next_pending = tuple(i for i in range(len(constraints)) if not passes(i, candidate.grants, policy))
+                    # The primary budget may already be spent. Activate the
+                    # requested Chocolate route within this pass or fall back.
+                    if (not next_pending and chocolate_index is not None and chocolate is not None
+                            and not target_applies(chocolate, policy)):
+                        next_pending = (chocolate_index,)
                     if len(next_pending) < len(closest_pending):
                         closest_pending = next_pending
                     if not next_pending:
@@ -608,6 +620,7 @@ def _constrain_shuffled_abilities(
             candidate_limit_per_pass=_MAX_CANDIDATES, candidate_evaluations=primary_evaluated,
             reservation_candidate_evaluations=reserve_evaluated,
             close_repair_candidate_evaluations=close_evaluated,
+            close_repair_candidate_limit=_MAX_CLOSE_REPAIR_CANDIDATES,
             initial_roster_shortage=shortage, exchange_audit=exchange_audit,
             candidate_limit_reached=(max(primary_evaluated, reserve_evaluated or 0) == _MAX_CANDIDATES
                                      or close_evaluated == _MAX_CLOSE_REPAIR_CANDIDATES

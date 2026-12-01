@@ -1364,3 +1364,51 @@ def test_post_selection_chocolate_does_not_reset_exhausted_assignment_budget(mon
     assert evidence["post_selection_target"] == row["id"]
     assert evidence["candidate_evaluations"] == evidence["candidate_limit_per_pass"] == 0
     assert passes == [False]
+
+
+@pytest.mark.parametrize("close_budget", [1, 640])
+def test_close_repair_activates_chocolate_or_preserves_catalog_fallback(monkeypatch, close_budget):
+    from .. import logic_aware_shuffle as solver, traversal_rules
+
+    # With this order the primary pass spends its one trial on A/B. The
+    # first rescue can satisfy the ordinary graph by moving A/C next, but
+    # Chocolate still needs C/D, the reduced catalog's first choice.
+    raw = {"mode": 1, "seed": 0, "allowed_abilities": ["X", "Y", "Z", "W"]}
+    row = {"id": solver._CHOCOLATE_TARGET, "graphs": {}, "repair_fallback_excludes": ["ordinary_alternative"]}
+
+    def grants(plan, _statues):
+        result = dict(zip("ABCD", "XYZW"))
+        for a, b in plan.get(SHUFFLE_SOURCE_SWAPS, ()):
+            result[a], result[b] = result[b], result[a]
+        return result
+
+    def chocolate_applies(policy):
+        return policy["D"] == "Z"
+
+    passes = []
+
+    def constraints(*_, fallback=False):
+        passes.append(fallback)
+        first = (solver.Constraint("first", frozenset("D"), frozenset("Z"), chocolate_applies) if fallback else
+                 solver.Constraint("first", frozenset("BD"), frozenset("XZ"),
+                                   lambda p: p["B"] == "X" or chocolate_applies(p)))
+        return (
+            first,
+            solver.Constraint("second", frozenset("CD"), frozenset("YZ"),
+                              lambda p: p["C"] == "Y" or chocolate_applies(p)),
+            solver.Constraint(row["id"], frozenset("D"), frozenset("Z"), lambda _p: True),
+        )
+
+    monkeypatch.setattr(solver, "_constraints", constraints)
+    monkeypatch.setattr(solver, "_MAX_CANDIDATES", 1)
+    monkeypatch.setattr(solver, "_MAX_CLOSE_REPAIR_CANDIDATES", close_budget)
+    monkeypatch.setattr(solver, "SourcePolicy", grants)
+    monkeypatch.setattr(solver, "shuffled_source_grants", grants)
+    monkeypatch.setattr(solver, "room_traversal_targets", lambda _: [row])
+    monkeypatch.setattr(solver, "proven_roster_shortage", lambda *a, **kw: None)
+    monkeypatch.setattr(traversal_rules, "target_applies", lambda _, p: chocolate_applies(p))
+
+    plan = constrain_shuffled_abilities(raw, include_statues=True, require_all=True, room16=False,
+                                        area_keys=False, repair_chocolate=True)
+    assert chocolate_applies(grants(plan, True))
+    assert passes == ([False, True, False] if close_budget == 1 else [False])
