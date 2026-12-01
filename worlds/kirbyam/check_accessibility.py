@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-import json
-import logging
 from typing import Any
 
 from BaseClasses import CollectionState, Location, MultiWorld
 from Fill import FillError
 
-from .generation_logging import log_generation_diagnostic
+from .generation_logging import log_generation_diagnostic, log_terminal_rejection
+
+
+CHECK_ERROR_PREFIX = (
+    "KirbyAM all-check validation failed. Every enabled Kirby check must be reachable, "
+    "including with minimal accessibility. Generation stopped before the normal output/archive stage. "
+    "Try full accessibility or another seed; source/route restrictions may still require review."
+)
 
 
 class KirbyAmCheckAccessibilityError(FillError):
@@ -129,15 +134,12 @@ def validate_all_checks(multiworld: MultiWorld, players: Iterable[int]) -> None:
             placed_progression_probe=_probe_placed_progression(progression, locations, inventory),
         )
         evidence = _room16_source_rejection_evidence(multiworld, player, unfilled, infeasible, fill_locked)
-        if evidence is not None:
-            logging.info("KirbyAM Room16 rejection evidence: %s",
-                         json.dumps(evidence, sort_keys=True, separators=(",", ":")))
+        log_terminal_rejection(
+            multiworld.worlds[player], "final_check_audit", "check_accessibility",
+            unfilled=unfilled, inventory_unreachable=infeasible, stranded_checks=fill_locked,
+            source_proof=evidence,
+        )
         messages.append(f"Player {player} ({multiworld.get_player_name(player)}): "
                         f"unfilled={unfilled}; unavailable even with all inventory={infeasible}; "
                         f"unreachable from placed progression={fill_locked}")
-    raise KirbyAmCheckAccessibilityError(
-        "KirbyAM all-check validation failed. Every enabled Kirby check must be reachable, "
-        "including with minimal accessibility. Generation stopped before the normal output/archive stage. "
-        "Try full accessibility or another seed; source/route restrictions may still require review.\n"
-        + "\n".join(messages)
-    )
+    raise KirbyAmCheckAccessibilityError(CHECK_ERROR_PREFIX + "\n" + "\n".join(messages))

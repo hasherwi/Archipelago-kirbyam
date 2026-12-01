@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import os
@@ -11,6 +10,7 @@ import platform
 import re
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,13 +28,9 @@ OUTPUT_DIR = REPO_ROOT / "fuzz_output"
 REPORT_PATH = OUTPUT_DIR / "report.json"
 METADATA_PATH = OUTPUT_DIR / "metadata.json"
 CLASSIFICATION_FILENAME = "classified_outcomes.json"
+KIRBY_GAME = "Kirby & The Amazing Mirror"
+TERMINAL_REJECTION = "KirbyAM terminal generation rejection: "
 CHECK_ERROR_TYPE = "worlds.kirbyam.check_accessibility.KirbyAmCheckAccessibilityError"
-CHECK_ERROR_PREFIX = (
-    "KirbyAM all-check validation failed. Every enabled Kirby check must be reachable, "
-    "including with minimal accessibility. Generation stopped before the normal output/archive stage. "
-    "Try full accessibility or another seed; source/route restrictions may still require review."
-)
-
 
 def positive_int(value: str) -> int:
     parsed = int(value)
@@ -153,37 +149,26 @@ def _reported_failures(report: dict[str, Any]) -> list[tuple[str, str, int]]:
     return sorted(result, key=lambda row: row[2])
 
 
-def _minimal_rejection_evidence(message: str, log: str) -> dict[str, Any]:
-    """Accept only a terminal, sole guard exception with single-player evidence.
-
-    The pinned fuzzer erases exception types in report.json. Its untouched log
-    supplies the exact type/trace and actual rolled options, not guessed YAML
-    defaults. A changed format fails closed and needs deliberate review.
-    """
-    diagnostic = re.fullmatch(
-        re.escape(CHECK_ERROR_PREFIX) + r"\nPlayer 1 \([^\n]+\): unfilled=\[\]; "
-        r"unavailable even with all inventory=\[\]; unreachable from placed progression=(\[[^\n]+\])",
-        message,
-    )
-    if diagnostic is None:
-        raise ValueError("not a single-player, filled, all-inventory-feasible safety rejection")
-    checks = ast.literal_eval(diagnostic[1])
-    if not isinstance(checks, list) or not checks or not all(isinstance(check, str) and check for check in checks):
-        raise ValueError("missing stranded check names")
-    context = _rejection_context(message, log)
-    if context["rolled_options"]["accessibility"] != 2:
-        raise ValueError("actual selected accessibility is not Kirby minimal")
-    return {**context, "stranded_checks": checks}
-
-
 TRACEBACK_HEADER = "Traceback (most recent call last):"
 TRACEBACK_FRAME = re.compile(r'^  File "([^\n]+)", line (\d+), in (\w+)$', re.MULTILINE)
 TRACEBACK_EXCEPTION = re.compile(r"^[\w.]+:.*$", re.MULTILINE)
 
 
-def _is_relogged_early_exception(
-    parts: list[str], error_type: str, message: str, frames: tuple[str, ...], files: tuple[str, ...],
-) -> bool:
+def _terminal_rejection(log: str) -> dict[str, Any]:
+    prefix = log.split(TRACEBACK_HEADER, 1)[0]
+    lines = [line for line in log.splitlines() if line.startswith(TERMINAL_REJECTION)]
+    if len(lines) != 1 or lines[0] not in prefix.splitlines():
+        raise ValueError("missing, duplicated, or misplaced terminal rejection evidence")
+    proof = json.loads(lines[0][len(TERMINAL_REJECTION):])
+    if (not isinstance(proof, dict) or proof.keys() != {"schema", "stage", "kind", "player", "seed", "evidence"}
+            or type(proof["schema"]) is not int or proof["schema"] != 1
+            or type(proof["player"]) is not int or proof["player"] != 1
+            or type(proof["seed"]) is not int or not isinstance(proof["evidence"], dict)):
+        raise ValueError("invalid terminal rejection envelope")
+    return proof
+
+
+def _is_relogged_early_exception(parts: list[str], error_type: str, message: str) -> bool:
     """Require generation_stage to log precisely the same exception again."""
     preamble, stage_trace, terminal_trace = parts
     exception_line = error_type + ": " + message
@@ -199,31 +184,26 @@ def _is_relogged_early_exception(
         return False
     stage_frames = TRACEBACK_FRAME.findall(stage_trace)
     terminal_frames = TRACEBACK_FRAME.findall(terminal_trace)
-    if tuple(frame[2] for frame in stage_frames) != ("generation_stage", *frames):
+    if len(stage_frames) < 2 or stage_frames[0][0].replace("\\", "/").rsplit("/", 1)[-1] != "generation_logging.py":
         return False
-    if tuple(frame[0].replace("\\", "/").rsplit("/", 1)[-1] for frame in stage_frames) != ("generation_logging.py", *files):
-        return False
-    return stage_frames[1:] == terminal_frames[-len(frames):]
+    return stage_frames[1:] == terminal_frames[-(len(stage_frames) - 1):]
 
 
 def _rejection_context(
-    message: str, log: str, *, error_type: str = CHECK_ERROR_TYPE,
-    frames: tuple[str, ...] = ("stage_pre_output", "validate_all_checks"),
-    early_files: tuple[str, ...] = (),
+    message: str, log: str, terminal_proof: dict[str, Any], *, stage: str, error_type: str = CHECK_ERROR_TYPE,
+    validation_file: str = "check_accessibility.py",
 ) -> dict[str, Any]:
-    """Validate the shared terminal exception and actual generation envelope."""
+    """Match the typed terminal exception and separately logged roll to the proof."""
     mixed_markers = ("ExceptionGroup", "During handling of the above exception",
                      "The above exception was the direct cause")
     parts = log.split(TRACEBACK_HEADER)
-    has_single_trace = len(parts) == 2
-    same_early_exception_logged_twice = (
-        early_files and len(parts) == 3 and _is_relogged_early_exception(parts, error_type, message, frames, early_files)
-    )
-    if (not has_single_trace and not same_early_exception_logged_twice
-            or any(marker in log for marker in mixed_markers)):
-        raise ValueError("missing, mixed, or chained exception traceback")
-    terminal = log.rstrip()
-    if early_files:
+    early = stage != "final_check_audit"
+    if (terminal_proof["stage"] != stage or any(marker in log for marker in mixed_markers)
+            or not (len(parts) == 2
+                    or early and len(parts) == 3 and _is_relogged_early_exception(parts, error_type, message))):
+        raise ValueError("wrong validation stage or missing, mixed, or chained exception traceback")
+    terminal = parts[-1].rstrip()
+    if early:
         # AutoWorld.call_single attaches exactly one player/method note on Python 3.11+.
         terminal = re.sub(
             r"\nException in <bound method KirbyAmWorld\.generate_early of "
@@ -231,28 +211,48 @@ def _rejection_context(
             r"for player 1, named [^\n]+\.\Z",
             "", terminal, count=1,
         )
-    if not terminal.endswith(error_type + ": " + message):
+    if (not terminal.endswith("\n" + error_type + ": " + message)
+            or TRACEBACK_EXCEPTION.findall(terminal) != [error_type + ": " + message.split("\n", 1)[0]]):
         raise ValueError("terminal exception does not match report and guard type")
-    trace_frames = [frame[2] for frame in TRACEBACK_FRAME.findall(parts[-1])]
-    if tuple(trace_frames[-len(frames):]) != frames:
-        raise ValueError("missing expected validation stack")
-    rolled = re.findall(r"^P(\d+) Rolled options \([^\n]+\): (.+)$", log, re.MULTILINE)
+    trace_frames = TRACEBACK_FRAME.findall(terminal)
+    if not trace_frames or trace_frames[-1][0].replace("\\", "/").rsplit("/", 1)[-1] != validation_file:
+        raise ValueError("missing expected validation module")
+    rolled = re.findall(r"^P(\d+) Rolled options \(([^\n]+)\): (.+)$", log, re.MULTILINE)
     if len(rolled) != 1 or rolled[0][0] != "1":
         raise ValueError("not a single-player rolled-options record")
-    options = json.loads(rolled[0][1])
-    if (not isinstance(options, dict) or options.get("game") != "Kirby & The Amazing Mirror"
+    player, separator, game = rolled[0][1].rpartition("/")
+    options = json.loads(rolled[0][2])
+    if (not separator or not player or game != KIRBY_GAME or not isinstance(options, dict)
+            or options.get("game") != game
             or type(options.get("accessibility")) is not int or options["accessibility"] not in (0, 2)):
-        raise ValueError("actual selected accessibility is not supported Kirby full/minimal")
+        raise ValueError("actual selected player/game/accessibility is not supported solo Kirby")
     seeds = re.findall(r"^Generating for 1 player, \d+ Seed (\d+) with plando: .+$", log, re.MULTILINE)
-    if len(seeds) != 1:
-        raise ValueError("missing single-player generation seed")
-    return {"seed": int(seeds[0]), "rolled_options": options}
+    if len(seeds) != 1 or int(seeds[0]) != terminal_proof["seed"]:
+        raise ValueError("single-player generation seed does not match terminal proof")
+    return {"seed": int(seeds[0]), "rolled_player": player, "rolled_options": options}
 
 
-ROOM16_EVIDENCE_PREFIX = "KirbyAM Room16 rejection evidence: "
+def _final_rejection_details(message: str, log: str, terminal: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    context = _rejection_context(message, log, terminal, stage="final_check_audit")
+    details = terminal["evidence"]
+    fields = {"unfilled", "inventory_unreachable", "stranded_checks"}
+    if (details.keys() != fields | {"source_proof"}
+            or any(not isinstance(details[key], list)
+                   or not all(isinstance(item, str) and item for item in details[key])
+                   or len(details[key]) != len(set(details[key])) for key in fields)):
+        raise ValueError("invalid final-check diagnostics")
+    return context, details
 
 
-def _room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
+def _minimal_rejection_evidence(message: str, log: str, terminal: dict[str, Any]) -> dict[str, Any]:
+    context, details = _final_rejection_details(message, log, terminal)
+    if (context["rolled_options"]["accessibility"] != 2 or details["unfilled"] or details["inventory_unreachable"]
+            or not details["stranded_checks"] or details["source_proof"] is not None):
+        raise ValueError("not an isolated Minimal placed-progression failure")
+    return {**context, "stranded_checks": details["stranded_checks"]}
+
+
+def _room16_rejection_evidence(message: str, log: str, terminal: dict[str, Any]) -> dict[str, Any]:
     """Reconstruct only explicit source exclusions, never infer one from a closed edge."""
     # Direct ``python tools/run_kirbyam_generation_fuzz.py`` starts sys.path at
     # tools/, unlike pytest. The classifier intentionally imports the checked-out
@@ -263,23 +263,14 @@ def _room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
     from worlds.kirbyam.traversal import SourcePolicy
     from worlds.kirbyam.traversal_data import room16_source_exclusion
 
-    diagnostic = re.fullmatch(
-        re.escape(CHECK_ERROR_PREFIX) + r"\nPlayer 1 \([^\n]+\): unfilled=\[\]; "
-        r"unavailable even with all inventory=\['Room 4-16'\]; "
-        r"unreachable from placed progression=(\[[^\n]*\])", message)
-    if diagnostic is None:
+    context, details = _final_rejection_details(message, log, terminal)
+    if details["unfilled"] or details["inventory_unreachable"] != ["Room 4-16"]:
         raise ValueError("not an exact filled single-player Room16 rejection")
-    checks = ast.literal_eval(diagnostic[1])
-    if not isinstance(checks, list) or not all(isinstance(check, str) and check for check in checks):
-        raise ValueError("invalid placed-progression diagnostics")
+    checks = details["stranded_checks"]
     if checks:
         raise ValueError("Room16 source exclusion does not explain additional placed-progression failures")
-    context = _rejection_context(message, log)
     options = context["rolled_options"]
-    lines = [line for line in log.splitlines() if line.startswith(ROOM16_EVIDENCE_PREFIX)]
-    if len(lines) != 1 or log.index(lines[0]) > log.index("Traceback (most recent call last):"):
-        raise ValueError("missing, duplicated, or misplaced Room16 source proof")
-    proof = json.loads(lines[0][len(ROOM16_EVIDENCE_PREFIX):])
+    proof = details["source_proof"]
     if not isinstance(proof, dict) or set(proof) != {
         "schema", "player", "seed", "room_sanity", "advanced_logic", "source_policy"
     }:
@@ -331,24 +322,19 @@ def _room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
             "source_policy_sha256": hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()}
 
 
-def _early_room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
-    """Classify only exact unsupported profiles requiring Room16."""
+def _early_room16_rejection_evidence(message: str, log: str, terminal: dict[str, Any]) -> dict[str, Any]:
+    """Check the exact unsupported early Room16 profile against the actual roll."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     from worlds.kirbyam.options import Goal
-    from worlds.kirbyam.logic_aware_shuffle import (
-        ROOM16_LIVE_REJECTION, ROOM16_WEIGHT_REJECTION,
-        ROOM16_COMPLETION_LIVE_REJECTION, ROOM16_COMPLETION_WEIGHT_REJECTION,
-    )
 
-    room_sanity_messages = (ROOM16_LIVE_REJECTION, ROOM16_WEIGHT_REJECTION)
-    completion_messages = (ROOM16_COMPLETION_LIVE_REJECTION, ROOM16_COMPLETION_WEIGHT_REJECTION)
-    if message not in (*room_sanity_messages, *completion_messages):
-        raise ValueError("not an exact unsupported Room16 configuration")
+    details = terminal["evidence"]
+    if details.keys() != {"full_completion"} or type(details["full_completion"]) is not bool:
+        raise ValueError("invalid early Room16 rejection evidence")
     context = _rejection_context(
-        message, log,
+        message, log, terminal, stage="source_planning",
         error_type="worlds.kirbyam.logic_aware_shuffle.KirbyAmRoom16SourceError",
-        frames=("generate_early", "select_source_assignment"), early_files=("__init__.py", "logic_aware_shuffle.py"),
+        validation_file="logic_aware_shuffle.py",
     )
     options = context["rolled_options"]
     sanity = options.get("room_sanity")
@@ -360,49 +346,34 @@ def _early_room16_rejection_evidence(message: str, log: str) -> dict[str, Any]:
             or type(advanced) is not int or advanced not in (0, 1)
             or type(weight) is not int or not 0 <= weight <= 100):
         raise ValueError("invalid rolled Room16 options")
-    if message in completion_messages:
+    if details["full_completion"]:
         if type(goal) is not int or goal != Goal.option_full_completion:
             raise ValueError("rolled goal does not require completing Room16")
     elif sanity != 1:
         raise ValueError("rolled RoomSanity does not require Room16")
-    if message in (ROOM16_LIVE_REJECTION, ROOM16_COMPLETION_LIVE_REJECTION) and mode == 2:
+    if terminal["kind"] == "room16_live_random_unsupported" and mode == 2:
         reason = "room16_live_random_unsupported"
-    elif message in (ROOM16_WEIGHT_REJECTION, ROOM16_COMPLETION_WEIGHT_REJECTION) and mode == 1 and weight == 100:
+    elif terminal["kind"] == "room16_shuffled_no_ability" and mode == 1 and weight == 100:
         reason = "room16_shuffled_no_ability"
     else:
         raise ValueError("rolled options do not match early Room16 rejection")
     return {**context, "stranded_checks": [], "rejection_kind": reason}
 
 
-def _shuffle_roster_rejection_evidence(message: str, log: str) -> dict[str, Any]:
+def _shuffle_roster_rejection_evidence(message: str, log: str, terminal: dict[str, Any]) -> dict[str, Any]:
     """Check exact error, options and an independently reconstructed source cut."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     from worlds.kirbyam.enemy_ability_data import VALID_ENEMY_COPY_ABILITIES
-    from worlds.kirbyam.logic_aware_shuffle import ROSTER_EVIDENCE, ROSTER_REJECTION, proven_roster_shortage
+    from worlds.kirbyam.logic_aware_shuffle import proven_roster_shortage
     from worlds.kirbyam.options import Goal
 
-    if message != ROSTER_REJECTION:
-        raise ValueError("not the exact Standard Shuffle roster rejection")
-    frames = ("generate_early", "select_source_assignment", "constrain_shuffled_abilities")
-    files = ("__init__.py", "logic_aware_shuffle.py", "logic_aware_shuffle.py")
-    # The current planner wraps its implementation to retry reviewed fallback
-    # catalogs. Accept only that exact extra frame, not arbitrary re-logging.
-    terminal_frames = TRACEBACK_FRAME.findall(log.rsplit(TRACEBACK_HEADER, 1)[-1])
-    if terminal_frames and terminal_frames[-1][2] == "_constrain_shuffled_abilities":
-        frames += ("_constrain_shuffled_abilities",)
-        files += ("logic_aware_shuffle.py",)
-    if tuple(frame[0].replace("\\", "/").rsplit("/", 1)[-1]
-             for frame in terminal_frames[-len(files):]) != files:
-        raise ValueError("missing expected Shuffle validation files")
     context = _rejection_context(
-        message, log, error_type="worlds.kirbyam.logic_aware_shuffle.KirbyAmShuffleRosterError",
-        frames=frames, early_files=files,
+        message, log, terminal, stage="source_planning",
+        error_type="worlds.kirbyam.logic_aware_shuffle.KirbyAmShuffleRosterError",
+        validation_file="logic_aware_shuffle.py",
     )
-    proof_lines = [line for line in log.splitlines() if line.startswith(ROSTER_EVIDENCE)]
-    if len(proof_lines) != 1 or log.index(proof_lines[0]) > log.index(TRACEBACK_HEADER):
-        raise ValueError("missing, duplicated, or misplaced Shuffle roster proof")
-    proof = json.loads(proof_lines[0][len(ROSTER_EVIDENCE):])
+    proof = terminal["evidence"]
     if not isinstance(proof, dict) or set(proof) != {"source_policy", "shortage"}:
         raise ValueError("invalid Shuffle roster proof")
     raw = proof["source_policy"]
@@ -443,6 +414,45 @@ def _shuffle_roster_rejection_evidence(message: str, log: str) -> dict[str, Any]
             "source_policy_sha256": hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()}
 
 
+def _matching_reproducer(case_dir: Path, context: dict[str, Any]) -> tuple[Path, str]:
+    """Bind the original YAML's single fixed game and player to the log."""
+    import yaml
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from Utils import parse_yamls
+
+    yamls = sorted(case_dir.glob("*.yaml"))
+    if len(yamls) != 1:
+        raise ValueError("missing single-player YAML reproducer")
+    path = yamls[0]
+    raw = path.read_bytes()
+    try:
+        docs = list(parse_yamls(raw))
+    except yaml.YAMLError as exc:
+        raise ValueError("malformed YAML reproducer") from exc
+    if len(docs) != 1 or not isinstance(docs[0], dict) or docs[0].get("game") != KIRBY_GAME:
+        raise ValueError("YAML reproducer must select exactly one Kirby player")
+    quantity = docs[0].get("quantity", 1)
+    if type(quantity) is not int or quantity != 1:
+        raise ValueError("YAML reproducer must select exactly one Kirby player")
+    name = docs[0].get("name", path.stem)
+    if not isinstance(name, str):
+        raise ValueError("YAML reproducer has no fixed player identity")
+    # Most pinned fuzzer files omit name and use the literal filename stem.
+    # Use AP's actual formatter for explicit templated or truncated names.
+    if name != context["rolled_player"]:
+        from Generate import handle_name
+
+        try:
+            normalized = handle_name(name, 1, Counter())
+        except Exception as exc:
+            raise ValueError("malformed YAML reproducer player name") from exc
+        if normalized != context["rolled_player"]:
+            raise ValueError("YAML reproducer player does not match the rolled player")
+    return path, hashlib.sha256(raw).hexdigest()
+
+
 def classify_minimal_rejections(report: dict[str, Any], output_dir: Path, *,
                                 minimal: bool = True, room16: bool = False,
                                 shuffle_roster: bool = False) -> dict[str, Any]:
@@ -468,28 +478,29 @@ def classify_minimal_rejections(report: dict[str, Any], output_dir: Path, *,
             case_dir = output_dir / "error" / "kirbyam" / str(case)
             log_path = case_dir / f"{case}.log"
             log = log_path.read_text(encoding="utf-8-sig")
-            if room16 and "unavailable even with all inventory=['Room 4-16']" in message:
-                evidence = _room16_rejection_evidence(message, log)
-            elif room16 and message.startswith((
-                    "KirbyAM RoomSanity requires Mustard Mountain Room 4-16,",
-                    "KirbyAM 100% Game Completion requires visiting Mustard Mountain Room 4-16,",
-            )):
-                evidence = _early_room16_rejection_evidence(message, log)
-            elif shuffle_roster and message.startswith("KirbyAM Standard Shuffle cannot supply"):
-                evidence = _shuffle_roster_rejection_evidence(message, log)
-            elif minimal:
-                evidence = _minimal_rejection_evidence(message, log)
+            terminal = _terminal_rejection(log)
+            kind = terminal["kind"]
+            if kind == "check_accessibility":
+                details = terminal["evidence"]
+                if room16 and details.get("inventory_unreachable") == ["Room 4-16"]:
+                    evidence = _room16_rejection_evidence(message, log, terminal)
+                elif minimal:
+                    evidence = _minimal_rejection_evidence(message, log, terminal)
+                else:
+                    raise ValueError("rejection category was not opted in")
+            elif room16 and kind in ("room16_live_random_unsupported", "room16_shuffled_no_ability"):
+                evidence = _early_room16_rejection_evidence(message, log, terminal)
+            elif shuffle_roster and kind == "reviewed_roster_shortage":
+                evidence = _shuffle_roster_rejection_evidence(message, log, terminal)
             else:
-                raise ValueError("rejection category was not opted in")
-            yamls = sorted(case_dir.glob("*.yaml"))
-            if len(yamls) != 1 or not yamls[0].read_bytes():
-                raise ValueError("missing single-player YAML reproducer")
+                raise ValueError("unknown terminal rejection or category was not opted in")
+            yaml_path, yaml_hash = _matching_reproducer(case_dir, evidence)
             result["unsafe_rejected"].append({
                 "case": case, **evidence,
                 "log": log_path.relative_to(output_dir).as_posix(),
                 "log_sha256": hashlib.sha256(log_path.read_bytes()).hexdigest(),
-                "yaml": yamls[0].relative_to(output_dir).as_posix(),
-                "yaml_sha256": hashlib.sha256(yamls[0].read_bytes()).hexdigest(),
+                "yaml": yaml_path.relative_to(output_dir).as_posix(),
+                "yaml_sha256": yaml_hash,
             })
         except (OSError, ValueError, SyntaxError, TypeError, KeyError, IndexError, OverflowError) as exc:
             result["unclassified"].append({"case": case, "reason": str(exc)})
@@ -507,18 +518,16 @@ def _unsupported_option_evidence(log: str) -> dict[str, Any]:
         AbilityRandomizationMode, AbilityRandomizationNoAbilityWeight, Goal, validate_generation_options,
     )
 
-    diagnostic = re.findall(r"^Options\.OptionError: (KirbyAM \(([^\n]+?)\): [^\n]+)$", log, re.MULTILINE)
+    terminal = _terminal_rejection(log)
+    if terminal["kind"] != "full_completion_live_random_no_ability" or terminal["evidence"]:
+        raise ValueError("wrong terminal option rejection kind")
+    diagnostic = re.findall(r"^Options\.OptionError: ([^\n]+)$", log, re.MULTILINE)
     if len(diagnostic) != 1:
         raise ValueError("missing single KirbyAM option rejection")
-    message, player = diagnostic[0]
-    frames = ("generate_early", "validate_generation_options")
-    files = ("__init__.py", "options.py")
-    context = _rejection_context(message, log, error_type="Options.OptionError",
-                                 frames=frames, early_files=files)
-    trace = log.split(TRACEBACK_HEADER)[-1]
-    if (tuple(Path(row[0].replace("\\", "/")).name for row in TRACEBACK_FRAME.findall(trace)[-2:]) != files
-            or TRACEBACK_EXCEPTION.findall(trace) != ["Options.OptionError: " + message]):
-        raise ValueError("unexpected traceback around option rejection")
+    message, = diagnostic
+    context = _rejection_context(message, log, terminal, stage="option_validation",
+                                 error_type="Options.OptionError", validation_file="options.py")
+    player = context["rolled_player"]
     options = context["rolled_options"]
     expected = {
         "goal": Goal.option_full_completion,
@@ -556,17 +565,16 @@ def classify_unsupported_options(report: dict[str, Any], output_dir: Path) -> di
                 raise ValueError("not a named KirbyAM ignored reproducer")
             log_path = case / f"{case.name}.log"
             log = log_path.read_bytes()
-            yamls = sorted(case.glob("*.yaml"))
-            if len(yamls) != 1 or not yamls[0].read_bytes():
-                raise ValueError("missing single-player YAML reproducer")
+            evidence = _unsupported_option_evidence(log.decode("utf-8-sig"))
+            yaml_path, yaml_hash = _matching_reproducer(case, evidence)
             result["unsafe_rejected"].append({
-                "case": int(case.name), **_unsupported_option_evidence(log.decode("utf-8-sig")),
+                "case": int(case.name), **evidence,
                 "log": log_path.relative_to(output_dir).as_posix(),
                 "log_sha256": hashlib.sha256(log).hexdigest(),
-                "yaml": yamls[0].relative_to(output_dir).as_posix(),
-                "yaml_sha256": hashlib.sha256(yamls[0].read_bytes()).hexdigest(),
+                "yaml": yaml_path.relative_to(output_dir).as_posix(),
+                "yaml_sha256": yaml_hash,
             })
-        except (OSError, ValueError, TypeError, KeyError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError) as exc:
             result["unclassified"].append({"case": case.name, "reason": str(exc)})
     return result
 

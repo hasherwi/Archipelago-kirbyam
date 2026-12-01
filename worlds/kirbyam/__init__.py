@@ -37,6 +37,7 @@ from .mini_traversal import validate_mini_sources
 from .logic_aware_shuffle import static_source_assignment, select_source_assignment
 from .enemy_ability_runtime_patch import build_enemy_copy_spoiler_rows
 from .generation_logging import (
+    log_option_validation_rejections,
     log_source_planning_failures,
     generation_stage,
     log_generation_complete,
@@ -430,7 +431,8 @@ class KirbyAmWorld(World):
             validate_phone_profile(self, require_policy=True)
             self._generation_start_time = time.time()
             return
-        validate_generation_options(self.options, self.player_name)
+        with log_option_validation_rejections(self):
+            validate_generation_options(self.options, self.player_name)
         validate_phone_profile(self)
         # Reject unsupported health pairs before producing regions/items or a patch.
         health_range = self._health_range()

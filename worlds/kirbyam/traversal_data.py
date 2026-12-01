@@ -226,6 +226,45 @@ def _valid_live_statue_source(source: Any) -> bool:
             and record["source_type"] == "statue" and record.get("repeatability") == "retouch")
 
 
+def _validate_live_statue_carry(graph: TraversalGraph, ability: str, *, target: str) -> None:
+    """Require a single stock path from entry through the statue to its action."""
+    reject = f"Invalid conditional statue carry for {target}"
+    if (len(graph.starts) != 1 or graph.starts[0].equipped != "Normal" or len(graph.required_targets) != 1
+            or graph.requires_all_hub_switches or graph.unavailable_reason is not None
+            or graph.required_guaranteed_source is not None):
+        raise ValueError(reject)
+    source, = graph.placements
+    finish, = graph.required_targets
+    by_start = {route.source: route for route in graph.routes}
+    node = graph.starts[0].node
+    visited = {node}
+    used_ability = False
+    carry_crossings = 0
+    while node != finish:
+        route = by_start.get(node)
+        if (route is None or route.target in visited or route.resets_room_instance
+                or route.recover_dropped_ability or route.loses_equipment or route.opens is not None):
+            raise ValueError(reject)
+        has_statue = source.node in visited
+        if route.required_equipment is not None and (
+            (ability if has_statue else "Normal") not in route.required_equipment
+        ):
+            raise ValueError(reject)
+        if route.capability is not None:
+            providers = (CAPABILITY_ABILITIES[route.capability]
+                         if route.allowed_abilities is None else route.allowed_abilities)
+            if not has_statue or providers != {ability}:
+                raise ValueError(reject)
+            used_ability = True
+        if has_statue and route.room_transition:
+            carry_crossings += 1
+        node = route.target
+        visited.add(node)
+    if (len(visited) != len(graph.routes) + 1 or len(visited) != len(graph.nodes)
+            or not used_ability or not carry_crossings):
+        raise ValueError(reject)
+
+
 def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
                                  graph_parts: Mapping[str, Any] | None = None) -> None:
     """Check profile syntax and the native endpoint before any slot uses it."""
@@ -282,31 +321,18 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
                      and type(values["room16_switch_timer_frames"]) is int
                      and values["room16_switch_timer_frames"] == 0)
         elif set(condition) == {"source_region", "live_statue", "fixture_options"}:
+            location = data.locations.get(row.get("location"))
+            scoped_check = (row["kind"] == "switch" and not row.get("exit") and location is not None
+                            and location.category == LocationCategory.MAP_CHEST
+                            and location.parent_region == row["region"])
+            scoped_exit = row["kind"] == "wheel" and bool(row.get("exit")) and location is None
             valid = (
-                profile["contract"] == "mustard_map_hub4_live_cutter"
-                and row["id"] == "switch_310_mustard_map"
-                and row.get("kind") == "switch" and not row.get("exit")
+                (scoped_check or scoped_exit)
                 and type(row.get("native_room")) is int
-                and isinstance(row.get("location"), str)
-                and (location := data.locations.get(row["location"])) is not None
-                and location.category == LocationCategory.MAP_CHEST
-                and location.parent_region == row["region"]
                 and isinstance(condition["source_region"], str) and condition["source_region"] in data.regions
                 and _valid_live_statue_source(condition["live_statue"])
                 and _valid_live_statue_fixture(condition["fixture_options"])
             )
-            if profile["contract"] == "rainbow_wheel_race_west_live_statue":
-                valid = (
-                    (row["id"], row.get("kind"), row.get("native_room"), row.get("region"), row.get("exit"))
-                    == ("wheel_108_chest", "wheel", 108, "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID",
-                        "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST")
-                    and condition["source_region"] == "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
-                    and condition["live_statue"] == {
-                        "source_key": "STATUE:3538FC", "ability": "Wheel",
-                        "inventory_id": "room:190/template:0x088B7DA0",
-                    }
-                    and _valid_live_statue_fixture(condition["fixture_options"])
-                )
         elif set(condition) == {"source_region", "guaranteed_source", "policy_sha256", "fixture_options",
                                 "fixture_only_options", "any_boolean_options", "physical_minor_check"}:
             verify_grant(condition["guaranteed_source"])
@@ -350,15 +376,8 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
             else:
                 graph = compile_traversal_graph(raw_graph)
             node_rooms = {node.key: node.room for node in graph.nodes}
-            if "live_statue" in condition and (
-                [(node_rooms[route.source], node_rooms[route.target])
-                 for route in graph.routes if route.room_transition] != (
-                     [(801, 190), (190, 140), (140, 108)] if row["kind"] == "wheel" else [(590, 534), (534, 310)]
-                 )
-                or any(route.resets_room_instance or route.recover_dropped_ability or route.opens is not None
-                       for route in graph.routes)
-            ):
-                raise ValueError(f"Invalid conditional statue carry for {row['id']}")
+            if "live_statue" in condition:
+                _validate_live_statue_carry(graph, condition["live_statue"]["ability"], target=row["id"])
             if (graph.access_region not in data.regions or not graph.required_targets
                     or ("source_region" in condition and graph.access_region != condition["source_region"])
                     or any(node_rooms[target] != row["native_room"] for target in graph.required_targets)):

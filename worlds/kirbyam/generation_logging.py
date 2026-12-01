@@ -136,6 +136,31 @@ def log_generation_diagnostic(world, kind: str, **evidence) -> None:
     }, sort_keys=True, separators=(",", ":")))
 
 
+TERMINAL_REJECTION = "KirbyAM terminal generation rejection: "
+
+
+def log_terminal_rejection(world, stage: str, kind: str, **evidence) -> None:
+    """Log proof only where generation will actually propagate this rejection."""
+    logger.info(TERMINAL_REJECTION + "%s", json.dumps({
+        "schema": 1,
+        "stage": stage,
+        "kind": kind,
+        "player": world.player,
+        "seed": getattr(world.multiworld, "seed", None),
+        "evidence": evidence,
+    }, sort_keys=True, separators=(",", ":")))
+
+
+@contextmanager
+def log_option_validation_rejections(world) -> Iterator[None]:
+    try:
+        yield
+    except ValueError as error:
+        if getattr(error, "_kirby_unsupported_options", False):
+            log_terminal_rejection(world, "option_validation", "full_completion_live_random_no_ability")
+        raise
+
+
 def source_planning_failure(error: ValueError, kind: str, **evidence) -> ValueError:
     # Preserve the original class, text and traceback for callers. The world
     # that owns generation adds the exact rolled options to this evidence.
@@ -152,4 +177,10 @@ def log_source_planning_failures(world) -> Iterator[None]:
         if planning is not None:
             kind, evidence = planning
             log_generation_diagnostic(world, kind, stage="source_planning", **evidence)
+            if kind == "reviewed_roster_shortage":
+                log_terminal_rejection(world, "source_planning", kind,
+                                       source_policy=world._enemy_copy_ability_policy,
+                                       shortage=evidence["roster_shortage"])
+            elif kind in {"room16_live_random_unsupported", "room16_shuffled_no_ability"}:
+                log_terminal_rejection(world, "source_planning", kind, **evidence)
         raise

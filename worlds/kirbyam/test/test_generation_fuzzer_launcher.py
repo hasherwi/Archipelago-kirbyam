@@ -179,15 +179,25 @@ def test_health_fuzz_triggers_select_only_supported_maximum_range(minimum: int) 
         assert minimum <= maximum <= expected_end
 
 
+def terminal_line(launcher: ModuleType, stage: str, kind: str, *, seed: int = 456, **evidence) -> str:
+    return launcher.TERMINAL_REJECTION + json.dumps({
+        "schema": 1, "stage": stage, "kind": kind, "player": 1, "seed": seed, "evidence": evidence,
+    })
+
+
 def rejection_artifact(launcher: ModuleType, root: Path) -> dict[str, object]:
     """Small synthetic fixture with the same strict envelope as saved CI logs."""
-    message = (launcher.CHECK_ERROR_PREFIX + "\nPlayer 1 (1-0): unfilled=[]; "
+    from ..check_accessibility import CHECK_ERROR_PREFIX
+
+    message = (CHECK_ERROR_PREFIX + "\nPlayer 1 (1-0): unfilled=[]; "
                "unavailable even with all inventory=[]; unreachable from placed progression=['A chest']")
     log = (
         "Generating for 1 player, 123 Seed 456 with plando: items, connections, texts, bosses\n"
         'P1 Rolled options (1-0/Kirby & The Amazing Mirror): '
         '{"game": "Kirby & The Amazing Mirror", "accessibility": 2}\n'
-        'Traceback (most recent call last):\n  File "world.py", line 1, in stage_pre_output\n'
+        + terminal_line(launcher, "final_check_audit", "check_accessibility", unfilled=[],
+                        inventory_unreachable=[], stranded_checks=["A chest"], source_proof=None)
+        + '\nTraceback (most recent call last):\n  File "world.py", line 1, in stage_pre_output\n'
         '  File "check_accessibility.py", line 2, in validate_all_checks\n'
         + launcher.CHECK_ERROR_TYPE + ": " + message + "\n\n"
     )
@@ -220,6 +230,49 @@ def test_classification_is_opt_in_and_never_changes_raw_success(
     assert "3 succeeded, 1 raw failures (1 classified unsafe rejections)" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("yaml_text,accepted", [
+    ("game: Kirby & The Amazing Mirror\n", True),
+    ("game: Kirby & The Amazing Mirror\nname: '{player}-0'\n", True),
+    ("game: Unrelated Game\nname: 1-0\n", False),
+    ("game: Kirby & The Amazing Mirror\nname: Different\n", False),
+    ("game: Kirby & The Amazing Mirror\nquantity: 2\n", False),
+    ("game: Other\ngame: Kirby & The Amazing Mirror\n", False),
+    ("game: Kirby & The Amazing Mirror\n---\ngame: Kirby & The Amazing Mirror\n", False),
+    ("game: [malformed\n", False),
+])
+def test_reproducer_matches_solitary_kirby_roll(tmp_path: Path, yaml_text: str, accepted: bool) -> None:
+    launcher = load_launcher()
+    report = rejection_artifact(launcher, tmp_path)
+    (tmp_path / "error/kirbyam/1/1-0.yaml").write_text(yaml_text)
+    result = launcher.classify_minimal_rejections(report, tmp_path)
+    assert bool(result["unsafe_rejected"]) is accepted
+
+
+@pytest.mark.parametrize("changed", ["wording", "functions", "seed", "schema", "stage", "kind", "missing"])
+def test_terminal_contract_classifies_data_not_english_or_helper_names(tmp_path: Path, changed: str) -> None:
+    launcher = load_launcher()
+    report = rejection_artifact(launcher, tmp_path)
+    log_path = tmp_path / "error/kirbyam/1/1.log"
+    log = log_path.read_text()
+    if changed == "wording":
+        original, = report["errors"]["kirbyam"]
+        report["errors"]["kirbyam"] = {"Reworded validation text.": [1]}
+        log = log.replace(original, "Reworded validation text.")
+    elif changed == "functions":
+        log = log.replace("in stage_pre_output", "in validate_pre_output").replace(
+            "in validate_all_checks", "in audit_physical_checks")
+    else:
+        line = next(line for line in log.splitlines() if line.startswith(launcher.TERMINAL_REJECTION))
+        terminal = json.loads(line[len(launcher.TERMINAL_REJECTION):])
+        changes = {"seed": 457, "schema": 2, "stage": "source_planning", "kind": "wrong", "missing": None}
+        terminal[changed] = changes[changed]
+        replacement = "" if changed == "missing" else launcher.TERMINAL_REJECTION + json.dumps(terminal)
+        log = log.replace(line, replacement)
+    log_path.write_text(log)
+    result = launcher.classify_minimal_rejections(report, tmp_path)
+    assert bool(result["unsafe_rejected"]) is (changed in {"wording", "functions"})
+
+
 @pytest.mark.parametrize("change", [
     "full", "wrong_game", "missing_options", "multiple_players", "unfilled", "source_closed", "no_checks",
     "wrong_exception", "trailing_error", "chained_error", "chain_marker", "exception_group", "bad_checks",
@@ -241,12 +294,20 @@ def test_classification_rejects_unexpected_and_incomplete_evidence(tmp_path: Pat
         "no_checks": ("progression=['A chest']", "progression=[]"),
         "wrong_exception": (launcher.CHECK_ERROR_TYPE, "RuntimeError"),
         "bad_checks": ("progression=['A chest']", "progression=[broken]"),
-        "missing_stack": ("in stage_pre_output", "in generate_early"),
+        "missing_stack": ("check_accessibility.py", "other.py"),
         "missing_seed": ("Generating for 1 player", "Generating for 2 players"),
         "bad_json": ('"accessibility": 2', '"accessibility": nope'),
         "no_traceback": ("Traceback (most recent call last):", ""),
     }
-    if change in replacements:
+    fields = {"unfilled": ("unfilled", ["A chest"]), "source_closed": ("inventory_unreachable", ["A chest"]),
+              "no_checks": ("stranded_checks", []), "bad_checks": ("stranded_checks", "A chest")}
+    if change in fields:
+        key, value = fields[change]
+        line = next(line for line in log.splitlines() if line.startswith(launcher.TERMINAL_REJECTION))
+        terminal = json.loads(line[len(launcher.TERMINAL_REJECTION):])
+        terminal["evidence"][key] = value
+        log = log.replace(line, launcher.TERMINAL_REJECTION + json.dumps(terminal))
+    elif change in replacements:
         old, new = replacements[change]
         log = log.replace(old, new)
         # Keep the report consistent: rejecting theoretical failures cannot rely
@@ -349,6 +410,7 @@ def room16_artifact(launcher: ModuleType, root: Path, *, ability: str | None = N
                     advanced: int = 0, accessibility: int = 0, placed: list[str] | None = None,
                     weight: int = 0) -> tuple[dict[str, object], dict[str, object]]:
     from .test_traversal import policy
+    from ..check_accessibility import CHECK_ERROR_PREFIX
     from ..traversal import SourcePolicy
     raw = policy(2 if ability is None else 1, weight=weight).policy
     if ability is not None:
@@ -365,12 +427,14 @@ def room16_artifact(launcher: ModuleType, root: Path, *, ability: str | None = N
         options[key] = int(raw[key])
     proof = {'schema': 1, 'player': 1, 'seed': 456, 'room_sanity': 1,
              'advanced_logic': advanced, 'source_policy': raw}
-    message = (launcher.CHECK_ERROR_PREFIX + '\nPlayer 1 (1-0): unfilled=[]; '
+    message = (CHECK_ERROR_PREFIX + '\nPlayer 1 (1-0): unfilled=[]; '
                "unavailable even with all inventory=['Room 4-16']; "
                f'unreachable from placed progression={placed or []!r}')
     log = ('Generating for 1 player, 123 Seed 456 with plando: items, connections, texts, bosses\n'
            'P1 Rolled options (1-0/Kirby & The Amazing Mirror): ' + json.dumps(options) + '\n'
-           + launcher.ROOM16_EVIDENCE_PREFIX + json.dumps(proof) + '\n'
+           + terminal_line(launcher, "final_check_audit", "check_accessibility", unfilled=[],
+                           inventory_unreachable=["Room 4-16"], stranded_checks=placed or [], source_proof=proof)
+           + '\n'
            'Traceback (most recent call last):\n  File "world.py", line 1, in stage_pre_output\n'
            '  File "check_accessibility.py", line 2, in validate_all_checks\n'
            + launcher.CHECK_ERROR_TYPE + ': ' + message + '\n')
@@ -436,7 +500,8 @@ def test_room16_source_proof_fails_closed_on_incomplete_or_mismatched_evidence(t
     report, proof = room16_artifact(launcher, tmp_path)
     path = tmp_path / 'error/kirbyam/1/1.log'
     log = path.read_text()
-    old = launcher.ROOM16_EVIDENCE_PREFIX + json.dumps(proof)
+    old = next(line for line in log.splitlines() if line.startswith(launcher.TERMINAL_REJECTION))
+    terminal = json.loads(old[len(launcher.TERMINAL_REJECTION):])
     raw = proof['source_policy']
     assert isinstance(raw, dict)
     if change in ('schema', 'player', 'seed', 'room_sanity', 'advanced_logic'):
@@ -458,8 +523,13 @@ def test_room16_source_proof_fails_closed_on_incomplete_or_mismatched_evidence(t
     elif change == 'eligibility_type': raw['ability_randomization_boss_spawns'] = 1
     elif change == 'weight': raw['ability_randomization_no_ability_weight'] = 100
     elif change == 'minny': raw['ability_randomization_minny'] = True
-    log = log.replace(old, launcher.ROOM16_EVIDENCE_PREFIX + json.dumps(proof))
-    current = launcher.ROOM16_EVIDENCE_PREFIX + json.dumps(proof)
+    terminal["evidence"]["source_proof"] = proof
+    if change == "extra_check":
+        terminal["evidence"]["inventory_unreachable"].append("Another")
+    if change == "unfilled":
+        terminal["evidence"]["unfilled"].append("Room 4-16")
+    current = launcher.TERMINAL_REJECTION + json.dumps(terminal)
+    log = log.replace(old, current)
     if change == 'no_proof': log = log.replace(current + '\n', '')
     elif change == 'duplicate_proof': log = log.replace(current, current + '\n' + current)
     elif change == 'after_traceback':
@@ -474,7 +544,7 @@ def test_room16_source_proof_fails_closed_on_incomplete_or_mismatched_evidence(t
         'extra_check': ("inventory=['Room 4-16']", "inventory=['Room 4-16', 'Another']"),
         'unfilled': ('unfilled=[]', "unfilled=['Room 4-16']"),
         'wrong_exception': (launcher.CHECK_ERROR_TYPE, 'RuntimeError'),
-        'missing_stack': ('in stage_pre_output', 'in generate_early'),
+        'missing_stack': ('check_accessibility.py', 'other.py'),
     }
     if change in replacements:
         before, after = replacements[change]
@@ -660,6 +730,7 @@ def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
                "ability_randomization_mode": 2 if live else 1,
                "ability_randomization_no_ability_weight": 55 if live else 100}
     last_frame = "select_source_assignment"
+    file_name = "logic_aware_shuffle.py"
     error_type = "worlds.kirbyam.logic_aware_shuffle.KirbyAmRoom16SourceError"
     if mutation == "disabled":
         options["room_sanity"] = 0
@@ -674,14 +745,17 @@ def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
     elif mutation == "wrong_type":
         error_type = "ValueError"
     elif mutation == "wrong_stack":
-        last_frame = "validate_all_checks"
+        file_name = "check_accessibility.py"
     elif mutation == "budget":
         message = "KirbyAM RoomSanity requires Mustard Mountain Room 4-16, but the assignment budget expired."
     rolled = "P1 Rolled options (1-0/Kirby & The Amazing Mirror): " + json.dumps(options) + "\n"
     log = ('Generating for 1 player, 123 Seed 456 with plando: items, connections\n'
            + rolled * (2 if mutation == "duplicate_options" else 1)
+           + (terminal_line(launcher, "source_planning", "room16_live_random_unsupported" if live else
+                            "room16_shuffled_no_ability", full_completion=completion) + "\n"
+              if mutation != "budget" else "")
            + 'Traceback (most recent call last):\n  File "world.py", line 1, in generate_early\n'
-           + f'  File "logic_aware_shuffle.py", line 2, in {last_frame}\n'
+           + f'  File "{file_name}", line 2, in {last_frame}\n'
            + error_type + ": " + message + "\n")
     if mutation in ("autoworld_note", "other_note"):
         player = 1 if mutation == "autoworld_note" else 2
@@ -749,6 +823,8 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
         terminal = "Exception: different failure\n" + terminal
     log = ("Generating for 1 player, 27396741778576445969 Seed 344859219 with plando: items, connections\n"
            "P1 Rolled options (10-0/Kirby & The Amazing Mirror): " + json.dumps(options) + "\n"
+           + terminal_line(launcher, "source_planning", "room16_live_random_unsupported",
+                           seed=344859219, full_completion=False) + "\n"
            + marker + header + stage + header + terminal)
     case = tmp_path / "error/kirbyam/10"
     case.mkdir(parents=True)
@@ -767,7 +843,7 @@ def test_duplicate_early_room16_trace_must_be_identical_staged_relogging(
 ])
 def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str, monkeypatch) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
-    from ..logic_aware_shuffle import ROSTER_EVIDENCE, ROSTER_REJECTION
+    from ..logic_aware_shuffle import ROSTER_REJECTION
     from ..options import Goal
     import random
 
@@ -846,8 +922,9 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
             frame = terminal_frame = frame.replace("logic_aware_shuffle.py", "unrelated.py")
         stage_trace = trace.replace(exception, frame + exception)
         terminal_trace = trace.replace(exception, terminal_frame + exception)
-    if mutation != "omitted_proof":
-        log += ROSTER_EVIDENCE + json.dumps({"source_policy": raw, "shortage": cut}) + "\n"
+    if mutation not in {"omitted_proof", "budget"}:
+        log += terminal_line(launcher, "source_planning", "reviewed_roster_shortage",
+                             seed=seed, source_policy=raw, shortage=cut) + "\n"
     log += (
         f"[P1] Generation stage 'generate_early' failed after 0.70s: KirbyAmShuffleRosterError: {message}\n"
         'Traceback (most recent call last):\n'
@@ -875,6 +952,7 @@ def write_unsupported_mustard_map_case(tmp_path: Path, mutation: str, newline: s
     from Options import OptionError
     from ..options import AbilityRandomizationMode, AbilityRandomizationNoAbilityWeight, Goal, validate_generation_options
 
+    launcher = load_launcher()
     player = "430-0"
     options = {
         "game": "Kirby & The Amazing Mirror", "accessibility": 2, "goal": Goal.option_full_completion,
@@ -896,6 +974,8 @@ def write_unsupported_mustard_map_case(tmp_path: Path, mutation: str, newline: s
     log = (
         'Generating for 1 player, 87451922268851181333 Seed 349879855 with plando: items\n'
         f'P1 Rolled options (430-0/Kirby & The Amazing Mirror): {json.dumps(options)}\n'
+        + terminal_line(launcher, "option_validation", "full_completion_live_random_no_ability",
+                        seed=349879855) + "\n"
         'Traceback (most recent call last):\n'
         '  File "/runner/worlds/kirbyam/__init__.py", line 444, in generate_early\n'
         f'  File "/runner/worlds/kirbyam/{path}", line 569, in validate_generation_options\n'

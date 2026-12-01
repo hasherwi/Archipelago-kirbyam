@@ -62,10 +62,12 @@ def test_minimal_placement_diagnostics_do_not_emit_room16_only_proof():
 def test_exact_replay_emits_actual_policy_but_still_rejects(monkeypatch, tmp_path, caplog):
     caplog.set_level(logging.INFO)
     mw = replay_rejected_fuzz_case(monkeypatch, tmp_path, 95, inventory_unreachable=('Room 4-16',))
-    prefix = 'KirbyAM Room16 rejection evidence: '
+    from ..generation_logging import TERMINAL_REJECTION as prefix
     messages = [record.getMessage() for record in caplog.records if record.getMessage().startswith(prefix)]
     assert len(messages) == 1
-    proof = json.loads(messages[0][len(prefix):])
+    terminal = json.loads(messages[0][len(prefix):])
+    proof = terminal['evidence']['source_proof']
+    assert terminal['kind'] == 'check_accessibility' and terminal['stage'] == 'final_check_audit'
     assert proof['seed'] == mw.seed
     assert proof['source_policy'] == json.loads(json.dumps(mw.worlds[1]._enemy_copy_ability_policy))
     assert not tuple((tmp_path / 'output').glob('*.zip'))
@@ -82,10 +84,12 @@ def test_exact_new_fuzz_replays_cover_source_and_advanced_exclusions(monkeypatch
     monkeypatch.setitem(replay.FUZZ_CASES, case, (seed, digest))
     caplog.set_level(logging.INFO)
     mw = replay.replay_rejected_fuzz_case(monkeypatch, tmp_path, case, inventory_unreachable=('Room 4-16',))
-    prefix = 'KirbyAM Room16 rejection evidence: '
+    from ..generation_logging import TERMINAL_REJECTION as prefix
     messages = [r.getMessage() for r in caplog.records if r.getMessage().startswith(prefix)]
     assert len(messages) == 1
-    proof = json.loads(messages[0][len(prefix):])
+    terminal = json.loads(messages[0][len(prefix):])
+    proof = terminal['evidence']['source_proof']
+    assert terminal['kind'] == 'check_accessibility' and terminal['stage'] == 'final_check_audit'
     assert proof['seed'] == seed == mw.seed
     assert proof['source_policy'] == json.loads(json.dumps(mw.worlds[1]._enemy_copy_ability_policy))
     assert proof['advanced_logic'] == (1 if case == 3 else 0)

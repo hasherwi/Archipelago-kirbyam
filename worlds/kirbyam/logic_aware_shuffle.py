@@ -680,17 +680,17 @@ def select_source_assignment(
 
     if require_room16 and not static_source_assignment(initial):
         if not static_room16_witness(SourcePolicy(initial, include_statues), advanced=advanced):
-            raise KirbyAmRoom16SourceError(
+            raise source_planning_failure(KirbyAmRoom16SourceError(
                 ROOM16_COMPLETION_LIVE_REJECTION if room16_for_completion else ROOM16_LIVE_REJECTION
-            )
+            ), "room16_live_random_unsupported", full_completion=room16_for_completion)
         return initial
 
     if (require_room16 and initial.get("mode") == 1
             and initial.get("ability_randomization_no_ability_weight") == 100
             and not static_room16_witness(SourcePolicy(initial, include_statues), advanced=advanced)):
-        raise KirbyAmRoom16SourceError(
+        raise source_planning_failure(KirbyAmRoom16SourceError(
             ROOM16_COMPLETION_WEIGHT_REJECTION if room16_for_completion else ROOM16_WEIGHT_REJECTION
-        )
+        ), "room16_shuffled_no_ability", full_completion=room16_for_completion)
 
     if initial.get("mode") == 1 and logic_aware_shuffle and not advanced:
         return constrain_shuffled_abilities(

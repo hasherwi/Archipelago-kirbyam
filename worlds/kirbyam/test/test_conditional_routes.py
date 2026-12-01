@@ -55,14 +55,37 @@ def test_authoring_rejects_ambiguous_or_detached_conditions(mutation, match):
         _validate_conditional_routes(bad, set())
 
 
-def test_wheel_live_statue_keeps_exact_recorded_fixture():
-    _, profile = rules.contract("rainbow_wheel_race_west_live_statue")
-    assert profile["activation"]["fixture_options"] == {
-        "ability_randomization_mode": 2, "ability_randomization_statues": 1,
-        "ability_randomization_no_ability_weight": 100, "area_keys": 0,
-        "ability_gating": 1, "room_sanity": 0, "enemy_health_multiplier": 100,
-        "minimum_health": 6, "one_hit_mode": 0,
+def test_wheel_live_statue_keeps_exact_recorded_route_and_fixture():
+    name = "rainbow_wheel_race_west_live_statue"
+    row, profile = rules.contract(name)
+    assert tuple(row.get(key) for key in ("id", "kind", "region", "native_room", "location", "exit")) == (
+        "wheel_108_chest", "wheel", "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID", 108,
+        None, "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
+    )
+    assert profile["activation"] == {
+        "source_region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
+        "live_statue": {"source_key": "STATUE:3538FC", "ability": "Wheel",
+                        "inventory_id": "room:190/template:0x088B7DA0"},
+        "fixture_options": {
+            "ability_randomization_mode": 2, "ability_randomization_statues": 1,
+            "ability_randomization_no_ability_weight": 100, "area_keys": 0,
+            "ability_gating": 1, "room_sanity": 0, "enemy_health_multiplier": 100,
+            "minimum_health": 6, "one_hit_mode": 0,
+        },
     }
+    graph = rules.graph(name)
+    assert graph.access_region == "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+    source, = graph.placements
+    assert (source.node, source.source_key, source.identity) == ("west_statue", "STATUE:3538FC", "0x088B7DA0")
+    assert source.renewable and source.retry_evidence
+    nodes = {node.key: node.room for node in graph.nodes}
+    assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [
+        (801, 190), (190, 140), (140, 108),
+    ]
+    assert graph.routes[0].items == {"Rainbow Route East - Hub Connection"}
+    assert graph.routes[-1].capability == "wheel_race"
+    assert graph.required_targets == {"chest"}
+    assert all(not route.resets_room_instance and route.opens is None for route in graph.routes)
 
 
 @pytest.mark.parametrize("option,value", [
@@ -78,18 +101,25 @@ def test_wheel_live_statue_rejects_out_of_range_fixture_options(option, value):
         _validate_conditional_routes(bad, set())
 
 
-@pytest.mark.parametrize("mutation", ["east_statue", "remove_hub_approach", "reroute"])
-def test_wheel_live_statue_keeps_exact_physical_scope(mutation):
+@pytest.mark.parametrize("mutation", [
+    "wrong_inventory_source", "wrong_source_node", "wrong_ability", "remove_hub_approach", "skip_action",
+])
+def test_live_statue_carry_requires_a_connected_route_using_the_declared_source(mutation):
     row, _ = rules.contract("rainbow_wheel_race_west_live_statue")
     bad = deepcopy(row)
-    graph = bad["conditional_routes"][0]["witnesses"][0]["graph"]
-    if mutation == "east_statue":
+    profile = bad["conditional_routes"][0]
+    graph = profile["witnesses"][0]["graph"]
+    if mutation == "wrong_inventory_source":
         graph["sources"][0]["inventory_id"] = "room:190/template:0x088B7CEC"
+    elif mutation == "wrong_source_node":
+        graph["sources"][0]["node"] = "lower_arrival"
+    elif mutation == "wrong_ability":
+        profile["activation"]["live_statue"]["ability"] = "Cutter"
     elif mutation == "remove_hub_approach":
         graph["routes"].pop(0)
     else:
-        graph["nodes"][2]["native_room"] = 110
-    with pytest.raises(ValueError, match="Invalid conditional statue"):
+        del graph["routes"][-1]["capability"]
+    with pytest.raises(ValueError):
         _validate_conditional_routes(bad, set())
 
 

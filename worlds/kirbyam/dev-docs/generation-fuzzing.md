@@ -48,11 +48,17 @@ deliberate investigation only and is not enabled in CI.
 
 CI enables four narrow classifications. They leave the pinned fuzzer's raw
 report unchanged, never count a rejection as successful generation, and do
-not relax the production guard.
+not relax the production guard. A classifier requires one versioned terminal
+rejection record from the production guard. It checks the rejection kind,
+stage and seed against the independently logged roll and typed terminal
+exception. Renaming a helper or changing a diagnostic sentence does not
+change the verdict. The saved reproducer must parse as a single Kirby player
+and match the logged player name; its original bytes are hashed. Weighted
+options are read from the roll, not inferred from the YAML.
 
 **Minimal placed progression** (`--classify-minimal-rejections`) requires:
 
-- A unique case ID with its saved YAML and log, matched to the report.
+- A unique case ID from the raw report with a matching terminal error in its log.
 - Exactly one terminal `KirbyAmCheckAccessibilityError` traceback through the
   final `stage_pre_output` guard, without chained or grouped exceptions.
 - Logged, actually rolled options for one Kirby player selecting Minimal.

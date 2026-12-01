@@ -573,13 +573,15 @@ def validate_generation_options(options: KirbyAmOptions, player_name: str) -> No
     if (require_supported_goal(options.goal.value) == Goal.option_full_completion
             and options.ability_randomization_mode.value == AbilityRandomizationMode.option_completely_random
             and options.ability_randomization_no_ability_weight.value == 100):
-        raise OptionError(
+        error = OptionError(
             f"KirbyAM ({player_name}): 100% Game Completion (goal: full_completion) is not supported with "
             "Completely Random (ability_randomization_mode: completely_random) and No Ability Weight 100 "
             "(ability_randomization_no_ability_weight: 100). Generation cannot establish a route to the "
             "required Mustard Mountain Map. Lower No Ability Weight below 100, choose a different "
             "ability randomization mode, or choose a different goal."
         )
+        setattr(error, "_kirby_unsupported_options", True)
+        raise error
 
 
 OPTION_GROUPS = [
