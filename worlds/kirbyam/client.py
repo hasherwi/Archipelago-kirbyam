@@ -72,6 +72,11 @@ if TYPE_CHECKING:
     from worlds.generic.shared_utils import NetworkItem
 
 
+# Inherit the Archipelago client handlers, not its normal INFO threshold.
+# Records from this fallback are still marked file-only by _log_verbose.
+_DIAGNOSTIC_LOGGER = logging.getLogger("Client.KirbyAMDiagnostics")
+_DIAGNOSTIC_LOGGER.setLevel(logging.DEBUG)
+
 _CHEST_RECOVERY_RECORDS = load_json_data("chest_recovery.json")["records"]
 
 EXPECTED_ROM_HEADER_TITLE = "agb kirby am"
@@ -924,9 +929,12 @@ class KirbyAmClient(BizHawkClient):
     def _log_verbose(self, level: str, msg: str, *args: object, **kwargs: object) -> None:
         """
         Level 3 (Verbose): Log file only (never emitted to AP client output).
-        Use for detailed traces, per-tick updates, and debug info.
+        Routine traces do not require a global DEBUG level. Additional emulator
+        probes still follow the debug setting so normal polling does not change.
         """
         logger_obj = self._get_logger()
+        if level == "debug" and not logger_obj.isEnabledFor(logging.DEBUG):
+            logger_obj = _DIAGNOSTIC_LOGGER
         logger_func = getattr(logger_obj, level, logger_obj.info)
         extra = dict(kwargs.pop("extra", {}))
         extra["NoStream"] = True
@@ -6013,6 +6021,7 @@ class KirbyAmClient(BizHawkClient):
         if cmd == "Connected":
             rejected = not _current_seed_slot(getattr(ctx, "slot_data", None))
             if rejected and not self._connected_slot_rejected:
+                self._log_verbose("debug", "KirbyAM: slot compatibility metadata rejected; ROM writes paused")
                 self._log_client("error", _REGENERATE_SEED_MESSAGE)
             self._connected_slot_rejected = rejected
         if self._connected_slot_rejected:

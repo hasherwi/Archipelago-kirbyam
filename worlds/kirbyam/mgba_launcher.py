@@ -61,7 +61,8 @@ def _patch_game(patch_file: str) -> dict[str, Any]:
         raise ValueError("The KirbyAM mGBA launcher accepts only .apkirbyam patches")
     _ensure_base_rom_valid()
     metadata, output_file = Patch.create_rom_file(patch_file)
-    logger.info("Patched ROM ready: %s. Open it manually in mGBA.", output_file)
+    logger.info("Patched ROM ready: %s. Open it manually in mGBA.", output_file, extra={"NoFile": True})
+    logger.info("KirbyAM mGBA: patched ROM created", extra={"NoStream": True, "skip_gui": True})
     return metadata
 
 
@@ -127,7 +128,8 @@ def main(*launch_args: str) -> None:
             metadata = _patch_game(args.patch_file)
             if "server" in metadata:
                 args.connect = metadata["server"]
-        logger.info("KirbyAM mGBA mode: open the patched ROM and load %s in Tools > Scripting.", connector)
+        logger.info("KirbyAM mGBA mode: open the patched ROM and load %s in Tools > Scripting.",
+                    connector, extra={"NoFile": True})
         logger.info("Use mGBA 0.10+ with scripting and only one connector instance. Notices appear in the "
                     "Archipelago Connector text panel, not over the game image. Shared transport logs still "
                     "use the name BizHawk; protocol 1 does not identify the emulator.")

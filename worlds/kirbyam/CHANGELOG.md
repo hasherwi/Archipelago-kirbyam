@@ -46,6 +46,9 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Fixed an exhausted source search for Shuffled seeds that require Mustard Mountain Room 4-16.
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
+### Internal Changes
+- Save routine KirbyAM client diagnostics by default without adding to live output, and tag invalid generation settings with the seed and validation stage (Issue #1176).
+
 ## v0.6.0
 
 ### New Features

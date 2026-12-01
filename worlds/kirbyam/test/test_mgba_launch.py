@@ -32,6 +32,8 @@ def test_mgba_patch_keeps_preflight_and_metadata_without_emuhawk(caplog):
     preflight.assert_called_once_with()
     run.assert_not_called()
     assert "seed.gba" in caplog.text
+    (path_record,) = [record for record in caplog.records if "seed.gba" in record.message]
+    assert path_record.NoFile
 
 
 def test_default_bizhawk_patch_still_schedules_existing_launcher():

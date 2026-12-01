@@ -160,7 +160,12 @@ def log_option_validation_rejections(world) -> Iterator[None]:
     try:
         yield
     except ValueError as error:
-        if getattr(error, "_kirby_unsupported_options", False):
+        unsupported_profile = getattr(error, "_kirby_unsupported_options", False)
+        log_generation_diagnostic(
+            world, "invalid_settings", stage="option_validation",
+            reason="full_completion_live_random_no_ability" if unsupported_profile else "invalid_option_value",
+        )
+        if unsupported_profile:
             log_terminal_rejection(world, "option_validation", "full_completion_live_random_no_ability")
         raise
 
