@@ -5727,6 +5727,44 @@
               ]
             }
           ]
+        },
+        {
+          "scope": "ROM token read retries before admission",
+          "integrated_sha256": "c7da9354a05d90748ff54e637550fb60fa06b1e2f92a5100d9064b2a21f2c759",
+          "previous_sha256": "065aade7008adfa2de49308a41723da2ffa7f0cbf1b08888563001c7ee296475",
+          "reverse_slices": [
+            {
+              "start": 2158,
+              "stop": 2159,
+              "current": [
+                "        from worlds._bizhawk.context import AuthStatus\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2164,
+              "stop": 2178,
+              "current": [
+                "        server = ctx.server\n",
+                "        socket = getattr(server, \"socket\", None)\n",
+                "        try:\n",
+                "            auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n",
+                "        except (bizhawk.ConnectorError, bizhawk.RequestFailedError, bizhawk.NotConnectedError, ExceptionGroup) as exc:\n",
+                "            if isinstance(exc, ExceptionGroup) and not runtime.is_connector_reply_error(exc):\n",
+                "                raise\n",
+                "            # Stock auth entered NEED_INFO before awaiting this read. Returning\n",
+                "            # with no token would prompt for a username; re-arm its existing\n",
+                "            # watcher instead, without resetting a newer socket's admission.\n",
+                "            if (ctx.server is server and getattr(server, \"socket\", None) is socket\n",
+                "                    and ctx.auth is None and ctx.auth_status == AuthStatus.NEED_INFO):\n",
+                "                ctx.auth_status = AuthStatus.NOT_AUTHENTICATED\n",
+                "            raise bizhawk.RequestFailedError(\"connector_auth_read_failed\") from None\n"
+              ],
+              "main": [
+                "        auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, \"ROM\")]))[0]\n"
+              ]
+            }
+          ]
         }
       ]
     },

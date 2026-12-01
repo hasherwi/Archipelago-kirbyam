@@ -135,12 +135,19 @@ def check_poll():
     _check()
 
 
+def is_connector_reply_error(error: Exception) -> bool:
+    """Recognize stock connector errors, not mixed failures or cancellation."""
+    if isinstance(error, ExceptionGroup):
+        return error.split(bizhawk.ConnectorError)[1] is None
+    return isinstance(error, bizhawk.ConnectorError)
+
+
 async def _request(connector, operation, *args):
     """Translate stock connector reply errors at the active poll boundary."""
     try:
         return await operation(connector, *args)
     except (bizhawk.ConnectorError, ExceptionGroup) as exc:
-        if isinstance(exc, ExceptionGroup) and exc.split(bizhawk.ConnectorError)[1] is not None:
+        if not is_connector_reply_error(exc):
             raise
         # Unit/protocol calls without a poll retain the stock reply contract.
         # An expired poll must take the quiet path, not log a connector fault.

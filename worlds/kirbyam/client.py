@@ -2156,12 +2156,26 @@ class KirbyAmClient(BizHawkClient):
         Requires addresses.json to define rom.gArchipelagoInfo (16 bytes).
         """
         import base64
+        from worlds._bizhawk.context import AuthStatus
 
         auth_addr = data.rom_addresses.get("gArchipelagoInfo")
         if auth_addr is None:
             raise Exception("Missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json")
 
-        auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+        server = ctx.server
+        socket = getattr(server, "socket", None)
+        try:
+            auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+        except (bizhawk.ConnectorError, bizhawk.RequestFailedError, bizhawk.NotConnectedError, ExceptionGroup) as exc:
+            if isinstance(exc, ExceptionGroup) and not runtime.is_connector_reply_error(exc):
+                raise
+            # Stock auth entered NEED_INFO before awaiting this read. Returning
+            # with no token would prompt for a username; re-arm its existing
+            # watcher instead, without resetting a newer socket's admission.
+            if (ctx.server is server and getattr(server, "socket", None) is socket
+                    and ctx.auth is None and ctx.auth_status == AuthStatus.NEED_INFO):
+                ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
+            raise bizhawk.RequestFailedError("connector_auth_read_failed") from None
         ctx.auth = base64.b64encode(auth_raw).decode("utf-8")
 
     async def _health_protocol_ready(self, ctx: Any, *, require_identity: bool = True) -> bool:

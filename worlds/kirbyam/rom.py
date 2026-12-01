@@ -15,6 +15,7 @@ patch is applied, so all native table consumers see the same per-seed values.
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from io import BytesIO
 from typing import TYPE_CHECKING
 
 from settings import get_settings
@@ -250,9 +251,21 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         # AP Group validates and can open a picker when a required Path is
         # read normally. Take the configured value without that implicit IO.
         candidate = rom_type(object.__getattribute__(kirby_settings, "rom_file"))
-        path = candidate.resolve()
+
+        def read_validated(source: settings.FilePath) -> bytes:
+            path = source.resolve()
+            with open(path, "rb") as infile:
+                contents = infile.read()
+            # Validate exactly the immutable buffer AP will patch and cache.
+            # A second file read could pick up a newer, unchecked ROM.
+            try:
+                rom_type._validate_stream_hashes(BytesIO(contents))
+            except ValueError as error:
+                raise ValueError(f"File hash does not match for {path}") from error
+            return contents
+
         try:
-            rom_type.validate(path)
+            return read_validated(candidate)
         except (ValueError, OSError) as error:
             allow_prompt = _BASE_ROM_PROMPT.get()
             if allow_prompt is None:
@@ -262,13 +275,10 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
             replacement = candidate.browse()
             if replacement is None:
                 raise FileNotFoundError("No replacement KirbyAM base ROM selected.") from error
-            path = replacement.resolve()
-            rom_type.validate(path)
+            contents = read_validated(replacement)
             kirby_settings.rom_file = replacement
             cfg.save()
-
-        with open(path, "rb") as infile:
-            return infile.read()
+            return contents
 
 
 def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,

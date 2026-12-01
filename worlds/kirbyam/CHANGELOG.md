@@ -38,6 +38,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Retry Archipelago login on a temporary connector error while reading the ROM slot token.
+- Verify and patch the same base ROM bytes, even if a sync tool replaces the source file during startup.
 - Keep the Kirby client running if the Archipelago room disconnects during a location check or DeathLink tag update.
 - Reject APWorld bundles with empty required assets before replacing an existing build or installation.
 - Ignore guaranteed-zero plando when reserving random starting abilities and choosing the tutorial Hub Connection.

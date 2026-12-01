@@ -760,3 +760,105 @@ async def test_stock_websocket_disconnect_while_flushing_expires_poll_and_reconn
         assert client._death_link_enabled is True
     followup.assert_awaited_once()
     assert not client._watcher_requires_bizhawk_resync
+
+
+@pytest.mark.asyncio
+async def test_stock_login_retries_after_transient_rom_token_read(monkeypatch):
+    from base64 import b64encode
+    import json
+
+    import Utils
+    from worlds._bizhawk.context import AuthStatus, BizHawkClientContext, _game_watcher
+    from ..mgba_transport import KirbyMGBATransport
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.client_handler = client = KirbyAmClient()
+    client.initialize_client()
+    ctx.game = client.game
+    ctx.items_handling = 7
+    ctx.want_slot_data = True
+    ctx.watcher_timeout = 0.001
+    ctx.rom_hash = "unchanged"
+    ctx.bizhawk_ctx = KirbyMGBATransport()
+    ctx.bizhawk_ctx.connection_status = bizhawk.ConnectionStatus.CONNECTED
+    socket = _open_stock_websocket()
+    ctx.server = SimpleNamespace(socket=socket)
+    auth = b64encode(bytes(range(16))).decode("ascii")
+    reader = asyncio.StreamReader()
+    counts = {"PING": 0, "HASH": 0, "READ": 0}
+
+    class ScriptedConnector:
+        def write(self, raw):
+            (request,) = json.loads(raw)
+            operation = request["type"]
+            counts[operation] += 1
+            if operation == "PING":
+                response = {"type": "PONG"}
+                if counts[operation] == 5:
+                    ctx.exit_event.set()
+            elif operation == "HASH":
+                response = {"type": "HASH_RESPONSE", "value": "unchanged"}
+            elif counts["READ"] == 1:
+                response = {"type": "ERROR", "err": "private temporary connector detail"}
+            else:
+                response = {"type": "READ_RESPONSE", "value": auth}
+            reader.feed_data(json.dumps([response]).encode() + b"\n")
+
+        async def drain(self):
+            pass
+
+    ctx.bizhawk_ctx.streams = (reader, ScriptedConnector())
+    auth_tasks = []
+
+    def start(coroutine):
+        auth_tasks.append(asyncio.create_task(coroutine))
+
+    monkeypatch.setattr(Utils, "get_unique_identifier", lambda: "local-test")
+    monkeypatch.setattr(Utils, "async_start", start)
+    await asyncio.wait_for(_game_watcher(ctx), 2)
+    task_results = await asyncio.gather(*auth_tasks, return_exceptions=True)
+    assert counts["READ"] == 2
+    assert ctx.auth_status == AuthStatus.PENDING
+    assert ctx.auth == auth
+    assert len(task_results) == 2
+    assert type(task_results[0]) is bizhawk.RequestFailedError
+    assert "private temporary connector detail" not in str(task_results[0])
+    assert task_results[1] is None
+    sent = [message for call in socket.send.await_args_list for message in json.loads(call.args[0])]
+    assert [message["cmd"] for message in sent] == ["Connect", "Get"]
+    assert sent[0]["name"] == auth
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["transport", "missing_connector", "mixed", "cancelled", "replacement_room"])
+async def test_token_read_only_rearms_the_current_recoverable_login(kind):
+    from worlds._bizhawk.context import AuthStatus, BizHawkClientContext
+    from .. import runtime_session as runtime
+
+    ctx = BizHawkClientContext('ws://local.invalid', None)
+    ctx.server = SimpleNamespace(socket=_open_stock_websocket())
+    ctx.auth_status = AuthStatus.NEED_INFO
+    connector = bizhawk.ConnectorError("connector details")
+    errors = {
+        "transport": bizhawk.RequestFailedError("connector details"),
+        "missing_connector": bizhawk.NotConnectedError("connector details"),
+        "mixed": ExceptionGroup("mixed", [connector, ValueError("unrelated")]),
+        "cancelled": asyncio.CancelledError(),
+        "replacement_room": connector,
+    }
+
+    async def read(*_):
+        if kind == "replacement_room":
+            ctx.server = SimpleNamespace(socket=_open_stock_websocket())
+        raise errors[kind]
+
+    retryable = kind in {"transport", "missing_connector", "replacement_room"}
+    with patch.object(runtime, "read", side_effect=read):
+        with pytest.raises(bizhawk.RequestFailedError if retryable else type(errors[kind])) as caught:
+            await KirbyAmClient().set_auth(ctx)
+    if retryable:
+        assert str(caught.value) == "connector_auth_read_failed"
+    else:
+        assert caught.value is errors[kind]
+    status = AuthStatus.NOT_AUTHENTICATED if retryable and kind != "replacement_room" else AuthStatus.NEED_INFO
+    assert ctx.auth is None and ctx.auth_status == status
