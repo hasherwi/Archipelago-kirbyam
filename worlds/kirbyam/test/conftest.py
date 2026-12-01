@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any, Dict, Generator
 from unittest.mock import AsyncMock, Mock
 
+from worlds._bizhawk.context import AuthStatus
+
 from ..data import data
 
 
@@ -138,6 +140,8 @@ def mock_bizhawk_context() -> Mock:
     ctx.team = 0
     ctx.server_seed_name = "test_seed"
     ctx.auth = "test_auth_token"
+    ctx.auth_status = AuthStatus.AUTHENTICATED
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
 
     async def send_msgs_side_effect(messages):
         request_id = next(_IO_SEQUENCE)

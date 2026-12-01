@@ -66,7 +66,7 @@ from .rom import KirbyAmProcedurePatch, write_tokens
 if TYPE_CHECKING:
     from NetUtils import MultiData
 
-    from .starting_mirror import HubReservation
+    from .starting_mirror import HubPlandoBaseline, HubReservation
 
 
 def launch_mgba_client(*args: str) -> None:
@@ -154,8 +154,8 @@ class KirbyAmWorld(World):
     _flag_location_id: int | None = None
     _requested_fill_accessibility: Accessibility | None = None
     _hub_link_reservation: "HubReservation | None" = None
-    _tutorial_draw_after_plando: bool = False
-    _hub_plando_item_count: int = 0
+    _deferred_tutorial_candidates: frozenset[str] = frozenset()
+    _hub_plando_baseline: "HubPlandoBaseline | None" = None
 
     # Generation stages
     # Keep the historical public test-facing views derived from the policy.
@@ -183,14 +183,14 @@ class KirbyAmWorld(World):
         from .starting_mirror import verify_linked_hub_plando
 
         worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
-        if worlds:
+        baseline = worlds[0]._hub_plando_baseline if worlds else None
+        if baseline is not None:
             verify_linked_hub_plando(multiworld, {
                 world.player: reservation for world in worlds if (reservation := world._hub_link_reservation)
-            }, cls.game, worlds[0]._hub_plando_item_count)
+            }, cls.game, baseline)
         for world in worlds:
-            if world._tutorial_draw_after_plando:
-                world._tutorial_draw_after_plando = False
-                world._reserve_tutorial_reward(set())
+            if candidates := world._deferred_tutorial_candidates:
+                world._reserve_tutorial_reward(set(), eligible=candidates)
         stone = "Stone Ability"
         stone_by_owner = {item.player: item for item in multiworld.itempool if item.name == stone and item.advancement}
         for player in multiworld.player_ids:
@@ -734,7 +734,7 @@ class KirbyAmWorld(World):
         location.progress_type = LocationProgressType.DEFAULT
         return self.item_name_to_id[restored]
 
-    def _reserve_tutorial_reward(self, planned: set[str]) -> None:
+    def _reserve_tutorial_reward(self, planned: set[str], *, eligible: frozenset[str] | None = None) -> None:
         placeholder = getattr(self, "_starting_mirror_placeholder", None)
         if placeholder is None:
             return
@@ -750,11 +750,9 @@ class KirbyAmWorld(World):
         }
         draw = [
             owned[name] for name in starting_mirror_candidates(self._area_keys_enabled())
-            if name in owned and chest.item_rule(owned[name][1])
+            if name in owned and (eligible is None or name in eligible) and chest.item_rule(owned[name][1])
         ]
         if not draw:
-            if self._tutorial_draw_after_plando:
-                return
             raise OptionError(
                 f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
                 "left for the tutorial chest. Leave at least one eligible connection local and outside "
@@ -768,9 +766,9 @@ class KirbyAmWorld(World):
         chest.place_locked_item(item)
         self._starting_mirror_placeholder = None
         self._starting_mirror_tutorial_item = item.name
-        self._verify_tutorial_hub_connection()
+        self._verify_tutorial_hub_connection(after_plando=eligible is not None)
 
-    def _verify_tutorial_hub_connection(self) -> None:
+    def _verify_tutorial_hub_connection(self, *, after_plando: bool = False) -> None:
         from .starting_mirror import (
             TUTORIAL_WORLD_MAP_NAME, random_starting_mirror_enabled, starting_mirror_candidates,
         )
@@ -788,7 +786,7 @@ class KirbyAmWorld(World):
         if not edge.can_reach(state):
             raise ValueError(f"Random Starting Mirror tutorial reward {item.name!r} does not open its entrance.")
         if not any(
-            loc is not chest and loc.address is not None and loc.item is None
+            loc is not chest and loc.address is not None and (after_plando or loc.item is None)
             and loc.can_reach(state) for loc in self.multiworld.get_locations(self.player)
         ):
             raise ValueError(f"Random Starting Mirror tutorial reward {item.name!r} leaves no reachable randomized check.")
@@ -1205,7 +1203,7 @@ class KirbyAmWorld(World):
     @classmethod
     def stage_generate_basic(cls, multiworld: MultiWorld) -> None:
         from .starting_mirror import (
-            can_defer_tutorial_draw, capture_hub_plando, placed_and_pooled_item_count, pool_plando_requests,
+            capture_hub_plando, capture_hub_plando_baseline, deferred_tutorial_candidates, pool_plando_requests,
         )
 
         worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
@@ -1213,13 +1211,14 @@ class KirbyAmWorld(World):
             blocks = multiworld.plando_item_blocks.get(world.player, ())
             planned = pool_plando_requests(blocks)
             if getattr(world, "_starting_mirror_placeholder", None) is not None:
-                world._tutorial_draw_after_plando = can_defer_tutorial_draw(world, planned)
-                world._reserve_tutorial_reward(planned)
+                world._deferred_tutorial_candidates = deferred_tutorial_candidates(world, planned)
+                if not world._deferred_tutorial_candidates:
+                    world._reserve_tutorial_reward(planned)
             world._hub_link_reservation = capture_hub_plando(
                 multiworld, world.player, cls.item_name_groups["HubConnections"],
             )
         if any(world._hub_link_reservation for world in worlds):
-            worlds[0]._hub_plando_item_count = placed_and_pooled_item_count(multiworld, cls.game)
+            worlds[0]._hub_plando_baseline = capture_hub_plando_baseline(multiworld, cls.game)
 
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():

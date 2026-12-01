@@ -2344,6 +2344,8 @@ def test_received_item_history_requires_the_same_authenticated_slot(mock_bizhawk
     assert not client._received_item_history_ready(ctx)
     client.on_package(ctx, "ReceivedItems", {"index": 1, "items": []})
     assert not client._received_item_history_ready(ctx)
+    assert not client._server_session_ready(ctx)
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
     client.on_package(ctx, "ReceivedItems", {"index": 0, "items": []})
     assert client._received_item_history_ready(ctx)
 

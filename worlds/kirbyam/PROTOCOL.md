@@ -824,9 +824,13 @@ hooks, source provenance, and remaining emulator acceptance checks.
 Use a fresh native save for every generated ROM/seed. Resume only that seed's
 save; importing vanilla or another seed's save is unsupported. Native saves
 have no AP seed identifier, so their origin cannot be inferred automatically.
-Recovery reads only after authentication/gameplay gating (tutorial polling is
-limited to its map) and intersects the active server locations. No saved native
-bits are cleared or reinterpreted as item ownership.
+Recovery reads only after the server authenticates the current socket and
+slot and the client verifies the ROM/slot pairing. An open replacement socket
+and retained slot data do not mean that the new connection is authenticated.
+While waiting for `Connected`, leave queued DeathLink events, item history and
+server-controlled ROM state alone. Recovery then intersects the active server
+locations (tutorial polling is limited to its map). No saved native bits are
+cleared or reinterpreted as item ownership.
 
 After index-zero `ReceivedItems`, the complete authenticated history defines
 unique Vitality ownership, including duplicates and precollects. The client
@@ -1225,19 +1229,24 @@ Hub Connection, including the new Room 1-01 Mirror - Hub Connection (3860416). A
 connection that also requires an Area Key is ineligible while keys are enabled.
 The selected copy is locked at the chest, not added to starting inventory or
 duplicated in the pool. Without a potential pool-backed plando conflict, the
-world locks it while building the item pool. Otherwise the chest stays
-reserved until Archipelago has resolved the active plando blocks. Before
-Item Link or plando placement, Kirby locks one legal player-owned connection
-that those blocks and starting inventory do not need, even if the intended
-plando location is in another world. This also covers single-member Item Link
-groups unless Archipelago has skipped the group. If an Item Link would
-consume a private copy needed by forced Hub Connection plando, generation
-names the player, item and group and recommends the precise `exclude` entry.
-Overlapping groups can add replacements before another group links, so their
-actual grants are verified before normal fill and archive output. The world
-does not edit link settings or substitute a post-link tutorial reward. If no eligible
-tutorial reward remains, leave one legal connection available or disable
-Random Starting Mirror. Disable it also to plando another reward at this chest.
+world locks it while building the item pool. Otherwise it keeps the chest
+reserved and first tries to lock a legal player-owned copy outside every
+active plan. If a plan only needs some of its alternatives and no unplanned
+reward is available, Kirby can defer the draw. It freezes a whitelist of
+legal copies unaffected by Item Link before links run and then draws from
+that whitelist after plando. The worst-case plan count must leave at least
+one whitelisted copy; a new link replacement is never a tutorial fallback.
+
+For a deferred draw, Archipelago resolves `early_locations` and
+`non_early_locations` from the opening state without assuming the unresolved
+tutorial reward. Kirby checks actual Item Link grants and private inventory
+before normal fill. It rejects a synthesized from-pool connection even when
+the plando warning mode is silent. An explicit off-pool placement only
+counts toward the audit when Archipelago's result proves it; use distinct
+targets if otherwise-ambiguous optional off-pool and from-pool blocks request
+the same item. Leave one legal local connection available, exclude a needed
+copy from Item Link, or disable Random Starting Mirror if no safe reward is
+possible. Disable it also to plando another reward at this chest.
 
 The existing configuration word at ROM offset `0x15F688` uses bit 1 for this
 option; bit 0 continues to control Area Keys independently. Hub ownership

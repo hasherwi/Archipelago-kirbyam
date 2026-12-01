@@ -24,6 +24,7 @@ def make_client(ctx, auth=b'1234567890abcdef'):
     client = KirbyAmClient()
     client.initialize_client()
     client._health_rom_auth = auth
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
     client._mark_received_item_history_ready(ctx, ctx.server.socket)
     ctx.client_handler = client
     return client
@@ -344,6 +345,7 @@ async def test_scope_change_on_same_handler_does_not_reuse_index_sets(receipt_en
     display = AsyncMock()
     await drain(client, ctx, Mailbox(client), display)
     ctx.slot = 2
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
     client.on_package(ctx, 'ReceivedItems', {'index': 0})
     box = Mailbox(client)
     await drain(client, ctx, box, display)

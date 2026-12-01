@@ -18,6 +18,7 @@ def lever_session(synthetic_slot_admission, mock_bizhawk_context):
     client._notification_settings_loaded = True
     ctx.auth = base64.b64encode(auth).decode()
     ctx.server_seed_name, ctx.team, ctx.slot = 'lever-seed', 0, 1
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
     ctx.server_locations = {3960415, 3960416, 3960417, 3960418}
     ctx.checked_locations = {3960415}
     client.on_package(ctx, 'Connected', {})
@@ -167,6 +168,7 @@ async def test_new_slot_connected_does_not_reuse_previous_mask(synthetic_slot_ad
     client, ctx, memory, lever, cookie, auth_addr, reads, writes = lever_session
     await client._reconcile_lever_activations(ctx)
     ctx.slot = 2
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
     ctx.checked_locations = {3960418}
     new_auth = bytes([9]) * _AUTH_TOKEN_SIZE
     ctx.auth = base64.b64encode(new_auth).decode()

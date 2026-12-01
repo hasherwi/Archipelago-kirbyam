@@ -2,6 +2,7 @@
 from collections import Counter, deque
 from collections.abc import Iterable
 from collections.abc import Set as AbstractSet
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from Options import OptionError
@@ -16,7 +17,7 @@ from .mirror_access_data import (
 )
 
 if TYPE_CHECKING:
-    from BaseClasses import MultiWorld, PlandoItemBlock
+    from BaseClasses import Location, MultiWorld, PlandoItemBlock
     from worlds.AutoWorld import World
 
     from . import KirbyAmWorld
@@ -70,8 +71,8 @@ def item_link_touched_names(multiworld: "MultiWorld", player: int) -> set[str]:
     return names
 
 
-def can_defer_tutorial_draw(world: "KirbyAmWorld", planned: AbstractSet[str]) -> bool:
-    """Schedule the draw after plando only if every potential route stays private."""
+def deferred_tutorial_candidates(world: "KirbyAmWorld", planned: AbstractSet[str]) -> frozenset[str]:
+    """Keep a pre-link whitelist when alternatives prevent an immediate draw."""
     multiworld = world.multiworld
     starts = pool_start_counts(world)
     candidates = starting_mirror_candidates(world._area_keys_enabled())
@@ -80,23 +81,17 @@ def can_defer_tutorial_draw(world: "KirbyAmWorld", planned: AbstractSet[str]) ->
         if item.player == world.player and item.name in candidates
         and item.name not in world.options.non_local_items.value and not starts.get(item.name)
     }
-    if not eligible or not eligible <= planned or eligible & item_link_touched_names(multiworld, world.player):
-        return False
-    # AP resolves early/non-early targets from the opening state. Delaying
-    # the reward must not change what either selector means for any slot.
-    if any(
-        block.count["max"] > 0 and world.player in block.worlds
-        and {"early_locations", "non_early_locations"}.intersection(block.locations)
-        for blocks in multiworld.plando_item_blocks.values() for block in blocks
-    ):
-        return False
-    # Leave AP's own sampled alternatives intact, but require that even the
-    # maximum valid demand leaves a reward in the original pool.
+    if not eligible or not eligible <= planned:
+        return frozenset()
+    private = eligible - item_link_touched_names(multiworld, world.player)
+    # Preserve AP's sampled alternatives and its opening-state selectors. AP
+    # resolves early checks from the reachable placeholder state; it must
+    # never need a post-link fallback if the fixed whitelist is insufficient.
     demand = sum(
-        min(block.count["max"], sum(name in eligible for name in block.items))
+        min(block.count["max"], sum(name in private for name in block.items))
         for block in multiworld.plando_item_blocks.get(world.player, ()) if block.from_pool
     )
-    return demand < len(eligible)
+    return frozenset(private) if demand < len(private) else frozenset()
 
 
 # Pool-backed planned names paired with each owner's pool count before Item Link.
@@ -171,8 +166,58 @@ def placed_and_pooled_item_count(multiworld: "MultiWorld", game: str) -> int:
     )
 
 
+@dataclass(frozen=True)
+class HubPlandoBaseline:
+    item_count: int
+    occupied: frozenset["Location"]
+
+
+def capture_hub_plando_baseline(multiworld: "MultiWorld", game: str) -> HubPlandoBaseline:
+    return HubPlandoBaseline(
+        placed_and_pooled_item_count(multiworld, game), frozenset(multiworld.get_filled_locations()),
+    )
+
+
+def _proven_off_pool_items(multiworld: "MultiWorld", game: str,
+                           baseline: HubPlandoBaseline) -> Counter[tuple[int, str]]:
+    """Credit observed extra placements only when stock AP proves their source.
+
+    Failed optional blocks leave no item. A new lock compatible with both
+    block types is ambiguous unless a forced off-pool minimum proves at least
+    one placement. Never infer provenance from a rolled target count.
+    """
+    actual = {
+        location: (item.player, item.name)
+        for location in multiworld.get_filled_locations()
+        if location not in baseline.occupied and location.locked and location.address is not None
+        and (item := location.item) is not None and item.code is not None
+    }
+    guaranteed: Counter[tuple[int, str]] = Counter()
+    extra_targets: set[Location] = set()
+    pool_targets: set[Location] = set()
+    for player in multiworld.get_game_players(game):
+        coded_names = multiworld.worlds[player].item_name_to_id
+        for block in multiworld.plando_item_blocks.get(player, ()):
+            counts = Counter(block.items)
+            targets = pool_targets if block.from_pool else extra_targets
+            targets.update(
+                location for location in block.resolved_locations
+                if (key := actual.get(location)) is not None and key[0] == player and key[1] in counts
+            )
+            if block.from_pool or block.force is not True:
+                continue
+            # AP would have aborted if it didn't place its minimum. The
+            # other candidates cap how many of this name it could skip.
+            for name, count in counts.items():
+                if name in coded_names:
+                    guaranteed[player, name] += max(0, block.count["min"] - (len(block.items) - count))
+    exclusive = Counter(actual[location] for location in extra_targets - pool_targets)
+    # Forced minima and exclusive observations may prove the same placement.
+    return exclusive | guaranteed
+
+
 def verify_linked_hub_plando(
-    multiworld: "MultiWorld", reservations: dict[int, HubReservation], game: str, original_count: int,
+    multiworld: "MultiWorld", reservations: dict[int, HubReservation], game: str, baseline: HubPlandoBaseline,
 ) -> None:
     """Reject private copies that AP could not have obtained from the pool.
 
@@ -226,15 +271,11 @@ def verify_linked_hub_plando(
             private[item.player, item.name] += 1
 
     demand: Counter[tuple[int, str]] = Counter()
+    explicit = _proven_off_pool_items(multiworld, game, baseline)
     for player, initial in reservations.items():
-        explicit: Counter[str] = Counter()
-        for block in multiworld.plando_item_blocks.get(player, ()):
-            if not block.from_pool:
-                for name, count in Counter(block.items).items():
-                    explicit[name] += min(count, block.count["target"])
         for name, count in sorted(initial.items()):
             key = (player, name)
-            guaranteed = count - granted[key] + full_replacements[key] + explicit[name]
+            guaranteed = count - granted[key] + full_replacements[key] + explicit[key]
             if private[key] > guaranteed:
                 demand[key] = private[key] - guaranteed
 
@@ -242,18 +283,14 @@ def verify_linked_hub_plando(
     if missing is None and demand:
         # A feasible allocation above is not proof AP selected that owner in
         # a partial round. Replacements conserve the combined real item total;
-        # synthesized from-pool items raise it. Leave explicitly extra plando
-        # items alone (AP may place fewer than its rolled target).
-        injections = sum(
-            block.count["target"] for player in multiworld.get_game_players(game)
-            for block in multiworld.plando_item_blocks.get(player, ()) if not block.from_pool
-        )
-        extra = placed_and_pooled_item_count(multiworld, game) - original_count - injections
+        # synthesized from-pool items raise it. Credit only verified extras.
+        extra = placed_and_pooled_item_count(multiworld, game) - baseline.item_count - explicit.total()
         if extra > 0:
             raise OptionError(
                 f"{game}: Item Link and from-pool plando left {extra} unexpected item(s) after "
                 "partial replacements. Ensure every pool-backed plando item remains private, "
-                "or exclude the planned items from their Item Link groups."
+                "or exclude the planned items from Item Link. Use distinct targets for optional "
+                "off-pool plans so their placements can be verified."
             )
     if missing is not None:
         player, name = missing
@@ -261,6 +298,7 @@ def verify_linked_hub_plando(
         if group_name := donor_group.get(missing):
             raise OptionError(
                 f"{label}: Item Link {group_name!r} would take {name!r} needed by from-pool plando. "
-                f"Add {name!r} to the exclude list for Item Link {group_name!r}."
+                f"Add {name!r} to the exclude list for Item Link {group_name!r}. "
+                "Use distinct targets for optional off-pool plans if both plan types use this item."
             )
         raise OptionError(f"{label}: from-pool plando needs another private copy of {name!r}.")

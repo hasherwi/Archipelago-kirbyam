@@ -20,6 +20,7 @@ def package_source(tmp_path):
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}")
+    (root / "archipelago.json").write_text(json.dumps({"game": build.KIRBY_GAME_NAME}))
     (root / "docs/color-palettes.md").write_text("![Palette](color-palettes-custom-1.png)\n")
     (root / "docs/color-palettes-custom-1.png").write_bytes(b"image")
     return root
@@ -103,6 +104,43 @@ def test_package_rejects_unusable_gallery_image(package_source, asset_state):
     assert_previous_package_untouched(package_source, previous)
 
 
+@pytest.mark.parametrize("destination", [
+    "./color-palette-blue.png",
+    'color-palette-blue.png "Blue preview"',
+    "<./color-palette-blue.png> 'Blue preview'",
+    "./color-palette-blue.png (Blue preview)",
+    '\n./color-palette-blue.png\n"Blue preview"\n',
+])
+def test_package_resolves_relative_gallery_links_with_titles(package_source, destination):
+    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
+    (package_source / "docs/color-palettes.md").write_text(
+        f"![Original](color-palettes-custom-1.png)\n[Blue]({destination})\n"
+    )
+    with pytest.raises(SystemExit, match=r"missing.*[\s\S]*color-palette-blue[.]png"):
+        build_apworld_in_place(package_source, "kirbyam")
+    assert_previous_package_untouched(package_source, previous)
+
+    (package_source / "docs/color-palette-blue.png").write_bytes(b"image")
+    with zipfile.ZipFile(build_apworld_in_place(package_source, "kirbyam")) as archive:
+        assert "kirbyam/docs/color-palette-blue.png" in archive.namelist()
+
+
+@pytest.mark.parametrize("unsupported", [
+    "[Blue][blue]\n[blue]: color-palette-blue.png",
+    "[Blue][blue]\n[blue]:\n  color-palette-blue.png",
+    '<img src="./color-palette-blue.png">',
+    '[Blue](subdir/color-palette-blue.png "Blue preview")',
+])
+def test_package_rejects_unsupported_local_gallery_links(package_source, unsupported):
+    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
+    (package_source / "docs/color-palettes.md").write_text(
+        f"![Original](color-palettes-custom-1.png)\n{unsupported}\n"
+    )
+    with pytest.raises(SystemExit, match=r"(?:inline Markdown links|Unsupported local palette image link)"):
+        build_apworld_in_place(package_source, "kirbyam")
+    assert_previous_package_untouched(package_source, previous)
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_build_and_install_honor_umask_and_preserve_existing_modes(package_source, tmp_path):
     install_path = tmp_path / "custom_worlds/kirbyam.apworld"
@@ -150,6 +188,43 @@ def test_install_replaces_existing_archive_with_verified_copy(package_source, tm
 
     assert install_path.read_bytes() == artifact.read_bytes()
     assert not list(install_path.parent.glob(".kirbyam.apworld.*.tmp"))
+
+
+@pytest.mark.parametrize(("change", "reason"), [
+    ("unrelated-zip", "expected one APWorld package directory"),
+    ("wrong-game", "manifest does not identify"),
+    ("missing-runtime", "missing required members"),
+    ("missing-palette", "missing required palette images"),
+    ("unexpected-member", "unexpected APWorld members"),
+])
+def test_install_rejects_crc_valid_non_apworld_and_preserves_previous(package_source, tmp_path, change, reason):
+    artifact = build_apworld_in_place(package_source, "kirbyam")
+    install_path = tmp_path / "custom_worlds/kirbyam.apworld"
+    install_apworld(artifact, install_path)
+    previous = install_path.read_bytes()
+    candidate = tmp_path / "candidate.apworld"
+    with zipfile.ZipFile(artifact) as good, zipfile.ZipFile(candidate, "w") as bad:
+        if change == "unrelated-zip":
+            bad.writestr("note.txt", "not an APWorld")
+        else:
+            excluded = {
+                "missing-runtime": "kirbyam/__init__.py",
+                "missing-palette": "kirbyam/docs/color-palettes-custom-1.png",
+            }.get(change)
+            for name in good.namelist():
+                if name == excluded:
+                    continue
+                data = good.read(name)
+                if change == "wrong-game" and name.endswith("/archipelago.json"):
+                    data = data.replace(build.KIRBY_GAME_NAME.encode(), b"Different World")
+                bad.writestr(name, data)
+            if change == "unexpected-member":
+                bad.writestr("kirbyam/extra.txt", "not part of the bundle")
+    with zipfile.ZipFile(candidate) as bad:
+        assert bad.testzip() is None
+    with pytest.raises(SystemExit, match=reason):
+        install_apworld(candidate, install_path)
+    assert_previous_package_untouched(install_path.parent, previous)
 
 
 @pytest.mark.parametrize("failure", ["partial-copy", "corrupt-copy", "replace"])

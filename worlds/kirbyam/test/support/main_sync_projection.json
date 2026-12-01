@@ -4039,6 +4039,287 @@
               ]
             }
           ]
+        },
+        {
+          "scope": "Authenticate the current AP session before watcher or packet side effects; no native evidence rebaseline.",
+          "integrated_sha256": "3ff746efe3109b15369d4d44c1bd7a51cf258aff61982404392d03d528e8f8f9",
+          "reverse_slices": [
+            {
+              "start": 385,
+              "stop": 386,
+              "current": [
+                "            if not KirbyAmClient._server_session_ready(self.ctx):\n"
+              ],
+              "main": [
+                "            if not KirbyAmClient._goal_slot_authenticated(self.ctx):\n"
+              ]
+            },
+            {
+              "start": 845,
+              "stop": 846,
+              "current": [
+                "        \"\"\"Require a live AP-authenticated slot, not a token read from the ROM.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"Return whether AP connection and slot data are ready for watcher work.\"\"\"\n",
+                "        server = getattr(ctx, \"server\", None)\n",
+                "        if server is None:\n",
+                "            return False\n",
+                "\n",
+                "        socket = getattr(server, \"socket\", None)\n",
+                "        if socket is None:\n",
+                "            return False\n",
+                "\n",
+                "        if getattr(socket, \"closed\", True):\n",
+                "            return False\n",
+                "\n",
+                "        return getattr(ctx, \"slot_data\", None) is not None\n",
+                "\n",
+                "    @staticmethod\n",
+                "    def _goal_slot_authenticated(ctx: \"BizHawkClientContext\") -> bool:\n"
+              ]
+            },
+            {
+              "start": 848,
+              "stop": 849,
+              "current": [
+                "        socket = getattr(getattr(ctx, \"server\", None), \"socket\", None)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 851,
+              "stop": 859,
+              "current": [
+                "        return (\n",
+                "            socket is not None\n",
+                "            and not getattr(socket, \"closed\", True)\n",
+                "            and isinstance(getattr(ctx, \"slot_data\", None), dict)\n",
+                "            and getattr(ctx, \"auth_status\", None) == AuthStatus.AUTHENTICATED\n",
+                "            and isinstance(seed, str) and bool(seed) and type(team) is int and type(slot) is int\n",
+                "            and getattr(ctx, \"connected_identity\", None) == (seed, team, slot)\n",
+                "        )\n"
+              ],
+              "main": [
+                "        return (KirbyAmClient._server_session_ready(ctx)\n",
+                "                and getattr(ctx, \"auth_status\", None) == AuthStatus.AUTHENTICATED\n",
+                "                and isinstance(seed, str) and bool(seed) and type(team) is int and type(slot) is int\n",
+                "                and getattr(ctx, \"connected_identity\", (seed, team, slot)) == (seed, team, slot))\n"
+              ]
+            },
+            {
+              "start": 863,
+              "stop": 864,
+              "current": [
+                "        if not KirbyAmClient._server_session_ready(ctx):\n"
+              ],
+              "main": [
+                "        if not KirbyAmClient._goal_slot_authenticated(ctx):\n"
+              ]
+            },
+            {
+              "start": 2321,
+              "stop": 2329,
+              "current": [
+                "            socket = ctx.server.socket\n",
+                "            session = self._authenticated_session_key(ctx)\n",
+                "            slot_data = ctx.slot_data\n",
+                "\n",
+                "            def same_session() -> bool:\n",
+                "                return (self._server_session_ready(ctx) and ctx.server.socket is socket\n",
+                "                        and self._authenticated_session_key(ctx) == session and ctx.slot_data is slot_data)\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2330,
+              "stop": 2332,
+              "current": [
+                "            if not same_session():\n",
+                "                return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2333,
+              "stop": 2335,
+              "current": [
+                "            if not same_session():\n",
+                "                return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2336,
+              "stop": 2338,
+              "current": [
+                "            if not same_session():\n",
+                "                return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2535,
+              "stop": 2537,
+              "current": [
+                "        session = self._authenticated_session_key(ctx)\n",
+                "        socket = ctx.server.socket\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2538,
+              "stop": 2541,
+              "current": [
+                "        if (not self._server_session_ready(ctx) or ctx.server.socket is not socket\n",
+                "                or self._authenticated_session_key(ctx) != session):\n",
+                "            return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3590,
+              "stop": 3591,
+              "current": [
+                "            and self._server_session_ready(ctx)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3593,
+              "stop": 3593,
+              "current": [],
+              "main": [
+                "            and not getattr(socket, \"closed\", True)\n"
+              ]
+            },
+            {
+              "start": 3606,
+              "stop": 3607,
+              "current": [
+                "        if (not self._server_session_ready(ctx) or current_socket is not socket\n"
+              ],
+              "main": [
+                "        if (current_socket is not socket or getattr(socket, \"closed\", True)\n"
+              ]
+            },
+            {
+              "start": 5749,
+              "stop": 5750,
+              "current": [
+                "        if not self._server_session_ready(ctx):\n"
+              ],
+              "main": [
+                "        if not self._goal_slot_authenticated(ctx):\n"
+              ]
+            },
+            {
+              "start": 5779,
+              "stop": 5780,
+              "current": [
+                "        if active_flag_location_id(getattr(ctx, \"slot_data\", None)) is None or not self._server_session_ready(ctx):\n"
+              ],
+              "main": [
+                "        if active_flag_location_id(getattr(ctx, \"slot_data\", None)) is None or not self._goal_slot_authenticated(ctx):\n"
+              ]
+            },
+            {
+              "start": 6003,
+              "stop": 6006,
+              "current": [
+                "            self._received_item_history = None\n",
+                "            slot = getattr(ctx, \"slot_data\", None)\n",
+                "            rejected = not _current_seed_slot(slot)\n"
+              ],
+              "main": [
+                "            rejected = not _current_seed_slot(getattr(ctx, \"slot_data\", None))\n"
+              ]
+            },
+            {
+              "start": 6010,
+              "stop": 6013,
+              "current": [
+                "\n",
+                "            if rejected or not self._server_session_ready(ctx):\n",
+                "                return\n"
+              ],
+              "main": [
+                "        if self._connected_slot_rejected:\n",
+                "            return\n",
+                "        if cmd == \"Connected\":\n"
+              ]
+            },
+            {
+              "start": 6016,
+              "stop": 6028,
+              "current": [
+                "            try:\n",
+                "                # CommonClient processes the standard Connect batch before\n",
+                "                # the event loop runs this callback; omission means empty.\n",
+                "                asyncio.get_running_loop().call_soon(\n",
+                "                    self._confirm_empty_received_item_history, ctx, ctx.server.socket,\n",
+                "                    self._authenticated_session_key(ctx), slot,\n",
+                "                )\n",
+                "            except RuntimeError:\n",
+                "                # Synchronous hosts cannot confirm the end of an async batch.\n",
+                "                pass\n",
+                "        if self._connected_slot_rejected or not self._server_session_ready(ctx):\n",
+                "            return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 6030,
+              "stop": 6033,
+              "current": [
+                "        if cmd == \"ReceivedItems\" and args.get(\"index\") == 0:\n",
+                "            # CommonClient has reset and populated the authoritative list.\n",
+                "            self._mark_received_item_history_ready(ctx, ctx.server.socket)\n"
+              ],
+              "main": [
+                "        if cmd == \"Connected\":\n",
+                "            server = getattr(ctx, \"server\", None)\n",
+                "            socket = getattr(server, \"socket\", None)\n",
+                "            self._received_item_history = None\n",
+                "            if socket is not None and not getattr(socket, \"closed\", True):\n",
+                "                try:\n",
+                "                    # CommonClient processes every packet from one websocket\n",
+                "                    # frame before the event loop runs this callback. Standard\n",
+                "                    # servers include ReceivedItems in the same Connect batch\n",
+                "                    # when the history is non-empty; an omission means empty.\n",
+                "                    asyncio.get_running_loop().call_soon(\n",
+                "                        self._confirm_empty_received_item_history, ctx, socket,\n",
+                "                        self._authenticated_session_key(ctx), ctx.slot_data,\n",
+                "                    )\n",
+                "                except RuntimeError:\n",
+                "                    # The package callback normally runs on the client loop.\n",
+                "                    # If called synchronously by a host/test harness, leave the\n",
+                "                    # history unknown rather than infer emptiness too early.\n",
+                "                    pass\n",
+                "        elif cmd == \"ReceivedItems\" and args.get(\"index\") == 0:\n",
+                "            # CommonClient calls this after it has reset and populated\n",
+                "            # ctx.items_received from the server's complete inventory replay.\n",
+                "            server = getattr(ctx, \"server\", None)\n",
+                "            socket = getattr(server, \"socket\", None)\n",
+                "            if socket is not None and not getattr(socket, \"closed\", True):\n",
+                "                self._mark_received_item_history_ready(ctx, socket)\n",
+                "            else:\n",
+                "                self._received_item_history = None\n"
+              ]
+            },
+            {
+              "start": 6046,
+              "stop": 6047,
+              "current": [
+                "        if cmd == \"Bounced\" and self._death_link_slot_enabled(ctx):\n"
+              ],
+              "main": [
+                "        if cmd == \"Bounced\" and self._server_session_ready(ctx) and self._death_link_slot_enabled(ctx):\n"
+              ]
+            }
+          ],
+          "previous_sha256": "8fc52ed8205d814bc324175a18b844dea17c40152232ea743b8c07a9c3b49f96"
         }
       ]
     },

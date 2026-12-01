@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_WORLD_NAME = "kirbyam"
+KIRBY_GAME_NAME = "Kirby & The Amazing Mirror"
 DEFAULT_APCONTAINER_VERSION = 7
 
 
@@ -253,6 +254,40 @@ def _package_file_is_usable(world_root: Path, path: Path) -> bool:
                    for part in (relative, *relative.parents)) and path.is_file()
 
 
+# The gallery uses inline links and images with optional Markdown titles. Fail
+# closed on other local PNG reference syntax rather than forgetting to ship it.
+_GALLERY_INLINE_LINK = re.compile(
+    r"""\]\s*\(\s*(?P<target><[^<>\r\n]+>|[^\s()<>]+)"""
+    r"""(?:\s+(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\([^()\r\n]*\)))?\s*\)"""
+)
+_GALLERY_PNG_SUFFIX = re.compile(r"\.png(?:[?#]|$)", re.IGNORECASE)
+_UNSUPPORTED_PNG_LINK = re.compile(
+    r"""(?:\]\s*\(|^\s*\[[^\]\r\n]+\]:|(?:src|href)\s*=|<)\s*[^\r\n]*\.png\b""",
+    re.IGNORECASE | re.MULTILINE,
+)
+_PALETTE_IMAGE_NAME = re.compile(r"color-palettes?-[\w-]+\.png")
+
+
+def _gallery_image_names(gallery: str) -> set[str]:
+    images: set[str] = set()
+
+    def collect(match: re.Match[str]) -> str:
+        target = match["target"].removeprefix("<").removesuffix(">")
+        if _GALLERY_PNG_SUFFIX.search(target) and not target.startswith(("https://", "http://", "//")):
+            filename = target.removeprefix("./")
+            if not _PALETTE_IMAGE_NAME.fullmatch(filename):
+                raise ValueError(f"Unsupported local palette image link: {target!r}.")
+            images.add(filename)
+        return ""
+
+    leftovers = _GALLERY_INLINE_LINK.sub(collect, gallery)
+    if _UNSUPPORTED_PNG_LINK.search(leftovers):
+        raise ValueError("Use inline Markdown links for palette images in docs/color-palettes.md.")
+    if not images:
+        raise ValueError("docs/color-palettes.md references no palette images.")
+    return images
+
+
 def _package_files(world_root: Path) -> list[Path]:
     required = [world_root / name for name in _REQUIRED_PACKAGE_PATHS]
     missing = [path.relative_to(world_root).as_posix() for path in required
@@ -263,12 +298,11 @@ def _package_files(world_root: Path) -> list[Path]:
     patch = world_root / "data/base_patch.bsdiff4"
     if not patch.stat().st_size:
         raise SystemExit("Cannot build APWorld; data/base_patch.bsdiff4 is empty.")
-    # The published gallery is the source of truth; exclude unreferenced local PNGs.
     gallery = world_root / "docs/color-palettes.md"
-    image_names = set(re.findall(r"\]\((color-palettes?-[\w-]+\.png)\)",
-                                 gallery.read_text(encoding="utf-8")))
-    if not image_names:
-        raise SystemExit("Cannot build APWorld; docs/color-palettes.md references no palette images.")
+    try:
+        image_names = _gallery_image_names(gallery.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise SystemExit(f"Cannot build APWorld; {exc}") from exc
     art = [gallery.parent / name for name in sorted(image_names)]
     missing_art = [path.relative_to(world_root).as_posix() for path in art
                    if not _package_file_is_usable(world_root, path) or not path.stat().st_size]
@@ -299,6 +333,48 @@ def _stage_apworld(destination: Path) -> Iterator[Path]:
         temp_path.unlink(missing_ok=True)
 
 
+def _validate_apworld(path: Path, *, operation: str, world_name: str | None = None) -> None:
+    """Verify the staged bundle's CRCs, manifest, and exact shipped member set."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            if (bad_member := archive.testzip()) is not None:
+                raise ValueError(f"invalid ZIP member: {bad_member}")
+            names = archive.namelist()
+            top_levels = {name.partition("/")[0] for name in names}
+            if world_name is None and len(top_levels) == 1:
+                world_name = next(iter(top_levels))
+            if world_name is None or not world_name.isidentifier() or top_levels != {world_name}:
+                raise ValueError("expected one APWorld package directory")
+            prefix = f"{world_name}/"
+            required = {prefix + name for name in _REQUIRED_PACKAGE_PATHS}
+            if len(names) != len(set(names)):
+                raise ValueError("duplicate APWorld members")
+            missing = required.difference(names)
+            if missing:
+                raise ValueError(f"missing required members: {', '.join(sorted(missing))}")
+            manifest = json.loads(archive.read(prefix + "archipelago.json"))
+            if not isinstance(manifest, dict) or manifest.get("game") != KIRBY_GAME_NAME:
+                raise ValueError(f"manifest does not identify {KIRBY_GAME_NAME}")
+            version, compatible = manifest.get("version"), manifest.get("compatible_version")
+            # Check the manifest structure, not the version of the local AP
+            # runtime: the CLI can build packages for newer container versions.
+            if type(version) is not int or type(compatible) is not int or not 1 <= compatible <= version:
+                raise ValueError("invalid APWorld container version")
+            gallery = archive.read(prefix + "docs/color-palettes.md").decode("utf-8")
+            images = {prefix + f"docs/{image}" for image in _gallery_image_names(gallery)}
+            available = set(names)
+            if available != required | images:
+                missing = images - available
+                if missing:
+                    raise ValueError(f"missing required palette images: {', '.join(sorted(missing))}")
+                raise ValueError("unexpected APWorld members")
+            nonempty = images | {prefix + "data/base_patch.bsdiff4", prefix + "__init__.py"}
+            if any(archive.getinfo(name).file_size == 0 for name in nonempty):
+                raise ValueError("empty required runtime or palette member")
+    except (zipfile.BadZipFile, ValueError) as exc:
+        raise SystemExit(f"Cannot {operation} APWorld; staged ZIP failed validation: {exc}") from exc
+
+
 def build_apworld_in_place(
     world_root: Path, world_name: str, apcontainer_version: int = DEFAULT_APCONTAINER_VERSION,
 ) -> Path:
@@ -319,9 +395,7 @@ def build_apworld_in_place(
                     archive.writestr(name, json.dumps(manifest, indent=2) + "\n")
                 else:
                     archive.write(path, name)
-        with zipfile.ZipFile(temp_path) as archive:
-            if archive.namelist() != list(files) or archive.testzip() is not None:
-                raise SystemExit("Cannot build APWorld; staged ZIP failed validation.")
+        _validate_apworld(temp_path, operation="build", world_name=world_name)
     return out_path
 
 
@@ -338,13 +412,8 @@ def install_apworld(apworld_path: Path, install_path: Path) -> None:
     install_path.parent.mkdir(parents=True, exist_ok=True)
     with _stage_apworld(install_path) as temp_path:
         shutil.copyfile(apworld_path, temp_path)
-        try:
-            with zipfile.ZipFile(temp_path) as archive:
-                bad_member = archive.testzip()
-        except zipfile.BadZipFile as exc:
-            raise SystemExit("Cannot install APWorld; staged ZIP failed validation.") from exc
-        if bad_member is not None:
-            raise SystemExit(f"Cannot install APWorld; staged ZIP failed validation: {bad_member}")
+        _validate_apworld(temp_path, operation="install")
+
 
 
 def parse_args() -> argparse.Namespace:

@@ -383,7 +383,7 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             if arguments != ("reveal",) or not (flag_goal or hidden_boss):
                 self.output("Usage: /goal (use /goal reveal only for a hidden target).")
                 return False
-            if not KirbyAmClient._goal_slot_authenticated(self.ctx):
+            if not KirbyAmClient._server_session_ready(self.ctx):
                 self.output("Spoiler unavailable: waiting for the current KirbyAM slot to connect.")
                 return False
             if flag_goal:
@@ -843,35 +843,25 @@ class KirbyAmClient(BizHawkClient):
 
     @staticmethod
     def _server_session_ready(ctx: "BizHawkClientContext") -> bool:
-        """Return whether AP connection and slot data are ready for watcher work."""
-        server = getattr(ctx, "server", None)
-        if server is None:
-            return False
-
-        socket = getattr(server, "socket", None)
-        if socket is None:
-            return False
-
-        if getattr(socket, "closed", True):
-            return False
-
-        return getattr(ctx, "slot_data", None) is not None
-
-    @staticmethod
-    def _goal_slot_authenticated(ctx: "BizHawkClientContext") -> bool:
+        """Require a live AP-authenticated slot, not a token read from the ROM."""
         from worlds._bizhawk.context import AuthStatus
 
+        socket = getattr(getattr(ctx, "server", None), "socket", None)
         seed = getattr(ctx, "server_seed_name", None)
         team, slot = getattr(ctx, "team", None), getattr(ctx, "slot", None)
-        return (KirbyAmClient._server_session_ready(ctx)
-                and getattr(ctx, "auth_status", None) == AuthStatus.AUTHENTICATED
-                and isinstance(seed, str) and bool(seed) and type(team) is int and type(slot) is int
-                and getattr(ctx, "connected_identity", (seed, team, slot)) == (seed, team, slot))
+        return (
+            socket is not None
+            and not getattr(socket, "closed", True)
+            and isinstance(getattr(ctx, "slot_data", None), dict)
+            and getattr(ctx, "auth_status", None) == AuthStatus.AUTHENTICATED
+            and isinstance(seed, str) and bool(seed) and type(team) is int and type(slot) is int
+            and getattr(ctx, "connected_identity", None) == (seed, team, slot)
+        )
 
     @staticmethod
     def _synced_server_checks(ctx: "BizHawkClientContext") -> set[int] | None:
         """Use server acknowledgements, never local pending checks or slot catalog guesses."""
-        if not KirbyAmClient._goal_slot_authenticated(ctx):
+        if not KirbyAmClient._server_session_ready(ctx):
             return None
         checked = getattr(ctx, "checked_locations", None)
         missing = getattr(ctx, "missing_locations", None)
@@ -2329,9 +2319,23 @@ class KirbyAmClient(BizHawkClient):
             self._load_notification_settings(ctx)
             self._load_debug_settings(ctx)
             self._log_slot_metadata_once(ctx)
+            socket = ctx.server.socket
+            session = self._authenticated_session_key(ctx)
+            slot_data = ctx.slot_data
+
+            def same_session() -> bool:
+                return (self._server_session_ready(ctx) and ctx.server.socket is socket
+                        and self._authenticated_session_key(ctx) == session and ctx.slot_data is slot_data)
+
             await self._sync_death_link_setting(ctx)
+            if not same_session():
+                return
             await self._sync_enemy_copy_ability_runtime_config(ctx)
+            if not same_session():
+                return
             await self._sync_challenge_runtime_config(ctx)
+            if not same_session():
+                return
 
             if not self._watcher_server_ready:
                 self._log_verbose("info", "KirbyAM: AP session ready; reconnect-safe reconciliation active")
@@ -2529,7 +2533,12 @@ class KirbyAmClient(BizHawkClient):
         if self._death_link_enabled is enabled:
             return
 
+        session = self._authenticated_session_key(ctx)
+        socket = ctx.server.socket
         await ctx.update_death_link(enabled)
+        if (not self._server_session_ready(ctx) or ctx.server.socket is not socket
+                or self._authenticated_session_key(ctx) != session):
+            return
         self._death_link_enabled = enabled
         if not enabled:
             self._incoming_death_link_pending = False
@@ -3579,9 +3588,9 @@ class KirbyAmClient(BizHawkClient):
         socket = getattr(getattr(ctx, "server", None), "socket", None)
         return (
             not self._connected_slot_rejected
+            and self._server_session_ready(ctx)
             and history is not None
             and socket is history[0]
-            and not getattr(socket, "closed", True)
             and history[1] == self._authenticated_session_key(ctx)
         )
 
@@ -3595,7 +3604,7 @@ class KirbyAmClient(BizHawkClient):
         """Treat an omitted ReceivedItems packet in the completed Connect batch as empty."""
         server = getattr(ctx, "server", None)
         current_socket = getattr(server, "socket", None)
-        if (current_socket is not socket or getattr(socket, "closed", True)
+        if (not self._server_session_ready(ctx) or current_socket is not socket
                 or self._connected_slot_rejected or ctx.slot_data is not slot_data
                 or self._authenticated_session_key(ctx) != session):
             return
@@ -5738,7 +5747,7 @@ class KirbyAmClient(BizHawkClient):
         import base64
         from .capture_the_flag import active_flag_location_id
 
-        if not self._goal_slot_authenticated(ctx):
+        if not self._server_session_ready(ctx):
             return None
         target = active_flag_location_id(ctx.slot_data)
         auth = self._health_rom_auth
@@ -5768,7 +5777,7 @@ class KirbyAmClient(BizHawkClient):
 
     def _flag_observation_session(self, ctx):
         from .capture_the_flag import active_flag_location_id
-        if active_flag_location_id(getattr(ctx, "slot_data", None)) is None or not self._goal_slot_authenticated(ctx):
+        if active_flag_location_id(getattr(ctx, "slot_data", None)) is None or not self._server_session_ready(ctx):
             return None
         return (self._authenticated_session_key(ctx), id(ctx.server.socket), id(ctx.bizhawk_ctx), id(ctx.slot_data))
 
@@ -5992,47 +6001,36 @@ class KirbyAmClient(BizHawkClient):
 
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
         if cmd == "Connected":
-            rejected = not _current_seed_slot(getattr(ctx, "slot_data", None))
+            self._received_item_history = None
+            slot = getattr(ctx, "slot_data", None)
+            rejected = not _current_seed_slot(slot)
             if rejected and not self._connected_slot_rejected:
                 self._log_verbose("debug", "KirbyAM: slot compatibility metadata rejected; ROM writes paused")
                 self._log_client("error", _REGENERATE_SEED_MESSAGE)
             self._connected_slot_rejected = rejected
-        if self._connected_slot_rejected:
-            return
-        if cmd == "Connected":
+
+            if rejected or not self._server_session_ready(ctx):
+                return
             self._receipt_visuals = ReceiptVisuals()
             self._sync_death_link_event_session(ctx)
             self._lever_checked_session = self._authenticated_session_key(ctx)
+            try:
+                # CommonClient processes the standard Connect batch before
+                # the event loop runs this callback; omission means empty.
+                asyncio.get_running_loop().call_soon(
+                    self._confirm_empty_received_item_history, ctx, ctx.server.socket,
+                    self._authenticated_session_key(ctx), slot,
+                )
+            except RuntimeError:
+                # Synchronous hosts cannot confirm the end of an async batch.
+                pass
+        if self._connected_slot_rejected or not self._server_session_ready(ctx):
+            return
         if not self._notification_settings_loaded:
             self._load_notification_settings(ctx)
-        if cmd == "Connected":
-            server = getattr(ctx, "server", None)
-            socket = getattr(server, "socket", None)
-            self._received_item_history = None
-            if socket is not None and not getattr(socket, "closed", True):
-                try:
-                    # CommonClient processes every packet from one websocket
-                    # frame before the event loop runs this callback. Standard
-                    # servers include ReceivedItems in the same Connect batch
-                    # when the history is non-empty; an omission means empty.
-                    asyncio.get_running_loop().call_soon(
-                        self._confirm_empty_received_item_history, ctx, socket,
-                        self._authenticated_session_key(ctx), ctx.slot_data,
-                    )
-                except RuntimeError:
-                    # The package callback normally runs on the client loop.
-                    # If called synchronously by a host/test harness, leave the
-                    # history unknown rather than infer emptiness too early.
-                    pass
-        elif cmd == "ReceivedItems" and args.get("index") == 0:
-            # CommonClient calls this after it has reset and populated
-            # ctx.items_received from the server's complete inventory replay.
-            server = getattr(ctx, "server", None)
-            socket = getattr(server, "socket", None)
-            if socket is not None and not getattr(socket, "closed", True):
-                self._mark_received_item_history_ready(ctx, socket)
-            else:
-                self._received_item_history = None
+        if cmd == "ReceivedItems" and args.get("index") == 0:
+            # CommonClient has reset and populated the authoritative list.
+            self._mark_received_item_history_ready(ctx, ctx.server.socket)
         if cmd == "ReceivedItems":
             socket = getattr(getattr(ctx, "server", None), "socket", None)
             index = args.get("index")
@@ -6046,7 +6044,7 @@ class KirbyAmClient(BizHawkClient):
                 cursor = self._delivered_item_index if ready else None
                 self._receipt_visuals.packet(socket, self._authenticated_session_key(ctx),
                                              ctx.items_received, index, len(items), cursor, ctx.slot)
-        if cmd == "Bounced" and self._server_session_ready(ctx) and self._death_link_slot_enabled(ctx):
+        if cmd == "Bounced" and self._death_link_slot_enabled(ctx):
             # Reconnect sends the previous AP tags in Connect, so a live link
             # can arrive between Connected and the next watcher's tag sync.
             self._sync_death_link_event_session(ctx)

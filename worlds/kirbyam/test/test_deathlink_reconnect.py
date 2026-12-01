@@ -123,6 +123,7 @@ def test_changed_identity_has_its_own_deathlink_history(mock_bizhawk_context, fi
     client.on_package(ctx, "Bounced", packet())
     client._incoming_death_link_pending = False
     setattr(ctx, field, value)
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
     client.on_package(ctx, "Bounced", packet(99.0))
     assert client._incoming_death_link_pending
     assert list(client._received_death_links) == [(99.0, "Isolated peer")]
@@ -244,6 +245,7 @@ async def test_peer_death_across_real_socket_gap(
     if slot_change == "opt_out":
         ctx.slot_data["death_link"] = False
     ctx.server = Mock(socket=Mock(closed=False))
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
     client.on_package(ctx, "Connected", {})
     client.on_package(ctx, "ReceivedItems", {"index": 0})
     if phase == "after_connected":
