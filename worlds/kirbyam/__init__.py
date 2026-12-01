@@ -46,6 +46,7 @@ from .generation_logging import (
     log_regions_created,
     logger,
 )
+from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, configured_area_boss_target
 from .groups import ITEM_GROUPS, LOCATION_GROUPS, resolve_item_group
 from .health import HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT, resolve_health_range
 from .item_pool_policy import ITEM_POOL_POLICY
@@ -56,7 +57,6 @@ from .options import (
     OPTION_GROUPS,
     RANDOM_AREA_BOSS_SLOT_KEY,
     AbilityRandomizationMode,
-    ConfiguredAreaBoss,
     KirbyAmOptions,
     RandomizeShards,
     TrapFillPercentage,
@@ -337,55 +337,17 @@ class KirbyAmWorld(World):
         self._resolved_starting_kirby_color_name = color.display_name
         return self._resolved_starting_kirby_color_id, self._resolved_starting_kirby_color_name
 
-    def _get_resolved_configured_area_boss_goal_key(self) -> str | None:
-        """Map the concrete configured boss choice to its native boss-defeat key.
-
-        Archipelago's built-in Choice value `random` is resolved to one concrete
-        ConfiguredAreaBoss value before this helper runs. Keep this mapping aligned
-        with the actual KatAM area/boss layout, not option declaration order.
-        """
+    def _get_resolved_configured_area_boss_goal_key(self) -> str:
+        """Return the native defeat key for the already-rolled AP boss choice."""
         resolved_key = getattr(self, "_resolved_configured_area_boss_goal_key", None)
-        if isinstance(resolved_key, str) and resolved_key:
+        if resolved_key is not None:
             return resolved_key
-
-        option = getattr(getattr(self, "options", None), "configured_area_boss", None)
-        value = getattr(option, "value", option)
-        if value is None:
-            raise RuntimeError(
-                "KirbyAM area-boss goal could not be resolved from the selected option value. "
-                "Expected one of the defined ConfiguredAreaBoss choices."
-            )
-        try:
-            choice_value = int(value)
-        except (TypeError, ValueError):
-            raise RuntimeError(
-                "KirbyAM area-boss goal could not be resolved from the selected option value. "
-                "Expected one of the defined ConfiguredAreaBoss choices."
-            ) from None
-
-        # Verified KatAM boss layout:
-        #   Moonlight=King Golem, Cabbage=Moley, Mustard=Kracko,
-        #   Carrot=Mega Titan, Olive=Gobbler, Peppermint=Wiz,
-        #   Radish=Dark Meta Knight, Candy=Master Hand + Crazy Hand.
-        configured_area_boss_key_by_value = {
-            ConfiguredAreaBoss.option_king_golem: "BOSS_DEFEAT_2",
-            ConfiguredAreaBoss.option_moley: "BOSS_DEFEAT_6",
-            ConfiguredAreaBoss.option_kracko: "BOSS_DEFEAT_1",
-            ConfiguredAreaBoss.option_mega_titan: "BOSS_DEFEAT_7",
-            ConfiguredAreaBoss.option_gobbler: "BOSS_DEFEAT_4",
-            ConfiguredAreaBoss.option_wiz: "BOSS_DEFEAT_5",
-            ConfiguredAreaBoss.option_dark_meta_knight: "BOSS_DEFEAT_8",
-            ConfiguredAreaBoss.option_master_hand_crazy_hand_pair: "BOSS_DEFEAT_3",
-        }
-
-        resolved = configured_area_boss_key_by_value.get(choice_value)
-        if resolved is None:
-            raise RuntimeError(
-                f"KirbyAM area-boss goal resolved an unsupported option value: {choice_value}"
-            )
-
-        self._resolved_configured_area_boss_goal_key = resolved
-        return resolved
+        value = self.options.configured_area_boss.value
+        target = configured_area_boss_target(value)
+        if target is None:
+            raise OptionError(f"KirbyAM ({self.player_name}): unsupported configured area boss value {value!r}.")
+        self._resolved_configured_area_boss_goal_key = target.location_key
+        return target.location_key
 
     def _active_filler_pool(self) -> tuple[str, ...]:
         return self._active_filler_weighted_pool()[0]
@@ -1367,7 +1329,7 @@ class KirbyAmWorld(World):
         slot_data["starting_kirby_color_randomize_on_room_transition"] = (
             self._starting_kirby_color_randomize_on_room_transition_enabled()
         )
-        slot_data["goal_configured_area_boss_key"] = self._get_resolved_configured_area_boss_goal_key()
+        slot_data[CONFIGURED_AREA_BOSS_KEY] = self._get_resolved_configured_area_boss_goal_key()
         if (self.options.goal.value == Goal.option_defeat_area_boss
                 and getattr(self.options.configured_area_boss, "was_random", False) is True):
             slot_data[RANDOM_AREA_BOSS_SLOT_KEY] = True

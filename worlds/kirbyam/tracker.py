@@ -7,6 +7,7 @@ from BaseClasses import Item
 from .capture_the_flag import flag_location_id
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .enemy_ability_data import resolve_slot_gateable_abilities
+from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
 from .options import (
     ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
@@ -51,10 +52,11 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("Kirby tracker lists Random Teleport Trap without its trap catalog version.")
         if version < NARCOLEPSY_TRAP_CATALOG_VERSION and NARCOLEPSY_ITEM_NAME in exclusions:
             raise ValueError("Kirby tracker lists Narcolepsy without its trap catalog version.")
-    for key in ("enemy_copy_ability_policy", "goal_configured_area_boss_key",
+    for key in ("enemy_copy_ability_policy", CONFIGURED_AREA_BOSS_KEY,
                 "starting_kirby_color", "starting_kirby_color_name"):
         if key not in slot_data:
             raise ValueError(f"Missing Kirby tracker field: {key}")
+    validate_tracker_goal_binding(slot_data, options)
     if options["goal"] == Goal.option_capture_the_flag and flag_location_id(slot_data) is None:
         raise ValueError("Missing or invalid Kirby tracker Capture the Flag target.")
     candy912_fuse.enabled(slot_data)  # Reject invalid explicit seed intent.
@@ -120,7 +122,7 @@ def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> No
     world._enemy_copy_ability_policy = deepcopy(slot_data["enemy_copy_ability_policy"])
     world._seed_gateable_abilities = resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
     world._candy912_linked_west_fuse = candy912_fuse.enabled(slot_data)
-    world._resolved_configured_area_boss_goal_key = slot_data["goal_configured_area_boss_key"]
+    world._resolved_configured_area_boss_goal_key = slot_data[CONFIGURED_AREA_BOSS_KEY]
     world.options.configured_area_boss.was_random = slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True
     if world.options.goal.value == Goal.option_capture_the_flag:
         target = flag_location_id(slot_data)

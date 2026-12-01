@@ -82,6 +82,36 @@ def test_missing_or_malformed_tracker_data_fails_explicitly(slot):
         KirbyAmWorld.interpret_slot_data(slot)
 
 
+@pytest.mark.parametrize(("seed_options", "path", "replacement", "error"), [
+    ({"goal": "defeat_area_boss"}, ("tracker", "options", "goal"), 1, "goal"),
+    ({"goal": "defeat_any_area_boss"}, ("tracker", "options", "goal"), True, "goal"),
+    ({"goal": "defeat_area_boss_count", "required_area_bosses": 3},
+     ("tracker", "options", "required_area_bosses"), 1, "required area boss count"),
+    ({"goal": "defeat_area_boss_count", "required_area_bosses": 3},
+     ("required_area_bosses",), "3", "required area boss count"),
+    ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
+     ("goal_configured_area_boss_key",), "BOSS_DEFEAT_5", "configured area boss"),
+    ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
+     ("tracker", "options", "configured_area_boss"), 5, "configured area boss"),
+    ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
+     ("configured_area_boss",), False, "configured area boss"),
+])
+def test_tracker_and_live_client_reject_disagreeing_goal_contract(seed_options, path, replacement, error):
+    from ..client import _current_seed_slot
+
+    world = setup_multiworld(KirbyAmWorld, seed=1054, options=seed_options).worlds[1]
+    slot = json.loads(json.dumps(world.fill_slot_data()))
+    assert _current_seed_slot(slot)
+    assert KirbyAmWorld.interpret_slot_data(slot) == slot
+    parent = slot
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = replacement
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"Invalid Kirby tracker {error}"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
 @pytest.mark.parametrize("mode", [1, 2])
 def test_tracker_schema_distinguishes_fixed_copy_room_statues(mode):
     from ..traversal_data import graph_items

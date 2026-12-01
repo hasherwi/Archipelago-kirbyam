@@ -57,6 +57,11 @@ from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET,
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
 from .options import Goal, OneHitMode, RANDOM_AREA_BOSS_SLOT_KEY
 from .goal_reporting_data import (
+    AREA_BOSS_NAMES,
+    BOSS_DEFEAT_LOCATION_IDS,
+    configured_area_boss_key,
+    required_area_boss_count,
+    validate_tracker_goal_binding,
     LEGACY_HIDDEN_BOSS_GOAL_OPTION as _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
     goal_location_ids_by_option,
 )
@@ -79,16 +84,6 @@ _AI_STATE_ADDR_WIDTH = 4
 _AI_STATE_TUTORIAL = 100
 _GOAL_STATE_DARK_MIND_CLEAR = 9999
 _GOAL_STATE_FULL_CLEAR = 10000
-_GOAL_BOSS_NAMES: dict[str, str] = {
-    "BOSS_DEFEAT_1": "Kracko (Mustard Mountain)",
-    "BOSS_DEFEAT_2": "King Golem (Moonlight Mansion)",
-    "BOSS_DEFEAT_3": "Master Hand + Crazy Hand (Candy Constellation)",
-    "BOSS_DEFEAT_4": "Gobbler (Olive Ocean)",
-    "BOSS_DEFEAT_5": "Wiz (Peppermint Palace)",
-    "BOSS_DEFEAT_6": "Moley (Cabbage Cavern)",
-    "BOSS_DEFEAT_7": "Mega Titan (Carrot Castle)",
-    "BOSS_DEFEAT_8": "Dark Meta Knight (Radish Ruins)",
-}
 _MAILBOX_ACK_TIMEOUT_FRAMES = 30
 _MAILBOX_ACK_TIMEOUT_SECONDS = 1.0  # Fallback when frame_counter is stuck
 _MAILBOX_ACK_RETRY_BACKOFF_SECONDS = 0.5
@@ -288,21 +283,15 @@ def _current_seed_slot(slot: object) -> bool:
         return False
     try:
         resolve_health_range(slot.get("minimum_health"), slot.get("maximum_health"))
+        if "tracker" in slot:
+            tracker = slot["tracker"]
+            options = tracker.get("options") if isinstance(tracker, dict) else None
+            if not isinstance(options, dict):
+                return False
+            validate_tracker_goal_binding(slot, options)
     except ValueError:
         return False
     return True
-
-
-def _configured_area_boss_key(slot_data: dict) -> str | None:
-    """Accept only the same eight area bosses for display and completion."""
-    key = slot_data.get("goal_configured_area_boss_key")
-    return key if isinstance(key, str) and key in _GOAL_BOSS_NAMES else None
-
-
-def _required_area_boss_count(slot_data: dict) -> int | None:
-    """Validate the serialized threshold without coercing malformed data."""
-    count = slot_data.get("required_area_bosses")
-    return count if type(count) is int and 1 <= count <= 8 else None
 
 
 def _acknowledged_area_boss_count(ctx: KirbyAmBizHawkClientContext) -> int:
@@ -310,7 +299,7 @@ def _acknowledged_area_boss_count(ctx: KirbyAmBizHawkClientContext) -> int:
     checked_locations = getattr(ctx, "checked_locations", None)
     if not isinstance(checked_locations, set):
         return 0
-    return sum(data.locations[key].location_id in checked_locations for key in _GOAL_BOSS_NAMES)
+    return len(BOSS_DEFEAT_LOCATION_IDS & checked_locations)
 
 
 def _build_kirbyam_command_processor(base_command_processor: type) -> type:
@@ -384,8 +373,8 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
                     return False
                 self.output(f"Capture the Flag location: {LOCATION_NAMES[target]}")
                 return True
-            key = _configured_area_boss_key(slot_data)
-            boss = _GOAL_BOSS_NAMES[key] if key is not None else None
+            key = configured_area_boss_key(slot_data)
+            boss = AREA_BOSS_NAMES[key] if key is not None else None
             if boss is None:
                 self.output("Boss target unavailable: missing or unsupported in slot data.")
                 return False
@@ -422,14 +411,14 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             description = "Defeat any one area boss."
         elif goal == Goal.option_defeat_area_boss:
             # This resolved key is also used by goal reporting, including random choices.
-            key = _configured_area_boss_key(slot_data)
-            boss = _GOAL_BOSS_NAMES[key] if key is not None else None
+            key = configured_area_boss_key(slot_data)
+            boss = AREA_BOSS_NAMES[key] if key is not None else None
             if boss is None:
                 self.output("Goal: Defeat the configured area boss; target missing or unsupported in slot data.")
                 return False
             description = f"Defeat {boss}."
         elif goal == Goal.option_defeat_area_boss_count:
-            count = _required_area_boss_count(slot_data)
+            count = required_area_boss_count(slot_data)
             if count is None:
                 self.output("Goal unavailable: required_area_bosses must be an integer from 1 to 8 in slot data.")
                 return False
@@ -5905,7 +5894,7 @@ class KirbyAmClient(BizHawkClient):
 
         required_bosses = None
         if slot_goal == Goal.option_defeat_area_boss_count:
-            required_bosses = _required_area_boss_count(slot_data)
+            required_bosses = required_area_boss_count(slot_data)
             if required_bosses is None:
                 self._log_client("warning", "KirbyAM: required_area_bosses must be an integer from 1 to 8; "
                                  "goal reporting disabled.")
@@ -5914,7 +5903,7 @@ class KirbyAmClient(BizHawkClient):
         configured_goal_key: str | None = None
         goal_location_id = self._goal_location_ids_by_option.get(slot_goal)
         if slot_goal == Goal.option_defeat_area_boss:
-            configured_goal_key = _configured_area_boss_key(slot_data)
+            configured_goal_key = configured_area_boss_key(slot_data)
             if goal_location_id is None or configured_goal_key is None:
                 self._log_client(
                     "warning",

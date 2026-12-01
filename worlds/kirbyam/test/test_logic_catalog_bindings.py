@@ -75,6 +75,19 @@ def test_goal_catalog_rejects_a_second_default() -> None:
         goal_reporting_data.parse_goal_catalog(payload)
 
 
+@pytest.mark.parametrize(("field", "replacement", "error"), [
+    ("location", "GOAL_DARK_MIND", "Invalid Kirby area boss target"),
+    ("location", "BOSS_DEFEAT_5", "must uniquely cover"),
+    ("name", "", "Invalid Kirby area boss target"),
+])
+def test_goal_catalog_rejects_invalid_area_boss_bindings(field, replacement, error) -> None:
+    payload = deepcopy(load_json_data("goal_logic.json"))
+    assert isinstance(payload, dict)
+    payload["area_boss_targets"]["king_golem"][field] = replacement
+    with pytest.raises(ValueError, match=error):
+        goal_reporting_data.parse_goal_catalog(payload)
+
+
 def _permission_catalogs():
     return deepcopy(load_json_data("regions/rooms.json")), deepcopy(load_json_data("abilities.json"))
 

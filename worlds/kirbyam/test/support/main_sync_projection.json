@@ -2395,6 +2395,160 @@
               "main": []
             }
           ]
+        },
+        {
+          "integrated_sha256": "c3ceaeb6a3dbd17ab3d56fc113bf012f9972a1c9efe879acfed9fff70c65d2ca",
+          "previous_sha256": "38ca5ca8bd64f2bd0c51b5ad00707fab8a7b678f62e1a42858cc40555b0bf65b",
+          "reverse_slices": [
+            {
+              "start": 59,
+              "stop": 64,
+              "current": [
+                "    AREA_BOSS_NAMES,\n",
+                "    BOSS_DEFEAT_LOCATION_IDS,\n",
+                "    configured_area_boss_key,\n",
+                "    required_area_boss_count,\n",
+                "    validate_tracker_goal_binding,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 86,
+              "stop": 86,
+              "current": [],
+              "main": [
+                "# Legacy v0.2/v0.3 slot-data value retained only so newer clients can finish\n",
+                "# already-generated defeat_random_hidden_area_boss seeds. New generation never\n",
+                "# emits goal value 3 after Issue #872.\n",
+                "_GOAL_BOSS_NAMES: dict[str, str] = {\n",
+                "    \"BOSS_DEFEAT_1\": \"Kracko (Mustard Mountain)\",\n",
+                "    \"BOSS_DEFEAT_2\": \"King Golem (Moonlight Mansion)\",\n",
+                "    \"BOSS_DEFEAT_3\": \"Master Hand + Crazy Hand (Candy Constellation)\",\n",
+                "    \"BOSS_DEFEAT_4\": \"Gobbler (Olive Ocean)\",\n",
+                "    \"BOSS_DEFEAT_5\": \"Wiz (Peppermint Palace)\",\n",
+                "    \"BOSS_DEFEAT_6\": \"Moley (Cabbage Cavern)\",\n",
+                "    \"BOSS_DEFEAT_7\": \"Mega Titan (Carrot Castle)\",\n",
+                "    \"BOSS_DEFEAT_8\": \"Dark Meta Knight (Radish Ruins)\",\n",
+                "}\n"
+              ]
+            },
+            {
+              "start": 285,
+              "stop": 291,
+              "current": [
+                "        if \"tracker\" in slot:\n",
+                "            tracker = slot[\"tracker\"]\n",
+                "            options = tracker.get(\"options\") if isinstance(tracker, dict) else None\n",
+                "            if not isinstance(options, dict):\n",
+                "                return False\n",
+                "            validate_tracker_goal_binding(slot, options)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 294,
+              "stop": 294,
+              "current": [],
+              "main": [
+                "\n",
+                "\n",
+                "def _required_area_boss_count(slot_data: dict) -> int | None:\n",
+                "    \"\"\"Validate the serialized threshold without coercing malformed data.\"\"\"\n",
+                "    count = slot_data.get(\"required_area_bosses\")\n",
+                "    return count if type(count) is int and 1 <= count <= 8 else None\n"
+              ]
+            },
+            {
+              "start": 301,
+              "stop": 302,
+              "current": [
+                "    return len(BOSS_DEFEAT_LOCATION_IDS & checked_locations)\n"
+              ],
+              "main": [
+                "    return sum(data.locations[key].location_id in checked_locations for key in _GOAL_BOSS_NAMES)\n"
+              ]
+            },
+            {
+              "start": 375,
+              "stop": 377,
+              "current": [
+                "            key = configured_area_boss_key(slot_data)\n",
+                "            boss = AREA_BOSS_NAMES[key] if key is not None else None\n"
+              ],
+              "main": [
+                "            key = slot_data.get(\"goal_configured_area_boss_key\")\n",
+                "            boss = _GOAL_BOSS_NAMES.get(key) if isinstance(key, str) else None\n"
+              ]
+            },
+            {
+              "start": 413,
+              "stop": 415,
+              "current": [
+                "            key = configured_area_boss_key(slot_data)\n",
+                "            boss = AREA_BOSS_NAMES[key] if key is not None else None\n"
+              ],
+              "main": [
+                "            key = slot_data.get(\"goal_configured_area_boss_key\")\n",
+                "            boss = _GOAL_BOSS_NAMES.get(key) if isinstance(key, str) else None\n"
+              ]
+            },
+            {
+              "start": 420,
+              "stop": 421,
+              "current": [
+                "            count = required_area_boss_count(slot_data)\n"
+              ],
+              "main": [
+                "            count = _required_area_boss_count(slot_data)\n"
+              ]
+            },
+            {
+              "start": 5663,
+              "stop": 5665,
+              "current": [
+                "        if (configured_goal is None or configured_goal.category != LocationCategory.BOSS_DEFEAT\n",
+                "                or configured_goal.location_id is None):\n"
+              ],
+              "main": [
+                "        if configured_goal is None or configured_goal.location_id is None:\n"
+              ]
+            },
+            {
+              "start": 5896,
+              "stop": 5897,
+              "current": [
+                "            required_bosses = required_area_boss_count(slot_data)\n"
+              ],
+              "main": [
+                "            required_bosses = _required_area_boss_count(slot_data)\n"
+              ]
+            },
+            {
+              "start": 5905,
+              "stop": 5906,
+              "current": [
+                "            configured_goal_key = configured_area_boss_key(slot_data)\n"
+              ],
+              "main": [
+                "            configured_goal_key_raw = ctx.slot_data.get(\"goal_configured_area_boss_key\")\n",
+                "            if isinstance(configured_goal_key_raw, str):\n",
+                "                configured_goal = data.locations.get(configured_goal_key_raw)\n",
+                "                if configured_goal is not None and configured_goal.location_id is not None:\n",
+                "                    configured_goal_key = configured_goal_key_raw\n"
+              ]
+            },
+            {
+              "start": 5936,
+              "stop": 5938,
+              "current": [
+                "                self._native_goal_signal_seen = (configured_goal_key is not None\n",
+                "                                                 and self._area_boss_goal_signal_active(ctx, configured_goal_key))\n"
+              ],
+              "main": [
+                "                self._native_goal_signal_seen = self._area_boss_goal_signal_active(ctx, configured_goal_key)\n"
+              ]
+            }
+          ]
         }
       ]
     },
