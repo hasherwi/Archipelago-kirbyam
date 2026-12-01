@@ -16,7 +16,9 @@ from ..enemy_ability_runtime_patch import (
 from ..logic_aware_shuffle import constrain_shuffled_abilities, select_source_assignment
 from ..traversal import SourcePolicy
 from ..traversal_rules import static_room16_witness
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 
 
 def base_policy(seed=2, mode=1, weight=0):
@@ -270,18 +272,10 @@ def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path,
 
 def test_hosted_fuzz_210_recovers_from_independent_short_sparky(tmp_path, monkeypatch):
     _omit_short_flamer_557(monkeypatch)
-    import Main
     from ..traversal_data import has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
-    worlds = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        worlds.append(run(*args, **kwargs))
-        return worlds[-1]
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
     archive = generate_archive_from_fixture(fixture, tmp_path, seed=591143686)
     original, = worlds
@@ -454,19 +448,9 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
                 inspect(invalid, statues)
 
 def test_latest_catalog_archived_fuzz_63_preserves_complete_archive(tmp_path, monkeypatch):
-    import Main
-
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
-    worlds = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        worlds.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_63.yaml"
     archive = generate_archive_from_fixture(fixture, tmp_path, seed=98094939, player_filename="63-0.yaml")
     original, = worlds
@@ -783,8 +767,6 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
 def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
         tmp_path, monkeypatch, shuffle_roster_replay):
     _omit_short_flamer_557(monkeypatch)
-    import Main
-
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -863,15 +845,7 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
                 assert unresolved(f"without_olive_and_{target}") == present | {target}
     assert not list(tmp_path.rglob("*.zip"))
 
-    originals = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        result = run(*args, **kwargs)
-        originals.append(result)
-        return result
-
-    monkeypatch.setattr(Main, "main", capture)
+    originals = capture_generated_worlds(monkeypatch)
     decoded = load_multidata_from_archive(generate("with_olive"))
     original, = originals
     tracker = _rebuild_filled_archive(decoded, original)
@@ -933,7 +907,6 @@ def _omit_fixed_foley_216(monkeypatch):
 def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
         tmp_path, monkeypatch, shuffle_roster_replay):
     _omit_short_flamer_557(monkeypatch)
-    import Main
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -970,15 +943,7 @@ def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
         }
 
     assert not list(tmp_path.rglob("*.zip"))
-    worlds = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        worlds.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_ufo", seed=replay["seed"],
                                             player_filename=player.name)
     original, = worlds
@@ -1008,7 +973,6 @@ def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
 @pytest.mark.parametrize("case", [86, 1837])
 def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypatch, shuffle_roster_replay, case):
     _omit_short_flamer_557(monkeypatch)
-    import Main
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -1022,14 +986,7 @@ def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypat
             generate_archive_from_fixture(player, tmp_path / "without_rocky", seed=replay["seed"],
                                           player_filename=player.name)
 
-    worlds = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        worlds.append(run(*args, **kwargs))
-        return worlds[-1]
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_rocky", seed=replay["seed"],
                                             player_filename=player.name)
     original, = worlds
@@ -1058,8 +1015,6 @@ def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypat
 
 def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
         tmp_path, monkeypatch, shuffle_roster_replay):
-    import Main
-
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..peg_traversal import short_peg_graphs
     from ..data import SPECIAL_ROUTE_PROFILES
@@ -1088,15 +1043,7 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
         finally:
             short_peg_graphs.cache_clear()
 
-    originals = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        originals.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    originals = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_beam", seed=replay["seed"],
                                             player_filename=player.name)
     original, = originals
@@ -1139,8 +1086,6 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
 
 
 def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, shuffle_roster_replay):
-    import Main
-
     from .. import traversal_rules
     from ..check_accessibility import KirbyAmCheckAccessibilityError
     from ..data import data
@@ -1148,15 +1093,7 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     player, replay = shuffle_roster_replay(387)
-    original = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        result = run(*args, **kwargs)
-        original.append(result)
-        return result
-
-    monkeypatch.setattr(Main, "main", capture)
+    original = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "fixed", seed=replay["seed"],
                                             player_filename=player.name)
     decoded = load_multidata_from_archive(archive)
@@ -1200,7 +1137,6 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
 
 
 def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monkeypatch, shuffle_roster_replay):
-    import Main
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
@@ -1220,15 +1156,7 @@ def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monke
             assert kind == "source_search_exhausted"
             assert details["candidate_limit_reached"] and not details["initial_roster_shortage"]
 
-    worlds = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        worlds.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_both", seed=replay["seed"],
                                             player_filename=player.name)
     original, = worlds

@@ -3,7 +3,6 @@ from enum import IntEnum
 
 from BaseClasses import Item, ItemClassification
 
-from .area_keys import RAINBOW_ROUTE_AREA_KEY_ID
 from .data import data
 from .vitality import VITALITY_ITEM_IDS
 
@@ -100,82 +99,89 @@ CUSTOM_STATUE_REWARDS = frozenset(range(RewardArt.ABILITY_SLEEP, RewardArt.ABILI
 
 
 KIRBY_CONSUMABLE_ART_BY_ITEM_CODE = {
-    3860001: RewardArt.ONE_UP,
-    3860026: RewardArt.FOOD,
-    3860030: RewardArt.DRINK,
-    3860031: RewardArt.MEAT,
-    3860028: RewardArt.TOMATO,
-    3860029: RewardArt.CANDY,
-    3860027: RewardArt.BATTERY,
+    data.item_key_to_id["1_UP"]: RewardArt.ONE_UP,
+    data.item_key_to_id["SMALL_FOOD"]: RewardArt.FOOD,
+    data.item_key_to_id["ENERGY_DRINK"]: RewardArt.DRINK,
+    data.item_key_to_id["HUNK_OF_MEAT"]: RewardArt.MEAT,
+    data.item_key_to_id["MAX_TOMATO"]: RewardArt.TOMATO,
+    data.item_key_to_id["INVINCIBILITY_CANDY"]: RewardArt.CANDY,
+    data.item_key_to_id["BATTERY"]: RewardArt.BATTERY,
 }
 
 
 # Native statue subtype order: CopyAbilityObject1 (0x92), then 2/3/4.
 # Baseline ROM inventory for room 970 contains each of these 19 variants.
 KIRBY_STATUE_ART_BY_ITEM_CODE = {
-    3860107: RewardArt.ABILITY_BEAM,
-    3860103: RewardArt.ABILITY_BURNING,
-    3860113: RewardArt.ABILITY_LASER,
-    3860101: RewardArt.ABILITY_FIRE,
-    3860108: RewardArt.ABILITY_STONE,
-    3860120: RewardArt.ABILITY_FIGHTER,
-    3860109: RewardArt.ABILITY_BOMB,
-    3860116: RewardArt.ABILITY_TORNADO,
-    3860104: RewardArt.ABILITY_WHEEL,
-    3860102: RewardArt.ABILITY_ICE,
-    3860115: RewardArt.ABILITY_SPARK,
-    3860125: RewardArt.ABILITY_MISSILE,
-    3860122: RewardArt.ABILITY_SMASH,
-    3860110: RewardArt.ABILITY_THROW,
-    3860117: RewardArt.ABILITY_HAMMER,
-    3860118: RewardArt.ABILITY_SWORD,
-    3860106: RewardArt.ABILITY_CUTTER,
-    3860119: RewardArt.ABILITY_CUPID,
-    3860105: RewardArt.ABILITY_PARASOL,
+    data.item_key_to_id["ABILITY_UNLOCK_BEAM"]: RewardArt.ABILITY_BEAM,
+    data.item_key_to_id["ABILITY_UNLOCK_BURNING"]: RewardArt.ABILITY_BURNING,
+    data.item_key_to_id["ABILITY_UNLOCK_LASER"]: RewardArt.ABILITY_LASER,
+    data.item_key_to_id["ABILITY_UNLOCK_FIRE"]: RewardArt.ABILITY_FIRE,
+    data.item_key_to_id["ABILITY_UNLOCK_STONE"]: RewardArt.ABILITY_STONE,
+    data.item_key_to_id["ABILITY_UNLOCK_FIGHTER"]: RewardArt.ABILITY_FIGHTER,
+    data.item_key_to_id["ABILITY_UNLOCK_BOMB"]: RewardArt.ABILITY_BOMB,
+    data.item_key_to_id["ABILITY_UNLOCK_TORNADO"]: RewardArt.ABILITY_TORNADO,
+    data.item_key_to_id["ABILITY_UNLOCK_WHEEL"]: RewardArt.ABILITY_WHEEL,
+    data.item_key_to_id["ABILITY_UNLOCK_ICE"]: RewardArt.ABILITY_ICE,
+    data.item_key_to_id["ABILITY_UNLOCK_SPARK"]: RewardArt.ABILITY_SPARK,
+    data.item_key_to_id["ABILITY_UNLOCK_MISSILE"]: RewardArt.ABILITY_MISSILE,
+    data.item_key_to_id["ABILITY_UNLOCK_SMASH"]: RewardArt.ABILITY_SMASH,
+    data.item_key_to_id["ABILITY_UNLOCK_THROW"]: RewardArt.ABILITY_THROW,
+    data.item_key_to_id["ABILITY_UNLOCK_HAMMER"]: RewardArt.ABILITY_HAMMER,
+    data.item_key_to_id["ABILITY_UNLOCK_SWORD"]: RewardArt.ABILITY_SWORD,
+    data.item_key_to_id["ABILITY_UNLOCK_CUTTER"]: RewardArt.ABILITY_CUTTER,
+    data.item_key_to_id["ABILITY_UNLOCK_CUPID"]: RewardArt.ABILITY_CUPID,
+    data.item_key_to_id["ABILITY_UNLOCK_PARASOL"]: RewardArt.ABILITY_PARASOL,
 }
 
 
 
 KIRBY_AREA_KEY_ART_BY_ITEM_CODE = {
-    RAINBOW_ROUTE_AREA_KEY_ID: RewardArt.KEY_RAINBOW,
-    **{3860041 + n: RewardArt(RewardArt.KEY_MOONLIGHT + n) for n in range(8)},
+    data.item_key_to_id[f"AREA_KEY_{area}"]: RewardArt(RewardArt.KEY_RAINBOW + area - 1)
+    for area in range(1, 10)
 }
 
 
 KIRBY_CUSTOM_STATUE_ART_BY_ITEM_CODE = {
-    3860111: RewardArt.ABILITY_SLEEP,
-    3860112: RewardArt.ABILITY_COOK,
-    3860114: RewardArt.ABILITY_UFO,
-    3860121: RewardArt.ABILITY_MAGIC,
-    3860123: RewardArt.ABILITY_MINI,
-    3860124: RewardArt.ABILITY_CRASH,
+    data.item_key_to_id["ABILITY_UNLOCK_SLEEP"]: RewardArt.ABILITY_SLEEP,
+    data.item_key_to_id["ABILITY_UNLOCK_COOK"]: RewardArt.ABILITY_COOK,
+    data.item_key_to_id["ABILITY_UNLOCK_UFO"]: RewardArt.ABILITY_UFO,
+    data.item_key_to_id["ABILITY_UNLOCK_MAGIC"]: RewardArt.ABILITY_MAGIC,
+    data.item_key_to_id["ABILITY_UNLOCK_MINI"]: RewardArt.ABILITY_MINI,
+    data.item_key_to_id["ABILITY_UNLOCK_CRASH"]: RewardArt.ABILITY_CRASH,
 }
+
+
+def _numbered_art(prefix: str, count: int, first: RewardArt) -> dict[int, RewardArt]:
+    return {data.item_key_to_id[f"{prefix}{index + 1:02}"]: RewardArt(first + index) for index in range(count)}
 
 
 KIRBY_NATIVE_ART_BY_ITEM_CODE = {
     **KIRBY_CONSUMABLE_ART_BY_ITEM_CODE,
     **KIRBY_STATUE_ART_BY_ITEM_CODE,
     **KIRBY_AREA_KEY_ART_BY_ITEM_CODE,
-    3860500: RewardArt.KEY_COPY_ROOM,
+    data.item_key_to_id["COPY_ABILITY_ROOM_ACCESS"]: RewardArt.KEY_COPY_ROOM,
     **KIRBY_CUSTOM_STATUE_ART_BY_ITEM_CODE,
-    3860024: RewardArt.MAP_RAINBOW,
-    3860011: RewardArt.MAP_MOONLIGHT,
-    3860015: RewardArt.MAP_CABBAGE,
-    3860010: RewardArt.MAP_MUSTARD,
-    3860016: RewardArt.MAP_CARROT,
-    3860013: RewardArt.MAP_OLIVE,
-    3860014: RewardArt.MAP_PEPPERMINT,
-    3860017: RewardArt.MAP_RADISH,
-    3860012: RewardArt.MAP_CANDY,
-    3860025: RewardArt.SOUND_PLAYER,
+    data.item_key_to_id["MAP_RAINBOW_ROUTE"]: RewardArt.MAP_RAINBOW,
+    data.item_key_to_id["MAP_MOONLIGHT_MANSION"]: RewardArt.MAP_MOONLIGHT,
+    data.item_key_to_id["MAP_CABBAGE_CAVERN"]: RewardArt.MAP_CABBAGE,
+    data.item_key_to_id["MAP_MUSTARD_MOUNTAIN"]: RewardArt.MAP_MUSTARD,
+    data.item_key_to_id["MAP_CARROT_CASTLE"]: RewardArt.MAP_CARROT,
+    data.item_key_to_id["MAP_OLIVE_OCEAN"]: RewardArt.MAP_OLIVE,
+    data.item_key_to_id["MAP_PEPPERMINT_PALACE"]: RewardArt.MAP_PEPPERMINT,
+    data.item_key_to_id["MAP_RADISH_RUINS"]: RewardArt.MAP_RADISH,
+    data.item_key_to_id["MAP_CANDY_CONSTELLATION"]: RewardArt.MAP_CANDY,
+    data.item_key_to_id["SOUND_PLAYER"]: RewardArt.SOUND_PLAYER,
     **dict.fromkeys(VITALITY_ITEM_IDS, RewardArt.VITALITY),
-    **{3860200 + index: RewardArt(RewardArt.PAINT_01 + index) for index in range(14)},
-    **{3860214 + index: RewardArt(RewardArt.SHEET_01 + index) for index in range(10)},
-    **dict.fromkeys(range(3860002, 3860010), RewardArt.SHARD),
-    3860501: RewardArt.PHONE,
+    **_numbered_art("SPRAY_PAINT_", 14, RewardArt.PAINT_01),
+    **_numbered_art("MUSIC_SHEET_", 10, RewardArt.SHEET_01),
+    **dict.fromkeys((data.item_key_to_id[f"SHARD_{area}"] for area in range(1, 9)), RewardArt.SHARD),
+    data.item_key_to_id["PHONE_A_FRIEND"]: RewardArt.PHONE,
     # Hub Connections all share the native Big Switch asset, including optional connections.
     **{code: RewardArt.HUB_SWITCH for code, item in data.items.items() if "HubConnections" in item.tags},
-    **dict.fromkeys(range(3860037, 3860041), RewardArt.LEVER_WALL),
+    **dict.fromkeys((data.item_key_to_id[key] for key in (
+        "LEVER_WALL_MOONLIGHT_MANSION_2_11", "LEVER_WALL_OLIVE_OCEAN_6_13",
+        "LEVER_WALL_CARROT_CASTLE_5_12", "LEVER_WALL_RADISH_RUINS_8_12",
+    )), RewardArt.LEVER_WALL),
 }
 
 

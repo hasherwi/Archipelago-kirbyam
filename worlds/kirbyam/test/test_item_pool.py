@@ -1027,3 +1027,34 @@ def test_start_with_all_maps_off_includes_all_map_items_in_pool() -> None:
     assert map_codes.issubset(pool_codes), (
         "When start_with_all_maps is off, all map items should remain in the pool"
     )
+
+
+
+@pytest.mark.parametrize("split_restrictions", [False, True])
+def test_linked_filler_respects_all_kirby_members(tmp_path, split_restrictions):
+    from .support.integration_generation import generate_from_player_yamls
+
+    def yaml(name, *, one_hp, no_lives):
+        challenge = "  minimum_health: 1\n  maximum_health: 1\n" if one_hp else ""
+        lives = "  no_extra_lives: true\n" if no_lives else ""
+        return (
+            f"name: {name}\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+            + challenge + lives +
+            "  item_links:\n"
+            "    - name: Shared abilities\n"
+            "      item_pool: [Abilities]\n"
+            "      replacement_item: null\n"
+            "      link_replacement: true\n"
+        )
+
+    multiworld = generate_from_player_yamls(
+        tmp_path, 526,
+        yaml("First", one_hp=True, no_lives=not split_restrictions),
+        yaml("Second", one_hp=not split_restrictions, no_lives=True),
+    )
+    group, = multiworld.groups
+    replacements = {
+        loc.item.name for loc in multiworld.get_filled_locations()
+        if loc.item is not None and loc.item.player == group and loc.item.name in KirbyAmWorld.ACTIVE_FILLER_POOL
+    }
+    assert replacements and replacements <= {"Cell Phone Battery", "Invincibility Candy"}

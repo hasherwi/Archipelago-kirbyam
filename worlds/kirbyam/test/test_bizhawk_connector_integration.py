@@ -22,14 +22,6 @@ from worlds.kirbyam.rom import KirbyAmProcedurePatch
 from .support.fake_bizhawk_connector import FakeBizHawkConnector
 
 
-def _normalize_gba_rom_address(value: int) -> int:
-    if 0x08000000 <= value < 0x0A000000:
-        return value - 0x08000000
-    if 0x0A000000 <= value < 0x0C000000:
-        return value - 0x0A000000
-    return value
-
-
 def _seed_kirby_rom_header(connector: FakeBizHawkConnector) -> None:
     connector.set_bytes("ROM", 0xA0, EXPECTED_ROM_HEADER_TITLE.upper().encode("ascii"))
     connector.set_bytes("ROM", 0xAC, EXPECTED_ROM_GAME_CODE.upper().encode("ascii"))
@@ -41,7 +33,6 @@ def _seed_kirby_rom_header(connector: FakeBizHawkConnector) -> None:
 async def test_fake_connector_selects_kirby_handler_and_sets_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     auth_addr = data.rom_addresses.get("gArchipelagoInfo")
     assert isinstance(auth_addr, int)
-    auth_addr = _normalize_gba_rom_address(auth_addr)
     auth_raw = bytes(range(1, 17))
 
     connector = FakeBizHawkConnector(system="GBA", rom_hash="issue367-patched")
@@ -79,7 +70,6 @@ async def test_fake_connector_selects_kirby_handler_and_sets_auth(monkeypatch: p
 async def test_fake_connector_rejects_unpatched_base_rom_hash(monkeypatch: pytest.MonkeyPatch) -> None:
     auth_addr = data.rom_addresses.get("gArchipelagoInfo")
     assert isinstance(auth_addr, int)
-    auth_addr = _normalize_gba_rom_address(auth_addr)
 
     connector = FakeBizHawkConnector(system="GBA", rom_hash=KirbyAmProcedurePatch.hash)
     _seed_kirby_rom_header(connector)
@@ -104,7 +94,6 @@ async def test_fake_connector_rejects_unpatched_base_rom_hash(monkeypatch: pytes
 async def test_fake_connector_does_not_claim_non_kirby_gba_rom(monkeypatch: pytest.MonkeyPatch) -> None:
     auth_addr = data.rom_addresses.get("gArchipelagoInfo")
     assert isinstance(auth_addr, int)
-    auth_addr = _normalize_gba_rom_address(auth_addr)
 
     connector = FakeBizHawkConnector(system="GBA", rom_hash="firered-rom")
     connector.set_bytes("ROM", 0xA0, b"POKEMON FIRE")

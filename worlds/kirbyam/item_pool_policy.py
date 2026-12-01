@@ -6,8 +6,6 @@ from typing import Mapping
 from BaseClasses import ItemClassification
 
 from .data import LocationCategory, data, load_json_data
-from .narcolepsy import NARCOLEPSY_TRAP_CATALOG_VERSION
-from .random_teleport import TRAP_CATALOG_VERSION
 
 
 @dataclass(frozen=True)
@@ -18,6 +16,21 @@ class ItemPoolPolicy:
     trap_catalog_introduced_in: Mapping[int, int]
     pool_exclusions: Mapping[str, frozenset[int]]
     vanilla_boss_shards: tuple[tuple[str, int], ...]
+
+    @property
+    def supported_trap_catalog_versions(self) -> frozenset[int]:
+        return frozenset(self.trap_catalog_introduced_in.values())
+
+    @property
+    def current_trap_catalog_version(self) -> int:
+        return max(self.supported_trap_catalog_versions, default=0)
+
+    def unavailable_trap_codes(self, catalog_version: int) -> frozenset[int]:
+        return frozenset(code for code, introduced in self.trap_catalog_introduced_in.items()
+                         if catalog_version < introduced)
+
+    def unavailable_trap_labels(self, catalog_version: int) -> frozenset[str]:
+        return frozenset(data.items[code].label for code in self.unavailable_trap_codes(catalog_version))
 
     @property
     def filler_labels(self) -> tuple[str, ...]:
@@ -56,7 +69,7 @@ class ItemPoolPolicy:
                   catalog_version: int, player_excluded_labels: set[str]) -> tuple[str, ...]:
         excluded = self._active_exclusions(
             self.trap_exclusions, minimum_health_is_one=minimum_health_is_one, no_extra_lives=no_extra_lives,
-        ) | {code for code, introduced in self.trap_catalog_introduced_in.items() if catalog_version < introduced}
+        ) | self.unavailable_trap_codes(catalog_version)
         # Keep catalog order and the established option's external label representation.
         return tuple(item.label for code, item in data.items.items()
                      if item.classification == ItemClassification.trap and code not in excluded
@@ -125,13 +138,6 @@ def parse_item_pool_policy(raw: object) -> ItemPoolPolicy:
         type(since) is not int or since <= 0 for since in trap_versions.values()
     ):
         raise ValueError("Trap catalog introduction policy must bind trap items to a positive catalog version")
-
-    published_versions = {
-        _item_id("TRAP_NARCOLEPSY"): NARCOLEPSY_TRAP_CATALOG_VERSION,
-        _item_id("TRAP_RANDOM_TELEPORT"): TRAP_CATALOG_VERSION,
-    }
-    if trap_versions != published_versions:
-        raise ValueError("Trap introduction policy disagrees with published tracker versions")
 
     bosses = {key for key, location in data.locations.items() if location.category == LocationCategory.BOSS_DEFEAT}
     shard_ids = {code for code, item in data.items.items()

@@ -24,21 +24,18 @@ def test_world_component_preserves_bizhawk_patch_association():
 
 def test_mgba_patch_keeps_preflight_and_metadata_without_emuhawk(caplog):
     metadata = {"server": "localhost:38281"}
-    with patch.object(launcher, "_ensure_base_rom_valid") as preflight, \
-            patch.object(context.Patch, "create_rom_file", return_value=(metadata, "seed.gba")), \
+    with patch.object(context.Patch, "create_rom_file", return_value=(metadata, "seed.gba")), \
             patch.object(context, "_run_game") as run, \
             patch.object(context.settings, "get_settings", side_effect=AssertionError("emulator settings read")), \
             caplog.at_level("INFO", logger="Client"):
-        assert launcher._patch_game("seed.apkirbyam") == (metadata, "seed.gba")
-    preflight.assert_called_once_with()
+        assert launcher._patch_game("seed.apkirbyam", use_gui=False) == (metadata, "seed.gba")
     run.assert_not_called()
     assert "patched ROM created" in caplog.text
     assert "seed.gba" not in caplog.text
 
 
 def test_default_bizhawk_patch_still_schedules_existing_launcher():
-    with patch.object(context, "_ensure_kirbyam_base_rom_valid"), \
-            patch.object(context.Patch, "create_rom_file", return_value=({}, "seed.gba")), \
+    with patch.object(context.Patch, "create_rom_file", return_value=({}, "seed.gba")), \
             patch.object(context, "_run_game", new=Mock(return_value="launch sentinel")) as run, \
             patch.object(context.Utils, "async_start") as start:
         assert context._patch_and_run_game("seed.apkirbyam") == {}
@@ -46,19 +43,11 @@ def test_default_bizhawk_patch_still_schedules_existing_launcher():
     start.assert_called_once_with("launch sentinel")
 
 
-def test_preflight_failure_prevents_patch():
-    with patch.object(launcher, "_ensure_base_rom_valid", side_effect=ValueError("wrong base ROM")), \
-            patch.object(context.Patch, "create_rom_file") as patch_rom:
-        with pytest.raises(ValueError, match="wrong base ROM"):
-            launcher._patch_game("seed.apkirbyam")
-    patch_rom.assert_not_called()
-
-
-def test_other_world_patch_rejected_before_preflight():
-    with patch.object(launcher, "_ensure_base_rom_valid") as preflight:
+def test_other_world_patch_rejected_before_patch():
+    with patch.object(context.Patch, "create_rom_file") as patch_rom:
         with pytest.raises(ValueError, match="only .apkirbyam"):
-            launcher._patch_game("other.apz5")
-    preflight.assert_not_called()
+            launcher._patch_game("other.apz5", use_gui=False)
+    patch_rom.assert_not_called()
 
 
 @pytest.mark.parametrize("args, patch_file", [([], ""), (["seed.apkirbyam"], "seed.apkirbyam")])
@@ -169,24 +158,6 @@ async def test_watcher_failure_closes_transport_and_shuts_down():
     ctx.shutdown.assert_awaited_once()
 
 
-@pytest.mark.parametrize("no_gui, replacement", [(True, "good.gba"), (False, None), (False, "good.gba")])
-def test_world_preflight_rejects_or_reprompts(no_gui, replacement):
-    from .test_bizhawk_patch_preflight import _KirbyRomFile, _RootSettings
-    _KirbyRomFile.validate_calls = []
-    _KirbyRomFile.browse_result = replacement
-    root = _RootSettings("bad.gba")
-    with patch("settings.get_settings", return_value=root), patch("settings.no_gui", no_gui):
-        if no_gui or replacement is None:
-            with pytest.raises((ValueError, FileNotFoundError)):
-                launcher._ensure_base_rom_valid()
-            root._save.assert_not_called()
-        else:
-            launcher._ensure_base_rom_valid()
-            assert root.kirby_am_settings.rom_file == "good.gba"
-            assert _KirbyRomFile.validate_calls == ["bad.gba", "good.gba"]
-            root._save.assert_called_once()
-
-
 def test_nogui_does_not_open_patch_picker(tmp_path):
     with patch("CommonClient.gui_enabled", True), \
             patch.object(launcher.Utils, "init_logging"), \
@@ -247,8 +218,7 @@ def test_gui_without_stdout_shows_setup_paths_only_after_start(tmp_path, monkeyp
             patch.object(context, "BizHawkClientContext", return_value=ctx), \
             patch.object(context, "_game_watcher", side_effect=watcher), \
             patch("worlds._bizhawk.disconnect"), \
-            patch.object(context.Patch, "create_rom_file", return_value=({}, rom)), \
-            patch.object(launcher, "_ensure_base_rom_valid"):
+            patch.object(context.Patch, "create_rom_file", return_value=({}, rom)):
         startup.setattr(sys, "stdout", None)
         launcher.main(str(patchfile), "--connector-dir", str(script_dir))
 

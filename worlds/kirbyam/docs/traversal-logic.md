@@ -86,55 +86,8 @@ supply the Wheel/Smash witnesses after item-gated access and the relevant abilit
 permissions. Fill must still place progression without requiring a source
 behind its own target.
 
-Historical pre-integration regression evidence comes from [CI run 42378067551](https://github.com/hasherwi/Archipelago-kirbyam/actions/runs/42378067551),
-[artifact 13576028492](https://github.com/hasherwi/Archipelago-kirbyam/actions/runs/42378067551/artifacts/13576028492):
-
-- Case 69, seed `108836542`, uses minimal accessibility and a seven-area-boss goal.
-  A follow-up replay with only the unconditional preflight rejection deferred
-  generated successfully with the real peg and Wheel gates still closed. All
-  eight area bosses were reachable, the goal and minimal accessibility passed,
-  and exactly two unreachable chests held filler.
-- Case 95, seed `321375454`, uses full accessibility. With the same preflight-only
-  deferral, Dark Mind was beatable, but the real `fulfills_accessibility` check
-  raised `FillError` for the Moonlight Mansion 2-20 and Rainbow Route 1-06 Lower
-  chests. Beating the goal does not satisfy full accessibility.
-
-These historical results describe the previous goal-only minimal policy. After
-the Copy Room integration, case 69 and case 95 both passed the configured AP
-accessibility and an all-inventory reachability check. That was not proof of
-actual progression accessibility. The later fresh-state audit finds 19 stranded
-checks in case 69's solo fill, and 16 or 2 in its default/95 mixed-world variants.
-Those historical fills failed before output. Case 95 full passed.
-Case 69 retains its original live-random policy seed `4994526115634732429`; the
-failure is placement reachability, not a missing theoretical Copy Room source.
-The tests retain the per-player room-access negatives on the captured final
-world while requiring the unsafe fill to be rejected, not silently accepted:
-[`test_traversal_accessibility.py`](../test/test_traversal_accessibility.py).
-
-The initial focused integration suite passes all 325 tests, including these exact
-replays and true zero-item negatives. Installed-APWorld generation on runtime
-0.6.8 succeeds for 34 archives / 51 slots: 32 archives / 48 slots in the main
-matrix and 2 archives / 3 slots for explicit precollection. The matrix's former
-two source rejections no longer occur. These outcomes use the real room-access
-item and actual statue grants, not relaxed target rules or invented equipment.
-The first full world run finished with 6,093 passed and one hosting failure from
-an environmental `AF_UNIX` socket-path length limit in the temporary directory.
-The unchanged hosting test passes when retried under a shorter temporary path;
-the subsequent clean full run passes all 6,094 tests with zero failures in 18:24.
-The later Mustard cross-side recovery metadata correction adds eight regressions:
-339 focused tests pass and independent review finds no issue. Its full run
-finishes with 6,101 passed, one failed, and six warnings in 1952.81 seconds. The
-failure is the unchanged hosting harness at `ready.wait(30)`:
-`TimeoutError: Timed out waiting for local MultiServer startup`. This startup
-timeout is distinct from the earlier socket-path failure. An unchanged isolated
-hosting retry then passes: `1 passed in 13.46s`. The earlier clean 6,094-test pass
-does not cover the later metadata correction. The follow-up run and isolated
-retry are separate results, not a clean 6,102-test full-suite pass.
-
-The CI snapshot for head `82a0f92432b5f67e9de68776448be5e881aea0f6` has eight green
-workflows, a 500/500 fuzz pass, and all six actual unit jobs passed. Two preexisting
-Python 3.11 setup/dependency failures remain distinct from unit-test failures.
-Checks for the final follow-up commit must be verified separately.
+For exact pre-integration seed replays and old CI results, see the
+[historical validation record](../dev-docs/starting-permission-removal-audit.md#pre-integration-seed-replays-and-validation).
 
 ## Contract
 

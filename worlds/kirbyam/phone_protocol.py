@@ -17,9 +17,18 @@ PHONE_CONFIG_OFFSET = 0x100FFC8
 PHONE_CONFIG_BUS_ADDRESS = 0x08000000 + PHONE_CONFIG_OFFSET
 PHONE_MARKER = b"APPHN01\0"
 PHONE_ENABLED_CONFIG = PHONE_MARKER + b"\1\0\0\0"
+PHONE_DISABLED_CONFIG = PHONE_MARKER + bytes(4)
+PHONE_CONFIG_FILE = "phone_config.bin"
 PHONE_CONTEXT_ADDRESS = 0x0203B170
 PHONE_REQUEST_ADDRESS = 0x0203B180
 PHONE_COOKIE = 0x50484E31
+
+
+def validate_phone_patch_intent(raw: bytes) -> bytes:
+    """Accept current enabled seeds and the explicit disabled form in old archives."""
+    if type(raw) is not bytes or raw not in (PHONE_DISABLED_CONFIG, PHONE_ENABLED_CONFIG):
+        raise ValueError("invalid Phone patch intent; regenerate the seed")
+    return raw
 
 
 def phone_slot_version(slot: dict[str, Any]) -> int:
@@ -42,7 +51,7 @@ def validate_phone_pairing(slot: dict[str, Any], config: bytes) -> int:
         if config != PHONE_ENABLED_CONFIG:
             raise ValueError("ROM and slot Phone versions differ")
     elif config.startswith(b"APPHN"):
-        if config != PHONE_MARKER + bytes(4):
+        if config != PHONE_DISABLED_CONFIG:
             raise ValueError("Phone ROM requires a compatible slot")
     return version
 

@@ -1,6 +1,8 @@
 """Incoming DeathLink replay suppression belongs to the authenticated slot."""
 import pytest
 
+from worlds._bizhawk import NotConnectedError, RequestFailedError
+
 from ..client import KirbyAmClient
 from .test_deathlink_delivery import deathlink_session  # noqa: F401
 
@@ -58,6 +60,52 @@ async def test_same_slot_reconnect_does_not_repeat_native_death(synthetic_slot_a
     await client.game_watcher(ctx)
     assert box.memory[hp] == b"\0"
     ctx.send_death.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transport_resync", [False, True])
+async def test_deathlink_queued_during_config_survives_watcher_reset(
+        synthetic_slot_admission, deathlink_session, monkeypatch, transport_resync):
+    client, ctx, box, hp, _display = deathlink_session
+    set_playable_runtime(client, box, hp, 300)
+    ctx.items_received = []
+    server = ctx.server
+    ctx.server = None
+    await client.game_watcher(ctx)
+    ctx.server = server
+    client.on_package(ctx, "Connected", {})
+    client.on_package(ctx, "ReceivedItems", {"index": 0})
+    client._watcher_requires_bizhawk_resync = transport_resync
+    ctx.slot_data["death_link"] = True
+    monkeypatch.setattr(client, "_sync_death_link_setting",
+                        KirbyAmClient._sync_death_link_setting.__get__(client))
+
+    async def packet_during_bridge_config(_ctx):
+        client.on_package(ctx, "Bounced", packet(101.0))
+        assert client._incoming_death_link_pending
+
+    monkeypatch.setattr(client, "_sync_enemy_copy_ability_runtime_config", packet_during_bridge_config)
+    await client.game_watcher(ctx)
+
+    assert box.memory[hp] == b"\0"
+    assert not client._incoming_death_link_pending
+    assert client._last_incoming_death_link_time == 101.0
+    ctx.send_death.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", [NotConnectedError, RequestFailedError])
+async def test_runtime_config_transport_failure_is_recovered_in_world(deathlink_session, monkeypatch, failure):
+    client, ctx, _box, _hp, _display = deathlink_session
+
+    async def failed_bridge_config(_ctx):
+        raise failure("fixture connector unavailable")
+
+    monkeypatch.setattr(client, "_sync_enemy_copy_ability_runtime_config", failed_bridge_config)
+    await client.game_watcher(ctx)
+
+    assert client._watcher_requires_bizhawk_resync
+    assert not client._ram_state_loaded
 
 
 @pytest.mark.parametrize("field,value", [

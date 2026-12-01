@@ -265,7 +265,7 @@ def _logical_subregion_region_name(parent_room_region: str, logical_key: str) ->
     return f"{parent_room_region}__LOGIC__{logical_key}"
 
 
-def _normalize_gba_rom_address(value: int) -> int:
+def normalize_gba_rom_address(value: int) -> int:
     """
     Convert a GBA cartridge bus address to a ROM file/domain offset.
 
@@ -453,7 +453,7 @@ def _parse_address_catalog(raw: object) -> tuple[dict[str, int], dict[str, int],
     transport, native = parse_map(ram["transport"]), parse_map(ram["native"])
     if transport.keys() & native.keys():
         raise ValueError("addresses.json repeats a key in transport and native RAM")
-    normalized_rom = {name: _normalize_gba_rom_address(value) for name, value in parse_map(rom).items()}
+    normalized_rom = {name: normalize_gba_rom_address(value) for name, value in parse_map(rom).items()}
     return transport, native, normalized_rom
 
 

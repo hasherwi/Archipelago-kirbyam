@@ -2549,6 +2549,492 @@
               ]
             }
           ]
+        },
+        {
+          "scope": "Diagnostic logging (#1180)",
+          "integrated_sha256": "8ac039f3fde13061cfd556862d2971b0500691719e5e2fded3b1e65d60747ada",
+          "reverse_slices": [
+            {
+              "start": 73,
+              "stop": 78,
+              "current": [
+                "\n",
+                "# Keep one diagnostic logger independent of the shared client's level.\n",
+                "# Archipelago's existing file, console and GUI handlers still handle the records.\n",
+                "_DIAGNOSTIC_LOGGER = logging.getLogger(\"Client\").getChild(\"KirbyAMDiagnostics\")\n",
+                "_DIAGNOSTIC_LOGGER.setLevel(logging.DEBUG)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 931,
+              "stop": 933,
+              "current": [
+                "        Routine traces do not require a global DEBUG level. Additional emulator\n",
+                "        probes still follow the debug setting so normal polling does not change.\n"
+              ],
+              "main": [
+                "        Use for detailed traces, per-tick updates, and debug info.\n"
+              ]
+            },
+            {
+              "start": 934,
+              "stop": 935,
+              "current": [
+                "        logger_func = getattr(_DIAGNOSTIC_LOGGER, level, _DIAGNOSTIC_LOGGER.info)\n"
+              ],
+              "main": [
+                "        logger_obj = self._get_logger()\n",
+                "        logger_func = getattr(logger_obj, level, logger_obj.info)\n"
+              ]
+            },
+            {
+              "start": 1359,
+              "stop": 1368,
+              "current": [
+                "            if self._debug_logging_enabled:\n",
+                "                self._log_verbose(\n",
+                "                    \"debug\",\n",
+                "                    \"KirbyAM: reconcile shard tick result=additive-preserve (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)\",\n",
+                "                    current_native & 0xFF,\n",
+                "                    current_delivered & 0xFF,\n",
+                "                    desired_bits & 0xFF,\n",
+                "                    self._delivered_item_index,\n",
+                "                )\n"
+              ],
+              "main": [
+                "            self._log_verbose(\n",
+                "                \"debug\",\n",
+                "                \"KirbyAM: reconcile shard tick result=additive-preserve (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)\",\n",
+                "                current_native & 0xFF,\n",
+                "                current_delivered & 0xFF,\n",
+                "                desired_bits & 0xFF,\n",
+                "                self._delivered_item_index,\n",
+                "            )\n"
+              ]
+            },
+            {
+              "start": 1374,
+              "stop": 1374,
+              "current": [],
+              "main": [
+                "            current_native & 0xFF,\n",
+                "            current_delivered & 0xFF,\n",
+                "            desired_bits & 0xFF,\n",
+                "            self._delivered_item_index,\n",
+                "        )\n",
+                "        self._log_verbose(\n",
+                "            \"debug\",\n",
+                "            \"KirbyAM: reconcile shard tick result=write-restore (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)\",\n"
+              ]
+            },
+            {
+              "start": 1402,
+              "stop": 1411,
+              "current": [
+                "            if self._debug_logging_enabled:\n",
+                "                self._log_verbose(\n",
+                "                    \"debug\",\n",
+                "                    \"KirbyAM: reconcile map tick result=additive-preserve (current=0x%08X, desired=0x%08X, start_with_all_maps=%s, delivered_item_index=%s)\",\n",
+                "                    current_bits,\n",
+                "                    desired_bits,\n",
+                "                    self._start_with_all_maps_enabled(ctx),\n",
+                "                    self._delivered_item_index,\n",
+                "                )\n"
+              ],
+              "main": [
+                "            self._log_verbose(\n",
+                "                \"debug\",\n",
+                "                \"KirbyAM: reconcile map tick result=additive-preserve (current=0x%08X, desired=0x%08X, start_with_all_maps=%s, delivered_item_index=%s)\",\n",
+                "                current_bits,\n",
+                "                desired_bits,\n",
+                "                self._start_with_all_maps_enabled(ctx),\n",
+                "                self._delivered_item_index,\n",
+                "            )\n"
+              ]
+            },
+            {
+              "start": 1421,
+              "stop": 1421,
+              "current": [],
+              "main": [
+                "            current_bits,\n",
+                "            desired_bits,\n",
+                "            self._start_with_all_maps_enabled(ctx),\n",
+                "            self._delivered_item_index,\n",
+                "        )\n",
+                "        self._log_verbose(\n",
+                "            \"debug\",\n",
+                "            \"KirbyAM: reconcile map tick result=write-restore (current=0x%08X, desired=0x%08X, start_with_all_maps=%s, delivered_item_index=%s)\",\n"
+              ]
+            },
+            {
+              "start": 2740,
+              "stop": 2740,
+              "current": [],
+              "main": [
+                "        logger = self._get_logger()\n"
+              ]
+            },
+            {
+              "start": 2743,
+              "stop": 2745,
+              "current": [
+                "            self._log_verbose(\n",
+                "                \"info\",\n"
+              ],
+              "main": [
+                "            logger.info(\n"
+              ]
+            },
+            {
+              "start": 2747,
+              "stop": 2747,
+              "current": [],
+              "main": [
+                "                extra={\"NoStream\": True, \"skip_gui\": True},\n"
+              ]
+            },
+            {
+              "start": 2785,
+              "stop": 2787,
+              "current": [
+                "            self._log_verbose(\n",
+                "                \"info\",\n"
+              ],
+              "main": [
+                "            logger.info(\n"
+              ]
+            },
+            {
+              "start": 2793,
+              "stop": 2793,
+              "current": [],
+              "main": [
+                "                extra={\"NoStream\": True, \"skip_gui\": True},\n"
+              ]
+            },
+            {
+              "start": 4516,
+              "stop": 4516,
+              "current": [],
+              "main": [
+                "        from CommonClient import logger\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 4547,
+              "stop": 4549,
+              "current": [
+                "            self._log_verbose(\n",
+                "                \"info\",\n"
+              ],
+              "main": [
+                "            logger.info(\n"
+              ]
+            },
+            {
+              "start": 4551,
+              "stop": 4551,
+              "current": [],
+              "main": [
+                "                extra={\"NoStream\": True, \"skip_gui\": True},\n"
+              ]
+            },
+            {
+              "start": 4564,
+              "stop": 4566,
+              "current": [
+                "            self._log_verbose(\n",
+                "                \"info\",\n"
+              ],
+              "main": [
+                "            logger.info(\n"
+              ]
+            },
+            {
+              "start": 4570,
+              "stop": 4570,
+              "current": [],
+              "main": [
+                "                extra={\"NoStream\": True, \"skip_gui\": True},\n"
+              ]
+            },
+            {
+              "start": 4713,
+              "stop": 4715,
+              "current": [
+                "                self._log_verbose(\n",
+                "                    \"info\",\n"
+              ],
+              "main": [
+                "                from CommonClient import logger as common_logger\n",
+                "                common_logger.info(\n"
+              ]
+            },
+            {
+              "start": 4718,
+              "stop": 4718,
+              "current": [],
+              "main": [
+                "                    extra={\"NoStream\": True, \"skip_gui\": True},\n"
+              ]
+            },
+            {
+              "start": 6002,
+              "stop": 6003,
+              "current": [
+                "                self._log_verbose(\"debug\", \"KirbyAM: slot compatibility metadata rejected; ROM writes paused\")\n"
+              ],
+              "main": []
+            }
+          ],
+          "previous_sha256": "c3ceaeb6a3dbd17ab3d56fc113bf012f9972a1c9efe879acfed9fff70c65d2ca"
+        },
+        {
+          "scope": "Reconnect reset ownership and ROM offset cleanup (#1171)",
+          "integrated_sha256": "ddc709f96547fac3181564694c29332ae7c5168374b85e1fb200e7211fdeaf85",
+          "reverse_slices": [
+            {
+              "start": 39,
+              "stop": 40,
+              "current": [
+                "from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data, normalize_gba_rom_address\n"
+              ],
+              "main": [
+                "from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data\n"
+              ]
+            },
+            {
+              "start": 576,
+              "stop": 576,
+              "current": [],
+              "main": [
+                "def _normalize_gba_rom_address(value: int) -> int:\n",
+                "    if 0x08000000 <= value < 0x0A000000:\n",
+                "        return value - 0x08000000\n",
+                "    if 0x0A000000 <= value < 0x0C000000:\n",
+                "        return value - 0x0A000000\n",
+                "    return value\n",
+                "\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 1026,
+              "stop": 1028,
+              "current": [
+                "        # Incoming events belong to the authenticated slot, not an emulator\n",
+                "        # transport baseline. Clearing one here would also lose its replay.\n"
+              ],
+              "main": [
+                "        self._incoming_death_link_pending = False\n"
+              ]
+            },
+            {
+              "start": 1064,
+              "stop": 1065,
+              "current": [
+                "            source_ptr = normalize_gba_rom_address(loc.source_rom_offset)\n"
+              ],
+              "main": [
+                "            source_ptr = _normalize_gba_rom_address(loc.source_rom_offset)\n"
+              ]
+            },
+            {
+              "start": 1830,
+              "stop": 1831,
+              "current": [
+                "                ctx.bizhawk_ctx, auth_offset=auth_addr,\n"
+              ],
+              "main": [
+                "                ctx.bizhawk_ctx, auth_offset=_normalize_gba_rom_address(auth_addr),\n"
+              ]
+            },
+            {
+              "start": 1851,
+              "stop": 1852,
+              "current": [
+                "                ctx.bizhawk_ctx, auth_offset=auth_addr,\n"
+              ],
+              "main": [
+                "                ctx.bizhawk_ctx, auth_offset=_normalize_gba_rom_address(auth_addr),\n"
+              ]
+            },
+            {
+              "start": 2080,
+              "stop": 2080,
+              "current": [],
+              "main": [
+                "        auth_addr = _normalize_gba_rom_address(auth_addr)\n"
+              ]
+            },
+            {
+              "start": 2163,
+              "stop": 2163,
+              "current": [],
+              "main": [
+                "        auth_addr = _normalize_gba_rom_address(auth_addr)\n"
+              ]
+            },
+            {
+              "start": 2262,
+              "stop": 2263,
+              "current": [
+                "            auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "            auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            },
+            {
+              "start": 2336,
+              "stop": 2343,
+              "current": [
+                "        try:\n",
+                "            self._load_notification_settings(ctx)\n",
+                "            self._load_debug_settings(ctx)\n",
+                "            self._log_slot_metadata_once(ctx)\n",
+                "            await self._sync_death_link_setting(ctx)\n",
+                "            await self._sync_enemy_copy_ability_runtime_config(ctx)\n",
+                "            await self._sync_challenge_runtime_config(ctx)\n"
+              ],
+              "main": [
+                "        self._load_notification_settings(ctx)\n",
+                "        self._load_debug_settings(ctx)\n",
+                "        self._log_slot_metadata_once(ctx)\n",
+                "        await self._sync_death_link_setting(ctx)\n",
+                "        await self._sync_enemy_copy_ability_runtime_config(ctx)\n",
+                "        await self._sync_challenge_runtime_config(ctx)\n"
+              ]
+            },
+            {
+              "start": 2344,
+              "stop": 2348,
+              "current": [
+                "            if not self._watcher_server_ready:\n",
+                "                self._log_verbose(\"info\", \"KirbyAM: AP session ready; reconnect-safe reconciliation active\")\n",
+                "                self._watcher_server_ready = True\n",
+                "                self._reset_reconnect_transient_state()\n"
+              ],
+              "main": [
+                "        if not self._watcher_server_ready:\n",
+                "            self._log_verbose(\"info\", \"KirbyAM: AP session ready; reconnect-safe reconciliation active\")\n",
+                "            self._watcher_server_ready = True\n",
+                "            self._reset_reconnect_transient_state()\n"
+              ]
+            },
+            {
+              "start": 2349,
+              "stop": 2349,
+              "current": [],
+              "main": [
+                "        try:\n"
+              ]
+            },
+            {
+              "start": 2874,
+              "stop": 2875,
+              "current": [
+                "        normalized_source_addr = normalize_gba_rom_address(source_addr)\n"
+              ],
+              "main": [
+                "        normalized_source_addr = _normalize_gba_rom_address(source_addr)\n"
+              ]
+            },
+            {
+              "start": 3673,
+              "stop": 3674,
+              "current": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "        auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            },
+            {
+              "start": 4046,
+              "stop": 4047,
+              "current": [
+                "                source_ptr = normalize_gba_rom_address(source_ptr_raw)\n"
+              ],
+              "main": [
+                "                source_ptr = _normalize_gba_rom_address(source_ptr_raw)\n"
+              ]
+            },
+            {
+              "start": 4282,
+              "stop": 4283,
+              "current": [
+                "            auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "            auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            },
+            {
+              "start": 4317,
+              "stop": 4318,
+              "current": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "        auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            },
+            {
+              "start": 4960,
+              "stop": 4961,
+              "current": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "        auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            },
+            {
+              "start": 5496,
+              "stop": 5497,
+              "current": [
+                "                        (auth_addr, auth, \"ROM\"),\n"
+              ],
+              "main": [
+                "                        (_normalize_gba_rom_address(auth_addr), auth, \"ROM\"),\n"
+              ]
+            },
+            {
+              "start": 5546,
+              "stop": 5547,
+              "current": [
+                "                    auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "                    auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            },
+            {
+              "start": 5693,
+              "stop": 5694,
+              "current": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "        auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            },
+            {
+              "start": 5791,
+              "stop": 5792,
+              "current": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ],
+              "main": [
+                "        auth_addr = _normalize_gba_rom_address(data.rom_addresses[\"gArchipelagoInfo\"])\n"
+              ]
+            }
+          ],
+          "previous_sha256": "8ac039f3fde13061cfd556862d2971b0500691719e5e2fded3b1e65d60747ada"
         }
       ]
     },

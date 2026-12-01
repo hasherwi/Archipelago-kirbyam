@@ -97,3 +97,32 @@ bad seed with a strict expected failure. Only its specific 25-item `FillError`
 is accepted; setup errors, other fill errors and serialization failures remain
 failures. A repaired seed becomes strict XPASS, requiring removal of this
 quarantine. This does not fix OC2 generation or claim arbitrary-seed coverage.
+
+## v1.0.0 fork-boundary audit (Issue #1171)
+
+Compare the tree to the **release tag**, not the earlier common ancestor. The
+October sync was squashed, so the common-ancestor diff includes already-imported
+upstream work. Starting at fork `997b9c609576852975ae8e2d6d0260b3121b55f9`
+there were 62 outside-world paths; this pass leaves 54. No unrelated game implementation differs
+from the released upstream tree.
+
+```sh
+git diff --name-status --no-renames 54803be064fc7e80c4628777ed0b46a9390f255f -- . ':!worlds/kirbyam'
+```
+
+This pass restores the shared generator, Python guard, server, settings,
+BizHawk context and Supported Games template. `Utils.py` uses upstream's
+version parser with one blank-line whitespace difference. Rolled option
+diagnostics and base-ROM recovery now live in KirbyAM and work without the
+fork. Stock releases can use the packaged APWorld; this audit does not make
+older development manifests with suffixed version fields a supported format.
+
+Remaining fork deltas by purpose:
+
+| Surface | Paths and rationale |
+| --- | --- |
+| Repository policy and automation | `.gitattributes`, `.gitignore`, `.pre-commit-config.yaml`, `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/task.yaml`, replacement `bug_report` and `feature_request` issue templates, and removed PR-label workflow. The three `.github/scripts/` files are Kirby release metadata, publication policy and manual checklist parsing. |
+| Build and quality | `.github/workflows/`: `analyze-modified-files`, `build`, `ctest`, `docker`, `release`, `scan-build`, `strict-type-check`, `unittests`, and five Kirby-specific workflows. Dependency and test configuration: `ci-requirements.txt`, `requirements.txt`, `mutation-testing-requirements.txt`, `mypy.ini`, `pytest.ini`, `typings/kivy/clock.pyi`, `docker-compose.test.yml`, `test/cpp/CMakeLists.txt`. |
+| Presentation and development assets | `data/options.yaml` is the fork's weighted-template presentation; it is not part of seed acceptance or runtime. `data/lua/connector_kirbyam_bizhawk.lua` is a development smoke wrapper around the stock connector. `docs/contributing.md` and `docs/docker-publication.md` document fork workflows. |
+| Test infrastructure and coverage | `test/general/{test_docker_manifest_inputs,test_implemented,test_items,test_overcooked_slot_data_regression,test_reachability}.py`, `test/hosting/{serve,test_serve}.py`, and `test/multiworld/test_multiserver_received_items.py`. These retain the hosting harness, narrow coverage accommodations documented above, and regressions; they ship no Archipelago runtime changes. |
+| Repository tooling | `tools/kirbyam_generation_fuzz_meta.yaml`, `tools/phone_bizhawk_readonly_probe.py`, the solo and mixed Kirby fuzz runners, and the vendored fuzzer's code, license and upstream reference. These drive tests, not player runtime. |

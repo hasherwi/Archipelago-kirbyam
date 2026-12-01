@@ -14,7 +14,7 @@ import pytest
 from worlds.Files import APTokenTypes
 from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_LEGACY, ENEMY_SOURCE_CONFIG_ROM_OFFSET
 from ..enemy_health_scaling import BOSS_HEALTH_TABLE_OFFSET
-from ..phone_generation import PHONE_CONFIG_FILE
+from ..phone_protocol import PHONE_CONFIG_FILE
 from ..phone_protocol import PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, PHONE_MARKER, validate_phone_pairing
 from ..reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET
 from ..rom import (

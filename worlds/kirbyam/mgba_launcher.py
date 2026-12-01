@@ -58,35 +58,15 @@ def _get_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _patch_game(patch_file: str) -> tuple[RomMeta, str]:
+def _patch_game(patch_file: str, *, use_gui: bool) -> tuple[RomMeta, str]:
     import Patch
+    from .rom import base_rom_prompt
     if not patch_file.lower().endswith(".apkirbyam"):
         raise ValueError("The KirbyAM mGBA launcher accepts only .apkirbyam patches")
-    _ensure_base_rom_valid()
-    metadata, output_file = Patch.create_rom_file(patch_file)
+    with base_rom_prompt(use_gui):
+        metadata, output_file = Patch.create_rom_file(patch_file)
     logger.info("KirbyAM mGBA: patched ROM created", extra={"NoStream": True, "skip_gui": True})
     return metadata, output_file
-
-
-def _ensure_base_rom_valid() -> None:
-    # Keep Kirby-specific preflight inside the APWorld; stock AP need not carry
-    # this fork's helper in the shared BizHawk context module.
-    import settings
-    cfg = settings.get_settings()
-    kirby_settings = cfg.kirby_am_settings
-    rom_cls = getattr(type(kirby_settings), "KirbyAmRomFile")
-    rom_path = str(kirby_settings.rom_file)
-    try:
-        rom_cls.validate(rom_path)
-    except (ValueError, FileNotFoundError, OSError):
-        if settings.no_gui:
-            raise
-        replacement = rom_cls(rom_path).browse()
-        if replacement is None:
-            raise FileNotFoundError("KirbyAM base ROM validation failed; no replacement selected")
-        rom_cls.validate(str(replacement))
-        kirby_settings.rom_file = replacement
-        cfg.save()
 
 
 def _show_setup_paths(connector: Path, patched_rom: str | None) -> None:
@@ -162,7 +142,7 @@ def main(*launch_args: str) -> None:
         patched_rom = None
         if args.patch_file:
             stage = "ROM patch"
-            metadata, patched_rom = _patch_game(args.patch_file)
+            metadata, patched_rom = _patch_game(args.patch_file, use_gui=use_gui)
             if "server" in metadata:
                 args.connect = metadata["server"]
         logger.info("Use mGBA 0.10+ with scripting and only one connector instance. Notices appear in the "

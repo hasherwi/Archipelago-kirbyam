@@ -1,7 +1,6 @@
 """Finite Parasol carry and dry forward swing only for the Chocolate chest."""
 
 import json
-from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,7 +17,9 @@ from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import Position, SourcePolicy
 from ..master_source import CENTRAL_RETURN_EVENT
 from ..traversal_data import load_room_traversal, room_traversal_graph, room_traversal_targets, graph_items
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 from .test_mini_traversal import make_world
 from .test_traversal import policy
 
@@ -204,17 +205,7 @@ def test_actual_world_uncertain_enemy_policies_use_native_statues(monkeypatch, m
 
 @pytest.mark.parametrize('gating,area_keys,health', [(0, 0, 100), (1, 0, 100), (0, 1, 500), (1, 1, 500)])
 def test_full_seed29_fill_uses_actual_policy_and_progression(tmp_path, monkeypatch, gating, area_keys, health):
-    import Main
-
-    generated = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        multiworld = main(*args, **kwargs)
-        generated.append(multiworld)
-        return multiworld
-
-    monkeypatch.setattr(Main, 'main', capture)
+    generated = capture_generated_worlds(monkeypatch)
     player = tmp_path / 'player.yaml'
     player.write_text(
         'name: Parasol517\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'

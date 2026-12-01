@@ -45,6 +45,7 @@ from .generation_logging import (
     log_generation_start,
     log_items_created,
     log_regions_created,
+    log_rolled_options,
     logger,
 )
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, configured_area_boss_target
@@ -354,9 +355,20 @@ class KirbyAmWorld(World):
         return self._active_filler_weighted_pool()[0]
 
     def _active_filler_weighted_pool(self) -> tuple[tuple[str, ...], tuple[int, ...]]:
+        groups = getattr(getattr(self, "multiworld", None), "groups", None)
+        group = groups.get(self.player) if groups else None
+        recipients: list[KirbyAmWorld] = [self]
+        if group is not None:
+            # AP draws linked replacements from the group world, whose options
+            # are defaults. A shared item must be eligible for every recipient.
+            recipients = []
+            for player in group["players"]:
+                member = self.multiworld.worlds[player]
+                assert isinstance(member, KirbyAmWorld)
+                recipients.append(member)
         return ITEM_POOL_POLICY.filler_for(
-            maximum_health_is_one=self._health_range().maximum == 1,
-            no_extra_lives=self._no_extra_lives_enabled(),
+            maximum_health_is_one=any(world._health_range().maximum == 1 for world in recipients),
+            no_extra_lives=any(world._no_extra_lives_enabled() for world in recipients),
         )
 
     # Filler item name
@@ -373,13 +385,13 @@ class KirbyAmWorld(World):
         return self.random.choice(trap_labels)
 
     def _active_trap_pool(self) -> tuple[str, ...]:
-        from .random_teleport import TRAP_CATALOG_VERSION
-
         option = getattr(getattr(self, "options", None), "exclude_trap_types", None)
         return ITEM_POOL_POLICY.traps_for(
             minimum_health_is_one=self._health_range().minimum == 1,
             no_extra_lives=self._no_extra_lives_enabled(),
-            catalog_version=getattr(self, "_tracker_trap_catalog_version", TRAP_CATALOG_VERSION),
+            catalog_version=getattr(
+                self, "_tracker_trap_catalog_version", ITEM_POOL_POLICY.current_trap_catalog_version,
+            ),
             player_excluded_labels=set(getattr(option, "value", ())),
         )
 
@@ -431,6 +443,7 @@ class KirbyAmWorld(World):
             validate_phone_profile(self, require_policy=True)
             self._generation_start_time = time.time()
             return
+        log_rolled_options(self)
         # Validate player settings before producing regions, items or a patch.
         with log_option_validation_rejections(self):
             validate_generation_options(self.options, self.player_name)
@@ -671,6 +684,13 @@ class KirbyAmWorld(World):
         candidates = starting_mirror_candidates(self._area_keys_enabled())
         restored = getattr(self, "_starting_mirror_tutorial_item", None)
         if restored is None:
+            # The tutorial reward is locked before AP installs locality rules.
+            eligible = [name for name in candidates if name not in self.options.non_local_items.value]
+            if not eligible:
+                raise OptionError(
+                    f"[P{self.player}] Random Starting Mirror needs a local Central Circle Hub Connection. "
+                    "Remove at least one eligible connection from non_local_items."
+                )
             if any(block.from_pool and candidates.keys() & block.items
                    for block in self.options.plando_items.value):
                 # Keep this location out of AP's plando targets without taking
@@ -684,9 +704,12 @@ class KirbyAmWorld(World):
                 location.progress_type = LocationProgressType.DEFAULT
                 return None
             configured_from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
-            draw = [name for name in candidates if not configured_from_pool.get(name, 0)]
+            draw = [name for name in eligible if not configured_from_pool.get(name, 0)]
             if not draw:
-                raise ValueError("Random Starting Mirror needs a Central Circle connection outside start_inventory_from_pool.")
+                raise OptionError(
+                    "Random Starting Mirror needs a local Central Circle Hub Connection "
+                    "outside start_inventory_from_pool."
+                )
             restored = self.random.choice(draw)
             self._starting_mirror_tutorial_item = restored
         if restored not in candidates:
@@ -710,12 +733,12 @@ class KirbyAmWorld(World):
             for index, item in enumerate(self.multiworld.itempool)
             if item.player == self.player and item.name in candidates
         }
-        draw = [name for name in candidates if name in owned]
+        draw = [name for name in candidates if name in owned and chest.item_rule(owned[name][1])]
         if not draw:
-            raise ValueError(
+            raise OptionError(
                 f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
-                "left in this player's pool after item plando and starting inventory. "
-                "Leave at least one eligible connection unreserved."
+                "left for the tutorial chest after item plando, starting inventory, and locality rules. "
+                "Leave at least one eligible connection local and unreserved."
             )
         reward = self.random.choice(draw)
         index, item = owned[reward]

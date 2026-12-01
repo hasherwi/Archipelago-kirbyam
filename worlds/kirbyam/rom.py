@@ -12,7 +12,9 @@ Issue #880 scales native enemy/miniboss/boss HP tables after the shared base
 patch is applied, so all native table consumers see the same per-seed values.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 from settings import get_settings
@@ -36,8 +38,9 @@ from .enemy_health_scaling import (
     scale_enemy_health_tables,
 )
 from .options import AbilityRandomizationMode
-from .phone_protocol import PHONE_CONFIG_OFFSET, PHONE_MARKER
-from .phone_generation import PHONE_CONFIG_FILE, phone_patch_config, validate_phone_patch_intent
+from .phone_protocol import (
+    PHONE_CONFIG_FILE, PHONE_CONFIG_OFFSET, PHONE_DISABLED_CONFIG, PHONE_ENABLED_CONFIG, validate_phone_patch_intent,
+)
 from .statue_seed import (STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET, STATUE_SLOT_ADDRESSES,
                           build_statue_seed_config)
 from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
@@ -92,7 +95,7 @@ class KirbyAmPatchExtension(APPatchExtension):
     @staticmethod
     def validate_production_phone_disabled(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject noncanonical Phone artifacts without repairing or enabling them."""
-        expected = PHONE_MARKER + bytes(4)
+        expected = PHONE_DISABLED_CONFIG
         if rom[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + len(expected)] != expected:
             raise ValueError(
                 "KirbyAM production Phone must remain disabled with the exact APPHN01 marker and zero enable word; "
@@ -197,6 +200,19 @@ class KirbyAmPatchExtension(APPatchExtension):
         return scale_enemy_health_tables(rom, percent)
 
 
+_BASE_ROM_PROMPT: ContextVar[bool | None] = ContextVar("kirbyam_base_rom_prompt", default=None)
+
+
+@contextmanager
+def base_rom_prompt(allowed: bool) -> Iterator[None]:
+    """Use a launcher's explicit GUI policy only for its current patch call."""
+    token = _BASE_ROM_PROMPT.set(allowed)
+    try:
+        yield
+    finally:
+        _BASE_ROM_PROMPT.reset(token)
+
+
 class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
     game = "Kirby & The Amazing Mirror"
     # Calculated with PowerShell Command:
@@ -225,10 +241,34 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
 
     @classmethod
     def get_source_data(cls) -> bytes:
-        with open(get_settings().kirby_am_settings.rom_file, "rb") as infile:
-            base_rom_bytes = bytes(infile.read())
+        import settings
+        import Utils
 
-        return base_rom_bytes
+        cfg = get_settings()
+        kirby_settings = cfg.kirby_am_settings
+        rom_type = kirby_settings.KirbyAmRomFile
+        # AP Group validates and can open a picker when a required Path is
+        # read normally. Take the configured value without that implicit IO.
+        candidate = rom_type(object.__getattribute__(kirby_settings, "rom_file"))
+        path = candidate.resolve()
+        try:
+            rom_type.validate(path)
+        except (ValueError, OSError) as error:
+            allow_prompt = _BASE_ROM_PROMPT.get()
+            if allow_prompt is None:
+                allow_prompt = Utils.gui_enabled
+            if settings.no_gui or not allow_prompt:
+                raise
+            replacement = candidate.browse()
+            if replacement is None:
+                raise FileNotFoundError("No replacement KirbyAM base ROM selected.") from error
+            path = replacement.resolve()
+            rom_type.validate(path)
+            kirby_settings.rom_file = replacement
+            cfg.save()
+
+        with open(path, "rb") as infile:
+            return infile.read()
 
 
 def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
@@ -237,7 +277,7 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     validate_phone_profile(world, require_policy=True)
     from .conditional_routes import YellowCupidContract
     YellowCupidContract.validate_profile(world)
-    config = phone_patch_config(True)
+    config = PHONE_ENABLED_CONFIG
     patch.write_file(PHONE_CONFIG_FILE, config)
     patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, config[8:])
     room_sanity = getattr(world.options, "room_sanity", False)

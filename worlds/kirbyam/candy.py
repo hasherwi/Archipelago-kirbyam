@@ -1,6 +1,8 @@
 """Native Invincible Candy eligibility; no custom invincibility behavior."""
 
-CANDY_ITEM_ID = 3860029
+from .data import data
+
+CANDY_ITEM_ID = data.item_key_to_id["INVINCIBILITY_CANDY"]
 # Retail gUnk_0835105C[1:9]; patch construction verifies this table.
 CANDY_EXCLUDED_ROOMS = frozenset((801, 324, 710, 417, 822, 219, 516, 738, 129))
 

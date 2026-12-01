@@ -385,10 +385,10 @@ Count-goal contract (`goal=4`):
   a server-exposed numeric goal must itself be acknowledged first. `/goal` only displays the requirement.
 - Use the updated KirbyAM APWorld/client for count-goal seeds. Older clients interpret unknown goal values as Dark Mind;
   the framework minimum-client version does not enforce a KirbyAM plugin version. Updated clients disable reporting
-  for missing, malformed or unknown goal values. Existing seeds with goals 0–3 need no count field.
+  for missing, malformed or unknown goal values. Goals 0–2 do not use the count field.
 
-Legacy goal compatibility:
-- New generation does not emit goal value `3` or `goal_hidden_area_boss_key`. The client still accepts those fields from already-generated `defeat_random_hidden_area_boss` seeds and maps them through the retained legacy goal metadata entry.
+Retired goal value:
+- Goal value `3` and `goal_hidden_area_boss_key` are not supported by the current client. Regenerate those seeds using `goal: defeat_area_boss` with `configured_area_boss: random`.
 
 Legacy slots may additionally contain `one_hit_mode`: `0` selects custom/default bounds, `1` selects 1/1, and `2` selects 1/5. New generation converts the hidden YAML alias into canonical bounds and omits this slot-data key. Clients retain support for previously generated slots.
 

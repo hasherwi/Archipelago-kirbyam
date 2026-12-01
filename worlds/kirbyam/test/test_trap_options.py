@@ -11,8 +11,8 @@ from test.general import setup_multiworld
 from .. import KirbyAmWorld
 from ..data import data
 from ..options import ExcludeTrapTypes, RandomizeShards
-from ..narcolepsy import NARCOLEPSY_ITEM_NAME, NARCOLEPSY_TRAP_CATALOG_VERSION
-from ..random_teleport import RANDOM_TELEPORT_ITEM_NAME, TRAP_CATALOG_VERSION
+from ..narcolepsy import NARCOLEPSY_ITEM_NAME
+from ..random_teleport import RANDOM_TELEPORT_ITEM_NAME
 from ..tracker import validate_tracker_data
 from .test_item_pool import _build_world_for_create_items
 from .test_universal_tracker import reconstruct
@@ -116,7 +116,7 @@ def test_narcolepsy_is_selectable_and_new_tracker_catalog_roundtrips():
     assert NARCOLEPSY_ITEM_NAME not in generated(exclusions=[NARCOLEPSY_ITEM_NAME])[1]
     mw = setup_multiworld(KirbyAmWorld, options=options, seed=1113)
     slot = json.loads(json.dumps(mw.worlds[1].fill_slot_data()))
-    assert slot["tracker"]["trap_catalog_version"] == TRAP_CATALOG_VERSION
+    assert slot["tracker"]["trap_catalog_version"] == 2
     assert {item.name for item in reconstruct(slot).itempool if item.trap} == {NARCOLEPSY_ITEM_NAME}
 
 
@@ -145,5 +145,5 @@ def test_random_teleport_is_excludable_and_prior_catalog_stays_versioned():
     assert RANDOM_TELEPORT_ITEM_NAME not in generated(exclusions=[RANDOM_TELEPORT_ITEM_NAME])[1]
     slot = setup_multiworld(KirbyAmWorld, seed=696, options=options).worlds[1].fill_slot_data()
     assert {item.name for item in reconstruct(slot).itempool if item.trap} == {RANDOM_TELEPORT_ITEM_NAME}
-    slot["tracker"]["trap_catalog_version"] = NARCOLEPSY_TRAP_CATALOG_VERSION
+    slot["tracker"]["trap_catalog_version"] = 1
     assert not any(item.trap for item in reconstruct(slot).itempool)

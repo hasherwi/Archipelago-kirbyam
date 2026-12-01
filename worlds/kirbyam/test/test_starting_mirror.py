@@ -5,12 +5,16 @@ import pytest
 
 from BaseClasses import CollectionState
 from test.general import setup_multiworld
+
 from .. import KirbyAmWorld
 from ..options import OPTION_GROUPS, RandomStartingMirror
 from ..starting_mirror import (
-    STARTING_MIRROR_ENTRANCE, STARTING_MIRROR_ITEM, TUTORIAL_WORLD_MAP_NAME,
+    STARTING_MIRROR_ENTRANCE,
+    STARTING_MIRROR_ITEM,
+    TUTORIAL_WORLD_MAP_NAME,
     starting_mirror_candidates,
 )
+from .support.integration_generation import generate_from_player_yamls
 
 STEPS = ("generate_early", "create_regions", "create_items", "set_rules", "generate_basic")
 
@@ -89,9 +93,14 @@ def test_board_only_object_preserves_the_native_central_list():
     import struct
 
     from ..kirby_ap_payload.patch_rom import (
-        CENTRAL_NATIVE_PRELOAD, CENTRAL_NATIVE_TEMPLATES, CENTRAL_NATIVE_TEMPLATE_COUNT,
-        CENTRAL_OBJECT_LIST_INFO, CENTRAL_TEMPLATE_SIZE, STARTING_MIRROR_OBJECT_MARKER,
-        STARTING_MIRROR_OBJECT_SIZE, build_starting_mirror_object_writes,
+        CENTRAL_NATIVE_PRELOAD,
+        CENTRAL_NATIVE_TEMPLATE_COUNT,
+        CENTRAL_NATIVE_TEMPLATES,
+        CENTRAL_OBJECT_LIST_INFO,
+        CENTRAL_TEMPLATE_SIZE,
+        STARTING_MIRROR_OBJECT_MARKER,
+        STARTING_MIRROR_OBJECT_SIZE,
+        build_starting_mirror_object_writes,
     )
 
     rom = bytearray(CENTRAL_OBJECT_LIST_INFO + 12)
@@ -162,24 +171,6 @@ def test_generated_archive_places_one_starting_route_without_precollect(monkeypa
                for item in locations.values()) == 1
 
 
-def _generate_plando_world(tmp_path, seed, *player_yamls):
-    import Generate
-    import Main
-
-    players = tmp_path / "players"
-    players.mkdir()
-    output = tmp_path / "output"
-    output.mkdir()
-    for slot, yaml in enumerate(player_yamls, 1):
-        (players / f"{slot}.yaml").write_text(yaml, encoding="utf-8")
-    args = Generate.mystery_argparse([
-        "--multi", str(len(player_yamls)), "--seed", str(seed), "--plando", "items",
-        "--player_files_path", str(players), "--outputpath", str(output),
-    ])
-    args.weights_file_path = args.meta_file_path = None
-    return Main.main(*Generate.main(args))
-
-
 def _player_yaml(name, plan="", *, enabled=True):
     return (
         f"name: {name}\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
@@ -200,7 +191,7 @@ def test_real_from_pool_plando_does_not_duplicate_tutorial_reward(tmp_path, seed
         f"    - item: {STARTING_MIRROR_ITEM}\n"
         "      location: Room 1-CENTRAL_CIRCLE\n      force: true\n"
     )
-    mw = _generate_plando_world(tmp_path, seed, _player_yaml("Plando Probe", plan))
+    mw = generate_from_player_yamls(tmp_path, seed, _player_yaml("Plando Probe", plan))
     chest = mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
     assert chest.item.name != STARTING_MIRROR_ITEM
     assert chest.locked and chest.item.name in starting_mirror_candidates(True)
@@ -240,7 +231,7 @@ def test_tutorial_draw_uses_only_resolved_own_from_pool_items(tmp_path, monkeypa
         "    - items: ['Rainbow Route West - Hub Connection']\n"
         "      locations: [Room 1-01]\n      world: Second\n      count: {min: 0, max: 0}\n"
     )
-    mw = _generate_plando_world(tmp_path, 526, _player_yaml("First", plan), _player_yaml("Second"))
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("First", plan), _player_yaml("Second"))
     planned = mw.get_location("Room 1-CENTRAL_CIRCLE", 2).item
     assert checked_players == [1]
     assert planned is not None and planned.player == 1
@@ -255,7 +246,7 @@ def test_option_off_allows_ordinary_plando_to_tutorial_chest(tmp_path):
         "    - item: Rainbow Route East - Hub Connection\n"
         f"      location: {TUTORIAL_WORLD_MAP_NAME}\n      force: true\n"
     )
-    mw = _generate_plando_world(tmp_path, 526, _player_yaml("Option Off", plan, enabled=False))
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("Option Off", plan, enabled=False))
     assert mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1).item.name == "Rainbow Route East - Hub Connection"
     assert not _owned_locations(mw, STARTING_MIRROR_ITEM, 1)
 
@@ -273,3 +264,38 @@ def test_no_unreserved_tutorial_connection_fails_clearly():
     multiworld.itempool[:] = [item for item in multiworld.itempool if item.name not in candidates]
     with pytest.raises(ValueError, match="Random Starting Mirror has no eligible Central Circle Hub Connection"):
         world.pre_fill()
+
+
+def _non_local_connections(names):
+    return "  non_local_items:\n" + "".join(f"    - {name}\n" for name in names)
+
+
+def test_random_starting_mirror_rejects_wholly_non_local_choices(tmp_path):
+    from Options import OptionError
+
+    plan = _non_local_connections(starting_mirror_candidates(True))
+    with pytest.raises(OptionError, match="Remove at least one eligible connection from non_local_items"):
+        generate_from_player_yamls(tmp_path, 526, _player_yaml("First", plan), _player_yaml("Second"))
+
+
+@pytest.mark.parametrize("defer_for_plando", [False, True])
+def test_tutorial_draw_respects_non_local_items(tmp_path, defer_for_plando):
+    local = "Rainbow Route West - Hub Connection"
+    non_local = [name for name in starting_mirror_candidates(True) if name != local]
+    plan = _non_local_connections(non_local)
+    if defer_for_plando:
+        plan += (
+            "  plando_items:\n"
+            f"    - item: {STARTING_MIRROR_ITEM}\n"
+            "      location: Room 1-CENTRAL_CIRCLE\n"
+            "      world: Second\n"
+            "      force: true\n"
+        )
+    multiworld = generate_from_player_yamls(
+        tmp_path, 526, _player_yaml("First", plan), _player_yaml("Second"),
+    )
+    chest = multiworld.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
+    assert chest.locked and chest.item is not None
+    assert (chest.item.name, chest.item.player) == (local, 1)
+    assert chest.item_rule(chest.item)
+    assert all(_owned_locations(multiworld, name, 1)[0][0] == 2 for name in non_local)

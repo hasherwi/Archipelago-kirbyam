@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..data import LocationCategory, _normalize_gba_rom_address, data as kirby_data, format_room_region_label
+from ..data import LocationCategory, normalize_gba_rom_address, data as kirby_data, format_room_region_label
 from ..generated_hub_switch_contract import (
     HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
 )
@@ -19,11 +19,11 @@ from ..generated_hub_switch_contract import (
     ],
 )
 def test_normalize_gba_rom_address_mapped_ranges(raw_addr: int, expected_offset: int) -> None:
-    assert _normalize_gba_rom_address(raw_addr) == expected_offset
+    assert normalize_gba_rom_address(raw_addr) == expected_offset
 
 
 def test_normalize_gba_rom_address_passthrough_for_non_mapped_values() -> None:
-    assert _normalize_gba_rom_address(0x00F00000) == 0x00F00000
+    assert normalize_gba_rom_address(0x00F00000) == 0x00F00000
 
 
 @pytest.mark.parametrize(

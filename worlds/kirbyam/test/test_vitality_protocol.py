@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from ..client import KirbyAmClient, _normalize_gba_rom_address
+from ..client import KirbyAmClient
 from ..data import data
 from ..rom import KirbyAmPatchExtension
 from ..vitality import HEALTH_ROM_TITLE, LEGACY_ROM_TITLE, VitalityPlan, VITALITY_ITEM_IDS
@@ -25,7 +25,7 @@ def _identity(client: Any, ctx: Any, version: int = 2, minimum: int = 1,
         (0x1000008, 'ROM'): bytes(8),  # legacy main has no Hub marker
         (0xA0, 'ROM'): HEALTH_ROM_TITLE if version == 2 else LEGACY_ROM_TITLE,
         (0x15F690, 'ROM'): VitalityPlan(minimum, maximum).config_word.to_bytes(4, 'little'),
-        (_normalize_gba_rom_address(data.rom_addresses['gArchipelagoInfo']), 'ROM'): auth,
+        (data.rom_addresses['gArchipelagoInfo'], 'ROM'): auth,
     }
 
 
@@ -45,7 +45,7 @@ async def test_watcher_rejects_identity_change_before_any_side_effect(mock_bizha
     if mutation == 'title':
         memory[0xA0, 'ROM'] = LEGACY_ROM_TITLE if version == 2 else HEALTH_ROM_TITLE
     elif mutation == 'auth':
-        memory[_normalize_gba_rom_address(data.rom_addresses['gArchipelagoInfo']), 'ROM'] = bytes(16)
+        memory[data.rom_addresses['gArchipelagoInfo'], 'ROM'] = bytes(16)
     elif mutation == 'slot_version':
         ctx.slot_data['health_protocol_version'] = 3 - version
     elif mutation == 'bounds':

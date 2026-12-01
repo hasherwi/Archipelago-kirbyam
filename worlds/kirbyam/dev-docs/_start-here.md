@@ -1,29 +1,18 @@
-# KirbyAM Dev Docs - Start Here
+# KirbyAM developer guide
 
-This folder is the entry point for KirbyAM world and client internals.
+## Game logic and generation
 
-## Quick map
+1. [Fix a logic bug](fixing-logic-bugs.md): find the owning JSON, reproduce the seed, and verify the route.
+2. [Room JSON schema](../data/regions/rooms_schema.md) and [traversal logic](../docs/traversal-logic.md): understand what the data models and how generation uses it.
+3. [Generation fuzzing](generation-fuzzing.md): run solo and mixed-world checks and interpret a rejection.
 
-- [Fix a KirbyAM logic bug](fixing-logic-bugs.md): find the owning JSON, reproduce the seed, and verify the route.
-- Runtime check flow by location type: see runtime-location-checks.md
-- Runtime item injection and native reward interception: see runtime-item-delivery-and-native-intercepts.md
-- Full protocol contract (mailbox fields, ACK behavior, transport registers): see [PROTOCOL.md](../PROTOCOL.md)
-- Deeper architecture context and historical notes: see kirbyam-world-architecture-notes.md
+## ROM, client, and packaging
 
-## Read order for new contributors
+- [Location checks](runtime-location-checks.md) and [item delivery](runtime-item-delivery-and-native-intercepts.md): trace a native signal through to the client.
+- [Protocol contract](../PROTOCOL.md): mailbox fields, acknowledgment behavior, and transport registers.
+- [Area Keys and Hub protocol](area-keys-integration.md): shared generation and runtime invariants.
+- [Archipelago 0.6.8 integration](upstream-0.6.8.md): upstream baseline, deliberate fork differences, and stock package checks.
 
-1. runtime-location-checks.md
-2. runtime-item-delivery-and-native-intercepts.md
-3. [PROTOCOL.md](../PROTOCOL.md)
-4. kirbyam-world-architecture-notes.md (only if you need background/legacy rationale)
+## Historical evidence
 
-## Scope of this mini-set
-
-The two runtime reference docs above intentionally stay short and operational:
-
-- What exact signal is read.
-- Where the signal is written (native hook or AP transport register).
-- Which client poll/delivery method consumes it.
-- What behavior is intentionally suppressed from native game rewards in AP mode.
-
-- Area Keys and Hub protocol 2 integration: see area-keys-integration.md
+[Architecture notes](kirbyam-world-architecture-notes.md) explain earlier design decisions. [Starting-permission audit](starting-permission-removal-audit.md) records exact old seeds, native witnesses and historical CI results. Neither replaces the current JSON, code, or schema.

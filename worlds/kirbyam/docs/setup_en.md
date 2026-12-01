@@ -72,8 +72,10 @@ Master Hand + Crazy Hand count together as one. This is an alternative victory c
 
 **Count-goal seeds require the updated KirbyAM APWorld/client on the player's machine.** Older clients treat this
 unknown goal as Dark Mind; the framework's minimum-client-version check does not enforce the KirbyAM plugin update.
-Existing goals and legacy hidden-boss seeds remain supported by the updated client. No ROM patch rebuild is needed
-for this client-side goal addition.
+Older seeds using the retired standalone hidden-boss goal (value 3) must be regenerated. Use the current area-boss
+goal with a randomized target instead.
+
+For development and troubleshooting internals, see the [KirbyAM developer guide](../dev-docs/_start-here.md).
 
 Before playing a count-goal seed, install the APWorld containing this feature on each player's machine,
 restart the client, connect to the intended slot and run `/goal`. It must show the configured number of

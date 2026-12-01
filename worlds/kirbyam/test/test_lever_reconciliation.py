@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from ..client import KirbyAmClient, _AUTH_TOKEN_SIZE, _normalize_gba_rom_address
+from ..client import KirbyAmClient, _AUTH_TOKEN_SIZE
 from ..data import data
 
 
@@ -23,7 +23,7 @@ def lever_session(synthetic_slot_admission, mock_bizhawk_context):
     client.on_package(ctx, 'Connected', {})
     lever = client._transport_addr('lever_activation_flags')
     cookie = client._transport_addr('mailbox_init_cookie')
-    auth_addr = _normalize_gba_rom_address(data.rom_addresses['gArchipelagoInfo'])
+    auth_addr = data.rom_addresses['gArchipelagoInfo']
     memory = {(lever, 'System Bus'): bytes(4),
               (cookie, 'System Bus'): (0x4B41504D).to_bytes(4, 'little'),
               (auth_addr, 'ROM'): auth}

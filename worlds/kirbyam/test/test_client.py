@@ -1,7 +1,6 @@
 # mypy: ignore-errors
 
 """Integration tests for client polling and delivery logic."""
-import asyncio
 import json
 import logging
 from pathlib import Path
@@ -15,7 +14,7 @@ import pytest
 from NetUtils import NetworkItem
 
 import worlds._bizhawk as bizhawk
-from worlds._bizhawk.context import _game_watcher, AuthStatus, BizHawkClientCommandProcessor
+from worlds._bizhawk.context import BizHawkClientCommandProcessor
 
 from ..area_keys import AREA_KEY_AREA_ID_BY_LABEL
 from ..data import LocationCategory, data, load_json_data
@@ -461,7 +460,7 @@ async def test_validate_rom_reads_auth_from_rom_domain_offset(mock_bizhawk_conte
     client = KirbyAmClient()
 
     original_auth_addr = data.rom_addresses.get("gArchipelagoInfo")
-    data.rom_addresses["gArchipelagoInfo"] = 0x08F00000
+    data.rom_addresses["gArchipelagoInfo"] = 0x00F00000
     try:
         with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
             mock_read.side_effect = [
@@ -4812,39 +4811,6 @@ async def test_game_watcher_reloads_state_after_transport_recovery(mock_bizhawk_
     assert client._watcher_requires_bizhawk_resync is False
     assert client._ram_state_loaded is True
     assert client._last_watcher_transport_error is None
-
-
-@pytest.mark.asyncio
-async def test_global_game_watcher_recovers_when_handler_tick_times_out():
-    """A RequestFailedError in handler game_watcher should not crash the global watcher loop."""
-    ctx = Mock()
-    ctx.watcher_timeout = 0.01
-    ctx.watcher_event = asyncio.Event()
-    ctx.watcher_event.set()
-    ctx.exit_event = asyncio.Event()
-    ctx.bizhawk_ctx = Mock()
-    ctx.bizhawk_ctx.connection_status = bizhawk.ConnectionStatus.CONNECTED
-    ctx.client_handler = Mock()
-    ctx.server = None
-    ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
-    ctx.rom_hash = "test_rom_hash"
-
-    async def raise_timeout(*_args, **_kwargs):
-        ctx.exit_event.set()
-        raise bizhawk.RequestFailedError("Connection timed out")
-
-    ctx.client_handler.game_watcher = AsyncMock(side_effect=raise_timeout)
-
-    with patch('worlds._bizhawk.context.ping', new_callable=AsyncMock) as mock_ping, \
-         patch('worlds._bizhawk.context.get_hash', new_callable=AsyncMock) as mock_get_hash, \
-         patch('worlds._bizhawk.context.logger') as mock_logger:
-        mock_get_hash.return_value = "test_rom_hash"
-
-        await asyncio.wait_for(_game_watcher(ctx), timeout=0.2)
-
-    mock_ping.assert_awaited_once_with(ctx.bizhawk_ctx)
-    ctx.client_handler.game_watcher.assert_awaited_once_with(ctx)
-    mock_logger.info.assert_any_call("Lost connection to BizHawk: Connection timed out")
 
 
 @pytest.mark.asyncio

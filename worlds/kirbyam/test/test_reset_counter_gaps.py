@@ -5,7 +5,7 @@ from struct import pack
 import pytest
 from NetUtils import NetworkItem
 
-from ..client import KirbyAmClient, _normalize_gba_rom_address
+from ..client import KirbyAmClient
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
 from ..data import data
 from ..random_teleport import RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET
@@ -31,7 +31,7 @@ class Mailbox:
         })
         self.memory[NARCOLEPSY_ROM_MARKER_OFFSET] = NARCOLEPSY_ROM_MARKER
         self.memory[RANDOM_TELEPORT_ROM_MARKER_OFFSET] = RANDOM_TELEPORT_ROM_MARKER
-        self.memory[_normalize_gba_rom_address(data.rom_addresses['gArchipelagoInfo'])] = client._health_rom_auth
+        self.memory[data.rom_addresses['gArchipelagoInfo']] = client._health_rom_auth
         self.memory[COPY_ROOM_CONTEXT_ADDRESS] = pack("<9I", 1, 1, 0, 0, 0, 0x03001000, 0, 0x43504332, 0)
         self.offers = []
         self.applied = []

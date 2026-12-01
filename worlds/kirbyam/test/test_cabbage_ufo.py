@@ -18,7 +18,9 @@ from ..traversal import (
 )
 from ..master_source import CENTRAL_RETURN_EVENT
 from ..traversal_data import _validate_target, room_traversal_graph, room_traversal_targets, graph_items
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 from .test_cabbage_parasol import CHEST, OWNER, TARGET, UPSTREAM, cabbage_row
 from .test_mini_traversal import make_world
 from .test_traversal import policy
@@ -136,17 +138,7 @@ def test_actual_world_scope_and_existing_progression(
 @pytest.mark.parametrize('health', [100, 500])
 @pytest.mark.parametrize('count', [0, 1, 3])
 def test_full_seed52_fill_and_start_inventory(tmp_path, monkeypatch, gating, area_keys, health, count):
-    import Main
-
-    generated = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        multiworld = main(*args, **kwargs)
-        generated.append(multiworld)
-        return multiworld
-
-    monkeypatch.setattr(Main, 'main', capture)
+    generated = capture_generated_worlds(monkeypatch)
     player = tmp_path / 'player.yaml'
     player.write_text(
         'name: UFO517\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'

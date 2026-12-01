@@ -8,12 +8,11 @@ from .capture_the_flag import flag_location_id
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .enemy_ability_data import resolve_slot_gateable_abilities
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
+from .item_pool_policy import ITEM_POOL_POLICY
 from .options import (
     ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
 from .starting_mirror import starting_mirror_candidates
-from .narcolepsy import NARCOLEPSY_ITEM_NAME, NARCOLEPSY_TRAP_CATALOG_VERSION
-from .random_teleport import RANDOM_TELEPORT_ITEM_NAME, TRAP_CATALOG_VERSION
 
 TRACKER_SCHEMA_VERSION = 2
 
@@ -38,7 +37,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Incomplete Kirby tracker options; refusing to reroll the seed.")
     version = tracker.get("trap_catalog_version", 0)
     if "trap_catalog_version" in tracker:
-        if type(version) is not int or version not in (NARCOLEPSY_TRAP_CATALOG_VERSION, TRAP_CATALOG_VERSION):
+        if type(version) is not int or version not in ITEM_POOL_POLICY.supported_trap_catalog_versions:
             raise ValueError("Unsupported Kirby tracker trap catalog; use the matching APWorld.")
         if "exclude_trap_types" not in options:
             raise ValueError("Missing Kirby tracker exclude_trap_types for this trap catalog.")
@@ -48,10 +47,9 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
             not isinstance(name, str) or name not in ExcludeTrapTypes.valid_keys for name in exclusions
         ):
             raise ValueError("Invalid Kirby tracker exclude_trap_types; expected a list of known trap names.")
-        if version < TRAP_CATALOG_VERSION and RANDOM_TELEPORT_ITEM_NAME in exclusions:
-            raise ValueError("Kirby tracker lists Random Teleport Trap without its trap catalog version.")
-        if version < NARCOLEPSY_TRAP_CATALOG_VERSION and NARCOLEPSY_ITEM_NAME in exclusions:
-            raise ValueError("Kirby tracker lists Narcolepsy without its trap catalog version.")
+        unavailable = ITEM_POOL_POLICY.unavailable_trap_labels(version).intersection(exclusions)
+        if unavailable:
+            raise ValueError(f"Kirby tracker lists {', '.join(sorted(unavailable))} without its trap catalog version.")
     for key in ("enemy_copy_ability_policy", CONFIGURED_AREA_BOSS_KEY,
                 "starting_kirby_color", "starting_kirby_color_name"):
         if key not in slot_data:
@@ -94,10 +92,10 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
         if name == "random_starting_abilities" and value == RandomStartingAbilities.default:
             continue
         options[name] = sorted(value) if isinstance(value, (set, frozenset)) else deepcopy(value)
+    version = getattr(world, "_tracker_trap_catalog_version", ITEM_POOL_POLICY.current_trap_catalog_version)
     return {
         "version": TRACKER_SCHEMA_VERSION,
-        **({"trap_catalog_version": version} if
-           (version := getattr(world, "_tracker_trap_catalog_version", TRAP_CATALOG_VERSION)) else {}),
+        **({"trap_catalog_version": version} if version else {}),
         # Keep original options separate from resolved client fields.
         "options": options,
         **({"starting_mirror_tutorial_item": reward}

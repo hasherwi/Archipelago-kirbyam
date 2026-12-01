@@ -16,7 +16,9 @@ from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..traversal import CAPABILITY_ABILITIES, CAPABILITY_CONSUMED_ABILITIES, Position, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 from .test_cabbage_parasol import CHEST, OWNER, TARGET, UPSTREAM, cabbage_row
 from .test_mini_traversal import make_world
 from .test_traversal import policy
@@ -135,17 +137,7 @@ def test_actual_world_scope_and_existing_progression(
     (0, 0, 100, 3), (1, 0, 100, 1), (1, 1, 500, 3),
 ])
 def test_full_seed39_fill_and_start_inventory(tmp_path, monkeypatch, gating, area_keys, health, count):
-    import Main
-
-    generated = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        multiworld = main(*args, **kwargs)
-        generated.append(multiworld)
-        return multiworld
-
-    monkeypatch.setattr(Main, 'main', capture)
+    generated = capture_generated_worlds(monkeypatch)
     player = tmp_path / 'player.yaml'
     player.write_text(
         'name: Fighter517\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'

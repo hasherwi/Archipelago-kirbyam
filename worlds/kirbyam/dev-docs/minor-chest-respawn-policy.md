@@ -25,7 +25,7 @@ Together these indicate sticky bitfield semantics for native small chest collect
 
 ## Contract Surface
 
-The generated manifest [worlds/kirbyam/data/minor_chest_manifest.json](../../data/minor_chest_manifest.json) now includes metadata:
+The generated manifest [worlds/kirbyam/data/minor_chest_manifest.json](../data/minor_chest_manifest.json) now includes metadata:
 
 - `metadata.respawn_reopen_policy.conclusion`
 - `metadata.respawn_reopen_policy.ap_handling`

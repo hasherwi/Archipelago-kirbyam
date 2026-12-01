@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 from .support.source_policy import set_rule_test_policy
 from .test_mini_traversal import make_world
 from .test_traversal import policy
@@ -140,20 +142,11 @@ def test_candy_conditional_progression_only_for_gated_guaranteed_source(ability)
 @pytest.mark.parametrize("ability,code", [("Spark", 3860115), ("Missile", 3860125)])
 def test_controlled_shuffled_source_full_fill_keeps_permission_outside_own_chest(
         tmp_path, monkeypatch, ability, code):
-    import Main
     from BaseClasses import CollectionState
 
     resolved = policy(1, pool=[ability], weight=0, minny=False)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolved.policy)
-    worlds = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        result = main(*args, **kwargs)
-        worlds.append(result)
-        return result
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     player = tmp_path / "player.yaml"
     player.write_text(
         "name: Candy\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
@@ -206,20 +199,11 @@ def test_linked_fuse_policy_only_when_no_stock_witness(mode, pool, weight, minor
 @pytest.mark.parametrize("mode,weight", [(0, 0), (1, 0), (2, 0), (2, 100)])
 @pytest.mark.parametrize("gating", [0, 1])
 def test_generated_full_seed_keeps_exact_chest_and_patch_intent(tmp_path, monkeypatch, mode, weight, gating):
-    import Main
     from BaseClasses import CollectionState
     from ..conditional_routes import CANDY_FUSE as candy912_fuse
     from ..traversal import SourcePolicy
 
-    generated = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        world = main(*args, **kwargs)
-        generated.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    generated = capture_generated_worlds(monkeypatch)
     player = tmp_path / "player.yaml"
     player.write_text(
         "name: Candy\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"

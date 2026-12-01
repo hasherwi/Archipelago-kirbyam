@@ -185,7 +185,10 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(monkeypatch:
     assert not target.can_reach(state)
 
 
-def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("target", ["metal_216_chest", TARGET])
+def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(
+    monkeypatch: pytest.MonkeyPatch, target: str,
+) -> None:
     from .. import logic_aware_shuffle, wheel_traversal
     from ..ability_randomization import build_enemy_copy_ability_policy
 
@@ -195,7 +198,8 @@ def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(mon
         key: value for key, value in good.items() if key != "seed"}
     monkeypatch.setattr(logic_aware_shuffle, "PEG_ROUTES", ())
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda _: True)
-    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == target)
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     calls: list[int] = []
 
     def candidate() -> dict[str, Any]:

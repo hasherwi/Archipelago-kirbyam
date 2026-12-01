@@ -37,7 +37,7 @@ from .copy_room_protocol import (
 from .goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET, goal_slot_version, poll_goal_games
 from .starting_mirror import STARTING_MIRROR_ITEM_ID, STARTING_MIRROR_MASK_BIT
 from .hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
-from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data
+from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data, normalize_gba_rom_address
 from .enemy_ability_data import ABILITY_SOURCES
 from .enemy_ability_data import ABILITY_NAME_TO_ID
 from .enemy_ability_data import resolve_slot_gateable_abilities
@@ -574,14 +574,6 @@ def _patch_kirbyam_command_processor(base_command_processor: type) -> type:
     return base_command_processor
 
 
-def _normalize_gba_rom_address(value: int) -> int:
-    if 0x08000000 <= value < 0x0A000000:
-        return value - 0x08000000
-    if 0x0A000000 <= value < 0x0C000000:
-        return value - 0x0A000000
-    return value
-
-
 def _is_exact_minor_chest_location(loc) -> bool:
     return getattr(loc, "source_rom_offset", None) is not None
 
@@ -1032,7 +1024,8 @@ class KirbyAmClient(BizHawkClient):
 
         self._unsafe_delivery_probe_stream_marker = None
         self._last_unsafe_delivery_counter_values = {}
-        self._incoming_death_link_pending = False
+        # Incoming events belong to the authenticated slot, not an emulator
+        # transport baseline. Clearing one here would also lose its replay.
         self._last_local_alive_state = None
         self._suppress_next_local_death_send = False
         self._delivery_counter_ahead_fallback_active = False
@@ -1069,7 +1062,7 @@ class KirbyAmClient(BizHawkClient):
         for loc in data.locations.values():
             if loc.category != LocationCategory.MINOR_CHEST or loc.source_rom_offset is None:
                 continue
-            source_ptr = _normalize_gba_rom_address(loc.source_rom_offset)
+            source_ptr = normalize_gba_rom_address(loc.source_rom_offset)
             if source_ptr in source_ptr_map:
                 raise ValueError(
                     "KirbyAM minor chest source pointer is mapped more than once: "
@@ -1835,7 +1828,7 @@ class KirbyAmClient(BizHawkClient):
             return
         try:
             await self._receipt_sounds.pump(
-                ctx.bizhawk_ctx, auth_offset=_normalize_gba_rom_address(auth_addr),
+                ctx.bizhawk_ctx, auth_offset=auth_addr,
                 auth=auth, frame_addr=frame_addr,
             )
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError, bizhawk.SyncError):
@@ -1856,7 +1849,7 @@ class KirbyAmClient(BizHawkClient):
                                         self._authenticated_session_key(ctx)))
         try:
             await visuals.pump(
-                ctx.bizhawk_ctx, auth_offset=_normalize_gba_rom_address(auth_addr),
+                ctx.bizhawk_ctx, auth_offset=auth_addr,
                 auth=auth, frame_addr=frame_addr, session_current=session_current,
             )
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError, bizhawk.SyncError):
@@ -2085,7 +2078,6 @@ class KirbyAmClient(BizHawkClient):
         if auth_addr is None:
             self._log_client("error", "KirbyAM: missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json")
             return await _fail("missing_auth_address", "Unable to load ROM: patch metadata address is missing.")
-        auth_addr = _normalize_gba_rom_address(auth_addr)
 
         try:
             auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
@@ -2169,7 +2161,6 @@ class KirbyAmClient(BizHawkClient):
         auth_addr = data.rom_addresses.get("gArchipelagoInfo")
         if auth_addr is None:
             raise Exception("Missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json")
-        auth_addr = _normalize_gba_rom_address(auth_addr)
 
         auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
         ctx.auth = base64.b64encode(auth_raw).decode("utf-8")
@@ -2269,7 +2260,7 @@ class KirbyAmClient(BizHawkClient):
                     return True
             if version not in (1, 2) or self._health_rom_auth is None:
                 raise ValueError("unvalidated health protocol")
-            auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+            auth_addr = data.rom_addresses["gArchipelagoInfo"]
             title, config, auth = await bizhawk.read(ctx.bizhawk_ctx, [
                 (0xA0, 12, "ROM"), (HEALTH_CONFIG_OFFSET, 4, "ROM"),
                 (auth_addr, _AUTH_TOKEN_SIZE, "ROM")])
@@ -2343,19 +2334,19 @@ class KirbyAmClient(BizHawkClient):
         if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):
             return
 
-        self._load_notification_settings(ctx)
-        self._load_debug_settings(ctx)
-        self._log_slot_metadata_once(ctx)
-        await self._sync_death_link_setting(ctx)
-        await self._sync_enemy_copy_ability_runtime_config(ctx)
-        await self._sync_challenge_runtime_config(ctx)
-
-        if not self._watcher_server_ready:
-            self._log_verbose("info", "KirbyAM: AP session ready; reconnect-safe reconciliation active")
-            self._watcher_server_ready = True
-            self._reset_reconnect_transient_state()
-
         try:
+            self._load_notification_settings(ctx)
+            self._load_debug_settings(ctx)
+            self._log_slot_metadata_once(ctx)
+            await self._sync_death_link_setting(ctx)
+            await self._sync_enemy_copy_ability_runtime_config(ctx)
+            await self._sync_challenge_runtime_config(ctx)
+
+            if not self._watcher_server_ready:
+                self._log_verbose("info", "KirbyAM: AP session ready; reconnect-safe reconciliation active")
+                self._watcher_server_ready = True
+                self._reset_reconnect_transient_state()
+
             if self._watcher_requires_bizhawk_resync:
                 self._reset_reconnect_transient_state()
                 self._watcher_requires_bizhawk_resync = False
@@ -2881,7 +2872,7 @@ class KirbyAmClient(BizHawkClient):
         delta = (event_counter - self._last_ability_reroll_event_counter) & 0xFFFFFFFF
         source_addr = self._u32_le(source_raw)
         ability_id = self._u32_le(ability_raw) & 0x1F
-        normalized_source_addr = _normalize_gba_rom_address(source_addr)
+        normalized_source_addr = normalize_gba_rom_address(source_addr)
         enemy_name = _ABILITY_SOURCE_ADDR_TO_KEY.get(source_addr)
         if enemy_name is None:
             enemy_name = _ABILITY_SOURCE_ADDR_TO_KEY.get(normalized_source_addr)
@@ -3680,7 +3671,7 @@ class KirbyAmClient(BizHawkClient):
         auth = self._health_rom_auth
         if config is None or cookie is None:
             return None
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         record = await bizhawk.guarded_read(ctx.bizhawk_ctx,
             [(PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (SAVE_ID_ADDRESS, 2, "System Bus")],
             [(auth_addr, auth, "ROM"), (BOSS_FLAG_CONFIG_ROM_OFFSET, config, "ROM"),
@@ -4053,7 +4044,7 @@ class KirbyAmClient(BizHawkClient):
                 slot_index = sequence & (_MINOR_CHEST_EVENT_RING_SLOT_COUNT - 1)
                 offset = slot_index * 4
                 source_ptr_raw = self._u32_le(raw_ring[offset:offset + 4])
-                source_ptr = _normalize_gba_rom_address(source_ptr_raw)
+                source_ptr = normalize_gba_rom_address(source_ptr_raw)
                 location_id = self._minor_chest_location_id_by_source_ptr.get(source_ptr)
                 if location_id is None:
                     if source_ptr not in self._logged_unknown_minor_chest_source_ptrs:
@@ -4289,7 +4280,7 @@ class KirbyAmClient(BizHawkClient):
                 return
             socket = server.socket
             slot_data = ctx.slot_data
-            auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+            auth_addr = data.rom_addresses["gArchipelagoInfo"]
             guards = [(auth_addr, auth, "ROM"),
                       (FULL_COMPLETION_MARKER_OFFSET, marker, "ROM"),
                       (cookie_addr, (0x4B41504D).to_bytes(4, "little"), "System Bus")]
@@ -4324,7 +4315,7 @@ class KirbyAmClient(BizHawkClient):
         # Compare-and-merge: a concurrent pull/reset causes a retry next tick.
         # ROM auth is guarded in the same request, preventing a ROM/slot swap
         # after the watcher's identity check from receiving the previous mask.
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         await bizhawk.guarded_write(connector, [
             (lever_addr, (bits | mask).to_bytes(4, "little"), "System Bus")
         ], [(lever_addr, raw[0], "System Bus"),
@@ -4967,7 +4958,7 @@ class KirbyAmClient(BizHawkClient):
         if not mask:
             return True
 
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         ownership_addr = 0x02028C64
         request_addr = PROGRESS_RESTORE_ADDRESS
         domain = "System Bus"
@@ -5503,7 +5494,7 @@ class KirbyAmClient(BizHawkClient):
                     ]
                     teleport_guards = [
                         (COPY_ROOM_CONTEXT_ADDRESS, bytes(file_fence), "System Bus"),
-                        (_normalize_gba_rom_address(auth_addr), auth, "ROM"),
+                        (auth_addr, auth, "ROM"),
                         (mask_addr, mask.to_bytes(4, "little"), "System Bus"),
                         (flag_addr, bytes(4), "System Bus"),
                     ]
@@ -5553,7 +5544,7 @@ class KirbyAmClient(BizHawkClient):
                 if item_id == STARTING_MIRROR_ITEM_ID and native_auth is None:
                     return
                 if durable_progress or item_id == STARTING_MIRROR_ITEM_ID:
-                    auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+                    auth_addr = data.rom_addresses["gArchipelagoInfo"]
                     read_size = 36 if item_id == STARTING_MIRROR_ITEM_ID else 12
                     native_file, auth = await bizhawk.read(ctx.bizhawk_ctx, [
                         (COPY_ROOM_CONTEXT_ADDRESS, read_size, "System Bus"),
@@ -5700,7 +5691,7 @@ class KirbyAmClient(BizHawkClient):
                     and self._hub_connection_item_history_ready(ctx)
                     and tuple(ctx.items_received) == history and PHYSICAL_IDS <= ctx.checked_locations)
 
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         cookie_addr = self._transport_addr("mailbox_init_cookie")
         if cookie_addr is None:
             return
@@ -5798,7 +5789,7 @@ class KirbyAmClient(BizHawkClient):
         cookie = self._transport_addr("mailbox_init_cookie")
         if cookie is None:
             return
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         server, socket, connector, slot_data = ctx.server, ctx.server.socket, ctx.bizhawk_ctx, ctx.slot_data
         valid = await bizhawk.guarded_read(connector, [], [
             (auth_addr, self._health_rom_auth, "ROM"),

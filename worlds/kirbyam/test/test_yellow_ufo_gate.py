@@ -16,7 +16,9 @@ from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..traversal import Grant, SourcePolicy
 from ..traversal_data import load_room_traversal, room_traversal_graph, room_traversal_targets
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 from .test_mini_traversal import make_world
 from .test_traversal import policy
 
@@ -200,7 +202,6 @@ def test_actual_full_generation_seed8_at_one_hp(
     from .support.source_policy import keep_historical_room16_assignment
 
     keep_historical_room16_assignment(monkeypatch)
-    import Main
     from .. import build_enemy_copy_ability_policy, check_accessibility
     from .support.check_accessibility import audit_local_checks
 
@@ -221,15 +222,7 @@ def test_actual_full_generation_seed8_at_one_hp(
 
     # Observe real draws without replacing policies, RNG inputs or validators.
     monkeypatch.setattr('worlds.kirbyam.build_enemy_copy_ability_policy', counted_builder)
-    generated = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        mw = main(*args, **kwargs)
-        generated.append(mw)
-        return mw
-
-    monkeypatch.setattr(Main, 'main', capture)
+    generated = capture_generated_worlds(monkeypatch)
     player = tmp_path / 'player.yaml'
     player.write_text(
         'name: Yellow\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'

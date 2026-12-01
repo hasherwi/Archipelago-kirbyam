@@ -14,8 +14,9 @@ from test.general import setup_multiworld
 from .. import KirbyAmWorld
 from ..traversal import STANDARD_CARRY_LIMIT, Grant, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph
+from ..master_source import CENTRAL_REGION
 from ..wheel_traversal import (
-    CENTRAL_REGION, COPY_ROOM_REGION, HUB_SWITCH_LABELS, LOCAL_SOURCE_REGION, RACE, RACE_ENTRANCE, wheel_graph,
+    COPY_ROOM_REGION, HUB_SWITCH_LABELS, LOCAL_SOURCE_REGION, RACE, RACE_ENTRANCE, wheel_graph,
 )
 from .test_mini_traversal import make_world
 from .test_universal_tracker import reconstruct

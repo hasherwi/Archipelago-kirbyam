@@ -240,25 +240,18 @@ def test_placed_unlock_classification_matches_supported_access(
     """The fixed roster, actual filled item and reconstructed rule agree."""
     import json
 
-    import Main
     from BaseClasses import CollectionState, ItemClassification
 
     from .. import KirbyAmWorld
     from ..data import data
     from ..traversal_data import room_traversal_graph
     from ..wheel_traversal import RACE_ENTRANCE, missile_graph
-    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+    from .support.integration_generation import (
+        capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+    )
     from .test_universal_tracker import reconstruct
 
-    games = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        world = main(*args, **kwargs)
-        games.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    games = capture_generated_worlds(monkeypatch)
     cfg = tmp_path / "Kirby.yaml"
     cfg.write_text(json.dumps({
         "name": "Ability Contract", "game": KirbyAmWorld.game,

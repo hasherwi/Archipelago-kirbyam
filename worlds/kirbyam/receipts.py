@@ -12,15 +12,16 @@ from pathlib import Path
 from collections.abc import Sequence
 from typing import Any
 
-from .narcolepsy import NARCOLEPSY_ITEM_ID
-from .random_teleport import RANDOM_TELEPORT_ITEM_ID
+from .data import data
 
 # Delivery semantics must not follow AP progression/filler classification.
-TRANSIENT_ITEM_IDS = frozenset({
-    3860001,  # 1 Up
-    3860026, 3860027, 3860028, 3860029, 3860030, 3860031,  # Consumables
-    3860032, 3860033, 3860034, 3860035, 3860036, 3860300, NARCOLEPSY_ITEM_ID, RANDOM_TELEPORT_ITEM_ID,  # Transient traps
-})
+TRANSIENT_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (
+    "1_UP", "SMALL_FOOD", "BATTERY",
+    "MAX_TOMATO", "INVINCIBILITY_CANDY", "ENERGY_DRINK",
+    "HUNK_OF_MEAT", "TRAP_HEALTH_DOWN", "TRAP_LIFE_DOWN",
+    "TRAP_BOMB", "TRAP_BATTERY_DRAIN", "TRAP_LIFE_WIPEOUT",
+    "TRAP_HUB_TELEPORT", "TRAP_NARCOLEPSY", "TRAP_RANDOM_TELEPORT",
+))
 
 
 def receipt_key(items: Sequence[Any], index: int) -> str:
