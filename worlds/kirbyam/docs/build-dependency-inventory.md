@@ -20,9 +20,11 @@ library and the committed ROM patch. It does not need a Python package install.
 The #979 security bootstrap locks pip/certifi separately; it does not lock later installs.
 
 The application bundle takes runtime modules and resources from `build.py`'s
-`_PACKAGE_PATHS` inventory, rather than copying the source tree. When adding a
+`_REQUIRED_PACKAGE_PATHS` inventory, rather than copying the source tree. When adding a
 runtime module or data file, update that list and run the installed-package
-generation test in `test/test_upstream_packaging.py`. Keep build tools, native
+generation test in `test/test_upstream_packaging.py`. The builder requires
+the listed files, skips linked input paths, and validates the staged ZIP before
+atomically replacing the existing APWorld. Keep build tools, native
 source, test fixtures, saved states, and developer evidence in the repository.
 
 Remaining inventory/lock work: Kirby generation/flaky jobs install ci-requirements,

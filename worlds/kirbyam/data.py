@@ -161,25 +161,25 @@ def format_room_region_label(region_key: str) -> str:
     return f"Area {area_num} - {special_label}"
 
 
-def _load_room_sanity_locations_from_room_subareas() -> dict[str, dict[str, Any]]:
-    """Build ROOM_SANITY location definitions from regions/rooms.json metadata."""
-    room_subareas = _maybe_load_json_data("regions/rooms.json")
-    if not isinstance(room_subareas, dict):
-        return {}
+def _room_visit_metadata(region: dict[str, Any]) -> dict[str, Any] | None:
+    room_meta = region.get("room_sanity")
+    if not isinstance(room_meta, dict):
+        locations = region.get("locations")
+        room_meta = locations.get("room_sanity") if isinstance(locations, dict) else None
+    return room_meta if isinstance(room_meta, dict) else None
 
+
+def _load_room_sanity_locations_from_room_subareas(
+    room_subareas: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Build ROOM_SANITY location definitions from authored room metadata."""
     generated_locations: dict[str, dict[str, Any]] = {}
     for region_name, region_def in room_subareas.items():
         if not isinstance(region_name, str) or not isinstance(region_def, dict):
             continue
 
-        room_meta = region_def.get("room_sanity")
-        if not isinstance(room_meta, dict):
-            locations_raw = region_def.get("locations")
-            if isinstance(locations_raw, dict):
-                room_meta = locations_raw.get("room_sanity")
-        if not isinstance(room_meta, dict):
-            continue
-        if not bool(room_meta.get("included", False)):
+        room_meta = _room_visit_metadata(region_def)
+        if room_meta is None or not room_meta.get("included", False):
             continue
 
         match = _ROOM_REGION_KEY_PATTERN.match(region_name)
@@ -329,6 +329,23 @@ class RegionData:
         self.traversal = {}
 
 
+class AuthoredRoom(NamedTuple):
+    """Physical room metadata sent to trackers, before synthetic graph rewrites."""
+
+    label: str
+    exits: tuple[str, ...]
+    parent_region: str
+    room_sanity_location_id: int | None
+
+    def slot_data(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "exits": list(self.exits),
+            "parent_region": self.parent_region,
+            "room_sanity_location_id": self.room_sanity_location_id,
+        }
+
+
 class KirbyAmData:
     """
     Central loaded data container.
@@ -339,6 +356,7 @@ class KirbyAmData:
     rom_addresses: dict[str, int]
 
     regions: dict[str, RegionData]
+    authored_rooms: dict[str, AuthoredRoom]
     locations: dict[str, LocationData]
     items: dict[int, ItemData]
     item_key_to_id: dict[str, int]
@@ -350,6 +368,7 @@ class KirbyAmData:
         self.native_ram_addresses = {}
         self.rom_addresses = {}
         self.regions = {}
+        self.authored_rooms = {}
         self.locations = {}
         self.items = {}
         self.item_key_to_id = {}
@@ -460,7 +479,9 @@ def _init() -> None:  # noqa: C901
 
     merged_locations_json: dict[str, Any] = dict(locations_json)
     # Build Room Sanity locations from room topology metadata.
-    room_sanity_locations = _load_room_sanity_locations_from_room_subareas()
+    rooms_payload = _maybe_load_json_data("regions/rooms.json")
+    authored_rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
+    room_sanity_locations = _load_room_sanity_locations_from_room_subareas(authored_rooms)
     duplicate_room_sanity = set(merged_locations_json.keys()) & set(room_sanity_locations.keys())
     if duplicate_room_sanity:
         dup_list = sorted(duplicate_room_sanity)
@@ -559,7 +580,7 @@ def _init() -> None:  # noqa: C901
             continue
 
         try:
-            region_subset = load_json_data("regions/" + file)
+            region_subset = authored_rooms if file == "rooms.json" else load_json_data("regions/" + file)
         except FileNotFoundError:
             continue
 
@@ -628,6 +649,15 @@ def _init() -> None:  # noqa: C901
             )
 
         exits_raw, exit_requirements = normalize_region_exits(region_name, region_def)
+
+        if region_name in authored_rooms:
+            room_meta = _room_visit_metadata(region_def)
+            data.authored_rooms[region_name] = AuthoredRoom(
+                region_def.get("label") or format_room_region_label(region_name),
+                tuple(exits_raw),
+                region_name.split("/")[0] if "/" in region_name else "",
+                room_meta.get("location_id") if room_meta is not None else None,
+            )
 
         exit_destinations: set[str] = set()
         for exit_name in exits_raw:
@@ -829,11 +859,8 @@ def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: dict
     for owner, definition in authored_regions.items():
         if not isinstance(definition, dict):
             continue
-        room_meta = definition.get("room_sanity")
-        if not isinstance(room_meta, dict):
-            locations = definition.get("locations")
-            room_meta = locations.get("room_sanity") if isinstance(locations, dict) else None
-        if isinstance(room_meta, dict) and "additional_visit_compartments" in room_meta:
+        room_meta = _room_visit_metadata(definition)
+        if room_meta is not None and "additional_visit_compartments" in room_meta:
             mapping[owner] = room_meta["additional_visit_compartments"]
     canonical = set(visit_owners)
     authored = set(authored_regions)

@@ -38,8 +38,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
-- Preserve incoming DeathLink events during reconnect without replaying Kirby’s own outgoing death. Both clients can recover from a wrong base-ROM selection. mGBA keeps an explicit server address when the patch has none, and headless mode never opens a file picker.
-- Honor non-local item settings for the Random Starting Mirror tutorial reward. Its guaranteed chest remains non-excludable even when plando defers the reward. Respect all linked players’ health and life restrictions when choosing Item Link filler.
+- Preserve incoming DeathLink events during reconnect and accept events from players whose clocks disagree, without replaying Kirby’s own outgoing death. Both clients can recover from a wrong base-ROM selection. mGBA keeps an explicit server address when the patch has none, and headless mode never opens a file picker.
+- Honor non-local item settings for the Random Starting Mirror tutorial reward. Its guaranteed chest remains non-excludable even when plando defers the reward. When Hub Connection Item Link would otherwise consume a legal tutorial reward, keep one eligible local connection available without taking a planned item. Respect all linked players’ health and life restrictions when choosing Item Link filler.
 - The Moonlight Mansion and Rainbow Route East Big Switches now report their own checks and display the correct reward sprites in newly generated seeds.
 - Keep pending traps and consumables from blocking item delivery after an emulator pause (PR #1142).
 - Restored previously received Area Keys and Hub Connections when switching Adventure files without restarting the emulator.
@@ -49,7 +49,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
-- Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld; keep development material in the repository.
+- Derive stake rules from the canonical room requirements and use one HP range policy for generation and the client. Package only shipped files in the APWorld, reject incomplete builds before replacing the last valid archive, and keep development material in the repository.
 - Consolidate item catalog references, Phone protocol bytes, ROM address handling, and test fixtures. Keep Kirby-specific patch validation and generation diagnostics inside the APWorld, and update developer documentation (Issue #1171).
 - Save routine KirbyAM client diagnostics by default without adding to live output, and tag invalid generation settings with the seed and validation stage (Issue #1176).
 
@@ -68,7 +68,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 
 ### Known Limitations
 - Phone charges can exceed three, but the battery display does not show the extra charges (PR #1086).
-- Ranged-attack coverage remains incomplete. Three targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](dev-docs/ranged-coverage-ledger.md) (PR #1052).
+- Ranged-attack coverage remains incomplete. Three targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/ranged-coverage-ledger.md) (PR #1052).
 - Only the North American ROM is supported; AP notifications are English.
 - Chests retain their original item sprites and collection animations; statues retain their original ability appearance.
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays.
@@ -80,7 +80,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Keep the Mustard Mountain Room 15 timed exit out of logic when no reviewed source-backed route is available, including mixed/failable source policies (Issue #1099). The ordinary Room 17 bypass remains available.
 
 ### Internal Changes
-- Detailed Phone source and historical validation records remain in the [Phone documentation](dev-docs/phone-progression-admission.md) (PR #1086).
+- Detailed Phone source and historical validation records remain in the [Phone documentation](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/phone-progression-admission.md) (PR #1086).
 - Record bounded Rainbow Route East Map Chest acquisition, independent native cold persistence and real-server delivery evidence; full-goal acceptance remains pending.
 - Validate receipt-first Carrot Castle physical save/cold-load in all three native files using real starting-item delivery; full-goal acceptance remains pending.
 - Extend bounded Moonlight physical-first real-server reconnect validation to all three native files; this is not full-completion acceptance.
@@ -96,7 +96,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Starting inventory: Ice added; Beam kept; Wheel, Mini, Cutter, Stone and Burning removed (PR #1041, #1042, #1051, #1052).
 
 ### Known Limitations
-- Ranged-attack coverage remains incomplete. Four targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](dev-docs/ranged-coverage-ledger.md) (PR #1052).
+- Ranged-attack coverage remains incomplete. Four targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/ranged-coverage-ledger.md) (PR #1052).
 - Only the North American ROM is supported; AP notifications are English.
 - Chests retain their original item sprites and collection animations; statues retain their original ability appearance.
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays.
@@ -110,7 +110,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 
 ### Internal Changes
 - Keep Minny fixed to Mini (PR #1041).
-- Detailed logic, source, ownership and historical validation records remain in the [traversal documentation](dev-docs/ranged-coverage-ledger.md).
+- Detailed logic, source, ownership and historical validation records remain in the [traversal documentation](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/ranged-coverage-ledger.md).
 
 ## v0.5.0
 
@@ -160,7 +160,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Pin Kirby workflow actions to audited commit identities and reject mutable action references (Issue #981; interpreter/toolchain downloads remain separate).
 - Add draft-artifact receipts, signed provenance and download verification; refuse published-asset replacement (Issue #983). Plugin-trust guidance and optional immutability safeguards are documented.
 - Gate Kirby staging on release-tag pushes and trusted-main validation, preserving existing environment restrictions with optional tag protection; remove publisher PR authority and limit self-hosted smoke runs to main (Issue #982).
-- Carry the abandoned v0.4.2 security work into v0.5.0; see the [integration plan](dev-docs/v050-security-integration.md) for dependencies and pending acceptance gates.
+- Carry the abandoned v0.4.2 security work into v0.5.0; see the [integration plan](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/v050-security-integration.md) for dependencies and pending acceptance gates.
 - Execute the full native mailbox/ACK path for all 24 Spray Paint/Music Sheet IDs and Vitality grants for all four player structures, including duplicate delivery and dead-state safety (Issues #971, #953).
 - Exercise all eight shard receipts through twelve cold client/transport restarts, partial native saves and interleaved acknowledged food receipts (Issue #974).
 - Verify starting Vitality with stock-server empty/nonempty normal histories, duplicate precollects and repeated cold-RAM recovery without replay healing (Issue #943).

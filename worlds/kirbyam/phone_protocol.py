@@ -7,11 +7,13 @@ import base64
 from typing import Any, Callable
 
 from worlds import _bizhawk as bizhawk
+from .data import data
 from .copy_room_protocol import (
     COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
 )
 
-PHONE_ITEM_ID = 3860501
+PHONE_ITEM_ID = data.item_key_to_id["PHONE_A_FRIEND"]
+PHONE_ITEM_LABEL = data.items[PHONE_ITEM_ID].label
 PHONE_PROTOCOL_VERSION = 1
 PHONE_CONFIG_OFFSET = 0x100FFC8
 PHONE_CONFIG_BUS_ADDRESS = 0x08000000 + PHONE_CONFIG_OFFSET
@@ -35,7 +37,7 @@ def phone_slot_version(slot: dict[str, Any]) -> int:
     version = slot.get("phone_protocol_version", 0)
     if type(version) is not int or version not in (0, PHONE_PROTOCOL_VERSION):
         raise ValueError("unsupported Phone protocol; regenerate seed and patch")
-    if not version and "Phone a Friend" in slot.get("unique_items", ()):
+    if not version and PHONE_ITEM_LABEL in slot.get("unique_items", ()):
         raise ValueError("Phone item requires a compatible slot")
     if version and copy_room_slot_version(slot) != 2:
         raise ValueError("Phone protocol requires authenticated native-file ownership")

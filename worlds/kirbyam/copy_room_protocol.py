@@ -4,8 +4,10 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from worlds import _bizhawk as bizhawk
+from .data import data
 
-COPY_ROOM_ITEM_ID = 3860500
+COPY_ROOM_ITEM_ID = data.item_key_to_id["COPY_ABILITY_ROOM_ACCESS"]
+COPY_ROOM_ITEM_LABEL = data.items[COPY_ROOM_ITEM_ID].label
 COPY_ROOM_PROTOCOL_VERSION = 2
 COPY_ROOM_MARKER_OFFSET = 0x100FFD4
 COPY_ROOM_MARKER = b"APCPY04\0"
@@ -18,7 +20,7 @@ def copy_room_slot_version(slot: dict[str, Any]) -> int:
     version = slot.get("copy_ability_room_protocol_version", 0)
     if type(version) is not int or version not in (0, COPY_ROOM_PROTOCOL_VERSION):
         raise ValueError("unsupported Copy Ability Room protocol; regenerate seed and patch")
-    if not version and "Copy Ability Room Access" in slot.get("unique_items", ()):
+    if not version and COPY_ROOM_ITEM_LABEL in slot.get("unique_items", ()):
         raise ValueError("Copy Ability Room item requires a compatible slot")
     if version and slot.get("shared_save_protocol_version", 0):
         raise ValueError("Copy Ability Room protocol 2 requires the native save layout")

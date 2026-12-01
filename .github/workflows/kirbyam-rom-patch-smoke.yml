@@ -34,8 +34,8 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y make gcc-arm-none-eabi binutils-arm-none-eabi
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y make gcc-arm-none-eabi binutils-arm-none-eabi
           python -m pip --isolated --disable-pip-version-check install --no-index --no-deps --require-hashes -r worlds/kirbyam/tools/security-bootstrap.txt
           python -m pip --isolated --disable-pip-version-check download --only-binary=:all: --no-deps --require-hashes -r worlds/kirbyam/tools/rom-smoke-requirements.txt -d "$RUNNER_TEMP/kirby-wheels"
           python worlds/kirbyam/tools/verify_wheelhouse.py "$RUNNER_TEMP/kirby-wheels" worlds/kirbyam/tools/rom-smoke-wheels.json

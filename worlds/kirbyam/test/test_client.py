@@ -5523,7 +5523,7 @@ def test_on_package_queues_incoming_death_link_when_enabled(mock_bizhawk_context
     """DeathLink Bounced packets should queue one pending incoming kill event."""
     client = KirbyAmClient()
     client.initialize_client()
-    client._death_link_enabled = True
+    mock_bizhawk_context.slot_data["death_link"] = True
 
     client.on_package(
         mock_bizhawk_context,
@@ -5532,7 +5532,7 @@ def test_on_package_queues_incoming_death_link_when_enabled(mock_bizhawk_context
     )
 
     assert client._incoming_death_link_pending is True
-    assert client._last_incoming_death_link_time == 123.0
+    assert list(client._received_death_links) == [(123.0, "Other Player")]
 
 
 def test_death_link_flavor_templates_loaded_from_data_file():

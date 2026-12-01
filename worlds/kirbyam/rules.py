@@ -29,7 +29,6 @@ requires acknowledgements for its physical checks.
 
 from __future__ import annotations
 
-from collections import deque
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -41,7 +40,7 @@ from .area_keys import (
     area_key_entrance_area_ids,
     dimension_mirror_entrance_names,
 )
-from .data import LocationCategory, data, load_json_data, normalize_region_exits
+from .data import LocationCategory, data, load_json_data
 from .generation_logging import logger
 from .goal_reporting_data import (
     BOSS_DEFEAT_LOCATION_LABELS as _BOSS_DEFEAT_LOCATION_LABELS,
@@ -473,112 +472,3 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 world.player,
                 goal_location_name,
             )
-
-
-# ============================================================================
-# Room Graph Reachability Queries
-# ============================================================================
-# rooms.json defines room connectivity and may include non-room-sanity locations
-# (for example, boss/chest ownership). Room-sanity binding remains optional.
-# These functions allow querying which rooms are reachable from which other rooms.
-# The location binding (room-sanity checks) is separate and optional.
-
-
-def _get_room_graph() -> dict[str, dict]:
-    """Load room topology data used for reachability queries."""
-    from .data import load_json_data
-    return load_json_data("regions/rooms.json")
-
-
-def _reachable_rooms_from(
-    start_region: str,
-    graph: dict[str, dict] | None = None,
-) -> set[str]:
-    """
-    BFS to find all rooms reachable from a given start region.
-
-    Args:
-        start_region: The starting room region name (e.g., "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE").
-        graph: The room graph dict. If None, loads from data.
-
-    Returns:
-        Set of all reachable room region names.
-    """
-    if graph is None:
-        graph = _get_room_graph()
-
-    visited = set()
-    queued = {start_region}
-    queue = deque([start_region])
-
-    while queue:
-        current = queue.popleft()
-        if current in visited:
-            continue
-        if current not in graph:
-            continue
-
-        visited.add(current)
-        current_region = graph[current]
-        if not isinstance(current_region, dict):
-            continue
-        exits, _requirements = normalize_region_exits(current, current_region)
-        for next_room in exits:
-            if next_room not in visited and next_room not in queued:
-                queue.append(next_room)
-                queued.add(next_room)
-
-    return visited
-
-
-def _bind_room_sanity_locations(
-    world_regions: dict,
-    enable_room_sanity: bool = True,
-) -> None:
-    """
-    Optionally bind room-sanity locations to room regions.
-
-    Room topology may include non-room-sanity locations; this function selectively
-    attaches ROOM_SANITY_* locations to their corresponding room regions.
-
-    Args:
-        world_regions: The regions dict loaded from data files.
-        enable_room_sanity: If True, load and bind room-sanity locations to rooms.
-    """
-    if not enable_room_sanity:
-        return
-
-    from .data import load_json_data
-    import re
-
-    room_regions_topology = load_json_data("regions/rooms.json")
-
-    # Bind each room_sanity-enabled room region to its ROOM_SANITY_* location key.
-    for region_name, region_def in room_regions_topology.items():
-        if not isinstance(region_def, dict):
-            continue
-        room_meta = region_def.get("room_sanity")
-        locations_payload = region_def.get("locations")
-        if not isinstance(room_meta, dict) and isinstance(locations_payload, dict):
-            room_meta = locations_payload.get("room_sanity")
-        if not isinstance(room_meta, dict) or not bool(room_meta.get("included", False)):
-            continue
-
-        match = re.match(r"REGION_[A-Z_]+/ROOM_(\d+)_([A-Z0-9_]+)$", region_name)
-        if not match:
-            continue
-
-        area_code = int(match.group(1))
-        room_code = match.group(2)
-        location_name = f"ROOM_SANITY_{area_code}_{room_code}"
-
-        if region_name in world_regions:
-            locations = world_regions[region_name].get("locations")
-            if isinstance(locations, dict):
-                locations.setdefault(location_name, None)
-            else:
-                if not isinstance(locations, list):
-                    locations = []
-                    world_regions[region_name]["locations"] = locations
-                if location_name not in locations:
-                    locations.append(location_name)

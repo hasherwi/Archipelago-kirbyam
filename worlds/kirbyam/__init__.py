@@ -28,9 +28,6 @@ from .colors import COLOR_CATALOG_VERSION, STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_
 from .data import (
     LocationCategory,
     data as kirby_data,
-    format_room_region_label,
-    load_json_data,
-    normalize_region_exits,
 )
 from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from .mini_traversal import validate_mini_sources
@@ -723,32 +720,75 @@ class KirbyAmWorld(World):
         placeholder = getattr(self, "_starting_mirror_placeholder", None)
         if placeholder is None:
             return
+        draw = self._eligible_tutorial_pool_rewards()
+        if not draw:
+            from .starting_mirror import starting_mirror_candidates
+
+            candidates = starting_mirror_candidates(self._area_keys_enabled())
+            item_links = any(group["item_pool"] & candidates.keys() and self.player in group["players"]
+                             for group in self.multiworld.groups.values())
+            constraints = "item plando, starting inventory, locality rules"
+            if item_links:
+                constraints += ", and Hub Connection item links"
+            raise OptionError(
+                f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
+                f"left for the tutorial chest after {constraints}. "
+                "Leave at least one eligible connection local and unreserved."
+            )
+        self._lock_tutorial_pool_reward(draw, after_plando=True)
+
+    def _eligible_tutorial_pool_rewards(self) -> dict[str, tuple[int, Item]]:
         from .starting_mirror import starting_mirror_candidates
 
-        chest = placeholder.location
-        assert chest is not None and chest.item is placeholder
+        placeholder = self._starting_mirror_placeholder
+        assert placeholder is not None and placeholder.location is not None
         candidates = starting_mirror_candidates(self._area_keys_enabled())
         owned = {
             item.name: (index, item)
             for index, item in enumerate(self.multiworld.itempool)
             if item.player == self.player and item.name in candidates
         }
-        draw = [name for name in candidates if name in owned and chest.item_rule(owned[name][1])]
-        if not draw:
-            raise OptionError(
-                f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
-                "left for the tutorial chest after item plando, starting inventory, and locality rules. "
-                "Leave at least one eligible connection local and unreserved."
-            )
-        reward = self.random.choice(draw)
-        index, item = owned[reward]
+        return {
+            name: owned[name] for name in candidates
+            if name in owned and placeholder.location.item_rule(owned[name][1])
+        }
+
+    def _lock_tutorial_pool_reward(self, draw: dict[str, tuple[int, Item]], *, after_plando: bool) -> None:
+        placeholder = self._starting_mirror_placeholder
+        assert placeholder is not None and placeholder.location is not None
+        chest = placeholder.location
+        assert chest.item is placeholder
+        reward = self.random.choice(list(draw))
+        index, item = draw[reward]
         self.multiworld.itempool.pop(index)
         placeholder.location = None
         chest.item = None
         chest.place_locked_item(item)
         self._starting_mirror_placeholder = None
         self._starting_mirror_tutorial_item = reward
-        self._verify_tutorial_hub_connection(after_plando=True)
+        self._verify_tutorial_hub_connection(after_plando=after_plando)
+
+    def _reserve_tutorial_reward_before_item_links(self) -> None:
+        if getattr(self, "_starting_mirror_placeholder", None) is None:
+            return
+
+        # AP links pool items before it runs plando or pre_fill. Reserve a
+        # reward only when that link can consume one of our legal alternatives,
+        # and never reserve an item that an active plando block can request.
+        from .starting_mirror import starting_mirror_candidates
+
+        draw = self._eligible_tutorial_pool_rewards()
+        shared = set().union(*(group["item_pool"] for group in self.multiworld.groups.values()
+                               if self.player in group["players"] and len(group["players"]) > 1))
+        planned = {
+            name for block in self.multiworld.plando_item_blocks.get(self.player, ())
+            if block.from_pool and block.count["max"] > 0 for name in block.items
+        }
+        if draw.keys() & shared and starting_mirror_candidates(self._area_keys_enabled()).keys() & planned:
+            from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
+            safe_draw = {name: entry for name, entry in draw.items() if name not in planned and not from_pool.get(name)}
+            if safe_draw:
+                self._lock_tutorial_pool_reward(safe_draw, after_plando=False)
 
     def _verify_tutorial_hub_connection(self, *, after_plando: bool = False) -> None:
         from .starting_mirror import (
@@ -1179,8 +1219,9 @@ class KirbyAmWorld(World):
 
     # Helper methods for generation and output
     def generate_basic(self) -> None:
-        # Create auth for client connection; the item pool is already final.
+        # Create auth for client connection after building the item pool.
         self.auth = self.random.randbytes(16)
+        self._reserve_tutorial_reward_before_item_links()
 
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():
@@ -1368,12 +1409,15 @@ class KirbyAmWorld(World):
         if multiworld is not None:
             precollected_by_player = getattr(multiworld, "precollected_items", {})
             precollected_items = precollected_by_player.get(getattr(self, "player", 1), ())
+        from .copy_room_protocol import COPY_ROOM_ITEM_LABEL
+        from .phone_protocol import PHONE_ITEM_LABEL
+
         slot_data["starting_copy_ability_room_access"] = any(
-            item.name == "Copy Ability Room Access" for item in precollected_items
+            item.name == COPY_ROOM_ITEM_LABEL for item in precollected_items
         )
         slot_data["phone_protocol_version"] = 1
         slot_data["starting_phone_access"] = any(
-            item.name == "Phone a Friend" for item in precollected_items
+            item.name == PHONE_ITEM_LABEL for item in precollected_items
         )
         slot_data["area_keys"] = self._area_keys_enabled()
         slot_data["starting_area_key_bitfield"] = (
@@ -1438,27 +1482,11 @@ class KirbyAmWorld(World):
             )
         }
 
-        # All rooms (visited and unvisited), including those not in Room Sanity
-        rooms_payload = load_json_data("regions/rooms.json")
-        rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
-        normalized_rooms: dict[str, dict[str, Any]] = {}
-        for room_key, room_data in rooms.items():
-            if not isinstance(room_key, str) or not isinstance(room_data, dict):
-                continue
-            exits, _requirements = normalize_region_exits(room_key, room_data)
-            room_sanity = room_data.get("room_sanity")
-            locations_payload = room_data.get("locations")
-            if not isinstance(room_sanity, dict) and isinstance(locations_payload, dict):
-                room_sanity = locations_payload.get("room_sanity")
-            normalized_rooms[room_key] = {
-                "label": room_data.get("label") or format_room_region_label(room_key),
-                "exits": exits,
-                "parent_region": room_key.split("/")[0] if "/" in room_key else "",
-                "room_sanity_location_id": (
-                    room_sanity.get("location_id") if isinstance(room_sanity, dict) else None
-                ),
-            }
-        slot_data["rooms"] = normalized_rooms
+        # Keep physical rooms (including those not enabled in Room Sanity),
+        # not the logical compartments and check sinks used by generation.
+        slot_data["rooms"] = {
+            name: room.slot_data() for name, room in kirby_data.authored_rooms.items()
+        }
 
         # Unique items for tracker display (items tagged as "Unique").
         # Emit in stable deduplicated order for tracker/cache determinism.

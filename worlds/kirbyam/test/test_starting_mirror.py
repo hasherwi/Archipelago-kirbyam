@@ -321,3 +321,37 @@ def test_required_tutorial_connection_cannot_be_excluded(tmp_path, caplog, defer
     assert chest.can_fill(CollectionState(multiworld), chest.item, check_access=False)
     if defer_for_plando:
         assert chest.item.name != STARTING_MIRROR_ITEM
+
+
+def test_from_pool_plando_keeps_tutorial_reward_out_of_hub_item_link(tmp_path, caplog):
+    links = (
+        "  item_links:\n"
+        "    - name: Shared Hubs\n"
+        "      item_pool: [HubConnections]\n"
+        "      replacement_item: null\n"
+    )
+    plan = (
+        "  plando_items:\n"
+        f"    - item: {STARTING_MIRROR_ITEM}\n"
+        "      location: Room 1-CENTRAL_CIRCLE\n      force: true\n"
+    )
+    locality = _non_local_connections(
+        name for name in starting_mirror_candidates(True) if name != STARTING_MIRROR_ITEM
+    )
+    multiworld = generate_from_player_yamls(tmp_path, 526, _player_yaml("First", links + plan),
+                                           _player_yaml("Second", links + locality))
+    first = multiworld.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
+    second = multiworld.get_location(TUTORIAL_WORLD_MAP_NAME, 2)
+    planned = multiworld.get_location("Room 1-CENTRAL_CIRCLE", 1)
+    assert first.item is not None and first.item.player == 1
+    assert first.item.name in starting_mirror_candidates(True) and first.item.name != STARTING_MIRROR_ITEM
+    assert second.item is not None and second.item.name == STARTING_MIRROR_ITEM
+    assert planned.item is not None and (planned.item.name, planned.item.player) == (STARTING_MIRROR_ITEM, 1)
+    assert _owned_locations(multiworld, STARTING_MIRROR_ITEM, 1) == [(1, planned.name)]
+    group, = multiworld.groups
+    assert any(item.player == group and item.name in starting_mirror_candidates(True)
+               for item in multiworld.itempool)
+    assert not multiworld.get_unfilled_locations()
+    assert multiworld.worlds[1].fill_slot_data()["tracker"]["starting_mirror_tutorial_item"] == first.item.name
+    assert "Could not remove" not in caplog.text
+    assert "Unable to place all items" not in caplog.text

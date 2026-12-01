@@ -72,12 +72,12 @@ async def test_disabled_seed_logs_events_without_missing_key_overlay(
     event = (1).to_bytes(4, "little") + ((142 << 16) | 195).to_bytes(4, "little") + metadata.to_bytes(4, "little")
     with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock, side_effect=[
         [0x54524E31.to_bytes(4, "little"), (1).to_bytes(4, "little")], [event],
-    ]) as read, patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock) as display, patch(
-        "CommonClient.logger",
-    ) as logger:
+    ]) as read, patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock) as display, patch.object(
+        client, "_log_verbose",
+    ) as log_verbose:
         await client._poll_transition_attempt_events(mock_bizhawk_context)
     assert read.await_count == 2
     display.assert_not_awaited()
-    logger.info.assert_called_once()
+    log_verbose.assert_called_once()
     if allowed:
-        assert "Area Keys disabled for this seed" in logger.info.call_args.args
+        assert "Area Keys disabled for this seed" in log_verbose.call_args.args

@@ -16,17 +16,11 @@ from __future__ import annotations
 
 import os
 import sys
-
-# When this script is executed from worlds/kirbyam, Python prepends that folder
-# to sys.path. That folder contains types.py, which can shadow stdlib types.
-_SCRIPT_DIR = os.path.realpath(os.path.dirname(__file__))
-if sys.path and os.path.realpath(sys.path[0]) == _SCRIPT_DIR:
-    sys.path.pop(0)
-
 import argparse
 import json
 import shutil
 import subprocess
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -146,7 +140,7 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
 
 # The APWorld is a runtime package, not a copy of the checkout. Native
 # build sources, tests, release tools and playtest evidence stay in Git.
-_PACKAGE_PATHS = (
+_REQUIRED_PACKAGE_PATHS = (
     "__init__.py",
     "ability_randomization.py",
     "ability_source_inventory.py",
@@ -239,7 +233,6 @@ _PACKAGE_PATHS = (
     "docs/en_Kirby & The Amazing Mirror.md",
     "docs/setup_en.md",
     "docs/color-palettes.md",
-    "docs/color-palette*.png",
     "docs/universal-tracker.md",
     "mgba/connector_bizhawkclient_mgba.lua",
     "mgba/LICENSE.bhc-substitutes",
@@ -249,38 +242,58 @@ _PACKAGE_PATHS = (
 )
 
 
+def _package_file_is_usable(world_root: Path, path: Path) -> bool:
+    relative = path.relative_to(world_root)
+    # Linked resources and directories are not inputs to a release bundle.
+    return not any((world_root / part).is_symlink()
+                   for part in (relative, *relative.parents)) and path.is_file()
+
+
 def _package_files(world_root: Path) -> list[Path]:
-    resources = {path for pattern in _PACKAGE_PATHS for path in world_root.glob(pattern)}
-    # A linked resource or directory could silently pull in checkout-external files.
-    return sorted(path for path in resources if path.is_file() and not any(
-        (world_root / relative).is_symlink()
-        for relative in (path.relative_to(world_root), *path.relative_to(world_root).parents)
-    ))
+    required = [world_root / name for name in _REQUIRED_PACKAGE_PATHS]
+    missing = [path.relative_to(world_root).as_posix() for path in required
+               if not _package_file_is_usable(world_root, path)]
+    if missing:
+        raise SystemExit("Cannot build APWorld; required files are missing or linked:\n  "
+                         + "\n  ".join(missing))
+    patch = world_root / "data/base_patch.bsdiff4"
+    if not patch.stat().st_size:
+        raise SystemExit("Cannot build APWorld; data/base_patch.bsdiff4 is empty.")
+    art = [path for path in world_root.glob("docs/color-palette*.png")
+           if _package_file_is_usable(world_root, path)]
+    return sorted((*required, *art))
 
 
 def build_apworld_in_place(
     world_root: Path, world_name: str, apcontainer_version: int = DEFAULT_APCONTAINER_VERSION,
 ) -> Path:
-    """
-    Creates <world_root>/<world_name>.apworld containing a top-level folder named <world_name>.
-    No staging folder is created.
-    """
+    """Build and verify a sibling ZIP before replacing the last good APWorld."""
+    files = {f"{world_name}/{path.relative_to(world_root).as_posix()}": path
+             for path in _package_files(world_root)}
+    manifest = load_json(world_root / "archipelago.json")
+    if not isinstance(manifest, dict):
+        raise SystemExit("Cannot build APWorld; archipelago.json must contain a JSON object.")
+    manifest["version"] = apcontainer_version
+    manifest["compatible_version"] = apcontainer_version
+
     out_path = world_root / f"{world_name}.apworld"
-    if out_path.exists():
-        out_path.unlink()
-
-    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in _package_files(world_root):
-            rel_posix = p.relative_to(world_root).as_posix()
-            arcname = f"{world_name}/{rel_posix}"
-            if rel_posix == "archipelago.json":
-                manifest = load_json(p)
-                manifest["version"] = apcontainer_version
-                manifest["compatible_version"] = apcontainer_version
-                zf.writestr(arcname, json.dumps(manifest, indent=2) + "\n")
-            else:
-                zf.write(p, arcname)
-
+    # Close the temp handle before zipfile opens it (required on Windows).
+    with tempfile.NamedTemporaryFile(dir=world_root, prefix=f".{out_path.name}.", suffix=".tmp",
+                                     delete=False) as temp:
+        temp_path = Path(temp.name)
+    try:
+        with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name, path in files.items():
+                if name == f"{world_name}/archipelago.json":
+                    archive.writestr(name, json.dumps(manifest, indent=2) + "\n")
+                else:
+                    archive.write(path, name)
+        with zipfile.ZipFile(temp_path) as archive:
+            if archive.namelist() != list(files) or archive.testzip() is not None:
+                raise SystemExit("Cannot build APWorld; staged ZIP failed validation.")
+        temp_path.replace(out_path)
+    finally:
+        temp_path.unlink(missing_ok=True)
     return out_path
 
 

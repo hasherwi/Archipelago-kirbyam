@@ -44,6 +44,12 @@ def test_current_generated_slot_admission_rejects_downgraded_contract(generated_
     assert not _current_seed_slot(old_slot)
 
 
+@pytest.mark.parametrize("changes", [{"minimum_health": 0}, {"maximum_health": 11},
+                                     {"minimum_health": 9, "maximum_health": 5}])
+def test_current_seed_bounds_cannot_be_masked_by_legacy_preset(generated_slot, changes):
+    assert not _current_seed_slot({**generated_slot, **changes, "one_hit_mode": 1})
+
+
 @pytest.mark.asyncio
 async def test_real_connected_callback_blocks_old_slot_and_allows_current_reconnect(
     generated_slot, mock_bizhawk_context, monkeypatch,

@@ -3154,6 +3154,336 @@
             }
           ],
           "previous_sha256": "ddc709f96547fac3181564694c29332ae7c5168374b85e1fb200e7211fdeaf85"
+        },
+        {
+          "scope": "Independent review follow-up: authenticated DeathLink delivery and shared vitality/item catalog; no native gameplay evidence.",
+          "integrated_sha256": "3372da1ebf40cc4fe21b0df20e2a604da30b25f2a9c3ececc6419786594ad9ca",
+          "reverse_slices": [
+            {
+              "start": 6,
+              "stop": 7,
+              "current": [
+                "import math\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 53,
+              "stop": 53,
+              "current": [],
+              "main": [
+                "    resolve_health_range,\n"
+              ]
+            },
+            {
+              "start": 55,
+              "stop": 56,
+              "current": [
+                "                       HEALTH_ROM_TITLE, VitalityPlan, decode_health_config, resolve_vitality_plan,\n"
+              ],
+              "main": [
+                "                       HEALTH_ROM_TITLE, decode_health_config, resolve_vitality_plan,\n"
+              ]
+            },
+            {
+              "start": 58,
+              "stop": 59,
+              "current": [
+                "from .options import Goal, RANDOM_AREA_BOSS_SLOT_KEY\n"
+              ],
+              "main": [
+                "from .options import Goal, OneHitMode, RANDOM_AREA_BOSS_SLOT_KEY\n"
+              ]
+            },
+            {
+              "start": 272,
+              "stop": 280,
+              "current": [
+                "def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:\n",
+                "    return resolve_vitality_plan(\n",
+                "        slot.get(\"minimum_health\", MINIMUM_HEALTH_DEFAULT),\n",
+                "        slot.get(\"maximum_health\", MAXIMUM_HEALTH_DEFAULT),\n",
+                "        slot.get(\"one_hit_mode\", 0),\n",
+                "    )\n",
+                "\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 304,
+              "stop": 307,
+              "current": [
+                "        # Current seeds must provide valid canonical bounds; a legacy preset\n",
+                "        # must not conceal invalid or missing fields at admission.\n",
+                "        resolve_vitality_plan(slot.get(\"minimum_health\"), slot.get(\"maximum_health\"))\n"
+              ],
+              "main": [
+                "        resolve_health_range(slot.get(\"minimum_health\"), slot.get(\"maximum_health\"))\n"
+              ]
+            },
+            {
+              "start": 814,
+              "stop": 815,
+              "current": [
+                "        self._received_death_links: deque[tuple[float, str]] = deque(maxlen=64)\n"
+              ],
+              "main": [
+                "        self._last_incoming_death_link_time: float | None = None\n"
+              ]
+            },
+            {
+              "start": 1120,
+              "stop": 1120,
+              "current": [],
+              "main": [
+                "\n",
+                "    def _one_hit_mode_value(self, ctx: \"BizHawkClientContext\") -> int:\n",
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        if not isinstance(slot_data, dict):\n",
+                "            return OneHitMode.option_off\n",
+                "        value = slot_data.get(\"one_hit_mode\", OneHitMode.option_off)\n",
+                "        try:\n",
+                "            return int(value)\n",
+                "        except (TypeError, ValueError):\n",
+                "            return OneHitMode.option_off\n"
+              ]
+            },
+            {
+              "start": 2256,
+              "stop": 2257,
+              "current": [
+                "            plan = _slot_vitality_plan(slot)\n"
+              ],
+              "main": [
+                "            plan = resolve_vitality_plan(slot.get(\"minimum_health\", 6),\n",
+                "                                         slot.get(\"maximum_health\", 10),\n",
+                "                                         slot.get(\"one_hit_mode\", 0))\n"
+              ]
+            },
+            {
+              "start": 2332,
+              "stop": 2334,
+              "current": [
+                "            # A queued death belongs to the authenticated slot, not the socket.\n",
+                "            # Clear it only if the next authenticated slot differs or opts out.\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2335,
+              "stop": 2335,
+              "current": [],
+              "main": [
+                "            self._incoming_death_link_pending = False\n"
+              ]
+            },
+            {
+              "start": 2541,
+              "stop": 2542,
+              "current": [
+                "        enabled = self._death_link_slot_enabled(ctx)\n"
+              ],
+              "main": [
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        enabled = False\n",
+                "        if isinstance(slot_data, dict):\n",
+                "            enabled = self._coerce_bool(slot_data.get(\"death_link\", False), False)\n"
+              ]
+            },
+            {
+              "start": 2970,
+              "stop": 2971,
+              "current": [
+                "            health_range = _slot_vitality_plan(slot_data)\n"
+              ],
+              "main": [
+                "            health_range = resolve_health_range(\n",
+                "                slot_data.get(\"minimum_health\", MINIMUM_HEALTH_DEFAULT),\n",
+                "                slot_data.get(\"maximum_health\", MAXIMUM_HEALTH_DEFAULT),\n",
+                "                self._one_hit_mode_value(ctx),\n",
+                "            )\n"
+              ]
+            },
+            {
+              "start": 2974,
+              "stop": 2975,
+              "current": [
+                "        if health_range == resolve_vitality_plan():\n"
+              ],
+              "main": [
+                "        if health_range == resolve_health_range():\n"
+              ]
+            },
+            {
+              "start": 3039,
+              "stop": 3046,
+              "current": [
+                "        try:\n",
+                "            health_range = _slot_vitality_plan(slot_data)\n",
+                "        except ValueError:\n",
+                "            return\n",
+                "        # For older seeds the native word still carries the preset itself.\n",
+                "        # Otherwise derive the same trap exclusion from the resolved HP floor.\n",
+                "        one_hit_mode = int(slot_data.get(\"one_hit_mode\", 0)) or int(health_range.minimum == 1)\n"
+              ],
+              "main": [
+                "        one_hit_mode = self._one_hit_mode_value(ctx) & 0xFFFFFFFF\n",
+                "        if one_hit_mode == 0 and \"minimum_health\" in slot_data:\n",
+                "            try:\n",
+                "                health_range = resolve_health_range(\n",
+                "                    slot_data[\"minimum_health\"], slot_data.get(\"maximum_health\", MAXIMUM_HEALTH_DEFAULT),\n",
+                "                )\n",
+                "            except ValueError:\n",
+                "                return\n",
+                "            # The native legacy word now carries the health-down-trap exclusion\n",
+                "            # policy. Do not feed it back into health-range resolution.\n",
+                "            one_hit_mode = int(health_range.minimum == 1)\n"
+              ]
+            },
+            {
+              "start": 3147,
+              "stop": 3148,
+              "current": [
+                "            self._received_death_links.clear()\n"
+              ],
+              "main": [
+                "            self._last_incoming_death_link_time = None\n"
+              ]
+            },
+            {
+              "start": 3153,
+              "stop": 3157,
+              "current": [
+                "    def _death_link_slot_enabled(self, ctx: \"BizHawkClientContext\") -> bool:\n",
+                "        slot = getattr(ctx, \"slot_data\", None)\n",
+                "        return isinstance(slot, dict) and self._coerce_bool(slot.get(\"death_link\", False), False)\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3159,
+              "stop": 3159,
+              "current": [],
+              "main": [
+                "        if self._death_link_enabled is not True:\n",
+                "            return\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 3177,
+              "stop": 3179,
+              "current": [
+                "        source = payload.get(\"source\")\n",
+                "        if event_time is None or not math.isfinite(event_time) or not isinstance(source, str) or not source:\n"
+              ],
+              "main": [
+                "        # CommonClient filters the local echo for its UI but still dispatches\n",
+                "        # the raw Bounced packet to game clients. Match our outbound identity.\n",
+                "        if (event_time, payload.get(\"source\")) in self._sent_death_links:\n"
+              ]
+            },
+            {
+              "start": 3181,
+              "stop": 3186,
+              "current": [
+                "        # CommonClient forwards the raw Bounced packet even when it suppresses\n",
+                "        # its UI echo. Player clocks are independent: compare event identities,\n",
+                "        # not chronological order across peers.\n",
+                "        identity = (event_time, source)\n",
+                "        if identity in self._sent_death_links or identity in self._received_death_links:\n"
+              ],
+              "main": [
+                "        if (\n",
+                "            event_time is not None\n",
+                "            and self._last_incoming_death_link_time is not None\n",
+                "            and event_time <= self._last_incoming_death_link_time\n",
+                "        ):\n"
+              ]
+            },
+            {
+              "start": 3187,
+              "stop": 3188,
+              "current": [
+                "        self._received_death_links.append(identity)\n"
+              ],
+              "main": [
+                "\n",
+                "        if event_time is not None:\n",
+                "            self._last_incoming_death_link_time = event_time\n"
+              ]
+            },
+            {
+              "start": 3958,
+              "stop": 3961,
+              "current": [
+                "        try:\n",
+                "            plan = _slot_vitality_plan(slot)\n",
+                "        except ValueError:\n"
+              ],
+              "main": [
+                "        mode = slot.get(\"one_hit_mode\", 0)\n",
+                "        minimum, maximum = slot.get(\"minimum_health\", 6), slot.get(\"maximum_health\", 10)\n",
+                "        if mode == 1:\n",
+                "            minimum, maximum = 1, 1\n",
+                "        elif mode == 2:\n",
+                "            minimum, maximum = 1, 5\n",
+                "        elif mode != 0:\n"
+              ]
+            },
+            {
+              "start": 3962,
+              "stop": 3963,
+              "current": [
+                "        if self._health_protocol_version != 2 and plan.count > 4:\n"
+              ],
+              "main": [
+                "        if (type(minimum) is not int or type(maximum) is not int\n",
+                "                or not 1 <= minimum <= maximum <= 10\n",
+                "                or maximum - minimum > (9 if self._health_protocol_version == 2 else 4)):\n"
+              ]
+            },
+            {
+              "start": 3964,
+              "stop": 3965,
+              "current": [
+                "        count = plan.earned(mask)\n"
+              ],
+              "main": [
+                "        count = min(mask.bit_count(), maximum - minimum)\n"
+              ]
+            },
+            {
+              "start": 3977,
+              "stop": 3978,
+              "current": [
+                "        maximum = plan.minimum + count\n"
+              ],
+              "main": [
+                "        maximum = minimum + count\n"
+              ]
+            },
+            {
+              "start": 6056,
+              "stop": 6061,
+              "current": [
+                "        if cmd == \"Bounced\" and self._server_session_ready(ctx) and self._death_link_slot_enabled(ctx):\n",
+                "            # Reconnect sends the previous AP tags in Connect, so a live link\n",
+                "            # can arrive between Connected and the next watcher's tag sync.\n",
+                "            self._sync_death_link_event_session(ctx)\n",
+                "            self._queue_incoming_death_link(args)\n"
+              ],
+              "main": [
+                "        if cmd == \"Bounced\":\n",
+                "            if self._server_session_ready(ctx):\n",
+                "                self._sync_death_link_event_session(ctx)\n",
+                "                self._queue_incoming_death_link(args)\n"
+              ]
+            }
+          ],
+          "previous_sha256": "923ca7fa85b8a1341873af98018279d3244ca2c57de8d4b1f99ef2a5cb254e06"
         }
       ]
     },

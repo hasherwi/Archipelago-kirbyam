@@ -19,6 +19,7 @@ def sent_deaths(ctx):
 def deathlink_session(mock_bizhawk_context, deathlink_clock):
     ctx = mock_bizhawk_context
     ctx.server_seed_name = 'deathlink-ordering'
+    ctx.slot_data['death_link'] = True
     ctx.items_received = [NetworkItem(3860018, 3960301, 1)]
     client = make_client(ctx)
     client.on_package(ctx, "ReceivedItems", {"index": 0})

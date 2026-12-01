@@ -4,6 +4,7 @@
 
 import asyncio
 import logging
+import math
 import random
 import re
 import time
@@ -50,13 +51,12 @@ from .health import (
     MAXIMUM_HEALTH_DEFAULT,
     MINIMUM_HEALTH_DEFAULT,
     reconcile_health,
-    resolve_health_range,
 )
 from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET,
-                       HEALTH_ROM_TITLE, decode_health_config, resolve_vitality_plan,
+                       HEALTH_ROM_TITLE, VitalityPlan, decode_health_config, resolve_vitality_plan,
                        validate_health_protocol)
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
-from .options import Goal, OneHitMode, RANDOM_AREA_BOSS_SLOT_KEY
+from .options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
 from .goal_reporting_data import (
     AREA_BOSS_NAMES,
     BOSS_DEFEAT_LOCATION_IDS,
@@ -270,6 +270,14 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
 _REGENERATE_SEED_MESSAGE = "KirbyAM: This seed is not compatible with this client. Regenerate the seed and ROM patch; game writes are paused."
 
 
+def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:
+    return resolve_vitality_plan(
+        slot.get("minimum_health", MINIMUM_HEALTH_DEFAULT),
+        slot.get("maximum_health", MAXIMUM_HEALTH_DEFAULT),
+        slot.get("one_hit_mode", 0),
+    )
+
+
 def _current_seed_slot(slot: object) -> bool:
     """Recognize slot contracts the current producer always exports."""
     from .completion import PHYSICAL_CHECK_SAVE_VERSION
@@ -294,7 +302,9 @@ def _current_seed_slot(slot: object) -> bool:
             or not isinstance(slot.get("enemy_copy_ability_policy"), dict)):
         return False
     try:
-        resolve_health_range(slot.get("minimum_health"), slot.get("maximum_health"))
+        # Current seeds must provide valid canonical bounds; a legacy preset
+        # must not conceal invalid or missing fields at admission.
+        resolve_vitality_plan(slot.get("minimum_health"), slot.get("maximum_health"))
         if "tracker" in slot:
             tracker = slot["tracker"]
             options = tracker.get("options") if isinstance(tracker, dict) else None
@@ -802,7 +812,7 @@ class KirbyAmClient(BizHawkClient):
         # DeathLink runtime tag synchronization state
         self._death_link_enabled: bool | None = None
         self._incoming_death_link_pending: bool = False
-        self._last_incoming_death_link_time: float | None = None
+        self._received_death_links: deque[tuple[float, str]] = deque(maxlen=64)
         self._sent_death_links: deque[tuple[float, str]] = deque(maxlen=64)
         self._death_link_event_session: tuple[object, ...] | None = None
         self._last_local_alive_state: bool | None = None
@@ -1108,16 +1118,6 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return False
         return self._coerce_bool(slot_data.get("no_extra_lives", False), False)
-
-    def _one_hit_mode_value(self, ctx: "BizHawkClientContext") -> int:
-        slot_data = getattr(ctx, "slot_data", None)
-        if not isinstance(slot_data, dict):
-            return OneHitMode.option_off
-        value = slot_data.get("one_hit_mode", OneHitMode.option_off)
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return OneHitMode.option_off
 
     @staticmethod
     def _is_trap_item(item_id: int) -> bool:
@@ -2254,9 +2254,7 @@ class KirbyAmClient(BizHawkClient):
             elif any(item_id in _HUB_PROTOCOL_ITEM_IDS or item_id in _RETIRED_HUB_DRAFT_ITEM_IDS
                      for item_id in (getattr(item, "item", 0) for item in getattr(ctx, "items_received", ()))):
                 raise ValueError("Hub items received without a compatible Hub slot")
-            plan = resolve_vitality_plan(slot.get("minimum_health", 6),
-                                         slot.get("maximum_health", 10),
-                                         slot.get("one_hit_mode", 0))
+            plan = _slot_vitality_plan(slot)
             slot_version = slot.get("health_protocol_version", 1)
             if type(slot_version) is not int or slot_version != version:
                 raise ValueError("ROM and slot health versions differ")
@@ -2332,8 +2330,9 @@ class KirbyAmClient(BizHawkClient):
             self._hub_connection_received_items_ready = False
             self._hub_connection_received_items_socket = None
             self._hub_connection_unknown_mask_socket = None
+            # A queued death belongs to the authenticated slot, not the socket.
+            # Clear it only if the next authenticated slot differs or opts out.
             self._death_link_enabled = None
-            self._incoming_death_link_pending = False
             self._last_local_alive_state = None
             self._suppress_next_local_death_send = False
             return
@@ -2540,10 +2539,7 @@ class KirbyAmClient(BizHawkClient):
         """Mirror slot_data death_link into AP DeathLink tag state with de-dupe."""
 
         self._sync_death_link_event_session(ctx)
-        slot_data = getattr(ctx, "slot_data", None)
-        enabled = False
-        if isinstance(slot_data, dict):
-            enabled = self._coerce_bool(slot_data.get("death_link", False), False)
+        enabled = self._death_link_slot_enabled(ctx)
 
         if self._death_link_enabled is enabled:
             return
@@ -2972,15 +2968,11 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return
         try:
-            health_range = resolve_health_range(
-                slot_data.get("minimum_health", MINIMUM_HEALTH_DEFAULT),
-                slot_data.get("maximum_health", MAXIMUM_HEALTH_DEFAULT),
-                self._one_hit_mode_value(ctx),
-            )
+            health_range = _slot_vitality_plan(slot_data)
         except ValueError:
             # Invalid/unrecognized slot data must never produce unsafe HP writes.
             return
-        if health_range == resolve_health_range():
+        if health_range == resolve_vitality_plan():
             return
 
         vitality_addr = data.native_ram_addresses.get(_KIRBY_VITALITY_COUNTER_ADDR_KEY)
@@ -3045,17 +3037,13 @@ class KirbyAmClient(BizHawkClient):
         if not any(key in slot_data for key in ("minimum_health", "one_hit_mode", "no_extra_lives")):
             return
 
-        one_hit_mode = self._one_hit_mode_value(ctx) & 0xFFFFFFFF
-        if one_hit_mode == 0 and "minimum_health" in slot_data:
-            try:
-                health_range = resolve_health_range(
-                    slot_data["minimum_health"], slot_data.get("maximum_health", MAXIMUM_HEALTH_DEFAULT),
-                )
-            except ValueError:
-                return
-            # The native legacy word now carries the health-down-trap exclusion
-            # policy. Do not feed it back into health-range resolution.
-            one_hit_mode = int(health_range.minimum == 1)
+        try:
+            health_range = _slot_vitality_plan(slot_data)
+        except ValueError:
+            return
+        # For older seeds the native word still carries the preset itself.
+        # Otherwise derive the same trap exclusion from the resolved HP floor.
+        one_hit_mode = int(slot_data.get("one_hit_mode", 0)) or int(health_range.minimum == 1)
         no_extra_lives = (1 if self._no_extra_lives_enabled(ctx) else 0) & 0xFFFFFFFF
         signature = (one_hit_mode, no_extra_lives)
 
@@ -3157,17 +3145,18 @@ class KirbyAmClient(BizHawkClient):
         session = self._authenticated_session_key(ctx)
         if session != self._death_link_event_session:
             self._death_link_event_session = session
-            self._last_incoming_death_link_time = None
+            self._received_death_links.clear()
             self._sent_death_links.clear()
             self._incoming_death_link_pending = False
             self._last_local_alive_state = None
             self._suppress_next_local_death_send = False
 
+    def _death_link_slot_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        slot = getattr(ctx, "slot_data", None)
+        return isinstance(slot, dict) and self._coerce_bool(slot.get("death_link", False), False)
+
     def _queue_incoming_death_link(self, args: dict) -> None:
         """Queue an incoming DeathLink event for safe application during gameplay-active ticks."""
-        if self._death_link_enabled is not True:
-            return
-
         tags = args.get("tags")
         if not isinstance(tags, (list, tuple, set)) or "DeathLink" not in tags:
             return
@@ -3186,20 +3175,17 @@ class KirbyAmClient(BizHawkClient):
             except ValueError:
                 event_time = None
 
-        # CommonClient filters the local echo for its UI but still dispatches
-        # the raw Bounced packet to game clients. Match our outbound identity.
-        if (event_time, payload.get("source")) in self._sent_death_links:
+        source = payload.get("source")
+        if event_time is None or not math.isfinite(event_time) or not isinstance(source, str) or not source:
             return
 
-        if (
-            event_time is not None
-            and self._last_incoming_death_link_time is not None
-            and event_time <= self._last_incoming_death_link_time
-        ):
+        # CommonClient forwards the raw Bounced packet even when it suppresses
+        # its UI echo. Player clocks are independent: compare event identities,
+        # not chronological order across peers.
+        identity = (event_time, source)
+        if identity in self._sent_death_links or identity in self._received_death_links:
             return
-
-        if event_time is not None:
-            self._last_incoming_death_link_time = event_time
+        self._received_death_links.append(identity)
         self._incoming_death_link_pending = True
 
     async def _apply_pending_death_link(self, ctx: "BizHawkClientContext") -> None:
@@ -3970,19 +3956,13 @@ class KirbyAmClient(BizHawkClient):
         slot = ctx.slot_data
         if not isinstance(slot, dict):
             return
-        mode = slot.get("one_hit_mode", 0)
-        minimum, maximum = slot.get("minimum_health", 6), slot.get("maximum_health", 10)
-        if mode == 1:
-            minimum, maximum = 1, 1
-        elif mode == 2:
-            minimum, maximum = 1, 5
-        elif mode != 0:
+        try:
+            plan = _slot_vitality_plan(slot)
+        except ValueError:
             return
-        if (type(minimum) is not int or type(maximum) is not int
-                or not 1 <= minimum <= maximum <= 10
-                or maximum - minimum > (9 if self._health_protocol_version == 2 else 4)):
+        if self._health_protocol_version != 2 and plan.count > 4:
             return
-        count = min(mask.bit_count(), maximum - minimum)
+        count = plan.earned(mask)
         addresses = [self._transport_addr("delivered_vitality_item_bits"),
                      self._native_addr("kirby_vitality_counter_native"),
                      self._native_addr("kirby_hp_native"), self._native_addr("kirby_max_hp_native")]
@@ -3995,7 +3975,7 @@ class KirbyAmClient(BizHawkClient):
                 or session != self._authenticated_session_key(ctx)):
             return
         hp, previous_max = self._s8(values[2]), self._s8(values[3])
-        maximum = minimum + count
+        maximum = plan.minimum + count
         # A genuinely new native count gets the normal Vitality heal. Saved
         # replay preserves damage; migrations clamp, and dead Kirby stays dead.
         if hp > 0:
@@ -6074,10 +6054,11 @@ class KirbyAmClient(BizHawkClient):
                 cursor = self._delivered_item_index if ready else None
                 self._receipt_visuals.packet(socket, self._authenticated_session_key(ctx),
                                              ctx.items_received, index, len(items), cursor, ctx.slot)
-        if cmd == "Bounced":
-            if self._server_session_ready(ctx):
-                self._sync_death_link_event_session(ctx)
-                self._queue_incoming_death_link(args)
+        if cmd == "Bounced" and self._server_session_ready(ctx) and self._death_link_slot_enabled(ctx):
+            # Reconnect sends the previous AP tags in Connect, so a live link
+            # can arrive between Connected and the next watcher's tag sync.
+            self._sync_death_link_event_session(ctx)
+            self._queue_incoming_death_link(args)
         if cmd == "PrintJSON":
             self._maybe_queue_self_send_fallback_item(ctx, args)
             self._maybe_emit_send_notification(ctx, args)

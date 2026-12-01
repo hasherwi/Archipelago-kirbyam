@@ -3,35 +3,42 @@ import json
 import pickle
 import zipfile
 
-from ..build import build_apworld_in_place
+import pytest
+
+from ..build import _REQUIRED_PACKAGE_PATHS, build_apworld_in_place
 from ..options import StartingKirbyColor
 
 
-def test_package_manifest_does_not_mutate_source(tmp_path):
-    root = tmp_path / 'kirbyam'
-    root.mkdir()
-    manifest = root / 'archipelago.json'
+@pytest.fixture
+def package_source(tmp_path):
+    root = tmp_path / "kirbyam"
+    for name in _REQUIRED_PACKAGE_PATHS:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}")
+    return root
+
+
+def assert_previous_package_untouched(root, previous):
+    assert (root / "kirbyam.apworld").read_bytes() == previous
+    assert not list(root.glob(".kirbyam.apworld.*.tmp"))
+
+
+def test_package_manifest_does_not_mutate_source(package_source):
+    manifest = package_source / "archipelago.json"
     source = b'{"game": "Kirby & The Amazing Mirror", "world_version": "0.3.1"}\n'
     manifest.write_bytes(source)
-    (root / '__init__.py').write_text('')
     for version in (7, 8):
-        package = build_apworld_in_place(root, 'kirbyam', version)
+        package = build_apworld_in_place(package_source, "kirbyam", version)
         assert manifest.read_bytes() == source
         with zipfile.ZipFile(package) as archive:
-            built = json.loads(archive.read('kirbyam/archipelago.json'))
-        assert built == {**json.loads(source), 'version': version, 'compatible_version': version}
+            built = json.loads(archive.read("kirbyam/archipelago.json"))
+        assert built == {**json.loads(source), "version": version, "compatible_version": version}
 
 
-
-def test_package_includes_only_runtime_assets(tmp_path):
-    root = tmp_path / "kirbyam"
-    runtime_paths = {
-        "archipelago.json", "__init__.py", "rules.py", "LICENSE",
-        "data/base_patch.bsdiff4", "data/locations.json", "data/regions/rooms.json",
-        "docs/setup_en.md", "docs/color-palettes-custom-1.png",
-        "mgba/connector_bizhawkclient_mgba.lua", "mgba/LICENSE.bhc-substitutes",
-        "mgba/README.md", "kirby_ap_payload/__init__.py", "kirby_ap_payload/thumb_branch.py",
-    }
+def test_package_includes_only_runtime_assets(package_source):
+    art = "docs/color-palettes-custom-1.png"
+    (package_source / art).write_bytes(b"image")
     excluded = {
         "build.py", "local_settings.py", "data/local_credentials.json",
         "save_states/room.State", "test/test_rules.py", "tools/audit.py",
@@ -39,30 +46,57 @@ def test_package_includes_only_runtime_assets(tmp_path):
         "kirby_ap_payload/rom_path.tmp", "kirby_ap_payload/local.gba", "data/scratch.log",
         "data/.DS_Store", "__pycache__/rules.pyc", "docs/build-dependency-inventory.md",
     }
-    for name in runtime_paths | excluded:
-        path = root / name
+    for name in excluded:
+        path = package_source / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}")
-    with zipfile.ZipFile(build_apworld_in_place(root, "kirbyam")) as archive:
-        assert set(archive.namelist()) == {f"kirbyam/{path}" for path in runtime_paths}
+    with zipfile.ZipFile(build_apworld_in_place(package_source, "kirbyam")) as archive:
+        names = set(archive.namelist())
+        assert names == {f"kirbyam/{path}" for path in (*_REQUIRED_PACKAGE_PATHS, art)}
+        assert "kirbyam/docs/setup_en.md" in names
+        assert "kirbyam/mgba/connector_bizhawkclient_mgba.lua" in names
+        assert "kirbyam/kirby_ap_payload/thumb_branch.py" in names
 
 
-
-def test_package_does_not_follow_linked_resource_directories(tmp_path):
-    import pytest
-
-    root = tmp_path / "kirbyam"
-    root.mkdir()
-    (root / "archipelago.json").write_text("{}")
+def test_package_rejects_linked_required_resource_directories(package_source, tmp_path):
     external = tmp_path / "other-data"
-    external.mkdir()
-    (external / "locations.json").write_text("{}")
+    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
+    (package_source / "data").rename(external)
     try:
-        (root / "data").symlink_to(external, target_is_directory=True)
+        (package_source / "data").symlink_to(external, target_is_directory=True)
     except (NotImplementedError, OSError):
         pytest.skip("directory symlinks are not available")
-    with zipfile.ZipFile(build_apworld_in_place(root, "kirbyam")) as archive:
-        assert "kirbyam/data/locations.json" not in archive.namelist()
+    with pytest.raises(SystemExit, match="data/locations[.]json"):
+        build_apworld_in_place(package_source, "kirbyam")
+    assert_previous_package_untouched(package_source, previous)
+
+
+@pytest.mark.parametrize("name", [
+    "archipelago.json", "client.py", "data/base_patch.bsdiff4",
+    "mgba/connector_bizhawkclient_mgba.lua",
+])
+def test_package_rejects_missing_required_member(package_source, name):
+    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
+    (package_source / name).unlink()
+    with pytest.raises(SystemExit, match="required files") as exc_info:
+        build_apworld_in_place(package_source, "kirbyam")
+    assert name in str(exc_info.value)
+    assert_previous_package_untouched(package_source, previous)
+
+
+def test_package_rejects_empty_base_patch(package_source):
+    (package_source / "data/base_patch.bsdiff4").write_bytes(b"")
+    with pytest.raises(SystemExit, match="base_patch[.]bsdiff4 is empty"):
+        build_apworld_in_place(package_source, "kirbyam")
+    assert not (package_source / "kirbyam.apworld").exists()
+
+
+def test_package_leaves_previous_output_when_zip_validation_fails(package_source, monkeypatch):
+    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
+    monkeypatch.setattr(zipfile.ZipFile, "testzip", lambda _: "kirbyam/data/locations.json")
+    with pytest.raises(SystemExit, match="staged ZIP failed validation"):
+        build_apworld_in_place(package_source, "kirbyam")
+    assert_previous_package_untouched(package_source, previous)
 
 
 def test_dynamic_starting_color_can_be_pickled_for_webhost():
