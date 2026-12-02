@@ -3697,52 +3697,72 @@ def test_send_notification_ignores_unrelated_itemsend_traffic(mock_bizhawk_conte
     assert mock_display.call_count == 0
 
 
-def test_self_send_printjson_queues_fallback_received_item(mock_bizhawk_context):
+@pytest.mark.asyncio
+async def test_stock_self_send_uses_indexed_delivery_not_printjson(mock_bizhawk_context):
+    """A self-send log arriving before the real packet must not alter AP's item index."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from CommonClient import process_server_cmd
+    from MultiServer import process_client_cmd, register_location_checks
+    from NetUtils import decode, encode
+
+    ctx = mock_bizhawk_context
     client = KirbyAmClient()
     client.initialize_client()
+    ctx.on_package = lambda cmd, args: client.on_package(ctx, cmd, args)
+    existing = NetworkItem(3860001, 3961001, 2, 0)
+    self_item = NetworkItem(3860002, 3961002, 1, 0)
+    ctx.items_received = [existing]
+    ctx.locations_checked = set()
 
-    mock_bizhawk_context.slot = 1
-    mock_bizhawk_context.items_received = []
+    endpoint = SimpleNamespace(auth=True, team=0, slot=1, send_index=1,
+                               no_items=False, remote_items=True, remote_start_inventory=True)
+    traffic = []
+    server = SimpleNamespace(
+        locations={1: {self_item.location: (self_item.item, 1, self_item.flags)}},
+        received_items={(0, 1, True): [existing]},
+        start_inventory={},
+        location_checks={(0, 1): set()},
+        clients={0: {1: [endpoint]}},
+        slot_set=lambda slot: [slot],
+        slot_info={1: SimpleNamespace(game=KirbyAmClient.game)},
+        logger=Mock(),
+        player_names={(0, 1): "Kirby"},
+        item_names={KirbyAmClient.game: {self_item.item: "Self item"}},
+        location_names={KirbyAmClient.game: {self_item.location: "Self check"}},
+        broadcast_team=lambda team, packets: traffic.extend(decode(encode(packets))),
+        broadcast=Mock(),
+        send_msgs=AsyncMock(side_effect=lambda receiver, packets: traffic.extend(decode(encode(packets)))),
+        get_hint_cost=lambda slot: 0,
+        hints_used={(0, 1): 0},
+        location_check_points=0,
+        recheck_hints=Mock(),
+        save=Mock(),
+    )
+    tasks = []
+    with patch("MultiServer.async_start", side_effect=lambda coro: tasks.append(asyncio.create_task(coro))):
+        register_location_checks(server, 0, 1, [self_item.location], count_activity=False)
+        await asyncio.gather(*tasks)
+    warning, indexed = traffic
+    assert warning["cmd"] == "PrintJSON" and warning["type"] == "ItemSend"
+    assert indexed["cmd"] == "ReceivedItems" and indexed["index"] == 1
 
-    payload = {
-        "type": "ItemSend",
-        "item": Mock(item=3860001, player=1, location=3961000, flags=0),
-        "receiving": 1,
-    }
+    await process_server_cmd(ctx, warning)
+    assert ctx.items_received == [existing]
+    await process_server_cmd(ctx, indexed)
+    assert ctx.items_received == [existing, self_item]
+    await process_server_cmd(ctx, warning)
+    assert ctx.items_received == [existing, self_item]
+    ctx.send_msgs.assert_not_awaited()
 
-    with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock), \
-         patch('worlds.kirbyam.client.Utils.async_start') as mock_async_start:
-        mock_async_start.side_effect = lambda coro: coro.close()
-        client.on_package(mock_bizhawk_context, "PrintJSON", payload)
-
-    assert len(mock_bizhawk_context.items_received) == 1
-    queued = mock_bizhawk_context.items_received[0]
-    assert queued.item == 3860001
-    assert queued.location == 3961000
-    assert queued.player == 1
-    assert queued.flags == 0
-
-
-def test_self_send_printjson_fallback_dedupes_identical_packet(mock_bizhawk_context):
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    mock_bizhawk_context.slot = 1
-    mock_bizhawk_context.items_received = []
-
-    payload = {
-        "type": "ItemSend",
-        "item": Mock(item=3860001, player=1, location=3961000, flags=0),
-        "receiving": 1,
-    }
-
-    with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock), \
-         patch('worlds.kirbyam.client.Utils.async_start') as mock_async_start:
-        mock_async_start.side_effect = lambda coro: coro.close()
-        client.on_package(mock_bizhawk_context, "PrintJSON", payload)
-        client.on_package(mock_bizhawk_context, "PrintJSON", payload)
-
-    assert len(mock_bizhawk_context.items_received) == 1
+    # A stock AP Sync includes the whole authoritative history at index 0.
+    traffic.clear()
+    await process_client_cmd(server, endpoint, {"cmd": "Sync"})
+    replay, = traffic
+    assert replay["index"] == 0
+    await process_server_cmd(ctx, replay)
+    assert ctx.items_received == [existing, self_item]
 
 
 def test_send_notification_rate_limit_suppresses_burst(mock_bizhawk_context):

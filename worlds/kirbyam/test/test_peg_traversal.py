@@ -126,17 +126,32 @@ def test_gate_side_reach_does_not_bootstrap_remote_statue() -> None:
         assert target.access_rule(state)
 
 
-def test_weight100_static_assignments_are_resampled_without_forcing_outputs() -> None:
+def test_weight100_static_assignments_are_resampled_without_forcing_outputs(
+        request: pytest.FixtureRequest,
+) -> None:
+    if not request.config.getoption("--kirby-exhaustive"):
+        pytest.skip("long real assignment replay (enable --kirby-exhaustive)")
+    from copy import deepcopy
     import random
     from ..ability_randomization import build_enemy_copy_ability_policy
     from ..logic_aware_shuffle import select_source_assignment
     from ..peg_traversal import assignment_has_peg_witness
     rng = random.Random(939)
+    draws = 0
+    latest: dict[str, Any] = {}
+    snapshot: dict[str, Any] = {}
 
     def factory() -> dict[str, Any]:
-        return build_enemy_copy_ability_policy(rng, 1, False, False, no_ability_weight=100)
+        nonlocal draws, latest, snapshot
+        draws += 1
+        latest = build_enemy_copy_ability_policy(rng, 1, False, False, no_ability_weight=100)
+        snapshot = deepcopy(latest)
+        return latest
 
     selected = select_source_assignment(factory(), factory, True)
+    # Seed 939 selects the 4,924th stock assignment without mutating it.
+    assert draws == 4924
+    assert selected is latest and selected == snapshot
     policy = SourcePolicy(selected, include_statues=True)
     assert all(assignment_has_peg_witness(row, policy) for row in PEG_ROUTES)
     assert selected["ability_randomization_no_ability_weight"] == 100
@@ -285,14 +300,32 @@ def test_149_room970_carrier_requires_access_permission_and_route_items(mode: in
 
 
 @pytest.mark.parametrize("mode", [1, 2])
-def test_149_hub_statues_need_actual_smash_permission_and_access(mode: int) -> None:
+def test_149_hub_statues_need_actual_smash_permission_and_access(
+        monkeypatch: pytest.MonkeyPatch, mode: int,
+) -> None:
     from unittest.mock import patch
-    from ..traversal_data import room_traversal_graph
+    import worlds.kirbyam as kirby
+    from ..traversal_data import graph_items, room_traversal_graph
+    from .test_traversal import policy
+
+    # Replay the successful seed-773 assignment; this test exercises the installed
+    # rule, not the planner's global search for all other traversal witnesses.
+    candidate = policy(mode, statues=True, weight=100).policy
+    candidate["seed"] = 907056349273356545
+    if mode == 1:
+        candidate["shuffle_source_swaps"] = [["STATUE:3538FC", "STATUE:3538FF"]]
+        candidate["shuffle_statue_reservations"] = {"STATUE:3538FE": "Laser", "STATUE:35390B": "Burning"}
+    else:
+        candidate["room16_switch_timer_frames"] = 600
+    monkeypatch.setattr(kirby, "select_source_assignment", lambda *_args, **_kwargs: candidate)
     world = make_world(mode, True, ability_randomization_no_ability_weight=100,
                        ability_randomization_statues=True)
     graph = room_traversal_graph("peg_149_35_18", "hub_statues", True)
+    owned = graph_items(graph) | {"Smash Ability"}
+    resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+    assert graph.evaluate(resolver, owned, True, allow_documented_retries=True).reaches("target")
     state = CollectionState(world.multiworld)
-    for name in {item for route in graph.routes for item in route.items} | {"Smash Ability"}:
+    for name in owned:
         state.collect(world.create_item(name), prevent_sweep=True)
     target = world.multiworld.get_location(data.locations["MINOR_CHEST_MOONLIGHT_MANSION_2_20"].label, 1)
     with patch.object(state, "can_reach_region", return_value=False):

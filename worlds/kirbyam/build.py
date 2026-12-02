@@ -513,7 +513,7 @@ def parse_args() -> argparse.Namespace:
         default=DEFAULT_APCONTAINER_VERSION,
         help="APContainer version fields written only into the packaged manifest.",
     )
-    p.add_argument("--skip-patch", action="store_true", help="Skip calling kirby_ap_payload/patch_rom.py first.")
+    p.add_argument("--skip-patch", action="store_true", help="Package the existing base ROM patch instead of rebuilding it.")
     p.add_argument(
         "--source-type",
         choices=("file", "arg"),
@@ -664,26 +664,7 @@ def main() -> None:
 
     # 2) Run patch_rom.py (build payload + generate base_patch.bsdiff4)
     if not args.skip_patch:
-        patch_out = world_root / "data" / "base_patch.bsdiff4"
-        try:
-            run_patch_rom(world_root, source_type=args.source_type, rom_arg=args.rom)
-        except SystemExit as e:
-            message = str(e)
-            toolchain_missing = (
-                "'make' was not found on PATH" in message
-                or "required tool 'arm-none-eabi" in message
-            )
-
-            # Allow packaging/install to continue when patch regeneration is unavailable
-            # but an existing base patch is already present in data/.
-            if toolchain_missing and patch_out.exists():
-                print(
-                    "Warning: payload toolchain unavailable; using existing "
-                    f"base patch at {patch_out} and continuing packaging/install."
-                )
-                print("Hint: install GNU make + devkitARM to regenerate base_patch.bsdiff4.")
-            else:
-                raise
+        run_patch_rom(world_root, source_type=args.source_type, rom_arg=args.rom)
     else:
         print("Skipping patch_rom.py (--skip-patch)")
 

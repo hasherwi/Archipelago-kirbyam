@@ -2,19 +2,67 @@
 from collections import Counter
 from collections.abc import Set
 from copy import deepcopy
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from BaseClasses import Item
 from Options import Choice, Range, Toggle
 from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, area_key_bitfield_from_labels
 from .capture_the_flag import flag_location_id, validate_flag_target
+from .completion import PHYSICAL_CHECK_SAVE_VERSION
 from .conditional_routes import CANDY_FUSE as candy912_fuse
+from .copy_room_protocol import COPY_ROOM_PROTOCOL_VERSION
 from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates
+from .goal_game_protocol import GOAL_PROTOCOL_VERSION
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
+from .hub_protocol import HUB_PROTOCOL_VERSION
 from .options import (
     ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
+from .phone_protocol import PHONE_PROTOCOL_VERSION
 from .starting_mirror import starting_mirror_candidates
+from .vitality import HEALTH_PROTOCOL_VERSION
+
+# Generation and live admission use exactly the same wire versions.
+SEED_PROTOCOL_VERSIONS = MappingProxyType({
+    "health_protocol_version": HEALTH_PROTOCOL_VERSION,
+    "physical_check_save_version": PHYSICAL_CHECK_SAVE_VERSION,
+    "goal_game_protocol_version": GOAL_PROTOCOL_VERSION,
+    "hub_connection_protocol_version": HUB_PROTOCOL_VERSION,
+    "copy_ability_room_protocol_version": COPY_ROOM_PROTOCOL_VERSION,
+    "phone_protocol_version": PHONE_PROTOCOL_VERSION,
+})
+
+# These rolled options are also encoded in the resolved enemy source policy.
+# Keys derived later (route overrides, exchanges, mappings) are not options.
+ENEMY_SOURCE_OPTION_NAMES = (
+    "ability_randomization_mode",
+    "ability_randomization_boss_spawns",
+    "ability_randomization_minibosses",
+    "ability_randomization_passive_enemies",
+    "ability_randomization_no_ability_weight",
+)
+SLOT_OPTION_NAMES = (
+    "goal",
+    "configured_area_boss",
+    "required_area_bosses",
+    "shards",
+    "start_with_all_maps",
+    "random_starting_mirror",
+    "starting_kirby_color",
+    "no_extra_lives",
+    "ability_gating",
+    "advanced_logic",
+    "enable_traps",
+    "trap_fill_percentage",
+    "enemy_health_multiplier",
+    "minimum_health",
+    "maximum_health",
+    "death_link",
+    *ENEMY_SOURCE_OPTION_NAMES,
+    "ability_randomization_statues",
+    "room_sanity",
+)
 
 TRACKER_SCHEMA_VERSION = 2
 TRACKER_TRAP_CATALOG_VERSION = 2
@@ -26,13 +74,27 @@ _OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities"}
 _MIRRORED_GRAPH_OPTIONS = (
     "room_sanity", "area_keys", "ability_gating", "advanced_logic",
     "random_starting_mirror", "start_with_all_maps", "shards",
-    "ability_randomization_mode", "ability_randomization_statues",
-    "ability_randomization_boss_spawns", "ability_randomization_minibosses",
-    "ability_randomization_passive_enemies", "ability_randomization_no_ability_weight",
+    *ENEMY_SOURCE_OPTION_NAMES, "ability_randomization_statues",
 )
 
 if TYPE_CHECKING:
     from . import KirbyAmWorld
+
+
+def _matches_slot_option(name: str, public: object, resolved: object, *, tracker: bool) -> bool:
+    """Check the same option across bool-valued slot and numeric Tracker encodings."""
+    option_type = KirbyAmOptions.type_hints[name]
+    if issubclass(option_type, Toggle):
+        if tracker:
+            return type(public) is bool and type(resolved) is int and resolved in (0, 1) and public == bool(resolved)
+        return type(public) is bool and type(resolved) is bool and public == resolved
+    if type(public) is not int or type(resolved) is not int or public != resolved:
+        return False
+    if issubclass(option_type, Choice):
+        return public in option_type.name_lookup
+    if issubclass(option_type, Range):
+        return option_type.range_start <= public <= option_type.range_end
+    raise AssertionError(f"Unsupported mirrored Kirby option: {name}")
 
 
 def validate_tracker_option_binding(
@@ -41,23 +103,22 @@ def validate_tracker_option_binding(
     """Keep the live client and Tracker bound to the same generated graph."""
     validate_tracker_goal_binding(slot_data, options)
     for name in _MIRRORED_GRAPH_OPTIONS:
-        option_type = KirbyAmOptions.type_hints[name]
-        public = slot_data.get(name)
-        resolved = options.get(name)
-        if issubclass(option_type, Toggle):
-            valid = type(public) is bool and type(resolved) is int and resolved in (0, 1) and public == bool(resolved)
-        elif issubclass(option_type, Choice):
-            valid = type(public) is int and type(resolved) is int and public in option_type.name_lookup and public == resolved
-        elif issubclass(option_type, Range):
-            valid = (type(public) is int and type(resolved) is int
-                     and option_type.range_start <= public <= option_type.range_end and public == resolved)
-        else:
-            raise AssertionError(f"Unsupported mirrored Kirby graph option: {name}")
-        if not valid:
+        if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
             raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
 
     validate_flag_target(slot_data, options, active_ids=active_ids)
+
+
+def validate_seed_enemy_source_policy(slot_data: Mapping[str, object]) -> None:
+    """Bind generated source settings to the same resolved policy in both consumers."""
+    policy = slot_data.get("enemy_copy_ability_policy")
+    if not isinstance(policy, dict):
+        raise ValueError("Missing Kirby enemy copy-ability policy.")
+    for option_name in ENEMY_SOURCE_OPTION_NAMES:
+        policy_key = "mode" if option_name == "ability_randomization_mode" else option_name
+        if not _matches_slot_option(option_name, slot_data.get(option_name), policy.get(policy_key), tracker=False):
+            raise ValueError(f"Invalid Kirby enemy copy-ability policy: {policy_key} must match {option_name}.")
 
 
 def validate_seed_start_contract(slot_data: Mapping[str, object],
@@ -103,6 +164,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         if key not in slot_data:
             raise ValueError(f"Missing Kirby tracker field: {key}")
     validate_tracker_option_binding(slot_data, options)
+    validate_seed_enemy_source_policy(slot_data)
     candy912_fuse.enabled(slot_data)  # Reject invalid explicit seed intent.
     validate_seed_start_contract(slot_data, tracker)
     count = options.get("random_starting_abilities", RandomStartingAbilities.default)

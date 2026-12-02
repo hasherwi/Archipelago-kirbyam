@@ -28,7 +28,7 @@ from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET, boss_flag_config
 from .colors import encode_color_config
 from .data import data
-from .enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
+from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES, runtime_ability_mask
 from .enemy_ability_runtime_patch import (
     build_enemy_copy_runtime_patch_writes,
     build_enemy_source_runtime_config,
@@ -80,15 +80,8 @@ def _initial_ability_gate_mask(world: "KirbyAmWorld") -> int:
     if not bool(world.options.ability_gating.value):
         return 0
 
-    mask = 0
-    for ability_name in getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES):
-        ability_id = ABILITY_NAME_TO_ID.get(ability_name)
-        if ability_id is None or not 0 < ability_id <= 31:
-            raise ValueError(
-                f"gateable ability must have a runtime ID within 1..31: {ability_name}"
-            )
-        mask |= 1 << ability_id
-    return mask & 0xFFFFFFFF
+    return runtime_ability_mask(getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
+
 
 
 class KirbyAmPatchExtension(APPatchExtension):

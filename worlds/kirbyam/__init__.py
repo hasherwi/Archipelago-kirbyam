@@ -150,7 +150,7 @@ class KirbyAmWorld(World):
     item_name_groups = ITEM_GROUPS
     location_name_groups = LOCATION_GROUPS
 
-    required_client_version = (0, 4, 6)
+    required_client_version = (0, 6, 8)
 
     # Per-seed auth token used by BizHawk client connection
     auth: bytes
@@ -586,7 +586,7 @@ class KirbyAmWorld(World):
                 logger.info(
                     "[P%s] Statue copy-ability randomization enabled "
                     "(inherits mode=%s; always grants ability; ignores "
-                    "passive/no-ability enemy toggles; respects Minny toggle)",
+                    "passive/no-ability enemy settings; excludes Mini)",
                     self.player,
                     self.options.ability_randomization_mode.current_key,
                 )
@@ -1248,42 +1248,18 @@ class KirbyAmWorld(World):
         validate_phone_profile(self, require_policy=True)
         from .conditional_routes import YellowCupidContract
         YellowCupidContract.validate_profile(self)
-        # The client and Tracker consume the canonical ability_randomization_* slot keys.
+        from .tracker import (
+            SEED_PROTOCOL_VERSIONS, SLOT_OPTION_NAMES, export_tracker_data, validate_seed_enemy_source_policy,
+            validate_seed_start_contract,
+        )
         slot_data = self.options.as_dict(
-            "goal",
-            "configured_area_boss",
-            "required_area_bosses",
-            "shards",
-            "start_with_all_maps",
-            "random_starting_mirror",
-            "starting_kirby_color",
-            "no_extra_lives",
-            "ability_gating",
-            "advanced_logic",
-            "enable_traps",
-            "trap_fill_percentage",
-            "enemy_health_multiplier",
-            "minimum_health",
-            "maximum_health",
-            "death_link",
-            "ability_randomization_mode",
-            "ability_randomization_boss_spawns",
-            "ability_randomization_minibosses",
-            "ability_randomization_passive_enemies",
-            "ability_randomization_no_ability_weight",
-            "ability_randomization_statues",
-            "room_sanity",
+            *SLOT_OPTION_NAMES,
             toggles_as_bools=True,
         )
         if self.options.goal.value == Goal.option_full_completion:
             slot_data["full_completion_version"] = 1
         slot_data["world_version"] = self.world_version.as_simple_string()
-        from .completion import PHYSICAL_CHECK_SAVE_VERSION
-        slot_data["physical_check_save_version"] = PHYSICAL_CHECK_SAVE_VERSION
-        slot_data["goal_game_protocol_version"] = 3
-        slot_data["health_protocol_version"] = 2
-        slot_data["hub_connection_protocol_version"] = 2
-        slot_data["copy_ability_room_protocol_version"] = 2
+        slot_data.update(SEED_PROTOCOL_VERSIONS)
         resolved_color_id, resolved_color_name = self._get_resolved_starting_kirby_color()
         slot_data["kirby_color_catalog_version"] = COLOR_CATALOG_VERSION
         slot_data["starting_kirby_color"] = resolved_color_id
@@ -1311,7 +1287,6 @@ class KirbyAmWorld(World):
         slot_data["starting_copy_ability_room_access"] = any(
             item.name == COPY_ROOM_ITEM_LABEL for item in precollected_items
         )
-        slot_data["phone_protocol_version"] = 1
         slot_data["starting_phone_access"] = any(
             item.name == PHONE_ITEM_LABEL for item in precollected_items
         )
@@ -1385,9 +1360,9 @@ class KirbyAmWorld(World):
             }
         )
 
-        from .tracker import export_tracker_data, validate_seed_start_contract
         tracker = export_tracker_data(self, precollected_items)
         slot_data["tracker"] = tracker
+        validate_seed_enemy_source_policy(slot_data)
         validate_seed_start_contract(slot_data, tracker)
 
         return slot_data

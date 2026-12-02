@@ -153,6 +153,13 @@ jobs:
           python -m pytest worlds/kirbyam/test/test_health_range.py
           worlds/kirbyam/test/test_health_option_matrix.py
           --kirby-exhaustive -n auto --dist worksteal --durations=20
+      - name: KirbyAM exhaustive peg replay
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          AP_TEST_WORLDS: kirbyam
+        run: >-
+          python -m pytest worlds/kirbyam/test/test_peg_traversal.py
+          --kirby-exhaustive -k weight100_static_assignments
       - name: KirbyAM fast path
         if: github.event_name != 'workflow_dispatch'
         env:

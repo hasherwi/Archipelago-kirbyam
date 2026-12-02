@@ -1373,7 +1373,7 @@ def test_close_repair_activates_chocolate_or_preserves_catalog_fallback(monkeypa
     monkeypatch.setattr(solver, "_MAX_CLOSE_REPAIR_CANDIDATES", close_budget)
     monkeypatch.setattr(solver, "SourcePolicy", grants)
     monkeypatch.setattr(solver, "shuffled_source_grants", grants)
-    monkeypatch.setattr(solver, "room_traversal_targets", lambda _: [row])
+    monkeypatch.setattr(solver, "room_traversal_target", lambda _: row)
     monkeypatch.setattr(solver, "proven_roster_shortage", lambda *a, **kw: None)
     monkeypatch.setattr(traversal_rules, "target_applies", lambda _, p: chocolate_applies(p))
 

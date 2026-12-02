@@ -47,7 +47,7 @@ from .hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
 from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data, normalize_gba_rom_address
 from .enemy_ability_data import ABILITY_SOURCES
 from .enemy_ability_data import ABILITY_NAME_TO_ID
-from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates
+from .enemy_ability_data import resolve_slot_gateable_abilities, runtime_ability_mask, validate_slot_ability_gates
 from .generated_hub_switch_contract import HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY
 from .health import (
     MAXIMUM_HEALTH_DEFAULT,
@@ -267,28 +267,21 @@ def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:
 
 def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> bool:
     """Recognize slot contracts the current producer always exports."""
-    from .completion import PHYSICAL_CHECK_SAVE_VERSION
-    from .tracker import validate_seed_start_contract, validate_tracker_option_binding
+    from .tracker import (
+        SEED_PROTOCOL_VERSIONS, validate_seed_enemy_source_policy, validate_seed_start_contract,
+        validate_tracker_option_binding,
+    )
 
     if not isinstance(slot, dict):
         return False
-    protocols = {
-        "health_protocol_version": 2,
-        "physical_check_save_version": PHYSICAL_CHECK_SAVE_VERSION,
-        "goal_game_protocol_version": 3,
-        "hub_connection_protocol_version": 2,
-        "copy_ability_room_protocol_version": 2,
-        "phone_protocol_version": 1,
-    }
     if ("shared_save_protocol_version" in slot
-            or any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items())):
+            or any(type(slot.get(key)) is not int or slot[key] != version for key, version in SEED_PROTOCOL_VERSIONS.items())):
         return False
     if (type(slot.get("goal")) is not int or slot["goal"] not in Goal.name_lookup
             or type(slot.get("area_keys")) is not bool
             or type(slot.get("starting_area_key_bitfield")) is not int
             or not 0 <= slot["starting_area_key_bitfield"] <= _MANAGED_AREA_KEY_BITMASK
-            or slot["starting_area_key_bitfield"] & ~_MANAGED_AREA_KEY_BITMASK
-            or not isinstance(slot.get("enemy_copy_ability_policy"), dict)):
+            or slot["starting_area_key_bitfield"] & ~_MANAGED_AREA_KEY_BITMASK):
         return False
     try:
         # Reject invalid or missing canonical bounds before starting gameplay.
@@ -302,6 +295,7 @@ def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> b
         elif slot["goal"] == Goal.option_capture_the_flag:
             # Exclusions are part of Tracker's export, not the server check list.
             return False
+        validate_seed_enemy_source_policy(slot)
         validate_seed_start_contract(slot, tracker)
     except ValueError:
         return False
@@ -780,7 +774,6 @@ class KirbyAmClient(BizHawkClient):
         # Session ACK tracking for items that should never replay after reload.
         self._acknowledged_non_redeliverable_indices: set[int] = set()
         self._notified_send_keys: set[tuple[int, int, int, int]] = set()
-        self._self_send_fallback_keys: set[tuple[int, int, int, int]] = set()
         self._send_notify_window_start: float = 0.0
         self._send_notify_window_count: int = 0
         self._send_notify_window_suppressed: int = 0
@@ -990,7 +983,6 @@ class KirbyAmClient(BizHawkClient):
         self._suppress_next_local_death_send = False
         self._delivery_counter_ahead_fallback_active = False
         self._delivery_counter_ahead_resume_logged = False
-        self._self_send_fallback_keys.clear()
         self._last_logged_ai_state = None
         self._last_logged_demo_flags = None
         self._boss_shard_debug_window_active = False
@@ -1358,87 +1350,6 @@ class KirbyAmClient(BizHawkClient):
             desired_bits,
             self._start_with_all_maps_enabled(ctx),
             self._delivered_item_index,
-        )
-
-    @staticmethod
-    def _item_signature(item: object) -> tuple[int, int, int, int] | None:
-        item_id = KirbyAmClient._coerce_u32(getattr(item, "item", None))
-        location_id = KirbyAmClient._coerce_u32(getattr(item, "location", None))
-        player_id = KirbyAmClient._coerce_u32(getattr(item, "player", None))
-        flags = KirbyAmClient._coerce_u32(getattr(item, "flags", 0))
-        if item_id is None or location_id is None or player_id is None or flags is None:
-            return None
-        return item_id, location_id, player_id, flags
-
-    def _maybe_queue_self_send_fallback_item(self, ctx: "BizHawkClientContext", args: dict) -> None:
-        """Best-effort fallback for self-send events missing from ReceivedItems."""
-        if args.get("type") != "ItemSend":
-            return
-
-        receiver_id = self._coerce_u32(args.get("receiving"))
-        sender_slot = self._coerce_u32(getattr(ctx, "slot", None))
-        if receiver_id is None or sender_slot is None:
-            return
-        if receiver_id != sender_slot:
-            return
-
-        item = args.get("item")
-        if item is None:
-            return
-
-        signature = self._item_signature(item)
-        if signature is None:
-            return
-
-        item_id, location_id, player_id, flags = signature
-        if player_id != sender_slot:
-            return
-        if location_id <= 0:
-            return
-
-
-        self._log_verbose(
-            "info",
-            "KirbyAM debug: self ItemSend observed (item=%s, location=%s, player=%s, queue_len=%s, delivered_index=%s)",
-            item_id,
-            location_id,
-            player_id,
-            len(ctx.items_received),
-            self._delivered_item_index,
-        )
-
-        if signature in self._self_send_fallback_keys:
-            self._log_verbose(
-                "info",
-                "KirbyAM debug: self ItemSend fallback skipped (already queued signature item=%s location=%s player=%s)",
-                item_id,
-                location_id,
-                player_id,
-            )
-            return
-
-        for existing in ctx.items_received:
-            if self._item_signature(existing) == signature:
-                self._log_verbose(
-                    "info",
-                    "KirbyAM debug: self ItemSend already present in items_received (item=%s, location=%s, player=%s)",
-                    item_id,
-                    location_id,
-                    player_id,
-                )
-                return
-
-        from NetUtils import NetworkItem
-
-        ctx.items_received.append(NetworkItem(item_id, location_id, player_id, flags))
-        self._self_send_fallback_keys.add(signature)
-        ctx.watcher_event.set()
-        self._log_verbose(
-            "info",
-            "KirbyAM debug: queued self-send fallback item from ItemSend (item=%s, location=%s, player=%s)",
-            item_id,
-            location_id,
-            player_id,
         )
 
     def _mark_bizhawk_watcher_transport_error(self, reason: str) -> bool:
@@ -2530,34 +2441,19 @@ class KirbyAmClient(BizHawkClient):
         except (TypeError, ValueError):
             return
 
-        allowed_mask = 0
-        if isinstance(allowed_abilities_raw, (list, tuple, set)):
-            for ability_name in allowed_abilities_raw:
-                if not isinstance(ability_name, str):
-                    continue
-                ability_id = ABILITY_NAME_TO_ID.get(ability_name)
-                if ability_id is not None and 0 < ability_id <= 31:
-                    allowed_mask |= 1 << ability_id
-
-        ability_gating_enabled = self._coerce_bool(
-            slot_data.get("ability_gating", True),
-            True,
+        allowed_names = (name for name in allowed_abilities_raw if isinstance(name, str)) if isinstance(
+            allowed_abilities_raw, (list, tuple, set),
+        ) else ()
+        allowed_mask = runtime_ability_mask(allowed_names, strict=False)
+        ability_gating_enabled = self._coerce_bool(slot_data.get("ability_gating", True), True)
+        gateable_abilities = (resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
+                              if ability_gating_enabled else ())
+        gated_mask = runtime_ability_mask(gateable_abilities)
+        unlocked_mask = runtime_ability_mask(
+            (name for item in ctx.items_received
+             if (item_id := self._coerce_u32(getattr(item, "item", None))) is not None
+             if (name := ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)) is not None),
         )
-        gated_mask = 0
-        unlocked_mask = 0
-        if ability_gating_enabled:
-            gateable_abilities = resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
-            for ability_name in gateable_abilities:
-                ability_id = ABILITY_NAME_TO_ID.get(ability_name)
-                if ability_id is not None and 0 < ability_id <= 31:
-                    gated_mask |= 1 << ability_id
-
-        for item in ctx.items_received:
-            item_id = self._coerce_u32(getattr(item, "item", None))
-            ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id) if item_id is not None else None
-            ability_id = ABILITY_NAME_TO_ID.get(ability_name) if ability_name is not None else None
-            if ability_id is not None and 0 < ability_id <= 31:
-                unlocked_mask |= 1 << ability_id
 
         seed_lo = seed & 0xFFFFFFFF
         seed_hi = (seed >> 32) & 0xFFFFFFFF
@@ -5887,5 +5783,4 @@ class KirbyAmClient(BizHawkClient):
             self._sync_death_link_event_session(ctx)
             self._queue_incoming_death_link(args)
         if cmd == "PrintJSON":
-            self._maybe_queue_self_send_fallback_item(ctx, args)
             self._maybe_emit_send_notification(ctx, args)

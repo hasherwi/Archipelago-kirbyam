@@ -10,7 +10,7 @@ from websockets.protocol import State
 from CommonClient import CommonContext
 from ..client import KirbyAmClient, bizhawk
 from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET
-from .test_vitality_protocol import _identity
+from .test_vitality_protocol import _identity, _native_enemy_source_slot_fields
 
 
 @pytest.mark.asyncio
@@ -293,8 +293,8 @@ def stock_admission(monkeypatch):
                 goal_game_protocol_version=3, hub_connection_protocol_version=2,
                 copy_ability_room_protocol_version=2, phone_protocol_version=1,
                 goal=Goal.option_full_completion, area_keys=False, starting_area_key_bitfield=0,
-                enemy_copy_ability_policy={}, ability_gating=False, ability_gateable_abilities=[],
-                minimum_health=6, maximum_health=10,
+                ability_gating=False, ability_gateable_abilities=[], minimum_health=6, maximum_health=10,
+                **_native_enemy_source_slot_fields(),
             ),
         })
         assert ctx.client_handler._server_session_ready(ctx)

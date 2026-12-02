@@ -177,6 +177,7 @@ def main():
                     assert len(md) == 1 and len(patches) == players
                     decoded = Context.decompress(archive.read(md[0]))
                     for player in range(1, players + 1):
+                        assert tuple(decoded['minimum_versions']['clients'][player]) == (0, 6, 8)
                         actual = set(decoded['locations'][player]) & room_ids
                         slot = decoded['slot_data'][player]
                         expected_health = profiles[player - 1]

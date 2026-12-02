@@ -130,61 +130,6 @@ def test_build_main_missing_manifest(tmp_path: Path) -> None:
         sys.argv = orig_argv
 
 
-def test_build_main_falls_back_when_make_missing_and_existing_patch_present(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """When make/devkit tools are unavailable, main() continues if base_patch.bsdiff4 already exists."""
-    world_root = tmp_path
-    (world_root / "data").mkdir()
-    (world_root / "data" / "base_patch.bsdiff4").write_bytes(b"existing-patch")
-    (world_root / "archipelago.json").write_text("{}\n", encoding="utf-8")
-    payload_dir = world_root / "kirby_ap_payload"
-    payload_dir.mkdir()
-    rom_path = world_root / "base.gba"
-    rom_path.write_bytes(b"rom")
-    (payload_dir / "rom_path.tmp").write_text(str(rom_path), encoding="utf-8")
-
-    fake_script = world_root / "build.py"
-    fake_script.write_text("# placeholder\n", encoding="utf-8")
-
-    built_apworld = world_root / "kirbyam.apworld"
-    installed_target = world_root / "installed" / "kirbyam.apworld"
-    installed: list[Path] = []
-
-    def _raise_make_missing(*_args: object, **_kwargs: object) -> None:
-        raise SystemExit("patch_rom.py failed.\nError: 'make' was not found on PATH.")
-
-    def _build_apworld(_world_root: Path, _world_name: str, _version: int) -> Path:
-        built_apworld.write_bytes(b"apworld")
-        return built_apworld
-
-    def _install_apworld(_apworld_path: Path, install_path: Path) -> None:
-        install_path.parent.mkdir(parents=True, exist_ok=True)
-        install_path.write_bytes(b"installed")
-        installed.append(install_path)
-
-    monkeypatch.setattr(build_mod, "run_patch_rom", _raise_make_missing)
-    monkeypatch.setattr(build_mod, "build_apworld_in_place", _build_apworld)
-    monkeypatch.setattr(build_mod, "install_apworld", _install_apworld)
-    monkeypatch.setattr(build_mod, "get_default_install_path", lambda _world: installed_target)
-
-    orig_argv = sys.argv
-    orig_file = build_mod.__file__
-    orig_cwd = Path.cwd()
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    sys.argv = ["build.py"]
-    os.chdir(run_dir)
-    try:
-        build_mod.__file__ = str(fake_script)
-        build_mod.main()
-    finally:
-        build_mod.__file__ = orig_file
-        os.chdir(orig_cwd)
-        sys.argv = orig_argv
-
-    assert installed == [installed_target]
-    assert built_apworld.exists()
-
-
 def test_build_main_still_fails_when_make_missing_and_no_existing_patch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Without an existing base patch, toolchain-missing patch build still fails fast."""
     world_root = tmp_path
@@ -354,3 +299,35 @@ def test_prepare_args_file_source_accepts_relative_rom_path_tmp(tmp_path: Path, 
     prepared = build_mod._prepare_args_for_patch(args, tmp_path)
     assert prepared.source_type == "file"
     assert prepared.rom is None
+
+
+@pytest.mark.parametrize("skip_patch", [False, True])
+def test_main_only_reuses_existing_patch_when_explicit(tmp_path, monkeypatch, skip_patch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    (tmp_path / "archipelago.json").write_text("{}")
+    (tmp_path / "data").mkdir()
+    prior_patch = tmp_path / "data/base_patch.bsdiff4"
+    prior_patch.write_bytes(b"existing patch")
+    args = SimpleNamespace(
+        world="kirbyam", skip_patch=skip_patch, source_type="file", rom=None,
+        skip_install=True, install_path=None, apcontainer_version=8,
+    )
+    monkeypatch.setattr(build_mod, "__file__", str(tmp_path / "build.py"))
+    monkeypatch.setattr(build_mod, "parse_args", lambda: args)
+    monkeypatch.setattr(build_mod, "_prepare_args_for_patch", lambda args, _: args)
+    rebuild = Mock(side_effect=SystemExit("'make' was not found on PATH"))
+    package = Mock(return_value=tmp_path / "kirbyam.apworld")
+    monkeypatch.setattr(build_mod, "run_patch_rom", rebuild)
+    monkeypatch.setattr(build_mod, "build_apworld_in_place", package)
+    if skip_patch:
+        build_mod.main()
+        rebuild.assert_not_called()
+        package.assert_called_once_with(tmp_path, "kirbyam", 8)
+    else:
+        with pytest.raises(SystemExit, match="make.*not found"):
+            build_mod.main()
+        rebuild.assert_called_once()
+        package.assert_not_called()
+    assert prior_patch.read_bytes() == b"existing patch"

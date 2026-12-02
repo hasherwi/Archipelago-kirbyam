@@ -7618,6 +7618,246 @@
               ]
             }
           ]
+        },
+        {
+          "integrated_sha256": "a7af08979299b2f442b9d7da5ad0111ebe74a190150498a745b4b63e3fca5dd9",
+          "previous_sha256": "34c00c1c39bc34f7f0ebeb7ae2323e82bc455c1c745c2d60b26f9c4b4fb2a2b2",
+          "reverse_slices": [
+            {
+              "start": 49,
+              "stop": 50,
+              "current": [
+                "from .enemy_ability_data import resolve_slot_gateable_abilities, runtime_ability_mask, validate_slot_ability_gates\n"
+              ],
+              "main": [
+                "from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates\n"
+              ]
+            },
+            {
+              "start": 269,
+              "stop": 273,
+              "current": [
+                "    from .tracker import (\n",
+                "        SEED_PROTOCOL_VERSIONS, validate_seed_enemy_source_policy, validate_seed_start_contract,\n",
+                "        validate_tracker_option_binding,\n",
+                "    )\n"
+              ],
+              "main": [
+                "    from .completion import PHYSICAL_CHECK_SAVE_VERSION\n",
+                "    from .tracker import validate_seed_start_contract, validate_tracker_option_binding\n"
+              ]
+            },
+            {
+              "start": 276,
+              "stop": 276,
+              "current": [],
+              "main": [
+                "    protocols = {\n",
+                "        \"health_protocol_version\": 2,\n",
+                "        \"physical_check_save_version\": PHYSICAL_CHECK_SAVE_VERSION,\n",
+                "        \"goal_game_protocol_version\": 3,\n",
+                "        \"hub_connection_protocol_version\": 2,\n",
+                "        \"copy_ability_room_protocol_version\": 2,\n",
+                "        \"phone_protocol_version\": 1,\n",
+                "    }\n"
+              ]
+            },
+            {
+              "start": 277,
+              "stop": 278,
+              "current": [
+                "            or any(type(slot.get(key)) is not int or slot[key] != version for key, version in SEED_PROTOCOL_VERSIONS.items())):\n"
+              ],
+              "main": [
+                "            or any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items())):\n"
+              ]
+            },
+            {
+              "start": 283,
+              "stop": 284,
+              "current": [
+                "            or slot[\"starting_area_key_bitfield\"] & ~_MANAGED_AREA_KEY_BITMASK):\n"
+              ],
+              "main": [
+                "            or slot[\"starting_area_key_bitfield\"] & ~_MANAGED_AREA_KEY_BITMASK\n",
+                "            or not isinstance(slot.get(\"enemy_copy_ability_policy\"), dict)):\n"
+              ]
+            },
+            {
+              "start": 297,
+              "stop": 298,
+              "current": [
+                "        validate_seed_enemy_source_policy(slot)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 776,
+              "stop": 776,
+              "current": [],
+              "main": [
+                "        self._self_send_fallback_keys: set[tuple[int, int, int, int]] = set()\n"
+              ]
+            },
+            {
+              "start": 985,
+              "stop": 985,
+              "current": [],
+              "main": [
+                "        self._self_send_fallback_keys.clear()\n"
+              ]
+            },
+            {
+              "start": 1352,
+              "stop": 1352,
+              "current": [],
+              "main": [
+                "        )\n",
+                "\n",
+                "    @staticmethod\n",
+                "    def _item_signature(item: object) -> tuple[int, int, int, int] | None:\n",
+                "        item_id = KirbyAmClient._coerce_u32(getattr(item, \"item\", None))\n",
+                "        location_id = KirbyAmClient._coerce_u32(getattr(item, \"location\", None))\n",
+                "        player_id = KirbyAmClient._coerce_u32(getattr(item, \"player\", None))\n",
+                "        flags = KirbyAmClient._coerce_u32(getattr(item, \"flags\", 0))\n",
+                "        if item_id is None or location_id is None or player_id is None or flags is None:\n",
+                "            return None\n",
+                "        return item_id, location_id, player_id, flags\n",
+                "\n",
+                "    def _maybe_queue_self_send_fallback_item(self, ctx: \"BizHawkClientContext\", args: dict) -> None:\n",
+                "        \"\"\"Best-effort fallback for self-send events missing from ReceivedItems.\"\"\"\n",
+                "        if args.get(\"type\") != \"ItemSend\":\n",
+                "            return\n",
+                "\n",
+                "        receiver_id = self._coerce_u32(args.get(\"receiving\"))\n",
+                "        sender_slot = self._coerce_u32(getattr(ctx, \"slot\", None))\n",
+                "        if receiver_id is None or sender_slot is None:\n",
+                "            return\n",
+                "        if receiver_id != sender_slot:\n",
+                "            return\n",
+                "\n",
+                "        item = args.get(\"item\")\n",
+                "        if item is None:\n",
+                "            return\n",
+                "\n",
+                "        signature = self._item_signature(item)\n",
+                "        if signature is None:\n",
+                "            return\n",
+                "\n",
+                "        item_id, location_id, player_id, flags = signature\n",
+                "        if player_id != sender_slot:\n",
+                "            return\n",
+                "        if location_id <= 0:\n",
+                "            return\n",
+                "\n",
+                "\n",
+                "        self._log_verbose(\n",
+                "            \"info\",\n",
+                "            \"KirbyAM debug: self ItemSend observed (item=%s, location=%s, player=%s, queue_len=%s, delivered_index=%s)\",\n",
+                "            item_id,\n",
+                "            location_id,\n",
+                "            player_id,\n",
+                "            len(ctx.items_received),\n",
+                "            self._delivered_item_index,\n",
+                "        )\n",
+                "\n",
+                "        if signature in self._self_send_fallback_keys:\n",
+                "            self._log_verbose(\n",
+                "                \"info\",\n",
+                "                \"KirbyAM debug: self ItemSend fallback skipped (already queued signature item=%s location=%s player=%s)\",\n",
+                "                item_id,\n",
+                "                location_id,\n",
+                "                player_id,\n",
+                "            )\n",
+                "            return\n",
+                "\n",
+                "        for existing in ctx.items_received:\n",
+                "            if self._item_signature(existing) == signature:\n",
+                "                self._log_verbose(\n",
+                "                    \"info\",\n",
+                "                    \"KirbyAM debug: self ItemSend already present in items_received (item=%s, location=%s, player=%s)\",\n",
+                "                    item_id,\n",
+                "                    location_id,\n",
+                "                    player_id,\n",
+                "                )\n",
+                "                return\n",
+                "\n",
+                "        from NetUtils import NetworkItem\n",
+                "\n",
+                "        ctx.items_received.append(NetworkItem(item_id, location_id, player_id, flags))\n",
+                "        self._self_send_fallback_keys.add(signature)\n",
+                "        ctx.watcher_event.set()\n",
+                "        self._log_verbose(\n",
+                "            \"info\",\n",
+                "            \"KirbyAM debug: queued self-send fallback item from ItemSend (item=%s, location=%s, player=%s)\",\n",
+                "            item_id,\n",
+                "            location_id,\n",
+                "            player_id,\n"
+              ]
+            },
+            {
+              "start": 2443,
+              "stop": 2455,
+              "current": [
+                "        allowed_names = (name for name in allowed_abilities_raw if isinstance(name, str)) if isinstance(\n",
+                "            allowed_abilities_raw, (list, tuple, set),\n",
+                "        ) else ()\n",
+                "        allowed_mask = runtime_ability_mask(allowed_names, strict=False)\n",
+                "        ability_gating_enabled = self._coerce_bool(slot_data.get(\"ability_gating\", True), True)\n",
+                "        gateable_abilities = (resolve_slot_gateable_abilities(slot_data.get(\"ability_gateable_abilities\"))\n",
+                "                              if ability_gating_enabled else ())\n",
+                "        gated_mask = runtime_ability_mask(gateable_abilities)\n",
+                "        unlocked_mask = runtime_ability_mask(\n",
+                "            (name for item in ctx.items_received\n",
+                "             if (item_id := self._coerce_u32(getattr(item, \"item\", None))) is not None\n",
+                "             if (name := ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)) is not None),\n"
+              ],
+              "main": [
+                "        allowed_mask = 0\n",
+                "        if isinstance(allowed_abilities_raw, (list, tuple, set)):\n",
+                "            for ability_name in allowed_abilities_raw:\n",
+                "                if not isinstance(ability_name, str):\n",
+                "                    continue\n",
+                "                ability_id = ABILITY_NAME_TO_ID.get(ability_name)\n",
+                "                if ability_id is not None and 0 < ability_id <= 31:\n",
+                "                    allowed_mask |= 1 << ability_id\n",
+                "\n",
+                "        ability_gating_enabled = self._coerce_bool(\n",
+                "            slot_data.get(\"ability_gating\", True),\n",
+                "            True,\n"
+              ]
+            },
+            {
+              "start": 2456,
+              "stop": 2456,
+              "current": [],
+              "main": [
+                "        gated_mask = 0\n",
+                "        unlocked_mask = 0\n",
+                "        if ability_gating_enabled:\n",
+                "            gateable_abilities = resolve_slot_gateable_abilities(slot_data.get(\"ability_gateable_abilities\"))\n",
+                "            for ability_name in gateable_abilities:\n",
+                "                ability_id = ABILITY_NAME_TO_ID.get(ability_name)\n",
+                "                if ability_id is not None and 0 < ability_id <= 31:\n",
+                "                    gated_mask |= 1 << ability_id\n",
+                "\n",
+                "        for item in ctx.items_received:\n",
+                "            item_id = self._coerce_u32(getattr(item, \"item\", None))\n",
+                "            ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id) if item_id is not None else None\n",
+                "            ability_id = ABILITY_NAME_TO_ID.get(ability_name) if ability_name is not None else None\n",
+                "            if ability_id is not None and 0 < ability_id <= 31:\n",
+                "                unlocked_mask |= 1 << ability_id\n"
+              ]
+            },
+            {
+              "start": 5785,
+              "stop": 5785,
+              "current": [],
+              "main": [
+                "            self._maybe_queue_self_send_fallback_item(ctx, args)\n"
+              ]
+            }
+          ]
         }
       ]
     },

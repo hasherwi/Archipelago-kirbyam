@@ -11,6 +11,7 @@ from worlds._bizhawk.context import BizHawkClientContext
 from .. import KirbyAmWorld
 from ..client import KirbyAmClient, _REGENERATE_SEED_MESSAGE, _current_seed_slot
 from ..options import Goal
+from ..tracker import SEED_PROTOCOL_VERSIONS, validate_tracker_data
 
 
 @pytest.fixture
@@ -46,6 +47,44 @@ def test_current_generated_slot_admission_rejects_downgraded_contract(generated_
     if legacy_value is None:
         del old_slot[field]
     assert not _current_seed_slot(old_slot)
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+def test_generated_seed_options_and_policy_bind_in_both_consumers(mode):
+    world = setup_multiworld(
+        KirbyAmWorld, seed=1170,
+        steps=("generate_early", "create_regions", "create_items", "set_rules"),
+        options={"ability_randomization_mode": mode, "advanced_logic": 1},
+    ).worlds[1]
+    slot = world.fill_slot_data()
+    assert {key: slot[key] for key in SEED_PROTOCOL_VERSIONS} == SEED_PROTOCOL_VERSIONS
+    assert slot["enemy_copy_ability_policy"]["mode"] == mode
+    assert _current_seed_slot(slot)
+    assert validate_tracker_data(slot) is slot["tracker"]
+
+
+@pytest.mark.parametrize(("field", "replacement"), [
+    ("mode", 2),
+    ("mode", True),
+    ("mode", None),
+    ("ability_randomization_boss_spawns", False),
+    ("ability_randomization_minibosses", False),
+    ("ability_randomization_passive_enemies", False),
+    ("ability_randomization_passive_enemies", 1),
+    ("ability_randomization_no_ability_weight", 100),
+])
+def test_generated_seed_consumers_reject_conflicting_enemy_policy(generated_slot, field, replacement):
+    slot = deepcopy(generated_slot)
+    policy = slot["enemy_copy_ability_policy"]
+    assert policy[field] is not replacement
+    if replacement is None:
+        del policy[field]
+    else:
+        policy[field] = replacement
+
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"enemy copy-ability policy: {field}"):
+        validate_tracker_data(slot)
 
 
 @pytest.mark.parametrize("changes", [{"minimum_health": 0}, {"maximum_health": 11},

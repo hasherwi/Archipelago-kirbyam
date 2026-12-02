@@ -18,6 +18,21 @@ from ..rom import KirbyAmPatchExtension
 from ..vitality import HEALTH_ROM_TITLE, VitalityPlan, VITALITY_ITEM_IDS
 
 
+def _native_enemy_source_slot_fields():
+    """Build canonical off-mode fields for synthetic Connected packets."""
+    from random import Random
+
+    from ..ability_randomization import build_enemy_copy_ability_policy
+    from ..tracker import ENEMY_SOURCE_OPTION_NAMES
+
+    policy = build_enemy_copy_ability_policy(Random(0), 0, False, False)
+    return {
+        "enemy_copy_ability_policy": policy,
+        **{name: policy["mode" if name == "ability_randomization_mode" else name]
+           for name in ENEMY_SOURCE_OPTION_NAMES},
+    }
+
+
 def _identity(client: Any, ctx: Any, version: int = 2, minimum: int = 1,
               maximum: int = 10) -> dict[tuple[Any, str], bytes]:
     auth = bytes(range(1, 17))
@@ -244,6 +259,9 @@ async def test_stock_connect_history_controls_vitality_repair(monkeypatch, histo
     from NetUtils import NetworkItem
     from worlds._bizhawk.context import BizHawkClientContext
 
+    from test.general import setup_multiworld
+
+    from .. import KirbyAmWorld
     from ..options import Goal
 
     ctx = BizHawkClientContext("localhost", None)
@@ -257,9 +275,11 @@ async def test_stock_connect_history_controls_vitality_repair(monkeypatch, histo
     ctx.slot_data = {}
     client._notification_settings_loaded = True
     memory = _identity(client, ctx, 2, 6, 10)
-    slot_data = dict(ctx.slot_data, goal=Goal.option_dark_mind, area_keys=True,
-                     starting_area_key_bitfield=0, enemy_copy_ability_policy={},
-                     ability_gating=False, ability_gateable_abilities=[])
+    seed = setup_multiworld(KirbyAmWorld, seed=1054, options={
+        "goal": Goal.option_dark_mind, "area_keys": 0, "ability_gating": 0,
+        "ability_randomization_mode": 0, "minimum_health": 6, "maximum_health": 10,
+    })
+    slot_data = seed.worlds[1].fill_slot_data()
     stale = [NetworkItem(VITALITY_ITEM_IDS[0], 4000, 1), NetworkItem(VITALITY_ITEM_IDS[1], 4001, 1)]
     ctx.items_received = stale.copy()
     # An old or imported save has two Vitality counters; AP authoritatively owns zero or one.

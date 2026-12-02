@@ -8,7 +8,7 @@ import pytest
 
 from ..traversal import CAPABILITY_ABILITIES, Grant
 from ..traversal_data import (
-    compile_room_graph, load_room_traversal, room_traversal_graph, room_traversal_targets,
+    compile_room_graph, load_room_traversal, room_traversal_graph, room_traversal_target, room_traversal_targets,
 )
 
 OWNER = "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID"
@@ -148,6 +148,15 @@ def test_source_set_expansion_preserves_identity_and_inputs(payload):
     assert not graph.placements[0].renewable
     assert graph.placements[0].retry_evidence is None
     assert (payload, sets) == original
+
+
+def test_target_id_index_returns_the_validated_catalog_rows():
+    from ..traversal_data import _room_catalog
+
+    targets, _, _ = _room_catalog()
+    assert all(room_traversal_target(row["id"]) is row for row in targets)
+    with pytest.raises(KeyError, match="missing_target"):
+        room_traversal_target("missing_target")
 
 
 def test_target_catalog_counts_and_provider_separation():

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import pkgutil
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,19 @@ ABILITY_NAME_TO_ID: dict[str, int] = dict(_runtime_ability_name_to_id)
 VALID_ENEMY_COPY_ABILITIES: tuple[str, ...] = tuple(_valid_enemy_copy_abilities)
 FORBIDDEN_ENEMY_COPY_ABILITIES: frozenset[str] = frozenset(_forbidden_enemy_copy_abilities)
 GATEABLE_ENEMY_COPY_ABILITIES: tuple[str, ...] = tuple(_gateable_enemy_copy_abilities)
+
+
+def runtime_ability_mask(names: Iterable[str], *, strict: bool = True) -> int:
+    """Encode the shared 32-bit ability mask. Bit zero is reserved for Normal."""
+    mask = 0
+    for name in names:
+        ability_id = ABILITY_NAME_TO_ID.get(name)
+        if ability_id is None or not 0 < ability_id <= 31:
+            if strict:
+                raise ValueError(f"ability must have a runtime ID within 1..31: {name}")
+            continue
+        mask |= 1 << ability_id
+    return mask
 
 
 def validate_slot_ability_gates(slot: Mapping[str, object]) -> None:

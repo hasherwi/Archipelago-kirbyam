@@ -23,7 +23,8 @@ from .generation_logging import source_planning_failure
 from .peg_traversal import PEG_ROUTES, assignment_has_peg_witness, short_peg_graphs
 from .statue_seed import COPY_ABILITY_ROOM
 from .traversal import CAPABILITY_ABILITIES, Route, SourcePolicy, TraversalGraph, attack_provider
-from .traversal_data import graph_items, room_traversal_targets
+from .traversal_data import graph_items, room_traversal_target, room_traversal_targets
+from .traversal_rules import graph_succeeds
 
 # Search assignments, not world seeds. Keep work bounded even for custom pools.
 _MAX_CANDIDATES = 640
@@ -85,9 +86,8 @@ def _graph_constraint(
     def accepts(policy: SourcePolicy) -> bool:
         if applies is not None and not applies(policy):
             return not must_apply
-        return any(graph.required_targets <= {p.node for p in graph.evaluate(
-            policy, graph_items(graph), gating=False, advanced_logic=not standard_carry_limit).positions}
-                   for graph in graphs)
+        return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
+                                  advanced=not standard_carry_limit) for graph in graphs)
 
     return Constraint(name, frozenset(keys), frozenset(wanted), accepts, graphs if applies is None else ())
 
@@ -95,13 +95,13 @@ def _graph_constraint(
 def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_keys: bool,
                  *, fallback: bool = False) -> tuple[Constraint, ...]:
     from .conditional_routes import mode_scoped_graphs
-    from .traversal_rules import (extra_traversal_targets, graph_succeeds, target_applies, target_graphs,
+    from .traversal_rules import (extra_traversal_targets, target_applies, target_graphs,
                                   target_uses_standard_carry_limit)
     from .traversal_data import room_traversal_graph
 
     results: list[Constraint] = []
     if room16:
-        row = next(row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16")
+        row = room_traversal_target("switch_533_room16")
         mode_graphs = mode_scoped_graphs(row, initial, area_keys=area_keys)
         graphs = target_graphs(row, area_keys, advanced=False) + mode_graphs
 
@@ -546,7 +546,7 @@ def _constrain_shuffled_abilities(
 
         chocolate_index = next((i for i, rule in enumerate(constraints) if rule.name == _CHOCOLATE_TARGET),
                                None) if repair_chocolate else None
-        chocolate = (next(row for row in room_traversal_targets("block") if row["id"] == _CHOCOLATE_TARGET)
+        chocolate = (room_traversal_target(_CHOCOLATE_TARGET)
                      if chocolate_index is not None else None)
 
         # The closest path can already have used all serializable swaps, even
@@ -729,7 +729,7 @@ def _constrain_shuffled_abilities(
         if index is not None:
             from .traversal_rules import target_applies, target_graphs
 
-            row = next(row for row in room_traversal_targets("block") if row["id"] == _CHOCOLATE_TARGET)
+            row = room_traversal_target(_CHOCOLATE_TARGET)
             current = SourcePolicy(selected.policy(base), include_statues)
             if not target_applies(row, current):
                 # Preserve the first historical result whenever it already
@@ -895,7 +895,7 @@ def select_source_assignment(
     if repair_candidates:
         from .enemy_ability_runtime_patch import ROOM16_FOLEY_SWAP, room16_foley_swap_candidates
 
-        room16 = next(row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16")
+        room16 = room_traversal_target("switch_533_room16")
         reviewed = frozenset(room16["requires_guaranteed_source"]["abilities"])
 
         def other_witnesses(policy: SourcePolicy) -> bool:

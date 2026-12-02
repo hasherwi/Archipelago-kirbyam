@@ -621,14 +621,25 @@ def _room_catalog() -> tuple[tuple[dict[str, Any], ...], dict[str, Any], dict[st
                                require_inventory=True)
 
 
+@lru_cache(maxsize=1)
+def _room_targets_by_id() -> dict[str, dict[str, Any]]:
+    # Catalog loading already rejects duplicate target IDs.
+    return {row["id"]: row for row in _room_catalog()[0]}
+
+
+def room_traversal_target(target_id: str) -> dict[str, Any]:
+    """Look up a validated traversal target without scanning its room or kind."""
+    return _room_targets_by_id()[target_id]
+
+
 def room_traversal_targets(kind: str) -> tuple[dict[str, Any], ...]:
     return tuple(row for row in _room_catalog()[0] if row["kind"] == kind)
 
 
 @lru_cache(maxsize=None)
 def room_traversal_graph(target_id: str, witness: str, area_keys: bool = False) -> TraversalGraph:
-    targets, source_sets, graph_parts = _room_catalog()
-    row = next(row for row in targets if row["id"] == target_id)
+    row = room_traversal_target(target_id)
+    _, source_sets, graph_parts = _room_catalog()
     return compile_room_graph(row["graphs"][witness], source_sets, area_keys=area_keys, graph_parts=graph_parts,
                               advanced=witness in row.get("advanced_graphs", ()), require_inventory=True)
 
@@ -650,11 +661,11 @@ def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | No
     This is not a reachability proof. Qualifying source grants leave access and
     fill failures unexplained. Unknown witness shapes also stay unclassified.
     """
-    rows = [row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16"]
-    if len(rows) != 1:
-        raise ValueError("Room16 catalog target changed")
-    row = rows[0]
-    if (row.get("fail_closed") is not True or row.get("required_for_generation") is not False
+    try:
+        row = room_traversal_target("switch_533_room16")
+    except KeyError as error:
+        raise ValueError("Room16 catalog target changed") from error
+    if (row.get("kind") != "switch" or row.get("fail_closed") is not True or row.get("required_for_generation") is not False
             or row.get("region") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
             or row.get("exit") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_16" or row.get("native_room") != 533
             or "requires_any_guaranteed_source" in row or row.get("enforce_standard_carry_limit")

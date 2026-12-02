@@ -605,7 +605,7 @@ def test_room16_classifier_rejects_changed_catalog_contract(
     rows = deepcopy(traversal_data.room_traversal_targets('switch'))
     row = next(row for row in rows if row['id'] == 'switch_533_room16')
     row[key] = value
-    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+    monkeypatch.setattr(traversal_data, 'room_traversal_target', lambda target_id: row)
     assert not launcher.classify_minimal_rejections(report, tmp_path, room16=True)['unsafe_rejected']
 
 
@@ -621,7 +621,7 @@ def test_room16_classifier_rejects_witness_with_attack_free_bypass(
     row = next(row for row in rows if row['id'] == 'switch_533_room16')
     routes = row['graphs']['hub4_entry']['routes']
     routes.append({key: value for key, value in routes[-1].items() if key != 'capability'})
-    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+    monkeypatch.setattr(traversal_data, 'room_traversal_target', lambda target_id: row)
 
     outcomes = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
     assert not outcomes['unsafe_rejected']
@@ -652,7 +652,7 @@ def test_room16_catalog_tier_change_controls_fuzzer_and_validator(
     rows = deepcopy(traversal_data.room_traversal_targets('switch'))
     row = next(row for row in rows if row['id'] == 'switch_533_room16')
     row['advanced_graphs'].remove('hub4_crash_entry')
-    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+    monkeypatch.setattr(traversal_data, 'room_traversal_target', lambda target_id: row)
 
     after = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
     assert not after['unsafe_rejected']

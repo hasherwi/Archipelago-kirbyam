@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from NetUtils import NetworkItem
 
+from ..tracker import SEED_PROTOCOL_VERSIONS
 from .test_receipt_journal import make_client, tick
 from .test_reset_counter_gaps import Mailbox
 
@@ -20,7 +21,7 @@ def deathlink_session(mock_bizhawk_context, deathlink_clock):
     ctx = mock_bizhawk_context
     ctx.server_seed_name = 'deathlink-ordering'
     ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
-    ctx.slot_data['death_link'] = True
+    ctx.slot_data.update(SEED_PROTOCOL_VERSIONS, death_link=True)
     ctx.items_received = [NetworkItem(3860018, 3960301, 1)]
     client = make_client(ctx)
     client.on_package(ctx, "ReceivedItems", {"index": 0})

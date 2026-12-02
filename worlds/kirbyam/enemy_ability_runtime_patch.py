@@ -30,6 +30,7 @@ from .enemy_ability_data import (
     ABILITY_NAME_TO_ID,
     ABILITY_SOURCES,
     VALID_ENEMY_COPY_ABILITIES,
+    runtime_ability_mask,
 )
 from .options import AbilityRandomizationMode
 
@@ -105,15 +106,7 @@ def build_statue_runtime_allowed_mask(
         raise ValueError(f"unsupported enemy copy-ability randomization mode: {mode}")
 
     _validate_runtime_ability_ids()
-    mask = 0
-    for ability_name in _normalized_statue_pool(policy):
-        ability_id = _ability_name_to_id(ability_name)
-        if not 0 < ability_id <= 31:
-            raise ValueError(
-                f"statue ability ID must be within 1..31: {ability_name}={ability_id}"
-            )
-        mask |= 1 << ability_id
-    return mask & 0xFFFFFFFF
+    return runtime_ability_mask(_normalized_statue_pool(policy))
 
 
 def _statue_assignment_inputs(policy: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
