@@ -31,7 +31,7 @@ def main() -> None:
 
     def policy(mode: int = 0, *, pool: list[str] | None = None, weight: int = 0) -> t.SourcePolicy:
         raw = build_enemy_copy_ability_policy(
-            random.Random(427), mode, True, True, True,
+            random.Random(427), mode, True, True,
             whitelist=VALID_ENEMY_COPY_ABILITIES if pool is None else pool,
             include_passive_enemies=True, no_ability_weight=weight,
         )

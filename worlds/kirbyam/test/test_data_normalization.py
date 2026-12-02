@@ -4,9 +4,6 @@ from pathlib import Path
 import pytest
 
 from ..data import LocationCategory, normalize_gba_rom_address, data as kirby_data, format_room_region_label
-from ..generated_hub_switch_contract import (
-    HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
-)
 
 
 @pytest.mark.parametrize(
@@ -118,18 +115,6 @@ def test_generated_hub_switch_contract_matches_locations_data() -> None:
         location_key = str(entry["location_key"])
         location = kirby_data.locations[location_key]
         assert location.bit_index == int(entry["ap_bit_index"])
-
-
-def test_generated_hub_switch_contract_compatibility_aliases_are_disjoint() -> None:
-    canonical_bits = {
-        location.bit_index
-        for location in kirby_data.locations.values()
-        if location.category == LocationCategory.HUB_SWITCH and location.bit_index is not None
-    }
-    for location_key, compatibility_bits in HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY.items():
-        assert location_key in kirby_data.locations
-        for bit in compatibility_bits:
-            assert bit not in canonical_bits
 
 
 def test_all_lever_locations_have_expected_unique_mapping() -> None:

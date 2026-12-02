@@ -173,7 +173,7 @@ def test_raw_source_guard_never_filters_mixed_pool_into_a_guarantee(mode, pool, 
 @pytest.mark.parametrize('advanced', [0, 1])
 def test_actual_world_source_permission_options_and_unrelated_exits(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues, room_sanity, advanced):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', area_keys=area_keys,
                        ability_randomization_statues=statues, room_sanity=room_sanity, advanced_logic=advanced,

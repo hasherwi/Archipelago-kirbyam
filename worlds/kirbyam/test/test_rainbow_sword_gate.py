@@ -42,7 +42,7 @@ def target_row():
 @pytest.mark.parametrize('statues', [0, 1])
 def test_actual_world_policy_or_requires_only_the_available_permission(
         monkeypatch, mode, pool, weight, applies, gating, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     # Restricted policies isolate world wiring; real full-accessibility fill is
     # checked separately with unmodified broad production policies.
     set_rule_test_policy(monkeypatch, lambda *a, **kw: resolver.policy)

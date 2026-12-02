@@ -228,7 +228,7 @@ def test_full_generation_seed173_keeps_production_smash_assignment(tmp_path, mon
 @pytest.mark.parametrize('gating', [0, 1])
 def test_actual_world_policy_applicability_includes_native_statues(
         monkeypatch, mode, pool, weight, applies, gating):
-    resolver = policy(mode, pool=pool, weight=weight, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight)
     # Restricted pools are rule-layer fixtures, not successful full generations.
     # Minimal accessibility skips unrelated source feasibility, not access rules.
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)

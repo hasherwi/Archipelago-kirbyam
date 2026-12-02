@@ -36,14 +36,6 @@ def test_health_option_defaults_and_registration() -> None:
                 option.from_any(invalid)
 
 
-@pytest.mark.parametrize("minimum,maximum", VALID_RANGES)
-def test_all_supported_health_ranges(minimum: int, maximum: int) -> None:
-    resolved = resolve_health_range(minimum, maximum)
-    assert resolved.minimum == minimum
-    assert resolved.maximum == maximum
-    assert resolved.vitality_count == maximum - minimum
-
-
 @pytest.mark.parametrize("minimum,maximum,message", [
     (0, 4, "within 1..10"), (7, 11, "within 1..10"),
     (8, 7, "at least minimum_health"),
@@ -140,8 +132,19 @@ async def test_client_does_not_touch_no_protocol_or_invalid_ranges(mock_bizhawk_
     write.assert_not_awaited()
 
 
-@pytest.mark.parametrize("minimum,maximum", VALID_RANGES)
-def test_custom_health_yaml_generates_patch_and_slot_data(tmp_path: Path, minimum, maximum) -> None:
+# PR smoke crosses both extrema, equal/no-upgrade and varying ranges, and
+# the default. The exhaustive run restores all 55 pairs at the same entry point.
+_ARCHIVE_SMOKE_RANGES = ((1, 1), (1, 10), (2, 3), (3, 5), (6, 6), (6, 10), (9, 10), (10, 10))
+
+
+def pytest_generate_tests(metafunc):
+    if "health_yaml_range" in metafunc.fixturenames:
+        ranges = VALID_RANGES if metafunc.config.getoption("--kirby-exhaustive") else _ARCHIVE_SMOKE_RANGES
+        metafunc.parametrize("health_yaml_range", ranges, ids=[f"{low}-{high}" for low, high in ranges])
+
+
+def test_custom_health_yaml_generates_patch_and_slot_data(tmp_path: Path, health_yaml_range) -> None:
+    minimum, maximum = health_yaml_range
     import zipfile
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
 

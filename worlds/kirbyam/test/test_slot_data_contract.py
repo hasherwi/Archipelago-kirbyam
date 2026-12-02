@@ -85,7 +85,7 @@ def _emit_slot_data_for_contract_test(
     import random
     from ..ability_randomization import build_enemy_copy_ability_policy
     world._enemy_copy_ability_policy = build_enemy_copy_ability_policy(
-        random.Random(1086), 1, True, False, include_minny=False,
+        random.Random(1086), 1, True, False,
         include_passive_enemies=False, no_ability_weight=55)
 
 

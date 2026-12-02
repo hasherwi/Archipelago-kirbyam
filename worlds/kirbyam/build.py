@@ -80,10 +80,10 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
     Calls patch_rom.py from kirby_ap_payload/ and runs it with cwd set to kirby_ap_payload/
     so it can find Makefile/payload.bin as expected.
 
-    patch_rom.py (new behavior):
+    patch_rom.py input and output:
       - Default --source-type file: reads base ROM from rom_path.tmp
       - If --source-type arg: takes <in.gba> as a positional
-      - Always takes optional [patch_path] positional
+      - Writes to the fixed data/base_patch.bsdiff4 path
       - Creates an intermediary .gba internally and deletes it after generating the patch.
     """
     payload_dir = world_root / "kirby_ap_payload"
@@ -114,10 +114,7 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
                 "You selected --source-type arg but did not provide --rom <path>."
             )
         print(f"  Input ROM:  {rom_arg}")
-        # patch_rom.py expects: --source-type arg <in.gba> [patch]
-        cmd += [rom_arg, str(patch_out)]
-    # For --source-type file, patch_rom.py reads rom_path.tmp and writes to a fixed
-    # output path under worlds/kirbyam/data/. Passing [patch] in this mode is ignored.
+        cmd.append(rom_arg)
 
     try:
         child_env = _augment_toolchain_path(os.environ)
@@ -143,7 +140,7 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
     if not patch_out.exists():
         raise SystemExit(
             f"patch_rom.py completed but patch file was not created:\n  {patch_out}\n"
-            "Confirm patch_rom.py is writing to the path provided as its [patch] argument."
+            "Confirm patch_rom.py is writing to the fixed data/base_patch.bsdiff4 path."
         )
 
 

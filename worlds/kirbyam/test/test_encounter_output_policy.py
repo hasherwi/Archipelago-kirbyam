@@ -20,7 +20,7 @@ UNCONFIGURED = tuple(row for row in source_inventory().values()
 @pytest.mark.parametrize('mode', [0, 1, 2])
 @pytest.mark.parametrize('seed', [0, 17, 427])
 def test_complete_unconfigured_encounter_census_stays_out_of_runtime_assignment(mode, seed):
-    policy = build_enemy_copy_ability_policy(random.Random(seed), mode, True, True, True,
+    policy = build_enemy_copy_ability_policy(random.Random(seed), mode, True, True,
                                              include_passive_enemies=True)
     writes = build_enemy_copy_runtime_patch_writes(policy, include_statues=True)
     words = struct.unpack('<9I', build_enemy_source_runtime_config(policy))

@@ -255,17 +255,13 @@ def test_native_random_statues_have_physical_slots_but_no_guaranteed_selection()
             resolve_inventory_source({'inventory_id': slot['id']}, 951)
 
 
-@pytest.mark.parametrize('minny', [False, True])
 @pytest.mark.parametrize('mode', [
     AbilityRandomizationMode.option_shuffled, AbilityRandomizationMode.option_completely_random,
 ])
-def test_randomized_statue_table_and_runtime_pool_exclude_mini_even_in_legacy_policy(mode, minny):
+def test_randomized_statue_table_and_runtime_pool_exclude_mini(mode):
     raw = build_enemy_copy_ability_policy(
         Random(20261128), mode, False, False, whitelist=('Beam', 'Mini'), no_ability_weight=100,
     )
-    # The current builder writes False regardless of include_minny; explicitly
-    # exercise both stored legacy values at the actual patch boundary.
-    raw['ability_randomization_minny'] = minny
     enabled = build_enemy_copy_runtime_patch_writes(raw, include_statues=True)
     disabled = build_enemy_copy_runtime_patch_writes(raw, include_statues=False)
     offsets = {int(key.split(':')[1], 16) for key in retail_statue_grants()}

@@ -82,6 +82,21 @@ def test_missing_or_malformed_tracker_data_fails_explicitly(slot):
         KirbyAmWorld.interpret_slot_data(slot)
 
 
+@pytest.fixture(scope="module")
+def generated_seed_slot():
+    """Share serialized seed data, never the mutable slot or multiworld."""
+    slots: dict[tuple, str] = {}
+
+    def fresh(**options):
+        key = tuple(sorted(options.items()))
+        if key not in slots:
+            world = setup_multiworld(KirbyAmWorld, seed=1054, options=options).worlds[1]
+            slots[key] = json.dumps(world.fill_slot_data())
+        return json.loads(slots[key])
+
+    return fresh
+
+
 @pytest.mark.parametrize(("seed_options", "path", "replacement", "error"), [
     ({"goal": "defeat_area_boss"}, ("tracker", "options", "goal"), 1, "goal"),
     ({"goal": "defeat_any_area_boss"}, ("tracker", "options", "goal"), True, "goal"),
@@ -96,11 +111,10 @@ def test_missing_or_malformed_tracker_data_fails_explicitly(slot):
     ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
      ("configured_area_boss",), False, "configured area boss"),
 ])
-def test_tracker_and_live_client_reject_disagreeing_goal_contract(seed_options, path, replacement, error):
+def test_tracker_and_live_client_reject_disagreeing_goal_contract(generated_seed_slot, seed_options, path, replacement, error):
     from ..client import _current_seed_slot
 
-    world = setup_multiworld(KirbyAmWorld, seed=1054, options=seed_options).worlds[1]
-    slot = json.loads(json.dumps(world.fill_slot_data()))
+    slot = generated_seed_slot(**seed_options)
     assert _current_seed_slot(slot)
     assert KirbyAmWorld.interpret_slot_data(slot) == slot
     parent = slot
@@ -127,14 +141,11 @@ def test_tracker_and_live_client_reject_disagreeing_goal_contract(seed_options, 
     ("ability_randomization_passive_enemies", 0),
     ("ability_randomization_no_ability_weight", 56),
 ])
-def test_tracker_and_live_client_reject_disagreeing_graph_options(field, changed_nested):
+def test_tracker_and_live_client_reject_disagreeing_graph_options(generated_seed_slot, field, changed_nested):
     from ..client import _current_seed_slot
 
-    world = setup_multiworld(KirbyAmWorld, seed=1054, options={
-        "room_sanity": 1, "area_keys": 1, "ability_gating": 1, "advanced_logic": 1,
-        "random_starting_mirror": 1,
-    }).worlds[1]
-    slot = json.loads(json.dumps(world.fill_slot_data()))
+    slot = generated_seed_slot(room_sanity=1, area_keys=1, ability_gating=1, advanced_logic=1,
+                               random_starting_mirror=1)
     assert _current_seed_slot(slot)
     assert KirbyAmWorld.interpret_slot_data(slot) == slot
     assert slot["tracker"]["options"][field] != changed_nested
@@ -153,11 +164,10 @@ def test_tracker_and_live_client_reject_disagreeing_graph_options(field, changed
     ("ability_randomization_mode", 99, 99),
     ("ability_randomization_no_ability_weight", 101, 101),
 ])
-def test_tracker_and_live_client_reject_invalid_mirrored_types_and_values(field, public, nested):
+def test_tracker_and_live_client_reject_invalid_mirrored_types_and_values(generated_seed_slot, field, public, nested):
     from ..client import _current_seed_slot
 
-    world = setup_multiworld(KirbyAmWorld, seed=1054).worlds[1]
-    slot = world.fill_slot_data()
+    slot = generated_seed_slot()
     slot[field] = public
     slot["tracker"]["options"][field] = nested
     assert not _current_seed_slot(slot)

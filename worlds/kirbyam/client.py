@@ -48,10 +48,7 @@ from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label,
 from .enemy_ability_data import ABILITY_SOURCES
 from .enemy_ability_data import ABILITY_NAME_TO_ID
 from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates
-from .generated_hub_switch_contract import (
-    HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
-    HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY,
-)
+from .generated_hub_switch_contract import HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY
 from .health import (
     MAXIMUM_HEALTH_DEFAULT,
     MINIMUM_HEALTH_DEFAULT,
@@ -258,7 +255,6 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "ability_randomization_mode",
     "ability_randomization_boss_spawns",
     "ability_randomization_minibosses",
-    "ability_randomization_minny",
     "ability_randomization_passive_enemies",
     "ability_randomization_no_ability_weight",
     "ability_randomization_statues",
@@ -715,8 +711,6 @@ class KirbyAmClient(BizHawkClient):
         for location_key, runtime_bit in HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY.items():
             location_id = data.locations[location_key].location_id
             self._hub_switch_location_ids_by_bit[runtime_bit] = [location_id]
-            for compatibility_bit in HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY.get(location_key, ()):
-                self._hub_switch_location_ids_by_bit[compatibility_bit] = [location_id]
         self._hub_switch_location_ids_all: set[int] = {
             location_id
             for location_ids in self._hub_switch_location_ids_by_bit.values()
@@ -805,8 +799,6 @@ class KirbyAmClient(BizHawkClient):
         self._notified_receive_indices: set[int] = set()
         # Session ACK tracking for items that should never replay after reload.
         self._acknowledged_non_redeliverable_indices: set[int] = set()
-        # Compatibility alias retained for tests and diagnostics that still use old naming.
-        self._acknowledged_trap_indices: set[int] = self._acknowledged_non_redeliverable_indices
         self._notified_send_keys: set[tuple[int, int, int, int]] = set()
         self._self_send_fallback_keys: set[tuple[int, int, int, int]] = set()
         self._send_notify_window_start: float = 0.0
@@ -1111,10 +1103,6 @@ class KirbyAmClient(BizHawkClient):
         if self._is_non_redeliverable_item(item_id):
             self._acknowledged_non_redeliverable_indices.add(delivered_index)
 
-    def _record_acknowledged_trap_index(self, ctx: "BizHawkClientContext", delivered_index: int) -> None:
-        """Compatibility wrapper for historical trap-only naming."""
-        self._record_acknowledged_non_redeliverable_index(ctx, delivered_index)
-
     def _is_acknowledged_non_redeliverable_index(self, ctx: "BizHawkClientContext", delivered_index: int) -> bool:
         if delivered_index not in self._acknowledged_non_redeliverable_indices:
             return False
@@ -1127,10 +1115,6 @@ class KirbyAmClient(BizHawkClient):
 
         item_id, _player_id = item_fields
         return self._is_non_redeliverable_item(item_id)
-
-    def _is_acknowledged_trap_index(self, ctx: "BizHawkClientContext", delivered_index: int) -> bool:
-        """Compatibility wrapper for historical trap-only naming."""
-        return self._is_acknowledged_non_redeliverable_index(ctx, delivered_index)
 
     def _start_with_all_maps_enabled(self, ctx: "BizHawkClientContext") -> bool:
         slot_data = getattr(ctx, "slot_data", None)
@@ -2664,11 +2648,6 @@ class KirbyAmClient(BizHawkClient):
 
     async def _poll_transition_attempt_events(self, ctx: "BizHawkClientContext") -> None:
         """Log ROM-reported transition attempts and notify on missing Area Keys."""
-        slot_data = getattr(ctx, "slot_data", None)
-        if not isinstance(slot_data, dict) or "starting_area_key_bitfield" not in slot_data:
-            # Old seeds have no transition event ring and must remain compatible.
-            return
-
         counter_addr = self._transport_addr("transition_event_counter_runtime")
         ring_addr = self._transport_addr("transition_event_ring_runtime")
         cookie_addr = self._transport_addr("transition_event_telemetry_cookie_runtime")

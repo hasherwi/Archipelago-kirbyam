@@ -33,6 +33,7 @@ def test_entire_health_input_domain(minimum, maximum):
         return
     resolved = resolve_health_range(minimum, maximum)
     assert (resolved.minimum, resolved.maximum) == (minimum, maximum)
+    assert resolved.vitality_count == maximum - minimum
 
 
 _MODIFIERS = tuple(product((0, 2), range(2), range(2), range(2)))

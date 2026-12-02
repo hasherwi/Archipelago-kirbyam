@@ -943,26 +943,10 @@ def hash_debug_report(in_path: str, source_type: str) -> None:
 
 
 def parse_args(argv: list[str]) -> dict[str, Any]:
-    fixed_patch = str(get_fixed_patch_out())
-
-    # Legacy mode: <in> <out> [patch] and no flags
-    if len(argv) in (3, 4) and not any(a.startswith("-") for a in argv[1:]):
-        in_path = argv[1]
-        ignored_out = argv[2]
-        if len(argv) == 4:
-            print(f"Warning: ignoring user-supplied patch output path '{argv[3]}'")
-            print(f"         Patch will always be written to: {fixed_patch}")
-        return {
-            "source_type": "arg",
-            "in_path": in_path,
-            "patch_path": fixed_patch,
-            "legacy_ignored_out": ignored_out,
-            "hash_debug": False,
-        }
-
     parser = argparse.ArgumentParser(
         prog=os.path.basename(argv[0]),
         description="Build payload, patch ROM, and generate a bsdiff4 patch.",
+        epilog="The patch is written to worlds/kirbyam/data/base_patch.bsdiff4.",
     )
     parser.add_argument(
         "--source-type",
@@ -975,49 +959,24 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
         action="store_true",
         help="Compute and print MD5 of selected base ROM and compare to KirbyAmProcedurePatch.hash from rom.py.",
     )
-    # Keep accepting optional PATH args for backwards compatibility, but they are ignored for patch output.
     parser.add_argument(
-        "paths",
-        nargs="*",
-        help="Legacy/compat only. Any provided patch output path will be ignored.",
+        "in_rom", metavar="IN_ROM", nargs="?",
+        help="Path to the clean USA ROM (required with --source-type arg only).",
     )
-
     ns = parser.parse_args(argv[1:])
-
-    legacy_ignored_out = None
-
-    if ns.source_type == "file":
-        # Accept 0 or 1 positional for backward compatibility, but ignore it.
-        if len(ns.paths) > 1:
-            raise SystemExit(
-                "Usage:\n"
-                "  python patch_rom.py [ignored_patch_path]\n"
-                "  python patch_rom.py --source-type file [ignored_patch_path]\n"
-                f"Patch will always be written to: {fixed_patch}"
-            )
-        if len(ns.paths) == 1:
-            print(f"Warning: ignoring user-supplied patch output path '{ns.paths[0]}'")
-            print(f"         Patch will always be written to: {fixed_patch}")
-        in_path = read_rom_path_from_tmp(ROM_PATH_TMP)
-
+    if ns.source_type == "arg":
+        if ns.in_rom is None:
+            parser.error("--source-type arg requires IN_ROM")
+        in_path = ns.in_rom
     else:
-        # Expect: IN_ROM [ignored_patch_path]
-        if len(ns.paths) not in (1, 2):
-            raise SystemExit(
-                "Usage with --source-type arg:\n"
-                "  python patch_rom.py --source-type arg <in.gba> [ignored_patch_path]\n"
-                f"Patch will always be written to: {fixed_patch}"
-            )
-        in_path = ns.paths[0]
-        if len(ns.paths) == 2:
-            print(f"Warning: ignoring user-supplied patch output path '{ns.paths[1]}'")
-            print(f"         Patch will always be written to: {fixed_patch}")
+        if ns.in_rom is not None:
+            parser.error("IN_ROM is only accepted with --source-type arg; file mode reads rom_path.tmp")
+        in_path = read_rom_path_from_tmp(ROM_PATH_TMP)
 
     return {
         "source_type": ns.source_type,
         "in_path": in_path,
-        "patch_path": fixed_patch,
-        "legacy_ignored_out": legacy_ignored_out,
+        "patch_path": str(get_fixed_patch_out()),
         "hash_debug": bool(ns.hash_debug),
     }
 
@@ -2455,13 +2414,7 @@ def main() -> None:
     acquire_run_lock(lock_path)
 
     source_type = args["source_type"]
-    legacy_ignored_out = args.get("legacy_ignored_out")
     hash_debug = bool(args.get("hash_debug"))
-
-    if legacy_ignored_out is not None:
-        print("Warning: legacy invocation detected (<in> <out> [patch]).")
-        print(f"         Ignoring provided out ROM name: {legacy_ignored_out}")
-        print(f"         Using intermediary ROM name: {INTERMEDIARY_ROM}")
 
     if source_type == "file":
         print(f"Source type: file (reading base ROM from '{ROM_PATH_TMP}')")

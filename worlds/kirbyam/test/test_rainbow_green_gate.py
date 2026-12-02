@@ -40,7 +40,7 @@ def target_row():
 @pytest.mark.parametrize("statues", [0, 1])
 def test_actual_world_guaranteed_source_policy_and_classification(
         monkeypatch, mode, pool, weight, applies, gating, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     # Deliberately restricted policy fixtures isolate rule wiring. They do not
     # assert a fully accessible generation or randomized native replay.
     set_rule_test_policy(monkeypatch, lambda *a, **kw: resolver.policy)

@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from ..generated_hub_switch_contract import (
-    HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
+    HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY,
 )
 
 
@@ -12,13 +12,14 @@ def test_generated_hub_switch_contract_matches_canonical_json() -> None:
     contract = json.loads(contract_path.read_text(encoding="utf-8"))
 
     entries = contract["entries"]
-    expected_compat = {
-        str(entry["location_key"]): tuple(int(v) for v in entry.get("compatibility_ap_bits", []))
+    expected_runtime_bits = {
+        str(entry["location_key"]): int(entry.get("runtime_ap_bit_index", entry["ap_bit_index"]))
         for entry in entries
-        if entry.get("compatibility_ap_bits")
     }
 
-    assert HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY == expected_compat
+    assert HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY == expected_runtime_bits
+    assert HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY["HUB_SWITCH_RAINBOW_ROUTE_NORTH"] == 6
+    assert set(HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY.values()) == set(range(15))
 
 
 def test_generated_hub_switch_payload_include_exists_and_contains_core_cases() -> None:

@@ -55,6 +55,25 @@ def test_run_patch_rom_missing_patch_script(tmp_path: Path) -> None:
     assert "patch_rom.py not found" in str(exc_info.value)
 
 
+@pytest.mark.parametrize(("source", "rom"), [("file", None), ("arg", "clean USA.gba")])
+def test_run_patch_rom_passes_input_only(tmp_path, monkeypatch, source, rom):
+    payload_dir = tmp_path / "kirby_ap_payload"
+    payload_dir.mkdir()
+    patch_script = payload_dir / "patch_rom.py"
+    patch_script.touch()
+    data = tmp_path / "data"
+    data.mkdir()
+
+    def run(argv, **kwargs):
+        assert argv == [sys.executable, str(patch_script), "--source-type", source, *([rom] if rom else [])]
+        assert Path(kwargs["cwd"]) == payload_dir
+        (data / "base_patch.bsdiff4").touch()
+        return build_mod.subprocess.CompletedProcess(argv, 0, stdout="")
+
+    monkeypatch.setattr(build_mod.subprocess, "run", run)
+    build_mod.run_patch_rom(tmp_path, source, rom)
+
+
 def test_run_patch_rom_missing_data_dir(tmp_path: Path) -> None:
     """Missing data/ output directory raises SystemExit before any subprocess call."""
     (tmp_path / "kirby_ap_payload").mkdir()

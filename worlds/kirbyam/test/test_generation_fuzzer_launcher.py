@@ -862,7 +862,7 @@ def test_early_room16_requires_one_typed_terminal_trace(tmp_path: Path, mutation
 
 @pytest.mark.parametrize("mutation", [
     "none", "wrapper", "duplicate_trace", "foreign_wrapper", "budget", "advanced", "wrong_roster",
-    "wrong_cut", "omitted_proof", "retired_burning", "retired_missile", "retired_pegs",
+    "wrong_cut", "omitted_proof", "legacy_minny", "retired_burning", "retired_missile", "retired_pegs",
 ])
 def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str, monkeypatch) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
@@ -920,6 +920,8 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         options["advanced_logic"] = 1
     if mutation == "wrong_roster":
         raw["ability_randomization_no_ability_weight"] = weight + 1
+    if mutation == "legacy_minny":
+        raw["ability_randomization_minny"] = False
     if mutation == "wrong_cut":
         cut["available"] = 2
     message = ROSTER_REJECTION if mutation != "budget" else "KirbyAM bounded assignment search exhausted"

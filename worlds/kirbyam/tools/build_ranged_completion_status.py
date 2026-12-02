@@ -17,7 +17,7 @@ from ..ability_randomization import build_enemy_copy_ability_policy
 from ..enemy_ability_data import VALID_ENEMY_COPY_ABILITIES
 from ..traversal import SourcePolicy
 from ..traversal_data import _room_catalog
-from ..conditional_routes import CANDY_FUSE as candy912_fuse
+from ..conditional_routes import CANDY_FUSE as candy912_fuse, mode_scoped_graphs
 from ..traversal_rules import target_applies
 from .build_ranged_target_coverage import ROOT, build_coverage
 
@@ -93,7 +93,11 @@ def build_status() -> dict[str, Any]:
                         "partial_source_policy" if conditions else "bounded_installed",
             "public_fallback_profiles": [name for name, policy in profiles.items() if uses_legacy_fallback(row, policy)],
             "synthetic_applicable_profiles": [name for name, policy in diagnostics.items()
-                                              if target_applies(row, policy)],
+                                              if target_applies(row, policy) or mode_scoped_graphs(row, policy)],
+            "synthetic_base_applicable_profiles": [name for name, policy in diagnostics.items()
+                                                   if target_applies(row, policy)],
+            "synthetic_mode_scoped_profiles": [name for name, policy in diagnostics.items()
+                                               if mode_scoped_graphs(row, policy)],
         })
     actual_conditional = sorted(row["id"] for row in targets if source_conditions(row)
                                 and not row.get("fail_closed") and row["id"] != candy912_fuse.TARGET)

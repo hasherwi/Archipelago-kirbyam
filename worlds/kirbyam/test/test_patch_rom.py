@@ -319,22 +319,30 @@ def test_small_switch_effect_call_offset_matches_verified_hook_site() -> None:
 
 # ── Negative-path tests: parse_args ──────────────────────────────────────────
 
-def test_parse_args_source_type_arg_missing_rom_positional() -> None:
-    """--source-type arg with no positional args should raise SystemExit."""
-    with pytest.raises(SystemExit, match="Usage with --source-type arg"):
-        patch_rom.parse_args(["patch_rom.py", "--source-type", "arg"])
+@pytest.mark.parametrize(("argv", "message"), [
+    (["--source-type", "arg"], "requires IN_ROM"),
+    (["--source-type", "arg", "a.gba", "old-output.bsdiff4"], "unrecognized arguments"),
+    (["--source-type", "file", "old-output.bsdiff4"], "only accepted with --source-type arg"),
+    (["a.gba", "out.gba"], "unrecognized arguments"),
+])
+def test_parse_args_rejects_wrong_positionals(argv, message, capsys):
+    with pytest.raises(SystemExit) as caught:
+        patch_rom.parse_args(["patch_rom.py", *argv])
+    assert caught.value.code == 2
+    assert message in capsys.readouterr().err
 
 
-def test_parse_args_source_type_arg_too_many_positionals() -> None:
-    """--source-type arg with 3+ positionals should raise SystemExit."""
-    with pytest.raises(SystemExit, match="Usage with --source-type arg"):
-        patch_rom.parse_args(["patch_rom.py", "--source-type", "arg", "a.gba", "b.gba", "c.gba"])
-
-
-def test_parse_args_source_type_file_too_many_positionals() -> None:
-    """--source-type file with 2+ positionals should raise SystemExit."""
-    with pytest.raises(SystemExit, match="Usage"):
-        patch_rom.parse_args(["patch_rom.py", "--source-type", "file", "a.gba", "b.gba"])
+@pytest.mark.parametrize(("argv", "source", "path"), [
+    ([], "file", "file.gba"),
+    (["--source-type", "file"], "file", "file.gba"),
+    (["--source-type", "arg", "a.gba", "--hash-debug"], "arg", "a.gba"),
+])
+def test_parse_args_accepts_current_inputs(argv, source, path, monkeypatch):
+    monkeypatch.setattr(patch_rom, "read_rom_path_from_tmp", lambda _: "file.gba")
+    assert patch_rom.parse_args(["patch_rom.py", *argv]) == {
+        "source_type": source, "in_path": path, "patch_path": str(patch_rom.get_fixed_patch_out()),
+        "hash_debug": "--hash-debug" in argv,
+    }
 
 
 # ── Negative-path tests: read_rom_path_from_tmp ───────────────────────────────

@@ -42,7 +42,7 @@ def target_row():
 @pytest.mark.parametrize('gating', [0, 1])
 @pytest.mark.parametrize('statues', [0, 1])
 def test_actual_world_guaranteed_source_policy(monkeypatch, mode, pool, weight, applies, gating, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     set_rule_test_policy(monkeypatch, lambda *a, **kw: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', ability_randomization_statues=statues,
                        ability_randomization_no_ability_weight=weight)

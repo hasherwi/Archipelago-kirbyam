@@ -538,14 +538,9 @@ def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_candy_east_fixed_hammer_reaches_sound_player_side(tmp_path, monkeypatch, gating, keys):
-    from types import SimpleNamespace
-
-    from ..traversal import SourcePolicy
-    from ..traversal_data import graph_items, room_traversal_graph
+def test_candy_east_fixed_hammer_reaches_sound_player_and_vitality_sides(tmp_path, monkeypatch, gating, keys):
     from .test_cutter_progression import _generate
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
-    from .test_traversal import policy
 
     options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
                    ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
@@ -554,8 +549,21 @@ def test_candy_east_fixed_hammer_reaches_sound_player_side(tmp_path, monkeypatch
     original, decoded, _ = _generate(monkeypatch, tmp_path, 175, [options])
     tracker = _rebuild_filled_archive(decoded, original)
     locations = frozenset(decoded["locations"][1])
-    assert 3960304 in locations
+    assert {3960303, 3960304} <= locations
     assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+
+    worlds = (original, tracker)
+    _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys)
+    _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys)
+
+
+def _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys):
+    from types import SimpleNamespace
+
+    from ..traversal import SourcePolicy
+    from ..traversal_data import graph_items, room_traversal_graph
+    from .test_standard_carry_seed_replay import _swept_state
+    from .test_traversal import policy
 
     prefix = "REGION_CANDY_CONSTELLATION/"
     hub = prefix + "ROOM_9_HUB"
@@ -579,7 +587,7 @@ def test_candy_east_fixed_hammer_reaches_sound_player_side(tmp_path, monkeypatch
                                can_reach_region=lambda name, player: name == room)
 
     owned = frozenset({"Hammer Ability"})
-    for multiworld in (original, tracker):
+    for multiworld in worlds:
         world = multiworld.worlds[1]
         state, _, _ = _swept_state(multiworld)
         raw = world._enemy_copy_ability_policy
@@ -694,25 +702,14 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypat
             assert 3960304 not in checks and not chest.can_reach(independent)
 
 
-@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_candy_east_fixed_hammer_reaches_only_the_witnessed_vitality_side(tmp_path, monkeypatch, gating, keys):
+def _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys):
     from types import SimpleNamespace
 
     from ..traversal import SourcePolicy
     from ..traversal_data import graph_items, room_traversal_graph
-    from .test_cutter_progression import _generate
-    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_standard_carry_seed_replay import _swept_state
     from .test_traversal import policy
 
-    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
-                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
-                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 175, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
-    locations = frozenset(decoded["locations"][1])
-    assert 3960303 in locations
-    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
     prefix = "REGION_CANDY_CONSTELLATION/"
     central = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
     graph = room_traversal_graph("peg_411_4_3", "hub_490_east_hammer", area_keys=bool(keys))
@@ -727,7 +724,7 @@ def test_candy_east_fixed_hammer_reaches_only_the_witnessed_vitality_side(tmp_pa
     items = graph_items(graph)
     assert items == ({"Candy Constellation - Hub Connection", "Candy Constellation - Area Key"} if keys
                      else {"Candy Constellation - Hub Connection"})
-    for multiworld in (original, tracker):
+    for multiworld in worlds:
         world = multiworld.worlds[1]
         state, _, _ = _swept_state(multiworld)
         raw = world._enemy_copy_ability_policy

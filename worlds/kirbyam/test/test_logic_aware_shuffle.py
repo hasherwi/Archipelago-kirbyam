@@ -1282,7 +1282,7 @@ def test_post_selection_chocolate_reports_actual_finite_roster_cut(monkeypatch):
     from .test_traversal import policy
 
     row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
-    raw = policy(1, minny=False, statues=True, weight=80, pool=["Burning", "Tornado"]).policy
+    raw = policy(1, statues=True, weight=80, pool=["Burning", "Tornado"]).policy
     graph_constraint = logic_aware_shuffle._graph_constraint(
         row["id"], traversal_rules.target_graphs(row, False),
         lambda candidate: traversal_rules.target_applies(row, candidate),
@@ -1307,7 +1307,7 @@ def test_post_selection_chocolate_does_not_reset_exhausted_assignment_budget(mon
     from .test_traversal import policy
 
     row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
-    template = policy(1, minny=False, statues=True, weight=80, pool=["Smash", "Tornado"]).policy
+    template = policy(1, statues=True, weight=80, pool=["Smash", "Tornado"]).policy
     graph_constraint = logic_aware_shuffle._graph_constraint(
         row["id"], traversal_rules.target_graphs(row, False),
         lambda candidate: traversal_rules.target_applies(row, candidate),

@@ -52,10 +52,7 @@
       "native_world_map_door_index": 7,
       "native_world_map_door_name": "WORLDMAP_RAINBOW_ROUTE_NORTH",
       "ap_bit_index": 6,
-      "world_props_unlock_index": 13,
-      "compatibility_ap_bits": [
-        15
-      ]
+      "world_props_unlock_index": 13
     },
     {
       "location_key": "HUB_SWITCH_MUSTARD",

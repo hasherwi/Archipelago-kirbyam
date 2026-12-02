@@ -50,7 +50,7 @@ def fire_graph(area_keys=False):
 @pytest.mark.parametrize("statues", [False, True])
 def test_conditional_raw_policy_preserves_original_rule_and_independent_access(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = target_row()
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     assert rules.target_applies(before_master719(row), resolver) is applies
@@ -100,7 +100,7 @@ def test_conditional_raw_policy_preserves_original_rule_and_independent_access(
 @pytest.mark.parametrize("room_sanity,minor_chests", [(0, False), (1, True)])
 def test_actual_world_only_normalized_lower_entry_and_unchanged_fire_classification(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues, room_sanity, minor_chests):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)
     monkeypatch.setattr(KirbyAmWorld, "ENABLE_MINOR_CHESTS", minor_chests)
     world = make_world(mode, gating, accessibility="minimal", area_keys=area_keys,

@@ -27,7 +27,3 @@ HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY: Final[dict[str, int]] = {
     "HUB_SWITCH_OLIVE": 13,
     "HUB_SWITCH_CANDY": 14,
 }
-
-HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY: Final[dict[str, tuple[int, ...]]] = {
-    "HUB_SWITCH_RAINBOW_ROUTE_NORTH": (15,),
-}

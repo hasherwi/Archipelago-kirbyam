@@ -478,7 +478,6 @@ class KirbyAmWorld(World):
             mode = int(self.options.ability_randomization_mode.value)
             randomize_boss_spawned = bool(self.options.ability_randomization_boss_spawns.value)
             randomize_miniboss = bool(self.options.ability_randomization_minibosses.value)
-            randomize_minny = False  # Minny is no longer a configurable randomized source.
             randomize_non_ability = bool(self.options.ability_randomization_passive_enemies.value)
             randomize_statues = bool(self.options.ability_randomization_statues.value)
             no_ability_weight = int(self.options.ability_randomization_no_ability_weight.value)
@@ -487,7 +486,6 @@ class KirbyAmWorld(World):
                 mode,
                 randomize_boss_spawned,
                 randomize_miniboss,
-                include_minny=randomize_minny,
                 include_passive_enemies=randomize_non_ability,
                 no_ability_weight=no_ability_weight,
             )
@@ -501,7 +499,7 @@ class KirbyAmWorld(World):
                 self._enemy_copy_ability_policy,
                 lambda: build_enemy_copy_ability_policy(
                     self.random, mode, randomize_boss_spawned, randomize_miniboss,
-                    include_minny=False, include_passive_enemies=randomize_non_ability,
+                    include_passive_enemies=randomize_non_ability,
                     no_ability_weight=no_ability_weight,
                 ), randomize_statues, require_all_witnesses=True,
                 # Room16 adds a rare joint source constraint. Keep the existing
@@ -534,20 +532,18 @@ class KirbyAmWorld(World):
             if mode == AbilityRandomizationMode.option_off:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: off "
-                    "(%s whitelist entries, minny=%s, statues=%s, no_ability_weight=%s)",
+                    "(%s whitelist entries, statues=%s, no_ability_weight=%s)",
                     self.player,
                     len(allowed_abilities),
-                    randomize_minny,
                     randomize_statues,
                     no_ability_weight,
                 )
             elif mode == AbilityRandomizationMode.option_shuffled:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: shuffled "
-                    "(%s whitelist entries, minny=%s, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
+                    "(%s whitelist entries, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
                     self.player,
                     len(allowed_abilities),
-                    randomize_minny,
                     randomize_non_ability,
                     randomize_statues,
                     no_ability_weight,
@@ -572,10 +568,9 @@ class KirbyAmWorld(World):
             else:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: completely_random "
-                    "(%s whitelist entries, minny=%s, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
+                    "(%s whitelist entries, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
                     self.player,
                     len(allowed_abilities),
-                    randomize_minny,
                     randomize_non_ability,
                     randomize_statues,
                     no_ability_weight,

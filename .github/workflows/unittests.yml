@@ -4,6 +4,7 @@
 name: unittests
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -31,13 +32,14 @@ on:
       - '.github/workflows/unittests.yml'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'push' && github.sha || github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: true
 
 permissions: {}
 
 jobs:
   unit:
+    if: github.event_name != 'workflow_dispatch'
     # Preserve the check identity while avoiding unavailable hosted ARM capacity.
     runs-on: ${{ matrix.runner || matrix.os }}
     name: Test Python ${{ matrix.python.version }} ${{ matrix.os }}
@@ -82,6 +84,7 @@ jobs:
         pytest -n auto --dist worksteal
 
   hosting:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     name: Test hosting with ${{ matrix.python.version }} on ${{ matrix.os }}
 
@@ -134,9 +137,19 @@ jobs:
           python -m pip install -r ci-requirements.txt
           python ModuleUpdate.py --yes --force --append "WebHostLib/requirements.txt"
           python Launcher.py --update_settings
+      - name: KirbyAM exhaustive health and generation matrix
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          AP_TEST_WORLDS: kirbyam
+        run: >-
+          python -m pytest worlds/kirbyam/test/test_health_range.py
+          worlds/kirbyam/test/test_health_option_matrix.py
+          --kirby-exhaustive -n auto --dist worksteal --durations=20
       - name: KirbyAM fast path
+        if: github.event_name != 'workflow_dispatch'
         env:
           AP_TEST_WORLDS: kirbyam
         run: python -m pytest worlds/kirbyam/test -n auto --dist worksteal --durations=20
       - name: Standard server item-history integration
+        if: github.event_name != 'workflow_dispatch'
         run: python -m pytest test/multiworld/test_multiserver_received_items.py

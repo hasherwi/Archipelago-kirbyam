@@ -185,7 +185,7 @@ def test_actual_world_binds_only_chest_and_preserves_progression(
 @pytest.mark.parametrize('mode,pool,weight,ability', POLICIES)
 @pytest.mark.parametrize('gating', [0, 1])
 def test_actual_world_uncertain_enemy_policies_use_native_statues(monkeypatch, mode, pool, weight, ability, gating):
-    resolver = policy(mode, pool=pool, weight=weight, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', ability_randomization_no_ability_weight=weight)
     chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
@@ -390,7 +390,7 @@ def test_only_finite_doo_can_promote_each_reviewed_chocolate_ability(
 
     from ..ability_randomization import build_enemy_copy_ability_policy
 
-    raw = build_enemy_copy_ability_policy(random.Random(attempt), 1, True, False, False,
+    raw = build_enemy_copy_ability_policy(random.Random(attempt), 1, True, False,
                                           include_passive_enemies=True, no_ability_weight=89)
     assert raw["seed"] == policy_seed
     resolver = SourcePolicy(raw, True)

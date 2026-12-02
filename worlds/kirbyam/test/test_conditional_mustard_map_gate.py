@@ -37,7 +37,7 @@ def target_row():
 @pytest.mark.parametrize('statues', [False, True])
 def test_map_conditional_policy_and_independent_entry_matrix(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = target_row()
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
     assert rules.target_applies(row, resolver) is applies
@@ -86,7 +86,7 @@ def test_map_conditional_policy_and_independent_entry_matrix(
 @pytest.mark.parametrize('room_sanity', [0, 1])
 def test_actual_world_wires_only_map_and_preserves_ufo_progression(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues, room_sanity):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     # A controlled production policy exercises the real generate/create/set-rules
     # lifecycle. Minimal accessibility keeps unrelated finite-source gates from
     # rejecting these deliberately restricted assignment pools.
@@ -141,7 +141,7 @@ def test_map_graph_requires_finite_source_and_carries_equipment(area_keys, gatin
             if route.room_transition] == [(590, 534), (534, 310)]
     assert [route.capability for route in graph.routes if route.capability] == ['switch_310_ufo_top_charge']
     assert all(route.opens is None for route in graph.routes)
-    resolver = policy(1, pool=['UFO'], minny=False)
+    resolver = policy(1, pool=['UFO'])
     owned = frozenset({'UFO Ability'})
     target, = graph.required_targets
     result = graph.evaluate(resolver, owned, gating)

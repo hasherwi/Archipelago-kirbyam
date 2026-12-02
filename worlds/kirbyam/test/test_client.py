@@ -1652,8 +1652,8 @@ async def test_poll_hub_switch_reads_existing_saved_bits_without_migration(
 
 
 @pytest.mark.asyncio
-async def test_poll_hub_switch_bit15_fallback_sends_rainbow_route_north(mock_bizhawk_context):
-    """Compatibility: transport bit 15 should still register Rainbow Route North."""
+async def test_poll_hub_switch_ignores_retired_bit15_and_reports_canonical_rainbow_route_north(mock_bizhawk_context):
+    """Only canonical bit 6 reports the Rainbow Route North switch."""
     client = KirbyAmClient()
     client.initialize_client()
 
@@ -1665,10 +1665,14 @@ async def test_poll_hub_switch_bit15_fallback_sends_rainbow_route_north(mock_biz
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send:
         mock_read.side_effect = [
             [(0).to_bytes(4, 'little')],
-            [((1 << 15)).to_bytes(4, 'little')],
+            [(1 << 15).to_bytes(4, 'little')],
+            [((1 << 15) | (1 << 6)).to_bytes(4, 'little')],
         ]
 
         await client._poll_hub_switch_locations(mock_bizhawk_context)
+        await client._poll_hub_switch_locations(mock_bizhawk_context)
+
+        mock_send.assert_not_awaited()
         await client._poll_hub_switch_locations(mock_bizhawk_context)
 
     mock_send.assert_awaited_once_with([
@@ -3602,7 +3606,7 @@ async def test_deliver_items_skips_already_acked_trap_when_rom_counter_not_advan
         Mock(item=3860032, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 1
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3640,7 +3644,7 @@ async def test_deliver_items_skips_already_acked_trap_when_rom_counter_already_a
         Mock(item=3860032, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 0
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3679,7 +3683,7 @@ async def test_deliver_items_skips_already_acked_filler_when_rom_counter_not_adv
         Mock(item=filler_item_id, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 1
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3722,7 +3726,7 @@ async def test_deliver_items_replays_progression_when_rom_counter_not_advanced(m
         Mock(item=replayable_item_id, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 1
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -4738,7 +4742,6 @@ def test_log_slot_metadata_once_emits_file_only_diagnostics(mock_bizhawk_context
         "ability_randomization_mode": 1,
         "ability_randomization_boss_spawns": True,
         "ability_randomization_minibosses": False,
-        "ability_randomization_minny": False,
         "ability_randomization_passive_enemies": False,
         "ability_randomization_no_ability_weight": 55,
         "ability_randomization_statues": False,

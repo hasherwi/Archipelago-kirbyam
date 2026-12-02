@@ -151,6 +151,17 @@ class TestRangedCompletionContract(unittest.TestCase):
                 self.assertEqual(installer_probe(target, policy, area_keys=keys, reachable=access), (True, True))
                 self.assertEqual(installer_probe(target, policy, area_keys=keys, reachable=wrong), (True, False))
 
+    def test_mustard_map_local_fire_requires_its_independent_approach_and_permission(self) -> None:
+        target = TARGETS["switch_310_mustard_map"]
+        approach = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_HUB_4"})
+        owned = frozenset({"Fire Ability"})
+        policy = SYNTHETIC["singleton_Fire"]
+        for keys in (False, True):
+            self.assertEqual(installer_probe(target, policy, area_keys=keys, reachable=approach, owned=owned),
+                             (True, True))
+            self.assertEqual(installer_probe(target, policy, area_keys=keys, reachable=approach), (True, False))
+            self.assertEqual(installer_probe(target, policy, area_keys=keys, owned=owned), (True, False))
+
     def test_summary_is_bounded_and_deterministic(self) -> None:
         summary = status_tool.format_summary(REPORT)
         self.assertEqual(summary, status_tool.format_summary(status_tool.build_status()))
@@ -189,11 +200,35 @@ class TestSyntheticProfileInstaller(unittest.TestCase):
         resolver = SYNTHETIC[self.profile]
         # Independent reading of the declared raw-source condition, not accepting
         # arbitrary installer outcomes or treating a permission filter as equipment.
-        expected = not conditions or any(
+        expected_base = not conditions or any(
             len(grant := resolver.grant(entry["source_key"], lambda _: True).guaranteed) == 1
             and grant <= set(entry.get("abilities", [entry.get("ability")])) for entry in conditions
         )
         recorded = next(row for row in REPORT["targets"] if row["id"] == self.target_id)
+        # Evaluate authored conditional profiles independently of the production
+        # graph selector. A mode match alone does not qualify the local Fire
+        # witness: it needs the guaranteed fixed grant from its named source.
+        expected_mode_scoped = False
+        for route in row.get("conditional_routes", ()):
+            activation = route["activation"]
+            if resolver.mode not in activation.get("fixed_source_modes", ()):
+                continue
+            if any(type(resolver.policy.get(key)) is not type(value) or resolver.policy.get(key) != value
+                   for key, value in activation.get("source_policy_values", {}).items()):
+                continue
+            for witness in route["witnesses"]:
+                source = witness["graph"].get("requires_guaranteed_source")
+                if not activation.get("requires_guaranteed_witness") or source is None:
+                    expected_mode_scoped = True
+                    break
+                grant = resolver.grant(source["source_key"], lambda _: True)
+                if (grant.guaranteed == frozenset({source["ability"]})
+                        and not (source.get("fixed") and grant.randomized)):
+                    expected_mode_scoped = True
+                    break
+        expected = expected_base or expected_mode_scoped
+        self.assertEqual(self.profile in recorded["synthetic_base_applicable_profiles"], expected_base)
+        self.assertEqual(self.profile in recorded["synthetic_mode_scoped_profiles"], expected_mode_scoped)
         self.assertEqual(self.profile in recorded["synthetic_applicable_profiles"], expected)
         installed, base_true_result = installer_probe(row, resolver)
         self.assertIs(installed, expected or bool(row.get("fail_closed")))

@@ -7178,6 +7178,85 @@
               ]
             }
           ]
+        },
+        {
+          "integrated_sha256": "66516aa6a22c87a0f71d9082d6ee96b77b6bc34b99d62412495dc8226bb6359c",
+          "previous_sha256": "3358a7d70eed59d6637b17fbb2deaadd02a78c76776b2832dd82d84ffab87eca",
+          "reverse_slices": [
+            {
+              "start": 50,
+              "stop": 51,
+              "current": [
+                "from .generated_hub_switch_contract import HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY\n"
+              ],
+              "main": [
+                "from .generated_hub_switch_contract import (\n",
+                "    HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,\n",
+                "    HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY,\n",
+                ")\n"
+              ]
+            },
+            {
+              "start": 257,
+              "stop": 257,
+              "current": [],
+              "main": [
+                "    \"ability_randomization_minny\",\n"
+              ]
+            },
+            {
+              "start": 713,
+              "stop": 713,
+              "current": [],
+              "main": [
+                "            for compatibility_bit in HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY.get(location_key, ()):\n",
+                "                self._hub_switch_location_ids_by_bit[compatibility_bit] = [location_id]\n"
+              ]
+            },
+            {
+              "start": 801,
+              "stop": 801,
+              "current": [],
+              "main": [
+                "        # Compatibility alias retained for tests and diagnostics that still use old naming.\n",
+                "        self._acknowledged_trap_indices: set[int] = self._acknowledged_non_redeliverable_indices\n"
+              ]
+            },
+            {
+              "start": 1105,
+              "stop": 1105,
+              "current": [],
+              "main": [
+                "    def _record_acknowledged_trap_index(self, ctx: \"BizHawkClientContext\", delivered_index: int) -> None:\n",
+                "        \"\"\"Compatibility wrapper for historical trap-only naming.\"\"\"\n",
+                "        self._record_acknowledged_non_redeliverable_index(ctx, delivered_index)\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 1117,
+              "stop": 1117,
+              "current": [],
+              "main": [
+                "\n",
+                "    def _is_acknowledged_trap_index(self, ctx: \"BizHawkClientContext\", delivered_index: int) -> bool:\n",
+                "        \"\"\"Compatibility wrapper for historical trap-only naming.\"\"\"\n",
+                "        return self._is_acknowledged_non_redeliverable_index(ctx, delivered_index)\n"
+              ]
+            },
+            {
+              "start": 2650,
+              "stop": 2650,
+              "current": [],
+              "main": [
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        if not isinstance(slot_data, dict) or \"starting_area_key_bitfield\" not in slot_data:\n",
+                "            # Old seeds have no transition event ring and must remain compatible.\n",
+                "            return\n",
+                "\n"
+              ]
+            }
+          ]
         }
       ]
     },

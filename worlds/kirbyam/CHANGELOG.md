@@ -72,6 +72,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 ### Internal Changes
 - Use a single current color catalog and seed/ROM protocol at the 1.0.0 boundary. Older unsupported seed and patch formats must be regenerated.
 - Keep the full health option matrix available on demand; use smaller default generation runs, shared route comparisons, and opt-in verbose test logs.
+- Run representative health archives on pull requests; make the exhaustive health job manually runnable and share Candy East and Tracker test setup.
+- Remove retired Minny configuration, obsolete client and switch aliases, and ignored legacy ROM-builder arguments.
 - Reject invalid authored region exits and verify Item Links in an actual mixed three-player archive.
 - Remove the retired One-Hit Mode option and use explicit minimum and maximum health throughout generation and packaged tests.
 - Use the Full Completion manifest for native chest, room, switch, and shard obligations, and fix the reconnect test fixture to exercise the current client admission interface.

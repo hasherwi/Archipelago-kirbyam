@@ -77,7 +77,7 @@ def test_full_generation_accessibility_and_slot_contract(tmp_path: Path, mode: i
     decoded = load_multidata_from_archive(archive)
     slot = decoded["slot_data"][1]
     assert "ability_randomization_minny" not in slot
-    assert slot["enemy_copy_ability_policy"]["ability_randomization_minny"] is False
+    assert "ability_randomization_minny" not in slot["enemy_copy_ability_policy"]
     assert (3860123 in decoded["precollected_items"][1]) is False
     assert 3860108 not in decoded["precollected_items"][1]  # Stone is now progression.
     assert (3860123 in [item[0] for item in decoded["locations"][1].values()]) == bool(gating)
@@ -177,7 +177,7 @@ def test_mustard_cross_side_recovery_still_needs_local_minny_and_permission(gati
 
     target = "mini_321_cross_to_right:target"
     graph = room_traversal_graph("mini_321_cross_to_right", "local")
-    resolver = policy(2, minny=False, weight=100)
+    resolver = policy(2, weight=100)
     owned = frozenset({"Mini Ability"})
     assert graph.evaluate(resolver, owned, gating).reaches(target)
     assert graph.evaluate(resolver, frozenset(), gating).reaches(target) is (not gating)
@@ -198,7 +198,7 @@ def test_mustard_cross_side_requires_supported_guaranteed_recovery(
     from .test_traversal import policy
 
     graph = room_traversal_graph("mini_321_cross_to_right", "local")
-    resolver = policy(2, minny=False, weight=100)
+    resolver = policy(2, weight=100)
     outcomes = {
         "absent": Grant(frozenset()),
         "wrong_ability": Grant(frozenset({"Stone"})),

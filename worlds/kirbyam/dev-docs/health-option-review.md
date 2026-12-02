@@ -98,4 +98,10 @@ and packaged base patch are unchanged by this PR.
 
 ## Running the current health tests
 
-The normal Kirby test run covers boundary pool profiles, every trap percentage's rounding rule, and one archive per scenario. Use `python -m pytest worlds/kirbyam/test/test_health_option_matrix.py --kirby-exhaustive --durations=20` to cross all health ranges and archived scenarios. Add `--kirby-debug-log` when a detailed per-test disk log is useful.
+The PR suite covers all HP pairs with cheap assertions, representative solo archives, and one archive per cross-option scenario. Run the **unittests** workflow manually for the exhaustive health matrix, or locally run:
+
+```sh
+python -m pytest worlds/kirbyam/test/test_health_range.py worlds/kirbyam/test/test_health_option_matrix.py --kirby-exhaustive --durations=20
+```
+
+Add `--kirby-debug-log` for a detailed per-test disk log.

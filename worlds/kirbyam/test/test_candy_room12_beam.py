@@ -28,8 +28,8 @@ def test_requires_actual_local_beam_not_normal_or_permission(area_keys):
     row = next(row for row in room_traversal_targets("block") if row["id"] == TARGET)
     graph = room_traversal_graph(TARGET, "local_beam", area_keys)
     chest, = graph.required_targets
-    normal = policy(0, minny=False)
-    wrong_source = policy(1, pool=["Fire"], minny=False)
+    normal = policy(0)
+    wrong_source = policy(1, pool=["Fire"])
     assert CAPABILITY_ABILITIES[TARGET] == {"Beam"}
     assert target_applies(row, normal)
     assert not target_applies(row, wrong_source)
@@ -43,7 +43,7 @@ def test_requires_actual_local_beam_not_normal_or_permission(area_keys):
 
 @pytest.mark.parametrize("mode,pool,supported", [(0, None, True), (1, ["Beam"], True), (1, ["Fire"], False)])
 def test_world_rule_only_adds_witness_to_this_chest(monkeypatch, mode, pool, supported):
-    resolved = policy(mode, pool=pool, minny=False)
+    resolved = policy(mode, pool=pool)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolved.policy)
     world = make_world(mode, False, accessibility="minimal", room_sanity=1, area_keys=0)
     mw = world.multiworld
@@ -81,8 +81,8 @@ def test_local_ranged_requires_real_source_and_respects_permission(monkeypatch, 
     row = next(row for row in room_traversal_targets("block") if row["id"] == TARGET)
     graph = room_traversal_graph(TARGET, "local_" + ability.lower(), False)
     chest_node, = graph.required_targets
-    resolved = policy(mode, pool=[ability], weight=0, minny=False)
-    wrong_source = policy(mode, pool=["Fire"], weight=0, minny=False)
+    resolved = policy(mode, pool=[ability], weight=0)
+    wrong_source = policy(mode, pool=["Fire"], weight=0)
     assert CAPABILITY_ABILITIES[TARGET + "_" + ability.lower()] == {ability}
     assert target_applies(row, resolved)
     assert not target_applies(row, wrong_source)
@@ -108,7 +108,7 @@ def test_local_ranged_requires_real_source_and_respects_permission(monkeypatch, 
 @pytest.mark.parametrize("pool,weight", [(["Beam", "UFO"], 0), (["UFO"], 100), (["Beam"], 50)])
 def test_unverified_completely_random_keeps_legacy_rule(monkeypatch, pool, weight):
     row = next(row for row in room_traversal_targets("block") if row["id"] == TARGET)
-    resolved = policy(2, pool=pool, weight=weight, minny=False)
+    resolved = policy(2, pool=pool, weight=weight)
     assert not target_applies(row, resolved)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolved.policy)
     world = make_world(2, True, accessibility="minimal", room_sanity=0, area_keys=0,
@@ -134,7 +134,7 @@ def test_candy_conditional_progression_only_for_gated_guaranteed_source(ability)
         world = SimpleNamespace(
             ENABLE_MINOR_CHESTS=enabled,
             _ability_gating_enabled=lambda: gating,
-            _enemy_copy_ability_policy=policy(mode, pool=pool, weight=weight, minny=False).policy,
+            _enemy_copy_ability_policy=policy(mode, pool=pool, weight=weight).policy,
         )
         assert candy912_source_is_progression(world, ability) is expected
 
@@ -144,7 +144,7 @@ def test_controlled_shuffled_source_full_fill_keeps_permission_outside_own_chest
         tmp_path, monkeypatch, ability, code):
     from BaseClasses import CollectionState
 
-    resolved = policy(1, pool=[ability], weight=0, minny=False)
+    resolved = policy(1, pool=[ability], weight=0)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolved.policy)
     worlds = capture_generated_worlds(monkeypatch)
     player = tmp_path / "player.yaml"
@@ -178,13 +178,13 @@ def test_controlled_shuffled_source_full_fill_keeps_permission_outside_own_chest
 def test_linked_fuse_policy_only_when_no_stock_witness(mode, pool, weight, minor_chests, want):
     from ..conditional_routes import CANDY_FUSE as candy912_fuse
 
-    original = policy(mode, pool=pool, weight=weight, minny=False).policy
+    original = policy(mode, pool=pool, weight=weight).policy
     baseline = deepcopy(original)
     linked = candy912_fuse.needs_linked_fuse(original, minor_chests=minor_chests)
     assert original == baseline and candy912_fuse.SLOT_KEY not in original
     assert linked is want
     row = next(row for row in room_traversal_targets("block") if row["id"] == TARGET)
-    graphs = candy912_fuse.target_graphs(row, linked, policy(mode, pool=pool, weight=weight, minny=False))
+    graphs = candy912_fuse.target_graphs(row, linked, policy(mode, pool=pool, weight=weight))
     expected = (candy912_fuse.graph(),) if want else ()
     if pool == ["Fire"] and want:
         expected += (candy912_fuse.fire_graph(),)
@@ -242,10 +242,10 @@ def test_supplemental_fire_exact_source_permission_and_linked_scope(mode):
     from ..conditional_routes import CANDY_FUSE as candy912_fuse
 
     row = {"id": TARGET}
-    fire = policy(mode, pool=["Fire"], weight=0, minny=False)
-    no_fire = policy(mode, pool=["Sword"], weight=0, minny=False)
-    mixed = policy(2, pool=["Fire", "Beam"], weight=0, minny=False)
-    fallible = policy(2, pool=["Fire"], weight=20, minny=False)
+    fire = policy(mode, pool=["Fire"], weight=0)
+    no_fire = policy(mode, pool=["Sword"], weight=0)
+    mixed = policy(2, pool=["Fire", "Beam"], weight=0)
+    fallible = policy(2, pool=["Fire"], weight=20)
     normal, graph = candy912_fuse.target_graphs(row, True, fire)
     assert normal is candy912_fuse.graph()
     assert not candy912_fuse.target_graphs(row, candy912_fuse.enabled({}), fire)

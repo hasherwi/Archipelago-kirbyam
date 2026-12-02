@@ -103,7 +103,6 @@ def _build_representative_slot_data() -> dict[str, object]:
         AbilityRandomizationMode.option_shuffled,
         include_boss_spawns=True,
         include_minibosses=False,
-        include_minny=False,
         no_ability_weight=55,
     )
     return _normalize_slot_data_for_snapshot(KirbyAmWorld.fill_slot_data(world))

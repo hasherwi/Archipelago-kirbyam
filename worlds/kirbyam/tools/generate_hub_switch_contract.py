@@ -37,8 +37,13 @@ def _validate_contract(contract: dict[str, Any], locations: dict[str, Any]) -> l
     seen_runtime_bits: set[int] = set()
     seen_world_props_unlock_indices: set[int] = set()
 
+    required_fields = {"location_key", "native_world_map_door_index", "native_world_map_door_name",
+                       "ap_bit_index", "world_props_unlock_index"}
+    allowed_fields = required_fields | {"runtime_ap_bit_index", "runtime_bit_reason"}
     normalized: list[dict[str, Any]] = []
     for raw in entries:
+        if not isinstance(raw, dict) or not required_fields <= raw.keys() <= allowed_fields:
+            raise ValueError("Invalid Hub switch contract entry fields")
         location_key = str(raw["location_key"])
         door_index = int(raw["native_world_map_door_index"])
         door_name = str(raw["native_world_map_door_name"])
@@ -54,7 +59,6 @@ def _validate_contract(contract: dict[str, Any], locations: dict[str, Any]) -> l
         if runtime_bit in seen_runtime_bits:
             raise ValueError("Duplicate runtime AP bit")
         seen_runtime_bits.add(runtime_bit)
-        compatibility_bits = tuple(int(v) for v in raw.get("compatibility_ap_bits", []))
 
         if location_key not in locations:
             raise ValueError(f"Contract references missing location key: {location_key}")
@@ -88,7 +92,6 @@ def _validate_contract(contract: dict[str, Any], locations: dict[str, Any]) -> l
                 "ap_bit_index": ap_bit,
                 "runtime_ap_bit_index": runtime_bit,
                 "world_props_unlock_index": world_props_unlock_index,
-                "compatibility_ap_bits": compatibility_bits,
             }
         )
 
@@ -97,12 +100,6 @@ def _validate_contract(contract: dict[str, Any], locations: dict[str, Any]) -> l
     catalog_keys = {key for key, meta in locations.items() if meta.get("category") == "HUB_SWITCH"}
     if {entry["location_key"] for entry in normalized} != catalog_keys:
         raise ValueError("Hub contract must cover every Big Switch in the location catalog")
-    assigned_transport_bits = set(seen_runtime_bits)
-    for entry in normalized:
-        for bit in entry["compatibility_ap_bits"]:
-            if not 0 <= bit < 32 or bit in assigned_transport_bits:
-                raise ValueError("Invalid or already assigned hub compatibility bit")
-            assigned_transport_bits.add(bit)
     return normalized
 
 
@@ -123,16 +120,6 @@ def _build_python_output(entries: list[dict[str, Any]]) -> str:
     lines.append("HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY: Final[dict[str, int]] = {")
     for entry in entries:
         lines.append(f"    \"{entry['location_key']}\": {entry['runtime_ap_bit_index']},")
-    lines.append("}")
-    lines.append("")
-    lines.append("HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY: Final[dict[str, tuple[int, ...]]] = {")
-    for entry in entries:
-        compatibility_bits: tuple[int, ...] = entry["compatibility_ap_bits"]
-        if compatibility_bits:
-            bit_values = ", ".join(str(v) for v in compatibility_bits)
-            if len(compatibility_bits) == 1:
-                bit_values += ","
-            lines.append(f"    \"{entry['location_key']}\": ({bit_values}),")
     lines.append("}")
     lines.append("")
     return "\n".join(lines)

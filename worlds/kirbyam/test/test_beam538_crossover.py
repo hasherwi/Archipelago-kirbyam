@@ -47,7 +47,7 @@ def beam_graph(area_keys=False):
 @pytest.mark.parametrize('area_keys', [False, True])
 @pytest.mark.parametrize('statues', [False, True])
 def test_always_installed_optional_source_rule(monkeypatch, mode, pool, weight, supported, gating, area_keys, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = target_row()
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
     assert rules.target_applies(row, resolver)  # Unsupported policies are NOT skipped.
@@ -96,7 +96,7 @@ def test_missing_policy_also_closes_new_edge(monkeypatch, raw):
     (0, 0, False, 0), (1, 1, False, 1), (1, 0, True, 1), (0, 1, True, 0)])
 def test_actual_normalized_edge_preserves_corridors_checks_keys_and_classification(
         monkeypatch, mode, pool, weight, supported, gating, area_keys, disabled, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     set_rule_test_policy(monkeypatch, lambda *a, **k: resolver.policy)
     monkeypatch.setattr(KirbyAmWorld, 'ENABLE_MINOR_CHESTS', not disabled)
     world = make_world(mode, gating, accessibility='minimal', area_keys=area_keys,
