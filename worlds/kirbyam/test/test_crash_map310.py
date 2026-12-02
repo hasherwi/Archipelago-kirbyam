@@ -88,13 +88,9 @@ def test_map_conditional_policy_and_independent_entry_matrix(
 
 
 @pytest.mark.parametrize('mode,pool,weight,applies', POLICIES)
-@pytest.mark.parametrize('gating', [0, 1])
-@pytest.mark.parametrize('area_keys', [0, 1])
-@pytest.mark.parametrize('statues', [0, 1])
-@pytest.mark.parametrize('room_sanity', [0, 1])
-@pytest.mark.parametrize('start_with_all_maps', [0, 1])
 def test_actual_world_wires_only_map_and_preserves_crash_progression(
-        monkeypatch, mode, pool, weight, applies, gating, area_keys, statues, room_sanity, start_with_all_maps):
+        monkeypatch, mode, pool, weight, applies, mustard_map_with_maps):
+    gating, area_keys, statues, room_sanity, start_with_all_maps = mustard_map_with_maps
     resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     # A controlled production policy exercises the real generate/create/set-rules
     # lifecycle. Minimal accessibility keeps unrelated finite-source gates from

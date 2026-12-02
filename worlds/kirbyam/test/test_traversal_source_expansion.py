@@ -121,17 +121,26 @@ def catalog_resolvers() -> tuple[SourcePolicy, ...]:
 @pytest.mark.parametrize("target,witness", catalog_graphs())
 def test_reviewed_graphs_match_reference(target: str, witness: str,
                                          catalog_resolvers: tuple[SourcePolicy, ...]) -> None:
-    # Report a single test per witness, retaining every exact policy/option proof.
+    # With every ability permission owned, gating off repeated the same source
+    # searches. Keep both retry modes for every policy, then make gating earn its
+    # coverage by withholding ability permissions while retaining route items.
     for area_keys in (False, True):
         graph = room_traversal_graph(target, witness, area_keys)
-        owned = graph_items(graph) | ALL_PERMISSIONS
-        for index, resolved in enumerate(catalog_resolvers):
-            for gating, retries in product((False, True), repeat=2):
+        route_items = graph_items(graph)
+        owned = route_items | ALL_PERMISSIONS
+        for spec, resolved in zip(POLICIES, catalog_resolvers, strict=True):
+            mode, statues, _, weight = spec
+            checks = [("full permissions", owned, False), ("full permissions", owned, True)]
+            if mode == 0 or (mode == 2 and statues and weight == 50):
+                # Stock grants exercise deterministic acquisition. The 50% live
+                # statue policy exercises the missing-permission retry path.
+                checks.append(("missing ability permissions", route_items - ALL_PERMISSIONS, mode == 2))
+            for permissions, inventory, retries in checks:
                 try:
-                    assert_equivalent(graph, resolved, owned, gating, retries)
+                    assert_equivalent(graph, resolved, inventory, True, retries)
                 except AssertionError as exc:
-                    exc.add_note(f"{target}/{witness}: policy={POLICIES[index]!r}, "
-                                 f"Area Keys={area_keys}, gating={gating}, retries={retries}")
+                    exc.add_note(f"{target}/{witness}: policy={spec!r}, "
+                                 f"Area Keys={area_keys}, {permissions}, retries={retries}")
                     raise
 
 

@@ -49,6 +49,32 @@ def pytest_addoption(parser):
                     help="Write the detailed Kirby test log, including passing tests.")
 
 
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    # Every source-policy case runs with every pair of binary option values.
+    # RoomSanity and Start With All Maps are XOR columns of the three bases,
+    # so all four value combinations occur for any pair of columns.
+    for fixture, size in (("mustard_map_profile", 4), ("mustard_map_with_maps", 5)):
+        if fixture not in metafunc.fixturenames:
+            continue
+        from itertools import product
+
+        if metafunc.config.getoption("--kirby-exhaustive"):
+            profiles = tuple(product((0, 1), repeat=size))
+        else:
+            pairwise = (
+                (gating, keys, statues, gating ^ keys, gating ^ statues)[:size]
+                for gating, keys, statues in product((0, 1), repeat=3)
+            )
+            # Pin all settings on, the exact ungated/keys-off Cutter live statue
+            # exception with either map setting, and maps precollected by itself.
+            pinned = (
+                (1, 1, 1, 1, 1), (0, 0, 1, 0, 0),
+                (0, 0, 1, 0, 1), (0, 0, 0, 0, 1),
+            )
+            profiles = tuple(dict.fromkeys((*pairwise, *(profile[:size] for profile in pinned))))
+        metafunc.parametrize(fixture, profiles, ids=lambda row: "-".join(map(str, row)))
+
+
 def pytest_configure(config: pytest.Config) -> None:
     if not config.getoption("--kirby-debug-log"):
         return

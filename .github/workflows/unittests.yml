@@ -160,6 +160,16 @@ jobs:
         run: >-
           python -m pytest worlds/kirbyam/test/test_peg_traversal.py
           --kirby-exhaustive -k weight100_static_assignments
+      - name: KirbyAM exhaustive Mustard Map coverage
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          AP_TEST_WORLDS: kirbyam
+        run: >-
+          python -m pytest worlds/kirbyam/test/test_cutter_map310.py
+          worlds/kirbyam/test/test_cupid_map310.py
+          worlds/kirbyam/test/test_crash_map310.py
+          worlds/kirbyam/test/test_conditional_mustard_map_gate.py
+          --kirby-exhaustive -k test_actual_world -n auto --dist worksteal --durations=20
       - name: KirbyAM fast path
         if: github.event_name != 'workflow_dispatch'
         env:
