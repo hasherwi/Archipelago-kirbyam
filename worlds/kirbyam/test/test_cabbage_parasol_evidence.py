@@ -141,6 +141,9 @@ def _abilities_before_progression_migration(raw: bytes) -> bytes:
     raw = raw.replace(b'\r\n', b'\n')
     rows = json.loads(raw)
     assert (json.dumps(rows, indent=2) + '\n').encode() == raw
+    for name, row in rows.items():
+        if row["safe_to_gate"]:
+            assert row.pop("unlock_item") == f"ABILITY_UNLOCK_{name.upper()}"
     for name, routes in _ABILITY_PROGRESSIONS.items():
         assert rows[name].pop('progression_permission') == {
             'item': f'ABILITY_UNLOCK_{name.upper()}', 'routes': list(routes),

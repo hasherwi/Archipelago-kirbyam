@@ -8,12 +8,31 @@ _AUTHORED["switch_310_mustard_map"] = "9b25b5323c4d6137c5038764d8833e1da5547a63b
 _AUTHORED["wheel_108_chest"] = "dcb880961e3f0189cabfa2ef1bf2dde70b249295a982b568e8ea4016d6103fa6"
 
 
+def _restore_recorded_options(profile):
+    """Reverse the known option cleanup without relaxing witness hash checks."""
+    name = profile["contract"]
+    activation = profile["activation"]
+    if name in ("rainbow_wheel_race_west_live_statue", "mustard_map_hub4_live_cutter", "carrot_yellow_cupid"):
+        options = activation["fixture_options"]
+        assert "one_hit_mode" not in options
+        options["one_hit_mode"] = 0
+    if name == "carrot_yellow_cupid":
+        assert activation["fixture_only_options"] == ["minimum_health", "maximum_health", "enemy_health_multiplier"]
+        activation["fixture_only_options"] = ["minimum_health", "maximum_health", "one_hit_mode"]
+    if name == "mustard_map_local_kibble_fire":
+        assert activation == {"fixed_source_modes": [1], "requires_guaranteed_witness": True}
+        del activation["requires_guaranteed_witness"]
+        activation["fixture_options"] = {"enemy_health_multiplier": 100}
+
+
 def before_conditional_routes_target(row):
     if row["id"] not in _AUTHORED:
         assert "conditional_routes" not in row
         return row
     projected = deepcopy(row)
     profiles = projected.pop("conditional_routes")
+    for profile in profiles:
+        _restore_recorded_options(profile)
     if row["id"] == "switch_533_room16":
         later = {
             "mustard_room_4_16_stock_fire": "9f909e51aa01af5df8fb40dbd45608c8ab0bf3700641fe892ef0529c0cab3db5",

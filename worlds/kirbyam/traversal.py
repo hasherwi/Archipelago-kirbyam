@@ -16,14 +16,15 @@ from .master_source import (
     CARROT_HUB, CARROT_KEY, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_SOURCE, CENTRAL_REGION,
     CENTRAL_RETURN_EVENT, MASTER719_CAPABILITY, MASTER719_NODES, MASTER719_PREFIX, RAINBOW_WEST_HUB,
 )
-from .statue_seed import COPY_ABILITY_ROOM
 from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
 from .enemy_ability_runtime_patch import (
+    COPY_ABILITY_ROOM,
     _STATUE_TABLES,
     SHUFFLE_POOL_EXCHANGE, build_enemy_copy_runtime_patch_writes,
     build_enemy_source_runtime_config,
     build_statue_runtime_allowed_mask,
 )
+from .items import ABILITY_UNLOCK_ITEM_LABEL_BY_NAME
 
 
 def load_capability_catalog(payload: Any) -> tuple[
@@ -261,7 +262,7 @@ class SourcePolicy:
 def ability_permission(ability: str, owned: frozenset[str], gating: bool,
                        gateable_abilities: tuple[str, ...] = GATEABLE_ENEMY_COPY_ABILITIES) -> bool:
     """Match current runtime gateability without altering starting abilities."""
-    return not gating or ability not in gateable_abilities or f"{ability} Ability" in owned
+    return not gating or ability not in gateable_abilities or ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[ability] in owned
 
 
 @dataclass(frozen=True)

@@ -178,6 +178,31 @@ def test_invalid_permission_binding_fails_validation(replacement) -> None:
 
 
 
+def test_ability_unlock_manifest_preserves_public_item_ids_and_labels() -> None:
+    from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
+    from ..items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME
+
+    assert tuple(ABILITY_UNLOCK_ITEM_ID_BY_NAME) == GATEABLE_ENEMY_COPY_ABILITIES
+    assert ABILITY_UNLOCK_ITEM_ID_BY_NAME == {
+        name: 3860100 + ABILITY_NAME_TO_ID[name] for name in GATEABLE_ENEMY_COPY_ABILITIES
+    }
+    assert ABILITY_UNLOCK_ITEM_LABEL_BY_NAME == {name: f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES}
+
+
+@pytest.mark.parametrize("bad_binding", [None, "NOT_AN_ITEM", "BATTERY", "ABILITY_UNLOCK_FIRE"])
+def test_ability_unlock_manifest_rejects_missing_unknown_nonability_and_duplicate_bindings(bad_binding) -> None:
+    from ..enemy_ability_data import ABILITY_UNLOCK_ITEM_KEY_BY_NAME
+    from ..items import _resolve_ability_unlock_ids
+
+    keys = dict(ABILITY_UNLOCK_ITEM_KEY_BY_NAME)
+    if bad_binding is None:
+        del keys["Ice"]
+    else:
+        keys["Ice"] = bad_binding
+    with pytest.raises(ValueError, match="Kirby .*unlock item"):
+        _resolve_ability_unlock_ids(keys)
+
+
 def test_addresses_require_the_current_transport_and_native_groups() -> None:
     raw = load_json_data("addresses.json")
     transport, native, rom = _parse_address_catalog(raw)

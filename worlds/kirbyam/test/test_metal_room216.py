@@ -332,7 +332,7 @@ def test_local_smash_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
         resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
         assert resolver.grant("SIR_KIBBLE", lambda _: True).guaranteed == {"Smash"}
         assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(wanted)
-        assert not graph.evaluate(resolver, frozenset(), True).reaches(wanted)
+        assert graph.evaluate(resolver, frozenset(), bool(gating)).reaches(wanted) is not bool(gating)
         route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
         state = SimpleNamespace(has=lambda item, player: item in owned,
                                 can_reach_region=lambda region, player: region == OWNER)
@@ -382,7 +382,9 @@ def test_east_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, gating, k
         reaches = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node == wanted and p.carried_room_transitions == 3 for p in reaches.positions)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(wanted)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(wanted) == (
+                missing == "UFO Ability" and not gating
+            )
         for edge in graph.routes:
             assert not replace(graph, routes=tuple(r for r in graph.routes if r != edge)).evaluate(
                 resolver, owned, bool(gating), advanced_logic=False).reaches(wanted)
@@ -403,18 +405,8 @@ def test_east_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, gating, k
 FOLEY_HAMMER_WITNESS = "peppermint291_short_fixed_foley_hammer"
 
 
-@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_short_foley_hammer_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
-    from .test_cutter_progression import _generate
-    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
-
-    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
-                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
-                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
-    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (frozenset(decoded["locations"][1]), True)
+def assert_short_foley_hammer_matches_generator_and_tracker(worlds, gating, keys):
+    """Check the Peppermint 216 witness in the shared seed-176 archive."""
     check = data.locations[LOCATION]
     assert check.location_id == 3960572 and check.source_rom_offset == 0x8C1380
     graph = room_traversal_graph(TARGET, FOLEY_HAMMER_WITNESS, bool(keys))
@@ -429,14 +421,16 @@ def test_short_foley_hammer_matches_generator_and_tracker(tmp_path, monkeypatch,
     assert bank.target == wanted and bank.allowed_abilities == {"Hammer"} and bank.water_state == "dry"
     assert not any(edge.source == wanted for edge in graph.routes)
     owned = frozenset({"Hammer Ability"}) | (KEYS if keys else frozenset())
-    for world in (original, tracker):
+    for world in worlds:
         kirby = world.worlds[1]
         resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
         assert resolver.grant("FOLEY", lambda _: True).guaranteed == {"Hammer"}
         result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node == wanted and p.carried_room_transitions == 2 for p in result.positions)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(wanted)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(wanted) == (
+                missing == "Hammer Ability" and not gating
+            )
         assert not replace(graph, placements=()).evaluate(resolver, owned, bool(gating)).reaches(wanted)
         for edge in graph.routes:
             cut = replace(graph, routes=tuple(r for r in graph.routes if r != edge))

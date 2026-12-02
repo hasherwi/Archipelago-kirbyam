@@ -16,12 +16,12 @@ import logging
 from typing import Any, Callable
 
 from .enemy_ability_runtime_patch import (
+    COPY_ABILITY_ROOM,
     MAX_SHUFFLE_SOURCE_SWAPS, MAX_SHUFFLE_STATUE_RESERVATIONS, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS,
     SHUFFLE_STATUE_RESERVATIONS, shuffled_source_grants,
 )
 from .generation_logging import source_planning_failure
 from .peg_traversal import PEG_ROUTES, assignment_has_peg_witness, short_peg_graphs
-from .statue_seed import COPY_ABILITY_ROOM
 from .traversal import CAPABILITY_ABILITIES, Route, SourcePolicy, TraversalGraph, attack_provider
 from .traversal_data import graph_items, room_traversal_target, room_traversal_targets
 from .traversal_rules import graph_succeeds

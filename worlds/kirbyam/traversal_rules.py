@@ -6,8 +6,9 @@ from functools import lru_cache
 from typing import Any, Callable
 
 from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, load_json_data
-from .enemy_ability_data import ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
+from .enemy_ability_data import ABILITY_SOURCES
 from .generation_logging import log_generation_diagnostic
+from .items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME, ABILITY_UNLOCK_NAME_BY_ITEM_ID
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
     graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
@@ -45,7 +46,7 @@ def graph_succeeds(graph: TraversalGraph, policy: SourcePolicy, owned: frozenset
     return bool(graph.required_targets) and all(result.reaches(target) for target in graph.required_targets)
 
 
-_ABILITY_PERMISSION_ITEMS = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
+_ABILITY_PERMISSION_ITEMS = frozenset(ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.values())
 
 
 def witness_items(graphs: tuple[TraversalGraph, ...]) -> frozenset[str]:
@@ -198,7 +199,7 @@ def _compile_progression_permissions(
         key, names = binding["item"], binding["routes"]
         code = data.item_key_to_id.get(key) if isinstance(key, str) else None
         if (code is None or code in by_code or "Abilities" not in data.items[code].tags
-                or data.items[code].label != f"{ability} Ability"
+                or code != ABILITY_UNLOCK_ITEM_ID_BY_NAME.get(ability)
                 or not isinstance(names, list) or not names
                 or any(not isinstance(name, str) or name not in routes for name in names)
                 or len(set(names)) != len(names)):
@@ -260,7 +261,7 @@ def permission_is_progression(world: Any, item_code: int) -> bool:
     names = by_code.get(item_code)
     if names is None or not world._ability_gating_enabled():
         return False
-    ability = data.items[item_code].label.removesuffix(" Ability")
+    ability = ABILITY_UNLOCK_NAME_BY_ITEM_ID[item_code]
     return any(_permission_predicate(world, ability, routes[name], routes) for name in names)
 
 

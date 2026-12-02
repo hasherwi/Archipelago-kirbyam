@@ -50,7 +50,7 @@ from .groups import ITEM_GROUPS, LOCATION_GROUPS, resolve_item_group
 from .health import HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT, resolve_health_range
 from .item_pool_policy import ITEM_POOL_POLICY, trap_slots
 from .items import (
-    ABILITY_UNLOCK_NAME_BY_ITEM_ID,
+    ABILITY_UNLOCK_ITEM_LABEL_BY_NAME,
     KirbyAmItem,
     capture_pool_plando,
     capture_pool_plando_baseline,
@@ -421,8 +421,7 @@ class KirbyAmWorld(World):
         from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
         reserved.update(name for name, quantity in from_pool.items() if quantity > 0)
         reserved.update(raw_pool_plando_requests(self.options.plando_items.value))
-        candidates = [f"{ability} Ability" for ability in GATEABLE_ENEMY_COPY_ABILITIES
-                      if f"{ability} Ability" not in reserved]
+        candidates = [label for label in ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.values() if label not in reserved]
         if count > len(candidates):
             raise OptionError(
                 f"KirbyAM ({self.player_name}): random_starting_abilities requests {count}, "
@@ -909,7 +908,7 @@ class KirbyAmWorld(World):
                 ]
                 # A reconstructed seed retains its original gate catalog.
                 if (seed_gateable := getattr(self, "_seed_gateable_abilities", None)) is not None:
-                    seed_unlocks = {f"{name} Ability" for name in seed_gateable}
+                    seed_unlocks = {ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name] for name in seed_gateable}
                     non_filler_item_codes = [
                         code for code in non_filler_item_codes
                         if "Abilities" not in kirby_data.items[code].tags or self.item_id_to_name[code] in seed_unlocks
@@ -1322,10 +1321,7 @@ class KirbyAmWorld(World):
         else:
             slot_data["ability_gateable_abilities"] = []
         # Ownership is represented even when gates are disabled; it never equips.
-        slot_data["ability_unlock_items"] = dict(sorted(
-            (name, kirby_data.items[code].label)
-            for code, name in ABILITY_UNLOCK_NAME_BY_ITEM_ID.items()
-        ))
+        slot_data["ability_unlock_items"] = dict(sorted(ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.items()))
 
         # Tracker surface integration (Issue #114)
         # Expose all locations and rooms for tracker display

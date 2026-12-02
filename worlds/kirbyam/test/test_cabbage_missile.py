@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available, chocolate_policy_applies, finite_doo_graphs
 from .support import source_policy as permission_probe
@@ -219,7 +220,7 @@ def test_full_seed5_fill_uses_actual_policy_and_progression(tmp_path, monkeypatc
     archive = generate_archive_from_fixture(player, tmp_path / 'out', seed=5)
     decoded = load_multidata_from_archive(archive)
     raw = decoded['slot_data'][1]['enemy_copy_ability_policy']
-    assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == (
+    assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == current_expected_source_policy(
         json.loads(EVIDENCE.read_text())['source_policy'])
     assert SourcePolicy(raw).grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({'Missile'})
     assert decoded['locations'][1][3960511]

@@ -34,7 +34,6 @@ def simulate_stone_gating(monkeypatch: pytest.MonkeyPatch) -> None:
     gateable = tuple(sorted(set(GATEABLE_ENEMY_COPY_ABILITIES) | {"Stone"}))
     monkeypatch.setattr(enemy_ability_data, "GATEABLE_ENEMY_COPY_ABILITIES", gateable)
     monkeypatch.setattr(traversal, "GATEABLE_ENEMY_COPY_ABILITIES", gateable)
-    monkeypatch.setattr(rules, "GATEABLE_ENEMY_COPY_ABILITIES", gateable)
 
 
 @pytest.mark.parametrize("witness", WITNESSES)

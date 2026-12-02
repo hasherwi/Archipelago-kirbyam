@@ -399,18 +399,11 @@ def test_fixed_local_sparky_stone_uses_the_west_feeder_generation_and_tracker(tm
             assert 3960514 not in checks
 
 
-@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_fixed_local_cookin_smash_uses_only_the_west_feeder(tmp_path, monkeypatch, gating, keys):
-    from .test_cutter_progression import _generate
-    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+def assert_fixed_local_cookin_smash_uses_only_the_west_feeder(worlds, expected, monkeypatch, gating, keys):
+    """Check the distinct west-side bank using the shared seed-234 archive."""
+    from .test_standard_carry_seed_replay import _swept_state
     from ..traversal_data import has_graph_access
 
-    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
-                   ability_randomization_statues=1, ability_randomization_passive_enemies=0,
-                   ability_randomization_minibosses=0, room_sanity=0, accessibility="minimal")
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 234, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
     graph = room_traversal_graph(TARGET, "local_fixed_cookin_smash", bool(keys))
     assert graph.access_region == "REGION_RAINBOW_ROUTE/ROOM_1_38" and not graph_items(graph)
     assert graph.required_guaranteed_source == ("COOKIN", "Smash") and graph.requires_fixed_grant
@@ -421,11 +414,10 @@ def test_fixed_local_cookin_smash_uses_only_the_west_feeder(tmp_path, monkeypatc
     bank = graph.routes[-1]
     assert bank.allowed_abilities == {"Smash"} and bank.water_state == "dry" and bank.target == END
     assert all(route.source != END and route.opens is None for route in graph.routes)
-    expected = frozenset(decoded["locations"][1])
     assert 3960514 in expected
     owned = frozenset({"Smash Ability"})
 
-    for multiworld in (original, tracker):
+    for multiworld in worlds:
         state, reached, goal = _swept_state(multiworld)
         assert (reached, goal) == (expected, True)
         world = multiworld.worlds[1]
@@ -433,7 +425,7 @@ def test_fixed_local_cookin_smash_uses_only_the_west_feeder(tmp_path, monkeypatc
         assert resolver.grant("COOKIN", lambda _: True).guaranteed == {"Smash"}
         result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node == END and p.carried_room_transitions == 0 for p in result.positions)
-        assert not graph.evaluate(resolver, frozenset(), True).reaches(END)
+        assert graph.evaluate(resolver, frozenset(), bool(gating)).reaches(END) is not bool(gating)
         assert not replace(graph, placements=()).evaluate(resolver, owned, bool(gating)).reaches(END)
         assert has_graph_access(world, state, graph)
         with monkeypatch.context() as no_target:
@@ -485,7 +477,7 @@ def test_local_sparky_ufo_checks_exact_beginning_notes_from_independent_west(tmp
         result = g.evaluate(resolver, permission, bool(gating))
         assert any(p.node == END and p.equipped == "UFO" and p.carried_room_transitions == 0
                    for p in result.positions)
-        assert not g.evaluate(resolver, frozenset(), True).reaches(END)
+        assert g.evaluate(resolver, frozenset(), bool(gating)).reaches(END) is not bool(gating)
         for route in g.routes:
             scoped = replace(g, routes=tuple(edge for edge in g.routes if edge != route))
             assert not scoped.evaluate(resolver, permission, False).reaches(END)

@@ -57,7 +57,7 @@ async def test_ack_sounds_not_writes_or_replay_even_for_same_item(receipt_env, s
     await drain(restarted, ctx, restored, display)
     assert not restarted._receipt_sounds.pending
     # Outgoing ItemSend JSON is not a local receipt.
-    restarted._maybe_queue_self_send_fallback_item(ctx, {
+    restarted.on_package(ctx, "PrintJSON", {
         "type": "ItemSend", "receiving": ctx.slot + 1,
         "item": NetworkItem(3860025, 3960004, ctx.slot, 1),
     })

@@ -9,7 +9,7 @@ from .conftest import admit_test_slot
 from ..client import KirbyAmClient, _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX
 from ..data import data
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
-from ..narcolepsy import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
+from ..receipts import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
 from ..random_teleport import RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET
 from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS, PHONE_ENABLED_CONFIG
 from ..completion import FULL_COMPLETION_MARKER, FULL_COMPLETION_MARKER_OFFSET

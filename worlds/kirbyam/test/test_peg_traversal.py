@@ -729,19 +729,8 @@ def test_short_ordinary_ufo_stone_matches_generator_and_tracker(tmp_path, monkey
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(peg.target)
 
 
-@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_fixed_foley_hammer_routes_match_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
-    from .test_cutter_progression import _generate
-    from .test_standard_carry_seed_replay import _rebuild_filled_archive
-
-    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
-                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
-                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
-    worlds = (original, tracker)
-    expected = frozenset(decoded["locations"][1])
+def assert_fixed_foley_hammer_routes(worlds, expected, monkeypatch, gating, keys):
+    """Check the shared Room 4-16 archive's independent Cabbage and Radish routes."""
     _assert_foley_hammer_cabbage_lower_exit(worlds, expected, monkeypatch, gating, keys)
     _assert_foley_hammer_radish_vitality(worlds, expected, monkeypatch, gating, keys)
     _assert_foley_hammer_independent_cabbage_pegs(worlds, expected, monkeypatch, gating, keys)
@@ -796,11 +785,12 @@ def _assert_foley_hammer_cabbage_lower_exit(worlds, expected, monkeypatch, gatin
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_local_cookin_smash_opens_only_happy_notes_portal(tmp_path, monkeypatch, gating, keys):
+def test_seed234_cookin_smash_opens_only_happy_notes_and_beginning_notes(tmp_path, monkeypatch, gating, keys):
     from dataclasses import replace
 
     from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
     from .test_cutter_progression import _generate
+    from .test_metal_room537 import assert_fixed_local_cookin_smash_uses_only_the_west_feeder
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
     from .test_traversal import policy
 
@@ -854,6 +844,10 @@ def test_local_cookin_smash_opens_only_happy_notes_portal(tmp_path, monkeypatch,
             assert check.location_id not in checks
     for bad in (policy(), policy(1, pool=["Hammer"]), policy(2, pool=["Smash"], weight=0)):
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(peg.target)
+
+    assert_fixed_local_cookin_smash_uses_only_the_west_feeder(
+        (original, tracker), expected, monkeypatch, gating, keys,
+    )
 
 
 def _assert_foley_hammer_radish_vitality(worlds, expected, monkeypatch, gating, keys):
@@ -966,7 +960,6 @@ def _assert_foley_hammer_independent_cabbage_pegs(worlds, expected, monkeypatch,
 
         for bad in (policy(), policy(1, pool=["Stone"]), policy(2, pool=["Hammer"], weight=0)):
             assert not graph.evaluate(bad, owns, False, allow_documented_retries=True).reaches(peg.target)
-
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
 def test_olive_map_uses_exact_local_bonkers_ufo_without_opening_its_peg(tmp_path, monkeypatch, gating, keys):

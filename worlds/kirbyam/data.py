@@ -281,6 +281,8 @@ class ItemData(NamedTuple):
     item_id: int
     classification: ItemClassification
     tags: frozenset[str]
+    transient_receipt: bool = False
+    reward_art: str | None = None
 
 
 class LocationData(NamedTuple):
@@ -426,7 +428,15 @@ def _parse_item_catalog(
         if item_id in id_owners:
             raise ValueError(f"Duplicate KirbyAM item_id {item_id}: {id_owners[item_id]!r} and {key!r}")
 
-        items[item_id] = ItemData(label=label, item_id=item_id, classification=classification, tags=frozenset(tags))
+        transient_receipt = attrs.get("transient_receipt", False)
+        if type(transient_receipt) is not bool:
+            raise ValueError(f"Invalid transient_receipt for KirbyAM item {key!r}; expected a boolean")
+        reward_art = attrs.get("reward_art")
+        if "reward_art" in attrs and (not isinstance(reward_art, str) or not reward_art):
+            raise ValueError(f"Invalid reward_art for KirbyAM item {key!r}; expected a symbolic variant name")
+
+        items[item_id] = ItemData(label=label, item_id=item_id, classification=classification, tags=frozenset(tags),
+                                  transient_receipt=transient_receipt, reward_art=reward_art)
         key_to_id[key] = item_id
         id_owners[item_id] = key
         label_owners[label] = key

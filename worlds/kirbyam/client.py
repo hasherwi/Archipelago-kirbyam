@@ -22,13 +22,14 @@ from worlds._bizhawk.client import BizHawkClient
 
 from . import runtime_session as runtime
 from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, AREA_NAME_BY_ID
-from .candy import CANDY_ITEM_ID, candy_delivery_ready
-from .narcolepsy import NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
 from .random_teleport import (
     RANDOM_TELEPORT_CONNECTION_BITS, RANDOM_TELEPORT_EPOCH_ADDR, RANDOM_TELEPORT_ITEM_ID, RANDOM_TELEPORT_NONCE_ADDR,
     RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET, teleport_nonce,
 )
-from .receipts import ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key
+from .receipts import (
+    CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET,
+    ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,
+)
 from .receipt_sounds import ReceiptSounds
 from .receipt_visuals import ReceiptVisuals
 from .colors import (

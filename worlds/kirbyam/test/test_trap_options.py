@@ -11,7 +11,7 @@ from test.general import setup_multiworld
 from .. import KirbyAmWorld
 from ..data import data
 from ..options import ExcludeTrapTypes, RandomizeShards
-from ..narcolepsy import NARCOLEPSY_ITEM_NAME
+from ..receipts import NARCOLEPSY_ITEM_NAME
 from ..random_teleport import RANDOM_TELEPORT_ITEM_NAME
 from ..tracker import validate_tracker_data
 from .test_item_pool import _build_world_for_create_items

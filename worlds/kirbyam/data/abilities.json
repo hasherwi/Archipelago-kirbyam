@@ -1,21 +1,26 @@
 {
   "Beam": {
+    "unlock_item": "ABILITY_UNLOCK_BEAM",
     "runtime_ability_id": 7,
     "safe_to_gate": true
   },
   "Bomb": {
+    "unlock_item": "ABILITY_UNLOCK_BOMB",
     "runtime_ability_id": 9,
     "safe_to_gate": true
   },
   "Burning": {
+    "unlock_item": "ABILITY_UNLOCK_BURNING",
     "runtime_ability_id": 3,
     "safe_to_gate": true
   },
   "Cook": {
+    "unlock_item": "ABILITY_UNLOCK_COOK",
     "runtime_ability_id": 12,
     "safe_to_gate": true
   },
   "Crash": {
+    "unlock_item": "ABILITY_UNLOCK_CRASH",
     "runtime_ability_id": 24,
     "safe_to_gate": true,
     "progression_permission": {
@@ -26,14 +31,17 @@
     }
   },
   "Cutter": {
+    "unlock_item": "ABILITY_UNLOCK_CUTTER",
     "runtime_ability_id": 6,
     "safe_to_gate": true
   },
   "Cupid": {
+    "unlock_item": "ABILITY_UNLOCK_CUPID",
     "runtime_ability_id": 19,
     "safe_to_gate": true
   },
   "Fighter": {
+    "unlock_item": "ABILITY_UNLOCK_FIGHTER",
     "runtime_ability_id": 20,
     "safe_to_gate": true,
     "progression_permission": {
@@ -45,14 +53,17 @@
     }
   },
   "Fire": {
+    "unlock_item": "ABILITY_UNLOCK_FIRE",
     "runtime_ability_id": 1,
     "safe_to_gate": true
   },
   "Hammer": {
+    "unlock_item": "ABILITY_UNLOCK_HAMMER",
     "runtime_ability_id": 17,
     "safe_to_gate": true
   },
   "Ice": {
+    "unlock_item": "ABILITY_UNLOCK_ICE",
     "runtime_ability_id": 2,
     "safe_to_gate": true,
     "progression_permission": {
@@ -65,10 +76,12 @@
     }
   },
   "Laser": {
+    "unlock_item": "ABILITY_UNLOCK_LASER",
     "runtime_ability_id": 13,
     "safe_to_gate": true
   },
   "Magic": {
+    "unlock_item": "ABILITY_UNLOCK_MAGIC",
     "runtime_ability_id": 21,
     "safe_to_gate": true,
     "progression_permission": {
@@ -84,10 +97,12 @@
     "safe_to_gate": false
   },
   "Mini": {
+    "unlock_item": "ABILITY_UNLOCK_MINI",
     "runtime_ability_id": 23,
     "safe_to_gate": true
   },
   "Missile": {
+    "unlock_item": "ABILITY_UNLOCK_MISSILE",
     "runtime_ability_id": 25,
     "safe_to_gate": true,
     "progression_permission": {
@@ -110,6 +125,7 @@
     "safe_to_gate": false
   },
   "Parasol": {
+    "unlock_item": "ABILITY_UNLOCK_PARASOL",
     "runtime_ability_id": 5,
     "safe_to_gate": true,
     "progression_permission": {
@@ -120,14 +136,17 @@
     }
   },
   "Smash": {
+    "unlock_item": "ABILITY_UNLOCK_SMASH",
     "runtime_ability_id": 22,
     "safe_to_gate": true
   },
   "Sleep": {
+    "unlock_item": "ABILITY_UNLOCK_SLEEP",
     "runtime_ability_id": 11,
     "safe_to_gate": true
   },
   "Spark": {
+    "unlock_item": "ABILITY_UNLOCK_SPARK",
     "runtime_ability_id": 15,
     "safe_to_gate": true,
     "progression_permission": {
@@ -139,14 +158,17 @@
     }
   },
   "Stone": {
+    "unlock_item": "ABILITY_UNLOCK_STONE",
     "runtime_ability_id": 8,
     "safe_to_gate": true
   },
   "Sword": {
+    "unlock_item": "ABILITY_UNLOCK_SWORD",
     "runtime_ability_id": 18,
     "safe_to_gate": true
   },
   "Throw": {
+    "unlock_item": "ABILITY_UNLOCK_THROW",
     "runtime_ability_id": 10,
     "safe_to_gate": true,
     "progression_permission": {
@@ -157,10 +179,12 @@
     }
   },
   "Tornado": {
+    "unlock_item": "ABILITY_UNLOCK_TORNADO",
     "runtime_ability_id": 16,
     "safe_to_gate": true
   },
   "UFO": {
+    "unlock_item": "ABILITY_UNLOCK_UFO",
     "runtime_ability_id": 14,
     "safe_to_gate": true,
     "progression_permission": {
@@ -172,6 +196,7 @@
     }
   },
   "Wheel": {
+    "unlock_item": "ABILITY_UNLOCK_WHEEL",
     "runtime_ability_id": 4,
     "safe_to_gate": true
   },

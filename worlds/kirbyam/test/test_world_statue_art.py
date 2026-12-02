@@ -10,12 +10,11 @@ from typing import Any, cast
 import pytest
 
 from ..ability_randomization import build_enemy_copy_ability_policy
-from ..enemy_ability_runtime_patch import _STATUE_TABLES, build_enemy_copy_runtime_patch_writes
-from ..rom import KirbyAmPatchExtension, write_tokens
-from ..statue_seed import (
+from ..enemy_ability_runtime_patch import (
     COPY_ABILITY_ROOM, STATUE_CONFIG_EMPTY, STATUE_CONFIG_MARKER, STATUE_CONFIG_ROM_OFFSET,
-    STATUE_SLOT_ADDRESSES,
+    STATUE_SLOT_ADDRESSES, _STATUE_TABLES, build_enemy_copy_runtime_patch_writes,
 )
+from ..rom import KirbyAmPatchExtension, write_tokens
 from ..traversal import Node, Placement, Position, SourcePolicy, TraversalGraph
 from .test_rom_tokens import _DummyPatch, _make_world
 from .test_runtime_regression_hooks import patch_rom

@@ -3,11 +3,13 @@ import sqlite3
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from BaseClasses import ItemClassification
 from NetUtils import NetworkItem
 from ..client import KirbyAmClient, _build_kirbyam_command_processor
-from ..narcolepsy import NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER_OFFSET
+from ..receipts import (
+    NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER_OFFSET, ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key,
+)
 from ..runtime_session import ConnectedSlot
-from ..receipts import ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key
 from .test_reset_counter_gaps import Mailbox
 
 
@@ -394,8 +396,13 @@ def test_all_existing_consumable_and_trap_tags_have_explicit_delivery_policy():
     from ..data import data
     transient = {item.item_id for item in data.items.values()
                  if {'Consumable', 'Life', 'Trap'} & set(item.tags)}
-    assert transient <= TRANSIENT_ITEM_IDS
+    assert transient == TRANSIENT_ITEM_IDS
     assert {3860035, 3860036} <= TRANSIENT_ITEM_IDS
+    assert len(TRANSIENT_ITEM_IDS) == 15
+    battery = data.items[data.item_key_to_id["BATTERY"]]
+    assert battery.classification == ItemClassification.useful and battery.item_id in TRANSIENT_ITEM_IDS
+    for key in ("MAP_RAINBOW_ROUTE", "AREA_KEY_1", "ABILITY_UNLOCK_BEAM"):
+        assert data.item_key_to_id[key] not in TRANSIENT_ITEM_IDS
 
 
 @pytest.mark.asyncio

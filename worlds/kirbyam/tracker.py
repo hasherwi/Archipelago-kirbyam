@@ -16,6 +16,7 @@ from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_a
 from .goal_game_protocol import GOAL_PROTOCOL_VERSION
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
 from .hub_protocol import HUB_PROTOCOL_VERSION
+from .items import ABILITY_UNLOCK_ITEM_LABEL_BY_NAME
 from .options import (
     ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
@@ -176,7 +177,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
             or len(set(selected)) != count):
         raise ValueError("Missing or invalid Kirby tracker random starting ability unlocks.")
     if selected:
-        gateable_items = {f"{name} Ability" for name in resolve_slot_gateable_abilities(
+        gateable_items = {ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name] for name in resolve_slot_gateable_abilities(
             slot_data.get("ability_gateable_abilities"))}
         inventory = tracker["precollected_items"]
         if (not options["ability_gating"] or not set(selected) <= gateable_items

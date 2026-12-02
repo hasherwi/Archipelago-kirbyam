@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from .evidence_helpers import canonical_text_bytes
+from .evidence_helpers import canonical_text_bytes, current_expected_source_policy
 
 
 def test_checkout_line_endings_have_same_git_blob(tmp_path: Path) -> None:
@@ -44,3 +44,16 @@ def test_evidence_decoding_ignores_platform_default(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(Path, "read_text", windows_read_text)
     test_actual_bonkers_identity_is_separate_from_post_defeat_fixture()
+
+
+def test_project_historical_policy_removes_only_absent_current_minny_field() -> None:
+    raw = {"ability_randomization_minny": False, "mode": 1, "seed": 7}
+    assert current_expected_source_policy(raw) == {"mode": 1, "seed": 7}
+    assert raw == {"ability_randomization_minny": False, "mode": 1, "seed": 7}
+    assert current_expected_source_policy({"mode": 1}) == {"mode": 1}
+
+
+@pytest.mark.parametrize("value", [True, 0, None])
+def test_project_historical_policy_refuses_unreviewed_minny_values(value) -> None:
+    with pytest.raises(AssertionError):
+        current_expected_source_policy({"ability_randomization_minny": value})

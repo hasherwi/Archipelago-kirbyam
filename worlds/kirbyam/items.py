@@ -10,6 +10,7 @@ from BaseClasses import Item, ItemClassification
 from Options import OptionError
 
 from .data import data
+from .enemy_ability_data import ABILITY_UNLOCK_ITEM_KEY_BY_NAME
 
 if TYPE_CHECKING:
     from BaseClasses import Location, MultiWorld, PlandoItemBlock
@@ -19,12 +20,24 @@ if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 
-# AP item codes, not slot-supplied labels, identify the held unlocks.
-ABILITY_UNLOCK_NAME_BY_ITEM_ID: dict[int, str] = {
-    item_id: item.label.removesuffix(" Ability")
-    for item_id, item in data.items.items()
-    if "Abilities" in item.tags and item.label.endswith(" Ability")
-}
+def _resolve_ability_unlock_ids(bindings: dict[str, str]) -> dict[str, int]:
+    """Bind the authored ability/item relationship to the public AP item catalog."""
+    by_name: dict[str, int] = {}
+    for ability, item_key in bindings.items():
+        item_id = data.item_key_to_id.get(item_key)
+        if item_id is None or "Abilities" not in data.items[item_id].tags:
+            raise ValueError(f"Invalid Kirby unlock item for {ability}: {item_key}")
+        by_name[ability] = item_id
+    ability_ids = {item_id for item_id, item in data.items.items() if "Abilities" in item.tags}
+    if set(by_name.values()) != ability_ids or len(by_name) != len(ability_ids):
+        raise ValueError("Kirby ability unlock items must bind each Ability item exactly once")
+    return by_name
+
+
+ABILITY_UNLOCK_ITEM_ID_BY_NAME = _resolve_ability_unlock_ids(ABILITY_UNLOCK_ITEM_KEY_BY_NAME)
+ABILITY_UNLOCK_NAME_BY_ITEM_ID = {item_id: name for name, item_id in ABILITY_UNLOCK_ITEM_ID_BY_NAME.items()}
+ABILITY_UNLOCK_ITEM_LABEL_BY_NAME = {name: data.items[item_id].label
+                                     for name, item_id in ABILITY_UNLOCK_ITEM_ID_BY_NAME.items()}
 
 
 class KirbyAmItem(Item):

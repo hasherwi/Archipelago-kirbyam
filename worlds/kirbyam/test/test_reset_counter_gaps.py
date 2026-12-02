@@ -9,7 +9,7 @@ from ..client import KirbyAmClient
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
 from ..data import data
 from ..random_teleport import RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET
-from ..narcolepsy import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
+from ..receipts import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
 
 
 class Mailbox:

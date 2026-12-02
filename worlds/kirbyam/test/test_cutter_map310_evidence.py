@@ -33,7 +33,7 @@ def test_source_runtime_policy_and_publication_boundaries():
     assert CAPABILITY_ABILITIES[CAPABILITY] == frozenset({'Cutter'})
     assert ROOM_SCOPED_CAPABILITIES[CAPABILITY] == 310
     abilities = json.loads((EVIDENCE.parents[1] / 'data/abilities.json').read_text(encoding='utf-8'))
-    assert abilities['Cutter'] == {'runtime_ability_id': 6, 'safe_to_gate': True}
+    assert abilities['Cutter'] == {'runtime_ability_id': 6, 'safe_to_gate': True, 'unlock_item': 'ABILITY_UNLOCK_CUTTER'}
     setup = e['setup']
     assert not any(setup[k] for k in ('full_route_gating', 'area_keys', 'gameplay_ram_writes',
                                       'runtime_rom_writes', 'state_restores', 'server_submission',

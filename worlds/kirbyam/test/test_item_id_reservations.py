@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from ..data import data, load_json_data
-from ..narcolepsy import NARCOLEPSY_ITEM_ID
+from ..receipts import NARCOLEPSY_ITEM_ID
 from ..random_teleport import RANDOM_TELEPORT_ITEM_ID
 from ..tools.check_item_ids import resolve_catalog, validate_catalogs
 

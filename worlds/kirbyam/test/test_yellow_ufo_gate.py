@@ -11,6 +11,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 from test.general import setup_multiworld
 
+from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
@@ -259,7 +260,7 @@ def test_actual_full_generation_seed8_at_one_hp(
     # Keep the exact historical native UFO policy for the no-statue controls.
     applies = applies and not statues
     if applies:
-        assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == (
+        assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == current_expected_source_policy(
             json.loads(EVIDENCE.read_text())['source_policy'])
     expected_ability = 'Spark' if mode == 0 else ('Cupid' if statues else 'UFO')
     assert SourcePolicy(raw).grant('SPARKY', lambda _: True).guaranteed == frozenset({expected_ability})
@@ -268,7 +269,10 @@ def test_actual_full_generation_seed8_at_one_hp(
 
         assert not YellowCupidContract.validate_profile(mw.worlds[1])
         assert builder_calls == 259
-        assert hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
+        # The frozen digest predates removal of the invariant Minny setting.
+        assert "ability_randomization_minny" not in raw
+        recorded = dict(raw, ability_randomization_minny=False)
+        assert hashlib.sha256(json.dumps(recorded, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
             '5ab3fe3fa14867ce5b7bdddfd8a50613ffef93f61e354a9ae6be745ef37303be'
         )
     assert rules.target_applies(target_row(), SourcePolicy(raw)) is applies

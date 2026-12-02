@@ -10,10 +10,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from NetUtils import NetworkItem
 
-from ..candy import CANDY_ITEM_ID
 from ..client import KirbyAmClient
 from ..data import data
-from ..receipts import ReceiptJournal
+from ..receipts import CANDY_ITEM_ID, ReceiptJournal
+from ..tracker import SEED_PROTOCOL_VERSIONS
 from .test_candy_delivery import set_native_state
 from .test_hub_delivery_order import setup_client
 from .test_receipt_journal import receipt_env, make_client  # noqa: F401
@@ -28,7 +28,7 @@ async def test_deferred_candy_does_not_block_checks_or_goal(
     receipt_env: Any, room: int, goal: int, gameplay: bool, ai: int,  # noqa: F811
 ) -> None:
     ctx = receipt_env
-    ctx.slot_data['goal'] = goal
+    ctx.slot_data.update(SEED_PROTOCOL_VERSIONS, goal=goal)
     ctx.server_locations = set()
     ctx.finished_game = False
     ctx.items_received = [NetworkItem(CANDY_ITEM_ID, 1, 1), NetworkItem(3860026, 2, 1)]

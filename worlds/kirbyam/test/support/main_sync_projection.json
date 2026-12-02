@@ -7858,6 +7858,35 @@
               ]
             }
           ]
+        },
+        {
+          "reason": "Consolidate Candy and Narcolepsy receipt helpers; no delivery or native gameplay change.",
+          "previous_sha256": "a7af08979299b2f442b9d7da5ad0111ebe74a190150498a745b4b63e3fca5dd9",
+          "integrated_sha256": "7c9e6564d2f56be45a5f557ca015487c4bdc4fa194455fbc08f96bc2bed7d2b9",
+          "reverse_slices": [
+            {
+              "start": 24,
+              "stop": 24,
+              "current": [],
+              "main": [
+                "from .candy import CANDY_ITEM_ID, candy_delivery_ready\n",
+                "from .narcolepsy import NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET\n"
+              ]
+            },
+            {
+              "start": 28,
+              "stop": 32,
+              "current": [
+                "from .receipts import (\n",
+                "    CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET,\n",
+                "    ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,\n",
+                ")\n"
+              ],
+              "main": [
+                "from .receipts import ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key\n"
+              ]
+            }
+          ]
         }
       ]
     },

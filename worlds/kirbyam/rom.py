@@ -30,6 +30,8 @@ from .colors import encode_color_config
 from .data import data
 from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES, runtime_ability_mask
 from .enemy_ability_runtime_patch import (
+    STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET, STATUE_SLOT_ADDRESSES,
+    build_statue_seed_config,
     build_enemy_copy_runtime_patch_writes,
     build_enemy_source_runtime_config,
     ENEMY_SOURCE_CONFIG_ROM_OFFSET,
@@ -45,8 +47,6 @@ from .options import AbilityRandomizationMode
 from .phone_protocol import (
     PHONE_CONFIG_FILE, PHONE_CONFIG_OFFSET, PHONE_DISABLED_CONFIG, PHONE_ENABLED_CONFIG, validate_phone_patch_intent,
 )
-from .statue_seed import (STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET, STATUE_SLOT_ADDRESSES,
-                          build_statue_seed_config)
 from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
