@@ -17,6 +17,9 @@ def _restore_recorded_options(profile):
         assert "one_hit_mode" not in options
         options["one_hit_mode"] = 0
     if name == "carrot_yellow_cupid":
+        # The live pin uses v1.0.0 options; the frozen evidence includes old Minny.
+        assert activation["policy_sha256"] == "a93917a41ac7c0e90b6260583208111436609b5bc31bb09c808936de09f6c538"
+        activation["policy_sha256"] = "1b5321f57d0ed75ed938aaeda8889ab5c9d5439a3cac7c6df5a5b634bdb21ac0"
         assert activation["fixture_only_options"] == ["minimum_health", "maximum_health", "enemy_health_multiplier"]
         activation["fixture_only_options"] = ["minimum_health", "maximum_health", "one_hit_mode"]
     if name == "mustard_map_local_kibble_fire":
