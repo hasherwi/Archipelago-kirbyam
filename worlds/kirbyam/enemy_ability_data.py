@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import pkgutil
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Mapping
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,19 @@ ABILITY_NAME_TO_ID: dict[str, int] = dict(_runtime_ability_name_to_id)
 VALID_ENEMY_COPY_ABILITIES: tuple[str, ...] = tuple(_valid_enemy_copy_abilities)
 FORBIDDEN_ENEMY_COPY_ABILITIES: frozenset[str] = frozenset(_forbidden_enemy_copy_abilities)
 GATEABLE_ENEMY_COPY_ABILITIES: tuple[str, ...] = tuple(_gateable_enemy_copy_abilities)
+
+
+def validate_slot_ability_gates(slot: Mapping[str, object]) -> None:
+    """A present gate declaration must use unique names from the native catalog."""
+    if "ability_gateable_abilities" not in slot:
+        return  # Preserve the existing fallback for historical Tracker exports.
+    values = slot["ability_gateable_abilities"]
+    gating = slot.get("ability_gating")
+    if (not isinstance(values, list)
+            or any(not isinstance(name, str) or name not in GATEABLE_ENEMY_COPY_ABILITIES for name in values)
+            or len(set(values)) != len(values)
+            or (type(gating) is bool and bool(values) != gating)):
+        raise ValueError("Invalid Kirby ability gate catalog; regenerate the seed with the matching APWorld.")
 
 
 def resolve_slot_gateable_abilities(value: object) -> tuple[str, ...]:

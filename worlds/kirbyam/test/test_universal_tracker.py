@@ -461,3 +461,72 @@ def test_beam_gate_matches_the_seed_not_the_current_catalog(legacy):
     pool = Counter(item.name for item in world.multiworld.itempool)
     assert pool["Beam Ability"] == (0 if legacy else 1)
     assert pool["Ice Ability"] == 1
+
+
+@pytest.fixture(scope="module")
+def starting_ownership_archive(tmp_path_factory):
+    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+
+    directory = tmp_path_factory.mktemp("starting-ownership")
+    player = directory / "player.yaml"
+    player.write_text(
+        "name: Kirby\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+        "  ability_gating: true\n  random_starting_abilities: 2\n  area_keys: true\n  room_sanity: true\n"
+        "  start_inventory:\n    Moonlight Mansion - Area Key: 1\n", encoding="utf-8",
+    )
+    result = load_multidata_from_archive(generate_archive_from_fixture(player, directory / "archive", seed=526))
+    return json.loads(json.dumps(result["slot_data"][1])), set(result["locations"][1])
+
+
+@pytest.mark.parametrize("change,diagnostic", [
+    ("missing_key", "starting Area Keys"),
+    ("extra_bit", "starting Area Keys"),
+    ("invalid_key_count", "starting Area Keys"),
+    ("unknown_gate", "ability gate catalog"),
+    ("literal_not_list", "ability gate catalog"),
+    ("empty_gates", "ability gate catalog"),
+    ("duplicate_gate", "ability gate catalog"),
+])
+def test_live_and_tracker_agree_on_starting_seed_contract(starting_ownership_archive, change, diagnostic):
+    from copy import deepcopy
+    from ..area_keys import AREA_KEY_AREA_ID_BY_LABEL
+    from ..client import _current_seed_slot
+
+    original, ids = starting_ownership_archive
+    assert _current_seed_slot(original, active_ids=ids)
+    assert KirbyAmWorld.interpret_slot_data(original) == original
+    slot = deepcopy(original)
+    key = "Moonlight Mansion - Area Key"
+    inventory = slot["tracker"]["precollected_items"]
+    assert inventory[key] == 1
+    if change == "missing_key":
+        del inventory[key]
+    elif change == "extra_bit":
+        slot["starting_area_key_bitfield"] ^= 1 << AREA_KEY_AREA_ID_BY_LABEL[key]
+    elif change == "invalid_key_count":
+        inventory[key] = True
+    elif change == "unknown_gate":
+        slot["ability_gateable_abilities"].append("Not a Kirby Ability")
+    elif change == "literal_not_list":
+        slot["ability_gateable_abilities"] = "Wheel"
+    elif change == "empty_gates":
+        slot["ability_gateable_abilities"] = []
+    else:
+        slot["ability_gateable_abilities"].append(slot["ability_gateable_abilities"][0])
+    assert not _current_seed_slot(slot, active_ids=ids)
+    with pytest.raises(ValueError, match=diagnostic):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+def test_valid_starting_key_roundtrip_preserves_moonlight_checks(starting_ownership_archive):
+    slot, _ = starting_ownership_archive
+    world = reconstruct(slot)
+    key = "Moonlight Mansion - Area Key"
+    assert CollectionState(world).has(key, 1)
+    received = ["Moonlight Mansion - Hub Connection"]
+    keyless = CollectionState(world)
+    keyless.remove(world.worlds[1].create_item(key))
+    keyless.collect(world.worlds[1].create_item(received[0]), True)
+    keyless.sweep_for_advancements(locations=[loc for loc in world.get_locations() if loc.address is None])
+    without_key = {loc.address for loc in world.get_reachable_locations(keyless, 1) if loc.address is not None}
+    assert without_key < snapshot(world, received)[0]

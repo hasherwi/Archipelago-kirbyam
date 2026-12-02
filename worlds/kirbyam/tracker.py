@@ -6,9 +6,10 @@ from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from BaseClasses import Item
 from Options import Choice, Range, Toggle
+from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, area_key_bitfield_from_labels
 from .capture_the_flag import flag_location_id, validate_flag_target
 from .conditional_routes import CANDY_FUSE as candy912_fuse
-from .enemy_ability_data import resolve_slot_gateable_abilities
+from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
 from .item_pool_policy import ITEM_POOL_POLICY
 from .options import (
@@ -62,6 +63,24 @@ def validate_tracker_option_binding(
     validate_flag_target(slot_data, options, active_ids=active_ids)
 
 
+def validate_seed_start_contract(slot_data: Mapping[str, object],
+                                 tracker: Mapping[str, object] | None) -> None:
+    """Validate starting state identically in the generator and both consumers."""
+    validate_slot_ability_gates(slot_data)
+    if tracker is None:
+        return
+    inventory = tracker.get("precollected_items")
+    if not isinstance(inventory, dict):
+        raise ValueError("Missing Kirby tracker starting inventory.")
+    keys = {name: count for name, count in inventory.items() if name in AREA_KEY_AREA_ID_BY_LABEL}
+    if any(type(count) is not int or count <= 0 for count in keys.values()):
+        raise ValueError("Invalid Kirby starting Area Keys: counts must be positive integers.")
+    expected = area_key_bitfield_from_labels(keys) if slot_data.get("area_keys") is True else 0
+    actual = slot_data.get("starting_area_key_bitfield")
+    if type(actual) is not int or actual != expected:
+        raise ValueError("Invalid Kirby starting Area Keys: slot mask must match the starting inventory.")
+
+
 def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
     tracker = slot_data.get("tracker")
     if (not isinstance(tracker, dict)
@@ -95,8 +114,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"Missing Kirby tracker field: {key}")
     validate_tracker_option_binding(slot_data, options)
     candy912_fuse.enabled(slot_data)  # Reject invalid explicit seed intent.
-    if not isinstance(tracker.get("precollected_items"), dict):
-        raise ValueError("Missing Kirby tracker starting inventory.")
+    validate_seed_start_contract(slot_data, tracker)
     count = options.get("random_starting_abilities", RandomStartingAbilities.default)
     selected = tracker.get("random_starting_ability_items", [])
     if type(count) is not int or not 0 <= count <= RandomStartingAbilities.range_end:

@@ -283,7 +283,7 @@ def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:
 def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> bool:
     """Recognize slot contracts the current producer always exports."""
     from .completion import PHYSICAL_CHECK_SAVE_VERSION
-    from .tracker import validate_tracker_option_binding
+    from .tracker import validate_seed_start_contract, validate_tracker_option_binding
 
     if not isinstance(slot, dict):
         return False
@@ -308,8 +308,8 @@ def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> b
         # Current seeds must provide valid canonical bounds; a legacy preset
         # must not conceal invalid or missing fields at admission.
         resolve_vitality_plan(slot.get("minimum_health"), slot.get("maximum_health"))
+        tracker = slot.get("tracker")
         if "tracker" in slot:
-            tracker = slot["tracker"]
             options = tracker.get("options") if isinstance(tracker, dict) else None
             if not isinstance(options, dict):
                 return False
@@ -317,6 +317,7 @@ def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> b
         elif slot["goal"] == Goal.option_capture_the_flag:
             # Exclusions are part of Tracker's export, not the server check list.
             return False
+        validate_seed_start_contract(slot, tracker)
     except ValueError:
         return False
     return True

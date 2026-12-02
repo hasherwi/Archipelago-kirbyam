@@ -1422,8 +1422,10 @@ class KirbyAmWorld(World):
             }
         )
 
-        from .tracker import export_tracker_data
-        slot_data["tracker"] = export_tracker_data(self, precollected_items)
+        from .tracker import export_tracker_data, validate_seed_start_contract
+        tracker = export_tracker_data(self, precollected_items)
+        slot_data["tracker"] = tracker
+        validate_seed_start_contract(slot_data, tracker)
 
         return slot_data
 

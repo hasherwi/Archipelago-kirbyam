@@ -6288,6 +6288,46 @@
               ]
             }
           ]
+        },
+        {
+          "integrated_sha256": "98192eab5445bd31de6884f22cfd63e140c34dfba23e01ddcd3167990b2bf996",
+          "previous_sha256": "c5a411b3ca7c28e488fd4889ed4a8ef4d0130e11ed9ac777d20a05646666ec65",
+          "reverse_slices": [
+            {
+              "start": 285,
+              "stop": 286,
+              "current": [
+                "    from .tracker import validate_seed_start_contract, validate_tracker_option_binding\n"
+              ],
+              "main": [
+                "    from .tracker import validate_tracker_option_binding\n"
+              ]
+            },
+            {
+              "start": 310,
+              "stop": 311,
+              "current": [
+                "        tracker = slot.get(\"tracker\")\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 312,
+              "stop": 312,
+              "current": [],
+              "main": [
+                "            tracker = slot[\"tracker\"]\n"
+              ]
+            },
+            {
+              "start": 319,
+              "stop": 320,
+              "current": [
+                "        validate_seed_start_contract(slot, tracker)\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },
