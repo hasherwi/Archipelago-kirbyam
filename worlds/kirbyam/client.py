@@ -58,6 +58,7 @@ from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET, 
                        HEALTH_ROM_TITLE, VitalityPlan, decode_health_config, resolve_vitality_plan,
                        validate_health_protocol)
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
+from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
 from .options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
 from .goal_reporting_data import (
     AREA_BOSS_NAMES,
@@ -65,7 +66,6 @@ from .goal_reporting_data import (
     configured_area_boss_key,
     required_area_boss_count,
     LEGACY_HIDDEN_BOSS_GOAL_OPTION as _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
-    goal_location_ids_by_option,
 )
 from .client_types import KirbyAmBizHawkClientContext
 
@@ -158,13 +158,6 @@ _ABILITY_ID_TO_NAME: dict[int, str] = {
     ability_id: ability_name
     for ability_name, ability_id in ABILITY_NAME_TO_ID.items()
 }
-_ABILITY_UNLOCK_ITEM_LABELS: frozenset[str] = frozenset(
-    item.label
-    for item in data.items.values()
-    if isinstance(item.label, str)
-    and "Abilities" in item.tags
-    and item.label.endswith(" Ability")
-)
 _MAP_ITEM_LABEL_TO_AREA_ID: dict[str, int] = {
     "Rainbow Route - Map": 1,
     "Moonlight Mansion - Map": 2,
@@ -528,11 +521,8 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             item_id = KirbyAmClient._coerce_u32(getattr(item, "item", None))
             if item_id is None:
                 continue
-            item_data = data.items.get(item_id)
-            if item_data is None or item_data.label not in _ABILITY_UNLOCK_ITEM_LABELS:
-                continue
-            ability_name = item_data.label.removesuffix(" Ability")
-            if ability_name in all_abilities:
+            ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)
+            if ability_name is not None and ability_name in all_abilities:
                 unlocked_abilities.add(ability_name)
 
         self.output(f"Unlocked Abilities for {KirbyAmClient.game}")
@@ -647,8 +637,6 @@ class KirbyAmClient(BizHawkClient):
         self._receipt_blocked = None
         self._receipt_resolution = None
         self._receipt_error = None
-        # Compatibility state retained for tests and reconnect diagnostics.
-        self._checked_location_bits: set[int] = set()
 
         self._reset_item_delivery_state()
 
@@ -656,7 +644,6 @@ class KirbyAmClient(BizHawkClient):
         self._all_location_ids_sorted: list[int] = [
             loc.location_id for loc in sorted(data.locations.values(), key=lambda l: l.location_id)
         ]
-        self._goal_location_ids_by_option = goal_location_ids_by_option()
         self._non_goal_location_ids_sorted = [
             loc.location_id for loc in sorted(data.locations.values(), key=lambda loc: loc.location_id)
             if loc.category != LocationCategory.GOAL
@@ -736,7 +723,6 @@ class KirbyAmClient(BizHawkClient):
 
         # Goal reporting
         self._goal_reported: bool = False
-        self._goal_location_reported: bool = False
         self._native_goal_signal_seen: bool = False
         self._goal_target_trace_logged: bool = False
 
@@ -2566,28 +2552,12 @@ class KirbyAmClient(BizHawkClient):
                 if ability_id is not None and 0 < ability_id <= 31:
                     gated_mask |= 1 << ability_id
 
-        ability_unlock_items = slot_data.get("ability_unlock_items", {})
-        if isinstance(ability_unlock_items, dict):
-            unlock_labels: set[str] = {
-                label
-                for label in ability_unlock_items.values()
-                if isinstance(label, str)
-            }
-            if not unlock_labels:
-                unlock_labels = set(_ABILITY_UNLOCK_ITEM_LABELS)
-            for item in ctx.items_received:
-                item_id = self._coerce_u32(getattr(item, "item", None))
-                if item_id is None:
-                    continue
-                item_data = data.items.get(item_id)
-                if item_data is None or not isinstance(item_data.label, str):
-                    continue
-                if item_data.label not in unlock_labels:
-                    continue
-                ability_name = item_data.label.removesuffix(" Ability")
-                ability_id = ABILITY_NAME_TO_ID.get(ability_name)
-                if ability_id is not None and 0 < ability_id <= 31:
-                    unlocked_mask |= 1 << ability_id
+        for item in ctx.items_received:
+            item_id = self._coerce_u32(getattr(item, "item", None))
+            ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id) if item_id is not None else None
+            ability_id = ABILITY_NAME_TO_ID.get(ability_name) if ability_name is not None else None
+            if ability_id is not None and 0 < ability_id <= 31:
+                unlocked_mask |= 1 << ability_id
 
         seed_lo = seed & 0xFFFFFFFF
         seed_hi = (seed >> 32) & 0xFFFFFFFF
@@ -5775,15 +5745,7 @@ class KirbyAmClient(BizHawkClient):
         ctx: KirbyAmBizHawkClientContext,
         ai_state_override: int | None = None,
     ) -> None:
-        """
-        Goal reporting from native signal polling.
-
-        Behavior:
-        - For addressless runtime goal events, sends CLIENT_GOAL directly.
-        - If a future world version exposes a numeric server goal location, sends
-          LocationChecks first and CLIENT_GOAL after server acknowledgement.
-        - Falls back to no-op when native addresses are unavailable.
-        """
+        """Send CLIENT_GOAL for a completed addressless goal event."""
         slot_data = getattr(ctx, "slot_data", None)
         if isinstance(slot_data, dict) and type(slot_data.get("goal")) is int and slot_data["goal"] == Goal.option_full_completion:
             await self._maybe_report_full_completion(ctx)
@@ -5819,32 +5781,22 @@ class KirbyAmClient(BizHawkClient):
                 return
 
         configured_goal_key: str | None = None
-        goal_location_id = self._goal_location_ids_by_option.get(slot_goal)
         if slot_goal == Goal.option_defeat_area_boss:
             configured_goal_key = configured_area_boss_key(slot_data)
-            if goal_location_id is None or configured_goal_key is None:
+            if configured_goal_key is None:
                 self._log_client(
                     "warning",
                     "KirbyAM: area-boss target missing or invalid; goal reporting disabled.",
                 )
                 return
-        if goal_location_id is None:
-            return
-
         if not self._goal_target_trace_logged:
             self._log_verbose(
                 "info",
-                "KirbyAM: goal target trace (goal_option=%s, configured_key=%s, goal_location_id=%s)",
+                "KirbyAM: goal target trace (goal_option=%s, configured_key=%s)",
                 slot_goal,
                 configured_goal_key if configured_goal_key is not None else "<none>",
-                goal_location_id,
             )
             self._goal_target_trace_logged = True
-
-        server_locations = getattr(ctx, "server_locations", None)
-        goal_location_exposed_by_server = (
-            isinstance(server_locations, set) and goal_location_id in server_locations
-        )
 
         if not self._native_goal_signal_seen:
             if slot_goal == Goal.option_defeat_any_area_boss:
@@ -5870,62 +5822,16 @@ class KirbyAmClient(BizHawkClient):
         if not self._native_goal_signal_seen:
             return
 
-        if not goal_location_exposed_by_server:
-            from NetUtils import ClientStatus
+        from NetUtils import ClientStatus
 
-            finished_game = getattr(ctx, "finished_game", False)
-            if not isinstance(finished_game, bool):
-                finished_game = False
-
-            if finished_game:
-                self._goal_reported = True
-                return
-
+        if ctx.finished_game is not True:
             self._log_verbose(
-                "info",
-                "KirbyAM: goal location is addressless in this world; sending CLIENT_GOAL directly (goal_option=%s)",
-                slot_goal,
+                "info", "KirbyAM: goal complete; sending CLIENT_GOAL (goal_option=%s)", slot_goal,
             )
             await self._display_client_message(ctx, "Goal complete")
             await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             ctx.finished_game = True
-            self._goal_reported = True
-            return
-
-        if goal_location_id not in ctx.checked_locations:
-            locations_checked = getattr(ctx, "locations_checked", None)
-            if not isinstance(locations_checked, set):
-                locations_checked = None
-
-            # Prefer reconnect-safe tracking when available.
-            if locations_checked is not None:
-                if goal_location_id in locations_checked:
-                    return
-                self._log_verbose(
-                    "info",
-                    "KirbyAM: sending goal location check (location_id=%s)",
-                    goal_location_id,
-                )
-                await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": [goal_location_id]}])
-                locations_checked.add(goal_location_id)
-            else:
-                if not self._goal_location_reported:
-                    self._log_verbose(
-                        "info",
-                        "KirbyAM: sending goal location check (location_id=%s)",
-                        goal_location_id,
-                    )
-                    await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": [goal_location_id]}])
-                    self._goal_location_reported = True
-            return
-
-        if goal_location_id in ctx.checked_locations:
-            from NetUtils import ClientStatus
-            self._log_verbose("info", "KirbyAM: goal complete; sending CLIENT_GOAL status (goal_option=%s)", slot_goal)
-            await self._display_client_message(ctx, "Goal complete")
-            await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
-            ctx.finished_game = True
-            self._goal_reported = True
+        self._goal_reported = True
 
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
         if cmd == "Connected":

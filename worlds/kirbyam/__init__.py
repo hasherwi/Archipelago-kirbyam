@@ -50,6 +50,7 @@ from .groups import ITEM_GROUPS, LOCATION_GROUPS, resolve_item_group
 from .health import HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT, resolve_health_range
 from .item_pool_policy import ITEM_POOL_POLICY, trap_slots
 from .items import (
+    ABILITY_UNLOCK_NAME_BY_ITEM_ID,
     KirbyAmItem,
     capture_pool_plando,
     capture_pool_plando_baseline,
@@ -1341,24 +1342,15 @@ class KirbyAmWorld(World):
         slot_data["stake_breaking_abilities"] = list(get_stake_breaking_abilities())
         slot_data["stake_gated_transitions"] = list(get_stake_gated_transition_entrance_names())
 
-        ability_unlock_items: dict[str, str] = {}
-        for item_data in kirby_data.items.values():
-            if "Abilities" not in item_data.tags:
-                continue
-            if not item_data.label.endswith(" Ability"):
-                continue
-            ability_name = item_data.label.removesuffix(" Ability")
-            ability_unlock_items[ability_name] = item_data.label
-
         if ability_gating_enabled:
             slot_data["ability_gateable_abilities"] = list(getattr(self, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
         else:
             slot_data["ability_gateable_abilities"] = []
         # Ownership is represented even when gates are disabled; it never equips.
-        slot_data["ability_unlock_items"] = {
-            ability_name: ability_unlock_items[ability_name]
-            for ability_name in sorted(ability_unlock_items)
-        }
+        slot_data["ability_unlock_items"] = dict(sorted(
+            (name, kirby_data.items[code].label)
+            for code, name in ABILITY_UNLOCK_NAME_BY_ITEM_ID.items()
+        ))
 
         # Tracker surface integration (Issue #114)
         # Expose all locations and rooms for tracker display

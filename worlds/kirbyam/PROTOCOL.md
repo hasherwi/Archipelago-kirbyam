@@ -262,7 +262,7 @@ All location IDs use **BASE_OFFSET + 100_000** as the auto-assignment start (= 3
 
 | Location Type | ID Range | Description |
 |---------------|----------|-------------|
-| GOAL_DARK_MIND | auto-assigned | Internal goal metadata entry for Dark Mind completion. Current shipped worlds convert goal locations to runtime events, so the client may report `CLIENT_GOAL` directly when no numeric goal location is exposed by the server. |
+| GOAL_DARK_MIND | auto-assigned | Internal goal metadata entry for Dark Mind completion. Generation uses an addressless runtime event; the client sends `CLIENT_GOAL` when the selected goal’s requirements pass. |
 | GOAL_ANY_AREA_BOSS | auto-assigned | Internal goal metadata entry for the "Defeat Any Area Boss" mode. Trigger source is acknowledged `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8` checks; Candy Constellation's Master Hand + Crazy Hand pair counts as one pooled target (`BOSS_DEFEAT_3`). |
 | GOAL_100_PERCENT | 3960013 | Addressless 100% Game Completion event; exact native components plus 99 physical acknowledgements, with no Vitality ownership requirement. |
 | GOAL_AREA_BOSS_COUNT | 3960012 | Internal metadata for "Defeat a Number of Area Bosses". Generation creates an addressless locked event in Rainbow Route. Completion requires `required_area_bosses` distinct acknowledged canonical area-boss checks. |
@@ -358,7 +358,7 @@ Server → Client: ConnectionRefused | Connected
 - `enemy_copy_ability_policy` (dict): deterministic policy payload used by runtime hooks. Rare Shuffled Room 4-16 fallbacks store the eligible donor enemy key as `room16_foley_swap`; this swaps that enemy type's grant with Foley's in the ROM, spoiler and tracker logic. Policies without the field retain their original assignments.
 - `candy912_linked_west_fuse` (optional bool): When no proven native Candy 9-12 chest route has a guaranteed local grant and minor chests are enabled, a separate top-level `true` records the seed’s Normal witness and writes `01 31 39 43` at ROM `0x1006FF8`. The default marker `00 31 39 43` leaves both fuses independent. The immutable seed value affects only the native west Bomb Block’s on-hit callback, not enemy grants or location receipts.
 - `ability_gateable_abilities` (list[str]): abilities from `data/abilities.json` that are marked `safe_to_gate`.
-- `ability_unlock_items` (dict[str, str]): all 25 ability item labels from `data/items.json`, including the starting abilities. Exported with either gating setting; `abilities.json` remains the runtime/gating policy source.
+- `ability_unlock_items` (dict[str, str]): all 25 ability item labels from `data/items.json`, including the starting abilities. Exported as informational metadata with either gating setting. The client gets unlock identities from the local item catalog and ownership from ReceivedItems. The `abilities.json` catalog continues to define gateability.
 - `stake_breaking_abilities` (list[str]): reusable hammer-peg/stake ability group used by transition logic (currently `Hammer`, `Master`, `Smash`, `Stone`).
 - `stake_gated_transitions` (list[str]): directional entrance names that require the shared hammer-peg/stake gate, derived from the normalized directional `exits` requirements in the region JSONs.
 - `locations` (dict): tracker-facing location metadata keyed by KirbyAM location key.
@@ -384,8 +384,7 @@ Count-goal contract (`goal=4`):
   Dark Mind, minibosses, Mirror Shards and received items do not. Server-restored checks retain credit, as in other boss goals.
 - The selected locked goal event is reachable when at least N distinct boss locations are reachable in AP logic.
   Unselected goal events remain inert. The count is an alternative goal, never an extra requirement for other modes.
-- Reuse normal goal reporting: addressless events send `CLIENT_GOAL` after the boss checks are acknowledged;
-  a server-exposed numeric goal must itself be acknowledged first. `/goal` only displays the requirement.
+- The client sends `CLIENT_GOAL` after the required physical boss checks are acknowledged. `/goal` only displays the requirement.
 - Use the updated KirbyAM APWorld/client for count-goal seeds. Older clients interpret unknown goal values as Dark Mind;
   the framework minimum-client version does not enforce a KirbyAM plugin version. Updated clients disable reporting
   for missing, malformed or unknown goal values. Goals 0–2 do not use the count field.
@@ -475,7 +474,7 @@ Fail-open behavior:
 |---|---|
 | Location checks | Level-based poll resends any RAM-derived checks missing from `checked_locations`. |
 | Item delivery | Cursor rewind still uses ROM `debug_item_counter`; forward reconciliation is only trusted as a pending-delivery ACK signal (`flag == 0` while delivery is pending). |
-| Goal reporting | Idempotent: for current shipped worlds, the client re-sends `CLIENT_GOAL` on reconnect when `finished_game` is set. If a future world exposes a numeric goal location, the client falls back to goal-location acknowledgement before `CLIENT_GOAL`. |
+| Goal reporting | Idempotent: the client re-sends `CLIENT_GOAL` on reconnect when `finished_game` is set. Normal addressed checks still require their own server acknowledgement when a goal depends on them. |
 | Boss probe | Probe snapshot and staged room-scoped fallback checks re-baseline on BizHawk stream-identity change (reconnect safe). |
 | Watcher transient state | On first tick after AP session becomes ready (`server/socket/slot_data`), reconnect diagnostics/probe caches are reset to clean baselines. |
 
@@ -712,17 +711,9 @@ Other player-visible client popups:
 
 **Client StatusUpdate:**
 ```python
-# Current shipped worlds convert the goal location into an addressless runtime
-# event, so the client sends CLIENT_GOAL directly.
-if native_signal_active_for_selected_goal and goal_location_is_addressless:
-    send StatusUpdate(status=CLIENT_GOAL)
-
-# Compatibility path for future world versions that expose a numeric goal
-# location to the server.
-if native_signal_active_for_selected_goal and goal_location_is_numeric:
-    send LocationChecks([goal_location_id])
-
-if goal_location_id in checked_locations:
+# The selected goal is an addressless event. Check its full requirements,
+# including any physical-check acknowledgements, before reporting completion.
+if selected_goal_requirements_pass:
     send StatusUpdate(status=CLIENT_GOAL)
 ```
 

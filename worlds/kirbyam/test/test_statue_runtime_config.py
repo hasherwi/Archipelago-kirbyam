@@ -9,7 +9,7 @@ from typing import Any, cast
 
 from ..client import KirbyAmClient
 from ..data import data
-from ..enemy_ability_data import ABILITY_NAME_TO_ID
+from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
 
 
 def _written_u32_by_address(mock_write: AsyncMock) -> dict[int, int]:
@@ -43,6 +43,7 @@ async def test_current_vanilla_policy_syncs_statue_gating_masks(
 
     mock_bizhawk_context.slot_data = {
         "ability_gating": True,
+        "ability_gateable_abilities": list(GATEABLE_ENEMY_COPY_ABILITIES),
         "enemy_copy_ability_policy": {
             "mode": 0,
             "seed": 0,
@@ -73,8 +74,9 @@ async def test_current_vanilla_policy_syncs_statue_gating_masks(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("slot_unlock_map", [None, {}, {"Beam": "Beam Ability"}, "not a map"])
 async def test_gating_disabled_keeps_zero_gate_and_tracks_received_ownership(
-    mock_bizhawk_context: Any,
+    mock_bizhawk_context: Any, slot_unlock_map: object,
 ) -> None:
     """Explicitly disabled gating must not suppress any statue ability."""
     client = KirbyAmClient()
@@ -89,7 +91,7 @@ async def test_gating_disabled_keeps_zero_gate_and_tracks_received_ownership(
         "ability_gating": False,
         # Gateability is ignored, but received ownership is still tracked.
         "ability_gateable_abilities": ["Magic"],
-        "ability_unlock_items": {"Magic": "Magic Ability"},
+        "ability_unlock_items": slot_unlock_map,
         "enemy_copy_ability_policy": {
             "mode": 2,
             "seed": 7,

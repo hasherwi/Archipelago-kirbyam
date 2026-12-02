@@ -2,7 +2,7 @@
 Pulls data from JSON files in worlds/kirbyam/data/ into classes.
 
 This module is intentionally "Kirby-first" and avoids Pokemon Emerald assumptions.
-It is tolerant of incomplete data while you iterate on JSON schemas.
+Authored AP identities and region ownership are validated before use.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import orjson
 from BaseClasses import ItemClassification
 
 
-# If your JSON does not provide explicit numeric IDs, we will auto-assign IDs starting here.
+# Base of the stable KirbyAM AP item ID range.
 BASE_OFFSET = 3_860_000
 _ROOM_REGION_KEY_PATTERN = re.compile(r"^REGION_[A-Z_]+/ROOM_(\d+)_([A-Z0-9_]+)$")
 
@@ -468,15 +468,11 @@ def _init() -> None:  # noqa: C901
         data.available_trap_item_labels,
     ) = _parse_item_catalog(load_json_data("items.json"))
 
-    # Load physical checks from the single authored location catalog.
-    # Expected forms:
-    #   { "LOC_KEY": {"label":"...", "parent_region":"REGION_X", "default_item":"ITEM_KEY" or item_id,
-    #                "category":"SHARD", "tags":[...], "location_id":123,
-    #                "source_rom_offset": "0x008B6EB4"} }
-    # or without location_id (auto-assigned)
+    # Each authored physical check declares its stable AP ID, category and owner.
+    # Room Sanity comes from room topology instead.
     locations_json = load_json_data("locations.json")
-    if not isinstance(locations_json, dict):
-        raise TypeError("locations.json must be a JSON object mapping location keys to attributes")
+    if not isinstance(locations_json, dict) or not locations_json:
+        raise ValueError("locations.json must be a nonempty JSON object mapping location keys to attributes")
 
     merged_locations_json: dict[str, Any] = dict(locations_json)
     # Build Room Sanity locations from room topology metadata.
@@ -492,33 +488,24 @@ def _init() -> None:  # noqa: C901
         )
     merged_locations_json.update(room_sanity_locations)
 
-    next_location_id = BASE_OFFSET + 100_000  # keep items and locations in separate ranges
-    auto_assign_needed = any(
-        isinstance(attrs, dict) and attrs.get("location_id") in (None, 0, "0")
-        for attrs in merged_locations_json.values()
-    )
-    iter_locations: Iterable[tuple[str, Any]]
-    if auto_assign_needed:
-        iter_locations = ((loc_key, merged_locations_json[loc_key]) for loc_key in sorted(merged_locations_json))
-    else:
-        iter_locations = merged_locations_json.items()
+    for loc_key, attrs in merged_locations_json.items():
+        source = "locations.json" if loc_key in locations_json else "regions/rooms.json"
+        context = f"KirbyAM location {loc_key!r} in {source}"
+        if not isinstance(loc_key, str) or not loc_key or loc_key != loc_key.strip() or not isinstance(attrs, dict):
+            raise ValueError(f"Invalid {context}: expected a nonempty key and a row object")
 
-    for loc_key, attrs in iter_locations:
-        if not isinstance(loc_key, str) or not isinstance(attrs, dict):
-            continue
+        location_id = attrs.get("location_id")
+        if type(location_id) is not int or location_id <= 0:
+            raise ValueError(f"{context} requires an explicit positive integer location_id, got {location_id!r}")
+        category_name = attrs.get("category")
+        if not isinstance(category_name, str) or category_name not in LocationCategory.__members__:
+            raise ValueError(f"{context} requires a valid named category, got {category_name!r}")
+        category = LocationCategory[category_name]
+        parent_region = attrs.get("parent_region")
+        if not isinstance(parent_region, str) or not parent_region or parent_region != parent_region.strip():
+            raise ValueError(f"{context} requires an explicit parent_region, got {parent_region!r}")
 
         label = attrs.get("label", loc_key)
-        parent_region = attrs.get("parent_region")
-        if not isinstance(parent_region, str) or not parent_region:
-            # You can temporarily put everything in REGION_GAME_START, but explicit is better.
-            parent_region = "REGION_GAME_START"
-
-        cat_raw = attrs.get("category", "SHARD")
-        try:
-            category = LocationCategory[cat_raw] if isinstance(cat_raw, str) else LocationCategory(int(cat_raw))
-        except Exception:
-            category = LocationCategory.SHARD
-
         tags = frozenset(attrs.get("tags", []))
 
         # default_item can be:
@@ -549,14 +536,6 @@ def _init() -> None:  # noqa: C901
         source_rom_offset: int | None = None
         if source_rom_offset_raw not in (None, "", "null"):
             source_rom_offset = _parse_int(source_rom_offset_raw)
-
-        loc_id_raw = attrs.get("location_id")
-        # Treat 0 as "unset" to allow placeholder JSON during early development.
-        if loc_id_raw in (None, 0, "0"):
-            location_id = next_location_id
-            next_location_id += 1
-        else:
-            location_id = _parse_int(loc_id_raw)
 
         data.locations[loc_key] = LocationData(
             name=loc_key,
@@ -806,6 +785,12 @@ def _init() -> None:  # noqa: C901
 
             data.regions[logical_region_name] = logical_region
 
+    for loc_key in locations_json:
+        parent = data.locations[loc_key].parent_region
+        if parent not in data.regions:
+            raise ValueError(
+                f"KirbyAM location {loc_key!r} in locations.json references unknown parent_region {parent!r}"
+            )
     claim_locations_from_parent_regions()
 
     # Auto-claim generated room-sanity locations by their parent region.

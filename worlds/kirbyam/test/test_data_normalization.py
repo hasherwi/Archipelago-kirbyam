@@ -185,3 +185,57 @@ def test_region_catalog_rejects_invalid_exit_destinations(monkeypatch, duplicate
     with pytest.raises(ValueError) as caught:
         data_module._init()
     assert str(caught.value) == f"Region [{source}] {problem} [{destination}]"
+
+
+def test_authored_location_rows_preserve_catalog_order_and_identities() -> None:
+    from ..data import load_json_data
+
+    authored = load_json_data("locations.json")
+    assert isinstance(authored, dict)
+    assert list(kirby_data.locations)[:len(authored)] == list(authored)
+    for key, row in authored.items():
+        location = kirby_data.locations[key]
+        assert (location.location_id, location.category.name, location.parent_region) == (
+            row["location_id"], row["category"], row["parent_region"],
+        )
+        assert location.label == row["label"]
+        assert key in kirby_data.regions[location.parent_region].locations
+
+
+_MISSING = object()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("location_id", _MISSING), ("location_id", None), ("location_id", 0),
+        ("location_id", -1), ("location_id", True), ("location_id", "3960401"),
+        ("location_id", 3960401.0),
+        ("category", _MISSING), ("category", "SHARDS"), ("category", 0),
+        ("category", True), ("category", []),
+        ("parent_region", _MISSING), ("parent_region", None), ("parent_region", 1),
+        ("parent_region", " "), ("parent_region", "REGION_MISSING"),
+    ],
+)
+def test_authored_location_requires_explicit_id_category_and_owner(
+    monkeypatch: pytest.MonkeyPatch, field: str, value: object,
+) -> None:
+    from importlib import import_module
+
+    data_module = import_module("worlds.kirbyam.data")
+    load_json_data = data_module.load_json_data
+    key = "HUB_SWITCH_MOONLIGHT"
+
+    def load_with_invalid_location(name: str):
+        payload = load_json_data(name)
+        if name == "locations.json":
+            if value is _MISSING:
+                del payload[key][field]
+            else:
+                payload[key][field] = value
+        return payload
+
+    monkeypatch.setattr(data_module, "data", data_module.KirbyAmData())
+    monkeypatch.setattr(data_module, "load_json_data", load_with_invalid_location)
+    with pytest.raises(ValueError, match=rf"{key}.*locations\.json.*{field}"):
+        data_module._init()

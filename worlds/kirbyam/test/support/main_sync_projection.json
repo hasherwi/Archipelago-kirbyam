@@ -7344,6 +7344,280 @@
               ]
             }
           ]
+        },
+        {
+          "integrated_sha256": "34c00c1c39bc34f7f0ebeb7ae2323e82bc455c1c745c2d60b26f9c4b4fb2a2b2",
+          "previous_sha256": "8d8bf536d731eb04a201e22e20c9b03bb4399a40911aea180d8f964a4d180ed9",
+          "reverse_slices": [
+            {
+              "start": 60,
+              "stop": 61,
+              "current": [
+                "from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 68,
+              "stop": 68,
+              "current": [],
+              "main": [
+                "    goal_location_ids_by_option,\n"
+              ]
+            },
+            {
+              "start": 160,
+              "stop": 160,
+              "current": [],
+              "main": [
+                "_ABILITY_UNLOCK_ITEM_LABELS: frozenset[str] = frozenset(\n",
+                "    item.label\n",
+                "    for item in data.items.values()\n",
+                "    if isinstance(item.label, str)\n",
+                "    and \"Abilities\" in item.tags\n",
+                "    and item.label.endswith(\" Ability\")\n",
+                ")\n"
+              ]
+            },
+            {
+              "start": 523,
+              "stop": 525,
+              "current": [
+                "            ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)\n",
+                "            if ability_name is not None and ability_name in all_abilities:\n"
+              ],
+              "main": [
+                "            item_data = data.items.get(item_id)\n",
+                "            if item_data is None or item_data.label not in _ABILITY_UNLOCK_ITEM_LABELS:\n",
+                "                continue\n",
+                "            ability_name = item_data.label.removesuffix(\" Ability\")\n",
+                "            if ability_name in all_abilities:\n"
+              ]
+            },
+            {
+              "start": 639,
+              "stop": 639,
+              "current": [],
+              "main": [
+                "        # Compatibility state retained for tests and reconnect diagnostics.\n",
+                "        self._checked_location_bits: set[int] = set()\n"
+              ]
+            },
+            {
+              "start": 646,
+              "stop": 646,
+              "current": [],
+              "main": [
+                "        self._goal_location_ids_by_option = goal_location_ids_by_option()\n"
+              ]
+            },
+            {
+              "start": 725,
+              "stop": 725,
+              "current": [],
+              "main": [
+                "        self._goal_location_reported: bool = False\n"
+              ]
+            },
+            {
+              "start": 2554,
+              "stop": 2560,
+              "current": [
+                "        for item in ctx.items_received:\n",
+                "            item_id = self._coerce_u32(getattr(item, \"item\", None))\n",
+                "            ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id) if item_id is not None else None\n",
+                "            ability_id = ABILITY_NAME_TO_ID.get(ability_name) if ability_name is not None else None\n",
+                "            if ability_id is not None and 0 < ability_id <= 31:\n",
+                "                unlocked_mask |= 1 << ability_id\n"
+              ],
+              "main": [
+                "        ability_unlock_items = slot_data.get(\"ability_unlock_items\", {})\n",
+                "        if isinstance(ability_unlock_items, dict):\n",
+                "            unlock_labels: set[str] = {\n",
+                "                label\n",
+                "                for label in ability_unlock_items.values()\n",
+                "                if isinstance(label, str)\n",
+                "            }\n",
+                "            if not unlock_labels:\n",
+                "                unlock_labels = set(_ABILITY_UNLOCK_ITEM_LABELS)\n",
+                "            for item in ctx.items_received:\n",
+                "                item_id = self._coerce_u32(getattr(item, \"item\", None))\n",
+                "                if item_id is None:\n",
+                "                    continue\n",
+                "                item_data = data.items.get(item_id)\n",
+                "                if item_data is None or not isinstance(item_data.label, str):\n",
+                "                    continue\n",
+                "                if item_data.label not in unlock_labels:\n",
+                "                    continue\n",
+                "                ability_name = item_data.label.removesuffix(\" Ability\")\n",
+                "                ability_id = ABILITY_NAME_TO_ID.get(ability_name)\n",
+                "                if ability_id is not None and 0 < ability_id <= 31:\n",
+                "                    unlocked_mask |= 1 << ability_id\n"
+              ]
+            },
+            {
+              "start": 5747,
+              "stop": 5748,
+              "current": [
+                "        \"\"\"Send CLIENT_GOAL for a completed addressless goal event.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"\n",
+                "        Goal reporting from native signal polling.\n",
+                "\n",
+                "        Behavior:\n",
+                "        - For addressless runtime goal events, sends CLIENT_GOAL directly.\n",
+                "        - If a future world version exposes a numeric server goal location, sends\n",
+                "          LocationChecks first and CLIENT_GOAL after server acknowledgement.\n",
+                "        - Falls back to no-op when native addresses are unavailable.\n",
+                "        \"\"\"\n"
+              ]
+            },
+            {
+              "start": 5783,
+              "stop": 5783,
+              "current": [],
+              "main": [
+                "        goal_location_id = self._goal_location_ids_by_option.get(slot_goal)\n"
+              ]
+            },
+            {
+              "start": 5785,
+              "stop": 5786,
+              "current": [
+                "            if configured_goal_key is None:\n"
+              ],
+              "main": [
+                "            if goal_location_id is None or configured_goal_key is None:\n"
+              ]
+            },
+            {
+              "start": 5791,
+              "stop": 5791,
+              "current": [],
+              "main": [
+                "        if goal_location_id is None:\n",
+                "            return\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 5794,
+              "stop": 5795,
+              "current": [
+                "                \"KirbyAM: goal target trace (goal_option=%s, configured_key=%s)\",\n"
+              ],
+              "main": [
+                "                \"KirbyAM: goal target trace (goal_option=%s, configured_key=%s, goal_location_id=%s)\",\n"
+              ]
+            },
+            {
+              "start": 5797,
+              "stop": 5797,
+              "current": [],
+              "main": [
+                "                goal_location_id,\n"
+              ]
+            },
+            {
+              "start": 5799,
+              "stop": 5799,
+              "current": [],
+              "main": [
+                "\n",
+                "        server_locations = getattr(ctx, \"server_locations\", None)\n",
+                "        goal_location_exposed_by_server = (\n",
+                "            isinstance(server_locations, set) and goal_location_id in server_locations\n",
+                "        )\n"
+              ]
+            },
+            {
+              "start": 5824,
+              "stop": 5825,
+              "current": [
+                "        from NetUtils import ClientStatus\n"
+              ],
+              "main": [
+                "        if not goal_location_exposed_by_server:\n",
+                "            from NetUtils import ClientStatus\n"
+              ]
+            },
+            {
+              "start": 5826,
+              "stop": 5827,
+              "current": [
+                "        if ctx.finished_game is not True:\n"
+              ],
+              "main": [
+                "            finished_game = getattr(ctx, \"finished_game\", False)\n",
+                "            if not isinstance(finished_game, bool):\n",
+                "                finished_game = False\n",
+                "\n",
+                "            if finished_game:\n",
+                "                self._goal_reported = True\n",
+                "                return\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 5828,
+              "stop": 5829,
+              "current": [
+                "                \"info\", \"KirbyAM: goal complete; sending CLIENT_GOAL (goal_option=%s)\", slot_goal,\n"
+              ],
+              "main": [
+                "                \"info\",\n",
+                "                \"KirbyAM: goal location is addressless in this world; sending CLIENT_GOAL directly (goal_option=%s)\",\n",
+                "                slot_goal,\n"
+              ]
+            },
+            {
+              "start": 5833,
+              "stop": 5834,
+              "current": [
+                "        self._goal_reported = True\n"
+              ],
+              "main": [
+                "            self._goal_reported = True\n",
+                "            return\n",
+                "\n",
+                "        if goal_location_id not in ctx.checked_locations:\n",
+                "            locations_checked = getattr(ctx, \"locations_checked\", None)\n",
+                "            if not isinstance(locations_checked, set):\n",
+                "                locations_checked = None\n",
+                "\n",
+                "            # Prefer reconnect-safe tracking when available.\n",
+                "            if locations_checked is not None:\n",
+                "                if goal_location_id in locations_checked:\n",
+                "                    return\n",
+                "                self._log_verbose(\n",
+                "                    \"info\",\n",
+                "                    \"KirbyAM: sending goal location check (location_id=%s)\",\n",
+                "                    goal_location_id,\n",
+                "                )\n",
+                "                await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": [goal_location_id]}])\n",
+                "                locations_checked.add(goal_location_id)\n",
+                "            else:\n",
+                "                if not self._goal_location_reported:\n",
+                "                    self._log_verbose(\n",
+                "                        \"info\",\n",
+                "                        \"KirbyAM: sending goal location check (location_id=%s)\",\n",
+                "                        goal_location_id,\n",
+                "                    )\n",
+                "                    await runtime.send_msgs(ctx, [{\"cmd\": \"LocationChecks\", \"locations\": [goal_location_id]}])\n",
+                "                    self._goal_location_reported = True\n",
+                "            return\n",
+                "\n",
+                "        if goal_location_id in ctx.checked_locations:\n",
+                "            from NetUtils import ClientStatus\n",
+                "            self._log_verbose(\"info\", \"KirbyAM: goal complete; sending CLIENT_GOAL status (goal_option=%s)\", slot_goal)\n",
+                "            await self._display_client_message(ctx, \"Goal complete\")\n",
+                "            await runtime.send_msgs(ctx, [{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n",
+                "            ctx.finished_game = True\n",
+                "            self._goal_reported = True\n"
+              ]
+            }
+          ]
         }
       ]
     },

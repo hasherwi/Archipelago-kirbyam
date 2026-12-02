@@ -2222,7 +2222,6 @@ def test_client_initialization():
     client = KirbyAmClient()
     client.initialize_client()
 
-    assert client._checked_location_bits == set()
     assert client._delivered_item_index == 0
     assert client._delivery_pending is False
     assert client._delivery_pending_frame is None
@@ -2915,45 +2914,6 @@ async def test_goal_dark_mind_native_signal_reports_client_goal_for_addressless_
 
 
 @pytest.mark.asyncio
-async def test_goal_dark_mind_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Dark Mind goal should preserve legacy location-check flow when the server exposes a numeric goal location."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    dark_mind_goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {dark_mind_goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-        mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-            {"cmd": "LocationChecks", "locations": [dark_mind_goal_id]}
-        ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(dark_mind_goal_id)
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
 async def test_goal_dark_mind_falls_back_to_10000_when_9999_was_missed(mock_bizhawk_context):
     """Dark Mind goal mode should accept 10000 as a fallback post-clear goal signal."""
     from NetUtils import ClientStatus
@@ -2979,66 +2939,6 @@ async def test_goal_dark_mind_falls_back_to_10000_when_9999_was_missed(mock_bizh
 
 
 @pytest.mark.asyncio
-async def test_goal_dark_mind_reports_client_goal_after_10000_fallback_ack(mock_bizhawk_context):
-    """Dark Mind goal mode should still send CLIENT_GOAL after a 10000 fallback goal check is acknowledged."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = {goal_id}
-    mock_bizhawk_context.server_locations = {goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(10000).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
-async def test_goal_any_area_boss_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Any-area-boss goal should wait for goal-location acknowledgement before sending CLIENT_GOAL."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    any_boss_goal_id = data.locations["GOAL_ANY_AREA_BOSS"].location_id
-    first_boss_id = data.locations["BOSS_DEFEAT_1"].location_id
-
-    mock_bizhawk_context.slot_data["goal"] = 1
-    mock_bizhawk_context.checked_locations = {first_boss_id}
-    mock_bizhawk_context.server_locations = {any_boss_goal_id}
-    mock_bizhawk_context.finished_game = False
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [any_boss_goal_id]}
-    ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(any_boss_goal_id)
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
 async def test_goal_any_area_boss_does_not_trigger_without_acknowledged_boss_check(mock_bizhawk_context):
     """Any-area-boss goal should not report until at least one boss-defeat check is acknowledged."""
     client = KirbyAmClient()
@@ -3055,43 +2955,6 @@ async def test_goal_any_area_boss_does_not_trigger_without_acknowledged_boss_che
     mock_bizhawk_context.send_msgs.assert_not_awaited()
     assert mock_bizhawk_context.finished_game is False
     assert client._goal_reported is False
-
-
-@pytest.mark.asyncio
-async def test_goal_area_boss_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Configured area-boss goal should wait for goal-location acknowledgement before sending CLIENT_GOAL."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    configured_goal_key = "BOSS_DEFEAT_3"
-    configured_goal_id = data.locations["GOAL_CONFIGURED_AREA_BOSS"].location_id
-
-    mock_bizhawk_context.slot_data["goal"] = 2
-    mock_bizhawk_context.slot_data["goal_configured_area_boss_key"] = configured_goal_key
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {configured_goal_id}
-    mock_bizhawk_context.finished_game = False
-
-    client._native_goal_signal_seen = True
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [configured_goal_id]}
-    ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(configured_goal_id)
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
 
 
 @pytest.mark.asyncio
@@ -3136,8 +2999,9 @@ async def test_goal_area_boss_rejects_an_acknowledged_non_boss_target(mock_bizha
 
 
 @pytest.mark.asyncio
-async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_bizhawk_context):
-    """The selected boss check itself must activate the consolidated area-boss goal."""
+@pytest.mark.parametrize("goal", [1, 2])
+async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_bizhawk_context, goal):
+    """Any-boss and configured-boss both report after the physical boss check's ACK."""
     from NetUtils import ClientStatus
 
     client = KirbyAmClient()
@@ -3146,12 +3010,12 @@ async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_
     configured_goal_key = "BOSS_DEFEAT_5"
     target_boss_id = data.locations[configured_goal_key].location_id
 
-    mock_bizhawk_context.slot_data["goal"] = 2
-    mock_bizhawk_context.slot_data["goal_configured_area_boss_key"] = configured_goal_key
+    mock_bizhawk_context.slot_data["goal"] = goal
+    if goal == 2:
+        mock_bizhawk_context.slot_data["goal_configured_area_boss_key"] = configured_goal_key
     mock_bizhawk_context.checked_locations = {target_boss_id}
-    # Exercise the direct CLIENT_GOAL fallback too; older generated worlds may
-    # not expose the addressless goal event in server_locations.
-    mock_bizhawk_context.server_locations = set()
+    # The goal event is addressless; the selected physical boss is addressed.
+    mock_bizhawk_context.server_locations = {target_boss_id}
     mock_bizhawk_context.finished_game = False
 
     await client._maybe_report_goal(mock_bizhawk_context)
@@ -3200,14 +3064,17 @@ async def test_goal_native_signal_missing_falls_back_to_noop(mock_bizhawk_contex
 
 
 @pytest.mark.asyncio
-async def test_goal_location_check_sent_once_before_ack(mock_bizhawk_context):
-    """Native signal should not spam duplicate goal location checks before server acknowledgement."""
+async def test_reserved_goal_id_never_emits_a_location_check(mock_bizhawk_context):
+    """An obsolete numeric event ID does not change the canonical completion packet."""
+    from NetUtils import ClientStatus
     client = KirbyAmClient()
     client.initialize_client()
 
     goal_id = data.locations["GOAL_DARK_MIND"].location_id
     mock_bizhawk_context.slot_data["goal"] = 0
     mock_bizhawk_context.server_locations = {goal_id}
+    mock_bizhawk_context.checked_locations = set()
+    mock_bizhawk_context.finished_game = False
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
@@ -3216,31 +3083,7 @@ async def test_goal_location_check_sent_once_before_ack(mock_bizhawk_context):
         await client._maybe_report_goal(mock_bizhawk_context)
 
     mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [goal_id]}
-    ])
-
-
-@pytest.mark.asyncio
-async def test_goal_location_uses_locations_checked_for_reconnect_safe_dedup(mock_bizhawk_context):
-    """Goal location checks should dedupe via ctx.locations_checked when available."""
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.locations_checked = set()
-    mock_bizhawk_context.server_locations = {goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    assert goal_id in mock_bizhawk_context.locations_checked
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [goal_id]}
+        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
     ])
 
 
@@ -3312,41 +3155,14 @@ async def test_goal_reporting_logs_target_trace_once(mock_bizhawk_context):
 
 
 @pytest.mark.asyncio
-async def test_goal_reporting_logs_location_check_sent(mock_bizhawk_context):
-    """Info log should fire when goal location check is sent to server."""
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch_client_loggers() as mock_logger:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    check_calls = [
-        c for c in mock_logger.info.call_args_list
-        if "sending goal location check" in c.args[0]
-    ]
-    assert len(check_calls) == 1
-    assert check_calls[0].args[1:] == (goal_id,)
-    assert check_calls[0].kwargs.get("extra", {}).get("NoStream") is True
-
-
-@pytest.mark.asyncio
 async def test_goal_reporting_logs_client_goal_status(mock_bizhawk_context):
     """Info log should fire when CLIENT_GOAL status is sent."""
     client = KirbyAmClient()
     client.initialize_client()
 
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
     mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = {goal_id}
-    mock_bizhawk_context.server_locations = {goal_id}
+    mock_bizhawk_context.checked_locations = set()
+    mock_bizhawk_context.server_locations = set()
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3362,37 +3178,7 @@ async def test_goal_reporting_logs_client_goal_status(mock_bizhawk_context):
     ]
     assert len(complete_calls) == 1
     assert complete_calls[0].args[1:] == (0,)  # goal_option=0
-
-
-@pytest.mark.asyncio
-async def test_goal_reporting_logs_direct_client_goal_for_addressless_event(mock_bizhawk_context):
-    """Info log should explain direct CLIENT_GOAL reporting when the goal is addressless."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = set()
-    mock_bizhawk_context.finished_game = False
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch_client_loggers() as mock_logger:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    direct_calls = [
-        c for c in mock_logger.info.call_args_list
-        if "goal location is addressless in this world" in c.args[0]
-    ]
-    assert len(direct_calls) == 1
-    assert direct_calls[0].args[1:] == (0,)
-    assert direct_calls[0].kwargs.get("extra", {}).get("NoStream") is True
+    assert complete_calls[0].kwargs.get("extra", {}).get("NoStream") is True
 
 
 @pytest.mark.asyncio

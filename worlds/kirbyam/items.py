@@ -19,6 +19,14 @@ if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 
+# AP item codes, not slot-supplied labels, identify the held unlocks.
+ABILITY_UNLOCK_NAME_BY_ITEM_ID: dict[int, str] = {
+    item_id: item.label.removesuffix(" Ability")
+    for item_id, item in data.items.items()
+    if "Abilities" in item.tags and item.label.endswith(" Ability")
+}
+
+
 class KirbyAmItem(Item):
     game: str = "Kirby & The Amazing Mirror"
     tags: frozenset[str]

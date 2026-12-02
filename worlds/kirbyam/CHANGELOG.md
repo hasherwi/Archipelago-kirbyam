@@ -71,6 +71,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Use the item catalog for ability unlock identities, retire numeric goal-check aliases, and reject incomplete authored location definitions.
 - Run the full Kirby suite once per PR; retain targeted ROM and mGBA smoke tests across the supported CI matrix.
 - Use a single current color catalog and seed/ROM protocol at the 1.0.0 boundary. Older unsupported seed and patch formats must be regenerated.
 - Keep the full health option matrix available on demand; use smaller default generation runs, shared route comparisons, and opt-in verbose test logs.
