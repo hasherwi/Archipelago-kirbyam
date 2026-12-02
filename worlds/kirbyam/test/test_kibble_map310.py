@@ -191,14 +191,14 @@ def test_native_local_fire_archive_and_exact_permissions(monkeypatch, tmp_path, 
 
 @pytest.mark.parametrize("mode,grant,multiplier,eligible", [
     (1, "Fire", 100, True), (1, "Cutter", 100, False),
-    (1, "Fire", 253, False), (1, "Fire", 500, False),
+    (1, "Fire", 253, True), (1, "Fire", 500, True),
     (2, "Fire", 100, False), (0, "Fire", 100, False),
 ])
-def test_local_fire_does_not_replace_other_modes_grants_or_health(mode, grant, multiplier, eligible):
+def test_local_fire_requires_the_exact_source_independent_of_enemy_health(mode, grant, multiplier, eligible):
     from types import SimpleNamespace
     from ..conditional_routes import mode_scoped_graphs
 
     options = SimpleNamespace(enemy_health_multiplier=multiplier)
     resolved = policy(mode, pool=[grant], weight=0)
     assert bool(mode_scoped_graphs(row(), resolved, options=options)) is eligible
-    assert not mode_scoped_graphs(row(), resolved)
+    assert bool(mode_scoped_graphs(row(), resolved)) is eligible

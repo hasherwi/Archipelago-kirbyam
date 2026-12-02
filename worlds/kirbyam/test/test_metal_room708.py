@@ -447,7 +447,9 @@ def test_east_statue_hammer_generation_and_tracker(monkeypatch, tmp_path, gating
             assert rule(control)
             blocked = graph_items(graph) | {"Hammer Ability"}
             for missing in blocked:
-                assert not graph.evaluate(resolver, blocked - {missing}, True, advanced_logic=False).reaches(target)
+                assert graph.evaluate(resolver, blocked - {missing}, bool(gating), advanced_logic=False).reaches(target) is (
+                    not gating and missing == "Hammer Ability"
+                ), missing
             assert not replace(graph, placements=(replace(source, node=target),)).evaluate(
                 resolver, owned, False).reaches(target)
             no_capability = replace(graph, routes=tuple(route for route in graph.routes if route.capability != "metal"))
@@ -515,7 +517,9 @@ def test_short_frosty_missile_generation_and_tracker(monkeypatch, tmp_path, gati
                                   can_reach_region=lambda region, _: region in SIDES | {MAIN743, DEAD743})
         assert not rule(blocked)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True, advanced_logic=False).reaches(endpoint)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating), advanced_logic=False).reaches(endpoint) is (
+                not gating and missing == "Missile Ability"
+            ), missing
         for omitted in graph.routes:
             reduced = replace(graph, routes=tuple(route for route in graph.routes if route is not omitted))
             assert not reduced.evaluate(resolver, owned, False, advanced_logic=False).reaches(endpoint)

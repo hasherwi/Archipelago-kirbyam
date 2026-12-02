@@ -120,6 +120,7 @@ async def test_pending_battery_does_not_block_actual_phone_ownership_sync(receip
         mocks['_runtime_gameplay_state'].return_value = (True, None, 300)
         stack.enter_context(patch.object(client, '_received_item_history_ready', return_value=True))
         stack.enter_context(patch('worlds.kirbyam.client.sync_copy_room_ownership', new_callable=AsyncMock))
+        stack.enter_context(patch('worlds.kirbyam.client.poll_goal_games', new_callable=AsyncMock, return_value=None))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.read', side_effect=read))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.write', side_effect=box.write))
         grant = stack.enter_context(patch('worlds.kirbyam.client.bizhawk.guarded_write', new_callable=AsyncMock, return_value=True))

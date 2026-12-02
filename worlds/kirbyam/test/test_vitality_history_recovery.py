@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
 from ..client import KirbyAmClient
-from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS
 
 RANGES = [(low, high) for low in range(1, 11) for high in range(low, min(10, low+4)+1)]
 
@@ -23,7 +22,6 @@ async def test_history_repairs_inflated_save_without_replay_heal(mock_bizhawk_co
         client._native_addr('kirby_hp_native'), client._native_addr('kirby_max_hp_native'),
     ]
     memory = dict(zip(addresses, [bytes(4), (4).to_bytes(2, 'little'), bytes([hp]), bytes([10])]))
-    memory[PHONE_CONFIG_BUS_ADDRESS] = bytes(12)  # marker-free legacy ROM
 
     async def read(_ctx, reads):
         return [memory[a] for a, _, _ in reads]
@@ -33,7 +31,9 @@ async def test_history_repairs_inflated_save_without_replay_heal(mock_bizhawk_co
         for a, v, _ in writes:
             memory[a] = v
         return True
-    with patch('worlds.kirbyam.client.bizhawk.read', side_effect=read), \
+    # Protocol admission has its own suite; this checks the ownership write.
+    with patch.object(client, '_health_protocol_ready', new_callable=AsyncMock, return_value=True), \
+         patch('worlds.kirbyam.client.bizhawk.read', side_effect=read), \
          patch('worlds.kirbyam.client.bizhawk.guarded_write', side_effect=write) as writes:
         await client._reconcile_vitality_ownership(ctx)
         after = dict(memory)
@@ -265,10 +265,12 @@ async def test_new_vitality_heals_once_with_atomic_death_guard(mock_bizhawk_cont
     client = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context
+    ctx.slot_data.update(minimum_health=6, maximum_health=10)
     ctx.items_received = [SimpleNamespace(item=3860018), SimpleNamespace(item=3860019)]
     client.on_package(ctx, 'ReceivedItems', {'index': 0})
     before = [(1).to_bytes(4, 'little'), (1).to_bytes(2, 'little'), bytes([2]), bytes([7])]
-    with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock, side_effect=[[bytes(12)], before]), \
+    with patch.object(client, '_health_protocol_ready', new_callable=AsyncMock, return_value=True), \
+         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock, return_value=before), \
          patch('worlds.kirbyam.client.bizhawk.guarded_write', new_callable=AsyncMock,
                return_value=guard_succeeds) as write:
         await client._reconcile_vitality_ownership(ctx)

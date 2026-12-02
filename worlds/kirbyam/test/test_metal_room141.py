@@ -201,7 +201,7 @@ def test_west_statue_smash_generation_and_tracker(monkeypatch, tmp_path, gating,
             assert not route(control)
             reachable.add(graph.access_region)
             assert route(control)
-            assert not graph.evaluate(policy, frozenset(), True, advanced_logic=False).reaches(target)
+            assert graph.evaluate(policy, frozenset(), bool(gating), advanced_logic=False).reaches(target) is (not gating)
             stock = SourcePolicy({"mode": 0})
             assert not graph.evaluate(stock, owned, False, allow_documented_retries=True).reaches(target)
             assert not replace(graph, placements=(replace(source, node=target),)).evaluate(

@@ -85,10 +85,10 @@ async def test_stock_history_and_unlock_restoration(synthetic_slot_admission, mo
     packet = server.send_msgs.call_args.args[1][0]
     assert packet["index"] == 0 and packet["items"] == starting + normal
     ctx.items_received = packet["items"]
-    ctx.slot_data = {
+    ability_slot = {
         "enemy_copy_ability_policy": {"mode": 0},
         "ability_gating": gating,
-        "ability_unlock_items": {name: f"{name} Ability" for name in EXPLICIT_ABILITIES},
+        "ability_gateable_abilities": list(GATEABLE_ENEMY_COPY_ABILITIES) if gating else [],
     }
     memory: dict[int, bytes] = {}
 
@@ -106,6 +106,7 @@ async def test_stock_history_and_unlock_restoration(synthetic_slot_admission, mo
             memory.clear()
             if reset == 2:
                 client = await cast(Callable[[Any], Awaitable[KirbyAmClient]], validated_client)(ctx)
+            ctx.slot_data.update(ability_slot)
             client.on_package(ctx, 'Connected', {})
             client.on_package(ctx, 'ReceivedItems', packet)
             await client._sync_enemy_copy_ability_runtime_config(ctx)

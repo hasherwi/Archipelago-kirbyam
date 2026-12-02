@@ -40,9 +40,10 @@ def early_world(mode: int, gating: bool, explicit: dict[str, int] | None = None)
     return world
 
 
-def test_missing_slot_catalog_uses_current_gates() -> None:
+def test_slot_catalog_requires_declared_gates() -> None:
     for missing in (None, [], '', (), 0):
-        assert resolve_slot_gateable_abilities(missing) == GATEABLE_ENEMY_COPY_ABILITIES
+        assert resolve_slot_gateable_abilities(missing) == ()
+    assert resolve_slot_gateable_abilities(list(GATEABLE_ENEMY_COPY_ABILITIES)) == GATEABLE_ENEMY_COPY_ABILITIES
     assert len(GATEABLE_ENEMY_COPY_ABILITIES) == 25
     assert sum(1 << ABILITY_NAME_TO_ID[n] for n in GATEABLE_ENEMY_COPY_ABILITIES) == 0x03FFFFFE
 

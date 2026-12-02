@@ -323,6 +323,7 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
             "classification": expected_classification(label),
             "item_id": 3860100 + runtime_id,
             "tags": ["Abilities", "Unique"],
+            "reward_art": f"ABILITY_{label.removesuffix(' Ability').upper()}",
         }
         assert data.item_key_to_id[key] == raw_abilities[key]["item_id"]
     assert not {"ABILITY_UNLOCK_NORMAL", "ABILITY_UNLOCK_MASTER", "ABILITY_UNLOCK_WAIT"} & raw_items.keys()

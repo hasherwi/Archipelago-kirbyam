@@ -16159,7 +16159,7 @@
                   "source_key": "SPARKY",
                   "ability": "Cupid"
                 },
-                "policy_sha256": "1b5321f57d0ed75ed938aaeda8889ab5c9d5439a3cac7c6df5a5b634bdb21ac0",
+                "policy_sha256": "a93917a41ac7c0e90b6260583208111436609b5bc31bb09c808936de09f6c538",
                 "fixture_options": {
                   "ability_randomization_mode": 1,
                   "ability_gating": 0,

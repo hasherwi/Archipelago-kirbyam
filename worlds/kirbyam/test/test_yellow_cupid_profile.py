@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 from BaseClasses import CollectionState
@@ -196,8 +197,17 @@ def test_real_generation_keeps_yellow_source_guard_and_room16_refusal(monkeypatc
         slot = load_multidata_from_archive(archive)["slot_data"][1]
         assert slot["minimum_health"] == slot["maximum_health"] == 6
         assert not slot["room_sanity"]
-        assert hashlib.sha256(json.dumps(slot["enemy_copy_ability_policy"], sort_keys=True,
+        policy = slot["enemy_copy_ability_policy"]
+        assert hashlib.sha256(json.dumps(policy, sort_keys=True,
                                         separators=(",", ":")).encode()).hexdigest() == y.POLICY_SHA256
+        # The current exact profile differs from the recorded proof only by
+        # removal of the already disabled Minny field, not by its assignments.
+        assert "ability_randomization_minny" not in policy
+        historical = json.loads((Path(__file__).parents[1] / "dev-docs" /
+                                 "carrot-yellow-cupid-admission.json").read_text(encoding="utf-8"))
+        historical_policy = {**policy, "ability_randomization_minny": False}
+        assert hashlib.sha256(json.dumps(historical_policy, sort_keys=True,
+                                        separators=(",", ":")).encode()).hexdigest() == historical["source_policy_sha256"]
     assert inspected
 
 

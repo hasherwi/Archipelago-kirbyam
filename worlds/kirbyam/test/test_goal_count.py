@@ -179,20 +179,18 @@ async def test_count_completion_waits_for_distinct_acknowledgements_and_deduplic
 
 
 @pytest.mark.asyncio
-async def test_count_numeric_goal_waits_for_goal_acknowledgement(mock_bizhawk_context: Any) -> None:
+async def test_count_goal_reports_directly_from_boss_acknowledgements(mock_bizhawk_context: Any) -> None:
     ctx = mock_bizhawk_context
-    goal_id = data.locations["GOAL_AREA_BOSS_COUNT"].location_id
     ctx.slot_data = {"goal": 4, "required_area_bosses": 3}
-    ctx.checked_locations = set(BOSS_IDS[:3])
-    ctx.server_locations = {*BOSS_IDS, goal_id}
+    ctx.checked_locations = set(BOSS_IDS[:2])
+    ctx.server_locations = set(BOSS_IDS)
     ctx.finished_game = False
     client = KirbyAmClient()
     client.initialize_client()
     await client._maybe_report_goal(ctx)
-    ctx.send_msgs.assert_awaited_once_with([{"cmd": "LocationChecks", "locations": [goal_id]}])
+    ctx.send_msgs.assert_not_awaited()
     assert not ctx.finished_game
-    ctx.send_msgs.reset_mock()
-    ctx.checked_locations.add(goal_id)
+    ctx.checked_locations.add(BOSS_IDS[2])
     await client._maybe_report_goal(ctx)
     ctx.send_msgs.assert_awaited_once_with([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
 
