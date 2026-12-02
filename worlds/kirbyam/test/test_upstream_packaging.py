@@ -290,6 +290,44 @@ def test_build_and_install_reject_empty_runtime_member(package_source, tmp_path,
     assert_previous_package_untouched(installed.parent, previous)
 
 
+@pytest.mark.parametrize(("member", "content"), [
+    ("data/locations.json", b'{ "unfinished":'),
+    ("data/regions/rooms.json", b'{"invalid": NaN}'),
+    ("data/full_completion.json", b'null'),
+    ("rules.py", b'def broken(:'),
+])
+def test_build_and_install_reject_unreadable_runtime_members(package_source, tmp_path, member, content):
+    artifact = build_apworld_in_place(package_source, "kirbyam")
+    previous = artifact.read_bytes()
+    installed = tmp_path / "custom_worlds/kirbyam.apworld"
+    install_apworld(artifact, installed)
+
+    (package_source / member).write_bytes(content)
+    with pytest.raises(SystemExit, match="staged ZIP failed validation") as error:
+        build_apworld_in_place(package_source, "kirbyam")
+    assert member in str(error.value)
+    assert_previous_package_untouched(package_source, previous)
+
+    candidate = tmp_path / "candidate.apworld"
+    with zipfile.ZipFile(artifact) as good, zipfile.ZipFile(candidate, "w") as bad:
+        for name in good.namelist():
+            bad.writestr(name, content if name == f"kirbyam/{member}" else good.read(name))
+    with zipfile.ZipFile(candidate) as bad:
+        assert bad.testzip() is None
+    with pytest.raises(SystemExit, match="staged ZIP failed validation") as error:
+        install_apworld(candidate, installed)
+    assert member in str(error.value)
+    assert_previous_package_untouched(installed.parent, previous)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="non-Windows toolchain discovery")
+def test_packaging_keeps_non_windows_path_even_with_windows_candidates(tmp_path):
+    existing = tmp_path / "Microsoft/WinGet/Links"
+    existing.mkdir(parents=True)
+    env = {"PATH": os.pathsep.join(("/usr/bin", "/opt/toolchain/bin")), "LOCALAPPDATA": str(tmp_path)}
+    assert build._augment_toolchain_path(env) == env
+
+
 def test_package_allows_intentionally_empty_payload_package_marker(package_source):
     member = "kirby_ap_payload/__init__.py"
     (package_source / member).write_bytes(b"")

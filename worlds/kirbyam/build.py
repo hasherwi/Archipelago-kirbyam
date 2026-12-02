@@ -38,6 +38,9 @@ DEFAULT_APCONTAINER_VERSION = 7
 def _augment_toolchain_path(base_env: dict[str, str]) -> dict[str, str]:
     """Return a child-process env with common Windows toolchain paths prepended."""
     env = dict(base_env)
+    if os.name != "nt":
+        return env
+
     existing_path = env.get("PATH") or env.get("Path") or ""
 
     user_home = Path.home()
@@ -55,7 +58,7 @@ def _augment_toolchain_path(base_env: dict[str, str]) -> dict[str, str]:
 
     prepended = [str(p) for p in path_candidates if p.exists()]
     if prepended:
-        env["PATH"] = ";".join(prepended + ([existing_path] if existing_path else []))
+        env["PATH"] = os.pathsep.join(prepended + ([existing_path] if existing_path else []))
     return env
 
 
@@ -383,8 +386,27 @@ def _validate_base_patch(patch: bytes) -> None:
         raise ValueError(f"data/base_patch.bsdiff4: {exc}") from exc
 
 
+def _reject_non_json_constant(token: str) -> None:
+    raise ValueError(f"{token} is not valid JSON")
+
+
+def _validate_runtime_members(archive: zipfile.ZipFile, names: set[str]) -> None:
+    """Check the staged bytes without importing code or requiring AP dependencies."""
+    for name in sorted(names):
+        try:
+            if name.endswith(".json"):
+                data = json.loads(archive.read(name).decode("utf-8-sig"),
+                                  parse_constant=_reject_non_json_constant)
+                if not isinstance(data, (dict, list)):
+                    raise ValueError("expected a JSON object or array")
+            elif name.endswith(".py"):
+                compile(archive.read(name), name, "exec", dont_inherit=True)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError(f"{name}: {exc}") from exc
+
+
 def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:
-    """Verify the staged bundle's CRCs, manifest, and exact shipped member set."""
+    """Verify the staged bundle's integrity, member set, and runtime source syntax."""
     try:
         with zipfile.ZipFile(path) as archive:
             if (bad_member := archive.testzip()) is not None:
@@ -435,6 +457,7 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:
             empty = sorted(name for name in nonempty if archive.getinfo(name).file_size == 0)
             if empty:
                 raise ValueError(f"empty required APWorld members: {', '.join(empty)}")
+            _validate_runtime_members(archive, required - {prefix + "archipelago.json"})
             _validate_base_patch(archive.read(prefix + "data/base_patch.bsdiff4"))
     except (zipfile.BadZipFile, ValueError) as exc:
         raise SystemExit(f"Cannot {operation} APWorld; staged ZIP failed validation: {exc}") from exc

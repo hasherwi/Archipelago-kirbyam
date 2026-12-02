@@ -38,6 +38,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Refuse to replace an APWorld with a package containing malformed JSON or Python, and preserve the native toolchain PATH on non-Windows builds.
 - Reject missing, disabled, or excluded Capture the Flag targets instead of accepting a goal the seed cannot complete.
 - Recover a stale base-ROM path by reselecting an installed copy, and install a replacement atomically from the same validated bytes used for patching.
 - Preserve queued DeathLinks when gameplay ends mid-poll, and don’t broadcast a death from credits or menus.
