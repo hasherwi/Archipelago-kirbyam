@@ -678,7 +678,9 @@ def test_short_ordinary_ufo_stone_matches_generator_and_tracker(tmp_path, monkey
         result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node in graph.required_targets and p.carried_room_transitions == 2 for p in result.positions)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(peg.target)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(peg.target) == (
+                missing == "Stone Ability" and not gating
+            )
         for edge in graph.routes:
             omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not omitted.evaluate(resolver, owned, bool(gating)).reaches(peg.target)
@@ -695,13 +697,9 @@ def test_short_ordinary_ufo_stone_matches_generator_and_tracker(tmp_path, monkey
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_local_upper_foley_hammer_matches_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
-    from dataclasses import replace
-
-    from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
+def test_fixed_foley_hammer_routes_match_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
     from .test_cutter_progression import _generate
-    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
-    from .test_traversal import policy
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive
 
     options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
                    ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
@@ -709,6 +707,20 @@ def test_local_upper_foley_hammer_matches_generator_and_tracker(tmp_path, monkey
                    start_inventory={"Cabbage Cavern West - Hub Connection": 1})
     original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
     tracker = _rebuild_filled_archive(decoded, original)
+    worlds = (original, tracker)
+    expected = frozenset(decoded["locations"][1])
+    _assert_foley_hammer_cabbage_lower_exit(worlds, expected, monkeypatch, gating, keys)
+    _assert_foley_hammer_radish_vitality(worlds, expected, monkeypatch, gating, keys)
+    _assert_foley_hammer_independent_cabbage_pegs(worlds, expected, monkeypatch, gating, keys)
+
+
+def _assert_foley_hammer_cabbage_lower_exit(worlds, expected, monkeypatch, gating, keys):
+    from dataclasses import replace
+
+    from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
+    from .test_standard_carry_seed_replay import _swept_state
+    from .test_traversal import policy
+
     target_id = "peg_513_4_7"
     row = next(row for row in PEG_ROUTES if row["id"] == target_id)
     graph = room_traversal_graph(target_id, "local_fixed_foley_hammer", bool(keys))
@@ -722,10 +734,9 @@ def test_local_upper_foley_hammer_matches_generator_and_tracker(tmp_path, monkey
     peg, = (edge for edge in graph.routes if edge.capability == "peg")
     assert peg.allowed_abilities == {"Hammer"} and peg.target in graph.required_targets
     assert not peg.room_transition
-    expected = frozenset(decoded["locations"][1])
     owned = graph_items(graph) | {"Hammer Ability"}
 
-    for multiworld in (original, tracker):
+    for multiworld in worlds:
         state, reached, goal = _swept_state(multiworld)
         assert (reached, goal) == (expected, True)
         world = multiworld.worlds[1]
@@ -735,7 +746,9 @@ def test_local_upper_foley_hammer_matches_generator_and_tracker(tmp_path, monkey
         result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node in graph.required_targets and p.carried_room_transitions == 0 for p in result.positions)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(peg.target)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(peg.target) == (
+                missing == "Hammer Ability" and not gating
+            )
         for edge in graph.routes:
             omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not omitted.evaluate(resolver, owned, bool(gating)).reaches(peg.target)
@@ -793,7 +806,9 @@ def test_local_cookin_smash_opens_only_happy_notes_portal(tmp_path, monkeypatch,
         result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node in graph.required_targets and p.carried_room_transitions == 0 for p in result.positions)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(peg.target)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(peg.target) == (
+                missing == "Smash Ability" and not gating
+            )
         for edge in graph.routes:
             omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not omitted.evaluate(resolver, owned, bool(gating)).reaches(peg.target)
@@ -808,21 +823,13 @@ def test_local_cookin_smash_opens_only_happy_notes_portal(tmp_path, monkeypatch,
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(peg.target)
 
 
-@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_short_lower_foley_hammer_checks_radish_source_and_carry(tmp_path, monkeypatch, gating, keys):
+def _assert_foley_hammer_radish_vitality(worlds, expected, monkeypatch, gating, keys):
     from dataclasses import replace
 
     from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
-    from .test_cutter_progression import _generate
-    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_standard_carry_seed_replay import _swept_state
     from .test_traversal import policy
 
-    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
-                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
-                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
     target_id = "peg_605_12_24"
     row = next(row for row in PEG_ROUTES if row["id"] == target_id)
     graph = room_traversal_graph(target_id, "short_lower_foley_hammer", bool(keys))
@@ -836,13 +843,12 @@ def test_short_lower_foley_hammer_checks_radish_source_and_carry(tmp_path, monke
     peg, = (edge for edge in graph.routes if edge.capability == "peg")
     assert peg.allowed_abilities == {"Hammer"} and peg.target in graph.required_targets
     assert peg.movement == "standing_crumble_floor" and not peg.room_transition
-    expected = frozenset(decoded["locations"][1])
     check = data.locations["VITALITY_CHEST_RADISH_RUINS"]
     assert check.parent_region == row["exit"] and check.location_id == 3960302
     assert check.location_id in expected
     owned = graph_items(graph) | {"Hammer Ability"}
 
-    for multiworld in (original, tracker):
+    for multiworld in worlds:
         state, reached, goal = _swept_state(multiworld)
         assert (reached, goal) == (expected, True)
         world = multiworld.worlds[1]
@@ -852,7 +858,9 @@ def test_short_lower_foley_hammer_checks_radish_source_and_carry(tmp_path, monke
         result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node in graph.required_targets and p.carried_room_transitions == 1 for p in result.positions)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(peg.target)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(peg.target) == (
+                missing == "Hammer Ability" and not gating
+            )
         for edge in graph.routes:
             omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not omitted.evaluate(resolver, owned, bool(gating)).reaches(peg.target)
@@ -867,22 +875,13 @@ def test_short_lower_foley_hammer_checks_radish_source_and_carry(tmp_path, monke
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(peg.target)
 
 
-@pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_upper_foley_hammer_keeps_the_two_cabbage_pegs_independent(tmp_path, monkeypatch, gating, keys):
+def _assert_foley_hammer_independent_cabbage_pegs(worlds, expected, monkeypatch, gating, keys):
     from dataclasses import replace
 
     from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
-    from .test_cutter_progression import _generate
-    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+    from .test_standard_carry_seed_replay import _swept_state
     from .test_traversal import policy
 
-    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
-                   ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
-                   start_inventory={"Cabbage Cavern West - Hub Connection": 1})
-    original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
-    expected = frozenset(decoded["locations"][1])
     endpoints = [
         ("peg_527_56_16", "MINOR_CHEST_CABBAGE_CAVERN_3_15", 3960577, 0x8C9FFC),
         ("peg_527_18_13", "MINOR_CHEST_SPRAY_PAINT_08", 3960507, 0x8CA520),
@@ -904,7 +903,7 @@ def test_upper_foley_hammer_keeps_the_two_cabbage_pegs_independent(tmp_path, mon
         label = data.locations[chest_key].label
         assert data.locations[chest_key].source_rom_offset == actor
         assert data.locations[chest_key].location_id == check_id and check_id in expected
-        for world in (original, tracker):
+        for world in worlds:
             k = world.worlds[1]
             resolver = SourcePolicy.for_world(k, k._enemy_copy_ability_policy)
             assert resolver.grant("FOLEY", lambda _: True).guaranteed == {"Hammer"}
@@ -914,7 +913,9 @@ def test_upper_foley_hammer_keeps_the_two_cabbage_pegs_independent(tmp_path, mon
             result = graph.evaluate(resolver, owns, bool(gating), advanced_logic=False)
             assert any(p.node == peg.target and p.carried_room_transitions == 2 for p in result.positions)
             for item in owns:
-                assert not graph.evaluate(resolver, owns - {item}, True).reaches(peg.target)
+                assert graph.evaluate(resolver, owns - {item}, bool(gating)).reaches(peg.target) == (
+                    item == "Hammer Ability" and not gating
+                )
             for edge in graph.routes:
                 omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
                 assert not omitted.evaluate(resolver, owns, bool(gating)).reaches(peg.target)
@@ -986,7 +987,7 @@ def test_olive_map_uses_exact_local_bonkers_ufo_without_opening_its_peg(tmp_path
                                         can_reach_region=lambda region, _: region == row["region"]))
         result = graph.evaluate(resolver, owns, bool(gating))
         assert any(p.node == endpoint and p.carried_room_transitions == 0 for p in result.positions)
-        assert not graph.evaluate(resolver, frozenset(), True).reaches(endpoint)
+        assert graph.evaluate(resolver, owns - {"UFO Ability"}, bool(gating)).reaches(endpoint) is not bool(gating)
         for edge in graph.routes:
             reduced = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not reduced.evaluate(resolver, owns, False).reaches(endpoint)
