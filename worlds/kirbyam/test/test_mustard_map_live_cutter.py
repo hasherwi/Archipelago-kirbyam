@@ -24,7 +24,6 @@ PROFILE = {
     "room_sanity": 0,
     "enemy_health_multiplier": 100,
     "minimum_health": 6,
-    "one_hit_mode": 0,
 }
 
 
@@ -32,7 +31,7 @@ PROFILE = {
     {}, {"ability_gating": 1}, {"area_keys": 1}, {"room_sanity": 1},
     {"ability_randomization_mode": 1}, {"ability_randomization_statues": 0},
     {"ability_randomization_no_ability_weight": 99},
-    {"enemy_health_multiplier": 500}, {"minimum_health": 1}, {"one_hit_mode": 1},
+    {"minimum_health": 1},
     {"ability_randomization_statues": True},
 ])
 def test_fixed_profile_qualification_and_source_mask(delta):

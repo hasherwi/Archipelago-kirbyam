@@ -31,12 +31,14 @@ from .random_teleport import (
 from .receipts import ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key
 from .receipt_sounds import ReceiptSounds
 from .receipt_visuals import ReceiptVisuals
-from .colors import choose_different_kirby_color, color_catalog_marker, color_catalog_max_id
+from .colors import (
+    COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER, choose_different_kirby_color, kirby_color_name_by_id,
+)
 from .phone_protocol import (
-    PHONE_ITEM_ID, PHONE_CONFIG_BUS_ADDRESS, sync_phone_ownership, validate_phone_pairing,
+    PHONE_CONFIG_BUS_ADDRESS, sync_phone_ownership, validate_phone_pairing,
 )
 from .copy_room_protocol import (
-    COPY_ROOM_CONTEXT_ADDRESS, COPY_ROOM_ITEM_ID, COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET, PROGRESS_RESTORE_ADDRESS,
+    COPY_ROOM_CONTEXT_ADDRESS, COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET, PROGRESS_RESTORE_ADDRESS,
     copy_room_slot_version, decode_copy_room_snapshot, sync_copy_room_ownership,
 )
 from .goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET, goal_slot_version, poll_goal_games
@@ -45,7 +47,7 @@ from .hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
 from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data, normalize_gba_rom_address
 from .enemy_ability_data import ABILITY_SOURCES
 from .enemy_ability_data import ABILITY_NAME_TO_ID
-from .enemy_ability_data import resolve_slot_gateable_abilities
+from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates
 from .generated_hub_switch_contract import (
     HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
     HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY,
@@ -55,7 +57,7 @@ from .health import (
     MINIMUM_HEALTH_DEFAULT,
     reconcile_health,
 )
-from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET,
+from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET, HEALTH_PROTOCOL_VERSION,
                        HEALTH_ROM_TITLE, VitalityPlan, decode_health_config, resolve_vitality_plan,
                        validate_health_protocol)
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
@@ -82,7 +84,6 @@ _DIAGNOSTIC_LOGGER.setLevel(logging.DEBUG)
 
 _CHEST_RECOVERY_RECORDS = load_json_data("chest_recovery.json")["records"]
 
-EXPECTED_ROM_HEADER_TITLE = "agb kirby am"
 EXPECTED_ROM_GAME_CODE = "b8ke"
 EXPECTED_ROM_MAKER_CODE = "01"
 _AUTH_TOKEN_SIZE = 16
@@ -139,7 +140,6 @@ _AREA_REGION_TOKEN_TO_AREA_ID: dict[str, int] = {
 # The ROM hook latches one bit per physical lever activation here; receiving a
 # Lever Wall item may then set the native wall bit without creating a false check.
 _LEVER_ACTIVATION_FLAGS_ADDR_KEY = "lever_activation_flags"
-_STARTING_KIRBY_COLOR_MIN = 0
 _STARTING_KIRBY_COLOR_REVALIDATE_TICKS = 4
 # Revalidate every watcher tick so transport resets cannot leave a stale
 # completely-random config window where statue pickups fall back to static table writes.
@@ -210,8 +210,6 @@ _TRAP_ITEM_IDS: frozenset[int] = frozenset(
     if type(item.classification).trap in item.classification and item.item_id is not None
 )
 # Historical pre-v2 Hub drafts reused some IDs now assigned to Area Keys.
-_RETIRED_HUB_DRAFT_ITEM_IDS = range(3860041, 3860056)
-_HUB_PROTOCOL_ITEM_IDS = _AREA_KEY_ITEM_ID_TO_AREA_ID.keys() | _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.keys()
 _MAILBOX_DEFERRAL_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (
     "TRAP_HUB_TELEPORT", "INVINCIBILITY_CANDY", "BATTERY", "HUB_CONNECTION_STARTING_MIRROR",
 ))
@@ -254,7 +252,6 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "enable_traps",
     "trap_fill_percentage",
     "enemy_health_multiplier",
-    "one_hit_mode",
     "minimum_health",
     "maximum_health",
     "death_link",
@@ -276,7 +273,6 @@ def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:
     return resolve_vitality_plan(
         slot.get("minimum_health", MINIMUM_HEALTH_DEFAULT),
         slot.get("maximum_health", MAXIMUM_HEALTH_DEFAULT),
-        slot.get("one_hit_mode", 0),
     )
 
 
@@ -295,7 +291,8 @@ def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> b
         "copy_ability_room_protocol_version": 2,
         "phone_protocol_version": 1,
     }
-    if any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items()):
+    if ("shared_save_protocol_version" in slot
+            or any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items())):
         return False
     if (type(slot.get("goal")) is not int or slot["goal"] not in Goal.name_lookup
             or type(slot.get("area_keys")) is not bool
@@ -305,8 +302,7 @@ def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> b
             or not isinstance(slot.get("enemy_copy_ability_policy"), dict)):
         return False
     try:
-        # Current seeds must provide valid canonical bounds; a legacy preset
-        # must not conceal invalid or missing fields at admission.
+        # Reject invalid or missing canonical bounds before starting gameplay.
         resolve_vitality_plan(slot.get("minimum_health"), slot.get("maximum_health"))
         tracker = slot.get("tracker")
         if "tracker" in slot:
@@ -518,10 +514,13 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             return False
 
         slot_data = getattr(self.ctx, "slot_data", None)
-        if not isinstance(slot_data, dict):
-            slot_data = {}
-        ability_gating_enabled = KirbyAmClient._coerce_bool(slot_data.get("ability_gating", True), True)
-        gateable_abilities = resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
+        try:
+            validate_slot_ability_gates(slot_data if isinstance(slot_data, dict) else {})
+        except ValueError:
+            self.output("Unlocked abilities unavailable: waiting for valid KirbyAM slot data from the server.")
+            return True
+        ability_gating_enabled = slot_data["ability_gating"]
+        gateable_abilities = resolve_slot_gateable_abilities(slot_data["ability_gateable_abilities"])
 
         # Wait is an internal native state, not a player-facing copy ability.
         all_abilities = set(ABILITY_NAME_TO_ID) - {"Wait"}
@@ -695,11 +694,10 @@ class KirbyAmClient(BizHawkClient):
             row["flag"]: data.locations[row["location_key"]].location_id
             for row in _CHEST_RECOVERY_RECORDS if row["location_key"] is not None
         }
-        self._health_protocol_version = 1
+        self._unsupported_start_cursor_warned = False
         self._health_rom_auth = None
         self._last_health_protocol_error = None
         self._connected_slot_rejected = False
-        self._legacy_start_inventory_warned = False
         self._last_minor_chest_event_counter: int | None = None
         self._pending_minor_chest_locations: set[int] = set()
         self._minor_chest_session_key: tuple[object, ...] | None = None
@@ -1564,11 +1562,7 @@ class KirbyAmClient(BizHawkClient):
             return None
 
         color_value = self._coerce_u32(slot_data.get("starting_kirby_color"))
-        if color_value is None:
-            return None
-        version = slot_data.get("kirby_color_catalog_version", 1)
-        maximum = color_catalog_max_id(version)
-        if color_value < _STARTING_KIRBY_COLOR_MIN or color_value > maximum:
+        if color_value not in kirby_color_name_by_id():
             return None
 
         color_name_raw = slot_data.get("starting_kirby_color_name", "")
@@ -1625,12 +1619,12 @@ class KirbyAmClient(BizHawkClient):
         )
 
     async def _color_catalog_ready(self, ctx: "BizHawkClientContext") -> bool:
-        """Never send curated IDs to an older payload, including per-room mode."""
+        """Require the current seed catalog and matching ROM marker before writing colors."""
         slot_data = getattr(ctx, "slot_data", None)
         version = slot_data.get("kirby_color_catalog_version") if isinstance(slot_data, dict) else None
-        expected = color_catalog_marker(version)
-        if expected is None:
-            return True
+        if type(version) is not int or version != COLOR_CATALOG_VERSION:
+            return False
+        expected = COLOR_EXTENSION_MARKER
         if self._curated_color_rom_confirmed is None:
             try:
                 marker = (await runtime.read(ctx.bizhawk_ctx, [(0x1000000, 8, "ROM")]))[0]
@@ -1675,9 +1669,7 @@ class KirbyAmClient(BizHawkClient):
         current_color_id = int.from_bytes(current_raw, "little")
         if (
             room_transition_random
-            and _STARTING_KIRBY_COLOR_MIN <= current_color_id <= color_catalog_max_id(
-                ctx.slot_data.get("kirby_color_catalog_version")
-            )
+            and current_color_id in kirby_color_name_by_id()
         ):
             self._starting_kirby_color_synced_id = current_color_id
             return
@@ -2046,8 +2038,7 @@ class KirbyAmClient(BizHawkClient):
             game_code = bytes(game_code_bytes).decode("ascii", errors="ignore").rstrip("\0").lower()
             maker_code = bytes(maker_code_bytes).decode("ascii", errors="ignore").rstrip("\0")
             if (
-                rom_title not in (EXPECTED_ROM_HEADER_TITLE, HEALTH_ROM_TITLE.decode().lower())
-                or game_code != EXPECTED_ROM_GAME_CODE
+                game_code != EXPECTED_ROM_GAME_CODE
                 or maker_code != EXPECTED_ROM_MAKER_CODE
             ):
                 self._log_verbose(
@@ -2065,17 +2056,16 @@ class KirbyAmClient(BizHawkClient):
             self._log_client("error", "KirbyAM: unexpected error during ROM header validation", exc_info=True)
             return await _fail("header_validation_exception")
 
-        health_protocol_version = 2 if rom_title == HEALTH_ROM_TITLE.decode().lower() else 1
-        if health_protocol_version == 2:
-            try:
-                config_raw = (await runtime.read(ctx.bizhawk_ctx, [
-                    (HEALTH_CONFIG_OFFSET, 4, "ROM")]))[0]
-                if len(config_raw) != 4:
-                    raise ValueError("truncated health config")
-                decode_health_config(int.from_bytes(config_raw, "little"))
-            except (ValueError, bizhawk.RequestFailedError):
-                return await _fail("health_protocol_mismatch",
-                                   "Incompatible health ROM. Regenerate the patch and update the client.")
+        try:
+            if rom_title != HEALTH_ROM_TITLE.decode().lower():
+                raise ValueError("unsupported ROM header")
+            config_raw = (await runtime.read(ctx.bizhawk_ctx, [(HEALTH_CONFIG_OFFSET, 4, "ROM")]))[0]
+            if len(config_raw) != 4:
+                raise ValueError("truncated health config")
+            decode_health_config(int.from_bytes(config_raw, "little"))
+        except (ValueError, bizhawk.RequestFailedError):
+            return await _fail("health_protocol_mismatch",
+                               "Incompatible health ROM. Regenerate the patch and update the client.")
 
         auth_addr = data.rom_addresses.get("gArchipelagoInfo")
         if auth_addr is None:
@@ -2138,7 +2128,6 @@ class KirbyAmClient(BizHawkClient):
         # Minimal AP settings
         ctx.game = self.game
         # Include local, remote and starting items in authoritative history.
-        # Starting items are a prefix; legacy cursor migration is guarded below.
         ctx.items_handling = 0b111
         ctx.want_slot_data = True
         ctx.watcher_timeout = 0.125
@@ -2149,7 +2138,6 @@ class KirbyAmClient(BizHawkClient):
             ctx.command_processor = _patch_kirbyam_command_processor(base_command_processor)
 
         self.initialize_client()
-        self._health_protocol_version = health_protocol_version
         self._health_rom_auth = bytes(auth_raw)
         self._log_client("info", "KirbyAM: ROM validated.")
         return True
@@ -2195,12 +2183,11 @@ class KirbyAmClient(BizHawkClient):
             raise bizhawk.RequestFailedError("connector_auth_session_changed")
         ctx.auth = base64.b64encode(auth_raw).decode("utf-8")
 
-    async def _health_protocol_ready(self, ctx: Any, *, require_identity: bool = True) -> bool:
+    async def _health_protocol_ready(self, ctx: Any) -> bool:
         """Reject incompatible ROM/slot pairs before any watcher writes.
 
         Re-read ROM identity on every poll: connector ROM changes must not inherit
         permission from an earlier seed, slot, auth token, or health config.
-        Legacy ROMs retain their four-counter contract.
         """
         import base64
         slot = getattr(ctx, "slot_data", None)
@@ -2227,54 +2214,41 @@ class KirbyAmClient(BizHawkClient):
 
         if session_expired():
             return False
-        version = getattr(self, "_health_protocol_version", 1)
         try:
-            goal_version = goal_slot_version(slot)
+            goal_slot_version(slot)
             physical_version = slot.get("physical_check_save_version")
-            copy_room_version = copy_room_slot_version(slot)
-            hub_version = hub_slot_version(slot)
+            copy_room_slot_version(slot)
+            hub_slot_version(slot)
             plan = _slot_vitality_plan(slot)
-            slot_version = slot.get("health_protocol_version", 1)
-            if type(slot_version) is not int or slot_version != version:
-                raise ValueError("ROM and slot health versions differ")
-            if version == 1 and plan.count > 4:
-                raise ValueError("legacy ROM supports only four counters")
+            slot_version = slot.get("health_protocol_version")
+            if type(slot_version) is not int or slot_version != HEALTH_PROTOCOL_VERSION:
+                raise ValueError("unsupported slot health protocol")
             rom_auth = self._health_rom_auth
-            legacy_probe_only = (version == 1 and rom_auth is None and not require_identity
-                                 and runtime.active_poll.get() is None)
-            if version not in (1, 2) or (rom_auth is None and not legacy_probe_only):
-                raise ValueError("unvalidated health protocol")
+            if rom_auth is None:
+                raise ValueError("unvalidated ROM identity")
 
             # One connector request gives the slot validators a coherent ROM snapshot.
-            # Probe Phone on the bus so older, shorter ROMs remain addressable.
             phone_probe = (PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")
-            probes = [phone_probe]
-            markers: list[tuple[tuple[int, int, str], bytes, bool, str]] = []
-            if goal_version:
-                markers.append(((GOAL_MARKER_OFFSET, len(GOAL_MARKER), "ROM"), GOAL_MARKER, True,
-                                "ROM and slot Goal Game versions differ"))
-            if physical_version is not None or slot.get("goal") == Goal.option_full_completion:
-                from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker
+            markers = [
+                ((GOAL_MARKER_OFFSET, len(GOAL_MARKER), "ROM"), GOAL_MARKER,
+                 "ROM and slot Goal Game versions differ"),
+                ((COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), "ROM"), COPY_ROOM_MARKER,
+                 "ROM and slot Copy Ability Room versions differ"),
+                ((HUB_MARKER_OFFSET, len(HUB_MARKER), "ROM"), HUB_MARKER,
+                 "ROM and slot Hub versions differ"),
+            ]
+            from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker
 
-                expected = physical_check_save_marker(physical_version)
-                if expected is None:
-                    raise ValueError("unsupported physical check save protocol")
-                markers.append(((FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM"), expected, True,
-                                "physical check persistence requires a regenerated ROM patch"))
-            if copy_room_version or version == 2:
-                markers.append(((COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), "ROM"), COPY_ROOM_MARKER,
-                                bool(copy_room_version), "ROM and slot Copy Ability Room versions differ"
-                                if copy_room_version else "Copy Ability Room ROM requires a compatible slot"))
-            if hub_version or version == 2:
-                markers.append(((HUB_MARKER_OFFSET, len(HUB_MARKER), "ROM"), HUB_MARKER,
-                                bool(hub_version), "ROM and slot Hub versions differ"
-                                if hub_version else "Hub ROM requires a compatible slot"))
-            probes.extend(probe for probe, _, _, _ in markers)
+            expected = physical_check_save_marker(physical_version)
+            if expected is None:
+                raise ValueError("unsupported physical check save protocol")
+            markers.append(((FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM"), expected,
+                            "physical check persistence requires a regenerated ROM patch"))
+            probes = [phone_probe, *(probe for probe, _, _ in markers)]
             auth_addr = data.rom_addresses["gArchipelagoInfo"]
             identity_probes = [(0xA0, 12, "ROM"), (HEALTH_CONFIG_OFFSET, 4, "ROM"),
                                (auth_addr, _AUTH_TOKEN_SIZE, "ROM")]
-            if not legacy_probe_only:
-                probes.extend(identity_probes)
+            probes.extend(identity_probes)
 
             values = await runtime.read(ctx.bizhawk_ctx, probes)
             if session_expired():
@@ -2282,33 +2256,17 @@ class KirbyAmClient(BizHawkClient):
             if len(values) != len(probes):
                 raise ValueError("truncated ROM identity")
             snapshot = dict(zip(probes, values))
-            for probe, expected, present, error in markers:
-                if (bytes(snapshot[probe]) == expected) != present:
+            for probe, expected, error in markers:
+                if bytes(snapshot[probe]) != expected:
                     raise ValueError(error)
-            phone_version = validate_phone_pairing(slot, bytes(snapshot[phone_probe]))
-            if not all((phone_version, copy_room_version, hub_version)):
-                received = {getattr(item, "item", 0) for item in getattr(ctx, "items_received", ())}
-                if not phone_version and PHONE_ITEM_ID in received:
-                    raise ValueError("Phone item received without a compatible slot")
-                if not copy_room_version and COPY_ROOM_ITEM_ID in received:
-                    raise ValueError("Copy Ability Room item received without a compatible slot")
-                if not hub_version and (received & _HUB_PROTOCOL_ITEM_IDS
-                                        or any(item_id in _RETIRED_HUB_DRAFT_ITEM_IDS for item_id in received)):
-                    raise ValueError("Hub items received without a compatible Hub slot")
-            if legacy_probe_only:
-                return True
-
+            validate_phone_pairing(slot, bytes(snapshot[phone_probe]))
             title, config, auth = (snapshot[probe] for probe in identity_probes)
             if any(len(value) != probe[1] for value, probe in zip((title, config, auth), identity_probes)):
                 raise ValueError("truncated ROM identity")
             if (bytes(auth) != rom_auth or base64.b64encode(auth).decode() != getattr(ctx, "auth", None)):
                 raise ValueError("ROM authentication changed")
-            if version == 1:
-                if bytes(title).rstrip(b"\0").lower() != EXPECTED_ROM_HEADER_TITLE.encode():
-                    raise ValueError("legacy ROM identity changed")
-            else:
-                validate_health_protocol(bytes(title).rstrip(b"\0"),
-                                         int.from_bytes(config, "little"), slot_version, plan)
+            validate_health_protocol(bytes(title).rstrip(b"\0"),
+                                     int.from_bytes(config, "little"), slot_version, plan)
             runtime.bind_validated_rom(ctx, (auth_addr, bytes(auth), "ROM"))
             return True
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError,
@@ -2397,8 +2355,7 @@ class KirbyAmClient(BizHawkClient):
 
             self._log_starting_kirby_color_config_once(ctx)
 
-            # A legacy cursor counts a different history when precollects are
-            # added. Never reinterpret that live cursor as a prefixed history.
+            # Starting inventory must not reuse an incompatible live cursor.
             if not await self._start_inventory_cursor_ready(ctx):
                 return
             # Load persisted state from RAM once per session (after bizhawk_ctx is valid)
@@ -2677,62 +2634,32 @@ class KirbyAmClient(BizHawkClient):
         if None in (mode_addr, seed_lo_addr, seed_hi_addr, weight_addr, mask_addr, gate_addr, unlock_addr, rng_state_addr):
             return
 
-        if self._last_ability_runtime_config_signature == signature:
+        unchanged = self._last_ability_runtime_config_signature == signature
+        if unchanged:
             self._ability_runtime_config_revalidate_counter += 1
             if self._ability_runtime_config_revalidate_counter < _ABILITY_RUNTIME_CONFIG_REVALIDATE_TICKS:
                 return
-            self._ability_runtime_config_revalidate_counter = 0
 
-            mode_raw, seed_lo_raw, seed_hi_raw, weight_raw, mask_raw, gate_raw, unlock_raw = await runtime.read(ctx.bizhawk_ctx, [
-                (mode_addr, 4, "System Bus"),
-                (seed_lo_addr, 4, "System Bus"),
-                (seed_hi_addr, 4, "System Bus"),
-                (weight_addr, 4, "System Bus"),
-                (mask_addr, 4, "System Bus"),
-                (gate_addr, 4, "System Bus"),
-                (unlock_addr, 4, "System Bus"),
-            ])
-            if (
-                self._u32_le(mode_raw) == mode
-                and self._u32_le(seed_lo_raw) == seed_lo
-                and self._u32_le(seed_hi_raw) == seed_hi
-                and self._u32_le(weight_raw) == no_ability_weight
-                and self._u32_le(mask_raw) == (allowed_mask & 0xFFFFFFFF)
-                and self._u32_le(gate_raw) == (gated_mask & 0xFFFFFFFF)
-                and self._u32_le(unlock_raw) == (unlocked_mask & 0xFFFFFFFF)
-            ):
-                return
-            self._log_verbose(
-                "info",
-                "KirbyAM: runtime ability config drift detected; rewriting mailbox config",
-            )
-
+        roll_addresses = (mode_addr, seed_lo_addr, seed_hi_addr, weight_addr, mask_addr)
+        roll_policy = (mode, seed_lo, seed_hi, no_ability_weight, allowed_mask)
+        addresses = (*roll_addresses, gate_addr, unlock_addr)
+        desired = (*roll_policy, gated_mask, unlocked_mask)
+        raw = await runtime.read(ctx.bizhawk_ctx, [(addr, 4, "System Bus") for addr in addresses])
+        observed = tuple(self._u32_le(word) for word in raw)
         self._ability_runtime_config_revalidate_counter = 0
+        if observed == desired:
+            self._last_ability_runtime_config_signature = signature
+            return
 
-        if self._last_ability_runtime_config_signature != signature:
-            self._log_verbose(
-                "info",
-                "KirbyAM: runtime ability config update (mode=%s, seed_lo=0x%08X, seed_hi=0x%08X, no_ability_weight=%s, allowed_mask=0x%08X, gate_mask=0x%08X, unlock_mask=0x%08X)",
-                mode,
-                seed_lo,
-                seed_hi,
-                no_ability_weight,
-                allowed_mask & 0xFFFFFFFF,
-                gated_mask & 0xFFFFFFFF,
-                unlocked_mask & 0xFFFFFFFF,
-            )
-
-        await runtime.write(ctx.bizhawk_ctx, [
-            (mode_addr, int(mode).to_bytes(4, "little"), "System Bus"),
-            (seed_lo_addr, int(seed_lo).to_bytes(4, "little"), "System Bus"),
-            (seed_hi_addr, int(seed_hi).to_bytes(4, "little"), "System Bus"),
-            (weight_addr, int(no_ability_weight).to_bytes(4, "little"), "System Bus"),
-            (mask_addr, int(allowed_mask & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus"),
-            (gate_addr, int(gated_mask & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus"),
-            (unlock_addr, int(unlocked_mask & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus"),
-            # Force deterministic reseed when config changes.
-            (rng_state_addr, (0).to_bytes(4, "little"), "System Bus"),
-        ])
+        self._log_verbose("info", "KirbyAM: %s; synchronizing runtime ability configuration",
+                          "mailbox drift detected" if unchanged else "ability configuration changed")
+        writes = [(addr, value.to_bytes(4, "little"), "System Bus")
+                  for addr, value in zip(addresses, desired)]
+        # Ownership, reconnects and gate-mask repairs do not start a new roll
+        # stream. A real change to the policy stored in RAM does.
+        if observed[:len(roll_policy)] != roll_policy:
+            writes.append((rng_state_addr, bytes(4), "System Bus"))
+        await runtime.write(ctx.bizhawk_ctx, writes)
         self._last_ability_runtime_config_signature = signature
 
     async def _poll_transition_attempt_events(self, ctx: "BizHawkClientContext") -> None:
@@ -2997,12 +2924,12 @@ class KirbyAmClient(BizHawkClient):
         )
 
     async def _enforce_health_range(self, ctx: "BizHawkClientContext") -> None:
-        """Reconcile connected post-tutorial health, including legacy One-Hit presets.
+        """Reconcile connected post-tutorial health using the canonical bounds.
 
-        Defaults leave native behavior untouched. Slot data without the new keys
-        retains the old One-Hit meaning. No new payload/mailbox ABI is required.
+        Defaults leave native behavior untouched. The current payload uses the
+        same health bounds and mailbox layout.
         """
-        if not await self._health_protocol_ready(ctx, require_identity=False):
+        if not await self._health_protocol_ready(ctx):
             return
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
@@ -3068,24 +2995,21 @@ class KirbyAmClient(BizHawkClient):
         return int.from_bytes(value[:1], "little", signed=True)
 
     async def _sync_challenge_runtime_config(self, ctx: "BizHawkClientContext") -> None:
-        """Derive trap policy from health bounds; retain the legacy mailbox ABI."""
+        """Derive trap policy from health bounds; retain the native mailbox ABI."""
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
             return
 
-        # Old seeds may only have the legacy preset; new seeds have bounds.
-        if not any(key in slot_data for key in ("minimum_health", "one_hit_mode", "no_extra_lives")):
+        if not any(key in slot_data for key in ("minimum_health", "maximum_health", "no_extra_lives")):
             return
 
         try:
             health_range = _slot_vitality_plan(slot_data)
         except ValueError:
             return
-        # For older seeds the native word still carries the preset itself.
-        # Otherwise derive the same trap exclusion from the resolved HP floor.
-        one_hit_mode = int(slot_data.get("one_hit_mode", 0)) or int(health_range.minimum == 1)
+        suppress_health_down = int(health_range.minimum == 1)
         no_extra_lives = (1 if self._no_extra_lives_enabled(ctx) else 0) & 0xFFFFFFFF
-        signature = (one_hit_mode, no_extra_lives)
+        signature = (suppress_health_down, no_extra_lives)
 
         # Always synchronize explicit off values to prevent stale non-zero mailbox
         # values from previous sessions affecting runtime trap behavior.
@@ -3106,14 +3030,14 @@ class KirbyAmClient(BizHawkClient):
                 (no_extra_lives_addr, 4, "System Bus"),
             ])
             if (
-                self._u32_le(one_hit_raw) == one_hit_mode
+                self._u32_le(one_hit_raw) == suppress_health_down
                 and self._u32_le(no_extra_lives_raw) == no_extra_lives
             ):
                 return
 
         self._challenge_runtime_config_revalidate_counter = 0
         await runtime.write(ctx.bizhawk_ctx, [
-            (one_hit_addr, one_hit_mode.to_bytes(4, "little"), "System Bus"),
+            (one_hit_addr, suppress_health_down.to_bytes(4, "little"), "System Bus"),
             (no_extra_lives_addr, no_extra_lives.to_bytes(4, "little"), "System Bus"),
         ])
         self._last_challenge_runtime_config_signature = signature
@@ -3625,10 +3549,6 @@ class KirbyAmClient(BizHawkClient):
 
     async def _sync_hub_connection_item_ownership(self, ctx: KirbyAmBizHawkClientContext) -> int | None:
         """Return the acknowledged complete ownership mask, or None while unknown."""
-        slot = getattr(ctx, "slot_data", {})
-        # Explicit legacy main catalogs have no Hub mailbox ownership contract.
-        if "unique_items" in slot and hub_slot_version(slot) == 0:
-            return None
         mask_addr = self._transport_addr("hub_connection_item_mask")
         bizhawk_ctx = getattr(ctx, "bizhawk_ctx", None)
         if mask_addr is None or not callable(getattr(bizhawk_ctx, "_send_message", None)):
@@ -3970,11 +3890,10 @@ class KirbyAmClient(BizHawkClient):
             await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing}])
 
     async def _start_inventory_cursor_ready(self, ctx):
-        """Adopt prefixed history only at a fresh mailbox, or resume its marker.
+        """Initialize or resume the current starting-inventory mailbox format.
 
-        Bit 31 of delivered_vitality_item_bits records this history format;
-        low four bits remain the unique Vitality IDs. Payload initialization
-        clears the entire field, so old savestates cannot silently shift indices.
+        Bit 31 of delivered_vitality_item_bits records the prefixed history.
+        An unmarked live cursor is unsupported; never translate its indices.
         """
         if (not self._received_item_history_ready(ctx)
                 or not any(getattr(item, "location", None) == -2
@@ -3998,25 +3917,18 @@ class KirbyAmClient(BizHawkClient):
         if bits & _START_INVENTORY_HISTORY_BIT:
             return True
         if received or delivered or flag:
-            if not getattr(self, "_legacy_start_inventory_warned", False):
-                self._log_client("warning", "KirbyAM: starting inventory changes the legacy item cursor. "
-                                 "Restart the ROM from its native save before continuing; "
-                                 "do not load a savestate made with the older client.")
-                self._legacy_start_inventory_warned = True
+            if not self._unsupported_start_cursor_warned:
+                self._log_client("warning", "KirbyAM: incompatible starting-inventory cursor. "
+                                 "Regenerate the ROM patch and start without the old savestate.")
+                self._unsupported_start_cursor_warned = True
             return False
         applied = await runtime.guarded_write(ctx.bizhawk_ctx, [
             (addresses[0], (bits | _START_INVENTORY_HISTORY_BIT).to_bytes(4, "little"), "System Bus")
         ], [(address, value, "System Bus") for address, value in zip(addresses, raw)])
         if applied:
-            if self._legacy_start_inventory_warned:
-                prefix = sum(getattr(item, "location", None) == -2
-                             and getattr(item, "player", None) == 0 for item in ctx.items_received)
-                old_indices = self._acknowledged_non_redeliverable_indices.copy()
-                self._acknowledged_non_redeliverable_indices.clear()
-                self._acknowledged_non_redeliverable_indices.update(index + prefix for index in old_indices)
             self._reset_item_delivery_state()
             self._ram_state_loaded = False
-            self._legacy_start_inventory_warned = False
+            self._unsupported_start_cursor_warned = False
         return applied
 
     async def _reconcile_vitality_ownership(self, ctx):
@@ -4030,24 +3942,19 @@ class KirbyAmClient(BizHawkClient):
                 or not isinstance(ctx.items_received, list)):
             return
         socket = ctx.server.socket
-        if not await self._start_inventory_cursor_ready(ctx):
+        if not await self._health_protocol_ready(ctx) or not await self._start_inventory_cursor_ready(ctx):
             return
-        if not await self._health_protocol_ready(ctx, require_identity=False):
-            return
-        ownership_mask = VITALITY_MASK if self._health_protocol_version == 2 else 0xF
         mask = 0
         for item in ctx.items_received:
             item_id = getattr(item, "item", None)
             if isinstance(item_id, int):
-                mask |= VITALITY_ITEM_BITS.get(item_id, 0) & ownership_mask
+                mask |= VITALITY_ITEM_BITS.get(item_id, 0)
         slot = ctx.slot_data
         if not isinstance(slot, dict):
             return
         try:
             plan = _slot_vitality_plan(slot)
         except ValueError:
-            return
-        if self._health_protocol_version != 2 and plan.count > 4:
             return
         count = plan.earned(mask)
         addresses = [self._transport_addr("delivered_vitality_item_bits"),
@@ -4072,7 +3979,7 @@ class KirbyAmClient(BizHawkClient):
             elif 0 < previous_max < maximum:
                 hp += maximum - previous_max
             hp = min(hp, maximum)
-        mask |= int.from_bytes(values[0], "little") & ~ownership_mask
+        mask |= int.from_bytes(values[0], "little") & ~VITALITY_MASK
         desired = [mask.to_bytes(4, "little"), count.to_bytes(2, "little"),
                    hp.to_bytes(1, "little", signed=True), bytes([maximum])]
         writes = [(address, value, "System Bus") for address, value, before
@@ -4496,14 +4403,8 @@ class KirbyAmClient(BizHawkClient):
         if color_transport_addr is None or color_applied_addr is None:
             return
 
-        catalog_version = ctx.slot_data.get("kirby_color_catalog_version")
-        maximum = color_catalog_max_id(catalog_version)
         current_color_id = self._starting_kirby_color_synced_id
-        if (
-            current_color_id is None
-            or current_color_id < _STARTING_KIRBY_COLOR_MIN
-            or current_color_id > maximum
-        ):
+        if current_color_id is None or current_color_id not in kirby_color_name_by_id():
             config = self._get_starting_kirby_color_config(ctx)
             if config is None:
                 return
@@ -4512,7 +4413,6 @@ class KirbyAmClient(BizHawkClient):
         next_color = choose_different_kirby_color(
             current_color_id,
             self._room_transition_color_rng,
-            max_color_id=maximum,
         )
 
         try:
@@ -5020,8 +4920,7 @@ class KirbyAmClient(BizHawkClient):
         """Restore only earlier, locally ACKed permanent receipts, never advance the cursor."""
         journal = self._receipt_journal
         auth = self._health_rom_auth
-        if (journal is None or auth is None or self._delivered_item_index <= 0
-                or not copy_room_slot_version(getattr(ctx, "slot_data", {}))):
+        if journal is None or auth is None or self._delivered_item_index <= 0:
             return True
         if not self._received_item_history_ready(ctx):
             return False
@@ -5617,7 +5516,6 @@ class KirbyAmClient(BizHawkClient):
             hub_door = _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item_id)
             native_auth = self._health_rom_auth
             durable_progress = (self._receipt_journal is not None and native_auth is not None
-                                and copy_room_slot_version(getattr(ctx, "slot_data", {}))
                                 and (hub_door is not None or 2 <= _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item_id, 0) <= 9))
             progress_fence: list[tuple[int, bytes, str]] = []
             if hub_door is not None or durable_progress:

@@ -3,7 +3,7 @@
 The current physical-check payload carries `APFULL02` (eight bytes, no terminator) at ROM
 file offset `0x1000018`. Clients must validate this marker before relying on the
 new native physical-check record or restoring lever acknowledgements into it.
-Updated clients also accept the older `APFULL01` marker when paired with a version-1 slot.
+Regenerate patches from older seeds; the client no longer accepts `APFULL01`.
 The existing color and Hub markers remain at their original offsets.
 
 The five native world-state words at `0x02028C7C` keep the existing allocation:

@@ -17,13 +17,11 @@ PROGRESS_RESTORE_ADDRESS = 0x0203B1F0
 
 
 def copy_room_slot_version(slot: dict[str, Any]) -> int:
-    version = slot.get("copy_ability_room_protocol_version", 0)
-    if type(version) is not int or version not in (0, COPY_ROOM_PROTOCOL_VERSION):
+    version = slot.get("copy_ability_room_protocol_version")
+    if type(version) is not int or version != COPY_ROOM_PROTOCOL_VERSION:
         raise ValueError("unsupported Copy Ability Room protocol; regenerate seed and patch")
-    if not version and COPY_ROOM_ITEM_LABEL in slot.get("unique_items", ()):
-        raise ValueError("Copy Ability Room item requires a compatible slot")
-    if version and slot.get("shared_save_protocol_version", 0):
-        raise ValueError("Copy Ability Room protocol 2 requires the native save layout")
+    if "shared_save_protocol_version" in slot:
+        raise ValueError("Copy Ability Room protocol requires the native save layout")
     return version
 
 
@@ -58,8 +56,9 @@ def _session(ctx: Any) -> tuple[Any, ...]:
 async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -> bool:
     """Grant permanently within the authenticated native file; never revoke."""
     slot = getattr(ctx, "slot_data", {})
-    if not copy_room_slot_version(slot) or not history_ready(ctx):
+    if not history_ready(ctx):
         return False
+    copy_room_slot_version(slot)
     # Fence scalar authorization too: slot dictionaries can change in place
     # while either connector read is pending. Types distinguish bool/int aliases;
     # the sentinel distinguishes absent optional fields from explicit None.

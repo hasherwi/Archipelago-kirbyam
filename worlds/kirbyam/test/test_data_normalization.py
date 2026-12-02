@@ -177,3 +177,26 @@ def test_directional_requirements_have_one_json_owner(removed_field: str) -> Non
     }) == (["B", "C"], {"B": "can_pound_pegs"})
     with pytest.raises(ValueError, match="put directional requirements directly in exits"):
         normalize_region_exits("A", {"exits": ["B"], removed_field: {}})
+
+
+@pytest.mark.parametrize("duplicate", [False, True], ids=["unknown", "duplicate"])
+def test_region_catalog_rejects_invalid_exit_destinations(monkeypatch, duplicate: bool) -> None:
+    from importlib import import_module
+
+    data_module = import_module("worlds.kirbyam.data")
+    load_json_data = data_module.load_json_data
+    source = "REGION_GAME_START"
+    destination = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE" if duplicate else "REGION_MISSING"
+
+    def load_with_invalid_exit(name):
+        payload = load_json_data(name)
+        if name == "regions/areas.json":
+            payload[source]["exits"].append(destination)
+        return payload
+
+    monkeypatch.setattr(data_module, "data", data_module.KirbyAmData())
+    monkeypatch.setattr(data_module, "load_json_data", load_with_invalid_exit)
+    problem = "has duplicate exit to" if duplicate else "exit references unknown region"
+    with pytest.raises(ValueError) as caught:
+        data_module._init()
+    assert str(caught.value) == f"Region [{source}] {problem} [{destination}]"

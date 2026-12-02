@@ -196,7 +196,7 @@ def load_room_traversal(
     return tuple(targets), source_sets, graph_parts
 
 
-_LIVE_STATUE_TOGGLE_OPTIONS = {"area_keys", "ability_gating", "room_sanity", "one_hit_mode"}
+_LIVE_STATUE_TOGGLE_OPTIONS = {"area_keys", "ability_gating", "room_sanity"}
 
 
 def _valid_live_statue_fixture(options: Any) -> bool:
@@ -298,17 +298,13 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
                      and all(isinstance(k, str) and k != "mode" and type(v) is int for k, v in values.items())
                      and ("room16_switch_timer_frames" not in values
                           or 0 < values["room16_switch_timer_frames"] <= 0xFFFF))
-        elif set(condition) in ({"fixed_source_modes"}, {"fixed_source_modes", "fixture_options"}):
+        elif set(condition) in ({"fixed_source_modes"}, {"fixed_source_modes", "requires_guaranteed_witness"}):
             modes = condition["fixed_source_modes"]
-            health = condition.get("fixture_options")
             valid = (isinstance(modes, list) and bool(modes)
                      and all(type(mode) is int and mode in {0, 1} for mode in modes)
                      and len(modes) == len(set(modes))
-                     and (bool(row.get("exit")) if "fixture_options" not in condition else (
-                         bool(row.get("location")) and isinstance(health, dict)
-                         and set(health) == {"enemy_health_multiplier"}
-                         and type(health["enemy_health_multiplier"]) is int
-                         and ENEMY_HEALTH_MULTIPLIER_MIN <= health["enemy_health_multiplier"] <= ENEMY_HEALTH_MULTIPLIER_MAX
+                     and (bool(row.get("exit")) if "requires_guaranteed_witness" not in condition else (
+                         bool(row.get("location")) and condition["requires_guaranteed_witness"] is True
                      )))
         elif set(condition) == {"fixed_source_modes", "source_policy_values"}:
             # A persisted literal zero opts new mode-2 worlds into the witnessed stock route.

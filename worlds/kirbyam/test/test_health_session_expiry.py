@@ -46,16 +46,16 @@ async def test_disconnect_before_nested_health_validation_is_quiet(mock_bizhawk_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('hub_marker_required', [False, True])
+@pytest.mark.parametrize('hub_marker_valid', [False, True])
 @pytest.mark.parametrize('change', ['reset', 'close', 'server', 'socket', 'slot', 'slot_data'])
-async def test_expired_rom_poll_is_quiet_and_has_no_side_effects(mock_bizhawk_context, hub_marker_required, change):
+async def test_expired_rom_poll_is_quiet_and_has_no_side_effects(mock_bizhawk_context, hub_marker_valid, change):
     client = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context
     memory = _identity(client, ctx, 2, 6, 10)
-    if hub_marker_required:
-        ctx.slot_data['hub_connection_protocol_version'] = 2
-        memory[HUB_MARKER_OFFSET, 'ROM'] = HUB_MARKER
+    if not hub_marker_valid:
+        # A ROM mismatch from an expired session must also stay silent.
+        memory[HUB_MARKER_OFFSET, 'ROM'] = bytes(len(HUB_MARKER))
     original_server = ctx.server
     original_socket = ctx.server.socket
     original_slot = ctx.slot
@@ -106,6 +106,7 @@ async def test_expired_rom_poll_is_quiet_and_has_no_side_effects(mock_bizhawk_co
         ctx.slot_data = original_data
         ctx.team = original_team
         ctx.server_seed_name = original_seed
+        memory[HUB_MARKER_OFFSET, 'ROM'] = HUB_MARKER
         assert await client._health_protocol_ready(ctx)
 
 
@@ -292,7 +293,8 @@ def stock_admission(monkeypatch):
                 goal_game_protocol_version=3, hub_connection_protocol_version=2,
                 copy_ability_room_protocol_version=2, phone_protocol_version=1,
                 goal=Goal.option_full_completion, area_keys=False, starting_area_key_bitfield=0,
-                enemy_copy_ability_policy={}, minimum_health=6, maximum_health=10,
+                enemy_copy_ability_policy={}, ability_gating=False, ability_gateable_abilities=[],
+                minimum_health=6, maximum_health=10,
             ),
         })
         assert ctx.client_handler._server_session_ready(ctx)
@@ -404,7 +406,6 @@ async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, mo
     client.initialize_client()
     auth = client._health_rom_auth = bytes(range(16))
     ctx.auth = base64.b64encode(auth).decode()
-    client._health_protocol_version = 2
     bit, checks = next(iter(client._major_chest_location_ids_by_bit.items()))
     ctx.bizhawk_ctx.streams = object()
     socket = _open_stock_websocket()

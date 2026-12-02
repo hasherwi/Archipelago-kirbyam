@@ -84,7 +84,7 @@ def test_two_distinct_finite_sources_and_normal_ladder_are_required(gating):
 
 @pytest.mark.parametrize("field,value", [
     ("ability_gating", 2),
-    ("enemy_health_multiplier", 500), ("area_keys", 1),
+    ("area_keys", 1),
     ("ability_randomization_statues", 1), ("advanced_logic", 1),
     ("ability_randomization_mode", 2),
 ])
@@ -117,9 +117,9 @@ def test_same_cupid_outcome_does_not_qualify_another_policy():
 
 
 def test_becoming_qualified_after_rules_does_not_publish_missing_chest_guard():
-    world = make_world(enemy_health_multiplier=500)
+    world = make_world(area_keys=1)
     assert not y.validate_profile(world)
-    world.options.enemy_health_multiplier.value = 100
+    world.options.area_keys.value = 0
     with pytest.raises(ValueError, match="Yellow Cupid profile changed"):
         y.validate_profile(world)
 
@@ -212,12 +212,11 @@ def test_gating_change_still_requires_reinstalling_rules(original, replacement):
     assert y.validate_profile(world)
 
 
-@pytest.mark.parametrize("one_hit", [0, 1, 2])
-def test_player_health_does_not_replace_finite_cupid_sources(one_hit):
+@pytest.mark.parametrize("minimum,maximum", [(1, 1), (1, 5), (1, 10)])
+def test_player_health_does_not_replace_finite_cupid_sources(minimum, maximum):
     world = make_world()
-    world.options.minimum_health.value = 1
-    world.options.maximum_health.value = 10
-    world.options.one_hit_mode.value = one_hit
+    world.options.minimum_health.value = minimum
+    world.options.maximum_health.value = maximum
     assert y.validate_profile(world)
     target = world.multiworld.get_location(data.locations[y.LOCATION].label, 1)
     state = CollectionState(world.multiworld)

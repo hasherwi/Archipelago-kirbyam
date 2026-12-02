@@ -54,7 +54,7 @@ KirbyAM supports the standard Archipelago common options for item and location c
 - `start_inventory`: begin with selected items precollected.
 - `start_hints`: begin with hints for selected item names/groups.
 - `start_location_hints`: begin with hints for selected location names.
-- `exclude_locations`: remove selected locations from placement.
+- `exclude_locations`: reserve selected checks for filler rather than removing them. The guaranteed tutorial reward cannot be excluded.
 - `priority_locations`: bias selected locations toward important item placement.
 - `item_links`: configure linked/shared item pools across players.
 - `plando_items`: explicitly plan item placement.
@@ -77,7 +77,7 @@ Use exact item/location names from this world (or the item groups listed above) 
   - `dark_mind`: Defeat Dark Mind to complete the seed.
   - `defeat_any_area_boss`: Defeat any one `* - Boss Defeat` location (Mustard Mountain, Moonlight Mansion, Candy Constellation, Olive Ocean, Peppermint Palace, Cabbage Cavern, Carrot Castle, or Radish Ruins). In this mode, collecting all Mirror Shards is not required by the goal mode itself.
     - Candy Constellation's Master Hand + Crazy Hand fight is treated as one pooled boss target (`BOSS_DEFEAT_3`).
-  - `defeat_area_boss`: Defeat the area boss selected by `configured_area_boss`. The default is Master Hand + Crazy Hand (`BOSS_DEFEAT_3`). Set `configured_area_boss` to `random` to have Archipelago choose one of the eight area bosses. The client keeps the random target hidden until you enter `/goal reveal`. The old name `defeat_configured_area_boss` remains accepted as a compatibility alias. Replace the removed `defeat_random_hidden_area_boss` with `goal: defeat_area_boss` plus `configured_area_boss: random`.
+  - `defeat_area_boss`: Defeat the area boss selected by `configured_area_boss`. The default is Master Hand + Crazy Hand (`BOSS_DEFEAT_3`). Set `configured_area_boss` to `random` to have Archipelago choose one of the eight area bosses. The client keeps the random target hidden until you enter `/goal reveal`. Replace the removed `defeat_random_hidden_area_boss` with `goal: defeat_area_boss` plus `configured_area_boss: random`.
 
 See the [Kirby color palette gallery](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/color-palettes.md) to compare the original and additional KirbyAM starting colors. The `random_color_per_room` mode changes colors between rooms with a connected KirbyAM client on either BizHawk or mGBA. Without a connected client, the patched ROM applies only the initial color.
 
@@ -147,16 +147,6 @@ these constraints.
 
 Minimum Health is a starting capacity, not a damage floor. Kirby can still
 lose HP and die. Minimum/Maximum Health are now the only public health controls.
-The old `one_hit_mode` selector is hidden from templates and option groups.
-
-Older YAML files still work: `exclude_vitality_counters` (or `1`) converts to
-`minimum_health: 1` / `maximum_health: 1`; `include_vitality_counters` (or `2`)
-converts to `1` / `5`. Generation prints a migration warning and preserves the
-old preset's precedence if custom bounds are also present. Replace that legacy
-key with the displayed bounds. `off` leaves the custom bounds unchanged.
-New seeds store only the resolved min/max values; existing seeds retain their
-legacy client behavior. No item IDs or native save fields change.
-
 Starting at 1 HP excludes Health Down Trap from the pool and suppresses its
 native effect. Fixed 1/1 health also excludes healing filler. Other health
 ranges retain their normal filler/trap policy. Newly generated ROMs embed the
@@ -179,7 +169,7 @@ If an item sends to your own slot, BizHawk shows one local confirmation line (`Y
 
 
 
-You will not see an indicator in the game, instead you'll see you received an item from the client window.
+Received items can show a reward sprite and play a sound in-game. The client window also shows receipt notifications when enabled.
 
 
 
@@ -256,8 +246,7 @@ rather than preserving a surplus, and the Battery Drain Trap still empties it.
 Reconnecting does not replay already received batteries.
 
 The Moonlight Mansion Room 18 lower-right route requires Phone ownership.
-With native enemy abilities, ability gating off, 6 starting/10 maximum health,
-and 100% enemy health, the reviewed route additionally requires independently
+With native enemy abilities and Ability Gating off, the reviewed route additionally requires independently
 reachable Rainbow Route East Hub access, native Sir Kibble Cutter and the
 Moonlight Mansion Area Key when enabled. Either Room Sanity setting is supported.
 

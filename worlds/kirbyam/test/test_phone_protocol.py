@@ -31,7 +31,8 @@ def _reads(ctx: SimpleNamespace, slot: int = 0, owned: int = 0) -> tuple[list[by
 
 
 def test_capability_and_native_save_layout_are_required() -> None:
-    assert protocol.phone_slot_version({}) == 0
+    with pytest.raises(ValueError):
+        protocol.phone_slot_version({})
     assert protocol.phone_slot_version(_ctx().slot_data) == 1
     for slot in ({"phone_protocol_version": True}, {"phone_protocol_version": 2},
                  {"phone_protocol_version": 1}, {"unique_items": ["Phone a Friend"]},
@@ -121,7 +122,8 @@ def test_empty_or_incomplete_history_never_revokes(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize("config", [bytes(12), bytes(range(12)), protocol.PHONE_MARKER + bytes(4)])
 def test_legacy_and_disabled_rom_pairing(config: bytes) -> None:
-    assert protocol.validate_phone_pairing({}, config) == 0
+    with pytest.raises(ValueError):
+        protocol.validate_phone_pairing({}, config)
     with pytest.raises(ValueError):
         protocol.validate_phone_pairing(_ctx().slot_data, config)
 
@@ -134,21 +136,16 @@ def test_enabled_and_malformed_rom_pairing() -> None:
             protocol.validate_phone_pairing({}, config)
 
 
-def test_watcher_rechecks_reverse_phone_pairing(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_watcher_rejects_prior_era_slot_without_connector_read(monkeypatch: pytest.MonkeyPatch) -> None:
     from ..client import KirbyAmClient
     client = KirbyAmClient()
     client.initialize_client()
     ctx = SimpleNamespace(slot_data={}, bizhawk_ctx=object(), items_received=[],
                           server=SimpleNamespace(socket=SimpleNamespace(closed=False)))
-    read = AsyncMock(return_value=[bytes(12)])
+    read = AsyncMock()
     monkeypatch.setattr(bizhawk, "read", read)
-    assert asyncio.run(client._health_protocol_ready(ctx, require_identity=False))
-    read.return_value = [protocol.PHONE_ENABLED_CONFIG]
-    assert not asyncio.run(client._health_protocol_ready(ctx, require_identity=False))
-    read.return_value = [protocol.PHONE_MARKER + bytes(4)]
-    assert asyncio.run(client._health_protocol_ready(ctx, require_identity=False))
-    assert read.call_args is not None
-    assert read.call_args.args[1] == [(protocol.PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")]
+    assert not asyncio.run(client._health_protocol_ready(ctx))
+    read.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -309,20 +306,24 @@ def test_failed_guard_can_retry_only_with_fresh_snapshot(monkeypatch: pytest.Mon
 
 @pytest.mark.asyncio
 async def test_disconnect_during_pairing_read_does_not_poison_reconnected_session(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+        mock_bizhawk_context, monkeypatch: pytest.MonkeyPatch) -> None:
     from ..client import KirbyAmClient
+    from .test_vitality_protocol import _identity
+
     client = KirbyAmClient()
     client.initialize_client()
-    ctx = SimpleNamespace(slot_data={}, bizhawk_ctx=object(), items_received=[],
-                          server=SimpleNamespace(socket=SimpleNamespace(closed=False)))
+    ctx = mock_bizhawk_context
+    memory = _identity(client, ctx, 2, 6, 10)
 
     async def disconnect(_ctx: object, _requests: object) -> list[bytes]:
         ctx.server = None
-        return [protocol.PHONE_ENABLED_CONFIG]
+        return [bytes(12)]
 
     monkeypatch.setattr(bizhawk, "read", disconnect)
-    assert not await client._health_protocol_ready(ctx, require_identity=False)
+    assert not await client._health_protocol_ready(ctx)
     assert not getattr(client, "_last_health_protocol_error", None)
     ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
-    monkeypatch.setattr(bizhawk, "read", AsyncMock(return_value=[protocol.PHONE_MARKER + bytes(4)]))
-    assert await client._health_protocol_ready(ctx, require_identity=False)
+    monkeypatch.setattr(bizhawk, "read", AsyncMock(
+        side_effect=lambda _ctx, requests: [memory[address, domain] for address, _, domain in requests]
+    ))
+    assert await client._health_protocol_ready(ctx)

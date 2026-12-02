@@ -57,6 +57,8 @@ they don't equip Kirby or change what enemies or statues grant.
 After connecting your KirbyAM slot, enter `/goal` in the client to display the seed's victory condition.
 A specifically configured area boss is named right away. For Capture the Flag or a randomly chosen area boss, `/goal` explains the objective without naming it and tells you that `/goal reveal` will show the spoiler. `/goal reveal` only displays the exact name in your client. If your current slot has not connected or lacks a valid target, the client does not reveal it.
 This command only displays information; it does not change progress or report completion. It is also listed in `/help`.
+If you want to avoid a random area-boss spoiler, don't inspect or share the local saved client log:
+its troubleshooting details can identify the boss even before you use `/goal reveal`.
 
 For a shorter multi-boss seed, use:
 
@@ -85,17 +87,16 @@ the player's client. A successful server connection alone does not establish com
 
 **Custom sprite artwork by Aarcayne Art.** Area Keys and the Copy Ability Room
 unlock display their own key sprites. With Area Keys enabled, Kirby already owns the Rainbow Route key when
-the game starts; the other eight keys remain randomized. ROM patches generated
-with the item-sprite update require the matching or newer KirbyAM
-APWorld/client on every player's machine. Older clients cannot safely read the new
-physical-check save format and won't run with these patches. Updated clients can still
-play older seeds with their original patches.
+the game starts; the other eight keys remain randomized.
 
 ## Connecting to a Server
 
-Use a seed and ROM patch generated with the current KirbyAM release. If the
-client says the seed is incompatible, regenerate the room and download its new
-patch; the client leaves emulator writes paused for that old slot.
+For a new room, use the same KirbyAM release for generation and for every Kirby player's
+APWorld/client, and use the patch produced for each slot. A newer major release
+does not support older seeds or ROM patches. To finish an older room, keep its
+matching APWorld/client and patched ROM. To move to the current release, regenerate
+the room and apply its new patch. If the client reports an incompatible seed, it
+leaves emulator writes paused for that slot.
 
 By default, opening a patch file will do steps 1-5 below for you automatically. Even so, keep them in your memory just
 in case you have to close and reopen a window mid-game for some reason.
@@ -237,4 +238,5 @@ script/client connection, then reload the script and reconnect. Do not open rout
 ports: the emulator interface is local only, on 127.0.0.1 ports 43055–43059.
 
 The developer acceptance checklist covers item receipt, physical checks, reconnects,
-all native save slots, isolation and Dark Mind/credits goal reporting.
+File 1 play and isolation from disabled Files 2 and 3, and Dark Mind/credits goal
+reporting.

@@ -8,8 +8,7 @@
     "source_region": "REGION_RAINBOW_ROUTE/ROOM_1_42",
     "options": {
       "ability_randomization_mode": 0,
-      "ability_gating": 0,
-      "enemy_health_multiplier": 100
+      "ability_gating": 0
     },
     "guaranteed_source": {
       "source_key": "SIR_KIBBLE",

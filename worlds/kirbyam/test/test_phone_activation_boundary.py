@@ -43,8 +43,6 @@ def _assert_phone_enabled(
     assert KirbyAmPatchExtension.validate_phone_seed_config(patch, patched) is patched
     assert len(patched) == len(synthetic_post_base)
     config = patched[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12]
-    # Pairing alone accepts absent markers for legacy ROMs, so require exact
-    # bytes as well: destroying the marker must not hide an accidental write.
     assert config == PHONE_ENABLED_CONFIG
     assert validate_phone_pairing(slot_data, config) == 1
 

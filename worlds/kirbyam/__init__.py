@@ -48,7 +48,7 @@ from .generation_logging import (
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, configured_area_boss_target
 from .groups import ITEM_GROUPS, LOCATION_GROUPS, resolve_item_group
 from .health import HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT, resolve_health_range
-from .item_pool_policy import ITEM_POOL_POLICY
+from .item_pool_policy import ITEM_POOL_POLICY, trap_slots
 from .items import (
     KirbyAmItem,
     capture_pool_plando,
@@ -271,16 +271,6 @@ class KirbyAmWorld(World):
         value = getattr(option, "value", option)
         return bool(value)
 
-    def _one_hit_mode_value(self) -> int:
-        option = getattr(getattr(self, "options", None), "one_hit_mode", None)
-        value = getattr(option, "value", option)
-        if value is None:
-            return 0
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return 0
-
     def _health_range(self) -> HealthRange:
         options = getattr(self, "options", None)
         minimum = getattr(options, "minimum_health", MINIMUM_HEALTH_DEFAULT)
@@ -288,7 +278,6 @@ class KirbyAmWorld(World):
         return resolve_health_range(
             getattr(minimum, "value", minimum),
             getattr(maximum, "value", maximum),
-            self._one_hit_mode_value(),
         )
 
     def _traps_enabled(self) -> bool:
@@ -410,9 +399,6 @@ class KirbyAmWorld(World):
         return ITEM_POOL_POLICY.traps_for(
             minimum_health_is_one=self._health_range().minimum == 1,
             no_extra_lives=self._no_extra_lives_enabled(),
-            catalog_version=getattr(
-                self, "_tracker_trap_catalog_version", ITEM_POOL_POLICY.current_trap_catalog_version,
-            ),
             player_excluded_labels=set(getattr(option, "value", ())),
         )
 
@@ -460,17 +446,7 @@ class KirbyAmWorld(World):
         with log_option_validation_rejections(self):
             validate_generation_options(self.options, self.player_name)
             validate_phone_profile(self)
-            health_range = self._health_range()
-        if self._one_hit_mode_value():
-            logger.warning(
-                "[P%s] one_hit_mode is deprecated; using minimum_health=%s and maximum_health=%s. "
-                "Replace one_hit_mode in your YAML with these health values.",
-                self.player, health_range.minimum, health_range.maximum,
-            )
-            self.options.minimum_health.value = health_range.minimum
-            self.options.maximum_health.value = health_range.maximum
-            self.options.one_hit_mode.value = 0
-
+            self._health_range()
         # Track generation start
         self._generation_start_time = time.time()
         log_generation_start(
@@ -976,7 +952,7 @@ class KirbyAmWorld(World):
                 active_trap_labels = self._active_trap_pool()
                 trap_count = 0
                 if self._traps_enabled() and active_trap_labels and eligible_filler_slots > 0:
-                    trap_count = (eligible_filler_slots * self._trap_fill_percentage()) // 100
+                    trap_count = trap_slots(eligible_filler_slots, self._trap_fill_percentage())
                 filler_needed = eligible_filler_slots - trap_count
                 active_filler_labels, active_filler_weights = self._active_filler_weighted_pool()
                 randomized_item_codes.extend(non_filler_item_codes)

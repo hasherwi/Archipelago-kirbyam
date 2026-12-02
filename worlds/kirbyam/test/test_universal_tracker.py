@@ -165,20 +165,19 @@ def test_tracker_and_live_client_reject_invalid_mirrored_types_and_values(field,
         KirbyAmWorld.interpret_slot_data(slot)
 
 
-def test_schema2_pre_starting_mirror_archives_retain_off_fallback():
+@pytest.mark.parametrize("missing", ["public", "tracker"])
+def test_schema2_archives_require_explicit_starting_mirror(missing):
     from ..client import _current_seed_slot
 
     slot = setup_multiworld(KirbyAmWorld, seed=1054, options={
         "random_starting_mirror": 0,
     }).worlds[1].fill_slot_data()
-    del slot["random_starting_mirror"]
-    del slot["tracker"]["options"]["random_starting_mirror"]
     assert _current_seed_slot(slot)
     assert reconstruct(slot).worlds[1].options.random_starting_mirror.value == 0
-
-    slot["random_starting_mirror"] = True
+    target = slot if missing == "public" else slot["tracker"]["options"]
+    del target["random_starting_mirror"]
     assert not _current_seed_slot(slot)
-    with pytest.raises(ValueError, match="Invalid Kirby tracker random_starting_mirror"):
+    with pytest.raises(ValueError, match="random_starting_mirror|Incomplete Kirby tracker options"):
         KirbyAmWorld.interpret_slot_data(slot)
 
 
@@ -482,6 +481,7 @@ def starting_ownership_archive(tmp_path_factory):
     ("missing_key", "starting Area Keys"),
     ("extra_bit", "starting Area Keys"),
     ("invalid_key_count", "starting Area Keys"),
+    ("missing_gates", "ability gate catalog"),
     ("unknown_gate", "ability gate catalog"),
     ("literal_not_list", "ability gate catalog"),
     ("empty_gates", "ability gate catalog"),
@@ -505,6 +505,8 @@ def test_live_and_tracker_agree_on_starting_seed_contract(starting_ownership_arc
         slot["starting_area_key_bitfield"] ^= 1 << AREA_KEY_AREA_ID_BY_LABEL[key]
     elif change == "invalid_key_count":
         inventory[key] = True
+    elif change == "missing_gates":
+        del slot["ability_gateable_abilities"]
     elif change == "unknown_gate":
         slot["ability_gateable_abilities"].append("Not a Kirby Ability")
     elif change == "literal_not_list":

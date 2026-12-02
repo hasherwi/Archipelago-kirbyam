@@ -76,7 +76,6 @@ def _emit_slot_data_for_contract_test(
 
     for key in ("ability_randomization_mode", "ability_gating", "minimum_health", "maximum_health", "enemy_health_multiplier", "room_sanity"):
         setattr(options, key, Mock(value=int(options.as_dict.return_value[key])))
-    options.one_hit_mode = Mock(value=0)
     world.options = options
     world._candy912_linked_west_fuse = linked_candy_fuse
     world._flag_location_id = _FLAG_TEST_LOCATION_ID if goal == Goal.option_capture_the_flag else None

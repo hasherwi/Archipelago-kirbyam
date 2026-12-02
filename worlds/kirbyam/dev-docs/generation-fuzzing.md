@@ -34,6 +34,16 @@ The launcher is intentionally not part of the default pytest or pre-commit
 commands. It is stochastic and substantially more expensive than a focused
 unit test.
 
+## Mixed-world generation
+
+`python -m tools.run_kirbyam_mixed_fuzz` runs twelve KirbyAM + APQuest cases
+and one fixed regression case where two Kirby players share an Ability ItemLink
+while APQuest remains outside the group. The linked case checks joint completion,
+full check accessibility, and group membership. It also checks that the archive
+records both cross-game placements and placements of shared progression abilities.
+Each case saves exact player YAML, seed, replay command, and generation log.
+Any failed mixed-world case fails the run.
+
 ## Results and failure policy
 
 Archipelago-fuzzer writes `fuzz_output/report.json` and stores the YAML and log

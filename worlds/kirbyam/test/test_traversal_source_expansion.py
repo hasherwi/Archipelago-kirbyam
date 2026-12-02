@@ -112,11 +112,27 @@ def catalog_graphs() -> tuple[tuple[str, str], ...]:
                  for row in room_traversal_targets(kind) for witness in row["graphs"])
 
 
+@pytest.fixture(scope="module")
+def catalog_resolvers() -> tuple[SourcePolicy, ...]:
+    return tuple(policy(mode, statues=statues, pool=pool, weight=weight)
+                 for mode, statues, pool, weight in POLICIES)
+
+
 @pytest.mark.parametrize("target,witness", catalog_graphs())
-def test_reviewed_graphs_match_reference(target: str, witness: str, resolver: SourcePolicy) -> None:
-    for area_keys, gating, retries in product((False, True), repeat=3):
+def test_reviewed_graphs_match_reference(target: str, witness: str,
+                                         catalog_resolvers: tuple[SourcePolicy, ...]) -> None:
+    # Report a single test per witness, retaining every exact policy/option proof.
+    for area_keys in (False, True):
         graph = room_traversal_graph(target, witness, area_keys)
-        assert_equivalent(graph, resolver, graph_items(graph) | ALL_PERMISSIONS, gating, retries)
+        owned = graph_items(graph) | ALL_PERMISSIONS
+        for index, resolved in enumerate(catalog_resolvers):
+            for gating, retries in product((False, True), repeat=2):
+                try:
+                    assert_equivalent(graph, resolved, owned, gating, retries)
+                except AssertionError as exc:
+                    exc.add_note(f"{target}/{witness}: policy={POLICIES[index]!r}, "
+                                 f"Area Keys={area_keys}, gating={gating}, retries={retries}")
+                    raise
 
 
 @pytest.mark.parametrize("retries", [False, True])

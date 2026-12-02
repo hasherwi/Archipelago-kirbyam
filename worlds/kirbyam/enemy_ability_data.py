@@ -114,22 +114,20 @@ GATEABLE_ENEMY_COPY_ABILITIES: tuple[str, ...] = tuple(_gateable_enemy_copy_abil
 
 
 def validate_slot_ability_gates(slot: Mapping[str, object]) -> None:
-    """A present gate declaration must use unique names from the native catalog."""
-    if "ability_gateable_abilities" not in slot:
-        return  # Preserve the existing fallback for historical Tracker exports.
-    values = slot["ability_gateable_abilities"]
+    """Require a generated gate declaration with unique names from the native catalog."""
+    values = slot.get("ability_gateable_abilities")
     gating = slot.get("ability_gating")
     if (not isinstance(values, list)
             or any(not isinstance(name, str) or name not in GATEABLE_ENEMY_COPY_ABILITIES for name in values)
             or len(set(values)) != len(values)
-            or (type(gating) is bool and bool(values) != gating)):
+            or type(gating) is not bool or bool(values) != gating):
         raise ValueError("Invalid Kirby ability gate catalog; regenerate the seed with the matching APWorld.")
 
 
 def resolve_slot_gateable_abilities(value: object) -> tuple[str, ...]:
-    """Use the seed's declared gates or the current catalog when unspecified."""
-    if not isinstance(value, list) or not value:
-        return GATEABLE_ENEMY_COPY_ABILITIES
+    """Read the seed's explicitly declared gates; missing metadata never implies a catalog."""
+    if not isinstance(value, list):
+        return ()
     return tuple(name for name in value if isinstance(name, str))
 
 

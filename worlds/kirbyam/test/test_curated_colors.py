@@ -36,9 +36,6 @@ def test_registry_build_and_options_agree():
     for current in range(65):
         seen = {choose_different_kirby_color(current, rng).color_id for _ in range(1500)}
         assert seen == set(range(65)) - {current}
-    for current in range(14):
-        seen = {choose_different_kirby_color(current, rng, native_only=True).color_id for _ in range(500)}
-        assert seen == set(range(14)) - {current}
 
 
 @pytest.mark.parametrize('defect', ['short', 'wide', 'bool', 'transparent', 'missing_context', 'fallback', 'provenance', 'native_id'])
@@ -97,7 +94,7 @@ def test_extension_refuses_unsafe_inputs(defect):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('version,color,marker,ready', [
-    (2, 14, b'APCOL02\0', True),
+    (2, 14, b'APCOL02\0', False),
     (2, 14, bytes(8), False),
     (4, 64, b'APCOL04\0', True),
     (4, 64, b'APCOL03\0', False),
@@ -115,25 +112,14 @@ async def test_client_requires_new_payload_for_curated_catalog(mock_bizhawk_cont
         else:
             assert not write.called
             await client._sync_starting_kirby_color_runtime_config(mock_bizhawk_context)
-            assert read.await_count == 1
-
-
-@pytest.mark.parametrize('version,maximum', [(1, 13), (2, 18), (3, 26), (4, 64), (5, 13), ([], 13), ({}, 13)])
-def test_catalog_limits_preserve_old_seed_pool(mock_bizhawk_context, version, maximum):
-    client = KirbyAmClient()
-    for color in range(65):
-        mock_bizhawk_context.slot_data = {'kirby_color_catalog_version': version, 'starting_kirby_color': color}
-        assert (client._get_starting_kirby_color_config(mock_bizhawk_context) is not None) == (color <= maximum)
-    rng = Random(19)
-    seen = {choose_different_kirby_color(0, rng, max_color_id=maximum).color_id for _ in range(1000)}
-    assert seen == set(range(1, maximum + 1))
+            assert read.await_count == int(version == 4)
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('version,marker,ready', [
     (4, b'APCOL04\0', True), (4, b'APCOL03\0', False),
-    (3, b'APCOL04\0', False), (3, b'APCOL03\0', True), (3, b'APCOL02\0', False),
-    (2, b'APCOL02\0', True), (2, b'APCOL03\0', False),
+    (3, b'APCOL04\0', False), (3, b'APCOL03\0', False), (3, b'APCOL02\0', False),
+    (2, b'APCOL02\0', False), (2, b'APCOL03\0', False), (None, b'APCOL04\0', False),
 ])
 async def test_catalog_version_requires_matching_rom(mock_bizhawk_context, version, marker, ready):
     client = KirbyAmClient()

@@ -420,7 +420,7 @@ def test_unconditional_phone_does_not_override_fuzz_profiles(room_sanity: str) -
     original = {"minimum_health": 2,
                 "maximum_health": 1, "enemy_health_multiplier": 200,
                 "ability_gating": "true", "ability_randomization_mode": "shuffled",
-                "one_hit_mode": "include_vitality_counters", "room_sanity": room_sanity}
+                "room_sanity": room_sanity}
     resolved = roll_triggers({game: original}, meta["triggers"], set())[game]
     assert resolved == {**original, "maximum_health": "random-range-2-6"}
 

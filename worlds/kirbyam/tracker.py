@@ -11,16 +11,16 @@ from .capture_the_flag import flag_location_id, validate_flag_target
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
-from .item_pool_policy import ITEM_POOL_POLICY
 from .options import (
     ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
 from .starting_mirror import starting_mirror_candidates
 
 TRACKER_SCHEMA_VERSION = 2
+TRACKER_TRAP_CATALOG_VERSION = 2
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
-_OPTIONAL_TRACKER_OPTIONS = {"exclude_trap_types", "random_starting_mirror", "random_starting_abilities"}
+_OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities"}
 # Only options that also appear as the same setting in the public slot. Resolved
 # runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
 _MIRRORED_GRAPH_OPTIONS = (
@@ -42,11 +42,8 @@ def validate_tracker_option_binding(
     validate_tracker_goal_binding(slot_data, options)
     for name in _MIRRORED_GRAPH_OPTIONS:
         option_type = KirbyAmOptions.type_hints[name]
-        # Older schema-2 seeds can omit the starting mirror option; preserve
-        # the existing off fallback rather than supplying the current YAML default.
-        default = False if name == "random_starting_mirror" else None
-        public = slot_data.get(name, default)
-        resolved = options.get(name, 0 if name == "random_starting_mirror" else None)
+        public = slot_data.get(name)
+        resolved = options.get(name)
         if issubclass(option_type, Toggle):
             valid = type(public) is bool and type(resolved) is int and resolved in (0, 1) and public == bool(resolved)
         elif issubclass(option_type, Choice):
@@ -93,21 +90,14 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
     options = tracker.get("options")
     if not isinstance(options, dict) or not required.issubset(options):
         raise ValueError("Incomplete Kirby tracker options; refusing to reroll the seed.")
-    version = tracker.get("trap_catalog_version", 0)
-    if "trap_catalog_version" in tracker:
-        if type(version) is not int or version not in ITEM_POOL_POLICY.supported_trap_catalog_versions:
-            raise ValueError("Unsupported Kirby tracker trap catalog; use the matching APWorld.")
-        if "exclude_trap_types" not in options:
-            raise ValueError("Missing Kirby tracker exclude_trap_types for this trap catalog.")
-    if "exclude_trap_types" in options:
-        exclusions = options["exclude_trap_types"]
-        if not isinstance(exclusions, list) or any(
-            not isinstance(name, str) or name not in ExcludeTrapTypes.valid_keys for name in exclusions
-        ):
-            raise ValueError("Invalid Kirby tracker exclude_trap_types; expected a list of known trap names.")
-        unavailable = ITEM_POOL_POLICY.unavailable_trap_labels(version).intersection(exclusions)
-        if unavailable:
-            raise ValueError(f"Kirby tracker lists {', '.join(sorted(unavailable))} without its trap catalog version.")
+    version = tracker.get("trap_catalog_version")
+    if type(version) is not int or version != TRACKER_TRAP_CATALOG_VERSION:
+        raise ValueError("Unsupported Kirby tracker trap catalog; regenerate with the matching APWorld.")
+    exclusions = options["exclude_trap_types"]
+    if not isinstance(exclusions, list) or any(
+        not isinstance(name, str) or name not in ExcludeTrapTypes.valid_keys for name in exclusions
+    ):
+        raise ValueError("Invalid Kirby tracker exclude_trap_types; expected a list of known trap names.")
     for key in ("enemy_copy_ability_policy", CONFIGURED_AREA_BOSS_KEY,
                 "starting_kirby_color", "starting_kirby_color_name"):
         if key not in slot_data:
@@ -130,10 +120,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         if (not options["ability_gating"] or not set(selected) <= gateable_items
                 or any(type(inventory.get(name)) is not int or inventory[name] != 1 for name in selected)):
             raise ValueError("Kirby tracker random starting unlocks do not match the seed's starting inventory.")
-    mirror = options.get("random_starting_mirror", 0)
-    if type(mirror) is not int or mirror not in (0, 1):
-        raise ValueError("Invalid Kirby tracker Random Starting Mirror option.")
-    if mirror and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(bool(options["area_keys"])):
+    if options["random_starting_mirror"] and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(bool(options["area_keys"])):
         raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
     return tracker
 
@@ -147,10 +134,9 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
         if name == "random_starting_abilities" and value == RandomStartingAbilities.default:
             continue
         options[name] = sorted(value) if isinstance(value, (set, frozenset)) else deepcopy(value)
-    version = getattr(world, "_tracker_trap_catalog_version", ITEM_POOL_POLICY.current_trap_catalog_version)
     return {
         "version": TRACKER_SCHEMA_VERSION,
-        **({"trap_catalog_version": version} if version else {}),
+        "trap_catalog_version": TRACKER_TRAP_CATALOG_VERSION,
         # Keep original options separate from resolved client fields.
         "options": options,
         **({"starting_mirror_tutorial_item": reward}
@@ -163,13 +149,12 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
 
 def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> None:
     tracker = validate_tracker_data(slot_data)
-    world._tracker_trap_catalog_version = tracker.get("trap_catalog_version", 0)
     world._random_starting_ability_items = tuple(tracker.get("random_starting_ability_items", ()))
     for name, option_type in KirbyAmOptions.type_hints.items():
         if name in TRACKER_OPTIONS:
             # Values were already rolled by generation. Do not call from_any,
             # which permits random choice strings to consume fresh randomness.
-            value = deepcopy(tracker["options"].get(name, 0 if name == "random_starting_mirror" else option_type.default))
+            value = deepcopy(tracker["options"].get(name, option_type.default))
             setattr(world.options, name, option_type(set(value) if name in {"exclude_locations", "exclude_trap_types"} else value))
     world._starting_mirror_tutorial_item = tracker.get("starting_mirror_tutorial_item")
     world._enemy_copy_ability_policy = deepcopy(slot_data["enemy_copy_ability_policy"])

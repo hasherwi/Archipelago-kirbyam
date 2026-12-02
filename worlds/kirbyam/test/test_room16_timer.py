@@ -393,4 +393,4 @@ def test_stock_fire_selector_defaults_to_unmodified_fallback(case):
     if case != "legacy":
         raw = timer.configure_policy(raw)
     assert timer.select_stock_fire(world, raw) == (
-        {**raw, timer.POLICY_KEY: 0} if case == "ready" else raw)
+        {**raw, timer.POLICY_KEY: 0} if case in ("ready", "scaled_enemy_hp") else raw)

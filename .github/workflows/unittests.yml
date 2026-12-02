@@ -137,6 +137,6 @@ jobs:
       - name: KirbyAM fast path
         env:
           AP_TEST_WORLDS: kirbyam
-        run: python -m pytest worlds/kirbyam/test -n auto --dist worksteal
+        run: python -m pytest worlds/kirbyam/test -n auto --dist worksteal --durations=20
       - name: Standard server item-history integration
         run: python -m pytest test/multiworld/test_multiserver_received_items.py

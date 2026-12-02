@@ -852,8 +852,21 @@ def _init() -> None:  # noqa: C901
         ):
             region.locations.append(loc_key)
             claimed_locations.add(loc_key)
+    _validate_region_exits(data.regions)
     _bind_check_events(data)
     validate_check_placement(data)
+
+
+def _validate_region_exits(regions: dict[str, RegionData]) -> None:
+    """Validate destination keys after logical redirects and synthetic regions are resolved."""
+    for source, region in regions.items():
+        seen: set[str] = set()
+        for destination in region.exits:
+            if destination not in regions:
+                raise ValueError(f"Region [{source}] exit references unknown region [{destination}]")
+            if destination in seen:
+                raise ValueError(f"Region [{source}] has duplicate exit to [{destination}]")
+            seen.add(destination)
 
 
 def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: dict[str, Any]) -> dict[str, list[str]]:

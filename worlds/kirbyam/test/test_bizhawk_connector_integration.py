@@ -13,18 +13,19 @@ from worlds._bizhawk.context import BizHawkClientContext
 from worlds.kirbyam.client import (
     _MAIN_HOOK_OFFSET,
     EXPECTED_ROM_GAME_CODE,
-    EXPECTED_ROM_HEADER_TITLE,
     EXPECTED_ROM_MAKER_CODE,
     KirbyAmClient,
 )
 from worlds.kirbyam.data import data
 from worlds.kirbyam.rom import KirbyAmProcedurePatch
+from worlds.kirbyam.vitality import HEALTH_CONFIG_OFFSET, HEALTH_ROM_TITLE, VitalityPlan
 
 from .support.fake_bizhawk_connector import FakeBizHawkConnector
 
 
 def _seed_kirby_rom_header(connector: FakeBizHawkConnector) -> None:
-    connector.set_bytes("ROM", 0xA0, EXPECTED_ROM_HEADER_TITLE.upper().encode("ascii"))
+    connector.set_bytes("ROM", 0xA0, HEALTH_ROM_TITLE)
+    connector.set_bytes("ROM", HEALTH_CONFIG_OFFSET, VitalityPlan(6, 10).config_word.to_bytes(4, "little"))
     connector.set_bytes("ROM", 0xAC, EXPECTED_ROM_GAME_CODE.upper().encode("ascii"))
     connector.set_bytes("ROM", 0xB0, EXPECTED_ROM_MAKER_CODE.encode("ascii"))
     connector.set_bytes("ROM", _MAIN_HOOK_OFFSET, b"\x00\xF0\x00\xF8")

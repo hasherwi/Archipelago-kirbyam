@@ -6328,6 +6328,856 @@
               "main": []
             }
           ]
+        },
+        {
+          "integrated_sha256": "3358a7d70eed59d6637b17fbb2deaadd02a78c76776b2832dd82d84ffab87eca",
+          "previous_sha256": "98192eab5445bd31de6884f22cfd63e140c34dfba23e01ddcd3167990b2bf996",
+          "reverse_slices": [
+            {
+              "start": 33,
+              "stop": 36,
+              "current": [
+                "from .colors import (\n",
+                "    COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER, choose_different_kirby_color, kirby_color_name_by_id,\n",
+                ")\n"
+              ],
+              "main": [
+                "from .colors import choose_different_kirby_color, color_catalog_marker, color_catalog_max_id\n"
+              ]
+            },
+            {
+              "start": 37,
+              "stop": 38,
+              "current": [
+                "    PHONE_CONFIG_BUS_ADDRESS, sync_phone_ownership, validate_phone_pairing,\n"
+              ],
+              "main": [
+                "    PHONE_ITEM_ID, PHONE_CONFIG_BUS_ADDRESS, sync_phone_ownership, validate_phone_pairing,\n"
+              ]
+            },
+            {
+              "start": 40,
+              "stop": 41,
+              "current": [
+                "    COPY_ROOM_CONTEXT_ADDRESS, COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET, PROGRESS_RESTORE_ADDRESS,\n"
+              ],
+              "main": [
+                "    COPY_ROOM_CONTEXT_ADDRESS, COPY_ROOM_ITEM_ID, COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET, PROGRESS_RESTORE_ADDRESS,\n"
+              ]
+            },
+            {
+              "start": 49,
+              "stop": 50,
+              "current": [
+                "from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates\n"
+              ],
+              "main": [
+                "from .enemy_ability_data import resolve_slot_gateable_abilities\n"
+              ]
+            },
+            {
+              "start": 59,
+              "stop": 60,
+              "current": [
+                "from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET, HEALTH_PROTOCOL_VERSION,\n"
+              ],
+              "main": [
+                "from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET,\n"
+              ]
+            },
+            {
+              "start": 86,
+              "stop": 86,
+              "current": [],
+              "main": [
+                "EXPECTED_ROM_HEADER_TITLE = \"agb kirby am\"\n"
+              ]
+            },
+            {
+              "start": 142,
+              "stop": 142,
+              "current": [],
+              "main": [
+                "_STARTING_KIRBY_COLOR_MIN = 0\n"
+              ]
+            },
+            {
+              "start": 212,
+              "stop": 212,
+              "current": [],
+              "main": [
+                "_RETIRED_HUB_DRAFT_ITEM_IDS = range(3860041, 3860056)\n",
+                "_HUB_PROTOCOL_ITEM_IDS = _AREA_KEY_ITEM_ID_TO_AREA_ID.keys() | _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.keys()\n"
+              ]
+            },
+            {
+              "start": 254,
+              "stop": 254,
+              "current": [],
+              "main": [
+                "    \"one_hit_mode\",\n"
+              ]
+            },
+            {
+              "start": 275,
+              "stop": 275,
+              "current": [],
+              "main": [
+                "        slot.get(\"one_hit_mode\", 0),\n"
+              ]
+            },
+            {
+              "start": 293,
+              "stop": 295,
+              "current": [
+                "    if (\"shared_save_protocol_version\" in slot\n",
+                "            or any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items())):\n"
+              ],
+              "main": [
+                "    if any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items()):\n"
+              ]
+            },
+            {
+              "start": 304,
+              "stop": 305,
+              "current": [
+                "        # Reject invalid or missing canonical bounds before starting gameplay.\n"
+              ],
+              "main": [
+                "        # Current seeds must provide valid canonical bounds; a legacy preset\n",
+                "        # must not conceal invalid or missing fields at admission.\n"
+              ]
+            },
+            {
+              "start": 516,
+              "stop": 523,
+              "current": [
+                "        try:\n",
+                "            validate_slot_ability_gates(slot_data if isinstance(slot_data, dict) else {})\n",
+                "        except ValueError:\n",
+                "            self.output(\"Unlocked abilities unavailable: waiting for valid KirbyAM slot data from the server.\")\n",
+                "            return True\n",
+                "        ability_gating_enabled = slot_data[\"ability_gating\"]\n",
+                "        gateable_abilities = resolve_slot_gateable_abilities(slot_data[\"ability_gateable_abilities\"])\n"
+              ],
+              "main": [
+                "        if not isinstance(slot_data, dict):\n",
+                "            slot_data = {}\n",
+                "        ability_gating_enabled = KirbyAmClient._coerce_bool(slot_data.get(\"ability_gating\", True), True)\n",
+                "        gateable_abilities = resolve_slot_gateable_abilities(slot_data.get(\"ability_gateable_abilities\"))\n"
+              ]
+            },
+            {
+              "start": 696,
+              "stop": 697,
+              "current": [
+                "        self._unsupported_start_cursor_warned = False\n"
+              ],
+              "main": [
+                "        self._health_protocol_version = 1\n"
+              ]
+            },
+            {
+              "start": 700,
+              "stop": 700,
+              "current": [],
+              "main": [
+                "        self._legacy_start_inventory_warned = False\n"
+              ]
+            },
+            {
+              "start": 1564,
+              "stop": 1565,
+              "current": [
+                "        if color_value not in kirby_color_name_by_id():\n"
+              ],
+              "main": [
+                "        if color_value is None:\n",
+                "            return None\n",
+                "        version = slot_data.get(\"kirby_color_catalog_version\", 1)\n",
+                "        maximum = color_catalog_max_id(version)\n",
+                "        if color_value < _STARTING_KIRBY_COLOR_MIN or color_value > maximum:\n"
+              ]
+            },
+            {
+              "start": 1621,
+              "stop": 1622,
+              "current": [
+                "        \"\"\"Require the current seed catalog and matching ROM marker before writing colors.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"Never send curated IDs to an older payload, including per-room mode.\"\"\"\n"
+              ]
+            },
+            {
+              "start": 1624,
+              "stop": 1627,
+              "current": [
+                "        if type(version) is not int or version != COLOR_CATALOG_VERSION:\n",
+                "            return False\n",
+                "        expected = COLOR_EXTENSION_MARKER\n"
+              ],
+              "main": [
+                "        expected = color_catalog_marker(version)\n",
+                "        if expected is None:\n",
+                "            return True\n"
+              ]
+            },
+            {
+              "start": 1671,
+              "stop": 1672,
+              "current": [
+                "            and current_color_id in kirby_color_name_by_id()\n"
+              ],
+              "main": [
+                "            and _STARTING_KIRBY_COLOR_MIN <= current_color_id <= color_catalog_max_id(\n",
+                "                ctx.slot_data.get(\"kirby_color_catalog_version\")\n",
+                "            )\n"
+              ]
+            },
+            {
+              "start": 2040,
+              "stop": 2041,
+              "current": [
+                "                game_code != EXPECTED_ROM_GAME_CODE\n"
+              ],
+              "main": [
+                "                rom_title not in (EXPECTED_ROM_HEADER_TITLE, HEALTH_ROM_TITLE.decode().lower())\n",
+                "                or game_code != EXPECTED_ROM_GAME_CODE\n"
+              ]
+            },
+            {
+              "start": 2058,
+              "stop": 2068,
+              "current": [
+                "        try:\n",
+                "            if rom_title != HEALTH_ROM_TITLE.decode().lower():\n",
+                "                raise ValueError(\"unsupported ROM header\")\n",
+                "            config_raw = (await runtime.read(ctx.bizhawk_ctx, [(HEALTH_CONFIG_OFFSET, 4, \"ROM\")]))[0]\n",
+                "            if len(config_raw) != 4:\n",
+                "                raise ValueError(\"truncated health config\")\n",
+                "            decode_health_config(int.from_bytes(config_raw, \"little\"))\n",
+                "        except (ValueError, bizhawk.RequestFailedError):\n",
+                "            return await _fail(\"health_protocol_mismatch\",\n",
+                "                               \"Incompatible health ROM. Regenerate the patch and update the client.\")\n"
+              ],
+              "main": [
+                "        health_protocol_version = 2 if rom_title == HEALTH_ROM_TITLE.decode().lower() else 1\n",
+                "        if health_protocol_version == 2:\n",
+                "            try:\n",
+                "                config_raw = (await runtime.read(ctx.bizhawk_ctx, [\n",
+                "                    (HEALTH_CONFIG_OFFSET, 4, \"ROM\")]))[0]\n",
+                "                if len(config_raw) != 4:\n",
+                "                    raise ValueError(\"truncated health config\")\n",
+                "                decode_health_config(int.from_bytes(config_raw, \"little\"))\n",
+                "            except (ValueError, bizhawk.RequestFailedError):\n",
+                "                return await _fail(\"health_protocol_mismatch\",\n",
+                "                                   \"Incompatible health ROM. Regenerate the patch and update the client.\")\n"
+              ]
+            },
+            {
+              "start": 2130,
+              "stop": 2130,
+              "current": [],
+              "main": [
+                "        # Starting items are a prefix; legacy cursor migration is guarded below.\n"
+              ]
+            },
+            {
+              "start": 2140,
+              "stop": 2140,
+              "current": [],
+              "main": [
+                "        self._health_protocol_version = health_protocol_version\n"
+              ]
+            },
+            {
+              "start": 2185,
+              "stop": 2186,
+              "current": [
+                "    async def _health_protocol_ready(self, ctx: Any) -> bool:\n"
+              ],
+              "main": [
+                "    async def _health_protocol_ready(self, ctx: Any, *, require_identity: bool = True) -> bool:\n"
+              ]
+            },
+            {
+              "start": 2190,
+              "stop": 2190,
+              "current": [],
+              "main": [
+                "        Legacy ROMs retain their four-counter contract.\n"
+              ]
+            },
+            {
+              "start": 2216,
+              "stop": 2216,
+              "current": [],
+              "main": [
+                "        version = getattr(self, \"_health_protocol_version\", 1)\n"
+              ]
+            },
+            {
+              "start": 2217,
+              "stop": 2218,
+              "current": [
+                "            goal_slot_version(slot)\n"
+              ],
+              "main": [
+                "            goal_version = goal_slot_version(slot)\n"
+              ]
+            },
+            {
+              "start": 2219,
+              "stop": 2221,
+              "current": [
+                "            copy_room_slot_version(slot)\n",
+                "            hub_slot_version(slot)\n"
+              ],
+              "main": [
+                "            copy_room_version = copy_room_slot_version(slot)\n",
+                "            hub_version = hub_slot_version(slot)\n"
+              ]
+            },
+            {
+              "start": 2222,
+              "stop": 2225,
+              "current": [
+                "            slot_version = slot.get(\"health_protocol_version\")\n",
+                "            if type(slot_version) is not int or slot_version != HEALTH_PROTOCOL_VERSION:\n",
+                "                raise ValueError(\"unsupported slot health protocol\")\n"
+              ],
+              "main": [
+                "            slot_version = slot.get(\"health_protocol_version\", 1)\n",
+                "            if type(slot_version) is not int or slot_version != version:\n",
+                "                raise ValueError(\"ROM and slot health versions differ\")\n",
+                "            if version == 1 and plan.count > 4:\n",
+                "                raise ValueError(\"legacy ROM supports only four counters\")\n"
+              ]
+            },
+            {
+              "start": 2226,
+              "stop": 2228,
+              "current": [
+                "            if rom_auth is None:\n",
+                "                raise ValueError(\"unvalidated ROM identity\")\n"
+              ],
+              "main": [
+                "            legacy_probe_only = (version == 1 and rom_auth is None and not require_identity\n",
+                "                                 and runtime.active_poll.get() is None)\n",
+                "            if version not in (1, 2) or (rom_auth is None and not legacy_probe_only):\n",
+                "                raise ValueError(\"unvalidated health protocol\")\n"
+              ]
+            },
+            {
+              "start": 2230,
+              "stop": 2230,
+              "current": [],
+              "main": [
+                "            # Probe Phone on the bus so older, shorter ROMs remain addressable.\n"
+              ]
+            },
+            {
+              "start": 2231,
+              "stop": 2240,
+              "current": [
+                "            markers = [\n",
+                "                ((GOAL_MARKER_OFFSET, len(GOAL_MARKER), \"ROM\"), GOAL_MARKER,\n",
+                "                 \"ROM and slot Goal Game versions differ\"),\n",
+                "                ((COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), \"ROM\"), COPY_ROOM_MARKER,\n",
+                "                 \"ROM and slot Copy Ability Room versions differ\"),\n",
+                "                ((HUB_MARKER_OFFSET, len(HUB_MARKER), \"ROM\"), HUB_MARKER,\n",
+                "                 \"ROM and slot Hub versions differ\"),\n",
+                "            ]\n",
+                "            from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker\n"
+              ],
+              "main": [
+                "            probes = [phone_probe]\n",
+                "            markers: list[tuple[tuple[int, int, str], bytes, bool, str]] = []\n",
+                "            if goal_version:\n",
+                "                markers.append(((GOAL_MARKER_OFFSET, len(GOAL_MARKER), \"ROM\"), GOAL_MARKER, True,\n",
+                "                                \"ROM and slot Goal Game versions differ\"))\n",
+                "            if physical_version is not None or slot.get(\"goal\") == Goal.option_full_completion:\n",
+                "                from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker\n"
+              ]
+            },
+            {
+              "start": 2241,
+              "stop": 2247,
+              "current": [
+                "            expected = physical_check_save_marker(physical_version)\n",
+                "            if expected is None:\n",
+                "                raise ValueError(\"unsupported physical check save protocol\")\n",
+                "            markers.append(((FULL_COMPLETION_MARKER_OFFSET, len(expected), \"ROM\"), expected,\n",
+                "                            \"physical check persistence requires a regenerated ROM patch\"))\n",
+                "            probes = [phone_probe, *(probe for probe, _, _ in markers)]\n"
+              ],
+              "main": [
+                "                expected = physical_check_save_marker(physical_version)\n",
+                "                if expected is None:\n",
+                "                    raise ValueError(\"unsupported physical check save protocol\")\n",
+                "                markers.append(((FULL_COMPLETION_MARKER_OFFSET, len(expected), \"ROM\"), expected, True,\n",
+                "                                \"physical check persistence requires a regenerated ROM patch\"))\n",
+                "            if copy_room_version or version == 2:\n",
+                "                markers.append(((COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), \"ROM\"), COPY_ROOM_MARKER,\n",
+                "                                bool(copy_room_version), \"ROM and slot Copy Ability Room versions differ\"\n",
+                "                                if copy_room_version else \"Copy Ability Room ROM requires a compatible slot\"))\n",
+                "            if hub_version or version == 2:\n",
+                "                markers.append(((HUB_MARKER_OFFSET, len(HUB_MARKER), \"ROM\"), HUB_MARKER,\n",
+                "                                bool(hub_version), \"ROM and slot Hub versions differ\"\n",
+                "                                if hub_version else \"Hub ROM requires a compatible slot\"))\n",
+                "            probes.extend(probe for probe, _, _, _ in markers)\n"
+              ]
+            },
+            {
+              "start": 2250,
+              "stop": 2251,
+              "current": [
+                "            probes.extend(identity_probes)\n"
+              ],
+              "main": [
+                "            if not legacy_probe_only:\n",
+                "                probes.extend(identity_probes)\n"
+              ]
+            },
+            {
+              "start": 2258,
+              "stop": 2260,
+              "current": [
+                "            for probe, expected, error in markers:\n",
+                "                if bytes(snapshot[probe]) != expected:\n"
+              ],
+              "main": [
+                "            for probe, expected, present, error in markers:\n",
+                "                if (bytes(snapshot[probe]) == expected) != present:\n"
+              ]
+            },
+            {
+              "start": 2261,
+              "stop": 2262,
+              "current": [
+                "            validate_phone_pairing(slot, bytes(snapshot[phone_probe]))\n"
+              ],
+              "main": [
+                "            phone_version = validate_phone_pairing(slot, bytes(snapshot[phone_probe]))\n",
+                "            if not all((phone_version, copy_room_version, hub_version)):\n",
+                "                received = {getattr(item, \"item\", 0) for item in getattr(ctx, \"items_received\", ())}\n",
+                "                if not phone_version and PHONE_ITEM_ID in received:\n",
+                "                    raise ValueError(\"Phone item received without a compatible slot\")\n",
+                "                if not copy_room_version and COPY_ROOM_ITEM_ID in received:\n",
+                "                    raise ValueError(\"Copy Ability Room item received without a compatible slot\")\n",
+                "                if not hub_version and (received & _HUB_PROTOCOL_ITEM_IDS\n",
+                "                                        or any(item_id in _RETIRED_HUB_DRAFT_ITEM_IDS for item_id in received)):\n",
+                "                    raise ValueError(\"Hub items received without a compatible Hub slot\")\n",
+                "            if legacy_probe_only:\n",
+                "                return True\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 2267,
+              "stop": 2269,
+              "current": [
+                "            validate_health_protocol(bytes(title).rstrip(b\"\\0\"),\n",
+                "                                     int.from_bytes(config, \"little\"), slot_version, plan)\n"
+              ],
+              "main": [
+                "            if version == 1:\n",
+                "                if bytes(title).rstrip(b\"\\0\").lower() != EXPECTED_ROM_HEADER_TITLE.encode():\n",
+                "                    raise ValueError(\"legacy ROM identity changed\")\n",
+                "            else:\n",
+                "                validate_health_protocol(bytes(title).rstrip(b\"\\0\"),\n",
+                "                                         int.from_bytes(config, \"little\"), slot_version, plan)\n"
+              ]
+            },
+            {
+              "start": 2357,
+              "stop": 2358,
+              "current": [
+                "            # Starting inventory must not reuse an incompatible live cursor.\n"
+              ],
+              "main": [
+                "            # A legacy cursor counts a different history when precollects are\n",
+                "            # added. Never reinterpret that live cursor as a prefixed history.\n"
+              ]
+            },
+            {
+              "start": 2636,
+              "stop": 2638,
+              "current": [
+                "        unchanged = self._last_ability_runtime_config_signature == signature\n",
+                "        if unchanged:\n"
+              ],
+              "main": [
+                "        if self._last_ability_runtime_config_signature == signature:\n"
+              ]
+            },
+            {
+              "start": 2641,
+              "stop": 2641,
+              "current": [],
+              "main": [
+                "            self._ability_runtime_config_revalidate_counter = 0\n"
+              ]
+            },
+            {
+              "start": 2642,
+              "stop": 2648,
+              "current": [
+                "        roll_addresses = (mode_addr, seed_lo_addr, seed_hi_addr, weight_addr, mask_addr)\n",
+                "        roll_policy = (mode, seed_lo, seed_hi, no_ability_weight, allowed_mask)\n",
+                "        addresses = (*roll_addresses, gate_addr, unlock_addr)\n",
+                "        desired = (*roll_policy, gated_mask, unlocked_mask)\n",
+                "        raw = await runtime.read(ctx.bizhawk_ctx, [(addr, 4, \"System Bus\") for addr in addresses])\n",
+                "        observed = tuple(self._u32_le(word) for word in raw)\n"
+              ],
+              "main": [
+                "            mode_raw, seed_lo_raw, seed_hi_raw, weight_raw, mask_raw, gate_raw, unlock_raw = await runtime.read(ctx.bizhawk_ctx, [\n",
+                "                (mode_addr, 4, \"System Bus\"),\n",
+                "                (seed_lo_addr, 4, \"System Bus\"),\n",
+                "                (seed_hi_addr, 4, \"System Bus\"),\n",
+                "                (weight_addr, 4, \"System Bus\"),\n",
+                "                (mask_addr, 4, \"System Bus\"),\n",
+                "                (gate_addr, 4, \"System Bus\"),\n",
+                "                (unlock_addr, 4, \"System Bus\"),\n",
+                "            ])\n",
+                "            if (\n",
+                "                self._u32_le(mode_raw) == mode\n",
+                "                and self._u32_le(seed_lo_raw) == seed_lo\n",
+                "                and self._u32_le(seed_hi_raw) == seed_hi\n",
+                "                and self._u32_le(weight_raw) == no_ability_weight\n",
+                "                and self._u32_le(mask_raw) == (allowed_mask & 0xFFFFFFFF)\n",
+                "                and self._u32_le(gate_raw) == (gated_mask & 0xFFFFFFFF)\n",
+                "                and self._u32_le(unlock_raw) == (unlocked_mask & 0xFFFFFFFF)\n",
+                "            ):\n",
+                "                return\n",
+                "            self._log_verbose(\n",
+                "                \"info\",\n",
+                "                \"KirbyAM: runtime ability config drift detected; rewriting mailbox config\",\n",
+                "            )\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 2649,
+              "stop": 2652,
+              "current": [
+                "        if observed == desired:\n",
+                "            self._last_ability_runtime_config_signature = signature\n",
+                "            return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2653,
+              "stop": 2662,
+              "current": [
+                "        self._log_verbose(\"info\", \"KirbyAM: %s; synchronizing runtime ability configuration\",\n",
+                "                          \"mailbox drift detected\" if unchanged else \"ability configuration changed\")\n",
+                "        writes = [(addr, value.to_bytes(4, \"little\"), \"System Bus\")\n",
+                "                  for addr, value in zip(addresses, desired)]\n",
+                "        # Ownership, reconnects and gate-mask repairs do not start a new roll\n",
+                "        # stream. A real change to the policy stored in RAM does.\n",
+                "        if observed[:len(roll_policy)] != roll_policy:\n",
+                "            writes.append((rng_state_addr, bytes(4), \"System Bus\"))\n",
+                "        await runtime.write(ctx.bizhawk_ctx, writes)\n"
+              ],
+              "main": [
+                "        if self._last_ability_runtime_config_signature != signature:\n",
+                "            self._log_verbose(\n",
+                "                \"info\",\n",
+                "                \"KirbyAM: runtime ability config update (mode=%s, seed_lo=0x%08X, seed_hi=0x%08X, no_ability_weight=%s, allowed_mask=0x%08X, gate_mask=0x%08X, unlock_mask=0x%08X)\",\n",
+                "                mode,\n",
+                "                seed_lo,\n",
+                "                seed_hi,\n",
+                "                no_ability_weight,\n",
+                "                allowed_mask & 0xFFFFFFFF,\n",
+                "                gated_mask & 0xFFFFFFFF,\n",
+                "                unlocked_mask & 0xFFFFFFFF,\n",
+                "            )\n",
+                "\n",
+                "        await runtime.write(ctx.bizhawk_ctx, [\n",
+                "            (mode_addr, int(mode).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            (seed_lo_addr, int(seed_lo).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            (seed_hi_addr, int(seed_hi).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            (weight_addr, int(no_ability_weight).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            (mask_addr, int(allowed_mask & 0xFFFFFFFF).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            (gate_addr, int(gated_mask & 0xFFFFFFFF).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            (unlock_addr, int(unlocked_mask & 0xFFFFFFFF).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            # Force deterministic reseed when config changes.\n",
+                "            (rng_state_addr, (0).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "        ])\n"
+              ]
+            },
+            {
+              "start": 2926,
+              "stop": 2927,
+              "current": [
+                "        \"\"\"Reconcile connected post-tutorial health using the canonical bounds.\n"
+              ],
+              "main": [
+                "        \"\"\"Reconcile connected post-tutorial health, including legacy One-Hit presets.\n"
+              ]
+            },
+            {
+              "start": 2928,
+              "stop": 2930,
+              "current": [
+                "        Defaults leave native behavior untouched. The current payload uses the\n",
+                "        same health bounds and mailbox layout.\n"
+              ],
+              "main": [
+                "        Defaults leave native behavior untouched. Slot data without the new keys\n",
+                "        retains the old One-Hit meaning. No new payload/mailbox ABI is required.\n"
+              ]
+            },
+            {
+              "start": 2931,
+              "stop": 2932,
+              "current": [
+                "        if not await self._health_protocol_ready(ctx):\n"
+              ],
+              "main": [
+                "        if not await self._health_protocol_ready(ctx, require_identity=False):\n"
+              ]
+            },
+            {
+              "start": 2997,
+              "stop": 2998,
+              "current": [
+                "        \"\"\"Derive trap policy from health bounds; retain the native mailbox ABI.\"\"\"\n"
+              ],
+              "main": [
+                "        \"\"\"Derive trap policy from health bounds; retain the legacy mailbox ABI.\"\"\"\n"
+              ]
+            },
+            {
+              "start": 3002,
+              "stop": 3003,
+              "current": [
+                "        if not any(key in slot_data for key in (\"minimum_health\", \"maximum_health\", \"no_extra_lives\")):\n"
+              ],
+              "main": [
+                "        # Old seeds may only have the legacy preset; new seeds have bounds.\n",
+                "        if not any(key in slot_data for key in (\"minimum_health\", \"one_hit_mode\", \"no_extra_lives\")):\n"
+              ]
+            },
+            {
+              "start": 3009,
+              "stop": 3010,
+              "current": [
+                "        suppress_health_down = int(health_range.minimum == 1)\n"
+              ],
+              "main": [
+                "        # For older seeds the native word still carries the preset itself.\n",
+                "        # Otherwise derive the same trap exclusion from the resolved HP floor.\n",
+                "        one_hit_mode = int(slot_data.get(\"one_hit_mode\", 0)) or int(health_range.minimum == 1)\n"
+              ]
+            },
+            {
+              "start": 3011,
+              "stop": 3012,
+              "current": [
+                "        signature = (suppress_health_down, no_extra_lives)\n"
+              ],
+              "main": [
+                "        signature = (one_hit_mode, no_extra_lives)\n"
+              ]
+            },
+            {
+              "start": 3032,
+              "stop": 3033,
+              "current": [
+                "                self._u32_le(one_hit_raw) == suppress_health_down\n"
+              ],
+              "main": [
+                "                self._u32_le(one_hit_raw) == one_hit_mode\n"
+              ]
+            },
+            {
+              "start": 3039,
+              "stop": 3040,
+              "current": [
+                "            (one_hit_addr, suppress_health_down.to_bytes(4, \"little\"), \"System Bus\"),\n"
+              ],
+              "main": [
+                "            (one_hit_addr, one_hit_mode.to_bytes(4, \"little\"), \"System Bus\"),\n"
+              ]
+            },
+            {
+              "start": 3551,
+              "stop": 3551,
+              "current": [],
+              "main": [
+                "        slot = getattr(ctx, \"slot_data\", {})\n",
+                "        # Explicit legacy main catalogs have no Hub mailbox ownership contract.\n",
+                "        if \"unique_items\" in slot and hub_slot_version(slot) == 0:\n",
+                "            return None\n"
+              ]
+            },
+            {
+              "start": 3892,
+              "stop": 3893,
+              "current": [
+                "        \"\"\"Initialize or resume the current starting-inventory mailbox format.\n"
+              ],
+              "main": [
+                "        \"\"\"Adopt prefixed history only at a fresh mailbox, or resume its marker.\n"
+              ]
+            },
+            {
+              "start": 3894,
+              "stop": 3896,
+              "current": [
+                "        Bit 31 of delivered_vitality_item_bits records the prefixed history.\n",
+                "        An unmarked live cursor is unsupported; never translate its indices.\n"
+              ],
+              "main": [
+                "        Bit 31 of delivered_vitality_item_bits records this history format;\n",
+                "        low four bits remain the unique Vitality IDs. Payload initialization\n",
+                "        clears the entire field, so old savestates cannot silently shift indices.\n"
+              ]
+            },
+            {
+              "start": 3919,
+              "stop": 3923,
+              "current": [
+                "            if not self._unsupported_start_cursor_warned:\n",
+                "                self._log_client(\"warning\", \"KirbyAM: incompatible starting-inventory cursor. \"\n",
+                "                                 \"Regenerate the ROM patch and start without the old savestate.\")\n",
+                "                self._unsupported_start_cursor_warned = True\n"
+              ],
+              "main": [
+                "            if not getattr(self, \"_legacy_start_inventory_warned\", False):\n",
+                "                self._log_client(\"warning\", \"KirbyAM: starting inventory changes the legacy item cursor. \"\n",
+                "                                 \"Restart the ROM from its native save before continuing; \"\n",
+                "                                 \"do not load a savestate made with the older client.\")\n",
+                "                self._legacy_start_inventory_warned = True\n"
+              ]
+            },
+            {
+              "start": 3928,
+              "stop": 3928,
+              "current": [],
+              "main": [
+                "            if self._legacy_start_inventory_warned:\n",
+                "                prefix = sum(getattr(item, \"location\", None) == -2\n",
+                "                             and getattr(item, \"player\", None) == 0 for item in ctx.items_received)\n",
+                "                old_indices = self._acknowledged_non_redeliverable_indices.copy()\n",
+                "                self._acknowledged_non_redeliverable_indices.clear()\n",
+                "                self._acknowledged_non_redeliverable_indices.update(index + prefix for index in old_indices)\n"
+              ]
+            },
+            {
+              "start": 3930,
+              "stop": 3931,
+              "current": [
+                "            self._unsupported_start_cursor_warned = False\n"
+              ],
+              "main": [
+                "            self._legacy_start_inventory_warned = False\n"
+              ]
+            },
+            {
+              "start": 3944,
+              "stop": 3945,
+              "current": [
+                "        if not await self._health_protocol_ready(ctx) or not await self._start_inventory_cursor_ready(ctx):\n"
+              ],
+              "main": [
+                "        if not await self._start_inventory_cursor_ready(ctx):\n"
+              ]
+            },
+            {
+              "start": 3946,
+              "stop": 3946,
+              "current": [],
+              "main": [
+                "        if not await self._health_protocol_ready(ctx, require_identity=False):\n",
+                "            return\n",
+                "        ownership_mask = VITALITY_MASK if self._health_protocol_version == 2 else 0xF\n"
+              ]
+            },
+            {
+              "start": 3950,
+              "stop": 3951,
+              "current": [
+                "                mask |= VITALITY_ITEM_BITS.get(item_id, 0)\n"
+              ],
+              "main": [
+                "                mask |= VITALITY_ITEM_BITS.get(item_id, 0) & ownership_mask\n"
+              ]
+            },
+            {
+              "start": 3957,
+              "stop": 3957,
+              "current": [],
+              "main": [
+                "            return\n",
+                "        if self._health_protocol_version != 2 and plan.count > 4:\n"
+              ]
+            },
+            {
+              "start": 3981,
+              "stop": 3982,
+              "current": [
+                "        mask |= int.from_bytes(values[0], \"little\") & ~VITALITY_MASK\n"
+              ],
+              "main": [
+                "        mask |= int.from_bytes(values[0], \"little\") & ~ownership_mask\n"
+              ]
+            },
+            {
+              "start": 4405,
+              "stop": 4405,
+              "current": [],
+              "main": [
+                "        catalog_version = ctx.slot_data.get(\"kirby_color_catalog_version\")\n",
+                "        maximum = color_catalog_max_id(catalog_version)\n"
+              ]
+            },
+            {
+              "start": 4406,
+              "stop": 4407,
+              "current": [
+                "        if current_color_id is None or current_color_id not in kirby_color_name_by_id():\n"
+              ],
+              "main": [
+                "        if (\n",
+                "            current_color_id is None\n",
+                "            or current_color_id < _STARTING_KIRBY_COLOR_MIN\n",
+                "            or current_color_id > maximum\n",
+                "        ):\n"
+              ]
+            },
+            {
+              "start": 4415,
+              "stop": 4415,
+              "current": [],
+              "main": [
+                "            max_color_id=maximum,\n"
+              ]
+            },
+            {
+              "start": 4922,
+              "stop": 4923,
+              "current": [
+                "        if journal is None or auth is None or self._delivered_item_index <= 0:\n"
+              ],
+              "main": [
+                "        if (journal is None or auth is None or self._delivered_item_index <= 0\n",
+                "                or not copy_room_slot_version(getattr(ctx, \"slot_data\", {}))):\n"
+              ]
+            },
+            {
+              "start": 5518,
+              "stop": 5518,
+              "current": [],
+              "main": [
+                "                                and copy_room_slot_version(getattr(ctx, \"slot_data\", {}))\n"
+              ]
+            }
+          ]
         }
       ]
     },

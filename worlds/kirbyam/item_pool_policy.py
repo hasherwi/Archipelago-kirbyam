@@ -13,24 +13,8 @@ class ItemPoolPolicy:
     weighted_filler: tuple[tuple[int, int], ...]
     filler_exclusions: Mapping[str, frozenset[int]]
     trap_exclusions: Mapping[str, frozenset[int]]
-    trap_catalog_introduced_in: Mapping[int, int]
     pool_exclusions: Mapping[str, frozenset[int]]
     vanilla_boss_shards: tuple[tuple[str, int], ...]
-
-    @property
-    def supported_trap_catalog_versions(self) -> frozenset[int]:
-        return frozenset(self.trap_catalog_introduced_in.values())
-
-    @property
-    def current_trap_catalog_version(self) -> int:
-        return max(self.supported_trap_catalog_versions, default=0)
-
-    def unavailable_trap_codes(self, catalog_version: int) -> frozenset[int]:
-        return frozenset(code for code, introduced in self.trap_catalog_introduced_in.items()
-                         if catalog_version < introduced)
-
-    def unavailable_trap_labels(self, catalog_version: int) -> frozenset[str]:
-        return frozenset(data.items[code].label for code in self.unavailable_trap_codes(catalog_version))
 
     @property
     def filler_labels(self) -> tuple[str, ...]:
@@ -66,10 +50,10 @@ class ItemPoolPolicy:
         return tuple(label for label, _ in candidates), tuple(weight for _, weight in candidates)
 
     def traps_for(self, *, minimum_health_is_one: bool, no_extra_lives: bool,
-                  catalog_version: int, player_excluded_labels: set[str]) -> tuple[str, ...]:
+                  player_excluded_labels: set[str]) -> tuple[str, ...]:
         excluded = self._active_exclusions(
             self.trap_exclusions, minimum_health_is_one=minimum_health_is_one, no_extra_lives=no_extra_lives,
-        ) | self.unavailable_trap_codes(catalog_version)
+        )
         # Keep catalog order and the established option's external label representation.
         return tuple(item.label for code, item in data.items.items()
                      if item.classification == ItemClassification.trap and code not in excluded
@@ -111,7 +95,7 @@ def _exclusions(raw: object, fields: set[str], valid_ids: set[int] | frozenset[i
 
 def parse_item_pool_policy(raw: object) -> ItemPoolPolicy:
     if not isinstance(raw, dict) or type(raw.get("schema")) is not int or raw["schema"] != 1 or raw.keys() != {
-        "schema", "weighted_filler", "filler_exclusions", "trap_exclusions", "trap_catalog_introduced_in",
+        "schema", "weighted_filler", "filler_exclusions", "trap_exclusions",
         "pool_exclusions", "vanilla_boss_shards",
     }:
         raise ValueError("Unsupported KirbyAM item pool policy")
@@ -130,15 +114,6 @@ def parse_item_pool_policy(raw: object) -> ItemPoolPolicy:
         raise ValueError("Weighted filler policy must cover every Filler-tagged item exactly once")
 
     trap_ids = {code for code, item in data.items.items() if item.classification == ItemClassification.trap}
-    raw_versions = raw["trap_catalog_introduced_in"]
-    if not isinstance(raw_versions, dict):
-        raise ValueError("Trap catalog introduction policy must be an item-key map")
-    trap_versions = {_item_id(key): since for key, since in raw_versions.items()}
-    if not trap_versions.keys() <= trap_ids or any(
-        type(since) is not int or since <= 0 for since in trap_versions.values()
-    ):
-        raise ValueError("Trap catalog introduction policy must bind trap items to a positive catalog version")
-
     bosses = {key for key, location in data.locations.items() if location.category == LocationCategory.BOSS_DEFEAT}
     shard_ids = {code for code, item in data.items.items()
                  if "Shards" in item.tags and item.classification == ItemClassification.progression}
@@ -165,7 +140,12 @@ def parse_item_pool_policy(raw: object) -> ItemPoolPolicy:
     )
 
     return ItemPoolPolicy(tuple(weighted_filler), filler_exclusions, trap_exclusions,
-                          MappingProxyType(trap_versions), pool_exclusions, tuple(bindings))
+                          pool_exclusions, tuple(bindings))
 
 
 ITEM_POOL_POLICY = parse_item_pool_policy(load_json_data("item_pool_policy.json"))
+
+
+def trap_slots(disposable_slots: int, percentage: int) -> int:
+    """Round down once so pool sizing and its coverage use one policy."""
+    return disposable_slots * percentage // 100

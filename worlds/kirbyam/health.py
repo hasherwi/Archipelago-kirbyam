@@ -1,7 +1,6 @@
 """Shared generation/client policy for Kirby's configurable HP range."""
 
 from dataclasses import dataclass
-from typing import Self
 
 from Options import OptionError
 
@@ -29,24 +28,11 @@ class HealthRange:
     def vitality_count(self) -> int:
         return self.maximum - self.minimum
 
-    @classmethod
-    def resolve(cls, minimum: int, maximum: int, one_hit_mode: int) -> Self:
-        """Resolve legacy presets first, then validate the selected bounds."""
-        if one_hit_mode == 1:
-            return cls(1, 1)
-        if one_hit_mode == 2:
-            return cls(1, 5)
-        if one_hit_mode != 0:
-            raise OptionError(f"unsupported one_hit_mode: {one_hit_mode}")
-        return cls(minimum, maximum)
-
-
 def resolve_health_range(
     minimum: int = MINIMUM_HEALTH_DEFAULT,
     maximum: int = MAXIMUM_HEALTH_DEFAULT,
-    one_hit_mode: int = 0,
 ) -> HealthRange:
-    return HealthRange.resolve(minimum, maximum, one_hit_mode)
+    return HealthRange(minimum, maximum)
 
 
 def reconcile_health(range_: HealthRange, vitality: int, hp: int, max_hp: int) -> tuple[int, int, int]:

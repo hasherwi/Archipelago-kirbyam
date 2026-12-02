@@ -71,7 +71,7 @@ EWRAM Layout (0x02000000 - 0x02040000):
 | 0x48   | 0x0203B048 | 4B | delivered_vitality_item_bits | u32 | Client ↔ ROM | Bits 0..3 identify unique Vitality items. Bit 31 is client-owned and marks a cursor using the starting-inventory-prefixed history. Other bits are reserved. Payload initialization clears the whole word; native Vitality counting uses only bits 0..3. |
 | 0x4C   | 0x0203B04C | 4B | hub_switch_flags | u32 | ROM → Client | Bits 0–14 latch when the corresponding big switch is hit. For mapped doors, the unlock hook reports the AP switch check and calls the game's transition-completion function without granting the native connection. `NO_UNLOCK` and unknown indices keep their selected native callback. The Big Switch initializer masks an AP-owned world-props entry to zero until that physical switch has been collected, so item ownership does not remove its check object. Native unlocks never imply physical switch checks. AP bit order: Peppermint West, RR East, RR South, Cabbage Center, RR West, Carrot, RR North, Mustard, Cabbage West, Radish, Peppermint East, Moonlight, Cabbage East, Olive, Candy. Mapping source of truth is `data/hub_switch_contract.json`; payload consumes generated `kirby_ap_payload/generated_hub_switch_worldmap_cases.inc` and client compatibility aliases consume generated `generated_hub_switch_contract.py`. Payload ignores `WORLDMAP_NO_UNLOCK` (0), preventing false Peppermint West check sends from non-unlock dispatches (Issue #750). Compatibility note: contract currently carries legacy bit-15 aliasing for `Rainbow Route North - Big Switch` (Issue #733). |
 | 0x50   | 0x0203B050 | 4B | starting_kirby_color_id | u32 | ROM ← Client | Live recovery copy of the resolved starting color (`0..64` in catalog 4). The generated ROM carries versioned color/mode configuration at `0x15F694`. The payload resolves random-per-room > owned saved paint choice > static AP color > Pink. Runtime application refreshes OBJ and HUD BG bank 15 together when the gameplay HUD is safe. |
-| 0x54   | 0x0203B054 | 4B | one_hit_mode_runtime | u32 | ROM ← Client | Health Down Trap suppression: new slots write `1` when resolved minimum health is 1, otherwise `0`. Legacy slots retain preset values `0`, `1`, or `2`; any nonzero initialized value suppresses the trap. This word does not select health bounds. Initialized to `0xFFFFFFFF` by payload on cold boot; overwritten by the Python client each connection. |
+| 0x54   | 0x0203B054 | 4B | one_hit_mode_runtime | u32 | ROM ← Client | Health Down Trap suppression: the client writes `1` when resolved minimum health is 1, otherwise `0`. This word does not select health bounds. Initialized to `0xFFFFFFFF` by payload on cold boot; overwritten by the Python client each connection. |
 | 0x58   | 0x0203B058 | 4B | no_extra_lives_runtime | u32 | ROM ← Client | Challenge-mode runtime config: no-extra-lives flag (`0`=off, `1`=on). Initialized to `0xFFFFFFFF` by payload on cold boot; overwritten by the Python client each connection. |
 | 0x5C   | 0x0203B05C | 4B | ability_reroll_source_kind_runtime | u32 | ROM → Client | Source-pointer classifier for the **most recent** ability telemetry event: `0` unknown/unspecified, `1` r5 looked like an `Object2*` in EWRAM and source type was sampled at `+0x82`, `2` r5 was null, `3` r5 was non-null but outside EWRAM, `4` ability statue event (`ability_star`) using `ability_reroll_source_addr_runtime` as the native statue ability ID (`0..31`) instead of a ROM source-table address. Helps distinguish swallow-source events from helper/statue call paths. |
 | 0x60   | 0x0203B060 | 4B | ability_reroll_callsite_pc_runtime | u32 | ROM → Client | Return-site discriminator for the **most recent** reroll event. Payload records caller PC derived from `lr` (`(lr & ~1) - 4`) so telemetry can distinguish call families that route into the same ability transition function. |
@@ -130,9 +130,9 @@ Visual state is independent of functional denial. Calls to native `sub_08002BA8`
 | 0x0203ADE0 | 2B | KIRBY_SELECTED_COLOR    | Native signed 16-bit `gUnk_0203ADE0` selected-color state. `sub_08123FD4` copies its low byte into the player color table before starting single-player gameplay. |
 | 0x02020FBF | 1B | KIRBY_PLAYER_1_COLOR     | `gKirbys[0].color` (`struct Kirby` offset `0xDF`). Changing this field does not update the already-loaded OBJ palette; the payload calls `sub_0803E558(0)` after writing it. |
 | 0x02020FE0 | 1B | KIRBY_HP                | Kirby HP (`s8`) used for DeathLink runtime receive/apply and local death transition detection |
-| 0x02020FE1 | 1B | KIRBY_MAX_HP            | Kirby max HP (`s8`) used for one-hit mode enforcement (player 0 struct) |
+| 0x02020FE1 | 1B | KIRBY_MAX_HP            | Kirby max HP (`s8`) used for health-range enforcement (player 0 struct) |
 | 0x02020FE2 | 1B | KIRBY_LIVES             | Native extra-life counter (`u8`) used for `no_extra_lives` enforcement |
-| 0x02038980 | 2B | KIRBY_VITALITY_COUNTER  | Native vitality counter (`u16`); incremented by ROM payload on Vitality Counter item delivery and clamped to 4 (the shipped AP vitality item count) to prevent reset/replay over-grants; read by one-hit mode enforcement |
+| 0x02038980 | 2B | KIRBY_VITALITY_COUNTER  | Native vitality counter (`u16`); incremented by ROM payload on Vitality Counter item delivery and clamped to 4 (the shipped AP vitality item count) to prevent reset/replay over-grants; read by health-range enforcement |
 
 ## Item ID Ranges
 
@@ -314,10 +314,10 @@ Server → Client: ConnectionRefused | Connected
 
 - `tracker` (object): Universal Tracker schema version 2, resolved Kirby options and effective precollected item counts. Version 2 uses fixed native Copy Ability Room statue grants; earlier schemas are unsupported and require regeneration. See `docs/universal-tracker.md`.
 - `world_version` (str): world release/version identifier from `KirbyAmWorld.world_version` (for example, `0.2.0`), emitted for log/tracker/version diagnostics.
-- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`, `6=Capture the Flag`). Value `3` is reserved for legacy hidden seeds. The older YAML name `defeat_configured_area_boss` parses as value `2`. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
+- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`, `6=Capture the Flag`). Value `3` is reserved for legacy hidden seeds. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
 - `goal_flag_location_id` (int): the selected check address for goal 6 only. Treat it as a spoiler; show it only on an explicit `/goal reveal`.
 - `full_completion_version` (int): `1` for goal 5. Requires exact native room/chest/switch/shard/final-clear obligations, all 99 physical AP acknowledgements, and authenticated required unlock ownership. Vitality ownership is excluded. Missing/unknown versions disable this goal.
-- `physical_check_save_version` (int): `2` on new seeds, requiring marker `APFULL02` at ROM offset `0x1000018`; updated clients also accept the paired legacy `1`/`APFULL01`. Version 2 protects the authenticated save format used for both physical Hub/lever checks and cosmetic boss-sprite history. The latter never counts as physical progress. Old clients reject version 2 before gameplay polling/writes and their existing save writes are guarded by `APFULL01`, so they cannot overwrite a version-2 ROM’s checks. Use the updated KirbyAM APWorld/client with new patches.
+- `physical_check_save_version` (int): `2` on new seeds, requiring marker `APFULL02` at ROM offset `0x1000018`; older ROMs or slots must be regenerated. Version 2 protects the authenticated save format used for both physical Hub/lever checks and cosmetic boss-sprite history. The latter never counts as physical progress. Old clients reject version 2 before gameplay polling/writes and their existing save writes are guarded by `APFULL01`, so they cannot overwrite a version-2 ROM’s checks. Use the updated KirbyAM APWorld/client with new patches.
 - `required_area_bosses` (int): threshold from 1 to 8, default 3. Used only by `goal=4`; all other goals ignore it. Missing, malformed or out-of-range values disable count-goal reporting rather than defaulting.
 - `configured_area_boss` (int): concrete area-boss option (`0=King Golem`, `1=Moley`, `2=Kracko`, `3=Mega Titan`, `4=Gobbler`, `5=Wiz`, `6=Dark Meta Knight`, `7=Master Hand + Crazy Hand pair`). Only used when `goal` is `defeat_area_boss`. The literal YAML value `random` is resolved by Archipelago to one of these concrete values before generation.
 - `goal_configured_area_boss_key` (str | null): internal boss-defeat key selected for `defeat_area_boss` (`BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`). The field name is retained for compatibility. Default target is `BOSS_DEFEAT_3` (Master Hand + Crazy Hand pair).
@@ -399,7 +399,7 @@ Count-goal contract (`goal=4`):
 Retired goal value:
 - Goal value `3` and `goal_hidden_area_boss_key` are not supported by the current client. Regenerate those seeds using `goal: defeat_area_boss` with `configured_area_boss: random`.
 
-Legacy slots may additionally contain `one_hit_mode`: `0` selects custom/default bounds, `1` selects 1/1, and `2` selects 1/5. New generation converts the hidden YAML alias into canonical bounds and omits this slot-data key. Clients retain support for previously generated slots.
+Seed health is defined by the canonical minimum and maximum fields only.
 
 DeathLink runtime behavior contract:
 - Incoming DeathLink packets (`Bounced` with `DeathLink` tag) are queued and only applied when gameplay-active gate is true. Echoes of locally sent events are ignored, including after a transport reconnect for the same authenticated slot.
@@ -427,11 +427,10 @@ DeathLink runtime behavior contract:
 - The retained mailbox word at 0x54 carries trap suppression derived from minimum health, not a second health setting. Legacy slots preserve their preset semantics.
 - During active gameplay, the connected BizHawk client bounds native vitality to `maximum - minimum` and sets player 0's capacity to `minimum + bounded_vitality`. Alive HP above that cap is clamped. When raising native capacity (for example, an 8 HP start over the native 6 HP start), the same increase is applied to alive HP, preserving the existing damage deficit. An already-correct cap does not heal on repeated polls. Dead/negative HP is never revived.
 - HP/cap/vitality writes are guarded by the exact read snapshot so an intervening hit, death, respawn, or item delivery is not overwritten. A failed guard waits for a fresh read on the next gameplay tick.
-- The default `6..10` range keeps four upgrades. Older slot data omitting both new keys resolves to the defaults; legacy One-Hit values still take precedence. Invalid health pairs received in slot data cause no health writes.
+- The default `6..10` range keeps four upgrades. Invalid health pairs received in slot data cause no health writes.
 - Format 2 embeds the resolved bounds in the existing health config ROM word for native initialization. The connected client reconciles AP ownership after the tutorial. This option consolidation adds no new mailbox ABI, ROM hook or native save field. Runtime acceptance remains separate from host tests.
-- Custom `1..1` health also excludes healing filler; custom starts at 1 HP exclude Health Down Trap from selection just like legacy One-Hit presets.
+- Custom `1..1` health also excludes healing filler; custom starts at 1 HP exclude Health Down Trap from selection.
 - Dead/negative HP states (`current_hp <= 0`) are preserved; only alive Kirby's HP is clamped.
-- Any `one_hit_mode` runtime diagnostics are emitted as file-only logs (`NoStream=True`).
 ```
 
 **Preconditions before gameplay watchers run:**
@@ -890,7 +889,7 @@ is not guaranteed. Host SRAM-integrity tests do not certify emulator save/load.
 New patches use the 12-byte GBA title `KIRBYAM APV2` and recompute the header
 checksum. The game code, maker, seed authentication token and save layout remain
 unchanged. The ROM word at `0x0815F690` is `0xA902MMmm`, where `mm` and `MM`
-are the resolved minimum and maximum. One-Hit presets resolve to 1/1 and 1/5.
+are the resolved minimum and maximum.
 The client requires slot `health_protocol_version=2` and exact matching bounds.
 It rechecks title/config/authentication before every watcher iteration, before
 runtime flags, DeathLink, location reports or mailbox writes. Mismatches pause

@@ -50,10 +50,6 @@
       "TRAP_LIFE_WIPEOUT"
     ]
   },
-  "trap_catalog_introduced_in": {
-    "TRAP_NARCOLEPSY": 1,
-    "TRAP_RANDOM_TELEPORT": 2
-  },
   "pool_exclusions": {
     "always": [
       "AREA_KEY_1"

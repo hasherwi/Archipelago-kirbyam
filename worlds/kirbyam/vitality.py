@@ -23,7 +23,6 @@ HEALTH_PROTOCOL_VERSION = 2
 HEALTH_CONFIG_MAGIC = 0xA9020000
 HEALTH_CONFIG_OFFSET = 0x15F690
 HEALTH_ROM_TITLE = b"KIRBYAM APV2"
-LEGACY_ROM_TITLE = b"AGB KIRBY AM"
 
 
 @dataclass(frozen=True)
@@ -48,9 +47,8 @@ class VitalityPlan(HealthRange):
 
 
 def resolve_vitality_plan(minimum: int = MINIMUM_HEALTH_DEFAULT,
-                         maximum: int = MAXIMUM_HEALTH_DEFAULT,
-                         one_hit_mode: int = 0) -> VitalityPlan:
-    return VitalityPlan.resolve(minimum, maximum, one_hit_mode)
+                         maximum: int = MAXIMUM_HEALTH_DEFAULT) -> VitalityPlan:
+    return VitalityPlan(minimum, maximum)
 
 
 def decode_health_config(word: int) -> VitalityPlan:
@@ -61,7 +59,7 @@ def decode_health_config(word: int) -> VitalityPlan:
 
 def validate_health_protocol(title: bytes, config: int, slot_version: int,
                              plan: VitalityPlan) -> None:
-    """Fail closed before writes; callers select legacy handling separately."""
+    """Require the current ROM, slot version, and configured bounds before writes."""
     if title != HEALTH_ROM_TITLE or type(slot_version) is not int or slot_version != HEALTH_PROTOCOL_VERSION:
         raise ValueError("health ROM/client protocol mismatch; regenerate/update")
     if decode_health_config(config) != plan:

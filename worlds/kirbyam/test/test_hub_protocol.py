@@ -2,9 +2,6 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from NetUtils import NetworkItem
-
-from ..data import data
 
 from ..client import KirbyAmClient
 from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
@@ -18,29 +15,10 @@ def test_incompatible_hub_slots_rejected(slot):
         hub_slot_version(slot)
 
 
-def test_legacy_main_catalog_retained():
-    assert hub_slot_version({"unique_items": ["Moonlight Mansion - Mirror Shard"]}) == 0
+def test_main_catalog_without_protocol_rejected():
+    with pytest.raises(ValueError):
+        hub_slot_version({"unique_items": ["Moonlight Mansion - Mirror Shard"]})
     assert hub_slot_version({"hub_connection_protocol_version": 2}) == 2
-
-
-@pytest.mark.asyncio
-async def test_hub_marker_rechecked_before_writes(mock_bizhawk_context):
-    ctx = mock_bizhawk_context
-    ctx.slot_data = {"hub_connection_protocol_version": 2}
-    client = KirbyAmClient()
-    client.initialize_client()
-    with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as read, \
-            patch("worlds.kirbyam.client.bizhawk.write", new_callable=AsyncMock) as write:
-        read.return_value = [HUB_MARKER]
-        read.side_effect = lambda _ctx, requests: (
-            [bytes(12)] if requests == [(0x0900FFC8, 12, "System Bus")] else read.return_value)
-        assert await client._health_protocol_ready(ctx, require_identity=False)
-        read.assert_called_with(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")])
-        read.return_value = [b"APHUB01\0"]
-        assert not await client._health_protocol_ready(ctx, require_identity=False)
-        read.return_value = [b""]
-        assert not await client._health_protocol_ready(ctx, require_identity=False)
-        write.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -62,15 +40,13 @@ async def test_offline_saved_switch_is_reported_on_first_connection(mock_bizhawk
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mutation", ["legacy_slot", "draft_slot", "old_rom", "changed_auth"])
+@pytest.mark.parametrize("mutation", ["legacy_slot", "draft_slot", "old_rom", "truncated_rom", "changed_auth"])
 async def test_mixed_hub_identity_has_no_watcher_side_effects(mock_bizhawk_context, mutation):
     from .test_vitality_protocol import _identity
     client = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context
     memory = _identity(client, ctx, 2, 6, 10)
-    ctx.slot_data["hub_connection_protocol_version"] = 2
-    memory[HUB_MARKER_OFFSET, "ROM"] = HUB_MARKER
 
     async def read(_, requests):
         return [memory[a, domain] for a, _, domain in requests]
@@ -83,7 +59,9 @@ async def test_mixed_hub_identity_has_no_watcher_side_effects(mock_bizhawk_conte
             del ctx.slot_data["hub_connection_protocol_version"]
             ctx.slot_data["unique_items"] = ["Moonlight Mansion - Hub Connection"]
         elif mutation == "old_rom":
-            memory[HUB_MARKER_OFFSET, "ROM"] = bytes(8)
+            memory[HUB_MARKER_OFFSET, "ROM"] = b"APHUB01\0"
+        elif mutation == "truncated_rom":
+            memory[HUB_MARKER_OFFSET, "ROM"] = b""
         else:
             ctx.auth = "different seed"
         with patch("worlds.kirbyam.client.bizhawk.write", new_callable=AsyncMock) as write, \
@@ -107,22 +85,3 @@ def test_corrected_names_preserve_protocol_two_numeric_receipts():
     assert _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX[3860401] == 1
     assert _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX[3860402] == 2
 
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("item_id,allowed", [
-    (data.item_key_to_id["AREA_KEY_1"], False),
-    (data.item_key_to_id["AREA_KEY_2"], False),
-    (data.item_key_to_id["HUB_CONNECTION_STARTING_MIRROR"], False),
-    (3860055, False),  # Retired Hub draft, not a live item.
-    (data.item_key_to_id["BATTERY"], True),
-])
-async def test_legacy_slot_item_history_requires_hub_protocol_only_for_hub_items(
-    mock_bizhawk_context, item_id, allowed,
-):
-    ctx = mock_bizhawk_context
-    ctx.slot_data = {}
-    ctx.items_received = [NetworkItem(item_id, -2, ctx.slot, 0)]
-    client = KirbyAmClient()
-    client.initialize_client()
-    with patch("worlds.kirbyam.client.bizhawk.read", new=AsyncMock(return_value=[bytes(12)])):
-        assert await client._health_protocol_ready(ctx, require_identity=False) is allowed

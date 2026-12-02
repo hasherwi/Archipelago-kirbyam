@@ -62,7 +62,7 @@ def test_generation_diagnostics_report_actual_profile_and_failure_stage(
         "ability_randomization_boss_spawns": 1, "ability_randomization_passive_enemies": 1,
         "ability_gating": profile.gating, "advanced_logic": 0, "area_keys": profile.keys,
         "accessibility": 0 if profile.accessibility == "full" else 2, "goal": 0, "room_sanity": profile.rooms,
-        "minimum_health": 6, "maximum_health": 10, "one_hit_mode": 0, "enemy_health_multiplier": 100,
+        "minimum_health": 6, "maximum_health": 10, "enemy_health_multiplier": 100,
     }
     if kind == "source_search_exhausted":
         assert report["stage"] == "source_planning"
@@ -108,19 +108,19 @@ def test_bounded_shuffle_diagnostic_reports_missing_targets_of_closest_tested_as
     assert evidence["initial_roster_shortage"] is None and evidence["exchange_audit"] == {}
 
 
-def test_rolled_options_are_logged_before_kirby_normalizes_legacy_health(caplog):
+def test_rolled_options_log_canonical_health(caplog):
     from test.general import setup_multiworld
     from .. import KirbyAmWorld
 
     with caplog.at_level(logging.INFO, logger=KirbyAmWorld.game):
         multiworld = setup_multiworld(
             KirbyAmWorld, steps=("generate_early",), seed=526,
-            options={"one_hit_mode": 2},
+            options={"minimum_health": 1, "maximum_health": 5},
         )
     record, = (r.getMessage() for r in caplog.records
                if r.getMessage().startswith("P1 Rolled options ("))
     profile = json.loads(record.split("): ", 1)[1])
     assert profile["game"] == KirbyAmWorld.game
-    assert profile["one_hit_mode"] == 2
+    assert (profile["minimum_health"], profile["maximum_health"]) == (1, 5)
     assert profile["accessibility"] == 0
-    assert multiworld.worlds[1].options.one_hit_mode.value == 0
+    assert multiworld.worlds[1].options.minimum_health.value == 1

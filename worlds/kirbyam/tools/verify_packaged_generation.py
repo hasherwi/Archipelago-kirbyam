@@ -35,8 +35,8 @@ def matrix_cases():
         yield index, {
             'goal': goal, 'configured_area_boss': boss, 'room_sanity': rooms,
             'shards': shards, 'ability_gating': gating, 'start_with_all_maps': maps,
-            'minimum_health': lo, 'maximum_health': hi, 'one_hit_mode': index % 3,
-            'starting_kirby_color': ([*range(27), 'random', 'random_color_per_room'])[index % 29],
+            'minimum_health': lo, 'maximum_health': hi,
+            'starting_kirby_color': ([*range(65), 'random', 'random_color_per_room'])[index % 67],
             'no_extra_lives': (index // 2) % 2, 'enable_traps': index % 2,
             'trap_fill_percentage': (0, 1, 25, 99, 100)[index % 5],
             'enemy_health_multiplier': (50, 100, 500)[index % 3],
@@ -50,12 +50,26 @@ def matrix_cases():
         }
 
 
+def current_feature_cases():
+    """Small package smoke set covering the current goals and option edges."""
+    baseline = next(matrix_cases())[1]
+    cases = (
+        dict(goal=4, required_area_bosses=3, area_keys=0, advanced_logic=1,
+             minimum_health=1, maximum_health=1, starting_kirby_color=64),
+        dict(goal=5, area_keys=1, room_sanity=1, minimum_health=6, maximum_health=10),
+        dict(goal=6, area_keys=1, ability_gating=1, random_starting_abilities=2,
+             enable_traps=1, exclude_trap_types=["Bomb Trap"], trap_fill_percentage=100,
+             starting_kirby_color="random_color_per_room"),
+    )
+    return [(index, {**baseline, **options}) for index, options in enumerate(cases, start=1000)]
+
+
 def player_profiles(options, players):
     """Yield the actual per-player options, including heterogeneous slots."""
     yield dict(options)
     if players == 2:
         yield dict(options, room_sanity=1-options['room_sanity'], minimum_health=1,
-                   maximum_health=10, one_hit_mode=0)
+                   maximum_health=10)
 
 
 def expected_rejection(profiles):
@@ -88,7 +102,9 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seeds', type=int, nargs='+', default=[935, 202610120972, 0])
     parser.add_argument('--limit', type=int)
-    parser.add_argument('--copy-room-precollection', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--copy-room-precollection', action='store_true')
+    mode.add_argument('--current-features', action='store_true')
     args = parser.parse_args()
     # Resolve the AP runtime, not the directory containing this verification tool.
     sys.path.insert(0, str(Path.cwd()))
@@ -119,6 +135,8 @@ def main():
         cases = [(index, {**baseline, 'room_sanity': index,
                           'start_inventory': {'Copy Ability Room Access': 1}})
                  for index in range(2)]
+    if args.current_features:
+        cases = current_feature_cases()
     passed = slots = 0
     rejections = []
     coverage: dict[str, set[str]] = {}
@@ -161,6 +179,9 @@ def main():
                     for player in range(1, players + 1):
                         actual = set(decoded['locations'][player]) & room_ids
                         slot = decoded['slot_data'][player]
+                        expected_health = profiles[player - 1]
+                        assert (slot['minimum_health'], slot['maximum_health']) == (
+                            expected_health['minimum_health'], expected_health['maximum_health'])
                         assert slot['copy_ability_room_protocol_version'] == 2
                         expected_start = args.copy_room_precollection
                         assert slot['starting_copy_ability_room_access'] is expected_start

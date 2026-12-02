@@ -20,7 +20,6 @@ from Options import OptionError
 
 from .data import LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
-from .enemy_health_scaling import ENEMY_HEALTH_MULTIPLIER_DEFAULT
 from .options import AbilityGating, AbilityRandomizationMode
 
 
@@ -60,12 +59,11 @@ def _cooperation_witness(raw: object) -> PhoneCooperationWitness:
     region = raw["source_region"]
     if not isinstance(region, str) or region not in data.regions:
         raise ValueError("Phone cooperation source_region must be a known region")
-    # Only the witnessed stock enemy/HP profile is reviewed. Do not infer
+    # Only the witnessed stock enemy-assignment profile is reviewed. Do not infer
     # support for another profile from a merely well-typed JSON edit.
     stock_profile = {
         "ability_randomization_mode": AbilityRandomizationMode.option_off,
         "ability_gating": AbilityGating.option_false,
-        "enemy_health_multiplier": ENEMY_HEALTH_MULTIPLIER_DEFAULT,
     }
     options = raw["options"]
     if (not isinstance(options, dict) or options != stock_profile

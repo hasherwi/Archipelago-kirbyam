@@ -18,7 +18,8 @@ from contextvars import ContextVar
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+from zipfile import ZipFile
 
 from settings import get_settings
 from worlds.Files import APPatchExtension, APProcedurePatch, APTokenMixin, APTokenTypes
@@ -110,7 +111,6 @@ class KirbyAmPatchExtension(APPatchExtension):
     def validate_phone_seed_config(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Compare final bytes with explicit seed intent; never repair the base.
 
-        Historical archives keep their recorded disabled-only procedure.
         Generation profile admission precedes writing this archive intent.
         """
         try:
@@ -267,6 +267,13 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         # Keep this last: no later mutation may bypass artifact rejection.
         ("validate_phone_seed_config", []),
     ]
+
+    def read_contents(self, opened_zipfile: ZipFile) -> dict[str, Any]:
+        manifest = super().read_contents(opened_zipfile)
+        expected = [[step, args] for step, args in type(self).procedure]
+        if manifest.get("procedure") != expected:
+            raise ValueError("unsupported KirbyAM patch procedure; regenerate the seed")
+        return manifest
 
     @classmethod
     def get_source_data(cls) -> bytes:

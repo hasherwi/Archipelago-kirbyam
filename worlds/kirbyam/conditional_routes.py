@@ -89,7 +89,8 @@ def live_statue_enabled(name: str, world: Any, policy: SourcePolicy) -> bool:
         return type(value) is int and value == expected
 
     fixture = condition["fixture_options"]
-    if not (all(matches_option(name, value) for name, value in fixture.items())
+    if not (all(matches_option(name, value) for name, value in fixture.items()
+                if name != "enemy_health_multiplier")
             and policy.mode == fixture["ability_randomization_mode"]
             and policy.policy.get("ability_randomization_no_ability_weight")
             == fixture["ability_randomization_no_ability_weight"]):
@@ -124,25 +125,18 @@ def matches_target(name: str, row: dict[str, Any]) -> bool:
 
 def mode_scoped_graphs(row: dict[str, Any], policy: SourcePolicy, *, area_keys: bool = False,
                        options: Any = None) -> tuple[TraversalGraph, ...]:
-    def option_matches(name: str, expected: int) -> bool:
-        option = getattr(options, name, None)
-        value = getattr(option, "value", option)
-        return type(value) is int and value == expected
-
     eligible = []
     for profile in row.get("conditional_routes", ()):
         activation = profile["activation"]
         if (policy.mode not in activation.get("fixed_source_modes", ())
                 or not _policy_matches_values(policy, activation.get("source_policy_values", {}))):
             continue
-        fixture = activation.get("fixture_options", {})
-        if not all(option_matches(name, expected) for name, expected in fixture.items()):
-            continue
+        require_source = activation.get("requires_guaranteed_witness", False)
         for index in range(len(profile["witnesses"])):
             witness = graph(profile["contract"], index, area_keys=area_keys)
             # A bounded optional check must not replace its prior rule when
             # the slot has no copy from that exact source.
-            if not fixture or witness.source_condition_met(policy):
+            if not require_source or witness.source_condition_met(policy):
                 eligible.append(witness)
     return tuple(eligible)
 
@@ -217,7 +211,6 @@ class Room16TimerContract:
         timer_frames = raw.get(cls.POLICY_KEY)
         if (raw.get("mode") != 2 or type(timer_frames) is not int or timer_frames != cls.TIMER_FRAMES
                 or world.options.ability_randomization_statues.value
-                or world.options.enemy_health_multiplier.value != 100
                 or any(slot.options.plando_items.value for slot in world.multiworld.worlds.values())):
             return raw
         witness = graph(cls.STOCK_FIRE, area_keys=world._area_keys_enabled())

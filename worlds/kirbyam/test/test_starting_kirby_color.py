@@ -89,8 +89,10 @@ def test_world_helper_caches_resolved_starting_kirby_color_metadata() -> None:
 async def test_client_syncs_starting_kirby_color_runtime_config_once(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     mock_bizhawk_context.slot_data = {
         "debug": {"logging": False},
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 7,
         "starting_kirby_color_name": "Sapphire",
     }
@@ -128,8 +130,10 @@ async def test_client_syncs_starting_kirby_color_runtime_config_once(mock_bizhaw
 async def test_client_starting_color_sync_short_circuits_after_initial_sync(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     mock_bizhawk_context.slot_data = {
         "debug": {"logging": False},
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 7,
         "starting_kirby_color_name": "Sapphire",
     }
@@ -162,8 +166,10 @@ async def test_client_starting_color_sync_short_circuits_after_initial_sync(mock
 async def test_client_room_random_sync_preserves_valid_live_color(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     mock_bizhawk_context.slot_data = {
         "debug": {"logging": False},
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 7,
         "starting_kirby_color_name": "Sapphire",
         "starting_kirby_color_randomize_on_room_transition": True,
@@ -198,9 +204,11 @@ async def test_room_transition_random_color_changes_color_and_clears_apply_latch
 ) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     client._room_transition_color_rng = Random(0)
     client._starting_kirby_color_synced_id = 7
     mock_bizhawk_context.slot_data = {
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 7,
         "starting_kirby_color_name": "Sapphire",
         "starting_kirby_color_randomize_on_room_transition": True,
@@ -227,7 +235,7 @@ async def test_room_transition_random_color_changes_color_and_clears_apply_latch
     assert mock_write.await_count == 1
     writes = mock_write.await_args_list[0].args[1]
     next_color_id = int.from_bytes(writes[0][1], "little")
-    assert 0 <= next_color_id <= 13
+    assert 14 <= next_color_id < 65
     assert next_color_id != 7
     assert writes[0][0] == 0x0203B050
     assert writes[1] == (0x0203B0B8, (0).to_bytes(4, "little"), "System Bus")
@@ -296,6 +304,7 @@ def test_load_kirby_colors_rejects_out_of_range_id() -> None:
 def test_reset_reconnect_transient_state_clears_starting_color_log_signature() -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     client._starting_kirby_color_logged_signature = (7, "Sapphire")
     client._room_transition_color_last_native_room_id = 101
 
@@ -308,8 +317,10 @@ def test_reset_reconnect_transient_state_clears_starting_color_log_signature() -
 def test_client_starting_color_config_log_hidden_when_debug_disabled(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     client._debug_logging_enabled = False
     mock_bizhawk_context.slot_data = {
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 0,
         "starting_kirby_color_name": "Pink",
     }
@@ -324,8 +335,10 @@ def test_client_starting_color_config_log_hidden_when_debug_disabled(mock_bizhaw
 def test_client_starting_color_config_log_emits_once_when_debug_enabled(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     client._debug_logging_enabled = True
     mock_bizhawk_context.slot_data = {
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 0,
         "starting_kirby_color_name": "Pink",
     }
@@ -341,8 +354,10 @@ def test_client_starting_color_config_log_emits_once_when_debug_enabled(mock_biz
 def test_client_starting_color_config_log_emits_after_debug_toggle_on(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     client._debug_logging_enabled = False
     mock_bizhawk_context.slot_data = {
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 0,
         "starting_kirby_color_name": "Pink",
     }
@@ -361,8 +376,10 @@ def test_client_starting_color_config_log_emits_after_debug_toggle_on(mock_bizha
 async def test_client_starting_color_sync_log_hidden_when_debug_disabled(mock_bizhawk_context: Any) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     client._debug_logging_enabled = False
     mock_bizhawk_context.slot_data = {
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 7,
         "starting_kirby_color_name": "Sapphire",
     }
@@ -396,8 +413,10 @@ async def test_client_game_watcher_logs_starting_color_once_after_initial_ready_
 ) -> None:
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True  # ROM marker covered in test_curated_colors.
     client._ram_state_loaded = True
     mock_bizhawk_context.slot_data = {
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color": 0,
         "starting_kirby_color_name": "Pink",
     }

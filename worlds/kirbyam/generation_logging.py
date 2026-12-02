@@ -151,7 +151,7 @@ _DIAGNOSTIC_OPTIONS = (
     "ability_randomization_statues", "ability_randomization_minibosses",
     "ability_randomization_boss_spawns", "ability_randomization_passive_enemies",
     "ability_gating", "advanced_logic", "area_keys", "accessibility", "goal", "room_sanity",
-    "minimum_health", "maximum_health", "one_hit_mode", "enemy_health_multiplier",
+    "minimum_health", "maximum_health", "enemy_health_multiplier",
 )
 GENERATION_DIAGNOSTIC = "KirbyAM generation diagnostic: "
 

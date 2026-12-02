@@ -15,7 +15,7 @@ from .. import KirbyAmWorld
 from ..data import BASE_OFFSET, LocationCategory, data, load_json_data
 from ..items import get_item_classification
 from ..locations import KirbyAmLocation
-from ..options import OneHitMode, RandomizeShards
+from ..options import RandomizeShards
 from ..starting_mirror import STARTING_MIRROR_ITEM_ID
 from .support.integration_generation import generate_from_player_yamls, load_multidata_from_archive
 
@@ -64,7 +64,9 @@ def _build_fill_locations() -> list[KirbyAmLocation]:
 
 def _build_world_for_create_items(
     shard_mode: int,
-    one_hit_mode: int = OneHitMode.option_off,
+    *,
+    minimum_health: int = 6,
+    maximum_health: int = 10,
     start_with_all_maps: int = 0,
     enable_traps: int = 0,
     trap_fill_percentage: int = 25,
@@ -82,7 +84,8 @@ def _build_world_for_create_items(
         no_extra_lives=SimpleNamespace(value=False),
         enable_traps=SimpleNamespace(value=enable_traps),
         trap_fill_percentage=SimpleNamespace(value=trap_fill_percentage),
-        one_hit_mode=SimpleNamespace(value=one_hit_mode),
+        minimum_health=SimpleNamespace(value=minimum_health),
+        maximum_health=SimpleNamespace(value=maximum_health),
         start_with_all_maps=SimpleNamespace(value=start_with_all_maps),
     )
     return world, locations
@@ -378,7 +381,6 @@ def test_get_trap_item_name_can_return_life_wipeout_trap() -> None:
     world.random = SimpleNamespace(choice=_choose)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     assert world.get_trap_item_name() == "Life Wipeout Trap"
@@ -389,7 +391,6 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     assert world._active_trap_pool() == (
@@ -402,11 +403,12 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
     )
 
 
-def test_one_hit_mode_removes_health_down_from_active_trap_pool() -> None:
+def test_one_hp_removes_health_down_from_active_trap_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_include_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=5),
     )
 
     assert world._active_trap_pool() == (
@@ -424,7 +426,8 @@ def test_combined_modes_remove_life_and_health_traps_from_active_trap_pool() -> 
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_include_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=5),
     )
 
     assert world._active_trap_pool() == (
@@ -509,7 +512,6 @@ def test_no_extra_lives_excludes_1_up_from_active_filler_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     assert world._active_filler_pool() == (
@@ -526,7 +528,6 @@ def test_no_extra_lives_excludes_1_up_from_weighted_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     labels, weights = world._active_filler_weighted_pool()
@@ -547,7 +548,6 @@ def test_no_extra_lives_filler_selection_never_picks_1_up() -> None:
     world.random = random.Random(12345)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     picks = [world.get_filler_item_name() for _ in range(50)]
@@ -556,11 +556,12 @@ def test_no_extra_lives_filler_selection_never_picks_1_up() -> None:
     assert all(pick in world._active_filler_pool() for pick in picks)
 
 
-def test_one_hit_mode_exclude_vitality_counters_excludes_food_from_active_filler_pool() -> None:
+def test_one_hp_exclude_vitality_counters_excludes_food_from_active_filler_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     assert world._active_filler_pool() == (
@@ -570,11 +571,12 @@ def test_one_hit_mode_exclude_vitality_counters_excludes_food_from_active_filler
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_and_no_extra_lives_stack_filler_exclusions() -> None:
+def test_one_hp_exclude_vitality_counters_and_no_extra_lives_stack_filler_exclusions() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     assert world._active_filler_pool() == (
@@ -587,7 +589,8 @@ def test_one_hit_and_no_extra_lives_stack_weighted_pool_exclusions() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     labels, weights = world._active_filler_weighted_pool()
@@ -599,12 +602,13 @@ def test_one_hit_and_no_extra_lives_stack_weighted_pool_exclusions() -> None:
     assert weights == (25, 5)
 
 
-def test_one_hit_mode_exclude_vitality_counters_filler_selection_never_picks_healing_fillers() -> None:
+def test_one_hp_exclude_vitality_counters_filler_selection_never_picks_healing_fillers() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.random = random.Random(12345)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     picks = [world.get_filler_item_name() for _ in range(50)]
@@ -831,10 +835,9 @@ def _vitality_item_codes() -> set[int]:
     return {item.item_id for item in data.items.values() if "Vitality" in item.tags}
 
 
-def test_one_hit_mode_vanilla_includes_all_vitality_items() -> None:
+def test_one_hp_vanilla_includes_all_vitality_items() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_off,
     )
     world.create_items()
 
@@ -845,10 +848,10 @@ def test_one_hit_mode_vanilla_includes_all_vitality_items() -> None:
     )
 
 
-def test_one_hit_mode_include_vitality_counters_includes_all_vitality_items() -> None:
+def test_one_hp_include_vitality_counters_includes_all_vitality_items() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_include_vitality_counters,
+        minimum_health=1, maximum_health=5,
     )
     world.create_items()
 
@@ -862,7 +865,6 @@ def test_one_hit_mode_include_vitality_counters_includes_all_vitality_items() ->
 def test_vitality_items_appear_exactly_once_in_vanilla_pool() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_off,
     )
     world.create_items()
 
@@ -882,7 +884,7 @@ def test_vitality_items_appear_exactly_once_in_vanilla_pool() -> None:
 def test_vitality_items_appear_exactly_once_in_include_mode_pool() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_include_vitality_counters,
+        minimum_health=1, maximum_health=5,
     )
     world.create_items()
 
@@ -899,10 +901,10 @@ def test_vitality_items_appear_exactly_once_in_include_mode_pool() -> None:
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_removes_vitality_items() -> None:
+def test_one_hp_exclude_vitality_counters_removes_vitality_items() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_exclude_vitality_counters,
+        minimum_health=1, maximum_health=1,
     )
     world.create_items()
 
@@ -913,17 +915,16 @@ def test_one_hit_mode_exclude_vitality_counters_removes_vitality_items() -> None
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_pool_size_unchanged() -> None:
+def test_one_hp_exclude_vitality_counters_pool_size_unchanged() -> None:
     """Total pool size should not change; filler fills the slots vacated by vitality items."""
     world_vanilla, _locs_v = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_off,
     )
     world_vanilla.create_items()
 
     world_exclude, _locs_e = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_exclude_vitality_counters,
+        minimum_health=1, maximum_health=1,
     )
     world_exclude.create_items()
 
@@ -932,11 +933,11 @@ def test_one_hit_mode_exclude_vitality_counters_pool_size_unchanged() -> None:
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_vitality_chest_locations_exist() -> None:
+def test_one_hp_exclude_vitality_counters_vitality_chest_locations_exist() -> None:
     """Vitality Chest locations remain in the pool; pool has enough items to fill them (with filler)."""
     world, locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_exclude_vitality_counters,
+        minimum_health=1, maximum_health=1,
     )
     world.create_items()
 

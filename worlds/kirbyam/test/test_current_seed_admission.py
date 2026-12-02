@@ -29,10 +29,13 @@ def generated_slot():
     ("health_protocol_version", 1),
     ("minimum_health", None),
     ("goal_game_protocol_version", 2),
+    ("goal_game_protocol_version", None),
     ("hub_connection_protocol_version", None),
     ("physical_check_save_version", 1),
     ("phone_protocol_version", None),
     ("copy_ability_room_protocol_version", 1),
+    ("copy_ability_room_protocol_version", None),
+    ("shared_save_protocol_version", 0),
     ("goal", 3),
     ("enemy_copy_ability_policy", None),
     ("phone_protocol_version", True),
@@ -48,7 +51,7 @@ def test_current_generated_slot_admission_rejects_downgraded_contract(generated_
 @pytest.mark.parametrize("changes", [{"minimum_health": 0}, {"maximum_health": 11},
                                      {"minimum_health": 9, "maximum_health": 5}])
 def test_current_seed_bounds_cannot_be_masked_by_legacy_preset(generated_slot, changes):
-    assert not _current_seed_slot({**generated_slot, **changes, "one_hit_mode": 1})
+    assert not _current_seed_slot({**generated_slot, **changes})
 
 
 @pytest.mark.asyncio

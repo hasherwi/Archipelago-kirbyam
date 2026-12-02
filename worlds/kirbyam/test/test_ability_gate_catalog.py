@@ -23,24 +23,11 @@ from .test_mini_traversal import make_world
 EXPANDED_NAMES = GATEABLE_ENEMY_COPY_ABILITIES
 EXPANDED_MASK = 0x03FFFFFE
 STONE_BURNING_MASK = 0x108
-MISSING = object()
 GATE_CASES = [
-    pytest.param(MISSING, EXPANDED_NAMES, EXPANDED_MASK, id="missing"),
-    pytest.param([], EXPANDED_NAMES, EXPANDED_MASK, id="empty-list"),
-    pytest.param(None, EXPANDED_NAMES, EXPANDED_MASK, id="none"),
-    pytest.param("Stone", EXPANDED_NAMES, EXPANDED_MASK, id="string"),
-    pytest.param(("Stone",), EXPANDED_NAMES, EXPANDED_MASK, id="tuple"),
-    pytest.param({"Stone": True}, EXPANDED_NAMES, EXPANDED_MASK, id="dict"),
-    pytest.param(1, EXPANDED_NAMES, EXPANDED_MASK, id="integer"),
     pytest.param(list(EXPANDED_NAMES), EXPANDED_NAMES, EXPANDED_MASK, id="explicit-new"),
     pytest.param(["Stone"], ("Stone",), 0x100, id="stone-only"),
     pytest.param(["Burning"], ("Burning",), 0x8, id="burning-only"),
     pytest.param(["Beam"], ("Beam",), 0x80, id="beam-only"),
-    pytest.param([None], (), 0, id="nonempty-none"),
-    pytest.param([None, 1, {}, []], (), 0, id="nonempty-invalid"),
-    pytest.param(["unknown"], ("unknown",), 0, id="unknown-name"),
-    pytest.param([None, "Stone", 1, "Burning", "Stone", "unknown"],
-                 ("Stone", "Burning", "Stone", "unknown"), STONE_BURNING_MASK, id="mixed-duplicates"),
 ]
 RUNTIME_FIELDS = (
     "ability_randomization_mode_runtime", "ability_randomization_seed_lo_runtime",
@@ -69,8 +56,7 @@ def _slot_data(randomized: bool, gating: bool, raw: object) -> dict[str, object]
             "mode": 0, "seed": 0, "ability_randomization_no_ability_weight": 0,
             "allowed_abilities": [],
         }
-    if raw is not MISSING:
-        slot["ability_gateable_abilities"] = raw
+    slot["ability_gateable_abilities"] = raw if gating else []
     return slot
 
 
@@ -97,7 +83,7 @@ def test_slot_list_selection_precedes_filtering(
     expanded_catalog: None, raw: object, names: tuple[str, ...], mask: int,
 ) -> None:
     assert resolve_slot_gateable_abilities(raw) == names
-    # The helper preserves unknown strings and duplicate ordering; consumers ignore unknown IDs.
+    # Invalid declarations are covered at slot admission, not in the mailbox.
     resolved_mask = 0
     for name in resolve_slot_gateable_abilities(raw):
         ability_id = ABILITY_NAME_TO_ID.get(name)
@@ -122,7 +108,11 @@ async def test_both_consumers_keep_seed_gates_after_catalog_expansion(
     ctx.items_received = [NetworkItem(code, -2, 0, 2) for code in (3860108, 3860103)] if received else []
     client = KirbyAmClient()
     client.initialize_client()
-    with patch("worlds.kirbyam.client.bizhawk.write", new_callable=AsyncMock) as write:
+    async def empty_native_config(_ctx, requests):
+        return [b"\xff" * size for _, size, _ in requests]
+
+    with patch("worlds.kirbyam.client.bizhawk.read", side_effect=empty_native_config), \
+         patch("worlds.kirbyam.client.bizhawk.write", new_callable=AsyncMock) as write:
         await client._sync_enemy_copy_ability_runtime_config(ctx)
         write.assert_awaited_once()
         assert write.await_args is not None
@@ -141,15 +131,14 @@ async def test_both_consumers_keep_seed_gates_after_catalog_expansion(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("randomized", [False, True])
 @pytest.mark.parametrize("gating", [False, True])
-@pytest.mark.parametrize("explicit", [False, True])
 async def test_seed_gates_and_receipts_survive_reconnect_reset_and_new_client(
-    mock_bizhawk_context: Any, expanded_catalog: None, randomized: bool, gating: bool, explicit: bool,
+    mock_bizhawk_context: Any, expanded_catalog: None, randomized: bool, gating: bool,
 ) -> None:
     ctx = mock_bizhawk_context
     ctx.game = KirbyAmClient.game
     names = EXPANDED_NAMES
     mask = EXPANDED_MASK if gating else 0
-    ctx.slot_data = _slot_data(randomized, gating, list(names) if explicit else MISSING)
+    ctx.slot_data = _slot_data(randomized, gating, list(names))
     ctx.items_received = []
     client = KirbyAmClient()
     client.initialize_client()
@@ -159,10 +148,10 @@ async def test_seed_gates_and_receipts_survive_reconnect_reset_and_new_client(
     unlock_addr = data.transport_ram_addresses["ability_unlock_mask_runtime"]
 
     async def read(_ctx: Any, requests: list[tuple[int, int, str]]) -> list[bytes]:
-        return [memory.get(address, bytes(size)) for address, size, _ in requests]
+        return [memory.get(address, b"\xff" * size) for address, size, _ in requests]
 
     async def write(_ctx: Any, requests: list[tuple[int, bytes, str]]) -> None:
-        assert {address for address, _, _ in requests} == addresses
+        assert {address for address, _, _ in requests} <= addresses
         assert all(len(value) == 4 and domain == "System Bus" for _, value, domain in requests)
         memory.update({address: value for address, value, _ in requests})
 
@@ -198,7 +187,7 @@ async def test_seed_gates_and_receipts_survive_reconnect_reset_and_new_client(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("slot", [None, {}, {"goal": 0}])
-async def test_no_config_keeps_legacy_runtime_return(
+async def test_no_config_performs_no_runtime_io(
     mock_bizhawk_context: Any, expanded_catalog: None, slot: object,
 ) -> None:
     client = KirbyAmClient()
@@ -235,7 +224,7 @@ def test_new_seed_serialization_and_bootstrap_keep_current_catalog(
     assert slot["ability_gateable_abilities"] == (list(EXPANDED_NAMES) if gating else [])
     assert len(slot["ability_unlock_items"]) == 25
     assert rom._initial_ability_gate_mask(world) == (EXPANDED_MASK if gating else 0)
-    assert resolve_slot_gateable_abilities(None) == EXPANDED_NAMES
+    assert resolve_slot_gateable_abilities([]) == ()
 
 
 @pytest.mark.asyncio

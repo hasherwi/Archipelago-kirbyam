@@ -24,24 +24,40 @@ def quiet_pool_logs():
         logging.disable(previous)
 
 
-@pytest.mark.parametrize("minimum,maximum,mode", list(product(range(1, 11), range(1, 11), range(3))))
-def test_entire_health_input_domain(minimum, maximum, mode):
-    valid = mode != 0 or (minimum <= maximum)
+@pytest.mark.parametrize("minimum,maximum", list(product(range(1, 11), range(1, 11))))
+def test_entire_health_input_domain(minimum, maximum):
+    valid = minimum <= maximum
     if not valid:
         with pytest.raises(ValueError):
-            resolve_health_range(minimum, maximum, mode)
+            resolve_health_range(minimum, maximum)
         return
-    resolved = resolve_health_range(minimum, maximum, mode)
-    expected = (minimum, maximum) if mode == 0 else ((1, 1) if mode == 1 else (1, 5))
-    assert (resolved.minimum, resolved.maximum) == expected
+    resolved = resolve_health_range(minimum, maximum)
+    assert (resolved.minimum, resolved.maximum) == (minimum, maximum)
 
 
-@pytest.mark.parametrize("minimum,maximum", VALID_RANGES)
-@pytest.mark.parametrize("shards,no_lives,maps,gating", list(product((0, 2), range(2), range(2), range(2))))
-def test_health_pool_all_percentages_and_modifiers(minimum, maximum, shards, no_lives, maps, gating, quiet_pool_logs):
-    # Disabled traps make their percentage immaterial; test that branch once.
-    # Enabled traps exhaust every integer percentage, including rounding edges.
-    for traps, percentage in [(0, 100)] + [(1, value) for value in range(101)]:
+_MODIFIERS = tuple(product((0, 2), range(2), range(2), range(2)))
+_FAST_RANGES = ((1, 1), (1, 10), (5, 8), (6, 6), (6, 10), (10, 10))
+_FAST_TRAPS = ((0, 100), (1, 0), (1, 1), (1, 25), (1, 50), (1, 99), (1, 100))
+_ALL_TRAPS = ((0, 100), *((1, value) for value in range(101)))
+_FAST_ARCHIVES = tuple((*_FAST_RANGES[scenario % len(_FAST_RANGES)], scenario) for scenario in range(12))
+
+
+def pytest_generate_tests(metafunc):
+    exhaustive = metafunc.config.getoption("--kirby-exhaustive", default=False)
+    if "health_pool_profile" in metafunc.fixturenames:
+        ranges = VALID_RANGES if exhaustive else _FAST_RANGES
+        profiles = [(*bounds, *modifier) for bounds, modifier in product(ranges, _MODIFIERS)]
+        metafunc.parametrize("health_pool_profile", profiles, ids=lambda case: "-".join(map(str, case)))
+    if "health_archive_profile" in metafunc.fixturenames:
+        profiles = [(*bounds, scenario) for bounds, scenario in product(VALID_RANGES, range(12))]
+        metafunc.parametrize("health_archive_profile", profiles if exhaustive else _FAST_ARCHIVES,
+                             ids=lambda case: "-".join(map(str, case)))
+
+
+def test_health_pool_percentages_and_modifiers(health_pool_profile, quiet_pool_logs, request):
+    minimum, maximum, shards, no_lives, maps, gating = health_pool_profile
+    trap_profiles = _ALL_TRAPS if request.config.getoption("--kirby-exhaustive") else _FAST_TRAPS
+    for traps, percentage in trap_profiles:
         world, locations = _build_world_for_create_items(
             shards, start_with_all_maps=maps, enable_traps=traps, trap_fill_percentage=percentage,
         )
@@ -51,7 +67,7 @@ def test_health_pool_all_percentages_and_modifiers(minimum, maximum, shards, no_
         world.options.ability_gating = SimpleNamespace(value=gating)
         world.create_items()
         pool = world.multiworld.itempool
-        context = (minimum, maximum, shards, no_lives, maps, gating, traps, percentage)
+        context = (*health_pool_profile, traps, percentage)
         assert len(pool) == sum(loc.item is None for loc in locations), context
         vitality = _vitality_item_codes()
         assert Counter(item.code for item in pool if item.code in vitality) == Counter(
@@ -61,22 +77,31 @@ def test_health_pool_all_percentages_and_modifiers(minimum, maximum, shards, no_
         trap_items = [item for item in pool if item.classification == ItemClassification.trap]
         disposable_count = len(filler) + len(trap_items)
         assert len(trap_items) == (disposable_count * percentage // 100 if traps else 0), context
-        assert all(item.name in world._active_filler_pool() for item in filler), context
-        assert all(item.name in world._active_trap_pool() for item in trap_items), context
+        filler_names = set(world._active_filler_pool())
+        trap_names = set(world._active_trap_pool())
+        assert all(item.name in filler_names for item in filler), context
+        assert all(item.name in trap_names for item in trap_items), context
         if maximum == 1:
             assert not {"Small Food", "Energy Drink", "Hunk of Meat", "Max Tomato"}.intersection(
                 item.name for item in pool
             ), context
         if minimum == 1:
-            assert "Health Down Trap" not in {item.name for item in pool}, context
+            assert "Health Down Trap" not in trap_names, context
         if no_lives:
-            assert "1 Up" not in {item.name for item in pool}, context
+            assert "1 Up" not in filler_names, context
 
 
-@pytest.mark.parametrize("minimum,maximum", VALID_RANGES)
-@pytest.mark.parametrize("scenario", range(12))
-def test_health_cross_option_archive_generation(monkeypatch, tmp_path, minimum, maximum, scenario):
-    """Cross every health range with 12 mixed scenarios, not a Cartesian proof."""
+def test_trap_rounding_at_every_percentage():
+    from ..item_pool_policy import trap_slots
+    # 0..399 covers all supported local pool sizes (Room Sanity included).
+    for disposable, percentage in product(range(400), range(101)):
+        count = trap_slots(disposable, percentage)
+        assert 100 * count <= disposable * percentage < 100 * (count + 1)
+
+
+def test_health_cross_option_archive_generation(monkeypatch, tmp_path, health_archive_profile):
+    """Use all scenario classes in PRs; exhaust every health pair on demand."""
+    minimum, maximum, scenario = health_archive_profile
     from .support.source_policy import keep_historical_room16_assignment
 
     keep_historical_room16_assignment(monkeypatch)

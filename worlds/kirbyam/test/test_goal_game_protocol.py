@@ -9,7 +9,8 @@ from .. import goal_game_protocol as goals
 
 
 def test_goal_protocol_requires_native_context_and_explicit_capability():
-    assert goals.goal_slot_version({}) == 0
+    with pytest.raises(ValueError):
+        goals.goal_slot_version({})
     assert goals.goal_slot_version({'goal_game_protocol_version': 3, 'copy_ability_room_protocol_version': 2}) == 3
     for value in (True, '3', 1, 2, 4, None):
         with pytest.raises(ValueError):

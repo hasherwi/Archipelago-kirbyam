@@ -41,7 +41,17 @@ def _format_payload(payload: Any) -> Any:
     return payload
 
 
+def pytest_addoption(parser):
+    group = parser.getgroup("KirbyAM")
+    group.addoption("--kirby-exhaustive", action="store_true",
+                    help="Run every Kirby health and generation combination.")
+    group.addoption("--kirby-debug-log", action="store_true",
+                    help="Write the detailed Kirby test log, including passing tests.")
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    if not config.getoption("--kirby-debug-log"):
+        return
     TEST_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     handler = logging.FileHandler(TEST_LOG_FILE, mode="w", encoding="utf-8")
@@ -88,8 +98,9 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     if handler is not None and handler not in root_logger.handlers:
         # Some tests may reconfigure root logging; keep the session file handler attached.
         root_logger.addHandler(handler)
-    root_logger.setLevel(logging.DEBUG)
-    TEST_LOGGER.info("START test=%s", item.nodeid)
+    if handler is not None:
+        root_logger.setLevel(logging.DEBUG)
+        TEST_LOGGER.info("START test=%s", item.nodeid)
 
 
 def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> None:

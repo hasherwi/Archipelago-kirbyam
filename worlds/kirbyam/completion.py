@@ -14,7 +14,6 @@ from .starting_mirror import STARTING_MIRROR_ITEM_ID
 FULL_COMPLETION_VERSION = 1
 FULL_COMPLETION_MARKER_OFFSET = 0x1000018
 PHYSICAL_CHECK_SAVE_VERSION = 2
-LEGACY_PHYSICAL_CHECK_SAVE_MARKER = b"APFULL01"
 FULL_COMPLETION_MARKER = b"APFULL02"
 PHYSICAL_SAVE_ADDRESS = 0x02028C7C
 PHYSICAL_SAVE_TAG = 0x48400000
@@ -22,8 +21,9 @@ PHYSICAL_SAVE_MASK = 0x7FFFF
 PHYSICAL_SAVE_V3_TAG = 0x50000000
 PHYSICAL_SAVE_V3_MASK = 0x07FFFFFF
 PHYSICAL_SAVE_BOSS_FLAG_TAG = 0x58000000
-LEGACY_HUB_SAVE_TAG = 0x48530000
-LEGACY_HUB_SAVE_MASK = 0x7FFF
+# Keep the shipped payload's read ABI until the native save reader is rebuilt.
+_HUB_ONLY_SAVE_TAG = 0x48530000
+_HUB_ONLY_SAVE_MASK = 0x7FFF
 MANIFEST: dict[str, Any] = dict(load_json_data("full_completion.json"))
 ROOM_INDICES = tuple(room["doors_idx"] for room in MANIFEST["rooms"])
 CHEST_MASK = sum(1 << bit for bit in MANIFEST["chest_flags"])
@@ -63,8 +63,6 @@ def physical_check_save_marker(version: object) -> bytes | None:
     """Negotiated ROM marker for shared native save reads and writes."""
     if type(version) is not int:
         return None
-    if version == 1:
-        return LEGACY_PHYSICAL_CHECK_SAVE_MARKER
     return FULL_COMPLETION_MARKER if version == PHYSICAL_CHECK_SAVE_VERSION else None
 
 
@@ -77,8 +75,8 @@ def _saved_physical_bits(raw: bytes, auth: bytes) -> int | None:
         return word & PHYSICAL_SAVE_V3_MASK
     if word & ~PHYSICAL_SAVE_MASK == PHYSICAL_SAVE_TAG:
         return word & PHYSICAL_SAVE_MASK
-    if word & ~LEGACY_HUB_SAVE_MASK == LEGACY_HUB_SAVE_TAG:
-        return word & LEGACY_HUB_SAVE_MASK
+    if word & ~_HUB_ONLY_SAVE_MASK == _HUB_ONLY_SAVE_TAG:
+        return word & _HUB_ONLY_SAVE_MASK
     return None
 
 

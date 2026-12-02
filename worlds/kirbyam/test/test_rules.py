@@ -143,9 +143,10 @@ def test_dark_mind_goal_requires_dark_mind_event() -> None:
     assert completion_fn(_FakeState({"Defeat Dark Mind"}))
 
 
-def test_goal_configured_legacy_name_aliases_to_consolidated_area_boss_mode() -> None:
+def test_goal_configured_requires_current_name() -> None:
     assert Goal.from_text("defeat_area_boss").value == Goal.option_defeat_area_boss
-    assert Goal.from_text("defeat_configured_area_boss").value == Goal.option_defeat_area_boss
+    with pytest.raises(KeyError):
+        Goal.from_text("defeat_configured_area_boss")
 
 
 def test_removed_hidden_random_goal_requires_explicit_two_option_replacement() -> None:

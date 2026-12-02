@@ -10,7 +10,7 @@ from .test_traversal import policy
 def world(keys=True, goal_games=None):
     options = dict(ability_randomization_mode=0,
                    ability_gating=0, minimum_health=6, maximum_health=10,
-                   enemy_health_multiplier=100, room_sanity=0, one_hit_mode=0)
+                   enemy_health_multiplier=100, room_sanity=0)
     edge = NS(access_rule=lambda state: True)
     other = NS(access_rule=lambda state: True)
     indirect = []
@@ -56,8 +56,7 @@ def test_installed_witness_and_each_missing_resource(keys):
     assert [(r.name, e) for r, e in indirect] == [("Goal Room", edge), (p.SOURCE_REGION, edge)]
 
 
-@pytest.mark.parametrize('field,value', [('ability_randomization_mode',1),('ability_gating',1),
-    ('enemy_health_multiplier',101)])
+@pytest.mark.parametrize('field,value', [('ability_randomization_mode',1),('ability_gating',1)])
 def test_unsupported_profile_keeps_ownership_and_charge_constraint(field,value):
     w, edge, other, indirect = world()
     getattr(w.options,field).value=value
@@ -122,8 +121,7 @@ def test_actual_generated_graph_phone_has_progression_without_source_self_lock(k
     assert edge.access_rule(s)
     assert chalk.can_reach(s)
 
-@pytest.mark.parametrize('field,value', [('ability_gating',False),
-    ('enemy_health_multiplier',100.0),('room_sanity',False)])
+@pytest.mark.parametrize('field,value', [('ability_gating',False),('room_sanity',False)])
 def test_noncanonical_profile_values_rejected(field,value):
     w,*_=world()
     getattr(w.options,field).value=value
@@ -147,7 +145,7 @@ def test_prior_constraint_survives_ownership_and_qualified_rules(qualified):
     assert not edge.access_rule(state({p.PHONE,p.EAST_HUB,p.MOONLIGHT_KEY}))
 
 
-@pytest.mark.parametrize('field,value', [('ability_gating',1),('enemy_health_multiplier',500),('room_sanity',1)])
+@pytest.mark.parametrize('field,value', [('ability_gating',1),('room_sanity',1)])
 def test_installed_profile_cannot_change_before_publication(field,value):
     w,*_=world()
     p.install_phone_rules(w)
@@ -156,13 +154,13 @@ def test_installed_profile_cannot_change_before_publication(field,value):
         p.validate_phone_profile(w, require_policy=True)
 
 
-@pytest.mark.parametrize("minimum,maximum,one_hit", [(1, 1, 0), (1, 10, 1), (6, 10, 2)])
-def test_player_health_does_not_replace_physical_phone_resources(minimum, maximum, one_hit):
+@pytest.mark.parametrize("minimum,maximum,enemy_health", [(1, 1, 50), (1, 10, 100), (6, 10, 500)])
+def test_player_health_does_not_replace_physical_phone_resources(minimum, maximum, enemy_health):
     w, edge, _, _ = world()
     p.install_phone_rules(w)
     w.options.minimum_health.value = minimum
     w.options.maximum_health.value = maximum
-    w.options.one_hit_mode.value = one_hit
+    w.options.enemy_health_multiplier.value = enemy_health
     assert p.validate_phone_profile(w, require_policy=True)
     items = {p.PHONE, p.EAST_HUB, p.MOONLIGHT_KEY}
     assert edge.access_rule(state(items))
@@ -312,7 +310,7 @@ def test_phone_cooperation_contract_describes_the_exact_reviewed_scope():
     assert contract.source_region == p.SOURCE_REGION == "REGION_RAINBOW_ROUTE/ROOM_1_42"
     assert (contract.source_key, contract.ability) == ("SIR_KIBBLE", "Cutter")
     assert dict(contract.options) == {
-        "ability_randomization_mode": 0, "ability_gating": 0, "enemy_health_multiplier": 100,
+        "ability_randomization_mode": 0, "ability_gating": 0,
     }
 
 
@@ -320,11 +318,11 @@ def test_phone_cooperation_contract_describes_the_exact_reviewed_scope():
     ({"source_region": "unknown room"}, "source_region"),
     ({"source_region": []}, "source_region"),
     ({"options": {}}, "exact stock profile"),
-    ({"options": {"ability_randomization_mode": 1, "ability_gating": 0, "enemy_health_multiplier": 100}},
+    ({"options": {"ability_randomization_mode": 1, "ability_gating": 0}},
      "exact stock profile"),
-    ({"options": {"ability_randomization_mode": 0, "ability_gating": True, "enemy_health_multiplier": 100}},
+    ({"options": {"ability_randomization_mode": 0, "ability_gating": True}},
      "exact stock profile"),
-    ({"options": {"ability_randomization_mode": 0, "ability_gating": False, "enemy_health_multiplier": 100}},
+    ({"options": {"ability_randomization_mode": 0, "ability_gating": False}},
      "exact stock profile"),
     ({"options": {"ability_randomization_mode": 0, "ability_gating": 0, "enemy_health_multiplier": 50}},
      "exact stock profile"),

@@ -74,11 +74,7 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
 
     # 2) Connect regions (after all are created)
     for entrance_name, source_name, dest_name in connections:
-        source = regions.get(source_name)
-        dest = regions.get(dest_name)
-        if source is None or dest is None:
-            continue
-        source.connect(dest, entrance_name)
+        regions[source_name].connect(regions[dest_name], entrance_name)
 
     # Area First Visit checks follow physical room reachability, including
     # legitimate overland routes. Room-check sinks do not represent travel;

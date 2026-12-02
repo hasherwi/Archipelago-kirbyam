@@ -38,6 +38,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Preserve Completely Random ability rolls during reconnects, ability unlock receipts, and ownership repair.
+- Keep reviewed traversal prerequisites independent of enemy health scaling.
 - Reject contradictory starting Area Key ownership and invalid ability-gate lists in both the live client and Tracker.
 - Refuse to replace an APWorld with a package containing malformed JSON or Python, and preserve the native toolchain PATH on non-Windows builds.
 - Reject missing, disabled, or excluded Capture the Flag targets instead of accepting a goal the seed cannot complete.
@@ -68,6 +70,10 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Use a single current color catalog and seed/ROM protocol at the 1.0.0 boundary. Older unsupported seed and patch formats must be regenerated.
+- Keep the full health option matrix available on demand; use smaller default generation runs, shared route comparisons, and opt-in verbose test logs.
+- Reject invalid authored region exits and verify Item Links in an actual mixed three-player archive.
+- Remove the retired One-Hit Mode option and use explicit minimum and maximum health throughout generation and packaged tests.
 - Use the Full Completion manifest for native chest, room, switch, and shard obligations, and fix the reconnect test fixture to exercise the current client admission interface.
 - Group physical locations once when sizing the item pool, retaining the existing fill order.
 - Validate the ROM identity and protocol markers in one emulator read batch.

@@ -6,6 +6,7 @@ from .copy_room_protocol import (
     COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
 )
 
+GOAL_PROTOCOL_VERSION = 3
 GOAL_MARKER_OFFSET = 0x1000010
 GOAL_MARKER = b'APGOAL3\0'
 GOAL_LOCATION_BASE = 3960700
@@ -13,18 +14,18 @@ GOAL_RECORD_ADDRESS = 0x02028C68
 
 
 def goal_slot_version(slot: dict) -> int:
-    version = slot.get('goal_game_protocol_version', 0)
-    if type(version) is not int or version not in (0, 3):
+    version = slot.get('goal_game_protocol_version')
+    if type(version) is not int or version != GOAL_PROTOCOL_VERSION:
         raise ValueError('unsupported Goal Game protocol; regenerate seed and patch')
-    if version and copy_room_slot_version(slot) != 2:
-        raise ValueError('Goal Games require the authenticated native save context')
+    copy_room_slot_version(slot)
     return version
 
 
 async def poll_goal_games(ctx) -> set[int] | None:
     slot = getattr(ctx, 'slot_data', None)
-    if not isinstance(slot, dict) or not goal_slot_version(slot):
+    if not isinstance(slot, dict):
         return
+    goal_slot_version(slot)
     session = _session(ctx)
     server = getattr(ctx, 'server', None)
     socket = getattr(server, 'socket', None)
