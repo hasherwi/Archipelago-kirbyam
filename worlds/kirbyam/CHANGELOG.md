@@ -8,7 +8,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Bug Fixes`
 - `### Internal Changes`
 
-## Unreleased
+## v1.0.0
 
 ### New Features
 - Add **Random Starting Abilities**: with Ability Gating on, move a chosen number of distinct random copy-ability unlocks from the item pool into starting inventory (Issue #915).
