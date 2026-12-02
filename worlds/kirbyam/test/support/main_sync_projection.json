@@ -7257,6 +7257,93 @@
               ]
             }
           ]
+        },
+        {
+          "integrated_sha256": "8d8bf536d731eb04a201e22e20c9b03bb4399a40911aea180d8f964a4d180ed9",
+          "previous_sha256": "66516aa6a22c87a0f71d9082d6ee96b77b6bc34b99d62412495dc8226bb6359c",
+          "reverse_slices": [
+            {
+              "start": 724,
+              "stop": 724,
+              "current": [],
+              "main": [
+                "        self._room_sanity_bits_sorted: list[int] = sorted(self._room_sanity_location_ids_by_bit.keys())\n"
+              ]
+            },
+            {
+              "start": 728,
+              "stop": 728,
+              "current": [],
+              "main": [
+                "        self._core_landmark_location_ids: set[int] = {\n",
+                "            location_id\n",
+                "            for location_ids in self._core_landmark_location_ids_by_bit.values()\n",
+                "            for location_id in location_ids\n",
+                "        }\n"
+              ]
+            },
+            {
+              "start": 4616,
+              "stop": 4620,
+              "current": [
+                "        # Core landmarks are active independently of the optional room visits.\n",
+                "        # The local catalog identifies them; the server still limits what this slot can report.\n",
+                "        location_ids_by_bit = (self._room_sanity_location_ids_by_bit if room_sanity_enabled\n",
+                "                               else self._core_landmark_location_ids_by_bit)\n"
+              ],
+              "main": [
+                "        if room_sanity_enabled:\n",
+                "            location_ids_by_bit = self._room_sanity_location_ids_by_bit\n",
+                "            bit_indexes = self._room_sanity_bits_sorted\n",
+                "        else:\n",
+                "            configured_landmarks = slot_data.get(\"core_landmark_location_ids\")\n",
+                "            if not isinstance(configured_landmarks, list):\n",
+                "                # Seeds generated before core landmarks existed must retain the\n",
+                "                # old no-Room-Sanity behavior.\n",
+                "                return\n",
+                "            configured_ids = {\n",
+                "                location_id\n",
+                "                for location_id in configured_landmarks\n",
+                "                if isinstance(location_id, int)\n",
+                "            }\n",
+                "            configured_ids &= self._core_landmark_location_ids\n",
+                "            location_ids_by_bit = {\n",
+                "                bit_index: [\n",
+                "                    location_id\n",
+                "                    for location_id in location_ids\n",
+                "                    if location_id in configured_ids\n",
+                "                ]\n",
+                "                for bit_index, location_ids in self._core_landmark_location_ids_by_bit.items()\n",
+                "            }\n",
+                "            location_ids_by_bit = {\n",
+                "                bit_index: location_ids\n",
+                "                for bit_index, location_ids in location_ids_by_bit.items()\n",
+                "                if location_ids\n",
+                "            }\n",
+                "            bit_indexes = sorted(location_ids_by_bit)\n"
+              ]
+            },
+            {
+              "start": 4629,
+              "stop": 4630,
+              "current": [
+                "        for doors_idx, location_ids in location_ids_by_bit.items():\n"
+              ],
+              "main": [
+                "        for doors_idx in bit_indexes:\n"
+              ]
+            },
+            {
+              "start": 4634,
+              "stop": 4635,
+              "current": [
+                "                mapped_checked_locations.update(location_ids)\n"
+              ],
+              "main": [
+                "                mapped_checked_locations.update(location_ids_by_bit.get(doors_idx, []))\n"
+              ]
+            }
+          ]
         }
       ]
     },

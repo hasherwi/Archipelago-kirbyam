@@ -38,6 +38,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
 
 ### Bug Fixes
+- Keep all eight hub landmark checks reportable with Room Sanity off, even when the slot’s redundant landmark list is missing or wrong.
 - Preserve Completely Random ability rolls during reconnects, ability unlock receipts, and ownership repair.
 - Keep reviewed traversal prerequisites independent of enemy health scaling.
 - Reject contradictory starting Area Key ownership and invalid ability-gate lists in both the live client and Tracker.
@@ -70,6 +71,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Run the full Kirby suite once per PR; retain targeted ROM and mGBA smoke tests across the supported CI matrix.
 - Use a single current color catalog and seed/ROM protocol at the 1.0.0 boundary. Older unsupported seed and patch formats must be regenerated.
 - Keep the full health option matrix available on demand; use smaller default generation runs, shared route comparisons, and opt-in verbose test logs.
 - Run representative health archives on pull requests; make the exhaustive health job manually runnable and share Candy East and Tracker test setup.

@@ -80,8 +80,16 @@ jobs:
         python ModuleUpdate.py --yes --force --append "WebHostLib/requirements.txt"
         python Launcher.py --update_settings  # make sure host.yaml exists for tests
     - name: Unittests
-      run: |
-        pytest -n auto --dist worksteal
+      # The dedicated Kirby job runs its full suite once; keep upstream collection unchanged.
+      run: pytest -n auto --dist worksteal --ignore=worlds/kirbyam/test
+    - name: KirbyAM platform smoke
+      env:
+        AP_TEST_WORLDS: kirbyam
+      # Synthetic ROM and mocked launcher/transport: no native toolchain, ROM or emulator.
+      run: >-
+        python -m pytest worlds/kirbyam/test/test_patch_rom.py
+        worlds/kirbyam/test/test_mgba_launch.py
+        worlds/kirbyam/test/test_mgba_transport.py
 
   hosting:
     if: github.event_name != 'workflow_dispatch'

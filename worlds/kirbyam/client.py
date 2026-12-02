@@ -722,16 +722,10 @@ class KirbyAmClient(BizHawkClient):
 
         # Room-sanity bitfield index (doorsIdx) -> location IDs.
         self._room_sanity_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.ROOM_SANITY)
-        self._room_sanity_bits_sorted: list[int] = sorted(self._room_sanity_location_ids_by_bit.keys())
         self._core_landmark_location_ids_by_bit = self._build_location_ids_by_bit(
             LocationCategory.ROOM_SANITY,
             lambda location: "CoreLandmark" in getattr(location, "tags", ()),
         )
-        self._core_landmark_location_ids: set[int] = {
-            location_id
-            for location_ids in self._core_landmark_location_ids_by_bit.values()
-            for location_id in location_ids
-        }
 
         # Area-first-visit location map keyed by area id (1..9).
         self._area_visit_location_ids_by_area_id = self._build_location_ids_by_bit(LocationCategory.AREA_VISIT)
@@ -4620,35 +4614,10 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return
         room_sanity_enabled = self._coerce_bool(slot_data.get("room_sanity", False), False)
-        if room_sanity_enabled:
-            location_ids_by_bit = self._room_sanity_location_ids_by_bit
-            bit_indexes = self._room_sanity_bits_sorted
-        else:
-            configured_landmarks = slot_data.get("core_landmark_location_ids")
-            if not isinstance(configured_landmarks, list):
-                # Seeds generated before core landmarks existed must retain the
-                # old no-Room-Sanity behavior.
-                return
-            configured_ids = {
-                location_id
-                for location_id in configured_landmarks
-                if isinstance(location_id, int)
-            }
-            configured_ids &= self._core_landmark_location_ids
-            location_ids_by_bit = {
-                bit_index: [
-                    location_id
-                    for location_id in location_ids
-                    if location_id in configured_ids
-                ]
-                for bit_index, location_ids in self._core_landmark_location_ids_by_bit.items()
-            }
-            location_ids_by_bit = {
-                bit_index: location_ids
-                for bit_index, location_ids in location_ids_by_bit.items()
-                if location_ids
-            }
-            bit_indexes = sorted(location_ids_by_bit)
+        # Core landmarks are active independently of the optional room visits.
+        # The local catalog identifies them; the server still limits what this slot can report.
+        location_ids_by_bit = (self._room_sanity_location_ids_by_bit if room_sanity_enabled
+                               else self._core_landmark_location_ids_by_bit)
 
         if not location_ids_by_bit:
             return
@@ -4658,12 +4627,12 @@ class KirbyAmClient(BizHawkClient):
             return
 
         mapped_checked_locations: set[int] = set()
-        for doors_idx in bit_indexes:
+        for doors_idx, location_ids in location_ids_by_bit.items():
             if doors_idx < 0 or doors_idx >= _ROOM_VISIT_FLAGS_ENTRY_COUNT:
                 continue
             entry_value = unpack_from("<H", raw_view, doors_idx * 2)[0]
             if entry_value & _ROOM_VISIT_FLAGS_BIT_MASK:
-                mapped_checked_locations.update(location_ids_by_bit.get(doors_idx, []))
+                mapped_checked_locations.update(location_ids)
 
         active_location_ids = self._active_location_id_set(ctx)
         if active_location_ids is not None:

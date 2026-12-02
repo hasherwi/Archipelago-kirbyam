@@ -112,6 +112,7 @@ def test_numeric_mismatch_and_non_version_requests_keep_shared_behavior() -> Non
 
 
 def test_shared_watcher_retries_checksum_error_without_closing_connector(caplog):
+    caplog.set_level("INFO")
     from worlds._bizhawk import context
 
     async def run():

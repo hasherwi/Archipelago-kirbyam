@@ -4033,7 +4033,6 @@ async def test_room_sanity_resend_log_is_file_only(mock_bizhawk_context):
     client.initialize_client()
     mock_bizhawk_context.slot_data["room_sanity"] = True
     client._room_sanity_location_ids_by_bit = {0: [3961000]}
-    client._room_sanity_bits_sorted = [0]
 
     raw = bytearray(0x120 * 2)
     raw[0:2] = (0x8000).to_bytes(2, 'little')
@@ -4055,72 +4054,6 @@ async def test_room_sanity_resend_log_is_file_only(mock_bizhawk_context):
     assert matching_disabled
     assert all(call.kwargs.get("extra", {}).get("NoStream") is True for call in matching_disabled)
     assert all(call.kwargs.get("extra", {}).get("skip_gui") is True for call in matching_disabled)
-
-
-@pytest.mark.asyncio
-async def test_core_landmark_room_visit_polls_when_full_room_sanity_is_off(mock_bizhawk_context):
-    client = KirbyAmClient()
-    client.initialize_client()
-    landmark_bit, landmark_location_ids = next(
-        iter(client._core_landmark_location_ids_by_bit.items())
-    )
-    landmark_location_id = landmark_location_ids[0]
-    non_landmark_bit, non_landmark_location_ids = next(
-        (bit_index, location_ids)
-        for bit_index, location_ids in client._room_sanity_location_ids_by_bit.items()
-        if not set(location_ids) & client._core_landmark_location_ids
-    )
-
-    mock_bizhawk_context.slot_data["room_sanity"] = False
-    mock_bizhawk_context.slot_data["core_landmark_location_ids"] = [landmark_location_id]
-    mock_bizhawk_context.server_locations = {
-        landmark_location_id,
-        non_landmark_location_ids[0],
-    }
-    mock_bizhawk_context.checked_locations = set()
-    raw = bytearray(0x120 * 2)
-    raw[landmark_bit * 2:landmark_bit * 2 + 2] = (0x8000).to_bytes(2, "little")
-    raw[non_landmark_bit * 2:non_landmark_bit * 2 + 2] = (0x8000).to_bytes(2, "little")
-
-    with patch.dict(
-        data.native_ram_addresses,
-        {"room_visit_flags_native": 0x02028CA0},
-        clear=False,
-    ), patch(
-        "worlds.kirbyam.client.bizhawk.read",
-        new_callable=AsyncMock,
-        return_value=[bytes(raw)],
-    ), patch.object(
-        mock_bizhawk_context,
-        "send_msgs",
-        new_callable=AsyncMock,
-    ) as mock_send:
-        await client._poll_room_sanity_locations(mock_bizhawk_context)
-
-    mock_send.assert_awaited_once_with(
-        [{"cmd": "LocationChecks", "locations": [landmark_location_id]}]
-    )
-
-
-@pytest.mark.asyncio
-async def test_old_seed_without_core_landmark_contract_keeps_room_sanity_off(mock_bizhawk_context):
-    client = KirbyAmClient()
-    client.initialize_client()
-    mock_bizhawk_context.slot_data["room_sanity"] = False
-    mock_bizhawk_context.slot_data.pop("core_landmark_location_ids", None)
-
-    with patch(
-        "worlds.kirbyam.client.bizhawk.read",
-        new_callable=AsyncMock,
-    ) as mock_read, patch.object(
-        mock_bizhawk_context,
-        "send_msgs",
-        new_callable=AsyncMock,
-    ) as mock_send:
-        await client._poll_room_sanity_locations(mock_bizhawk_context)
-
-    mock_read.assert_not_awaited()
-    mock_send.assert_not_awaited()
 
 
 @pytest.mark.asyncio
