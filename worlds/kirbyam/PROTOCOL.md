@@ -69,9 +69,9 @@ EWRAM Layout (0x02000000 - 0x02040000):
 | 0x40   | 0x0203B040 | 4B | mailbox_init_cookie | u32 | ROM internal | Initialization cookie (`0x4B41504D`). If absent/mismatched, payload seeds `delivered_shard_bitfield` from native shard state, clears scrub delay + boss-defeat flags + boss temp shard mask, and stores the cookie to prevent stale EWRAM transport values from triggering scrub writes. |
 | 0x44   | 0x0203B044 | 4B | boss_temp_shard_bitfield | u32 | ROM internal | Bits 0-7 track shard bits temporarily written by boss-defeat hook for cutscene safety. On gameplay resume, payload scrubs only `boss_temp_shard_bitfield & ~delivered_shard_bitfield`, then clears this mask. |
 | 0x48   | 0x0203B048 | 4B | delivered_vitality_item_bits | u32 | Client ↔ ROM | Bits 0..3 identify unique Vitality items. Bit 31 is client-owned and marks a cursor using the starting-inventory-prefixed history. Other bits are reserved. Payload initialization clears the whole word; native Vitality counting uses only bits 0..3. |
-| 0x4C   | 0x0203B04C | 4B | hub_switch_flags | u32 | ROM → Client | Bits 0–14 latch when the corresponding big switch is hit. For mapped doors, the unlock hook reports the AP switch check and calls the game's transition-completion function without granting the native connection. `NO_UNLOCK` and unknown indices keep their selected native callback. The Big Switch initializer masks an AP-owned world-props entry to zero until that physical switch has been collected, so item ownership does not remove its check object. Native unlocks never imply physical switch checks. AP bit order: Peppermint West, RR East, RR South, Cabbage Center, RR West, Carrot, RR North, Mustard, Cabbage West, Radish, Peppermint East, Moonlight, Cabbage East, Olive, Candy. Mapping source of truth is `data/hub_switch_contract.json`; payload consumes generated `kirby_ap_payload/generated_hub_switch_worldmap_cases.inc` and client compatibility aliases consume generated `generated_hub_switch_contract.py`. Payload ignores `WORLDMAP_NO_UNLOCK` (0), preventing false Peppermint West check sends from non-unlock dispatches (Issue #750). Compatibility note: contract currently carries legacy bit-15 aliasing for `Rainbow Route North - Big Switch` (Issue #733). |
+| 0x4C   | 0x0203B04C | 4B | hub_switch_flags | u32 | ROM → Client | Bits 0–14 latch when the corresponding big switch is hit. For mapped doors, the unlock hook reports the AP switch check and calls the game's transition-completion function without granting the native connection. `NO_UNLOCK` and unknown indices keep their selected native callback. The Big Switch initializer masks an AP-owned world-props entry to zero until that physical switch has been collected, so item ownership does not remove its check object. Native unlocks never imply physical switch checks. AP bit order: Peppermint West, RR East, RR South, Cabbage Center, RR West, Carrot, RR North, Mustard, Cabbage West, Radish, Peppermint East, Moonlight, Cabbage East, Olive, Candy. Mapping source of truth is `data/hub_switch_contract.json`; payload consumes generated `kirby_ap_payload/generated_hub_switch_worldmap_cases.inc`. Payload ignores `WORLDMAP_NO_UNLOCK` (0), preventing false Peppermint West check sends from non-unlock dispatches (Issue #750). Rainbow Route North is bit 6; bit 15 is not a switch. |
 | 0x50   | 0x0203B050 | 4B | starting_kirby_color_id | u32 | ROM ← Client | Live recovery copy of the resolved starting color (`0..64` in catalog 4). The generated ROM carries versioned color/mode configuration at `0x15F694`. The payload resolves random-per-room > owned saved paint choice > static AP color > Pink. Runtime application refreshes OBJ and HUD BG bank 15 together when the gameplay HUD is safe. |
-| 0x54   | 0x0203B054 | 4B | one_hit_mode_runtime | u32 | ROM ← Client | Health Down Trap suppression: new slots write `1` when resolved minimum health is 1, otherwise `0`. Legacy slots retain preset values `0`, `1`, or `2`; any nonzero initialized value suppresses the trap. This word does not select health bounds. Initialized to `0xFFFFFFFF` by payload on cold boot; overwritten by the Python client each connection. |
+| 0x54   | 0x0203B054 | 4B | one_hit_mode_runtime | u32 | ROM ← Client | Health Down Trap suppression: the client writes `1` when resolved minimum health is 1, otherwise `0`. This word does not select health bounds. Initialized to `0xFFFFFFFF` by payload on cold boot; overwritten by the Python client each connection. |
 | 0x58   | 0x0203B058 | 4B | no_extra_lives_runtime | u32 | ROM ← Client | Challenge-mode runtime config: no-extra-lives flag (`0`=off, `1`=on). Initialized to `0xFFFFFFFF` by payload on cold boot; overwritten by the Python client each connection. |
 | 0x5C   | 0x0203B05C | 4B | ability_reroll_source_kind_runtime | u32 | ROM → Client | Source-pointer classifier for the **most recent** ability telemetry event: `0` unknown/unspecified, `1` r5 looked like an `Object2*` in EWRAM and source type was sampled at `+0x82`, `2` r5 was null, `3` r5 was non-null but outside EWRAM, `4` ability statue event (`ability_star`) using `ability_reroll_source_addr_runtime` as the native statue ability ID (`0..31`) instead of a ROM source-table address. Helps distinguish swallow-source events from helper/statue call paths. |
 | 0x60   | 0x0203B060 | 4B | ability_reroll_callsite_pc_runtime | u32 | ROM → Client | Return-site discriminator for the **most recent** reroll event. Payload records caller PC derived from `lr` (`(lr & ~1) - 4`) so telemetry can distinguish call families that route into the same ability transition function. |
@@ -108,7 +108,7 @@ Newly generated ROMs also store an immutable enemy-source eligibility config at 
 
 The payload derives both endpoints from native room IDs and reads each room's native area byte from `gUnk_08D6CD0C[room_id]->unk46`. A transition is Area-Key-gated only when the source and destination areas differ and the destination native area is `1..8`, which maps to AP Area Key bits `2..9`. With bit 2 enabled, the explicitly enumerated return mirrors into Rainbow Route (native area `0`) also check its precollected key. Other Rainbow returns, Tutorial (`9`), Dimension Mirror (`10`), same-area transitions, and invalid/unknown room metadata preserve native behavior. This destination-based rule means `Area A → Area B` requires Area B's key while the reverse edge requires Area A's key.
 
-Functional denial occurs before native transition state mutates on the patched automatic special-tile, button-entry, explicit/AI, warp-star, cannon-boarding, and Unknown 83 transport paths described above. The cannon guard replaces the four native eligibility calls before passenger bits are set. The Unknown 83 callback reproduces its observed room/spawn pending writes only after the shared destination-key predicate allows them; it is labeled `unknown/scripted` because its native object name does not establish a more precise method. The ROM emits attempts to an eight-entry telemetry ring; the client records source/destination, method, decision, and reason in its file log. Identical collision polls are debounced for 30 frames. Warp Stars and cannons have precise method labels; generic door and scripted transitions are labeled `door/special transition` or `unknown/scripted` when their origin cannot be distinguished safely. The ring is polled only for seeds carrying the Area Key slot-data contract, preserving compatibility with older seeds. Some scripted/follower paths remain outside these hooks and must not be treated as audited runtime coverage. The patch builder validates all 263 `rooms.json` `doorsIdx` area assignments against the retail native room metadata, requires the exact retail automatic-guard bytes and exact visual/button/explicit/warp-star/cannon callsite counts plus the original Unknown 83 callback pointer, and aborts rather than emitting a mismatched or partially gated ROM when any contract drifts.
+Functional denial occurs before native transition state mutates on the patched automatic special-tile, button-entry, explicit/AI, warp-star, cannon-boarding, and Unknown 83 transport paths described above. The cannon guard replaces the four native eligibility calls before passenger bits are set. The Unknown 83 callback reproduces its observed room/spawn pending writes only after the shared destination-key predicate allows them; it is labeled `unknown/scripted` because its native object name does not establish a more precise method. The ROM emits attempts to an eight-entry telemetry ring; the client records source/destination, method, decision, and reason in its file log. Identical collision polls are debounced for 30 frames. Warp Stars and cannons have precise method labels; generic door and scripted transitions are labeled `door/special transition` or `unknown/scripted` when their origin cannot be distinguished safely. The client requires the current Area Key slot-data contract before gameplay and the telemetry cookie before polling the ring. Some scripted/follower paths remain outside these hooks and must not be treated as audited runtime coverage. The patch builder validates all 263 `rooms.json` `doorsIdx` area assignments against the retail native room metadata, requires the exact retail automatic-guard bytes and exact visual/button/explicit/warp-star/cannon callsite counts plus the original Unknown 83 callback pointer, and aborts rather than emitting a mismatched or partially gated ROM when any contract drifts.
 
 Wind chute admission resolves the four verified `(source, chute, spawn)` tuples to the room at the end of the entered lane: `743→180 (5,3)` checks Olive (`824`), `824→180 (12,49)` checks Moonlight (`743`), `170→181 (5,3)` checks Radish (`619`), and `619→181 (12,49)` checks Carrot (`170`). Permission and telemetry use that endpoint; native execution retains the original chute destination and spawn. This denies entry before forced motion, while the eventual automatic exit retains its destination gate. Cannon objects may reside in IWRAM or EWRAM; both validated ranges use the destination predicate before native boarding. All four currently inventoried retail cannon jumps remain same-area and require no new key.
 
@@ -130,13 +130,13 @@ Visual state is independent of functional denial. Calls to native `sub_08002BA8`
 | 0x0203ADE0 | 2B | KIRBY_SELECTED_COLOR    | Native signed 16-bit `gUnk_0203ADE0` selected-color state. `sub_08123FD4` copies its low byte into the player color table before starting single-player gameplay. |
 | 0x02020FBF | 1B | KIRBY_PLAYER_1_COLOR     | `gKirbys[0].color` (`struct Kirby` offset `0xDF`). Changing this field does not update the already-loaded OBJ palette; the payload calls `sub_0803E558(0)` after writing it. |
 | 0x02020FE0 | 1B | KIRBY_HP                | Kirby HP (`s8`) used for DeathLink runtime receive/apply and local death transition detection |
-| 0x02020FE1 | 1B | KIRBY_MAX_HP            | Kirby max HP (`s8`) used for one-hit mode enforcement (player 0 struct) |
+| 0x02020FE1 | 1B | KIRBY_MAX_HP            | Kirby max HP (`s8`) used for health-range enforcement (player 0 struct) |
 | 0x02020FE2 | 1B | KIRBY_LIVES             | Native extra-life counter (`u8`) used for `no_extra_lives` enforcement |
-| 0x02038980 | 2B | KIRBY_VITALITY_COUNTER  | Native vitality counter (`u16`); incremented by ROM payload on Vitality Counter item delivery and clamped to 4 (the shipped AP vitality item count) to prevent reset/replay over-grants; read by one-hit mode enforcement |
+| 0x02038980 | 2B | KIRBY_VITALITY_COUNTER  | Native vitality counter (`u16`); incremented by ROM payload on Vitality Counter item delivery and clamped to 4 (the shipped AP vitality item count) to prevent reset/replay over-grants; read by health-range enforcement |
 
 ## Item ID Ranges
 
-All item IDs use **BASE_OFFSET = 3860000** for safety (avoids collision with Archipelago global IDs).
+KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog is [`data/items.json`](data/items.json).
 
 | Item Type         | ID Range | Description |
 |-------------------|----------|-------------|
@@ -161,10 +161,17 @@ All item IDs use **BASE_OFFSET = 3860000** for safety (avoids collision with Arc
 | ABILITY_UNLOCK_* | 3860101 - 3860125 | Explicit ability items in `data/items.json`, preserving `BASE_OFFSET + 100 + runtime_ability_id`: 21 gateable unlocks and four guaranteed starting abilities. `Normal`, `Master`, and `Wait` have no AP item. |
 | SPRAY_PAINT_01 .. SPRAY_PAINT_14 | 3860200 - 3860213 | Unique useful collection items; OR native Spray Paint ownership bits 0..13 |
 | MUSIC_SHEET_01 .. MUSIC_SHEET_10 | 3860214 - 3860223 | Unique useful collection items; OR native Music Player/Sheets bits 1..10, leaving bit 0 unchanged |
-| TRAP_HUB_TELEPORT | 3860300 | Explicit stable reservation; native warp-star return with receipt deferral |
-| *Reserved* | 3860049 - 3860100, 3860132 - 3860199, 3860229 - 3860299, 3860301 - 3860400, 3860416+ | Future items; open hub/area-key branches use IDs beginning at 3860041. Check `data/item_id_reservations.json` and validate candidate catalogs before combining branches. |
+| TRAP_HUB_TELEPORT | 3860300 | Native warp-star return with receipt deferral |
+| TRAP_NARCOLEPSY | 3860301 | Native Sleep transition with receipt deferral |
+| TRAP_RANDOM_TELEPORT | 3860302 | Teleport to an eligible Hub mirror, with receipt deferral |
+| HUB_CONNECTION_STARTING_MIRROR | 3860416 | Starting Mirror connection, separate from native door indices 1–15 |
+| COPY_ABILITY_ROOM_ACCESS | 3860500 | Copy Ability Room access |
+| PHONE_A_FRIEND | 3860501 | Phone a Friend unlock |
+| *Retired Hub draft* | 3860049 - 3860055 | Not current item IDs. Draft IDs 3860041–3860048 are now used for Area Keys, distinguished by the slot protocol. |
 
-Hub Connection item gates are declared on area-region exits in `data/regions/areas.json` using the `{"item": "<item label>"}` requirement. The watcher waits until the current connection's item history is known before writing the full door ownership mask or polling checks/delivering items. On a standard Archipelago server, a non-empty history is replayed as `ReceivedItems` index zero in the `Connected` websocket batch; if the batch contains no such packet, the client treats the history as empty after that batch has drained. An explicit index-zero packet remains authoritative, including if it is empty. A reconnect clears the payload mask to the unknown sentinel until the new connection's batch is processed, and clears stale `items_received` state if the batch confirms empty. The payload acknowledges each new item only after a successful native save, then projects durable ownership into native door words. It does not infer a switch check from item-granted state. Runtime behavior has code and regression coverage. See the dated integration evidence for the distinction between historical and refreshed-build emulator acceptance.
+Check [`data/item_id_reservations.json`](data/item_id_reservations.json) and validate candidate catalogs before assigning new IDs.
+
+Hub Connection item gates are declared on area-region exits in `data/regions/areas.json` using the `{"item": "<item label>"}` requirement. The watcher waits until the current connection's item history is known before writing the full door ownership mask or polling checks/delivering items. On a standard Archipelago server, a non-empty history is replayed as `ReceivedItems` index zero in the `Connected` websocket batch; if the batch contains no such packet, the client treats the history as empty after that batch has drained. An explicit index-zero packet remains authoritative, including if it is empty. A reconnect clears the payload mask to the unknown sentinel until the new connection's batch is processed, and clears stale `items_received` state if the batch confirms empty. That completed history also allows Vitality reconciliation to repair a stale save when the current slot has no delivered upgrades. The payload acknowledges each new item only after a successful native save, then projects durable ownership into native door words. It does not infer a switch check from item-granted state. Runtime behavior has code and regression coverage. See the dated integration evidence for the distinction between historical and refreshed-build emulator acceptance.
 
 #### Durable Area Keys and Hub Connections (issue #1123)
 
@@ -255,7 +262,7 @@ All location IDs use **BASE_OFFSET + 100_000** as the auto-assignment start (= 3
 
 | Location Type | ID Range | Description |
 |---------------|----------|-------------|
-| GOAL_DARK_MIND | auto-assigned | Internal goal metadata entry for Dark Mind completion. Current shipped worlds convert goal locations to runtime events, so the client may report `CLIENT_GOAL` directly when no numeric goal location is exposed by the server. |
+| GOAL_DARK_MIND | auto-assigned | Internal goal metadata entry for Dark Mind completion. Generation uses an addressless runtime event; the client sends `CLIENT_GOAL` when the selected goal’s requirements pass. |
 | GOAL_ANY_AREA_BOSS | auto-assigned | Internal goal metadata entry for the "Defeat Any Area Boss" mode. Trigger source is acknowledged `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8` checks; Candy Constellation's Master Hand + Crazy Hand pair counts as one pooled target (`BOSS_DEFEAT_3`). |
 | GOAL_100_PERCENT | 3960013 | Addressless 100% Game Completion event; exact native components plus 99 physical acknowledgements, with no Vitality ownership requirement. |
 | GOAL_AREA_BOSS_COUNT | 3960012 | Internal metadata for "Defeat a Number of Area Bosses". Generation creates an addressless locked event in Rainbow Route. Completion requires `required_area_bosses` distinct acknowledged canonical area-boss checks. |
@@ -307,16 +314,17 @@ Server → Client: ConnectionRefused | Connected
 
 - `tracker` (object): Universal Tracker schema version 2, resolved Kirby options and effective precollected item counts. Version 2 uses fixed native Copy Ability Room statue grants; earlier schemas are unsupported and require regeneration. See `docs/universal-tracker.md`.
 - `world_version` (str): world release/version identifier from `KirbyAmWorld.world_version` (for example, `0.2.0`), emitted for log/tracker/version diagnostics.
-- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`). Value `3` is reserved for legacy hidden seeds. The older YAML name `defeat_configured_area_boss` parses as value `2`. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
+- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`, `6=Capture the Flag`). Value `3` is reserved for legacy hidden seeds. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
+- `goal_flag_location_id` (int): the selected check address for goal 6 only. Treat it as a spoiler; show it only on an explicit `/goal reveal`.
 - `full_completion_version` (int): `1` for goal 5. Requires exact native room/chest/switch/shard/final-clear obligations, all 99 physical AP acknowledgements, and authenticated required unlock ownership. Vitality ownership is excluded. Missing/unknown versions disable this goal.
-- `physical_check_save_version` (int): `2` on new seeds, requiring marker `APFULL02` at ROM offset `0x1000018`; updated clients also accept the paired legacy `1`/`APFULL01`. Version 2 protects the authenticated save format used for both physical Hub/lever checks and cosmetic boss-sprite history. The latter never counts as physical progress. Old clients reject version 2 before gameplay polling/writes and their existing save writes are guarded by `APFULL01`, so they cannot overwrite a version-2 ROM’s checks. Use the updated KirbyAM APWorld/client with new patches.
+- `physical_check_save_version` (int): `2` on new seeds, requiring marker `APFULL02` at ROM offset `0x1000018`; older ROMs or slots must be regenerated. Version 2 protects the authenticated save format used for both physical Hub/lever checks and cosmetic boss-sprite history. The latter never counts as physical progress. Old clients reject version 2 before gameplay polling/writes and their existing save writes are guarded by `APFULL01`, so they cannot overwrite a version-2 ROM’s checks. Use the updated KirbyAM APWorld/client with new patches.
 - `required_area_bosses` (int): threshold from 1 to 8, default 3. Used only by `goal=4`; all other goals ignore it. Missing, malformed or out-of-range values disable count-goal reporting rather than defaulting.
 - `configured_area_boss` (int): concrete area-boss option (`0=King Golem`, `1=Moley`, `2=Kracko`, `3=Mega Titan`, `4=Gobbler`, `5=Wiz`, `6=Dark Meta Knight`, `7=Master Hand + Crazy Hand pair`). Only used when `goal` is `defeat_area_boss`. The literal YAML value `random` is resolved by Archipelago to one of these concrete values before generation.
 - `goal_configured_area_boss_key` (str | null): internal boss-defeat key selected for `defeat_area_boss` (`BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`). The field name is retained for compatibility. Default target is `BOSS_DEFEAT_3` (Master Hand + Crazy Hand pair).
 - `shards` (int): shard randomization mode.
 - `start_with_all_maps` (bool): when true, all map items are precollected and removed from randomized placement, and the BizHawk client reasserts all native area-map bits during gameplay reconciliation.
 - `random_starting_mirror` (bool): when true, the native starting exit needs its Hub Connection and the tutorial World Map chest supplies one eligible connection. Tracker schema 2 records this choice as `tracker.starting_mirror_tutorial_item`.
-- `kirby_color_catalog_version` (int): `4` enables the 65-color catalog after the client verifies the ROM extension marker `APCOL04\0` at file offset `0x1000000`. Catalog 3 retains IDs 0..26 and requires `APCOL03\0`; catalog 2 retains IDs 0..18 and requires `APCOL02\0`. Absent/legacy metadata keeps the native-only 14-color per-room pool. The 38 added colors use IDs 27..64 and require regenerated patches and an updated client. Custom logical IDs still use native fallback Pink and never become paint ownership/save IDs.
+- `kirby_color_catalog_version` (int): `4` enables the 65-color catalog after the client verifies the ROM extension marker `APCOL04\0` at file offset `0x1000000`. Only catalog 4 is supported. The catalog includes 14 native and 51 custom colors. Custom logical IDs still use native fallback Pink and never become paint ownership/save IDs.
 - `starting_kirby_color` (int): resolved Kirby starting color ID (`0..64` in catalog 4) after Archipelago option parsing. The ID and per-room mode are encoded into the ROM configuration; startup resolves precedence before creating Kirby.
 - `starting_kirby_color_name` (str): resolved Kirby starting color display name for logs/tracker surfaces.
 - `starting_kirby_color_randomize_on_room_transition` (bool): true when `starting_kirby_color` was configured as `random_color_per_room`. The connected BizHawk client keeps the first observed room as a baseline; each later native room-ID change chooses a different supported color, writes it to `starting_kirby_color_id`, and clears `starting_kirby_color_applied` so the payload refreshes Kirby's live OBJ and matching HUD BG palettes, including Pink. Reconnect alone does not reroll the color.
@@ -324,10 +332,10 @@ Server → Client: ConnectionRefused | Connected
 - `goal_game_protocol_version` (int): `3` enables sixteen Goal Game checks with `APGOAL3\0` at ROM offset `0x1000010`; version 1 single-save prototypes must regenerate.
 - `copy_ability_room_protocol_version` (int): `2` requires the native three-file Copy Room ROM capability and authenticated ownership mailbox; prototype version `1` must regenerate.
 - `starting_copy_ability_room_access` (bool): true only when the access item was explicitly precollected; false by default.
-- `health_protocol_version` (int): `2` for newly generated ROMs; requires the format-2 client and `KIRBYAM APV2` ROM header. Missing version identifies the legacy four-counter contract.
+- `health_protocol_version` (int): `2` for newly generated ROMs; requires the format-2 client and `KIRBYAM APV2` ROM header. Missing or different versions are rejected.
 - `hub_connection_protocol_version` (int): `2` for Hub seeds; requires ROM marker `APHUB02\0` at file offset `0x1000008`. Earlier Hub drafts without this version must regenerate seed and patch together.
-- `minimum_health` (int): starting HP capacity (`1..10`, default `6`), embedded in new ROMs for native initialization and reconciled by the connected client after the tutorial. This is not a current-HP floor. Legacy nonzero presets take precedence for old slots.
-- `maximum_health` (int): final HP capacity (`1..10`, default `10`). Must be at least `minimum_health` and no more than nine HP above it. The difference determines how many of the nine unique Vitality Counter items are generated. Legacy nonzero presets take precedence for old slots.
+- `minimum_health` (int): starting HP capacity (`1..10`, default `6`), embedded in new ROMs for native initialization and reconciled by the connected client after the tutorial. This is not a current-HP floor.
+- `maximum_health` (int): final HP capacity (`1..10`, default `10`). Must be at least `minimum_health` and no more than nine HP above it. The difference determines how many of the nine unique Vitality Counter items are generated.
 - `enable_traps` (bool): when true, trap items may appear in the randomized item pool.
 - `trap_fill_percentage` (int): percentage (`0..100`) of eligible filler slots that are replaced by trap items when `enable_traps` is true.
 - `enemy_health_multiplier` (int): generation-resolved enemy HP percentage (`50..500`, default `100`). The value is baked into the `.apkirbyam` patch procedure; the client receives it for diagnostics/logging only.
@@ -339,9 +347,9 @@ Server → Client: ConnectionRefused | Connected
 - `ability_randomization_no_ability_weight` (int): percentage chance from `0` to `100` that an included randomized enemy grant resolves to no ability instead of a copy ability. Default: `55`.
 - `ability_randomization_statues` (bool): include/exclude ordinary world statues; excluded statues remain native, including the Master Sword stand and all statues in the Copy Ability Room (native room 970). Shuffled world statues display the assigned ability using native or Aarcayne Art's custom tiles; Completely Random world statues show the question mark without revealing or changing the eventual grant. The matching runtime assignment mode and 19 native subtype grants are written to the immutable `APST01` seed config at ROM `0x100EE00`; Copy Ability Room grants use the unchanged stock ability table. Ability gating still applies.
 - `room_sanity` (bool): enables/disables the full room-visit location set (`Room X-<room code>`, 263 checks). The eight keyed-area hub landmarks remain active when this option is off.
-- `area_keys` (bool): default-on Area Key destination gates. Off removes the eight shuffled keys and the guaranteed Rainbow Route key and rebalances filler while retaining Hub, lever, ability and Dimension Mirror rules. Missing means enabled for older Area Key seeds.
+- `area_keys` (bool): default-on Area Key destination gates. Off removes the eight shuffled keys and the guaranteed Rainbow Route key and rebalances filler while retaining Hub, lever, ability and Dimension Mirror rules. The slot must provide an explicit boolean.
 - `starting_area_key_bitfield` (int): Area Key bits already owned at generation, including user starting inventory, the guaranteed Rainbow Route key and any early Moonlight Mansion fallback. Bits `1..9` correspond to Areas `1..9`; this value is zero when `area_keys` is false.
-- `core_landmark_location_ids` (list[int]): the eight always-active keyed-area hub landmark checks. The client polls only these room-visit bits when full Room Sanity is off; absence of this field preserves old-seed behavior.
+- `core_landmark_location_ids` (list[int]): the eight always-active keyed-area hub landmark checks. The client derives the canonical eight room-visit bits from its location catalog when full Room Sanity is off and filters reports against the server’s active locations. This exported list is informational and cannot suppress those checks.
 - `phone_protocol_version` (int): Phone ownership protocol version, currently 1 for all new seeds.
 - `starting_phone_access` (bool): whether precollected inventory grants Phone ownership.
 - `advanced_logic` (int): `0` off (default), `1` on. Enabling Advanced Logic allows only reviewed Crash-dependent traversal witnesses; it does not change physical ability sources or client permissions.
@@ -350,26 +358,21 @@ Server → Client: ConnectionRefused | Connected
 - `enemy_copy_ability_policy` (dict): deterministic policy payload used by runtime hooks. Rare Shuffled Room 4-16 fallbacks store the eligible donor enemy key as `room16_foley_swap`; this swaps that enemy type's grant with Foley's in the ROM, spoiler and tracker logic. Policies without the field retain their original assignments.
 - `candy912_linked_west_fuse` (optional bool): When no proven native Candy 9-12 chest route has a guaranteed local grant and minor chests are enabled, a separate top-level `true` records the seed’s Normal witness and writes `01 31 39 43` at ROM `0x1006FF8`. The default marker `00 31 39 43` leaves both fuses independent. The immutable seed value affects only the native west Bomb Block’s on-hit callback, not enemy grants or location receipts.
 - `ability_gateable_abilities` (list[str]): abilities from `data/abilities.json` that are marked `safe_to_gate`.
-- `ability_unlock_items` (dict[str, str]): all 25 ability item labels from `data/items.json`, including the starting abilities. Exported with either gating setting; `abilities.json` remains the runtime/gating policy source.
+- `ability_unlock_items` (dict[str, str]): all 25 ability item labels from `data/items.json`, including the starting abilities. Exported as informational metadata with either gating setting. The client gets unlock identities from the local item catalog and ownership from ReceivedItems. The `abilities.json` catalog continues to define gateability.
 - `stake_breaking_abilities` (list[str]): reusable hammer-peg/stake ability group used by transition logic (currently `Hammer`, `Master`, `Smash`, `Stone`).
-- `stake_gated_transitions` (list[str]): directional entrance names that require the shared hammer-peg/stake gate, derived from room-level `transitions` overrides in `data/regions/rooms.json`.
+- `stake_gated_transitions` (list[str]): directional entrance names that require the shared hammer-peg/stake gate, derived from the normalized directional `exits` requirements in the region JSONs.
 - `locations` (dict): tracker-facing location metadata keyed by KirbyAM location key.
 - `rooms` (dict): tracker-facing room metadata keyed by room region key, exported regardless of `room_sanity` option.
 - `unique_items` (list[str]): tracker-facing list of KirbyAM unique item labels.
 
-Minny traversal compatibility:
-- Minny is invariant and is no longer a configurable randomization source. The removed top-level `ability_randomization_minny` option is not emitted. The nested policy retains a false legacy field for older consumers; old `include_minny` builder arguments are accepted but ignored.
-- New static patch plans omit Minny from randomized assignments and always write zero to its legacy ROM option word and exclude its native type from the source bitmap. This applies to newly generated ROMs. Old already-randomized ROMs are not repaired by ignoring an old slot key: regenerate/repatch from the supported original ROM.
-- Mini remains in unrelated enemy output pools. Regular statues retain the previous default pool, excluding Mini. No general randomization option was removed.
+Minny always grants Mini:
+- Minny is excluded from randomized assignments and from the native enemy-source bitmap. The generator writes zero to its reserved ROM option word. No YAML option or slot flag changes this behavior.
+- Mini can still appear in unrelated enemy output pools; the default world-statue pool excludes it.
 - See `docs/traversal-logic.md` for exact activated routes and remaining draft acceptance gaps.
-
-Compatibility note (Issue #398 option-key reorganization):
-- Legacy keys `enemy_copy_ability_randomization`, `randomize_boss_spawned_ability_grants`, and `randomize_miniboss_ability_grants` are intentionally not emitted in `slot_data` during the pre-public (`< v0.1.0`) phase.
-- Canonical keys are `ability_randomization_mode`, `ability_randomization_boss_spawns`, `ability_randomization_minibosses`, `ability_randomization_passive_enemies`, `ability_randomization_no_ability_weight`, and `ability_randomization_statues`.
-- If compatibility aliases are needed after public release, this section will be updated with an explicit deprecation/removal timeline.
 
 Goal runtime behavior contract:
 - Goal mode `full_completion` reports the addressless `GOAL_100_PERCENT` event through `CLIENT_GOAL` directly after its conditions pass. Native AI10000 alone is insufficient. See [the full completion contract and acceptance limits](dev-docs/full-completion.md).
+- Goal mode `capture_the_flag` reports completion only when the client has physical proof for the selected check in this authenticated slot and the server has acknowledged that check. A check registered by collect or release without physical proof is not enough.
 - Goal mode `dark_mind` reports completion after the native Dark Mind clear signal.
 - Goal mode `defeat_any_area_boss` reports completion after the first acknowledged area-boss defeat check in `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`.
 - Goal mode `defeat_area_boss` reports completion after the selected boss-defeat target is acknowledged by the server; the client resolves the target from `goal_configured_area_boss_key`. Setting `configured_area_boss` to the literal `random` uses Archipelago's standard `Choice` randomization and still emits one concrete target.
@@ -381,19 +384,23 @@ Count-goal contract (`goal=4`):
   Dark Mind, minibosses, Mirror Shards and received items do not. Server-restored checks retain credit, as in other boss goals.
 - The selected locked goal event is reachable when at least N distinct boss locations are reachable in AP logic.
   Unselected goal events remain inert. The count is an alternative goal, never an extra requirement for other modes.
-- Reuse normal goal reporting: addressless events send `CLIENT_GOAL` after the boss checks are acknowledged;
-  a server-exposed numeric goal must itself be acknowledged first. `/goal` only displays the requirement.
+- The client sends `CLIENT_GOAL` after the required physical boss checks are acknowledged. `/goal` only displays the requirement.
 - Use the updated KirbyAM APWorld/client for count-goal seeds. Older clients interpret unknown goal values as Dark Mind;
   the framework minimum-client version does not enforce a KirbyAM plugin version. Updated clients disable reporting
-  for missing, malformed or unknown goal values. Existing seeds with goals 0–3 need no count field.
+  for missing, malformed or unknown goal values. Goals 0–2 do not use the count field.
 
-Legacy goal compatibility:
-- New generation does not emit goal value `3` or `goal_hidden_area_boss_key`. The client still accepts those fields from already-generated `defeat_random_hidden_area_boss` seeds and maps them through the retained legacy goal metadata entry.
+Retired goal value:
+- Goal value `3` and `goal_hidden_area_boss_key` are not supported by the current client. Regenerate those seeds using `goal: defeat_area_boss` with `configured_area_boss: random`.
 
-Legacy slots may additionally contain `one_hit_mode`: `0` selects custom/default bounds, `1` selects 1/1, and `2` selects 1/5. New generation converts the hidden YAML alias into canonical bounds and omits this slot-data key. Clients retain support for previously generated slots.
+Seed health is defined by the canonical minimum and maximum fields only.
 
 DeathLink runtime behavior contract:
-- Incoming DeathLink packets (`Bounced` with `DeathLink` tag) are queued and only applied when gameplay-active gate is true.
+- Incoming DeathLink packets (`Bounced` with `DeathLink` tag) are queued and only applied when gameplay-active gate is true. Echoes of locally sent events are ignored, including after a transport reconnect for the same authenticated slot.
+- Replays are identified by sender and timestamp together, not by comparing
+  wall clocks. The client remembers up to 64 incoming and 64 outgoing event
+  identities, and retains the pending defeat across transport reconnects for
+  the same authenticated session. A different session clears them; multiple
+  arrivals before gameplay resumes can coalesce into one pending defeat.
 - Application writes `kirby_hp_native` to `0` to trigger local defeat.
 - Outgoing DeathLink uses alive->dead transitions on `kirby_hp_native` and sends once per transition.
 - Outgoing DeathLink cause text is selected randomly from `worlds/kirbyam/data/deathlink_flavor_text.json`.
@@ -406,18 +413,17 @@ DeathLink runtime behavior contract:
 - Any `no_extra_lives` runtime diagnostics are emitted as file-only logs (`NoStream=True`).
 
 `minimum_health` / `maximum_health` runtime behavior contract:
-- New generation uses only the canonical health pair. The hidden legacy YAML alias normalizes `exclude_vitality_counters` to 1/1 and `include_vitality_counters` to 1/5, warns, and is not emitted in slot data.
+- Only the canonical health pair is supported. Use explicit 1/1 or 1/5 bounds in place of retired one-hit presets.
 - `1 <= minimum_health <= maximum_health <= 10` is required after normalization. All 55 ordered pairs are supported by format 2; the difference is the number of unique Vitality Counters.
 - Equal bounds generate no Vitality Counter items. Fixed 1/1 also removes healing filler; starts at 1 HP remove Health Down Trap. Vitality Chest checks remain available.
 - Generation keeps the first `maximum - minimum` stable unique Vitality Counter IDs (`3860018..3860021`, then `3860224..3860228`), each exactly once; unused counter slots receive filler/traps under the existing fill policy. All four vitality-chest locations remain. The first four IDs and physical locations remain unchanged; five additional unique identities provide the wider ranges.
-- The retained mailbox word at 0x54 carries trap suppression derived from minimum health, not a second health setting. Legacy slots preserve their preset semantics.
+- The retained mailbox word at 0x54 carries trap suppression derived from minimum health, not a second health setting.
 - During active gameplay, the connected BizHawk client bounds native vitality to `maximum - minimum` and sets player 0's capacity to `minimum + bounded_vitality`. Alive HP above that cap is clamped. When raising native capacity (for example, an 8 HP start over the native 6 HP start), the same increase is applied to alive HP, preserving the existing damage deficit. An already-correct cap does not heal on repeated polls. Dead/negative HP is never revived.
 - HP/cap/vitality writes are guarded by the exact read snapshot so an intervening hit, death, respawn, or item delivery is not overwritten. A failed guard waits for a fresh read on the next gameplay tick.
-- The default `6..10` range keeps four upgrades. Older slot data omitting both new keys resolves to the defaults; legacy One-Hit values still take precedence. Invalid health pairs received in slot data cause no health writes.
+- The default `6..10` range keeps four upgrades. Invalid health pairs received in slot data cause no health writes.
 - Format 2 embeds the resolved bounds in the existing health config ROM word for native initialization. The connected client reconciles AP ownership after the tutorial. This option consolidation adds no new mailbox ABI, ROM hook or native save field. Runtime acceptance remains separate from host tests.
-- Custom `1..1` health also excludes healing filler; custom starts at 1 HP exclude Health Down Trap from selection just like legacy One-Hit presets.
+- Custom `1..1` health also excludes healing filler; custom starts at 1 HP exclude Health Down Trap from selection.
 - Dead/negative HP states (`current_hp <= 0`) are preserved; only alive Kirby's HP is clamped.
-- Any `one_hit_mode` runtime diagnostics are emitted as file-only logs (`NoStream=True`).
 ```
 
 **Preconditions before gameplay watchers run:**
@@ -468,7 +474,7 @@ Fail-open behavior:
 |---|---|
 | Location checks | Level-based poll resends any RAM-derived checks missing from `checked_locations`. |
 | Item delivery | Cursor rewind still uses ROM `debug_item_counter`; forward reconciliation is only trusted as a pending-delivery ACK signal (`flag == 0` while delivery is pending). |
-| Goal reporting | Idempotent: for current shipped worlds, the client re-sends `CLIENT_GOAL` on reconnect when `finished_game` is set. If a future world exposes a numeric goal location, the client falls back to goal-location acknowledgement before `CLIENT_GOAL`. |
+| Goal reporting | Idempotent: the client re-sends `CLIENT_GOAL` on reconnect when `finished_game` is set. Normal addressed checks still require their own server acknowledgement when a goal depends on them. |
 | Boss probe | Probe snapshot and staged room-scoped fallback checks re-baseline on BizHawk stream-identity change (reconnect safe). |
 | Watcher transient state | On first tick after AP session becomes ready (`server/socket/slot_data`), reconnect diagnostics/probe caches are reset to clean baselines. |
 
@@ -705,17 +711,9 @@ Other player-visible client popups:
 
 **Client StatusUpdate:**
 ```python
-# Current shipped worlds convert the goal location into an addressless runtime
-# event, so the client sends CLIENT_GOAL directly.
-if native_signal_active_for_selected_goal and goal_location_is_addressless:
-    send StatusUpdate(status=CLIENT_GOAL)
-
-# Compatibility path for future world versions that expose a numeric goal
-# location to the server.
-if native_signal_active_for_selected_goal and goal_location_is_numeric:
-    send LocationChecks([goal_location_id])
-
-if goal_location_id in checked_locations:
+# The selected goal is an addressless event. Check its full requirements,
+# including any physical-check acknowledgements, before reporting completion.
+if selected_goal_requirements_pass:
     send StatusUpdate(status=CLIENT_GOAL)
 ```
 
@@ -810,9 +808,16 @@ hooks, source provenance, and remaining emulator acceptance checks.
 Use a fresh native save for every generated ROM/seed. Resume only that seed's
 save; importing vanilla or another seed's save is unsupported. Native saves
 have no AP seed identifier, so their origin cannot be inferred automatically.
-Recovery reads only after authentication/gameplay gating (tutorial polling is
-limited to its map) and intersects the active server locations. No saved native
-bits are cleared or reinterpreted as item ownership.
+Recovery uses the accepted `Connected` packet for the exact AP socket and
+slot, plus the verified ROM and emulator transport. The AP socket must still be
+open; the closing handshake is not an active session. A late pending status
+from the login send cannot undo that receipt; an open replacement socket with
+retained slot data cannot supply one. The watcher checks the same binding
+around awaited gameplay I/O, so a read from an old slot or ROM cannot publish
+checks or drive a write in a new one. Preserve queued same-slot DeathLink
+events when an interrupted poll has not delivered them. Recovery intersects
+the active server locations (tutorial polling stays limited to its map).
+No saved native bits are reinterpreted as item ownership.
 
 After index-zero `ReceivedItems`, the complete authenticated history defines
 unique Vitality ownership, including duplicates and precollects. The client
@@ -837,14 +842,12 @@ counter counts only applied requests and can lag when known receipts are skipped
 Bit 31 at `delivered_vitality_item_bits` marks the prefixed cursor format. The
 client sets it with an atomic guarded write only after the payload has initialized
 and the received counter, persisted index and incoming flag are all zero. It is
-preserved while reconciling the nine low Vitality identity bits (four for legacy ROMs), along with all other reserved high bits. A marked live
-cursor resumes normally on reconnect. With a starting-item prefix, an unmarked
-nonzero cursor is ambiguous and pauses work with a restart message; the client
-never guesses an offset or silently skips starting items. Cold-start the ROM
-from its same-seed native save and do not load a legacy savestate. If the client
-survives this transition, known ordinary-history consumable ACK indices shift
-by the starting-prefix length. This does not add durable consumable receipt
-storage or promise recovery from power loss before saving.
+preserved while reconciling the nine low Vitality identity bits, along with the
+other reserved high bits. A marked live cursor resumes normally on reconnect.
+An unmarked nonzero cursor pauses work with a restart message; the client
+does not translate its indices. Cold-start the current ROM from its same-seed
+native save rather than loading an old savestate. This does not add durable
+consumable receipt storage or promise recovery from power loss before saving.
 
 Stock Connect/Sync sends no `ReceivedItems` packet for a truly empty history.
 The client therefore leaves native Vitality state unchanged until an actual
@@ -864,18 +867,17 @@ that save needs authenticated AP history replay; immediate power-loss persistenc
 is not guaranteed. Host SRAM-integrity tests do not certify emulator save/load.
 
 
-### Format-2 health compatibility (#947)
+### Format-2 health contract (#947)
 
 New patches use the 12-byte GBA title `KIRBYAM APV2` and recompute the header
 checksum. The game code, maker, seed authentication token and save layout remain
 unchanged. The ROM word at `0x0815F690` is `0xA902MMmm`, where `mm` and `MM`
-are the resolved minimum and maximum. One-Hit presets resolve to 1/1 and 1/5.
+are the resolved minimum and maximum.
 The client requires slot `health_protocol_version=2` and exact matching bounds.
 It rechecks title/config/authentication before every watcher iteration, before
 runtime flags, DeathLink, location reports or mailbox writes. Mismatches pause
-writes and require regeneration/update. Older clients reject the new title.
-New clients retain the legacy title/four-counter slot contract; they do not
-apply nine-bit ownership to an old ROM.
+writes and require regeneration with the matching APWorld/client. The old
+ROM title and four-counter slot contract are not supported.
 
 The native initializer reads these bounds before the client connects. Its u16
 saved count remains unchanged on initialization. The collection-room getter
@@ -989,7 +991,7 @@ acknowledges an additional trap without restarting Sleep.
 
 This trap retains the existing incoming flag and receipt index until the main-thread scheduler wrapper observes native warp-star charge enter takeoff (or safely observes Kirby already in the hub). The input mailbox poll leaves it pending. Scripts, pause, death, demo, multiplayer and transition states defer it. Its client ACK timeout retains the flag instead of clearing/reoffering it; later receipts remain ordered behind it. It is transient/non-replayable after observed ACK, and uses the existing ambiguous-receipt recovery after process loss. No mailbox or native save layout changes. See [native evidence and emulator acceptance](dev-docs/hub-teleport-trap.md).
 
-Hub draft compatibility: IDs 3860401–3860415 and ownership/scratch words at `0x0203B134`/`0x0203B138` supersede earlier #932 IDs 3860041–3860055 and words at `0x0203B0C0`/`0x0203B0C4`. Regenerate old draft seeds and ROM patches together; do not reconnect an old draft seed with this client. The gap `0x0203B0C0..0x0203B133` is reserved for #908, whose Area Key and telemetry implementation is not included here.
+Hub draft compatibility: IDs 3860401–3860415 and ownership/scratch words at `0x0203B134`/`0x0203B138` supersede earlier #932 IDs 3860041–3860055 and words at `0x0203B0C0`/`0x0203B0C4`. Regenerate old draft seeds and ROM patches together; do not reconnect an old draft seed with this client. Area Key and telemetry fields in `0x0203B0C0..0x0203B133` are listed in the memory map above.
 
 
 ## Hub physical-check save format (version 2)
@@ -1037,8 +1039,8 @@ The ROM capability marker `APCPY04\0` is at file offset `0x100FFD4`, immediately
 before the existing source configuration. Slots require
 `copy_ability_room_protocol_version: 2`. Prototype version 1, mixed ROM/slot
 capabilities and a shared-save slot fail closed. Regenerate seeds and patches
-and update clients together. Legacy slots without this item retain their matching
-legacy ROM support.
+and update clients together. Slots missing the Copy Ability Room protocol are
+not supported.
 
 The runtime uses `0x0203B13C`–`0x0203B15F` for nine 32-bit context words:
 `epoch`, `serial`, `slot`, `dirty`, `loaded_slot`, `task`, `owned`, `cookie`,
@@ -1140,10 +1142,10 @@ acceptance of the integrated three-file payload remains outstanding.
 All newly generated slots carry `phone_protocol_version: 1` and
 `starting_phone_access` as an exact boolean from actual precollected ownership.
 They require authenticated Copy Room protocol 2 and matching `APPHN01` enabled ROM
-configuration. Historical disabled slots omit both fields and the Phone tracker label.
-New patch archives retain the disabled base guard, then compare the final Phone
-configuration with the exact 12-byte enabled `phone_config.bin` seed intent after every
-token/header write. Historical archives retain their saved procedure.
+configuration. Old slots without this contract are not supported.
+Patch archives validate the disabled base marker, then compare the final Phone
+configuration with the exact 12-byte enabled `phone_config.bin` seed intent
+after applying tokens and updating the header.
 Ownership gates new local single-player R calls only; L return and tutorial calls
 remain native. Complete-history, pairing and three-file persistence fences are unchanged.
 
@@ -1210,12 +1212,26 @@ its native map unlock and also reports its original Archipelago check
 Hub Connection, including the new Room 1-01 Mirror - Hub Connection (3860416). An alternate
 connection that also requires an Area Key is ineligible while keys are enabled.
 The selected copy is locked at the chest, not added to starting inventory or
-duplicated in the pool. When a from-pool plando could use one of those items,
-the chest stays reserved until the plan is applied. The draw then uses only
-still-available connections owned by this player, including when a plan puts
-their item in another world. If no eligible item remains, generation stops
-with an explicit error. To plando a different reward at the tutorial chest,
-disable Random Starting Mirror.
+duplicated in the pool. Without a potential pool-backed plando conflict, the
+world locks it while building the item pool. Otherwise it keeps the chest
+reserved and first tries to lock a legal player-owned copy outside every
+active plan. If a plan only needs some of its alternatives and no unplanned
+reward is available, Kirby can defer the draw. It freezes a whitelist of
+legal copies unaffected by Item Link before links run and then draws from
+that whitelist after plando. The worst-case plan count must leave at least
+one whitelisted copy; a new link replacement is never a tutorial fallback.
+
+For a deferred draw, Archipelago resolves `early_locations` and
+`non_early_locations` from the opening state without assuming the unresolved
+tutorial reward. Kirby checks actual Item Link grants and private inventory
+before normal fill. The same audit checks coded pool-backed items, not only
+connections, even when the plando warning mode is silent. A real random
+refill can count toward inventory; a possible refill cannot. An explicit off-pool placement only
+counts toward the audit when Archipelago's result proves it; use distinct
+targets if otherwise-ambiguous optional off-pool and from-pool blocks request
+the same item. Leave one legal local connection available, exclude a needed
+copy from Item Link, or disable Random Starting Mirror if no safe reward is
+possible. Disable it also to plando another reward at this chest.
 
 The existing configuration word at ROM offset `0x15F688` uses bit 1 for this
 option; bit 0 continues to control Area Keys independently. Hub ownership

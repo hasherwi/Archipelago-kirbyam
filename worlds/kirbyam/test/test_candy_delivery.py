@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from NetUtils import NetworkItem
 
-from ..candy import CANDY_EXCLUDED_ROOMS, CANDY_ITEM_ID
+from ..receipts import CANDY_EXCLUDED_ROOMS, CANDY_ITEM_ID
 from ..receipts import ReceiptJournal, receipt_key
 from .test_receipt_journal import receipt_env, make_client, tick, drain  # noqa: F401
 from .test_reset_counter_gaps import Mailbox

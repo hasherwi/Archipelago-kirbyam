@@ -264,7 +264,9 @@ def test_short_bonkers_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, 
         result = graph.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node == wanted and p.carried_room_transitions == 2 for p in result.positions)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True).reaches(wanted)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(wanted) is (
+                not gating and missing == "UFO Ability"
+            ), missing
         for edge in graph.routes:
             isolated = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not isolated.evaluate(resolver, owned, bool(gating)).reaches(wanted)

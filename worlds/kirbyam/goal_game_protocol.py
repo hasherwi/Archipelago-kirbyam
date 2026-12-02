@@ -1,11 +1,12 @@
 """Goal Game completion flags in the authenticated native three-file save."""
 import base64
 
-from worlds import _bizhawk as bizhawk
+from . import runtime_session as runtime
 from .copy_room_protocol import (
     COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
 )
 
+GOAL_PROTOCOL_VERSION = 3
 GOAL_MARKER_OFFSET = 0x1000010
 GOAL_MARKER = b'APGOAL3\0'
 GOAL_LOCATION_BASE = 3960700
@@ -13,18 +14,18 @@ GOAL_RECORD_ADDRESS = 0x02028C68
 
 
 def goal_slot_version(slot: dict) -> int:
-    version = slot.get('goal_game_protocol_version', 0)
-    if type(version) is not int or version not in (0, 3):
+    version = slot.get('goal_game_protocol_version')
+    if type(version) is not int or version != GOAL_PROTOCOL_VERSION:
         raise ValueError('unsupported Goal Game protocol; regenerate seed and patch')
-    if version and copy_room_slot_version(slot) != 2:
-        raise ValueError('Goal Games require the authenticated native save context')
+    copy_room_slot_version(slot)
     return version
 
 
 async def poll_goal_games(ctx) -> set[int] | None:
     slot = getattr(ctx, 'slot_data', None)
-    if not isinstance(slot, dict) or not goal_slot_version(slot):
+    if not isinstance(slot, dict):
         return
+    goal_slot_version(slot)
     session = _session(ctx)
     server = getattr(ctx, 'server', None)
     socket = getattr(server, 'socket', None)
@@ -36,11 +37,11 @@ async def poll_goal_games(ctx) -> set[int] | None:
         return
     if len(auth) != 16:
         return
-    raw = await bizhawk.read(ctx.bizhawk_ctx, [
+    raw = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 36, 'System Bus'),
         (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (0xF00000, 16, 'ROM'),
     ])
-    fence = await bizhawk.read(ctx.bizhawk_ctx, [
+    fence = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 12, 'System Bus'),
         (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (0xF00000, 16, 'ROM'),
     ])
@@ -63,5 +64,5 @@ async def poll_goal_games(ctx) -> set[int] | None:
     checks = {GOAL_LOCATION_BASE + bit for bit in range(16) if bits & (1 << bit)}
     missing = sorted(checks & set(ctx.missing_locations) - set(ctx.checked_locations))
     if missing:
-        await ctx.send_msgs([{'cmd': 'LocationChecks', 'locations': missing}])
+        await runtime.send_msgs(ctx, [{'cmd': 'LocationChecks', 'locations': missing}])
     return checks

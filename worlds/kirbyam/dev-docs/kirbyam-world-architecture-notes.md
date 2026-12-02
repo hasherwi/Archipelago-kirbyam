@@ -597,7 +597,7 @@ That is the core design principle: native gameplay events still happen, but Arch
 
 ### Payload Build And Patch Refresh
 
-`build.py` is the local packager for the APWorld. It can optionally call `kirby_ap_payload/patch_rom.py` to rebuild `data/base_patch.bsdiff4` from a clean ROM, then zip the world into `kirbyam.apworld`.
+`build.py` is the local packager for the APWorld. It can optionally call `kirby_ap_payload/patch_rom.py` to rebuild `data/base_patch.bsdiff4` from a clean ROM, then zip the world into `kirbyam.apworld`. Both build and install validate the staged ZIP before replacing a previous package. This checks the member set, Python syntax, JSON syntax, and base patch structure without executing archive code. The packaged generation tests separately start the stock loader and build seeds from the ZIP to catch runtime and catalog-schema failures.
 
 Important details:
 

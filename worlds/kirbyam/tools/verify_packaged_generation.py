@@ -2,24 +2,28 @@
 
 Run with the selected AP runtime as cwd and its Python interpreter. The runtime
 must load only the candidate Kirby APWorld (no loose Kirby world). --output keeps
-summaries and any failing case; successful temporary archives are removed after
-checking their multidata and embedded patch bytes. No ROM or emulator is used.
+summaries and unexpected failures; verified cases are removed after checking
+their archive or their exact expected rejection. No ROM or emulator is used.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import io
 import itertools
 import json
 import logging
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import time
-import importlib
 import zipfile
+
+
+_ROOM16_ZERO_ABILITY = "room16_shuffled_no_ability"
 
 
 def matrix_cases():
@@ -31,8 +35,8 @@ def matrix_cases():
         yield index, {
             'goal': goal, 'configured_area_boss': boss, 'room_sanity': rooms,
             'shards': shards, 'ability_gating': gating, 'start_with_all_maps': maps,
-            'minimum_health': lo, 'maximum_health': hi, 'one_hit_mode': index % 3,
-            'starting_kirby_color': ([*range(27), 'random', 'random_color_per_room'])[index % 29],
+            'minimum_health': lo, 'maximum_health': hi,
+            'starting_kirby_color': ([*range(65), 'random', 'random_color_per_room'])[index % 67],
             'no_extra_lives': (index // 2) % 2, 'enable_traps': index % 2,
             'trap_fill_percentage': (0, 1, 25, 99, 100)[index % 5],
             'enemy_health_multiplier': (50, 100, 500)[index % 3],
@@ -46,13 +50,61 @@ def matrix_cases():
         }
 
 
+def current_feature_cases():
+    """Small package smoke set covering the current goals and option edges."""
+    baseline = next(matrix_cases())[1]
+    cases = (
+        dict(goal=4, required_area_bosses=3, area_keys=0, advanced_logic=1,
+             minimum_health=1, maximum_health=1, starting_kirby_color=64),
+        dict(goal=5, area_keys=1, room_sanity=1, minimum_health=6, maximum_health=10),
+        dict(goal=6, area_keys=1, ability_gating=1, random_starting_abilities=2,
+             enable_traps=1, exclude_trap_types=["Bomb Trap"], trap_fill_percentage=100,
+             starting_kirby_color="random_color_per_room"),
+    )
+    return [(index, {**baseline, **options}) for index, options in enumerate(cases, start=1000)]
+
+
+def player_profiles(options, players):
+    """Yield the actual per-player options, including heterogeneous slots."""
+    yield dict(options)
+    if players == 2:
+        yield dict(options, room_sanity=1-options['room_sanity'], minimum_health=1,
+                   maximum_health=10)
+
+
+def expected_rejection(profiles):
+    """The matrix's non-completion, standard-logic Room16 has no local carrier."""
+    if any(profile['room_sanity'] and profile['ability_randomization_mode'] == 1
+           and profile['ability_randomization_no_ability_weight'] == 100
+           for profile in profiles):
+        return _ROOM16_ZERO_ABILITY
+    return None
+
+
+def verify_generation(generate, rejection_type, expected):
+    """Only accept the exact documented source-planning rejection."""
+    try:
+        generate()
+    except rejection_type as error:
+        if expected is None or getattr(error, '_kirby_source_planning', None) != (
+            expected, {'full_completion': False}
+        ):
+            raise
+        return False
+    if expected is not None:
+        raise AssertionError(f'Generation succeeded but expected {expected}')
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apworld', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seeds', type=int, nargs='+', default=[935, 202610120972, 0])
     parser.add_argument('--limit', type=int)
-    parser.add_argument('--copy-room-precollection', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--copy-room-precollection', action='store_true')
+    mode.add_argument('--current-features', action='store_true')
     args = parser.parse_args()
     # Resolve the AP runtime, not the directory containing this verification tool.
     sys.path.insert(0, str(Path.cwd()))
@@ -65,6 +117,7 @@ def main():
     import Utils
     import worlds.kirbyam as world_module
     from worlds.kirbyam.data import LocationCategory, data
+    from worlds.kirbyam.logic_aware_shuffle import KirbyAmRoom16SourceError
     from MultiServer import Context
 
     package = args.apworld.resolve()
@@ -82,7 +135,10 @@ def main():
         cases = [(index, {**baseline, 'room_sanity': index,
                           'start_inventory': {'Copy Ability Room Access': 1}})
                  for index in range(2)]
+    if args.current_features:
+        cases = current_feature_cases()
     passed = slots = 0
+    rejections = []
     coverage: dict[str, set[str]] = {}
     started = time.monotonic()
     logging.disable(logging.CRITICAL)
@@ -94,12 +150,8 @@ def main():
             case_root = Path(tempfile.mkdtemp(prefix=f'case-{index}-{seed}-', dir=args.output))
             player_dir = case_root / 'players'
             player_dir.mkdir()
-            for player in range(1, players + 1):
-                selected = dict(options)
-                if player == 2:
-                    # Include heterogeneous room-sanity and health within multiworlds.
-                    selected.update(room_sanity=1-options['room_sanity'], minimum_health=1,
-                                    maximum_health=10, one_hit_mode=0)
+            profiles = list(player_profiles(options, players))
+            for player, selected in enumerate(profiles, start=1):
                 (player_dir / f'{player}.yaml').write_text(yaml.safe_dump({
                     'name': f'Probe{player}', 'game': 'Kirby & The Amazing Mirror',
                     'Kirby & The Amazing Mirror': selected,
@@ -111,7 +163,12 @@ def main():
                 ])
                 settings.weights_file_path = settings.meta_file_path = None
                 settings.race = False
-                Main.main(*Generate.main(settings))
+                rejection = expected_rejection(profiles)
+                if not verify_generation(lambda: Main.main(*Generate.main(settings)), KirbyAmRoom16SourceError,
+                                         rejection):
+                    rejections.append({'case': index, 'seed': seed, 'players': players, 'reason': rejection})
+                    shutil.rmtree(case_root)
+                    continue
                 archives = list((case_root / 'output').glob('*.zip'))
                 assert len(archives) == 1
                 with zipfile.ZipFile(archives[0]) as archive:
@@ -120,8 +177,12 @@ def main():
                     assert len(md) == 1 and len(patches) == players
                     decoded = Context.decompress(archive.read(md[0]))
                     for player in range(1, players + 1):
+                        assert tuple(decoded['minimum_versions']['clients'][player]) == (0, 6, 8)
                         actual = set(decoded['locations'][player]) & room_ids
                         slot = decoded['slot_data'][player]
+                        expected_health = profiles[player - 1]
+                        assert (slot['minimum_health'], slot['maximum_health']) == (
+                            expected_health['minimum_health'], expected_health['maximum_health'])
                         assert slot['copy_ability_room_protocol_version'] == 2
                         expected_start = args.copy_room_precollection
                         assert slot['starting_copy_ability_room_access'] is expected_start
@@ -141,7 +202,6 @@ def main():
                 print(f'FAIL case={index} seed={seed} players={players}; retained {case_root}', flush=True)
                 raise
             else:
-                import shutil
                 shutil.rmtree(case_root)
                 passed += 1
                 slots += players
@@ -149,6 +209,7 @@ def main():
                 print(f'PASS archives={passed} slots={slots}', flush=True)
     result = {'runtime': Utils.__version__, 'artifact_sha256': hashlib.sha256(package.read_bytes()).hexdigest(),
               'cases': len(cases), 'seeds': args.seeds, 'archives': passed, 'slots': slots,
+              'expected_rejections': rejections,
               'seconds': round(time.monotonic()-started, 2),
               'option_values': {k: sorted(v) for k, v in coverage.items()},
               'scope': 'Cartesian graph factors; cycling other boundaries, not all option tuples or seeds'}

@@ -4,9 +4,9 @@ import json
 import logging
 from time import perf_counter
 from contextlib import contextmanager
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
 
-from Options import OptionError
+from Options import Option, OptionError
 
 # Get or create logger for Kirby & The Amazing Mirror
 logger = logging.getLogger("Kirby & The Amazing Mirror")
@@ -72,6 +72,34 @@ def generation_stage(
         yield stage_logger
 
 
+def _rolled_option_value(value: Any) -> Any:
+    if isinstance(value, Option):
+        return _rolled_option_value(value.value)
+    if isinstance(value, set):
+        return sorted(value)
+    if isinstance(value, dict):
+        return {key: _rolled_option_value(entry) for key, entry in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_rolled_option_value(entry) for entry in value]
+    return value
+
+
+def log_rolled_options(world) -> None:
+    # The fuzzer uses this independently of the terminal rejection proof.
+    # Emit before Kirby changes resolved player options for runtime generation.
+    options = {
+        name: _rolled_option_value(option)
+        for name, option in vars(world.options).items()
+        if isinstance(option, Option)
+    }
+    options["game"] = world.game
+    logger.info(
+        "P%s Rolled options (%s/%s): %s",
+        world.player, world.player_name, world.game,
+        json.dumps(options, sort_keys=True, ensure_ascii=True, default=str),
+    )
+
+
 def log_generation_start(player: int, player_name: str, options: dict) -> None:
     """Log the start of world generation."""
     logger.info(f"[P{player}] === KirbyAM Generation Start ===")
@@ -123,7 +151,7 @@ _DIAGNOSTIC_OPTIONS = (
     "ability_randomization_statues", "ability_randomization_minibosses",
     "ability_randomization_boss_spawns", "ability_randomization_passive_enemies",
     "ability_gating", "advanced_logic", "area_keys", "accessibility", "goal", "room_sanity",
-    "minimum_health", "maximum_health", "one_hit_mode", "enemy_health_multiplier",
+    "minimum_health", "maximum_health", "enemy_health_multiplier",
 )
 GENERATION_DIAGNOSTIC = "KirbyAM generation diagnostic: "
 

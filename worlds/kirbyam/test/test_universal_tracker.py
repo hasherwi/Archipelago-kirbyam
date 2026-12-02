@@ -82,6 +82,21 @@ def test_missing_or_malformed_tracker_data_fails_explicitly(slot):
         KirbyAmWorld.interpret_slot_data(slot)
 
 
+@pytest.fixture(scope="module")
+def generated_seed_slot():
+    """Share serialized seed data, never the mutable slot or multiworld."""
+    slots: dict[tuple, str] = {}
+
+    def fresh(**options):
+        key = tuple(sorted(options.items()))
+        if key not in slots:
+            world = setup_multiworld(KirbyAmWorld, seed=1054, options=options).worlds[1]
+            slots[key] = json.dumps(world.fill_slot_data())
+        return json.loads(slots[key])
+
+    return fresh
+
+
 @pytest.mark.parametrize(("seed_options", "path", "replacement", "error"), [
     ({"goal": "defeat_area_boss"}, ("tracker", "options", "goal"), 1, "goal"),
     ({"goal": "defeat_any_area_boss"}, ("tracker", "options", "goal"), True, "goal"),
@@ -96,11 +111,10 @@ def test_missing_or_malformed_tracker_data_fails_explicitly(slot):
     ({"goal": "defeat_area_boss", "configured_area_boss": "king_golem"},
      ("configured_area_boss",), False, "configured area boss"),
 ])
-def test_tracker_and_live_client_reject_disagreeing_goal_contract(seed_options, path, replacement, error):
+def test_tracker_and_live_client_reject_disagreeing_goal_contract(generated_seed_slot, seed_options, path, replacement, error):
     from ..client import _current_seed_slot
 
-    world = setup_multiworld(KirbyAmWorld, seed=1054, options=seed_options).worlds[1]
-    slot = json.loads(json.dumps(world.fill_slot_data()))
+    slot = generated_seed_slot(**seed_options)
     assert _current_seed_slot(slot)
     assert KirbyAmWorld.interpret_slot_data(slot) == slot
     parent = slot
@@ -110,6 +124,83 @@ def test_tracker_and_live_client_reject_disagreeing_goal_contract(seed_options, 
     assert not _current_seed_slot(slot)
     with pytest.raises(ValueError, match=f"Invalid Kirby tracker {error}"):
         KirbyAmWorld.interpret_slot_data(slot)
+
+
+@pytest.mark.parametrize(("field", "changed_nested"), [
+    ("room_sanity", 0),
+    ("area_keys", 0),
+    ("ability_gating", 0),
+    ("advanced_logic", 0),
+    ("random_starting_mirror", 0),
+    ("start_with_all_maps", 1),
+    ("shards", 0),
+    ("ability_randomization_mode", 1),
+    ("ability_randomization_statues", 1),
+    ("ability_randomization_boss_spawns", 0),
+    ("ability_randomization_minibosses", 0),
+    ("ability_randomization_passive_enemies", 0),
+    ("ability_randomization_no_ability_weight", 56),
+])
+def test_tracker_and_live_client_reject_disagreeing_graph_options(generated_seed_slot, field, changed_nested):
+    from ..client import _current_seed_slot
+
+    slot = generated_seed_slot(room_sanity=1, area_keys=1, ability_gating=1, advanced_logic=1,
+                               random_starting_mirror=1)
+    assert _current_seed_slot(slot)
+    assert KirbyAmWorld.interpret_slot_data(slot) == slot
+    assert slot["tracker"]["options"][field] != changed_nested
+
+    slot["tracker"]["options"][field] = changed_nested
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"Invalid Kirby tracker {field}"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+@pytest.mark.parametrize(("field", "public", "nested"), [
+    ("room_sanity", 1, 1),
+    ("room_sanity", True, True),
+    ("room_sanity", True, 1.0),
+    ("ability_randomization_mode", True, 1),
+    ("ability_randomization_mode", 99, 99),
+    ("ability_randomization_no_ability_weight", 101, 101),
+])
+def test_tracker_and_live_client_reject_invalid_mirrored_types_and_values(generated_seed_slot, field, public, nested):
+    from ..client import _current_seed_slot
+
+    slot = generated_seed_slot()
+    slot[field] = public
+    slot["tracker"]["options"][field] = nested
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"Invalid Kirby tracker {field}"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+@pytest.mark.parametrize("missing", ["public", "tracker"])
+def test_schema2_archives_require_explicit_starting_mirror(missing):
+    from ..client import _current_seed_slot
+
+    slot = setup_multiworld(KirbyAmWorld, seed=1054, options={
+        "random_starting_mirror": 0,
+    }).worlds[1].fill_slot_data()
+    assert _current_seed_slot(slot)
+    assert reconstruct(slot).worlds[1].options.random_starting_mirror.value == 0
+    target = slot if missing == "public" else slot["tracker"]["options"]
+    del target["random_starting_mirror"]
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match="random_starting_mirror|Incomplete Kirby tracker options"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+def test_room_sanity_option_help_counts_additional_checks_not_always_active_landmarks():
+    from ..options import RoomSanity
+
+    def addresses(enabled):
+        multiworld = setup_multiworld(KirbyAmWorld, seed=1054, options={"room_sanity": enabled})
+        return {loc.address for loc in multiworld.get_locations() if loc.address is not None}
+
+    off, on = addresses(0), addresses(1)
+    assert off < on
+    assert f"adds {len(on - off)} locations" in RoomSanity.__doc__
 
 
 @pytest.mark.parametrize("mode", [1, 2])
@@ -379,3 +470,75 @@ def test_beam_gate_matches_the_seed_not_the_current_catalog(legacy):
     pool = Counter(item.name for item in world.multiworld.itempool)
     assert pool["Beam Ability"] == (0 if legacy else 1)
     assert pool["Ice Ability"] == 1
+
+
+@pytest.fixture(scope="module")
+def starting_ownership_archive(tmp_path_factory):
+    from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+
+    directory = tmp_path_factory.mktemp("starting-ownership")
+    player = directory / "player.yaml"
+    player.write_text(
+        "name: Kirby\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+        "  ability_gating: true\n  random_starting_abilities: 2\n  area_keys: true\n  room_sanity: true\n"
+        "  start_inventory:\n    Moonlight Mansion - Area Key: 1\n", encoding="utf-8",
+    )
+    result = load_multidata_from_archive(generate_archive_from_fixture(player, directory / "archive", seed=526))
+    return json.loads(json.dumps(result["slot_data"][1])), set(result["locations"][1])
+
+
+@pytest.mark.parametrize("change,diagnostic", [
+    ("missing_key", "starting Area Keys"),
+    ("extra_bit", "starting Area Keys"),
+    ("invalid_key_count", "starting Area Keys"),
+    ("missing_gates", "ability gate catalog"),
+    ("unknown_gate", "ability gate catalog"),
+    ("literal_not_list", "ability gate catalog"),
+    ("empty_gates", "ability gate catalog"),
+    ("duplicate_gate", "ability gate catalog"),
+])
+def test_live_and_tracker_agree_on_starting_seed_contract(starting_ownership_archive, change, diagnostic):
+    from copy import deepcopy
+    from ..area_keys import AREA_KEY_AREA_ID_BY_LABEL
+    from ..client import _current_seed_slot
+
+    original, ids = starting_ownership_archive
+    assert _current_seed_slot(original, active_ids=ids)
+    assert KirbyAmWorld.interpret_slot_data(original) == original
+    slot = deepcopy(original)
+    key = "Moonlight Mansion - Area Key"
+    inventory = slot["tracker"]["precollected_items"]
+    assert inventory[key] == 1
+    if change == "missing_key":
+        del inventory[key]
+    elif change == "extra_bit":
+        slot["starting_area_key_bitfield"] ^= 1 << AREA_KEY_AREA_ID_BY_LABEL[key]
+    elif change == "invalid_key_count":
+        inventory[key] = True
+    elif change == "missing_gates":
+        del slot["ability_gateable_abilities"]
+    elif change == "unknown_gate":
+        slot["ability_gateable_abilities"].append("Not a Kirby Ability")
+    elif change == "literal_not_list":
+        slot["ability_gateable_abilities"] = "Wheel"
+    elif change == "empty_gates":
+        slot["ability_gateable_abilities"] = []
+    else:
+        slot["ability_gateable_abilities"].append(slot["ability_gateable_abilities"][0])
+    assert not _current_seed_slot(slot, active_ids=ids)
+    with pytest.raises(ValueError, match=diagnostic):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+def test_valid_starting_key_roundtrip_preserves_moonlight_checks(starting_ownership_archive):
+    slot, _ = starting_ownership_archive
+    world = reconstruct(slot)
+    key = "Moonlight Mansion - Area Key"
+    assert CollectionState(world).has(key, 1)
+    received = ["Moonlight Mansion - Hub Connection"]
+    keyless = CollectionState(world)
+    keyless.remove(world.worlds[1].create_item(key))
+    keyless.collect(world.worlds[1].create_item(received[0]), True)
+    keyless.sweep_for_advancements(locations=[loc for loc in world.get_locations() if loc.address is None])
+    without_key = {loc.address for loc in world.get_reachable_locations(keyless, 1) if loc.address is not None}
+    assert without_key < snapshot(world, received)[0]

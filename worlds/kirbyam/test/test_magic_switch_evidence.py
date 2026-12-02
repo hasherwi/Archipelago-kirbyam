@@ -37,7 +37,7 @@ def test_exact_full_pool_source_config_and_scoped_capability():
     assert [key for key, values in CAPABILITY_ABILITIES.items() if 'Magic' in values] == [CAPABILITY]
     abilities = json.loads((Path(__file__).resolve().parents[1] / 'data/abilities.json').read_text())
     assert abilities['Magic'] == {
-        'runtime_ability_id': 21, 'safe_to_gate': True,
+        'runtime_ability_id': 21, 'safe_to_gate': True, 'unlock_item': 'ABILITY_UNLOCK_MAGIC',
         'progression_permission': {
             'item': 'ABILITY_UNLOCK_MAGIC', 'routes': ['mustard_4_16_advanced_source'],
         },

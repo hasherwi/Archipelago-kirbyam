@@ -10,6 +10,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 from test.general import setup_multiworld
 
+from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available, chocolate_policy_applies, finite_doo_graphs
 from .. import KirbyAmWorld, traversal_rules as rules
@@ -201,7 +202,7 @@ def test_full_generation_seed173_keeps_production_smash_assignment(tmp_path, mon
     archive = generate_archive_from_fixture(player, tmp_path / 'out', seed=173)
     decoded = load_multidata_from_archive(archive)
     raw = decoded['slot_data'][1]['enemy_copy_ability_policy']
-    assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == (
+    assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == current_expected_source_policy(
         json.loads(EVIDENCE.read_text())['source_policy'])
     assert SourcePolicy(raw).grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({'Smash'})
     assert 3960511 in decoded['locations'][1]
@@ -228,7 +229,7 @@ def test_full_generation_seed173_keeps_production_smash_assignment(tmp_path, mon
 @pytest.mark.parametrize('gating', [0, 1])
 def test_actual_world_policy_applicability_includes_native_statues(
         monkeypatch, mode, pool, weight, applies, gating):
-    resolver = policy(mode, pool=pool, weight=weight, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight)
     # Restricted pools are rule-layer fixtures, not successful full generations.
     # Minimal accessibility skips unrelated source feasibility, not access rules.
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)

@@ -9,6 +9,8 @@ import pytest
 
 from ..client import KirbyAmClient
 from ..data import data
+from ..tracker import SEED_PROTOCOL_VERSIONS
+from .conftest import admit_test_slot
 
 
 @pytest.mark.asyncio
@@ -48,6 +50,7 @@ async def test_reconnect_chaos_item_delivery_resumes_without_duplicate_first_ite
     client = KirbyAmClient()
     client.initialize_client()
 
+    mock_bizhawk_context.slot_data.update(SEED_PROTOCOL_VERSIONS)
     item1 = 3860001
     item2 = 3860002
     mock_bizhawk_context.items_received = [
@@ -64,6 +67,7 @@ async def test_reconnect_chaos_item_delivery_resumes_without_duplicate_first_ite
          patch.object(client, '_load_persistent_state', new_callable=AsyncMock), \
          patch.object(client, '_apply_pending_death_link', new_callable=AsyncMock), \
          patch.object(client, '_poll_and_send_local_death_link', new_callable=AsyncMock), \
+         patch.object(client, '_poll_transition_attempt_events', new_callable=AsyncMock), \
          patch.object(client, '_poll_locations', new_callable=AsyncMock), \
          patch.object(client, '_poll_boss_defeat_locations', new_callable=AsyncMock), \
          patch.object(client, '_poll_major_chest_locations', new_callable=AsyncMock), \
@@ -86,7 +90,8 @@ async def test_reconnect_chaos_item_delivery_resumes_without_duplicate_first_ite
         await client.game_watcher(mock_bizhawk_context)
 
         # Cycle 3 (reconnected): ACK first item.
-        mock_bizhawk_context.server.socket = Mock(closed=False)
+        mock_bizhawk_context.server.socket = Mock(open=True, closed=False)
+        admit_test_slot(mock_bizhawk_context)
         client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
         mock_read.return_value = [
             (0).to_bytes(4, 'little'),
@@ -129,6 +134,7 @@ async def test_reconnect_chaos_goal_reporting_is_idempotent_across_cycles(
     client.initialize_client()
     client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
 
+    mock_bizhawk_context.slot_data.update(SEED_PROTOCOL_VERSIONS)
     mock_bizhawk_context.slot_data["goal"] = 0
     mock_bizhawk_context.checked_locations = set()
     mock_bizhawk_context.locations_checked = set()
@@ -171,7 +177,8 @@ async def test_reconnect_chaos_goal_reporting_is_idempotent_across_cycles(
         await client.game_watcher(mock_bizhawk_context)
 
         # Cycle 3: reconnected; no duplicate status should be emitted.
-        mock_bizhawk_context.server.socket = Mock(closed=False)
+        mock_bizhawk_context.server.socket = Mock(open=True, closed=False)
+        admit_test_slot(mock_bizhawk_context)
         client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
         await client.game_watcher(mock_bizhawk_context)
 

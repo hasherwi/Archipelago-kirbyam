@@ -7,33 +7,29 @@ These helpers never infer ownership from physical chest flags.
 from dataclasses import dataclass
 from typing import Iterable
 
+from .data import data
+from .health import (
+    HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT,
+    VITALITY_COUNTER_COUNT,
+)
 
-VITALITY_ITEM_IDS = (3860018, 3860019, 3860020, 3860021,
-                     3860224, 3860225, 3860226, 3860227, 3860228)
+
+# Index order is the native bit ABI, not the order of entries in the catalog.
+VITALITY_ITEM_IDS = tuple(data.item_key_to_id[f"VITALITY_COUNTER_{index}"]
+                          for index in range(1, VITALITY_COUNTER_COUNT + 1))
 VITALITY_ITEM_BITS = {item: 1 << index for index, item in enumerate(VITALITY_ITEM_IDS)}
-VITALITY_MASK = 0x1FF
+VITALITY_MASK = (1 << len(VITALITY_ITEM_IDS)) - 1
 HEALTH_PROTOCOL_VERSION = 2
 HEALTH_CONFIG_MAGIC = 0xA9020000
 HEALTH_CONFIG_OFFSET = 0x15F690
 HEALTH_ROM_TITLE = b"KIRBYAM APV2"
-LEGACY_ROM_TITLE = b"AGB KIRBY AM"
 
 
 @dataclass(frozen=True)
-class VitalityPlan:
-    minimum: int
-    maximum: int
-
-    def __post_init__(self) -> None:
-        if any(type(value) is not int or not 1 <= value <= 10
-               for value in (self.minimum, self.maximum)):
-            raise ValueError("health bounds must be whole numbers within 1..10")
-        if self.minimum > self.maximum:
-            raise ValueError("maximum_health must be at least minimum_health")
-
+class VitalityPlan(HealthRange):
     @property
     def count(self) -> int:
-        return self.maximum - self.minimum
+        return self.vitality_count
 
     @property
     def item_ids(self) -> tuple[int, ...]:
@@ -50,15 +46,8 @@ class VitalityPlan:
         return self.minimum + min(max(saved_count, 0), self.count)
 
 
-def resolve_vitality_plan(minimum: int = 6, maximum: int = 10,
-                         one_hit_mode: int = 0) -> VitalityPlan:
-    # Keep existing preset precedence, including ignored custom bounds.
-    if one_hit_mode == 1:
-        return VitalityPlan(1, 1)
-    if one_hit_mode == 2:
-        return VitalityPlan(1, 5)
-    if one_hit_mode != 0:
-        raise ValueError(f"unsupported one_hit_mode: {one_hit_mode}")
+def resolve_vitality_plan(minimum: int = MINIMUM_HEALTH_DEFAULT,
+                         maximum: int = MAXIMUM_HEALTH_DEFAULT) -> VitalityPlan:
     return VitalityPlan(minimum, maximum)
 
 
@@ -70,8 +59,8 @@ def decode_health_config(word: int) -> VitalityPlan:
 
 def validate_health_protocol(title: bytes, config: int, slot_version: int,
                              plan: VitalityPlan) -> None:
-    """Fail closed before writes; callers select legacy handling separately."""
-    if title != HEALTH_ROM_TITLE or type(slot_version) is not int or slot_version != 2:
+    """Require the current ROM, slot version, and configured bounds before writes."""
+    if title != HEALTH_ROM_TITLE or type(slot_version) is not int or slot_version != HEALTH_PROTOCOL_VERSION:
         raise ValueError("health ROM/client protocol mismatch; regenerate/update")
     if decode_health_config(config) != plan:
         raise ValueError("health ROM/slot bounds mismatch; regenerate/update")

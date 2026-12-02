@@ -49,20 +49,57 @@ async def test_poll_room_sanity_sends_location_checks_for_visited_doors(mock_biz
     ])
 
 
+@pytest.fixture(scope="module")
+def room_sanity_off_seed():
+    from test.general import setup_multiworld
+
+    from .. import KirbyAmWorld
+
+    multiworld = setup_multiworld(KirbyAmWorld, seed=1054, options={"room_sanity": 0})
+    return multiworld.worlds[1].fill_slot_data()
+
+
 @pytest.mark.asyncio
-async def test_poll_room_sanity_is_gated_off_when_option_disabled(mock_bizhawk_context):
+@pytest.mark.parametrize("metadata", ["generated", "missing", "empty", "non-landmark", "malformed"])
+async def test_room_sanity_off_uses_catalog_and_server_locations(
+    mock_bizhawk_context, room_sanity_off_seed, metadata,
+):
+    from ..client import _current_seed_slot
+
     client = KirbyAmClient()
     client.initialize_client()
+    landmarks = [location for location in data.locations.values() if "CoreLandmark" in location.tags]
+    assert len(landmarks) == 8 and all(location.bit_index is not None for location in landmarks)
+    landmark_ids = sorted(location.location_id for location in landmarks)
+    optional = data.locations["ROOM_SANITY_1_CENTRAL_CIRCLE"]
+    assert optional.bit_index is not None and optional.location_id not in landmark_ids
 
-    mock_bizhawk_context.slot_data["room_sanity"] = False
-
-    with patch.dict(data.native_ram_addresses, {"room_visit_flags_native": 0x02028CA0}, clear=False), \
-         patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
-         patch.object(mock_bizhawk_context, "send_msgs", new_callable=AsyncMock) as mock_send:
+    slot = dict(room_sanity_off_seed)
+    assert not slot["room_sanity"]
+    assert slot["core_landmark_location_ids"] == landmark_ids
+    if metadata == "missing":
+        del slot["core_landmark_location_ids"]
+    elif metadata == "empty":
+        slot["core_landmark_location_ids"] = []
+    elif metadata == "non-landmark":
+        slot["core_landmark_location_ids"] = [optional.location_id]
+    elif metadata == "malformed":
+        slot["core_landmark_location_ids"] = "not a list"
+    assert _current_seed_slot(slot)
+    mock_bizhawk_context.slot_data = slot
+    mock_bizhawk_context.checked_locations = set()
+    # Include the visited optional room in the server test set to prove the
+    # catalog still selects landmarks only. Suppress one visited landmark on the second poll.
+    mock_bizhawk_context.server_locations = {*landmark_ids, optional.location_id}
+    flags = _room_visit_bytes(*(location.bit_index for location in landmarks), optional.bit_index)
+    with patch("worlds.kirbyam.client.bizhawk.read", AsyncMock(return_value=[flags])):
         await client._poll_room_sanity_locations(mock_bizhawk_context)
-
-    mock_read.assert_not_awaited()
-    mock_send.assert_not_awaited()
+        mock_bizhawk_context.server_locations.remove(landmark_ids[-1])
+        await client._poll_room_sanity_locations(mock_bizhawk_context)
+    assert [call.args[0] for call in mock_bizhawk_context.send_msgs.await_args_list] == [
+        [{"cmd": "LocationChecks", "locations": landmark_ids}],
+        [{"cmd": "LocationChecks", "locations": landmark_ids[:-1]}],
+    ]
 
 
 @pytest.mark.asyncio

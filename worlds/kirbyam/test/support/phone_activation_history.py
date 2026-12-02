@@ -1,5 +1,6 @@
 """Exact test-only reversal of Phone activation, not refreshed native evidence."""
 import hashlib
+import re
 
 PHONE_ITEM_SUFFIX = b'''  },
   "PHONE_A_FRIEND": {
@@ -50,6 +51,12 @@ RAINBOW_AREA_KEY_CATALOG_INSERTION = b'''  "AREA_KEY_1": {
 def items_before_phone(raw: bytes) -> bytes:
     """Reverse the reviewed battery classification, then the exact prior catalog additions."""
     raw = raw.replace(b'\r\n', b'\n')
+    # Remove only the later item metadata and verify the immediate historical input.
+    raw, receipts = re.subn(rb',\n    "transient_receipt": true(?=[,\n])', b'', raw)
+    raw, art = re.subn(rb',\n    "reward_art": "[A-Z0-9_]+"(?=\n)', b'', raw)
+    assert (receipts, art) == (15, 114)
+    assert hashlib.sha256(raw).hexdigest() == (
+        '416992d495b140c8d34e28462ba11098903655253d8bb0447f41e14be6d95a0d')
     # Sleep remains a unique gated unlock, but its AP classification changed.
     sleep = b'"label": "Sleep Ability",\n    "classification": "FILLER",\n    "item_id": 3860111,'
     assert raw.count(sleep) == 1

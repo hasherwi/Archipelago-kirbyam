@@ -62,8 +62,7 @@ The generated ROM carries two seed-specific configuration masks:
 
 `rom.py` always writes both words. The statue mask is built from the same
 normalized pool used for static table writes, so runtime and fallback behavior
-agree on the custom whitelist and always exclude Mini, regardless of the
-legacy `ability_randomization_minny` field. The masks are in ROM rather than new
+agree on the custom whitelist and always exclude Mini. The masks are in ROM rather than new
 mailbox fields so they are available before BizHawk
 connects and do not change the client transport layout. Once connected, the
 client remains authoritative for the live gate and unlock masks.

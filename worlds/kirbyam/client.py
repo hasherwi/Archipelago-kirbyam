@@ -4,68 +4,71 @@
 
 import asyncio
 import logging
+import math
 import random
 import re
 import time
 import json
 import sqlite3
+from collections import deque
 from struct import unpack_from
 from typing import TYPE_CHECKING, Any, Callable, Optional
+
+from websockets.exceptions import ConnectionClosed
 
 import Utils
 import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import BizHawkClient
 
+from . import runtime_session as runtime
 from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, AREA_NAME_BY_ID
-from .candy import CANDY_ITEM_ID, candy_delivery_ready
-from .narcolepsy import NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
 from .random_teleport import (
     RANDOM_TELEPORT_CONNECTION_BITS, RANDOM_TELEPORT_EPOCH_ADDR, RANDOM_TELEPORT_ITEM_ID, RANDOM_TELEPORT_NONCE_ADDR,
     RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET, teleport_nonce,
 )
-from .receipts import ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key
+from .receipts import (
+    CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET,
+    ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,
+)
 from .receipt_sounds import ReceiptSounds
 from .receipt_visuals import ReceiptVisuals
-from .colors import choose_different_kirby_color, color_catalog_marker, color_catalog_max_id
+from .colors import (
+    COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER, choose_different_kirby_color, kirby_color_name_by_id,
+)
 from .phone_protocol import (
-    PHONE_ITEM_ID, PHONE_CONFIG_BUS_ADDRESS, sync_phone_ownership, validate_phone_pairing,
+    PHONE_CONFIG_BUS_ADDRESS, sync_phone_ownership, validate_phone_pairing,
 )
 from .copy_room_protocol import (
-    COPY_ROOM_CONTEXT_ADDRESS, COPY_ROOM_ITEM_ID, COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET, PROGRESS_RESTORE_ADDRESS,
+    COPY_ROOM_CONTEXT_ADDRESS, COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET, PROGRESS_RESTORE_ADDRESS,
     copy_room_slot_version, decode_copy_room_snapshot, sync_copy_room_ownership,
 )
 from .goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET, goal_slot_version, poll_goal_games
 from .starting_mirror import STARTING_MIRROR_ITEM_ID, STARTING_MIRROR_MASK_BIT
 from .hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
-from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data
+from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data, normalize_gba_rom_address
 from .enemy_ability_data import ABILITY_SOURCES
 from .enemy_ability_data import ABILITY_NAME_TO_ID
-from .enemy_ability_data import resolve_slot_gateable_abilities
-from .generated_hub_switch_contract import (
-    HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
-    HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY,
-)
+from .enemy_ability_data import resolve_slot_gateable_abilities, runtime_ability_mask, validate_slot_ability_gates
+from .generated_hub_switch_contract import HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY
 from .health import (
     MAXIMUM_HEALTH_DEFAULT,
     MINIMUM_HEALTH_DEFAULT,
     reconcile_health,
-    resolve_health_range,
 )
-from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET,
-                       HEALTH_ROM_TITLE, decode_health_config, resolve_vitality_plan,
+from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET, HEALTH_PROTOCOL_VERSION,
+                       HEALTH_ROM_TITLE, VitalityPlan, decode_health_config, resolve_vitality_plan,
                        validate_health_protocol)
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
-from .options import Goal, OneHitMode, RANDOM_AREA_BOSS_SLOT_KEY
+from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
+from .options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
 from .goal_reporting_data import (
     AREA_BOSS_NAMES,
     BOSS_DEFEAT_LOCATION_IDS,
     configured_area_boss_key,
     required_area_boss_count,
-    validate_tracker_goal_binding,
     LEGACY_HIDDEN_BOSS_GOAL_OPTION as _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
-    goal_location_ids_by_option,
 )
-from .types import KirbyAmBizHawkClientContext
+from .client_types import KirbyAmBizHawkClientContext
 
 if TYPE_CHECKING:
     from worlds._bizhawk.context import BizHawkClientContext
@@ -79,7 +82,6 @@ _DIAGNOSTIC_LOGGER.setLevel(logging.DEBUG)
 
 _CHEST_RECOVERY_RECORDS = load_json_data("chest_recovery.json")["records"]
 
-EXPECTED_ROM_HEADER_TITLE = "agb kirby am"
 EXPECTED_ROM_GAME_CODE = "b8ke"
 EXPECTED_ROM_MAKER_CODE = "01"
 _AUTH_TOKEN_SIZE = 16
@@ -136,7 +138,6 @@ _AREA_REGION_TOKEN_TO_AREA_ID: dict[str, int] = {
 # The ROM hook latches one bit per physical lever activation here; receiving a
 # Lever Wall item may then set the native wall bit without creating a false check.
 _LEVER_ACTIVATION_FLAGS_ADDR_KEY = "lever_activation_flags"
-_STARTING_KIRBY_COLOR_MIN = 0
 _STARTING_KIRBY_COLOR_REVALIDATE_TICKS = 4
 # Revalidate every watcher tick so transport resets cannot leave a stale
 # completely-random config window where statue pickups fall back to static table writes.
@@ -158,13 +159,6 @@ _ABILITY_ID_TO_NAME: dict[int, str] = {
     ability_id: ability_name
     for ability_name, ability_id in ABILITY_NAME_TO_ID.items()
 }
-_ABILITY_UNLOCK_ITEM_LABELS: frozenset[str] = frozenset(
-    item.label
-    for item in data.items.values()
-    if isinstance(item.label, str)
-    and "Abilities" in item.tags
-    and item.label.endswith(" Ability")
-)
 _MAP_ITEM_LABEL_TO_AREA_ID: dict[str, int] = {
     "Rainbow Route - Map": 1,
     "Moonlight Mansion - Map": 2,
@@ -206,6 +200,10 @@ _TRAP_ITEM_IDS: frozenset[int] = frozenset(
     for item in data.items.values()
     if type(item.classification).trap in item.classification and item.item_id is not None
 )
+# Historical pre-v2 Hub drafts reused some IDs now assigned to Area Keys.
+_MAILBOX_DEFERRAL_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (
+    "TRAP_HUB_TELEPORT", "INVINCIBILITY_CANDY", "BATTERY", "HUB_CONNECTION_STARTING_MIRROR",
+))
 _NON_REDELIVERABLE_ITEM_IDS = TRANSIENT_ITEM_IDS
 _ROOM_PROPS_ROM_BASE = 0x009331AC  # gRoomProps[] — ROM domain offset (GBA ROM 0x089331AC)
 _ROOM_PROPS_STRIDE = 0x28  # sizeof(struct RoomProps)
@@ -245,14 +243,12 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "enable_traps",
     "trap_fill_percentage",
     "enemy_health_multiplier",
-    "one_hit_mode",
     "minimum_health",
     "maximum_health",
     "death_link",
     "ability_randomization_mode",
     "ability_randomization_boss_spawns",
     "ability_randomization_minibosses",
-    "ability_randomization_minny",
     "ability_randomization_passive_enemies",
     "ability_randomization_no_ability_weight",
     "ability_randomization_statues",
@@ -263,37 +259,45 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
 _REGENERATE_SEED_MESSAGE = "KirbyAM: This seed is not compatible with this client. Regenerate the seed and ROM patch; game writes are paused."
 
 
-def _current_seed_slot(slot: object) -> bool:
+def _slot_vitality_plan(slot: dict[str, Any]) -> VitalityPlan:
+    return resolve_vitality_plan(
+        slot.get("minimum_health", MINIMUM_HEALTH_DEFAULT),
+        slot.get("maximum_health", MAXIMUM_HEALTH_DEFAULT),
+    )
+
+
+def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> bool:
     """Recognize slot contracts the current producer always exports."""
-    from .completion import PHYSICAL_CHECK_SAVE_VERSION
+    from .tracker import (
+        SEED_PROTOCOL_VERSIONS, validate_seed_enemy_source_policy, validate_seed_start_contract,
+        validate_tracker_option_binding,
+    )
 
     if not isinstance(slot, dict):
         return False
-    protocols = {
-        "health_protocol_version": 2,
-        "physical_check_save_version": PHYSICAL_CHECK_SAVE_VERSION,
-        "goal_game_protocol_version": 3,
-        "hub_connection_protocol_version": 2,
-        "copy_ability_room_protocol_version": 2,
-        "phone_protocol_version": 1,
-    }
-    if any(type(slot.get(key)) is not int or slot[key] != version for key, version in protocols.items()):
+    if ("shared_save_protocol_version" in slot
+            or any(type(slot.get(key)) is not int or slot[key] != version for key, version in SEED_PROTOCOL_VERSIONS.items())):
         return False
     if (type(slot.get("goal")) is not int or slot["goal"] not in Goal.name_lookup
             or type(slot.get("area_keys")) is not bool
             or type(slot.get("starting_area_key_bitfield")) is not int
             or not 0 <= slot["starting_area_key_bitfield"] <= _MANAGED_AREA_KEY_BITMASK
-            or slot["starting_area_key_bitfield"] & ~_MANAGED_AREA_KEY_BITMASK
-            or not isinstance(slot.get("enemy_copy_ability_policy"), dict)):
+            or slot["starting_area_key_bitfield"] & ~_MANAGED_AREA_KEY_BITMASK):
         return False
     try:
-        resolve_health_range(slot.get("minimum_health"), slot.get("maximum_health"))
+        # Reject invalid or missing canonical bounds before starting gameplay.
+        resolve_vitality_plan(slot.get("minimum_health"), slot.get("maximum_health"))
+        tracker = slot.get("tracker")
         if "tracker" in slot:
-            tracker = slot["tracker"]
             options = tracker.get("options") if isinstance(tracker, dict) else None
             if not isinstance(options, dict):
                 return False
-            validate_tracker_goal_binding(slot, options)
+            validate_tracker_option_binding(slot, options, active_ids=active_ids)
+        elif slot["goal"] == Goal.option_capture_the_flag:
+            # Exclusions are part of Tracker's export, not the server check list.
+            return False
+        validate_seed_enemy_source_policy(slot)
+        validate_seed_start_contract(slot, tracker)
     except ValueError:
         return False
     return True
@@ -366,7 +370,7 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             if arguments != ("reveal",) or not (flag_goal or hidden_boss):
                 self.output("Usage: /goal (use /goal reveal only for a hidden target).")
                 return False
-            if not KirbyAmClient._goal_slot_authenticated(self.ctx):
+            if not KirbyAmClient._server_session_ready(self.ctx):
                 self.output("Spoiler unavailable: waiting for the current KirbyAM slot to connect.")
                 return False
             if flag_goal:
@@ -494,10 +498,13 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             return False
 
         slot_data = getattr(self.ctx, "slot_data", None)
-        if not isinstance(slot_data, dict):
-            slot_data = {}
-        ability_gating_enabled = KirbyAmClient._coerce_bool(slot_data.get("ability_gating", True), True)
-        gateable_abilities = resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
+        try:
+            validate_slot_ability_gates(slot_data if isinstance(slot_data, dict) else {})
+        except ValueError:
+            self.output("Unlocked abilities unavailable: waiting for valid KirbyAM slot data from the server.")
+            return True
+        ability_gating_enabled = slot_data["ability_gating"]
+        gateable_abilities = resolve_slot_gateable_abilities(slot_data["ability_gateable_abilities"])
 
         # Wait is an internal native state, not a player-facing copy ability.
         all_abilities = set(ABILITY_NAME_TO_ID) - {"Wait"}
@@ -509,11 +516,8 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             item_id = KirbyAmClient._coerce_u32(getattr(item, "item", None))
             if item_id is None:
                 continue
-            item_data = data.items.get(item_id)
-            if item_data is None or item_data.label not in _ABILITY_UNLOCK_ITEM_LABELS:
-                continue
-            ability_name = item_data.label.removesuffix(" Ability")
-            if ability_name in all_abilities:
+            ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)
+            if ability_name is not None and ability_name in all_abilities:
                 unlocked_abilities.add(ability_name)
 
         self.output(f"Unlocked Abilities for {KirbyAmClient.game}")
@@ -574,14 +578,6 @@ def _patch_kirbyam_command_processor(base_command_processor: type) -> type:
     return base_command_processor
 
 
-def _normalize_gba_rom_address(value: int) -> int:
-    if 0x08000000 <= value < 0x0A000000:
-        return value - 0x08000000
-    if 0x0A000000 <= value < 0x0C000000:
-        return value - 0x0A000000
-    return value
-
-
 def _is_exact_minor_chest_location(loc) -> bool:
     return getattr(loc, "source_rom_offset", None) is not None
 
@@ -636,8 +632,6 @@ class KirbyAmClient(BizHawkClient):
         self._receipt_blocked = None
         self._receipt_resolution = None
         self._receipt_error = None
-        # Compatibility state retained for tests and reconnect diagnostics.
-        self._checked_location_bits: set[int] = set()
 
         self._reset_item_delivery_state()
 
@@ -645,7 +639,6 @@ class KirbyAmClient(BizHawkClient):
         self._all_location_ids_sorted: list[int] = [
             loc.location_id for loc in sorted(data.locations.values(), key=lambda l: l.location_id)
         ]
-        self._goal_location_ids_by_option = goal_location_ids_by_option()
         self._non_goal_location_ids_sorted = [
             loc.location_id for loc in sorted(data.locations.values(), key=lambda loc: loc.location_id)
             if loc.category != LocationCategory.GOAL
@@ -679,12 +672,10 @@ class KirbyAmClient(BizHawkClient):
             row["flag"]: data.locations[row["location_key"]].location_id
             for row in _CHEST_RECOVERY_RECORDS if row["location_key"] is not None
         }
-        self._health_protocol_version = 1
+        self._unsupported_start_cursor_warned = False
         self._health_rom_auth = None
         self._last_health_protocol_error = None
-        self._vitality_history_session = None
         self._connected_slot_rejected = False
-        self._legacy_start_inventory_warned = False
         self._last_minor_chest_event_counter: int | None = None
         self._pending_minor_chest_locations: set[int] = set()
         self._minor_chest_session_key: tuple[object, ...] | None = None
@@ -702,8 +693,6 @@ class KirbyAmClient(BizHawkClient):
         for location_key, runtime_bit in HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY.items():
             location_id = data.locations[location_key].location_id
             self._hub_switch_location_ids_by_bit[runtime_bit] = [location_id]
-            for compatibility_bit in HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY.get(location_key, ()):
-                self._hub_switch_location_ids_by_bit[compatibility_bit] = [location_id]
         self._hub_switch_location_ids_all: set[int] = {
             location_id
             for location_ids in self._hub_switch_location_ids_by_bit.values()
@@ -715,16 +704,10 @@ class KirbyAmClient(BizHawkClient):
 
         # Room-sanity bitfield index (doorsIdx) -> location IDs.
         self._room_sanity_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.ROOM_SANITY)
-        self._room_sanity_bits_sorted: list[int] = sorted(self._room_sanity_location_ids_by_bit.keys())
         self._core_landmark_location_ids_by_bit = self._build_location_ids_by_bit(
             LocationCategory.ROOM_SANITY,
             lambda location: "CoreLandmark" in getattr(location, "tags", ()),
         )
-        self._core_landmark_location_ids: set[int] = {
-            location_id
-            for location_ids in self._core_landmark_location_ids_by_bit.values()
-            for location_id in location_ids
-        }
 
         # Area-first-visit location map keyed by area id (1..9).
         self._area_visit_location_ids_by_area_id = self._build_location_ids_by_bit(LocationCategory.AREA_VISIT)
@@ -735,7 +718,6 @@ class KirbyAmClient(BizHawkClient):
 
         # Goal reporting
         self._goal_reported: bool = False
-        self._goal_location_reported: bool = False
         self._native_goal_signal_seen: bool = False
         self._goal_target_trace_logged: bool = False
 
@@ -745,14 +727,14 @@ class KirbyAmClient(BizHawkClient):
         # Runtime gameplay-state gate tracking
         self._last_runtime_gate_reason: str | None = None
         self._watcher_server_ready: bool = False
+        self._last_runtime_poll: runtime.RuntimePoll | None = None
         self._watcher_requires_bizhawk_resync: bool = False
         self._last_watcher_transport_error: str | None = None
         # A live slot_data object and old items_received list can survive a
         # reconnect. Wait until the Connected packet batch has drained: a
         # non-empty inventory is replayed in that batch, while an omitted
         # ReceivedItems packet means the server's inventory is empty.
-        self._hub_connection_received_items_ready: bool = False
-        self._hub_connection_received_items_socket: object | None = None
+        self._received_item_history: tuple[object, tuple[object, ...]] | None = None
         self._hub_connection_unknown_mask_socket: object | None = None
 
         # Poll diagnostics de-duplication (avoid per-tick log spam)
@@ -792,10 +774,7 @@ class KirbyAmClient(BizHawkClient):
         self._notified_receive_indices: set[int] = set()
         # Session ACK tracking for items that should never replay after reload.
         self._acknowledged_non_redeliverable_indices: set[int] = set()
-        # Compatibility alias retained for tests and diagnostics that still use old naming.
-        self._acknowledged_trap_indices: set[int] = self._acknowledged_non_redeliverable_indices
         self._notified_send_keys: set[tuple[int, int, int, int]] = set()
-        self._self_send_fallback_keys: set[tuple[int, int, int, int]] = set()
         self._send_notify_window_start: float = 0.0
         self._send_notify_window_count: int = 0
         self._send_notify_window_suppressed: int = 0
@@ -803,7 +782,8 @@ class KirbyAmClient(BizHawkClient):
         # DeathLink runtime tag synchronization state
         self._death_link_enabled: bool | None = None
         self._incoming_death_link_pending: bool = False
-        self._last_incoming_death_link_time: float | None = None
+        self._received_death_links: deque[tuple[float, str]] = deque(maxlen=64)
+        self._sent_death_links: deque[tuple[float, str]] = deque(maxlen=64)
         self._death_link_event_session: tuple[object, ...] | None = None
         self._last_local_alive_state: bool | None = None
         self._suppress_next_local_death_send: bool = False
@@ -835,35 +815,13 @@ class KirbyAmClient(BizHawkClient):
 
     @staticmethod
     def _server_session_ready(ctx: "BizHawkClientContext") -> bool:
-        """Return whether AP connection and slot data are ready for watcher work."""
-        server = getattr(ctx, "server", None)
-        if server is None:
-            return False
-
-        socket = getattr(server, "socket", None)
-        if socket is None:
-            return False
-
-        if getattr(socket, "closed", True):
-            return False
-
-        return getattr(ctx, "slot_data", None) is not None
-
-    @staticmethod
-    def _goal_slot_authenticated(ctx: "BizHawkClientContext") -> bool:
-        from worlds._bizhawk.context import AuthStatus
-
-        seed = getattr(ctx, "server_seed_name", None)
-        team, slot = getattr(ctx, "team", None), getattr(ctx, "slot", None)
-        return (KirbyAmClient._server_session_ready(ctx)
-                and getattr(ctx, "auth_status", None) == AuthStatus.AUTHENTICATED
-                and isinstance(seed, str) and bool(seed) and type(team) is int and type(slot) is int
-                and getattr(ctx, "connected_identity", (seed, team, slot)) == (seed, team, slot))
+        """Require this socket's accepted Connected packet, not a local ROM token."""
+        return runtime.admitted_slot(ctx) is not None
 
     @staticmethod
     def _synced_server_checks(ctx: "BizHawkClientContext") -> set[int] | None:
         """Use server acknowledgements, never local pending checks or slot catalog guesses."""
-        if not KirbyAmClient._goal_slot_authenticated(ctx):
+        if not KirbyAmClient._server_session_ready(ctx):
             return None
         checked = getattr(ctx, "checked_locations", None)
         missing = getattr(ctx, "missing_locations", None)
@@ -965,45 +923,33 @@ class KirbyAmClient(BizHawkClient):
 
     @staticmethod
     def _build_room_metadata_maps() -> "tuple[dict[int, str], dict[int, str], dict[int, int], dict[str, list[int]]]":
-        """Build all room-derived lookup maps from a single rooms.json pass."""
-        rooms_json = load_json_data("regions/rooms.json")
+        """Build runtime lookups from the shared authored physical room catalog."""
         room_label_result: dict[int, str] = {}
         room_region_result: dict[int, str] = {}
         room_area_result: dict[int, int] = {}
         boss_room_result: dict[str, list[int]] = {}
-        if not isinstance(rooms_json, dict):
-            return room_label_result, room_region_result, room_area_result, boss_room_result
-
         for loc_meta in data.locations.values():
             if loc_meta.category != LocationCategory.BOSS_DEFEAT:
                 continue
-            if not isinstance(loc_meta.parent_region, str) or loc_meta.parent_region not in rooms_json:
+            if loc_meta.parent_region not in data.authored_rooms:
                 continue
             boss_room_result.setdefault(loc_meta.parent_region, []).append(loc_meta.location_id)
         for location_ids in boss_room_result.values():
             location_ids.sort()
 
-        for region_key, room in rooms_json.items():
-            if not isinstance(region_key, str) or not isinstance(room, dict):
+        for region_key, room in data.authored_rooms.items():
+            # ROM indices also identify physical rooms without an enabled check.
+            doors_idx = room.visit_bit_index
+            if doors_idx is None:
                 continue
+            room_label_result[doors_idx] = format_room_region_label(region_key)
+            room_region_result[doors_idx] = region_key
 
-            rs = room.get("room_sanity")
-            locations_payload = room.get("locations")
-            if not isinstance(rs, dict) and isinstance(locations_payload, dict):
-                rs = locations_payload.get("room_sanity")
-            if not isinstance(rs, dict):
-                continue
-            bit_index = rs.get("bit_index")
-            if bit_index is not None:
-                doors_idx = int(bit_index)
-                room_label_result[doors_idx] = format_room_region_label(region_key)
-                room_region_result[doors_idx] = region_key
-
-                match = _ROOM_REGION_AREA_TOKEN_PATTERN.match(region_key)
-                if match is not None:
-                    area_id = _AREA_REGION_TOKEN_TO_AREA_ID.get(match.group(1))
-                    if area_id is not None:
-                        room_area_result[doors_idx] = area_id
+            match = _ROOM_REGION_AREA_TOKEN_PATTERN.match(region_key)
+            if match is not None:
+                area_id = _AREA_REGION_TOKEN_TO_AREA_ID.get(match.group(1))
+                if area_id is not None:
+                    room_area_result[doors_idx] = area_id
 
         return room_label_result, room_region_result, room_area_result, boss_room_result
 
@@ -1032,12 +978,12 @@ class KirbyAmClient(BizHawkClient):
 
         self._unsafe_delivery_probe_stream_marker = None
         self._last_unsafe_delivery_counter_values = {}
-        self._incoming_death_link_pending = False
+        # Incoming events belong to the authenticated slot, not an emulator
+        # transport baseline. Clearing one here would also lose its replay.
         self._last_local_alive_state = None
         self._suppress_next_local_death_send = False
         self._delivery_counter_ahead_fallback_active = False
         self._delivery_counter_ahead_resume_logged = False
-        self._self_send_fallback_keys.clear()
         self._last_logged_ai_state = None
         self._last_logged_demo_flags = None
         self._boss_shard_debug_window_active = False
@@ -1069,7 +1015,7 @@ class KirbyAmClient(BizHawkClient):
         for loc in data.locations.values():
             if loc.category != LocationCategory.MINOR_CHEST or loc.source_rom_offset is None:
                 continue
-            source_ptr = _normalize_gba_rom_address(loc.source_rom_offset)
+            source_ptr = normalize_gba_rom_address(loc.source_rom_offset)
             if source_ptr in source_ptr_map:
                 raise ValueError(
                     "KirbyAM minor chest source pointer is mapped more than once: "
@@ -1088,7 +1034,7 @@ class KirbyAmClient(BizHawkClient):
             return None
 
         read_width = _ROOM_VISIT_FLAGS_ENTRY_COUNT * 2
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(room_visit_addr, read_width, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(room_visit_addr, read_width, "System Bus")]))[0]
 
         if len(raw) != read_width:
             self._log_verbose(
@@ -1107,16 +1053,6 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return False
         return self._coerce_bool(slot_data.get("no_extra_lives", False), False)
-
-    def _one_hit_mode_value(self, ctx: "BizHawkClientContext") -> int:
-        slot_data = getattr(ctx, "slot_data", None)
-        if not isinstance(slot_data, dict):
-            return OneHitMode.option_off
-        value = slot_data.get("one_hit_mode", OneHitMode.option_off)
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return OneHitMode.option_off
 
     @staticmethod
     def _is_trap_item(item_id: int) -> bool:
@@ -1140,10 +1076,6 @@ class KirbyAmClient(BizHawkClient):
         if self._is_non_redeliverable_item(item_id):
             self._acknowledged_non_redeliverable_indices.add(delivered_index)
 
-    def _record_acknowledged_trap_index(self, ctx: "BizHawkClientContext", delivered_index: int) -> None:
-        """Compatibility wrapper for historical trap-only naming."""
-        self._record_acknowledged_non_redeliverable_index(ctx, delivered_index)
-
     def _is_acknowledged_non_redeliverable_index(self, ctx: "BizHawkClientContext", delivered_index: int) -> bool:
         if delivered_index not in self._acknowledged_non_redeliverable_indices:
             return False
@@ -1156,10 +1088,6 @@ class KirbyAmClient(BizHawkClient):
 
         item_id, _player_id = item_fields
         return self._is_non_redeliverable_item(item_id)
-
-    def _is_acknowledged_trap_index(self, ctx: "BizHawkClientContext", delivered_index: int) -> bool:
-        """Compatibility wrapper for historical trap-only naming."""
-        return self._is_acknowledged_non_redeliverable_index(ctx, delivered_index)
 
     def _start_with_all_maps_enabled(self, ctx: "BizHawkClientContext") -> bool:
         slot_data = getattr(ctx, "slot_data", None)
@@ -1293,13 +1221,13 @@ class KirbyAmClient(BizHawkClient):
 
         desired_bits = self._ap_owned_area_key_bits(ctx)
         current_raw = (
-            await bizhawk.read(ctx.bizhawk_ctx, [(area_key_addr, 4, "System Bus")])
+            await runtime.read(ctx.bizhawk_ctx, [(area_key_addr, 4, "System Bus")])
         )[0]
         current_bits = self._u32_le(current_raw)
         if current_bits == desired_bits:
             return
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(area_key_addr, desired_bits.to_bytes(4, "little"), "System Bus")],
         )
@@ -1330,7 +1258,7 @@ class KirbyAmClient(BizHawkClient):
             reads.append((native_addr, 1, "System Bus"))
         if delivered_addr is not None:
             reads.append((delivered_addr, 4, "System Bus"))
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
 
         next_index = 0
         current_native = 0
@@ -1368,7 +1296,7 @@ class KirbyAmClient(BizHawkClient):
                 )
             return
 
-        await bizhawk.write(ctx.bizhawk_ctx, writes)
+        await runtime.write(ctx.bizhawk_ctx, writes)
         self._log_verbose(
             "info",
             "KirbyAM: reconciled shard ownership (native=0x%02X, delivered=0x%02X, desired=0x%02X, delivered_item_index=%s)",
@@ -1394,7 +1322,7 @@ class KirbyAmClient(BizHawkClient):
         if map_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(map_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(map_addr, 4, "System Bus")]))[0]
         current_bits = self._u32_le(raw)
         desired_map_bits = self._ap_owned_native_map_bits(ctx)
         desired_managed_bits = (current_bits & _MANAGED_NATIVE_MAP_BITMASK) | desired_map_bits
@@ -1411,7 +1339,7 @@ class KirbyAmClient(BizHawkClient):
                 )
             return
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(map_addr, desired_bits.to_bytes(4, "little"), "System Bus")],
         )
@@ -1423,87 +1351,6 @@ class KirbyAmClient(BizHawkClient):
             desired_bits,
             self._start_with_all_maps_enabled(ctx),
             self._delivered_item_index,
-        )
-
-    @staticmethod
-    def _item_signature(item: object) -> tuple[int, int, int, int] | None:
-        item_id = KirbyAmClient._coerce_u32(getattr(item, "item", None))
-        location_id = KirbyAmClient._coerce_u32(getattr(item, "location", None))
-        player_id = KirbyAmClient._coerce_u32(getattr(item, "player", None))
-        flags = KirbyAmClient._coerce_u32(getattr(item, "flags", 0))
-        if item_id is None or location_id is None or player_id is None or flags is None:
-            return None
-        return item_id, location_id, player_id, flags
-
-    def _maybe_queue_self_send_fallback_item(self, ctx: "BizHawkClientContext", args: dict) -> None:
-        """Best-effort fallback for self-send events missing from ReceivedItems."""
-        if args.get("type") != "ItemSend":
-            return
-
-        receiver_id = self._coerce_u32(args.get("receiving"))
-        sender_slot = self._coerce_u32(getattr(ctx, "slot", None))
-        if receiver_id is None or sender_slot is None:
-            return
-        if receiver_id != sender_slot:
-            return
-
-        item = args.get("item")
-        if item is None:
-            return
-
-        signature = self._item_signature(item)
-        if signature is None:
-            return
-
-        item_id, location_id, player_id, flags = signature
-        if player_id != sender_slot:
-            return
-        if location_id <= 0:
-            return
-
-
-        self._log_verbose(
-            "info",
-            "KirbyAM debug: self ItemSend observed (item=%s, location=%s, player=%s, queue_len=%s, delivered_index=%s)",
-            item_id,
-            location_id,
-            player_id,
-            len(ctx.items_received),
-            self._delivered_item_index,
-        )
-
-        if signature in self._self_send_fallback_keys:
-            self._log_verbose(
-                "info",
-                "KirbyAM debug: self ItemSend fallback skipped (already queued signature item=%s location=%s player=%s)",
-                item_id,
-                location_id,
-                player_id,
-            )
-            return
-
-        for existing in ctx.items_received:
-            if self._item_signature(existing) == signature:
-                self._log_verbose(
-                    "info",
-                    "KirbyAM debug: self ItemSend already present in items_received (item=%s, location=%s, player=%s)",
-                    item_id,
-                    location_id,
-                    player_id,
-                )
-                return
-
-        from NetUtils import NetworkItem
-
-        ctx.items_received.append(NetworkItem(item_id, location_id, player_id, flags))
-        self._self_send_fallback_keys.add(signature)
-        ctx.watcher_event.set()
-        self._log_verbose(
-            "info",
-            "KirbyAM debug: queued self-send fallback item from ItemSend (item=%s, location=%s, player=%s)",
-            item_id,
-            location_id,
-            player_id,
         )
 
     def _mark_bizhawk_watcher_transport_error(self, reason: str) -> bool:
@@ -1591,11 +1438,7 @@ class KirbyAmClient(BizHawkClient):
             return None
 
         color_value = self._coerce_u32(slot_data.get("starting_kirby_color"))
-        if color_value is None:
-            return None
-        version = slot_data.get("kirby_color_catalog_version", 1)
-        maximum = color_catalog_max_id(version)
-        if color_value < _STARTING_KIRBY_COLOR_MIN or color_value > maximum:
+        if color_value not in kirby_color_name_by_id():
             return None
 
         color_name_raw = slot_data.get("starting_kirby_color_name", "")
@@ -1652,15 +1495,15 @@ class KirbyAmClient(BizHawkClient):
         )
 
     async def _color_catalog_ready(self, ctx: "BizHawkClientContext") -> bool:
-        """Never send curated IDs to an older payload, including per-room mode."""
+        """Require the current seed catalog and matching ROM marker before writing colors."""
         slot_data = getattr(ctx, "slot_data", None)
         version = slot_data.get("kirby_color_catalog_version") if isinstance(slot_data, dict) else None
-        expected = color_catalog_marker(version)
-        if expected is None:
-            return True
+        if type(version) is not int or version != COLOR_CATALOG_VERSION:
+            return False
+        expected = COLOR_EXTENSION_MARKER
         if self._curated_color_rom_confirmed is None:
             try:
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(0x1000000, 8, "ROM")]))[0]
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(0x1000000, 8, "ROM")]))[0]
             except bizhawk.RequestFailedError:
                 return False
             self._curated_color_rom_confirmed = bytes(marker) == expected
@@ -1697,14 +1540,12 @@ class KirbyAmClient(BizHawkClient):
         # the next room change; only an invalid/reset sentinel restores the generated
         # initial color.
         current_raw = (
-            await bizhawk.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, "System Bus")])
+            await runtime.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, "System Bus")])
         )[0]
         current_color_id = int.from_bytes(current_raw, "little")
         if (
             room_transition_random
-            and _STARTING_KIRBY_COLOR_MIN <= current_color_id <= color_catalog_max_id(
-                ctx.slot_data.get("kirby_color_catalog_version")
-            )
+            and current_color_id in kirby_color_name_by_id()
         ):
             self._starting_kirby_color_synced_id = current_color_id
             return
@@ -1712,7 +1553,7 @@ class KirbyAmClient(BizHawkClient):
             self._starting_kirby_color_synced_id = color_id
             return
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(color_transport_addr, int(color_id).to_bytes(4, "little"), "System Bus")],
         )
@@ -1780,7 +1621,7 @@ class KirbyAmClient(BizHawkClient):
         seed = getattr(ctx, "server_seed_name", None)
         if (not isinstance(seed, str) or not seed or type(ctx.team) is not int
                 or type(ctx.slot) is not int or ctx.team < 0 or ctx.slot < 1
-                or self._vitality_history_session != self._authenticated_session_key(ctx)):
+                or not self._received_item_history_ready(ctx)):
             return False  # Wait for complete authenticated history, not an empty startup list.
         scope = scope_key(seed, auth, ctx.team, ctx.slot)
         try:
@@ -1835,7 +1676,7 @@ class KirbyAmClient(BizHawkClient):
             return
         try:
             await self._receipt_sounds.pump(
-                ctx.bizhawk_ctx, auth_offset=_normalize_gba_rom_address(auth_addr),
+                ctx.bizhawk_ctx, auth_offset=auth_addr,
                 auth=auth, frame_addr=frame_addr,
             )
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError, bizhawk.SyncError):
@@ -1856,7 +1697,7 @@ class KirbyAmClient(BizHawkClient):
                                         self._authenticated_session_key(ctx)))
         try:
             await visuals.pump(
-                ctx.bizhawk_ctx, auth_offset=_normalize_gba_rom_address(auth_addr),
+                ctx.bizhawk_ctx, auth_offset=auth_addr,
                 auth=auth, frame_addr=frame_addr, session_current=session_current,
             )
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError, bizhawk.SyncError):
@@ -1908,7 +1749,7 @@ class KirbyAmClient(BizHawkClient):
             lookup_slot,
         )
         try:
-            await bizhawk.display_message(ctx.bizhawk_ctx, message)
+            await runtime.display_message(ctx.bizhawk_ctx, message)
         except Exception:
             self._log_client(
                 "warning",
@@ -1975,7 +1816,7 @@ class KirbyAmClient(BizHawkClient):
                     "KirbyAM: send notification burst suppression summary (suppressed=%s)",
                     suppressed_count,
                 )
-                Utils.async_start(bizhawk.display_message(ctx.bizhawk_ctx, summary))
+                self._queue_send_popup(ctx, summary)
             self._send_notify_window_start = now
             self._send_notify_window_count = 0
             self._send_notify_window_suppressed = 0
@@ -2001,12 +1842,35 @@ class KirbyAmClient(BizHawkClient):
             receiver_name,
             location_name,
         )
-        Utils.async_start(bizhawk.display_message(ctx.bizhawk_ctx, message))
+        self._queue_send_popup(ctx, message)
+
+    def _queue_send_popup(self, ctx: "BizHawkClientContext", message: str) -> None:
+        # Packet callbacks are not part of the watcher task. Bind before
+        # scheduling so a queued popup cannot follow a replacement session.
+        admission = runtime.admitted_slot(ctx)
+        if admission is None:
+            return
+        connector = ctx.bizhawk_ctx
+        runtime.bind_connector(connector)
+        auth = self._health_rom_auth
+        guard = (data.rom_addresses["gArchipelagoInfo"], auth, "ROM") if auth is not None else None
+        poll = runtime.RuntimePoll(ctx, admission, connector, getattr(connector, "streams", None), guard)
+
+        async def popup():
+            token = runtime.active_poll.set(poll)
+            try:
+                await self._display_client_message(ctx, message)
+            except runtime.PollExpired:
+                pass
+            finally:
+                runtime.active_poll.reset(token)
+
+        Utils.async_start(popup())
 
     async def _display_client_message(self, ctx: "BizHawkClientContext", message: str) -> None:
         """Best-effort popup helper for player-facing messages."""
         try:
-            await bizhawk.display_message(ctx.bizhawk_ctx, message)
+            await runtime.display_message(ctx.bizhawk_ctx, message)
         except Exception:
             self._log_client(
                 "warning",
@@ -2038,7 +1902,7 @@ class KirbyAmClient(BizHawkClient):
             )
 
         try:
-            title_bytes, game_code_bytes, maker_code_bytes = await bizhawk.read(
+            title_bytes, game_code_bytes, maker_code_bytes = await runtime.read(
                 ctx.bizhawk_ctx,
                 [
                     (0xA0, 12, "ROM"),
@@ -2050,8 +1914,7 @@ class KirbyAmClient(BizHawkClient):
             game_code = bytes(game_code_bytes).decode("ascii", errors="ignore").rstrip("\0").lower()
             maker_code = bytes(maker_code_bytes).decode("ascii", errors="ignore").rstrip("\0")
             if (
-                rom_title not in (EXPECTED_ROM_HEADER_TITLE, HEALTH_ROM_TITLE.decode().lower())
-                or game_code != EXPECTED_ROM_GAME_CODE
+                game_code != EXPECTED_ROM_GAME_CODE
                 or maker_code != EXPECTED_ROM_MAKER_CODE
             ):
                 self._log_verbose(
@@ -2069,26 +1932,24 @@ class KirbyAmClient(BizHawkClient):
             self._log_client("error", "KirbyAM: unexpected error during ROM header validation", exc_info=True)
             return await _fail("header_validation_exception")
 
-        health_protocol_version = 2 if rom_title == HEALTH_ROM_TITLE.decode().lower() else 1
-        if health_protocol_version == 2:
-            try:
-                config_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
-                    (HEALTH_CONFIG_OFFSET, 4, "ROM")]))[0]
-                if len(config_raw) != 4:
-                    raise ValueError("truncated health config")
-                decode_health_config(int.from_bytes(config_raw, "little"))
-            except (ValueError, bizhawk.RequestFailedError):
-                return await _fail("health_protocol_mismatch",
-                                   "Incompatible health ROM. Regenerate the patch and update the client.")
+        try:
+            if rom_title != HEALTH_ROM_TITLE.decode().lower():
+                raise ValueError("unsupported ROM header")
+            config_raw = (await runtime.read(ctx.bizhawk_ctx, [(HEALTH_CONFIG_OFFSET, 4, "ROM")]))[0]
+            if len(config_raw) != 4:
+                raise ValueError("truncated health config")
+            decode_health_config(int.from_bytes(config_raw, "little"))
+        except (ValueError, bizhawk.RequestFailedError):
+            return await _fail("health_protocol_mismatch",
+                               "Incompatible health ROM. Regenerate the patch and update the client.")
 
         auth_addr = data.rom_addresses.get("gArchipelagoInfo")
         if auth_addr is None:
             self._log_client("error", "KirbyAM: missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json")
             return await _fail("missing_auth_address", "Unable to load ROM: patch metadata address is missing.")
-        auth_addr = _normalize_gba_rom_address(auth_addr)
 
         try:
-            auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+            auth_raw = (await runtime.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
         except bizhawk.RequestFailedError as exc:
             self._log_verbose("info", "KirbyAM: ROM auth read failed during validation: %s", exc)
             return await _fail("auth_read_failed", "Unable to load ROM: could not read patch metadata.")
@@ -2113,7 +1974,7 @@ class KirbyAmClient(BizHawkClient):
 
         # Require the expected patched callsite so we only claim explicitly KirbyAM-patched ROMs.
         try:
-            hook_bytes = (await bizhawk.read(ctx.bizhawk_ctx, [(_MAIN_HOOK_OFFSET, 4, "ROM")]))[0]
+            hook_bytes = (await runtime.read(ctx.bizhawk_ctx, [(_MAIN_HOOK_OFFSET, 4, "ROM")]))[0]
             if not is_thumb_bl_instruction(bytes(hook_bytes)):
                 self._log_client(
                     "error",
@@ -2143,7 +2004,6 @@ class KirbyAmClient(BizHawkClient):
         # Minimal AP settings
         ctx.game = self.game
         # Include local, remote and starting items in authoritative history.
-        # Starting items are a prefix; legacy cursor migration is guarded below.
         ctx.items_handling = 0b111
         ctx.want_slot_data = True
         ctx.watcher_timeout = 0.125
@@ -2154,7 +2014,6 @@ class KirbyAmClient(BizHawkClient):
             ctx.command_processor = _patch_kirbyam_command_processor(base_command_processor)
 
         self.initialize_client()
-        self._health_protocol_version = health_protocol_version
         self._health_rom_auth = bytes(auth_raw)
         self._log_client("info", "KirbyAM: ROM validated.")
         return True
@@ -2165,21 +2024,46 @@ class KirbyAmClient(BizHawkClient):
         Requires addresses.json to define rom.gArchipelagoInfo (16 bytes).
         """
         import base64
+        from worlds._bizhawk.context import AuthStatus
 
         auth_addr = data.rom_addresses.get("gArchipelagoInfo")
         if auth_addr is None:
             raise Exception("Missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json")
-        auth_addr = _normalize_gba_rom_address(auth_addr)
 
-        auth_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+        server = ctx.server
+        socket = getattr(server, "socket", None)
+        connector, auth, status = ctx.bizhawk_ctx, ctx.auth, ctx.auth_status
+        streams = connector.streams
+
+        def same_room() -> bool:
+            return ctx.server is server and getattr(server, "socket", None) is socket
+
+        def rearm() -> None:
+            # Don't reset a newer socket's admission or retry over another login.
+            if same_room() and ctx.auth is None and ctx.auth_status == AuthStatus.NEED_INFO:
+                ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
+
+        try:
+            auth_raw = (await runtime.read(connector, [(auth_addr, _AUTH_TOKEN_SIZE, "ROM")]))[0]
+        except (bizhawk.ConnectorError, bizhawk.RequestFailedError, bizhawk.NotConnectedError, ExceptionGroup) as exc:
+            if isinstance(exc, ExceptionGroup) and not runtime.is_connector_reply_error(exc):
+                raise
+            # Returning without a token would prompt for a username.
+            rearm()
+            raise bizhawk.RequestFailedError("connector_auth_read_failed") from None
+        if (not same_room() or ctx.bizhawk_ctx is not connector or connector.streams is not streams
+                or ctx.auth != auth or ctx.auth_status != status):
+            # A completed read does not make an old login current again.
+            if ctx.auth == auth and ctx.auth_status == status:
+                rearm()
+            raise bizhawk.RequestFailedError("connector_auth_session_changed")
         ctx.auth = base64.b64encode(auth_raw).decode("utf-8")
 
-    async def _health_protocol_ready(self, ctx: Any, *, require_identity: bool = True) -> bool:
+    async def _health_protocol_ready(self, ctx: Any) -> bool:
         """Reject incompatible ROM/slot pairs before any watcher writes.
 
         Re-read ROM identity on every poll: connector ROM changes must not inherit
         permission from an earlier seed, slot, auth token, or health config.
-        Legacy ROMs retain their four-counter contract.
         """
         import base64
         slot = getattr(ctx, "slot_data", None)
@@ -2206,98 +2090,60 @@ class KirbyAmClient(BizHawkClient):
 
         if session_expired():
             return False
-        version = getattr(self, "_health_protocol_version", 1)
         try:
-            if goal_slot_version(slot):
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(GOAL_MARKER_OFFSET, 8, "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != GOAL_MARKER:
-                    raise ValueError("ROM and slot Goal Game versions differ")
-            # The GBA bus remains addressable for older, shorter ROMs. Their
-            # mirrored/open-bus bytes have no Phone marker and remain legacy.
-            # Probe on every poll so a ROM/config swap cannot reuse permission.
-            config = (await bizhawk.read(ctx.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")]))[0]
-            if session_expired():
-                return False
-            phone_version = validate_phone_pairing(slot, bytes(config))
-            if not phone_version and any(getattr(item, "item", 0) == PHONE_ITEM_ID
-                                         for item in getattr(ctx, "items_received", ())):
-                raise ValueError("Phone item received without a compatible slot")
+            goal_slot_version(slot)
             physical_version = slot.get("physical_check_save_version")
-            if physical_version is not None or slot.get("goal") == Goal.option_full_completion:
-                from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker
-                expected = physical_check_save_marker(physical_version)
-                if expected is None:
-                    raise ValueError("unsupported physical check save protocol")
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != expected:
-                    raise ValueError("physical check persistence requires a regenerated ROM patch")
-            copy_room_version = copy_room_slot_version(slot)
-            if copy_room_version:
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != COPY_ROOM_MARKER:
-                    raise ValueError("ROM and slot Copy Ability Room versions differ")
-            elif any(getattr(item, "item", 0) == COPY_ROOM_ITEM_ID
-                     for item in getattr(ctx, "items_received", ())):
-                raise ValueError("Copy Ability Room item received without a compatible slot")
-            hub_version = hub_slot_version(slot)
-            if hub_version:
-                marker = (await bizhawk.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
-                if session_expired():
-                    return False
-                if bytes(marker) != HUB_MARKER:
-                    raise ValueError("ROM and slot Hub versions differ")
-            elif any(3860041 <= getattr(item, "item", 0) <= 3860055
-                     or 3860401 <= getattr(item, "item", 0) <= STARTING_MIRROR_ITEM_ID
-                     for item in getattr(ctx, "items_received", ())):
-                raise ValueError("Hub items received without a compatible Hub slot")
-            plan = resolve_vitality_plan(slot.get("minimum_health", 6),
-                                         slot.get("maximum_health", 10),
-                                         slot.get("one_hit_mode", 0))
-            slot_version = slot.get("health_protocol_version", 1)
-            if type(slot_version) is not int or slot_version != version:
-                raise ValueError("ROM and slot health versions differ")
-            if version == 1:
-                if plan.count > 4:
-                    raise ValueError("legacy ROM supports only four counters")
-                if self._health_rom_auth is None and not require_identity:
-                    return True
-            if version not in (1, 2) or self._health_rom_auth is None:
-                raise ValueError("unvalidated health protocol")
-            auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
-            title, config, auth = await bizhawk.read(ctx.bizhawk_ctx, [
-                (0xA0, 12, "ROM"), (HEALTH_CONFIG_OFFSET, 4, "ROM"),
-                (auth_addr, _AUTH_TOKEN_SIZE, "ROM")])
+            copy_room_slot_version(slot)
+            hub_slot_version(slot)
+            plan = _slot_vitality_plan(slot)
+            slot_version = slot.get("health_protocol_version")
+            if type(slot_version) is not int or slot_version != HEALTH_PROTOCOL_VERSION:
+                raise ValueError("unsupported slot health protocol")
+            rom_auth = self._health_rom_auth
+            if rom_auth is None:
+                raise ValueError("unvalidated ROM identity")
+
+            # One connector request gives the slot validators a coherent ROM snapshot.
+            phone_probe = (PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")
+            markers = [
+                ((GOAL_MARKER_OFFSET, len(GOAL_MARKER), "ROM"), GOAL_MARKER,
+                 "ROM and slot Goal Game versions differ"),
+                ((COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), "ROM"), COPY_ROOM_MARKER,
+                 "ROM and slot Copy Ability Room versions differ"),
+                ((HUB_MARKER_OFFSET, len(HUB_MARKER), "ROM"), HUB_MARKER,
+                 "ROM and slot Hub versions differ"),
+            ]
+            from .completion import FULL_COMPLETION_MARKER_OFFSET, physical_check_save_marker
+
+            expected = physical_check_save_marker(physical_version)
+            if expected is None:
+                raise ValueError("unsupported physical check save protocol")
+            markers.append(((FULL_COMPLETION_MARKER_OFFSET, len(expected), "ROM"), expected,
+                            "physical check persistence requires a regenerated ROM patch"))
+            probes = [phone_probe, *(probe for probe, _, _ in markers)]
+            auth_addr = data.rom_addresses["gArchipelagoInfo"]
+            identity_probes = [(0xA0, 12, "ROM"), (HEALTH_CONFIG_OFFSET, 4, "ROM"),
+                               (auth_addr, _AUTH_TOKEN_SIZE, "ROM")]
+            probes.extend(identity_probes)
+
+            values = await runtime.read(ctx.bizhawk_ctx, probes)
             if session_expired():
                 return False
-            if len(title) != 12 or len(config) != 4 or len(auth) != _AUTH_TOKEN_SIZE:
+            if len(values) != len(probes):
                 raise ValueError("truncated ROM identity")
-            if (bytes(auth) != self._health_rom_auth or
-                    base64.b64encode(auth).decode() != getattr(ctx, "auth", None)):
+            snapshot = dict(zip(probes, values))
+            for probe, expected, error in markers:
+                if bytes(snapshot[probe]) != expected:
+                    raise ValueError(error)
+            validate_phone_pairing(slot, bytes(snapshot[phone_probe]))
+            title, config, auth = (snapshot[probe] for probe in identity_probes)
+            if any(len(value) != probe[1] for value, probe in zip((title, config, auth), identity_probes)):
+                raise ValueError("truncated ROM identity")
+            if (bytes(auth) != rom_auth or base64.b64encode(auth).decode() != getattr(ctx, "auth", None)):
                 raise ValueError("ROM authentication changed")
-            if version == 1:
-                if bytes(title).rstrip(b"\0").lower() != EXPECTED_ROM_HEADER_TITLE.encode():
-                    raise ValueError("legacy ROM identity changed")
-            else:
-                validate_health_protocol(bytes(title).rstrip(b"\0"),
-                                         int.from_bytes(config, "little"), slot_version, plan)
-                if not copy_room_version:
-                    marker = (await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_MARKER_OFFSET, 8, "ROM")]))[0]
-                    if session_expired():
-                        return False
-                    if bytes(marker) == COPY_ROOM_MARKER:
-                        raise ValueError("Copy Ability Room ROM requires a compatible slot")
-                if not hub_version:
-                    marker = (await bizhawk.read(ctx.bizhawk_ctx, [(HUB_MARKER_OFFSET, 8, "ROM")]))[0]
-                    if session_expired():
-                        return False
-                    if bytes(marker) == HUB_MARKER:
-                        raise ValueError("Hub ROM requires a compatible Hub slot")
+            validate_health_protocol(bytes(title).rstrip(b"\0"),
+                                     int.from_bytes(config, "little"), slot_version, plan)
+            runtime.bind_validated_rom(ctx, (auth_addr, bytes(auth), "ROM"))
             return True
         except (bizhawk.RequestFailedError, bizhawk.NotConnectedError,
                 bizhawk.ConnectorError, bizhawk.SyncError) as exc:
@@ -2329,48 +2175,63 @@ class KirbyAmClient(BizHawkClient):
             if self._receipt_visuals.socket is not None:
                 self._receipt_visuals = ReceiptVisuals()
             self._watcher_server_ready = False
+            self._last_runtime_poll = None
             self._watcher_requires_bizhawk_resync = False
             self._last_watcher_transport_error = None
-            self._hub_connection_received_items_ready = False
-            self._hub_connection_received_items_socket = None
+            self._received_item_history = None
             self._hub_connection_unknown_mask_socket = None
+            # A queued death belongs to the authenticated slot, not the socket.
+            # Clear it only if the next authenticated slot differs or opts out.
             self._death_link_enabled = None
-            self._incoming_death_link_pending = False
             self._last_local_alive_state = None
             self._suppress_next_local_death_send = False
             return
 
-        if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):
-            return
-
-        self._load_notification_settings(ctx)
-        self._load_debug_settings(ctx)
-        self._log_slot_metadata_once(ctx)
-        await self._sync_death_link_setting(ctx)
-        await self._sync_enemy_copy_ability_runtime_config(ctx)
-        await self._sync_challenge_runtime_config(ctx)
-
-        if not self._watcher_server_ready:
-            self._log_verbose("info", "KirbyAM: AP session ready; reconnect-safe reconciliation active")
-            self._watcher_server_ready = True
-            self._reset_reconnect_transient_state()
-
+        admission = runtime.admitted_slot(ctx)
+        connector = ctx.bizhawk_ctx
+        runtime.bind_connector(connector)
+        poll = runtime.RuntimePoll(ctx, admission, connector, getattr(connector, "streams", None), None)
+        token = runtime.active_poll.set(poll)
         try:
+            if self._connected_slot_rejected or not await self._health_protocol_ready(ctx):
+                return
+            poll = runtime.active_poll.get()
+            poll.check()
+            self._load_notification_settings(ctx)
+            self._load_debug_settings(ctx)
+            self._log_slot_metadata_once(ctx)
+
+            if self._last_runtime_poll is not None and not self._last_runtime_poll.current():
+                self._mark_bizhawk_watcher_transport_error("runtime_endpoint_changed")
+            self._last_runtime_poll = poll
+
+            if not self._watcher_server_ready:
+                self._log_verbose("info", "KirbyAM: AP session ready; reconnect-safe reconciliation active")
+                self._watcher_server_ready = True
+                self._reset_reconnect_transient_state()
+
             if self._watcher_requires_bizhawk_resync:
                 self._reset_reconnect_transient_state()
                 self._watcher_requires_bizhawk_resync = False
 
+            await self._sync_death_link_setting(ctx)
+            poll.check()
+            await self._sync_enemy_copy_ability_runtime_config(ctx)
+            poll.check()
+            await self._sync_challenge_runtime_config(ctx)
+            poll.check()
+
             # Restore the payload's full item-ownership view before checks or delivery.
             await self._sync_hub_connection_item_ownership(ctx)
-            if not self._hub_connection_item_history_ready(ctx):
+            poll.check()
+            if not self._received_item_history_ready(ctx):
                 # Wait for the current connection's complete ReceivedItems
                 # replay. Slot data may still be present from the old session.
                 return
 
             self._log_starting_kirby_color_config_once(ctx)
 
-            # A legacy cursor counts a different history when precollects are
-            # added. Never reinterpret that live cursor as a prefixed history.
+            # Starting inventory must not reuse an incompatible live cursor.
             if not await self._start_inventory_cursor_ready(ctx):
                 return
             # Load persisted state from RAM once per session (after bizhawk_ctx is valid)
@@ -2399,14 +2260,11 @@ class KirbyAmClient(BizHawkClient):
             )
             if not gameplay_active:
                 if defer_reason == "non_gameplay_kirby_dead":
-                    # Death observation must survive the gate that blocks fresh
-                    # item writes. A link received while dead belongs to this
-                    # death, not the next respawn; do not write HP here.
-                    if self._death_link_enabled is True and self._incoming_death_link_pending:
-                        self._incoming_death_link_pending = False
-                        self._last_local_alive_state = False
-                        self._suppress_next_local_death_send = False
+                    # Keep real death observation active while delivery is paused.
                     await self._poll_and_send_local_death_link(ctx)
+                else:
+                    self._last_local_alive_state = None
+                    self._suppress_next_local_death_send = False
                 was_deferred = self._last_runtime_gate_reason is not None
                 if self._last_runtime_gate_reason != defer_reason:
                     self._log_verbose(
@@ -2440,8 +2298,8 @@ class KirbyAmClient(BizHawkClient):
                 await self._display_client_message(ctx, "Item sending resumed")
                 self._last_runtime_gate_reason = None
 
-            await sync_copy_room_ownership(ctx, self._hub_connection_item_history_ready)
-            await sync_phone_ownership(ctx, self._hub_connection_item_history_ready)
+            await sync_copy_room_ownership(ctx, self._received_item_history_ready)
+            await sync_phone_ownership(ctx, self._received_item_history_ready)
             await self._reconcile_native_shard_ownership(ctx)
             await self._reconcile_native_map_ownership(ctx)
             await self._reconcile_vitality_ownership(ctx)
@@ -2521,6 +2379,10 @@ class KirbyAmClient(BizHawkClient):
             # Goal reporting
             await self._maybe_report_goal(ctx, ai_state_override=ai_state)
             self._last_watcher_transport_error = None
+        except (runtime.PollExpired, ConnectionClosed):
+            # A room disconnect can raise while a stock WebSocket send drains.
+            self._mark_bizhawk_watcher_transport_error("expired_runtime_poll")
+            return
         except bizhawk.RequestFailedError as exc:
             reason = exc.args[0] if exc.args else "request_failed"
             if self._mark_bizhawk_watcher_transport_error(reason):
@@ -2537,20 +2399,25 @@ class KirbyAmClient(BizHawkClient):
                     "KirbyAM: BizHawk disconnected during watcher tick; waiting for reconnect",
                 )
             return
+        finally:
+            runtime.active_poll.reset(token)
 
     async def _sync_death_link_setting(self, ctx: "BizHawkClientContext") -> None:
         """Mirror slot_data death_link into AP DeathLink tag state with de-dupe."""
 
         self._sync_death_link_event_session(ctx)
-        slot_data = getattr(ctx, "slot_data", None)
-        enabled = False
-        if isinstance(slot_data, dict):
-            enabled = self._coerce_bool(slot_data.get("death_link", False), False)
+        enabled = self._death_link_slot_enabled(ctx)
 
         if self._death_link_enabled is enabled:
             return
 
+        session = self._authenticated_session_key(ctx)
+        socket = ctx.server.socket
         await ctx.update_death_link(enabled)
+        runtime.check_poll()
+        if (not self._server_session_ready(ctx) or ctx.server.socket is not socket
+                or self._authenticated_session_key(ctx) != session):
+            return
         self._death_link_enabled = enabled
         if not enabled:
             self._incoming_death_link_pending = False
@@ -2575,50 +2442,19 @@ class KirbyAmClient(BizHawkClient):
         except (TypeError, ValueError):
             return
 
-        allowed_mask = 0
-        if isinstance(allowed_abilities_raw, (list, tuple, set)):
-            for ability_name in allowed_abilities_raw:
-                if not isinstance(ability_name, str):
-                    continue
-                ability_id = ABILITY_NAME_TO_ID.get(ability_name)
-                if ability_id is not None and 0 < ability_id <= 31:
-                    allowed_mask |= 1 << ability_id
-
-        ability_gating_enabled = self._coerce_bool(
-            slot_data.get("ability_gating", True),
-            True,
+        allowed_names = (name for name in allowed_abilities_raw if isinstance(name, str)) if isinstance(
+            allowed_abilities_raw, (list, tuple, set),
+        ) else ()
+        allowed_mask = runtime_ability_mask(allowed_names, strict=False)
+        ability_gating_enabled = self._coerce_bool(slot_data.get("ability_gating", True), True)
+        gateable_abilities = (resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
+                              if ability_gating_enabled else ())
+        gated_mask = runtime_ability_mask(gateable_abilities)
+        unlocked_mask = runtime_ability_mask(
+            (name for item in ctx.items_received
+             if (item_id := self._coerce_u32(getattr(item, "item", None))) is not None
+             if (name := ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)) is not None),
         )
-        gated_mask = 0
-        unlocked_mask = 0
-        if ability_gating_enabled:
-            gateable_abilities = resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
-            for ability_name in gateable_abilities:
-                ability_id = ABILITY_NAME_TO_ID.get(ability_name)
-                if ability_id is not None and 0 < ability_id <= 31:
-                    gated_mask |= 1 << ability_id
-
-        ability_unlock_items = slot_data.get("ability_unlock_items", {})
-        if isinstance(ability_unlock_items, dict):
-            unlock_labels: set[str] = {
-                label
-                for label in ability_unlock_items.values()
-                if isinstance(label, str)
-            }
-            if not unlock_labels:
-                unlock_labels = set(_ABILITY_UNLOCK_ITEM_LABELS)
-            for item in ctx.items_received:
-                item_id = self._coerce_u32(getattr(item, "item", None))
-                if item_id is None:
-                    continue
-                item_data = data.items.get(item_id)
-                if item_data is None or not isinstance(item_data.label, str):
-                    continue
-                if item_data.label not in unlock_labels:
-                    continue
-                ability_name = item_data.label.removesuffix(" Ability")
-                ability_id = ABILITY_NAME_TO_ID.get(ability_name)
-                if ability_id is not None and 0 < ability_id <= 31:
-                    unlocked_mask |= 1 << ability_id
 
         seed_lo = seed & 0xFFFFFFFF
         seed_hi = (seed >> 32) & 0xFFFFFFFF
@@ -2643,71 +2479,36 @@ class KirbyAmClient(BizHawkClient):
         if None in (mode_addr, seed_lo_addr, seed_hi_addr, weight_addr, mask_addr, gate_addr, unlock_addr, rng_state_addr):
             return
 
-        if self._last_ability_runtime_config_signature == signature:
+        unchanged = self._last_ability_runtime_config_signature == signature
+        if unchanged:
             self._ability_runtime_config_revalidate_counter += 1
             if self._ability_runtime_config_revalidate_counter < _ABILITY_RUNTIME_CONFIG_REVALIDATE_TICKS:
                 return
-            self._ability_runtime_config_revalidate_counter = 0
 
-            mode_raw, seed_lo_raw, seed_hi_raw, weight_raw, mask_raw, gate_raw, unlock_raw = await bizhawk.read(ctx.bizhawk_ctx, [
-                (mode_addr, 4, "System Bus"),
-                (seed_lo_addr, 4, "System Bus"),
-                (seed_hi_addr, 4, "System Bus"),
-                (weight_addr, 4, "System Bus"),
-                (mask_addr, 4, "System Bus"),
-                (gate_addr, 4, "System Bus"),
-                (unlock_addr, 4, "System Bus"),
-            ])
-            if (
-                self._u32_le(mode_raw) == mode
-                and self._u32_le(seed_lo_raw) == seed_lo
-                and self._u32_le(seed_hi_raw) == seed_hi
-                and self._u32_le(weight_raw) == no_ability_weight
-                and self._u32_le(mask_raw) == (allowed_mask & 0xFFFFFFFF)
-                and self._u32_le(gate_raw) == (gated_mask & 0xFFFFFFFF)
-                and self._u32_le(unlock_raw) == (unlocked_mask & 0xFFFFFFFF)
-            ):
-                return
-            self._log_verbose(
-                "info",
-                "KirbyAM: runtime ability config drift detected; rewriting mailbox config",
-            )
-
+        roll_addresses = (mode_addr, seed_lo_addr, seed_hi_addr, weight_addr, mask_addr)
+        roll_policy = (mode, seed_lo, seed_hi, no_ability_weight, allowed_mask)
+        addresses = (*roll_addresses, gate_addr, unlock_addr)
+        desired = (*roll_policy, gated_mask, unlocked_mask)
+        raw = await runtime.read(ctx.bizhawk_ctx, [(addr, 4, "System Bus") for addr in addresses])
+        observed = tuple(self._u32_le(word) for word in raw)
         self._ability_runtime_config_revalidate_counter = 0
+        if observed == desired:
+            self._last_ability_runtime_config_signature = signature
+            return
 
-        if self._last_ability_runtime_config_signature != signature:
-            self._log_verbose(
-                "info",
-                "KirbyAM: runtime ability config update (mode=%s, seed_lo=0x%08X, seed_hi=0x%08X, no_ability_weight=%s, allowed_mask=0x%08X, gate_mask=0x%08X, unlock_mask=0x%08X)",
-                mode,
-                seed_lo,
-                seed_hi,
-                no_ability_weight,
-                allowed_mask & 0xFFFFFFFF,
-                gated_mask & 0xFFFFFFFF,
-                unlocked_mask & 0xFFFFFFFF,
-            )
-
-        await bizhawk.write(ctx.bizhawk_ctx, [
-            (mode_addr, int(mode).to_bytes(4, "little"), "System Bus"),
-            (seed_lo_addr, int(seed_lo).to_bytes(4, "little"), "System Bus"),
-            (seed_hi_addr, int(seed_hi).to_bytes(4, "little"), "System Bus"),
-            (weight_addr, int(no_ability_weight).to_bytes(4, "little"), "System Bus"),
-            (mask_addr, int(allowed_mask & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus"),
-            (gate_addr, int(gated_mask & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus"),
-            (unlock_addr, int(unlocked_mask & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus"),
-            # Force deterministic reseed when config changes.
-            (rng_state_addr, (0).to_bytes(4, "little"), "System Bus"),
-        ])
+        self._log_verbose("info", "KirbyAM: %s; synchronizing runtime ability configuration",
+                          "mailbox drift detected" if unchanged else "ability configuration changed")
+        writes = [(addr, value.to_bytes(4, "little"), "System Bus")
+                  for addr, value in zip(addresses, desired)]
+        # Ownership, reconnects and gate-mask repairs do not start a new roll
+        # stream. A real change to the policy stored in RAM does.
+        if observed[:len(roll_policy)] != roll_policy:
+            writes.append((rng_state_addr, bytes(4), "System Bus"))
+        await runtime.write(ctx.bizhawk_ctx, writes)
         self._last_ability_runtime_config_signature = signature
 
     async def _poll_transition_attempt_events(self, ctx: "BizHawkClientContext") -> None:
         """Log ROM-reported transition attempts and notify on missing Area Keys."""
-        slot_data = getattr(ctx, "slot_data", None)
-        if not isinstance(slot_data, dict) or "starting_area_key_bitfield" not in slot_data:
-            # Old seeds have no transition event ring and must remain compatible.
-            return
-
         counter_addr = self._transport_addr("transition_event_counter_runtime")
         ring_addr = self._transport_addr("transition_event_ring_runtime")
         cookie_addr = self._transport_addr("transition_event_telemetry_cookie_runtime")
@@ -2715,7 +2516,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         try:
-            cookie_raw, counter_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+            cookie_raw, counter_raw = (await runtime.read(ctx.bizhawk_ctx, [
                 (cookie_addr, 4, "System Bus"),
                 (counter_addr, 4, "System Bus"),
             ]))
@@ -2749,7 +2550,7 @@ class KirbyAmClient(BizHawkClient):
         for sequence in range(first, event_counter + 1):
             slot_addr = ring_addr + ((sequence % 8) * 12)
             try:
-                raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+                raw = (await runtime.read(ctx.bizhawk_ctx, [
                     (slot_addr, 12, "System Bus"),
                 ]))[0]
             except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
@@ -2798,7 +2599,7 @@ class KirbyAmClient(BizHawkClient):
                 # stay silent rather than naming the wrong key.
                 room_props_addr = _ROOM_PROPS_ROM_BASE + destination_room * _ROOM_PROPS_STRIDE
                 try:
-                    doors_idx_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+                    doors_idx_raw = (await runtime.read(ctx.bizhawk_ctx, [
                         (room_props_addr + _ROOM_PROPS_DOORS_IDX_OFFSET, 2, "System Bus"),
                     ]))[0]
                 except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
@@ -2816,7 +2617,7 @@ class KirbyAmClient(BizHawkClient):
                     continue
                 self._transition_notice_last_at[signature] = now
                 try:
-                    await bizhawk.display_message(ctx.bizhawk_ctx, f"You need the {area_name} Area Key.")
+                    await runtime.display_message(ctx.bizhawk_ctx, f"You need the {area_name} Area Key.")
                 except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
                     pass
         self._last_transition_event_counter = event_counter
@@ -2838,7 +2639,7 @@ class KirbyAmClient(BizHawkClient):
         callsite_pc_addr = self._transport_addr("ability_reroll_callsite_pc_runtime")
         kirby_index_addr = self._transport_addr("ability_reroll_kirby_index_runtime")
 
-        counter_raw = (await bizhawk.read(ctx.bizhawk_ctx, [
+        counter_raw = (await runtime.read(ctx.bizhawk_ctx, [
             (counter_addr, 4, "System Bus"),
         ]))[0]
         event_counter = self._u32_le(counter_raw)
@@ -2861,7 +2662,7 @@ class KirbyAmClient(BizHawkClient):
             payload_reads.append((callsite_pc_addr, 4, "System Bus"))
         if kirby_index_addr is not None:
             payload_reads.append((kirby_index_addr, 4, "System Bus"))
-        payload_raw = await bizhawk.read(ctx.bizhawk_ctx, payload_reads)
+        payload_raw = await runtime.read(ctx.bizhawk_ctx, payload_reads)
 
         source_raw = payload_raw[0]
         ability_raw = payload_raw[1]
@@ -2881,7 +2682,7 @@ class KirbyAmClient(BizHawkClient):
         delta = (event_counter - self._last_ability_reroll_event_counter) & 0xFFFFFFFF
         source_addr = self._u32_le(source_raw)
         ability_id = self._u32_le(ability_raw) & 0x1F
-        normalized_source_addr = _normalize_gba_rom_address(source_addr)
+        normalized_source_addr = normalize_gba_rom_address(source_addr)
         enemy_name = _ABILITY_SOURCE_ADDR_TO_KEY.get(source_addr)
         if enemy_name is None:
             enemy_name = _ABILITY_SOURCE_ADDR_TO_KEY.get(normalized_source_addr)
@@ -2949,12 +2750,12 @@ class KirbyAmClient(BizHawkClient):
         if lives_addr is None:
             return
 
-        current_lives_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(lives_addr, 1, "System Bus")]))[0]
+        current_lives_raw = (await runtime.read(ctx.bizhawk_ctx, [(lives_addr, 1, "System Bus")]))[0]
         current_lives = int.from_bytes(current_lives_raw[:1], "little", signed=False)
         if current_lives == 0:
             return
 
-        await bizhawk.write(ctx.bizhawk_ctx, [(lives_addr, (0).to_bytes(1, "little"), "System Bus")])
+        await runtime.write(ctx.bizhawk_ctx, [(lives_addr, (0).to_bytes(1, "little"), "System Bus")])
 
         self._log_verbose(
             "info",
@@ -2963,26 +2764,22 @@ class KirbyAmClient(BizHawkClient):
         )
 
     async def _enforce_health_range(self, ctx: "BizHawkClientContext") -> None:
-        """Reconcile connected post-tutorial health, including legacy One-Hit presets.
+        """Reconcile connected post-tutorial health using the canonical bounds.
 
-        Defaults leave native behavior untouched. Slot data without the new keys
-        retains the old One-Hit meaning. No new payload/mailbox ABI is required.
+        Defaults leave native behavior untouched. The current payload uses the
+        same health bounds and mailbox layout.
         """
-        if not await self._health_protocol_ready(ctx, require_identity=False):
+        if not await self._health_protocol_ready(ctx):
             return
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
             return
         try:
-            health_range = resolve_health_range(
-                slot_data.get("minimum_health", MINIMUM_HEALTH_DEFAULT),
-                slot_data.get("maximum_health", MAXIMUM_HEALTH_DEFAULT),
-                self._one_hit_mode_value(ctx),
-            )
+            health_range = _slot_vitality_plan(slot_data)
         except ValueError:
             # Invalid/unrecognized slot data must never produce unsafe HP writes.
             return
-        if health_range == resolve_health_range():
+        if health_range == resolve_vitality_plan():
             return
 
         vitality_addr = data.native_ram_addresses.get(_KIRBY_VITALITY_COUNTER_ADDR_KEY)
@@ -2991,7 +2788,7 @@ class KirbyAmClient(BizHawkClient):
         if vitality_addr is None or hp_addr is None or max_hp_addr is None:
             return
 
-        results = await bizhawk.read(ctx.bizhawk_ctx, [
+        results = await runtime.read(ctx.bizhawk_ctx, [
             (vitality_addr, _KIRBY_VITALITY_COUNTER_READ_WIDTH, "System Bus"),
             (hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus"),
             (max_hp_addr, _KIRBY_MAX_HP_READ_WIDTH, "System Bus"),
@@ -3016,7 +2813,7 @@ class KirbyAmClient(BizHawkClient):
         if writes:
             # Guard the snapshot atomically: a hit/death/respawn or vitality
             # delivery between read and write must not be overwritten or revived.
-            applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, writes, [
+            applied = await runtime.guarded_write(ctx.bizhawk_ctx, writes, [
                 (vitality_addr, vitality_raw, "System Bus"),
                 (hp_addr, hp_raw, "System Bus"),
                 (max_hp_addr, max_hp_raw, "System Bus"),
@@ -3038,28 +2835,21 @@ class KirbyAmClient(BizHawkClient):
         return int.from_bytes(value[:1], "little", signed=True)
 
     async def _sync_challenge_runtime_config(self, ctx: "BizHawkClientContext") -> None:
-        """Derive trap policy from health bounds; retain the legacy mailbox ABI."""
+        """Derive trap policy from health bounds; retain the native mailbox ABI."""
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
             return
 
-        # Old seeds may only have the legacy preset; new seeds have bounds.
-        if not any(key in slot_data for key in ("minimum_health", "one_hit_mode", "no_extra_lives")):
+        if not any(key in slot_data for key in ("minimum_health", "maximum_health", "no_extra_lives")):
             return
 
-        one_hit_mode = self._one_hit_mode_value(ctx) & 0xFFFFFFFF
-        if one_hit_mode == 0 and "minimum_health" in slot_data:
-            try:
-                health_range = resolve_health_range(
-                    slot_data["minimum_health"], slot_data.get("maximum_health", MAXIMUM_HEALTH_DEFAULT),
-                )
-            except ValueError:
-                return
-            # The native legacy word now carries the health-down-trap exclusion
-            # policy. Do not feed it back into health-range resolution.
-            one_hit_mode = int(health_range.minimum == 1)
+        try:
+            health_range = _slot_vitality_plan(slot_data)
+        except ValueError:
+            return
+        suppress_health_down = int(health_range.minimum == 1)
         no_extra_lives = (1 if self._no_extra_lives_enabled(ctx) else 0) & 0xFFFFFFFF
-        signature = (one_hit_mode, no_extra_lives)
+        signature = (suppress_health_down, no_extra_lives)
 
         # Always synchronize explicit off values to prevent stale non-zero mailbox
         # values from previous sessions affecting runtime trap behavior.
@@ -3075,19 +2865,19 @@ class KirbyAmClient(BizHawkClient):
                 return
             self._challenge_runtime_config_revalidate_counter = 0
 
-            one_hit_raw, no_extra_lives_raw = await bizhawk.read(ctx.bizhawk_ctx, [
+            one_hit_raw, no_extra_lives_raw = await runtime.read(ctx.bizhawk_ctx, [
                 (one_hit_addr, 4, "System Bus"),
                 (no_extra_lives_addr, 4, "System Bus"),
             ])
             if (
-                self._u32_le(one_hit_raw) == one_hit_mode
+                self._u32_le(one_hit_raw) == suppress_health_down
                 and self._u32_le(no_extra_lives_raw) == no_extra_lives
             ):
                 return
 
         self._challenge_runtime_config_revalidate_counter = 0
-        await bizhawk.write(ctx.bizhawk_ctx, [
-            (one_hit_addr, one_hit_mode.to_bytes(4, "little"), "System Bus"),
+        await runtime.write(ctx.bizhawk_ctx, [
+            (one_hit_addr, suppress_health_down.to_bytes(4, "little"), "System Bus"),
             (no_extra_lives_addr, no_extra_lives.to_bytes(4, "little"), "System Bus"),
         ])
         self._last_challenge_runtime_config_signature = signature
@@ -3159,16 +2949,18 @@ class KirbyAmClient(BizHawkClient):
         session = self._authenticated_session_key(ctx)
         if session != self._death_link_event_session:
             self._death_link_event_session = session
-            self._last_incoming_death_link_time = None
+            self._received_death_links.clear()
+            self._sent_death_links.clear()
             self._incoming_death_link_pending = False
             self._last_local_alive_state = None
             self._suppress_next_local_death_send = False
 
+    def _death_link_slot_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        slot = getattr(ctx, "slot_data", None)
+        return isinstance(slot, dict) and self._coerce_bool(slot.get("death_link", False), False)
+
     def _queue_incoming_death_link(self, args: dict) -> None:
         """Queue an incoming DeathLink event for safe application during gameplay-active ticks."""
-        if self._death_link_enabled is not True:
-            return
-
         tags = args.get("tags")
         if not isinstance(tags, (list, tuple, set)) or "DeathLink" not in tags:
             return
@@ -3187,50 +2979,73 @@ class KirbyAmClient(BizHawkClient):
             except ValueError:
                 event_time = None
 
-        if (
-            event_time is not None
-            and self._last_incoming_death_link_time is not None
-            and event_time <= self._last_incoming_death_link_time
-        ):
+        source = payload.get("source")
+        if event_time is None or not math.isfinite(event_time) or not isinstance(source, str) or not source:
             return
 
-        if event_time is not None:
-            self._last_incoming_death_link_time = event_time
+        # CommonClient forwards the raw Bounced packet even when it suppresses
+        # its UI echo. Player clocks are independent: compare event identities,
+        # not chronological order across peers.
+        identity = (event_time, source)
+        if identity in self._sent_death_links or identity in self._received_death_links:
+            return
+        self._received_death_links.append(identity)
         self._incoming_death_link_pending = True
 
+    async def _death_link_snapshot(
+        self, ctx: KirbyAmBizHawkClientContext,
+    ) -> tuple[int, int, list[tuple[int, bytes, str]]] | None:
+        """Read native gameplay and HP together, retaining the write guards."""
+        guards: list[tuple[int, bytes, str]] = []
+        active, reason, _ = await self._runtime_gameplay_state(ctx, evidence_guards=guards)
+        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
+        if hp_addr is None or self._native_addr(_DEMO_PLAYBACK_FLAGS_ADDR_KEY) is None:
+            return None
+        hp = next((raw for addr, raw, _ in guards if addr == hp_addr), None)
+        if hp is None or len(hp) != _KIRBY_HP_READ_WIDTH:
+            return None
+        # A zero HP value on the title screen or in credits is not a death.
+        if not active and reason != "non_gameplay_kirby_dead":
+            return None
+        return hp_addr, self._s8(hp), guards
+
+    def _consume_death_link_while_dead(self) -> None:
+        # A link received while already dead belongs to that death, not the next life.
+        self._incoming_death_link_pending = False
+        self._last_local_alive_state = False
+        self._suppress_next_local_death_send = False
+
     async def _apply_pending_death_link(self, ctx: "BizHawkClientContext") -> None:
-        """Apply queued DeathLink by zeroing Kirby HP once gameplay is active."""
+        """Apply a queued link only while the observed gameplay is still current."""
         if self._death_link_enabled is not True or not self._incoming_death_link_pending:
             return
-
-        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
-        if hp_addr is None:
+        snapshot = await self._death_link_snapshot(ctx)
+        if snapshot is None:
             return
-
-        current_hp_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
-        current_hp = self._s8(current_hp_raw)
-        if current_hp <= 0:
-            self._incoming_death_link_pending = False
-            self._last_local_alive_state = False
+        hp_addr, hp, guards = snapshot
+        if hp <= 0:
+            self._consume_death_link_while_dead()
             return
-
-        await bizhawk.write(ctx.bizhawk_ctx, [(hp_addr, (0).to_bytes(1, "little"), "System Bus")])
+        if not await runtime.guarded_write(ctx.bizhawk_ctx, [(hp_addr, b"\0", "System Bus")], guards):
+            return
         self._incoming_death_link_pending = False
         self._suppress_next_local_death_send = True
         self._log_verbose("info", "KirbyAM: applied incoming DeathLink (hp_addr=0x%08X)", hp_addr)
 
     async def _poll_and_send_local_death_link(self, ctx: "BizHawkClientContext") -> None:
-        """Send DeathLink once per alive->dead transition, with loop suppression for received links."""
+        """Send DeathLink once per observed gameplay death, with loop suppression."""
         if self._death_link_enabled is not True:
             return
-
-        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
-        if hp_addr is None:
+        snapshot = await self._death_link_snapshot(ctx)
+        if snapshot is None:
+            self._last_local_alive_state = None
+            self._suppress_next_local_death_send = False
             return
-
-        hp_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")]))[0]
-        hp_value = self._s8(hp_raw)
-        alive_now = hp_value > 0
+        _, hp, _ = snapshot
+        alive_now = hp > 0
+        if not alive_now and self._incoming_death_link_pending:
+            self._consume_death_link_while_dead()
+            return
 
         if self._last_local_alive_state is None:
             self._last_local_alive_state = alive_now
@@ -3246,13 +3061,26 @@ class KirbyAmClient(BizHawkClient):
             else:
                 cause = self._build_outgoing_death_link_cause(ctx)
                 self._log_verbose("info", "KirbyAM: sending outgoing DeathLink with flavored cause")
-                await ctx.send_death(cause)
+                await self._send_local_death_link(ctx, cause)
 
         if not alive_now:
             # A link may kill a freshly respawned Kirby before an alive poll.
             # Consume suppression even when the prior observation was dead.
             self._suppress_next_local_death_send = False
         self._last_local_alive_state = alive_now
+
+    async def _send_local_death_link(self, ctx: "BizHawkClientContext", cause: str) -> None:
+        """Register the outbound identity before sending, even if the server echoes immediately."""
+        if not ctx.server or not ctx.server.socket:
+            return
+        event_time = time.time()
+        source = self._player_name(ctx, ctx.slot)
+        self._sent_death_links.append((event_time, source))
+        ctx.last_death_link = event_time  # Keep the common client's native UI suppression.
+        await runtime.send_msgs(ctx, [{
+            "cmd": "Bounce", "tags": ["DeathLink"],
+            "data": {"time": event_time, "source": source, "cause": cause},
+        }])
 
     async def _post_clear_player_task_active(self, ctx: KirbyAmBizHawkClientContext, expected_hp: int,
                                              *, evidence_guards: list | None = None) -> bool:
@@ -3268,7 +3096,7 @@ class KirbyAmClient(BizHawkClient):
         if hp_addr is None or room_addr is None or demo_addr is None:
             return False
         owner_addr = hp_addr + _KIRBY_TASK_OFFSET_FROM_HP
-        values = await bizhawk.read(ctx.bizhawk_ctx, [
+        values = await runtime.read(ctx.bizhawk_ctx, [
             (owner_addr, 4, "System Bus"),
             (room_addr, 2, "System Bus"),
             (hp_addr + _KIRBY_ROOM_OFFSET_FROM_HP, 2, "System Bus"),
@@ -3279,7 +3107,7 @@ class KirbyAmClient(BizHawkClient):
         room = int.from_bytes(values[1], "little")
         if not room or values[1] != values[2] or task & 3 or not 0x03000000 <= task <= 0x03007FEC:
             return False
-        headers = await bizhawk.read(ctx.bizhawk_ctx, [(task, 20, "System Bus")])
+        headers = await runtime.read(ctx.bizhawk_ctx, [(task, 20, "System Bus")])
         if len(headers) != 1 or len(headers[0]) != 20:
             return False
         header = headers[0]
@@ -3300,7 +3128,7 @@ class KirbyAmClient(BizHawkClient):
             (demo_addr, 4, "System Bus"), (hp_addr, 1, "System Bus"),
             (room_addr, 2, "System Bus"), (hp_addr + _KIRBY_ROOM_OFFSET_FROM_HP, 2, "System Bus"),
         ]
-        final = await bizhawk.read(ctx.bizhawk_ctx, final_reads)
+        final = await runtime.read(ctx.bizhawk_ctx, final_reads)
         valid = (len(final) == 7 and final[0] == b"\0" and final[1] == values[0] and final[2] == header
                  and len(final[3]) == 4 and not self._u32_le(final[3]) & _POST_CLEAR_NON_GAMEPLAY_FLAGS
                  and len(final[4]) == 1 and self._s8(final[4]) == expected_hp
@@ -3310,7 +3138,9 @@ class KirbyAmClient(BizHawkClient):
                                    for (address, _size, domain), value in zip(final_reads, final))
         return valid
 
-    async def _runtime_gameplay_state(self, ctx: KirbyAmBizHawkClientContext) -> tuple[bool, str, int | None]:
+    async def _runtime_gameplay_state(
+        self, ctx: KirbyAmBizHawkClientContext, *, evidence_guards: list[tuple[int, bytes, str]] | None = None,
+    ) -> tuple[bool, str, int | None]:
         """
         Classify whether gameplay-active polling/delivery is safe for this frame.
 
@@ -3338,7 +3168,11 @@ class KirbyAmClient(BizHawkClient):
         if self._debug_logging_enabled and heartbeat_addr is not None:
             reads.append((heartbeat_addr, 4, "System Bus"))
 
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
+        if evidence_guards is not None and (
+                len(raw_values) != len(reads)
+                or any(len(raw) != size for (_, size, _), raw in zip(reads, raw_values))):
+            return False, "gate_signal_unavailable", None
         ai_state = self._u32_le(raw_values[0])
         next_read_index = 1
 
@@ -3359,10 +3193,11 @@ class KirbyAmClient(BizHawkClient):
         reason: str
         gameplay_active: bool
         post_clear_active = False
+        task_guards: list[tuple[int, bytes, str]] | None = [] if evidence_guards is not None else None
         if (ai_state in (_GOAL_STATE_DARK_MIND_CLEAR, _GOAL_STATE_FULL_CLEAR)
                 and demo_flags is not None and not demo_flags & _POST_CLEAR_NON_GAMEPLAY_FLAGS
                 and current_hp is not None):
-            post_clear_active = await self._post_clear_player_task_active(ctx, current_hp)
+            post_clear_active = await self._post_clear_player_task_active(ctx, current_hp, evidence_guards=task_guards)
 
         if ai_state < _AI_STATE_CUTSCENE_THRESHOLD:
             reason = "non_gameplay_tutorial_or_menu"
@@ -3405,6 +3240,14 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_logged_demo_flags = demo_flags
 
+        if evidence_guards is not None:
+            evidence_guards.extend((address, value, domain)
+                                   for (address, _size, domain), value in zip(reads, raw_values)
+                                   if address != heartbeat_addr)
+            if task_guards:
+                # Use the later task sample for overlapping fields (HP, demo flags).
+                by_address = {(address, domain): value for address, value, domain in [*evidence_guards, *task_guards]}
+                evidence_guards[:] = [(address, value, domain) for (address, domain), value in by_address.items()]
         return gameplay_active, reason, ai_state
 
     async def _log_boss_shard_debug_window(
@@ -3433,7 +3276,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         values: dict[str, int] = {}
-        raw_preflight = await bizhawk.read(ctx.bizhawk_ctx, preflight_reads)
+        raw_preflight = await runtime.read(ctx.bizhawk_ctx, preflight_reads)
         for label, raw in zip(preflight_labels, raw_preflight):
             values[label] = self._u32_le(raw)
 
@@ -3466,7 +3309,7 @@ class KirbyAmClient(BizHawkClient):
             detail_labels.append(label)
 
         if detail_reads:
-            raw_details = await bizhawk.read(ctx.bizhawk_ctx, detail_reads)
+            raw_details = await runtime.read(ctx.bizhawk_ctx, detail_reads)
             for label, raw in zip(detail_labels, raw_details):
                 values[label] = self._u32_le(raw) if len(raw) >= 4 else int.from_bytes(raw, "little")
 
@@ -3546,10 +3389,6 @@ class KirbyAmClient(BizHawkClient):
 
     async def _sync_hub_connection_item_ownership(self, ctx: KirbyAmBizHawkClientContext) -> int | None:
         """Return the acknowledged complete ownership mask, or None while unknown."""
-        slot = getattr(ctx, "slot_data", {})
-        # Explicit legacy main catalogs have no Hub mailbox ownership contract.
-        if "unique_items" in slot and hub_slot_version(slot) == 0:
-            return None
         mask_addr = self._transport_addr("hub_connection_item_mask")
         bizhawk_ctx = getattr(ctx, "bizhawk_ctx", None)
         if mask_addr is None or not callable(getattr(bizhawk_ctx, "_send_message", None)):
@@ -3557,12 +3396,12 @@ class KirbyAmClient(BizHawkClient):
 
         server = getattr(ctx, "server", None)
         socket = getattr(server, "socket", None)
-        if not self._hub_connection_item_history_ready(ctx):
+        if not self._received_item_history_ready(ctx):
             # Clear any mask left in EWRAM by the previous connection. The
             # payload treats this sentinel as unknown and waits for a complete
             # ReceivedItems index-zero replay before applying door ownership.
             if socket is not None and self._hub_connection_unknown_mask_socket is not socket:
-                await bizhawk.write(
+                await runtime.write(
                     ctx.bizhawk_ctx,
                     [(mask_addr, (0xFFFFFFFF).to_bytes(4, "little"), "System Bus")],
                 )
@@ -3578,48 +3417,56 @@ class KirbyAmClient(BizHawkClient):
             if door_index is not None and 1 <= door_index <= STARTING_MIRROR_MASK_BIT:
                 item_mask |= 1 << door_index
 
-        await bizhawk.write(
+        await runtime.write(
             ctx.bizhawk_ctx,
             [(mask_addr, item_mask.to_bytes(4, "little"), "System Bus")],
         )
         self._hub_connection_unknown_mask_socket = socket
         return item_mask
 
-    def _hub_connection_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:
-        """Whether the current socket's item history is known, including a known-empty history."""
-        server = getattr(ctx, "server", None)
-        socket = getattr(server, "socket", None)
-        return bool(
-            socket is not None
-            and not getattr(socket, "closed", True)
-            and self._hub_connection_received_items_ready
-            and self._hub_connection_received_items_socket is socket
+    def _received_item_history_ready(self, ctx: KirbyAmBizHawkClientContext) -> bool:
+        """Whether this authenticated socket has a complete item history (possibly empty)."""
+        history = self._received_item_history
+        socket = getattr(getattr(ctx, "server", None), "socket", None)
+        return (
+            not self._connected_slot_rejected
+            and self._server_session_ready(ctx)
+            and history is not None
+            and socket is history[0]
+            and history[1] == self._authenticated_session_key(ctx)
         )
 
-    def _confirm_empty_received_item_history(self, ctx: KirbyAmBizHawkClientContext, socket: object) -> None:
+    def _mark_received_item_history_ready(self, ctx: KirbyAmBizHawkClientContext, socket: object) -> None:
+        self._received_item_history = (socket, self._authenticated_session_key(ctx))
+
+    def _confirm_empty_received_item_history(
+        self, ctx: KirbyAmBizHawkClientContext, socket: object,
+        session: tuple[object, ...], slot_data: object,
+    ) -> None:
         """Treat an omitted ReceivedItems packet in the completed Connect batch as empty."""
         server = getattr(ctx, "server", None)
         current_socket = getattr(server, "socket", None)
-        if current_socket is not socket or getattr(socket, "closed", True):
+        if (not self._server_session_ready(ctx) or current_socket is not socket
+                or self._connected_slot_rejected or ctx.slot_data is not slot_data
+                or self._authenticated_session_key(ctx) != session):
             return
-        if self._hub_connection_item_history_ready(ctx):
+        if self._received_item_history_ready(ctx):
             # A ReceivedItems index-zero packet in the same batch already won.
             return
 
         # CommonClient keeps the prior socket's list until the next index-zero
         # replay. The current Connect batch contained no replay, so clear that
-        # stale copy before the watcher writes an ownership mask.
+        # stale copy before the watcher reconciles any inventory-derived state.
         ctx.items_received = []
-        self._hub_connection_received_items_socket = socket
-        self._hub_connection_received_items_ready = True
-        self._receipt_visuals.baseline(socket, self._authenticated_session_key(ctx), ctx.items_received)
+        self._mark_received_item_history_ready(ctx, socket)
+        self._receipt_visuals.baseline(socket, session, ctx.items_received)
 
     async def _persist_u32(self, ctx: KirbyAmBizHawkClientContext, key: str, value: int) -> None:
         """Persist a 32-bit value to RAM by address key."""
         addr = self._transport_addr(key)
         if addr is None:
             return
-        await bizhawk.write(ctx.bizhawk_ctx, [(addr, int(value & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus")])
+        await runtime.write(ctx.bizhawk_ctx, [(addr, int(value & 0xFFFFFFFF).to_bytes(4, "little"), "System Bus")])
 
     async def _load_persistent_state(self, ctx: KirbyAmBizHawkClientContext) -> None:
         """
@@ -3639,7 +3486,7 @@ class KirbyAmClient(BizHawkClient):
         if not reads:
             return
 
-        raw_list = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_list = await runtime.read(ctx.bizhawk_ctx, reads)
 
         for key, raw in zip(keys_in_order, raw_list):
             val = self._u32_le(raw)
@@ -3680,8 +3527,8 @@ class KirbyAmClient(BizHawkClient):
         auth = self._health_rom_auth
         if config is None or cookie is None:
             return None
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
-        record = await bizhawk.guarded_read(ctx.bizhawk_ctx,
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
+        record = await runtime.guarded_read(ctx.bizhawk_ctx,
             [(PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (SAVE_ID_ADDRESS, 2, "System Bus")],
             [(auth_addr, auth, "ROM"), (BOSS_FLAG_CONFIG_ROM_OFFSET, config, "ROM"),
              (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus")])
@@ -3703,7 +3550,7 @@ class KirbyAmClient(BizHawkClient):
         if boss_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(boss_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(boss_addr, 4, "System Bus")]))[0]
         boss_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -3727,7 +3574,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_boss_poll_log = boss_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             boss_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if boss_log_state != self._last_boss_poll_log:
@@ -3765,7 +3612,7 @@ class KirbyAmClient(BizHawkClient):
         if chest_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
         chest_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -3789,7 +3636,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_major_chest_poll_log = chest_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             chest_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if chest_log_state != self._last_major_chest_poll_log:
@@ -3815,7 +3662,7 @@ class KirbyAmClient(BizHawkClient):
         if chest_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
         chest_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -3838,7 +3685,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_vitality_chest_poll_log = chest_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             chest_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if chest_log_state != self._last_vitality_chest_poll_log:
@@ -3868,7 +3715,7 @@ class KirbyAmClient(BizHawkClient):
         if not self._server_session_ready(ctx) or not active or address is None:
             return
         session = self._authenticated_session_key(ctx)
-        values = await bizhawk.read(ctx.bizhawk_ctx, [(address, 16, "System Bus")])
+        values = await runtime.read(ctx.bizhawk_ctx, [(address, 16, "System Bus")])
         if (len(values) != 1 or len(values[0]) != 16
                 or session != self._authenticated_session_key(ctx)):
             return
@@ -3880,27 +3727,28 @@ class KirbyAmClient(BizHawkClient):
         await self._observe_capture_flag(ctx, checks, flag_session)
         missing = sorted(checks - ctx.checked_locations)
         if missing:
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing}])
 
     async def _start_inventory_cursor_ready(self, ctx):
-        """Adopt prefixed history only at a fresh mailbox, or resume its marker.
+        """Initialize or resume the current starting-inventory mailbox format.
 
-        Bit 31 of delivered_vitality_item_bits records this history format;
-        low four bits remain the unique Vitality IDs. Payload initialization
-        clears the entire field, so old savestates cannot silently shift indices.
+        Bit 31 of delivered_vitality_item_bits records the prefixed history.
+        An unmarked live cursor is unsupported; never translate its indices.
         """
-        if (self._vitality_history_session != self._authenticated_session_key(ctx)
+        if (not self._received_item_history_ready(ctx)
                 or not any(getattr(item, "location", None) == -2
                            and getattr(item, "player", None) == 0 for item in ctx.items_received)):
             return True
         session = self._authenticated_session_key(ctx)
+        socket = ctx.server.socket
         keys = ["delivered_vitality_item_bits", "debug_item_counter", "delivered_item_index",
                 "incoming_item_flag", "mailbox_init_cookie"]
         addresses = [self._transport_addr(key) for key in keys]
         if any(address is None for address in addresses):
             return False
-        raw = await bizhawk.read(ctx.bizhawk_ctx, [(address, 4, "System Bus") for address in addresses])
+        raw = await runtime.read(ctx.bizhawk_ctx, [(address, 4, "System Bus") for address in addresses])
         if (len(raw) != 5 or any(len(value) != 4 for value in raw)
+                or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket
                 or session != self._authenticated_session_key(ctx)):
             return False
         bits, received, delivered, flag, cookie = map(self._u32_le, raw)
@@ -3909,76 +3757,60 @@ class KirbyAmClient(BizHawkClient):
         if bits & _START_INVENTORY_HISTORY_BIT:
             return True
         if received or delivered or flag:
-            if not getattr(self, "_legacy_start_inventory_warned", False):
-                self._log_client("warning", "KirbyAM: starting inventory changes the legacy item cursor. "
-                                 "Restart the ROM from its native save before continuing; "
-                                 "do not load a savestate made with the older client.")
-                self._legacy_start_inventory_warned = True
+            if not self._unsupported_start_cursor_warned:
+                self._log_client("warning", "KirbyAM: incompatible starting-inventory cursor. "
+                                 "Regenerate the ROM patch and start without the old savestate.")
+                self._unsupported_start_cursor_warned = True
             return False
-        applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+        applied = await runtime.guarded_write(ctx.bizhawk_ctx, [
             (addresses[0], (bits | _START_INVENTORY_HISTORY_BIT).to_bytes(4, "little"), "System Bus")
         ], [(address, value, "System Bus") for address, value in zip(addresses, raw)])
         if applied:
-            if self._legacy_start_inventory_warned:
-                prefix = sum(getattr(item, "location", None) == -2
-                             and getattr(item, "player", None) == 0 for item in ctx.items_received)
-                old_indices = self._acknowledged_non_redeliverable_indices.copy()
-                self._acknowledged_non_redeliverable_indices.clear()
-                self._acknowledged_non_redeliverable_indices.update(index + prefix for index in old_indices)
             self._reset_item_delivery_state()
             self._ram_state_loaded = False
-            self._legacy_start_inventory_warned = False
+            self._unsupported_start_cursor_warned = False
         return applied
 
     async def _reconcile_vitality_ownership(self, ctx):
         """Rebuild unique health ownership from a complete authenticated AP history.
 
-        Wait for index-zero ReceivedItems; an empty pre-sync list is not proof
-        of zero ownership. Correct older inflated saves only with that authority.
+        Wait for an index-zero replay or confirmed empty Connect batch. An
+        empty pre-sync list alone cannot authorize correcting an inflated save.
         """
         session = self._authenticated_session_key(ctx)
-        if (not self._server_session_ready(ctx) or self._vitality_history_session != session
+        if (not self._server_session_ready(ctx) or not self._received_item_history_ready(ctx)
                 or not isinstance(ctx.items_received, list)):
             return
-        if not await self._start_inventory_cursor_ready(ctx):
+        socket = ctx.server.socket
+        if not await self._health_protocol_ready(ctx) or not await self._start_inventory_cursor_ready(ctx):
             return
-        if not await self._health_protocol_ready(ctx, require_identity=False):
-            return
-        ownership_mask = VITALITY_MASK if self._health_protocol_version == 2 else 0xF
         mask = 0
         for item in ctx.items_received:
             item_id = getattr(item, "item", None)
             if isinstance(item_id, int):
-                mask |= VITALITY_ITEM_BITS.get(item_id, 0) & ownership_mask
+                mask |= VITALITY_ITEM_BITS.get(item_id, 0)
         slot = ctx.slot_data
         if not isinstance(slot, dict):
             return
-        mode = slot.get("one_hit_mode", 0)
-        minimum, maximum = slot.get("minimum_health", 6), slot.get("maximum_health", 10)
-        if mode == 1:
-            minimum, maximum = 1, 1
-        elif mode == 2:
-            minimum, maximum = 1, 5
-        elif mode != 0:
+        try:
+            plan = _slot_vitality_plan(slot)
+        except ValueError:
             return
-        if (type(minimum) is not int or type(maximum) is not int
-                or not 1 <= minimum <= maximum <= 10
-                or maximum - minimum > (9 if self._health_protocol_version == 2 else 4)):
-            return
-        count = min(mask.bit_count(), maximum - minimum)
+        count = plan.earned(mask)
         addresses = [self._transport_addr("delivered_vitality_item_bits"),
                      self._native_addr("kirby_vitality_counter_native"),
                      self._native_addr("kirby_hp_native"), self._native_addr("kirby_max_hp_native")]
         if any(address is None for address in addresses):
             return
         widths = [4, 2, 1, 1]
-        values = await bizhawk.read(ctx.bizhawk_ctx, [
+        values = await runtime.read(ctx.bizhawk_ctx, [
             (address, width, "System Bus") for address, width in zip(addresses, widths)])
         if (len(values) != 4 or any(len(value) != width for value, width in zip(values, widths))
+                or not self._received_item_history_ready(ctx) or ctx.server.socket is not socket
                 or session != self._authenticated_session_key(ctx)):
             return
         hp, previous_max = self._s8(values[2]), self._s8(values[3])
-        maximum = minimum + count
+        maximum = plan.minimum + count
         # A genuinely new native count gets the normal Vitality heal. Saved
         # replay preserves damage; migrations clamp, and dead Kirby stays dead.
         if hp > 0:
@@ -3987,13 +3819,13 @@ class KirbyAmClient(BizHawkClient):
             elif 0 < previous_max < maximum:
                 hp += maximum - previous_max
             hp = min(hp, maximum)
-        mask |= int.from_bytes(values[0], "little") & ~ownership_mask
+        mask |= int.from_bytes(values[0], "little") & ~VITALITY_MASK
         desired = [mask.to_bytes(4, "little"), count.to_bytes(2, "little"),
                    hp.to_bytes(1, "little", signed=True), bytes([maximum])]
         writes = [(address, value, "System Bus") for address, value, before
                   in zip(addresses, desired, values) if value != before]
         if writes:
-            applied = await bizhawk.guarded_write(ctx.bizhawk_ctx, writes, [
+            applied = await runtime.guarded_write(ctx.bizhawk_ctx, writes, [
                 (address, value, "System Bus") for address, value in zip(addresses, values)])
             if applied:
                 self._log_verbose("info", "KirbyAM: restored unique Vitality ownership mask=0x%X count=%s", mask, count)
@@ -4034,7 +3866,7 @@ class KirbyAmClient(BizHawkClient):
         if counter_addr is None or ring_addr is None:
             return
 
-        raw_values = await bizhawk.read(
+        raw_values = await runtime.read(
             ctx.bizhawk_ctx,
             [
                 (counter_addr, 4, "System Bus"),
@@ -4053,7 +3885,7 @@ class KirbyAmClient(BizHawkClient):
                 slot_index = sequence & (_MINOR_CHEST_EVENT_RING_SLOT_COUNT - 1)
                 offset = slot_index * 4
                 source_ptr_raw = self._u32_le(raw_ring[offset:offset + 4])
-                source_ptr = _normalize_gba_rom_address(source_ptr_raw)
+                source_ptr = normalize_gba_rom_address(source_ptr_raw)
                 location_id = self._minor_chest_location_id_by_source_ptr.get(source_ptr)
                 if location_id is None:
                     if source_ptr not in self._logged_unknown_minor_chest_source_ptrs:
@@ -4113,7 +3945,7 @@ class KirbyAmClient(BizHawkClient):
             self._pending_minor_chest_locations.intersection_update(active_location_ids)
         self._pending_minor_chest_locations.difference_update(ctx.checked_locations)
         if self._pending_minor_chest_locations:
-            await ctx.send_msgs([{
+            await runtime.send_msgs(ctx, [{
                 "cmd": "LocationChecks", "locations": sorted(self._pending_minor_chest_locations),
             }])
 
@@ -4129,7 +3961,7 @@ class KirbyAmClient(BizHawkClient):
         if chest_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(chest_addr, 4, "System Bus")]))[0]
         chest_bits = self._u32_le(raw)
 
         mapped_checked_locations: set[int] = set()
@@ -4152,7 +3984,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_sound_player_chest_poll_log = chest_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             chest_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if chest_log_state != self._last_sound_player_chest_poll_log:
@@ -4178,7 +4010,7 @@ class KirbyAmClient(BizHawkClient):
         if switch_addr is None:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(switch_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(switch_addr, 4, "System Bus")]))[0]
         switch_bits = self._u32_le(raw)
 
         # Keep baseline across AP reconnects, but re-baseline on BizHawk/ROM stream
@@ -4232,7 +4064,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_hub_switch_poll_log = switch_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             switch_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if switch_log_state != self._last_hub_switch_poll_log:
@@ -4289,12 +4121,12 @@ class KirbyAmClient(BizHawkClient):
                 return
             socket = server.socket
             slot_data = ctx.slot_data
-            auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+            auth_addr = data.rom_addresses["gArchipelagoInfo"]
             guards = [(auth_addr, auth, "ROM"),
                       (FULL_COMPLETION_MARKER_OFFSET, marker, "ROM"),
                       (cookie_addr, (0x4B41504D).to_bytes(4, "little"), "System Bus")]
             reads = [(PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (SAVE_ID_ADDRESS, 2, "System Bus")]
-            saved = await bizhawk.guarded_read(connector, reads, guards)
+            saved = await runtime.guarded_read(connector, reads, guards)
             if (saved is None or len(saved) != 2 or len(saved[0]) != 20 or len(saved[1]) != 2
                     or int.from_bytes(saved[1], "little") > 2 or not self._server_session_ready(ctx)
                     or ctx.server is not server or server.socket is not socket or ctx.bizhawk_ctx is not connector
@@ -4305,11 +4137,11 @@ class KirbyAmClient(BizHawkClient):
             if updated != saved[0]:
                 # Update the existing native RAM save buffer, never SRAM/checksums.
                 # The payload restores its volatile latches from this record.
-                await bizhawk.guarded_write(connector, [(PHYSICAL_SAVE_ADDRESS, updated, "System Bus")],
+                await runtime.guarded_write(connector, [(PHYSICAL_SAVE_ADDRESS, updated, "System Bus")],
                                             guards + [(PHYSICAL_SAVE_ADDRESS, saved[0], "System Bus"),
                                                       (SAVE_ID_ADDRESS, saved[1], "System Bus")])
             return
-        raw = await bizhawk.read(connector, [
+        raw = await runtime.read(connector, [
             (lever_addr, 4, "System Bus"), (cookie_addr, 4, "System Bus")])
         if (len(raw) != 2 or any(len(value) != 4 for value in raw)
                 or self._u32_le(raw[1]) != 0x4B41504D
@@ -4324,8 +4156,8 @@ class KirbyAmClient(BizHawkClient):
         # Compare-and-merge: a concurrent pull/reset causes a retry next tick.
         # ROM auth is guarded in the same request, preventing a ROM/slot swap
         # after the watcher's identity check from receiving the previous mask.
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
-        await bizhawk.guarded_write(connector, [
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
+        await runtime.guarded_write(connector, [
             (lever_addr, (bits | mask).to_bytes(4, "little"), "System Bus")
         ], [(lever_addr, raw[0], "System Bus"),
             (cookie_addr, raw[1], "System Bus"), (auth_addr, auth, "ROM")])
@@ -4343,7 +4175,7 @@ class KirbyAmClient(BizHawkClient):
         if lever_addr is None or not self._lever_location_ids_by_bit:
             return
 
-        raw = (await bizhawk.read(ctx.bizhawk_ctx, [(lever_addr, 4, "System Bus")]))[0]
+        raw = (await runtime.read(ctx.bizhawk_ctx, [(lever_addr, 4, "System Bus")]))[0]
         if len(raw) != 4:
             return
         lever_bits = self._u32_le(raw)
@@ -4371,7 +4203,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_lever_poll_log = lever_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             lever_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if lever_log_state != self._last_lever_poll_log:
@@ -4411,14 +4243,8 @@ class KirbyAmClient(BizHawkClient):
         if color_transport_addr is None or color_applied_addr is None:
             return
 
-        catalog_version = ctx.slot_data.get("kirby_color_catalog_version")
-        maximum = color_catalog_max_id(catalog_version)
         current_color_id = self._starting_kirby_color_synced_id
-        if (
-            current_color_id is None
-            or current_color_id < _STARTING_KIRBY_COLOR_MIN
-            or current_color_id > maximum
-        ):
+        if current_color_id is None or current_color_id not in kirby_color_name_by_id():
             config = self._get_starting_kirby_color_config(ctx)
             if config is None:
                 return
@@ -4427,11 +4253,10 @@ class KirbyAmClient(BizHawkClient):
         next_color = choose_different_kirby_color(
             current_color_id,
             self._room_transition_color_rng,
-            max_color_id=maximum,
         )
 
         try:
-            await bizhawk.write(
+            await runtime.write(
                 ctx.bizhawk_ctx,
                 [
                     (
@@ -4480,7 +4305,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         try:
-            raw = (await bizhawk.read(
+            raw = (await runtime.read(
                 ctx.bizhawk_ctx,
                 [(current_room_addr, 2, "System Bus")],
             ))[0]
@@ -4519,7 +4344,7 @@ class KirbyAmClient(BizHawkClient):
             return
 
         try:
-            raw = (await bizhawk.read(ctx.bizhawk_ctx, [(current_room_addr, 2, "System Bus")]))[0]
+            raw = (await runtime.read(ctx.bizhawk_ctx, [(current_room_addr, 2, "System Bus")]))[0]
         except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
             # Room-entry diagnostics are best-effort and must never block watcher progress.
             return
@@ -4543,7 +4368,7 @@ class KirbyAmClient(BizHawkClient):
         # Resolve doorsIdx via gRoomProps[native_room_id].doorsIdx (ROM read).
         rom_doors_idx_addr = _ROOM_PROPS_ROM_BASE + native_room_id * _ROOM_PROPS_STRIDE + _ROOM_PROPS_DOORS_IDX_OFFSET
         try:
-            doors_raw = (await bizhawk.read(ctx.bizhawk_ctx, [(rom_doors_idx_addr, 2, "ROM")]))[0]
+            doors_raw = (await runtime.read(ctx.bizhawk_ctx, [(rom_doors_idx_addr, 2, "ROM")]))[0]
         except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
             self._log_verbose(
                 "info",
@@ -4572,7 +4397,7 @@ class KirbyAmClient(BizHawkClient):
 
         if ctx.slot is not None and send_pending:
             try:
-                await ctx.send_msgs([{
+                await runtime.send_msgs(ctx, [{
                     "cmd": "Bounce",
                     "slots": [ctx.slot],
                     "data": {
@@ -4597,7 +4422,7 @@ class KirbyAmClient(BizHawkClient):
 
         if tracker_room_pending and room_key:
             try:
-                await ctx.send_msgs([{
+                await runtime.send_msgs(ctx, [{
                     "cmd": "Set",
                     "key": room_key,
                     "default": "0_S",
@@ -4656,35 +4481,10 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return
         room_sanity_enabled = self._coerce_bool(slot_data.get("room_sanity", False), False)
-        if room_sanity_enabled:
-            location_ids_by_bit = self._room_sanity_location_ids_by_bit
-            bit_indexes = self._room_sanity_bits_sorted
-        else:
-            configured_landmarks = slot_data.get("core_landmark_location_ids")
-            if not isinstance(configured_landmarks, list):
-                # Seeds generated before core landmarks existed must retain the
-                # old no-Room-Sanity behavior.
-                return
-            configured_ids = {
-                location_id
-                for location_id in configured_landmarks
-                if isinstance(location_id, int)
-            }
-            configured_ids &= self._core_landmark_location_ids
-            location_ids_by_bit = {
-                bit_index: [
-                    location_id
-                    for location_id in location_ids
-                    if location_id in configured_ids
-                ]
-                for bit_index, location_ids in self._core_landmark_location_ids_by_bit.items()
-            }
-            location_ids_by_bit = {
-                bit_index: location_ids
-                for bit_index, location_ids in location_ids_by_bit.items()
-                if location_ids
-            }
-            bit_indexes = sorted(location_ids_by_bit)
+        # Core landmarks are active independently of the optional room visits.
+        # The local catalog identifies them; the server still limits what this slot can report.
+        location_ids_by_bit = (self._room_sanity_location_ids_by_bit if room_sanity_enabled
+                               else self._core_landmark_location_ids_by_bit)
 
         if not location_ids_by_bit:
             return
@@ -4694,12 +4494,12 @@ class KirbyAmClient(BizHawkClient):
             return
 
         mapped_checked_locations: set[int] = set()
-        for doors_idx in bit_indexes:
+        for doors_idx, location_ids in location_ids_by_bit.items():
             if doors_idx < 0 or doors_idx >= _ROOM_VISIT_FLAGS_ENTRY_COUNT:
                 continue
             entry_value = unpack_from("<H", raw_view, doors_idx * 2)[0]
             if entry_value & _ROOM_VISIT_FLAGS_BIT_MASK:
-                mapped_checked_locations.update(location_ids_by_bit.get(doors_idx, []))
+                mapped_checked_locations.update(location_ids)
 
         active_location_ids = self._active_location_id_set(ctx)
         if active_location_ids is not None:
@@ -4719,7 +4519,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_room_sanity_poll_log = room_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             room_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if room_log_state != self._last_room_sanity_poll_log:
@@ -4775,7 +4575,7 @@ class KirbyAmClient(BizHawkClient):
                 )
                 self._last_area_visit_poll_log = area_log_state
 
-            await ctx.send_msgs([{"cmd": "LocationChecks", "locations": missing_on_server}])
+            await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing_on_server}])
         elif mapped_checked_locations:
             area_log_state = ("dedupe", tuple(), tuple(already_acknowledged))
             if area_log_state != self._last_area_visit_poll_log:
@@ -4809,7 +4609,7 @@ class KirbyAmClient(BizHawkClient):
             self._boss_probe_stream_marker = stream_marker
             self._last_boss_probe_snapshot = None
 
-        raw = (await bizhawk.read(
+        raw = (await runtime.read(
             ctx.bizhawk_ctx,
             [(base_addr, _BOSS_MIRROR_TABLE_PROBE_BYTES, "System Bus")],
         ))[0]
@@ -4872,7 +4672,7 @@ class KirbyAmClient(BizHawkClient):
             self._unsafe_delivery_probe_stream_marker = stream_marker
             self._last_unsafe_delivery_counter_values = {}
 
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
 
         for label, raw in zip(labels, raw_values):
             current_value = self._u32_le(raw)
@@ -4900,7 +4700,7 @@ class KirbyAmClient(BizHawkClient):
         if hp_address is None:
             return False
         kirby = hp_address - 0x100
-        room, task, flags, hp = await bizhawk.read(ctx.bizhawk_ctx, [
+        room, task, flags, hp = await runtime.read(ctx.bizhawk_ctx, [
             (kirby + 0x60, 2, "System Bus"), (kirby + 0xCC, 4, "System Bus"),
             (kirby + 0x0C, 4, "System Bus"), (hp_address, 1, "System Bus"),
         ])
@@ -4913,7 +4713,7 @@ class KirbyAmClient(BizHawkClient):
         addresses = [self._native_addr(key) for key in keys]
         if any(address is None for address in addresses):
             return False
-        room, demo, hp = await bizhawk.read(ctx.bizhawk_ctx, [
+        room, demo, hp = await runtime.read(ctx.bizhawk_ctx, [
             (addresses[0], 2, "System Bus"), (addresses[1], 4, "System Bus"),
             (addresses[2], 1, "System Bus"),
         ])
@@ -4935,10 +4735,9 @@ class KirbyAmClient(BizHawkClient):
         """Restore only earlier, locally ACKed permanent receipts, never advance the cursor."""
         journal = self._receipt_journal
         auth = self._health_rom_auth
-        if (journal is None or auth is None or self._delivered_item_index <= 0
-                or not copy_room_slot_version(getattr(ctx, "slot_data", {}))):
+        if journal is None or auth is None or self._delivered_item_index <= 0:
             return True
-        if not self._hub_connection_item_history_ready(ctx):
+        if not self._received_item_history_ready(ctx):
             return False
         cursor = self._delivered_item_index
         history = tuple(ctx.items_received)
@@ -4967,11 +4766,11 @@ class KirbyAmClient(BizHawkClient):
         if not mask:
             return True
 
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         ownership_addr = 0x02028C64
         request_addr = PROGRESS_RESTORE_ADDRESS
         domain = "System Bus"
-        raw, owned, request, rom, marker = await bizhawk.read(ctx.bizhawk_ctx, [
+        raw, owned, request, rom, marker = await runtime.read(ctx.bizhawk_ctx, [
             (COPY_ROOM_CONTEXT_ADDRESS, 36, domain), (ownership_addr, 4, domain),
             (request_addr + 4, 4, domain), (auth_addr, 16, "ROM"),
             (COPY_ROOM_MARKER_OFFSET, len(COPY_ROOM_MARKER), "ROM"),
@@ -4984,7 +4783,7 @@ class KirbyAmClient(BizHawkClient):
                     and session == self._authenticated_session_key(ctx)
                     and socket is getattr(getattr(ctx, "server", None), "socket", None)
                     and streams is getattr(ctx.bizhawk_ctx, "streams", None)
-                    and self._hub_connection_item_history_ready(ctx)
+                    and self._received_item_history_ready(ctx)
                     and cursor == self._delivered_item_index
                     and history == tuple(ctx.items_received))
 
@@ -4999,7 +4798,7 @@ class KirbyAmClient(BizHawkClient):
             mask &= ~owned_value
         if self._u32_le(request):
             return False
-        await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+        await runtime.guarded_write(ctx.bizhawk_ctx, [
             (request_addr, mask.to_bytes(4, "little") + fence[:4], domain),
         ], [
             (flag_addr, bytes(4), domain),
@@ -5054,7 +4853,7 @@ class KirbyAmClient(BizHawkClient):
             reads.append((frame_addr, 4, "System Bus"))
         if heartbeat_addr is not None:
             reads.append((heartbeat_addr, 4, "System Bus"))
-        raw_values = await bizhawk.read(ctx.bizhawk_ctx, reads)
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
 
         if receipt_session != (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None)):
             return
@@ -5252,7 +5051,7 @@ class KirbyAmClient(BizHawkClient):
             pending_index = self._delivery_pending_item_index
             if (timeout_triggered and flag == 1 and pending_index is not None
                     and 0 <= pending_index < len(ctx.items_received)
-                    and getattr(ctx.items_received[pending_index], "item", None) in (3860300, CANDY_ITEM_ID, 3860027, STARTING_MIRROR_ITEM_ID)):
+                    and getattr(ctx.items_received[pending_index], "item", None) in _MAILBOX_DEFERRAL_ITEM_IDS):
                 return
 
             if timeout_triggered:
@@ -5271,7 +5070,7 @@ class KirbyAmClient(BizHawkClient):
                     if (flag != 1 or counter_addr is None or rom_received_count is None
                             or rom_received_count != self._receipt_offer_count):
                         return
-                    if not await bizhawk.guarded_write(ctx.bizhawk_ctx, clear, [
+                    if not await runtime.guarded_write(ctx.bizhawk_ctx, clear, [
                         (flag_addr, flag.to_bytes(4, "little"), "System Bus"),
                         (counter_addr, rom_received_count.to_bytes(4, "little"), "System Bus"),
                         *self._progress_receipt_fence,
@@ -5320,7 +5119,7 @@ class KirbyAmClient(BizHawkClient):
                         )
                     self._delivery_payload_stall_warned = True
                 if not pending_progress:
-                    await bizhawk.write(ctx.bizhawk_ctx, clear)
+                    await runtime.write(ctx.bizhawk_ctx, clear)
                 self._delivery_pending = False
                 self._delivery_pending_frame = None
                 self._delivery_pending_time = None
@@ -5458,7 +5257,7 @@ class KirbyAmClient(BizHawkClient):
                         if item_id == NARCOLEPSY_ITEM_ID else
                         (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, "Random Teleport")
                     )
-                    marker, = await bizhawk.read(ctx.bizhawk_ctx, [
+                    marker, = await runtime.read(ctx.bizhawk_ctx, [
                         (marker_offset, len(expected_marker), "ROM"),
                     ])
                     if not special_offer_current():
@@ -5477,15 +5276,15 @@ class KirbyAmClient(BizHawkClient):
                         return  # A teleport always requires authenticated, durable authority.
                     mask = await self._sync_hub_connection_item_ownership(ctx)
                     if (mask is None or not special_offer_current()
-                            or not self._hub_connection_item_history_ready(ctx)):
+                            or not self._received_item_history_ready(ctx)):
                         return
-                    raw_file, file_fence = await bizhawk.read(ctx.bizhawk_ctx, [
+                    raw_file, file_fence = await runtime.read(ctx.bizhawk_ctx, [
                         (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
                         (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"),
                     ])
                     native_file = decode_copy_room_snapshot(bytes(raw_file), bytes(file_fence))
                     if (native_file is None or not special_offer_current()
-                            or not self._hub_connection_item_history_ready(ctx)):
+                            or not self._received_item_history_ready(ctx)):
                         return
                     prefix_mask = 0
                     for received in ctx.items_received[:delivery_index]:
@@ -5503,7 +5302,7 @@ class KirbyAmClient(BizHawkClient):
                     ]
                     teleport_guards = [
                         (COPY_ROOM_CONTEXT_ADDRESS, bytes(file_fence), "System Bus"),
-                        (_normalize_gba_rom_address(auth_addr), auth, "ROM"),
+                        (auth_addr, auth, "ROM"),
                         (mask_addr, mask.to_bytes(4, "little"), "System Bus"),
                         (flag_addr, bytes(4), "System Bus"),
                     ]
@@ -5532,7 +5331,6 @@ class KirbyAmClient(BizHawkClient):
             hub_door = _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item_id)
             native_auth = self._health_rom_auth
             durable_progress = (self._receipt_journal is not None and native_auth is not None
-                                and copy_room_slot_version(getattr(ctx, "slot_data", {}))
                                 and (hub_door is not None or 2 <= _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item_id, 0) <= 9))
             progress_fence: list[tuple[int, bytes, str]] = []
             if hub_door is not None or durable_progress:
@@ -5543,7 +5341,7 @@ class KirbyAmClient(BizHawkClient):
                         receipt_session == (self._authenticated_session_key(ctx), self._health_rom_auth)
                         and delivery_socket is getattr(getattr(ctx, "server", None), "socket", None)
                         and delivery_streams is getattr(ctx.bizhawk_ctx, "streams", None)
-                        and self._hub_connection_item_history_ready(ctx)
+                        and self._received_item_history_ready(ctx)
                         and self._delivered_item_index == delivery_index
                         and delivery_index < len(ctx.items_received)
                         and ctx.items_received[delivery_index] is itm
@@ -5553,9 +5351,9 @@ class KirbyAmClient(BizHawkClient):
                 if item_id == STARTING_MIRROR_ITEM_ID and native_auth is None:
                     return
                 if durable_progress or item_id == STARTING_MIRROR_ITEM_ID:
-                    auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+                    auth_addr = data.rom_addresses["gArchipelagoInfo"]
                     read_size = 36 if item_id == STARTING_MIRROR_ITEM_ID else 12
-                    native_file, auth = await bizhawk.read(ctx.bizhawk_ctx, [
+                    native_file, auth = await runtime.read(ctx.bizhawk_ctx, [
                         (COPY_ROOM_CONTEXT_ADDRESS, read_size, "System Bus"),
                         (auth_addr, 16, "ROM"),
                     ])
@@ -5577,12 +5375,12 @@ class KirbyAmClient(BizHawkClient):
                     if mask is None or mask_addr is None or not mask & (1 << hub_door):
                         return
                     guards.append((mask_addr, mask.to_bytes(4, "little"), "System Bus"))
-                if not progress_offer_current() or not await bizhawk.guarded_write(ctx.bizhawk_ctx, offer, guards):
+                if not progress_offer_current() or not await runtime.guarded_write(ctx.bizhawk_ctx, offer, guards):
                     return
                 if not progress_offer_current():
                     return  # An in-flight offer may have committed; reconcile by readback.
             elif teleport_guards is not None and teleport_request is not None:
-                if not await bizhawk.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):
+                if not await runtime.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):
                     # False means a guard rejected the complete write, not a
                     # successful or ambiguous offer. Transport exceptions keep
                     # the durable reservation untouched for explicit recovery.
@@ -5594,7 +5392,7 @@ class KirbyAmClient(BizHawkClient):
                 if not special_offer_current():
                     return
             else:
-                await bizhawk.write(ctx.bizhawk_ctx, offer)
+                await runtime.write(ctx.bizhawk_ctx, offer)
             if receipt_session != (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None)):
                 return  # An outstanding transient reservation remains explicitly unresolved.
             self._receipt_active = pending_receipt
@@ -5624,7 +5422,7 @@ class KirbyAmClient(BizHawkClient):
             if ai_state_addr is None:
                 return False
 
-            raw = (await bizhawk.read(ctx.bizhawk_ctx, [(ai_state_addr, _AI_STATE_ADDR_WIDTH, "System Bus")]))[0]
+            raw = (await runtime.read(ctx.bizhawk_ctx, [(ai_state_addr, _AI_STATE_ADDR_WIDTH, "System Bus")]))[0]
             ai_state = self._u32_le(raw)
 
         if slot_goal != Goal.option_dark_mind:
@@ -5674,7 +5472,7 @@ class KirbyAmClient(BizHawkClient):
         slot_data = getattr(ctx, "slot_data", None)
         version = slot_data.get("full_completion_version") if isinstance(slot_data, dict) else None
         if (type(version) is not int or version != FULL_COMPLETION_VERSION
-                or not self._server_session_ready(ctx) or not self._hub_connection_item_history_ready(ctx)):
+                or not self._server_session_ready(ctx) or not self._received_item_history_ready(ctx)):
             return
         marker = physical_check_save_marker(slot_data.get("physical_check_save_version"))
         if marker is None:
@@ -5697,10 +5495,10 @@ class KirbyAmClient(BizHawkClient):
             return (self._server_session_ready(ctx) and ctx.server is server and ctx.server.socket is socket
                     and ctx.bizhawk_ctx is connector and ctx.slot_data is slot_data
                     and self._authenticated_session_key(ctx) == session
-                    and self._hub_connection_item_history_ready(ctx)
+                    and self._received_item_history_ready(ctx)
                     and tuple(ctx.items_received) == history and PHYSICAL_IDS <= ctx.checked_locations)
 
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         cookie_addr = self._transport_addr("mailbox_init_cookie")
         if cookie_addr is None:
             return
@@ -5711,7 +5509,7 @@ class KirbyAmClient(BizHawkClient):
         if hp_addr is None:
             return
         reads = [*NATIVE_READS, (PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (hp_addr, 1, "System Bus")]
-        raw = await bizhawk.guarded_read(connector, reads, guards)
+        raw = await runtime.guarded_read(connector, reads, guards)
         if raw is None or len(raw) != len(reads) or not session_valid():
             return
         progress = native_progress(raw[:len(NATIVE_READS)])
@@ -5729,11 +5527,11 @@ class KirbyAmClient(BizHawkClient):
         # Guard every observed byte again before reporting. No stale snapshot can
         # bridge a reset, slot change, concurrent receipt or savestate rewind.
         snapshot_guards = [(address, value, domain) for (address, _size, domain), value in zip(reads, raw)]
-        verified = await bizhawk.guarded_read(connector, [], guards + snapshot_guards + player_guards)
+        verified = await runtime.guarded_read(connector, [], guards + snapshot_guards + player_guards)
         if verified is None or not session_valid():
             return
         if getattr(ctx, "finished_game", False) is not True:
-            await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+            await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             if not session_valid():
                 return
             ctx.finished_game = True
@@ -5744,7 +5542,7 @@ class KirbyAmClient(BizHawkClient):
         import base64
         from .capture_the_flag import active_flag_location_id
 
-        if not self._goal_slot_authenticated(ctx):
+        if not self._server_session_ready(ctx):
             return None
         target = active_flag_location_id(ctx.slot_data)
         auth = self._health_rom_auth
@@ -5774,7 +5572,7 @@ class KirbyAmClient(BizHawkClient):
 
     def _flag_observation_session(self, ctx):
         from .capture_the_flag import active_flag_location_id
-        if active_flag_location_id(getattr(ctx, "slot_data", None)) is None or not self._goal_slot_authenticated(ctx):
+        if active_flag_location_id(getattr(ctx, "slot_data", None)) is None or not self._server_session_ready(ctx):
             return None
         return (self._authenticated_session_key(ctx), id(ctx.server.socket), id(ctx.bizhawk_ctx), id(ctx.slot_data))
 
@@ -5798,9 +5596,9 @@ class KirbyAmClient(BizHawkClient):
         cookie = self._transport_addr("mailbox_init_cookie")
         if cookie is None:
             return
-        auth_addr = _normalize_gba_rom_address(data.rom_addresses["gArchipelagoInfo"])
+        auth_addr = data.rom_addresses["gArchipelagoInfo"]
         server, socket, connector, slot_data = ctx.server, ctx.server.socket, ctx.bizhawk_ctx, ctx.slot_data
-        valid = await bizhawk.guarded_read(connector, [], [
+        valid = await runtime.guarded_read(connector, [], [
             (auth_addr, self._health_rom_auth, "ROM"),
             (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus"),
         ])
@@ -5833,7 +5631,7 @@ class KirbyAmClient(BizHawkClient):
         if self._captured_flag_key != key:
             return
         server, socket, slot_data = ctx.server, ctx.server.socket, ctx.slot_data
-        await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+        await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
         if (self._capture_flag_key(ctx) == key and ctx.server is server and server.socket is socket
                 and ctx.slot_data is slot_data):
             ctx.finished_game = True
@@ -5844,15 +5642,7 @@ class KirbyAmClient(BizHawkClient):
         ctx: KirbyAmBizHawkClientContext,
         ai_state_override: int | None = None,
     ) -> None:
-        """
-        Goal reporting from native signal polling.
-
-        Behavior:
-        - For addressless runtime goal events, sends CLIENT_GOAL directly.
-        - If a future world version exposes a numeric server goal location, sends
-          LocationChecks first and CLIENT_GOAL after server acknowledgement.
-        - Falls back to no-op when native addresses are unavailable.
-        """
+        """Send CLIENT_GOAL for a completed addressless goal event."""
         slot_data = getattr(ctx, "slot_data", None)
         if isinstance(slot_data, dict) and type(slot_data.get("goal")) is int and slot_data["goal"] == Goal.option_full_completion:
             await self._maybe_report_full_completion(ctx)
@@ -5888,32 +5678,22 @@ class KirbyAmClient(BizHawkClient):
                 return
 
         configured_goal_key: str | None = None
-        goal_location_id = self._goal_location_ids_by_option.get(slot_goal)
         if slot_goal == Goal.option_defeat_area_boss:
             configured_goal_key = configured_area_boss_key(slot_data)
-            if goal_location_id is None or configured_goal_key is None:
+            if configured_goal_key is None:
                 self._log_client(
                     "warning",
                     "KirbyAM: area-boss target missing or invalid; goal reporting disabled.",
                 )
                 return
-        if goal_location_id is None:
-            return
-
         if not self._goal_target_trace_logged:
             self._log_verbose(
                 "info",
-                "KirbyAM: goal target trace (goal_option=%s, configured_key=%s, goal_location_id=%s)",
+                "KirbyAM: goal target trace (goal_option=%s, configured_key=%s)",
                 slot_goal,
                 configured_goal_key if configured_goal_key is not None else "<none>",
-                goal_location_id,
             )
             self._goal_target_trace_logged = True
-
-        server_locations = getattr(ctx, "server_locations", None)
-        goal_location_exposed_by_server = (
-            isinstance(server_locations, set) and goal_location_id in server_locations
-        )
 
         if not self._native_goal_signal_seen:
             if slot_goal == Goal.option_defeat_any_area_boss:
@@ -5939,116 +5719,57 @@ class KirbyAmClient(BizHawkClient):
         if not self._native_goal_signal_seen:
             return
 
-        if not goal_location_exposed_by_server:
-            from NetUtils import ClientStatus
+        from NetUtils import ClientStatus
 
-            finished_game = getattr(ctx, "finished_game", False)
-            if not isinstance(finished_game, bool):
-                finished_game = False
-
-            if finished_game:
-                self._goal_reported = True
-                return
-
+        if ctx.finished_game is not True:
             self._log_verbose(
-                "info",
-                "KirbyAM: goal location is addressless in this world; sending CLIENT_GOAL directly (goal_option=%s)",
-                slot_goal,
+                "info", "KirbyAM: goal complete; sending CLIENT_GOAL (goal_option=%s)", slot_goal,
             )
             await self._display_client_message(ctx, "Goal complete")
-            await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+            await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             ctx.finished_game = True
-            self._goal_reported = True
-            return
-
-        if goal_location_id not in ctx.checked_locations:
-            locations_checked = getattr(ctx, "locations_checked", None)
-            if not isinstance(locations_checked, set):
-                locations_checked = None
-
-            # Prefer reconnect-safe tracking when available.
-            if locations_checked is not None:
-                if goal_location_id in locations_checked:
-                    return
-                self._log_verbose(
-                    "info",
-                    "KirbyAM: sending goal location check (location_id=%s)",
-                    goal_location_id,
-                )
-                await ctx.send_msgs([{"cmd": "LocationChecks", "locations": [goal_location_id]}])
-                locations_checked.add(goal_location_id)
-            else:
-                if not self._goal_location_reported:
-                    self._log_verbose(
-                        "info",
-                        "KirbyAM: sending goal location check (location_id=%s)",
-                        goal_location_id,
-                    )
-                    await ctx.send_msgs([{"cmd": "LocationChecks", "locations": [goal_location_id]}])
-                    self._goal_location_reported = True
-            return
-
-        if goal_location_id in ctx.checked_locations:
-            from NetUtils import ClientStatus
-            self._log_verbose("info", "KirbyAM: goal complete; sending CLIENT_GOAL status (goal_option=%s)", slot_goal)
-            await self._display_client_message(ctx, "Goal complete")
-            await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
-            ctx.finished_game = True
-            self._goal_reported = True
+        self._goal_reported = True
 
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
         if cmd == "Connected":
-            rejected = not _current_seed_slot(getattr(ctx, "slot_data", None))
+            self._received_item_history = None
+            slot = getattr(ctx, "slot_data", None)
+            server_locations = getattr(ctx, "server_locations", None)
+            active_ids = server_locations if isinstance(server_locations, set) else None
+            rejected = not _current_seed_slot(slot, active_ids=active_ids)
             if rejected and not self._connected_slot_rejected:
                 self._log_verbose("debug", "KirbyAM: slot compatibility metadata rejected; ROM writes paused")
                 self._log_client("error", _REGENERATE_SEED_MESSAGE)
             self._connected_slot_rejected = rejected
-        if self._connected_slot_rejected:
-            return
-        if cmd == "Connected":
+
+            ctx._kirby_connected_slot = None if rejected else runtime.ConnectedSlot.from_context(ctx)
+            if not self._server_session_ready(ctx):
+                return
             self._receipt_visuals = ReceiptVisuals()
             self._sync_death_link_event_session(ctx)
             self._lever_checked_session = self._authenticated_session_key(ctx)
-            self._vitality_history_session = None
-        elif cmd == "ReceivedItems" and args.get("index") == 0:
-            self._vitality_history_session = self._authenticated_session_key(ctx)
+            try:
+                # CommonClient processes the standard Connect batch before
+                # the event loop runs this callback; omission means empty.
+                asyncio.get_running_loop().call_soon(
+                    self._confirm_empty_received_item_history, ctx, ctx.server.socket,
+                    self._authenticated_session_key(ctx), slot,
+                )
+            except RuntimeError:
+                # Synchronous hosts cannot confirm the end of an async batch.
+                pass
+        if self._connected_slot_rejected or not self._server_session_ready(ctx):
+            return
         if not self._notification_settings_loaded:
             self._load_notification_settings(ctx)
-        if cmd == "Connected":
-            server = getattr(ctx, "server", None)
-            socket = getattr(server, "socket", None)
-            self._hub_connection_received_items_ready = False
-            self._hub_connection_received_items_socket = None
-            if socket is not None and not getattr(socket, "closed", True):
-                try:
-                    # CommonClient processes every packet from one websocket
-                    # frame before the event loop runs this callback. Standard
-                    # servers include ReceivedItems in the same Connect batch
-                    # when the history is non-empty; an omission means empty.
-                    asyncio.get_running_loop().call_soon(
-                        self._confirm_empty_received_item_history, ctx, socket
-                    )
-                except RuntimeError:
-                    # The package callback normally runs on the client loop.
-                    # If called synchronously by a host/test harness, leave the
-                    # history unknown rather than infer emptiness too early.
-                    pass
-        elif cmd == "ReceivedItems" and args.get("index") == 0:
-            # CommonClient calls this after it has reset and populated
-            # ctx.items_received from the server's complete inventory replay.
-            server = getattr(ctx, "server", None)
-            socket = getattr(server, "socket", None)
-            if socket is not None and not getattr(socket, "closed", True):
-                self._hub_connection_received_items_socket = socket
-                self._hub_connection_received_items_ready = True
-            else:
-                self._hub_connection_received_items_socket = None
-                self._hub_connection_received_items_ready = False
+        if cmd == "ReceivedItems" and args.get("index") == 0:
+            # CommonClient has reset and populated the authoritative list.
+            self._mark_received_item_history_ready(ctx, ctx.server.socket)
         if cmd == "ReceivedItems":
             socket = getattr(getattr(ctx, "server", None), "socket", None)
             index = args.get("index")
             items = args.get("items")
-            if (self._hub_connection_item_history_ready(ctx) and type(index) is int
+            if (self._received_item_history_ready(ctx) and type(index) is int
                     and isinstance(items, (list, tuple)) and type(ctx.slot) is int):
                 # A server with an empty inventory has no journal yet. Its
                 # known-empty stream can still deliver the first live item.
@@ -6057,10 +5778,10 @@ class KirbyAmClient(BizHawkClient):
                 cursor = self._delivered_item_index if ready else None
                 self._receipt_visuals.packet(socket, self._authenticated_session_key(ctx),
                                              ctx.items_received, index, len(items), cursor, ctx.slot)
-        if cmd == "Bounced":
-            if self._server_session_ready(ctx):
-                self._sync_death_link_event_session(ctx)
-                self._queue_incoming_death_link(args)
+        if cmd == "Bounced" and self._death_link_slot_enabled(ctx):
+            # Reconnect sends the previous AP tags in Connect, so a live link
+            # can arrive between Connected and the next watcher's tag sync.
+            self._sync_death_link_event_session(ctx)
+            self._queue_incoming_death_link(args)
         if cmd == "PrintJSON":
-            self._maybe_queue_self_send_fallback_item(ctx, args)
             self._maybe_emit_send_notification(ctx, args)

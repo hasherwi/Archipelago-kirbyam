@@ -44,12 +44,10 @@ required. The final-clear/credits boundary still needs emulator confirmation.
 
 `full_completion_version: 1` identifies the goal contract. All new seeds emit
 `physical_check_save_version: 2` and require ROM marker `APFULL02` at 0x1000018.
-Updated clients also accept existing seeds paired with version 1/`APFULL01`. Both the
-compatibility check and physical-save write guard require the slot’s exact matching marker.
+The compatibility check and physical-save write guard both require the current slot and marker.
 The goal’s own version remains 1.
 Use the updated client and regenerate the ROM patch. Missing/unknown goal
 metadata, old patches, incomplete reads and unauthenticated sessions fail closed.
-Older seeds without the save-version field retain their legacy client path.
 Do not downgrade a new physical-check save to an older payload.
 
 The full-goal evaluator requires current-socket authenticated item history,

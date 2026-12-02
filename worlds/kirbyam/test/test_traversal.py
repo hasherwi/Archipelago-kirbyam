@@ -17,11 +17,11 @@ from ..traversal import (
 )
 
 
-def policy(mode: int = 0, minny: bool = True, minibosses: bool = True, statues: bool = False,
+def policy(mode: int = 0, minibosses: bool = True, statues: bool = False,
            weight: int = 0, pool: list[str] | None = None) -> SourcePolicy:
     kwargs: dict[str, Any] = {} if pool is None else {"whitelist": pool}
     raw = build_enemy_copy_ability_policy(
-        random.Random(427), mode, True, minibosses, minny,
+        random.Random(427), mode, True, minibosses, 
         include_passive_enemies=True, no_ability_weight=weight, **kwargs,
     )
     return SourcePolicy(raw, statues)
@@ -40,10 +40,9 @@ PEG = Route("pre", "post", "peg", "peg_1")
 
 
 @pytest.mark.parametrize("mode", [0, 1])
-@pytest.mark.parametrize("minny", [False, True])
 @pytest.mark.parametrize("minibosses", [False, True])
-def test_sources_match_actual_rom_writes(mode: int, minny: bool, minibosses: bool) -> None:
-    resolver = policy(mode, minny, minibosses)
+def test_sources_match_actual_rom_writes(mode: int, minibosses: bool) -> None:
+    resolver = policy(mode, minibosses=minibosses)
     writes = build_enemy_copy_runtime_patch_writes(resolver.policy)
     for source in ABILITY_SOURCES:
         if not source.can_be_swallowed:
@@ -56,8 +55,8 @@ def test_sources_match_actual_rom_writes(mode: int, minny: bool, minibosses: boo
 
 
 @pytest.mark.parametrize("mode", [0, 1, 2])
-def test_excluded_minny_retains_native_mini(mode: int) -> None:
-    assert policy(mode, minny=False).grant("MINNY", lambda _: True).guaranteed == {"Mini"}
+def test_minny_always_grants_native_mini(mode: int) -> None:
+    assert policy(mode).grant("MINNY", lambda _: True).guaranteed == {"Mini"}
 
 
 def test_unlock_is_not_equipment_or_a_source() -> None:
@@ -197,13 +196,13 @@ def test_invalid_cross_room_peg_event_is_rejected() -> None:
 @pytest.mark.parametrize("mode", [0, 1, 2])
 def test_olive_drop_inhale_recover_sequence(mode: int) -> None:
     route = Route("pre", "post", "mini_corridor", recover_dropped_ability=True)
-    result = run([route], [Placement("pre", "MINNY")], source_policy=policy(mode, minny=False),
+    result = run([route], [Placement("pre", "MINNY")], source_policy=policy(mode),
                  owned=frozenset({"Mini Ability"}))
     assert result.reaches("post")
 
 
 def test_only_raw_mini_star_ignores_weight_100_and_is_not_an_initial_source() -> None:
-    resolver = policy(2, minny=False, weight=100, pool=["Mini"])
+    resolver = policy(2, weight=100, pool=["Mini"])
     assert not resolver.dropped_star_grant("Normal", lambda _: True).abilities
     assert not resolver.dropped_star_grant("Stone", lambda _: True).guaranteed
     assert resolver.dropped_star_grant("Mini", lambda _: True).guaranteed == {"Mini"}
@@ -243,7 +242,7 @@ def test_assignment_retries_use_factory_without_forcing_source_outputs() -> None
 
     def candidate() -> SourcePolicy:
         resolver = SourcePolicy(build_enemy_copy_ability_policy(
-            rng, 1, True, True, True, whitelist=["Mini", "Stone"], no_ability_weight=0,
+            rng, 1, True, True, whitelist=["Mini", "Stone"], no_ability_weight=0,
         ))
         produced.append(resolver)
         return resolver

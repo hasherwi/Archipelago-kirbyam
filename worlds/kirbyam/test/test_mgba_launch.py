@@ -3,10 +3,11 @@ import argparse
 import asyncio
 import importlib
 import logging
-from pathlib import Path
+import runpy
 import sys
-from unittest.mock import AsyncMock, Mock, patch
 import zipfile
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -24,21 +25,18 @@ def test_world_component_preserves_bizhawk_patch_association():
 
 def test_mgba_patch_keeps_preflight_and_metadata_without_emuhawk(caplog):
     metadata = {"server": "localhost:38281"}
-    with patch.object(launcher, "_ensure_base_rom_valid") as preflight, \
-            patch.object(context.Patch, "create_rom_file", return_value=(metadata, "seed.gba")), \
+    with patch.object(context.Patch, "create_rom_file", return_value=(metadata, "seed.gba")), \
             patch.object(context, "_run_game") as run, \
             patch.object(context.settings, "get_settings", side_effect=AssertionError("emulator settings read")), \
             caplog.at_level("INFO", logger="Client"):
-        assert launcher._patch_game("seed.apkirbyam") == (metadata, "seed.gba")
-    preflight.assert_called_once_with()
+        assert launcher._patch_game("seed.apkirbyam", use_gui=False) == (metadata, "seed.gba")
     run.assert_not_called()
     assert "patched ROM created" in caplog.text
     assert "seed.gba" not in caplog.text
 
 
 def test_default_bizhawk_patch_still_schedules_existing_launcher():
-    with patch.object(context, "_ensure_kirbyam_base_rom_valid"), \
-            patch.object(context.Patch, "create_rom_file", return_value=({}, "seed.gba")), \
+    with patch.object(context.Patch, "create_rom_file", return_value=({}, "seed.gba")), \
             patch.object(context, "_run_game", new=Mock(return_value="launch sentinel")) as run, \
             patch.object(context.Utils, "async_start") as start:
         assert context._patch_and_run_game("seed.apkirbyam") == {}
@@ -46,19 +44,11 @@ def test_default_bizhawk_patch_still_schedules_existing_launcher():
     start.assert_called_once_with("launch sentinel")
 
 
-def test_preflight_failure_prevents_patch():
-    with patch.object(launcher, "_ensure_base_rom_valid", side_effect=ValueError("wrong base ROM")), \
-            patch.object(context.Patch, "create_rom_file") as patch_rom:
-        with pytest.raises(ValueError, match="wrong base ROM"):
-            launcher._patch_game("seed.apkirbyam")
-    patch_rom.assert_not_called()
-
-
-def test_other_world_patch_rejected_before_preflight():
-    with patch.object(launcher, "_ensure_base_rom_valid") as preflight:
+def test_other_world_patch_rejected_before_patch():
+    with patch.object(context.Patch, "create_rom_file") as patch_rom:
         with pytest.raises(ValueError, match="only .apkirbyam"):
-            launcher._patch_game("other.apz5")
-    preflight.assert_not_called()
+            launcher._patch_game("other.apz5", use_gui=False)
+    patch_rom.assert_not_called()
 
 
 @pytest.mark.parametrize("args, patch_file", [([], ""), (["seed.apkirbyam"], "seed.apkirbyam")])
@@ -89,6 +79,76 @@ def test_export_preserves_conflicting_file_without_partial_writes(tmp_path):
         launcher.export_connector(destination)
     assert list(destination.iterdir()) == [existing]
     assert existing.read_text() == "player edited file"
+
+
+@pytest.mark.parametrize("readme", ["previous bundle README", "player's local instructions"])
+def test_main_reuses_default_connector_directory_with_existing_readme(tmp_path, monkeypatch, readme):
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+    connector = launcher.export_connector()
+    destination = connector.parent
+    bundled_readme = destination / "README.md"
+    bundled_readme.write_text(readme, encoding="utf-8")
+    before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in destination.iterdir()}
+
+    with patch.object(launcher.Utils, "init_logging"), \
+            patch.object(launcher, "_run_client", new_callable=AsyncMock) as run, \
+            patch.object(launcher, "_report_failure") as failure:
+        launcher.main("--nogui")
+
+    failure.assert_not_called()
+    run.assert_awaited_once()
+    assert run.await_args.args[1] == connector
+    assert before == {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in destination.iterdir()}
+
+
+def test_gui_default_export_upgrades_without_overwriting_old_bundle(tmp_path, monkeypatch):
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+    # Simulate both the former unversioned directory and an earlier versioned export.
+    legacy = launcher.export_connector(tmp_path / "kirbyam" / "mgba-connector")
+    current = launcher.export_connector()
+    original_get_data = launcher.pkgutil.get_data
+
+    def upgraded_data(package, resource):
+        data = original_get_data(package, resource)
+        if resource.endswith("/connector_bizhawkclient_mgba.lua"):
+            return data + b"\n-- upgraded bundled connector\n"
+        return data
+
+    before = {script: script.read_bytes() for script in (legacy, current)}
+    monkeypatch.setattr(launcher.pkgutil, "get_data", upgraded_data)
+    with patch("CommonClient.gui_enabled", True), patch.object(launcher.Utils, "init_logging"), \
+            patch.object(launcher.Utils, "open_filename", return_value=""), \
+            patch.object(launcher, "_run_client", new_callable=AsyncMock) as run, \
+            patch.object(launcher, "_report_failure") as failure:
+        launcher.main()
+        launcher.main()
+
+    failure.assert_not_called()
+    upgraded, second = [call.args[1] for call in run.await_args_list]
+    assert upgraded.parent.parent == current.parent.parent
+    assert upgraded != current and upgraded != legacy and upgraded == second
+    assert all(call.kwargs["use_gui"] for call in run.await_args_list)
+    assert upgraded.read_bytes().endswith(b"-- upgraded bundled connector\n")
+    assert {script: script.read_bytes() for script in before} == before
+
+
+@pytest.mark.parametrize("dependency", ["base64.lua", "json.lua"])
+def test_default_connector_directory_tracks_archipelago_lua_dependencies(tmp_path, monkeypatch, dependency):
+    monkeypatch.setattr(launcher.Utils, "user_path", lambda *parts: str(tmp_path.joinpath(*parts)))
+    deps = tmp_path / "stock"
+    deps.mkdir()
+    for name in ("base64.lua", "json.lua"):
+        (deps / name).write_text(f"-- AP bundled {name}\n")
+    monkeypatch.setattr(launcher.Utils, "local_path", lambda *parts: str(deps / parts[-1]))
+
+    original = launcher.export_connector()
+    before = (original.parent / dependency).read_bytes()
+    (deps / dependency).write_bytes(before + b"-- new bundled version\n")
+    updated = launcher.export_connector()
+    assert updated != original
+    assert launcher.export_connector() == updated
+    assert (original.parent / dependency).read_bytes() == before
+    assert (updated.parent / dependency).read_bytes() == (deps / dependency).read_bytes()
 
 
 def test_missing_dependency_does_not_create_output(tmp_path):
@@ -161,30 +221,13 @@ async def test_watcher_failure_closes_transport_and_shuts_down():
             patch.object(context, "BizHawkClientContext", return_value=ctx), \
             patch.object(context, "_game_watcher", new_callable=AsyncMock, side_effect=RuntimeError("broken")), \
             patch("worlds._bizhawk.disconnect") as disconnect:
-        await launcher._run_client(argparse.Namespace(connect=None, password=None), Path("connector.lua"), None,
-                                   use_gui=False)
+        assert not await launcher._run_client(
+            argparse.Namespace(connect=None, password=None), Path("connector.lua"), None, use_gui=False,
+        )
     assert ctx.exit_event.is_set()
     assert isinstance(ctx.bizhawk_ctx, KirbyMGBATransport)
     disconnect.assert_called_once_with(ctx.bizhawk_ctx)
     ctx.shutdown.assert_awaited_once()
-
-
-@pytest.mark.parametrize("no_gui, replacement", [(True, "good.gba"), (False, None), (False, "good.gba")])
-def test_world_preflight_rejects_or_reprompts(no_gui, replacement):
-    from .test_bizhawk_patch_preflight import _KirbyRomFile, _RootSettings
-    _KirbyRomFile.validate_calls = []
-    _KirbyRomFile.browse_result = replacement
-    root = _RootSettings("bad.gba")
-    with patch("settings.get_settings", return_value=root), patch("settings.no_gui", no_gui):
-        if no_gui or replacement is None:
-            with pytest.raises((ValueError, FileNotFoundError)):
-                launcher._ensure_base_rom_valid()
-            root._save.assert_not_called()
-        else:
-            launcher._ensure_base_rom_valid()
-            assert root.kirby_am_settings.rom_file == "good.gba"
-            assert _KirbyRomFile.validate_calls == ["bad.gba", "good.gba"]
-            root._save.assert_called_once()
 
 
 def test_nogui_does_not_open_patch_picker(tmp_path):
@@ -247,8 +290,7 @@ def test_gui_without_stdout_shows_setup_paths_only_after_start(tmp_path, monkeyp
             patch.object(context, "BizHawkClientContext", return_value=ctx), \
             patch.object(context, "_game_watcher", side_effect=watcher), \
             patch("worlds._bizhawk.disconnect"), \
-            patch.object(context.Patch, "create_rom_file", return_value=({}, rom)), \
-            patch.object(launcher, "_ensure_base_rom_valid"):
+            patch.object(context.Patch, "create_rom_file", return_value=({}, rom)):
         startup.setattr(sys, "stdout", None)
         launcher.main(str(patchfile), "--connector-dir", str(script_dir))
 
@@ -271,7 +313,12 @@ def test_connector_conflict_logs_sanitized_stage_but_shows_local_error(
             patch.object(launcher.Utils, "gui_enabled", use_gui), \
             patch.object(launcher.Utils, "messagebox") as dialog, \
             patch.object(launcher, "_run_client", new_callable=AsyncMock) as run:
-        launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+        if use_gui:
+            launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+        else:
+            with pytest.raises(SystemExit) as failed:
+                launcher.main("seed.apkirbyam", "--connector-dir", str(destination))
+            assert failed.value.code == 1
 
     run.assert_not_called()
     if use_gui:
@@ -296,3 +343,97 @@ def test_error_dialog_failure_keeps_private_details_out_of_log(tmp_path, actual_
     assert str(destination) in capsys.readouterr().out
     assert "error dialog unavailable (RuntimeError)" in actual_mgba_log()
     assert str(destination) not in actual_mgba_log()
+
+
+def test_headless_module_preflight_exits_nonzero(tmp_path, monkeypatch, actual_mgba_log):
+    monkeypatch.setattr(sys, "argv",
+                        ["mgba_launcher", "--nogui", "invalid.apz5", "--connector-dir", str(tmp_path / "connector")])
+    with pytest.warns(RuntimeWarning, match="found in sys[.]modules"), pytest.raises(SystemExit) as failed:
+        runpy.run_module(launcher.__name__, run_name="__main__")
+    assert failed.value.code == 1
+    assert "ROM patch failed (ValueError)" in actual_mgba_log()
+    assert "Traceback" not in actual_mgba_log()
+
+
+@pytest.mark.parametrize("failure", ["configuration", "watcher", None])
+def test_headless_configuration_and_watcher_exit_status(tmp_path, failure, actual_mgba_log):
+    ctx = Mock()
+    ctx.exit_event = asyncio.Event()
+    ctx.shutdown = AsyncMock()
+    error = RuntimeError(str(tmp_path / "private"))
+    with patch("CommonClient.server_loop", new_callable=AsyncMock), \
+            patch.object(context, "BizHawkClientContext", return_value=ctx,
+                         side_effect=error if failure == "configuration" else None), \
+            patch.object(context, "_game_watcher", new_callable=AsyncMock,
+                         side_effect=error if failure == "watcher" else None), \
+            patch("worlds._bizhawk.disconnect"):
+        args = ("--nogui", "--connector-dir", str(tmp_path / "connector"))
+        if failure is None:
+            launcher.main(*args)
+        else:
+            with pytest.raises(SystemExit) as failed:
+                launcher.main(*args)
+            assert failed.value.code == 1
+    log = actual_mgba_log()
+    if failure is not None:
+        stage = "client startup" if failure == "configuration" else "client watcher"
+        assert f"{stage} failed (RuntimeError)" in log
+    assert str(tmp_path) not in log
+    assert "Traceback" not in log
+    if failure != "configuration":
+        ctx.shutdown.assert_awaited_once()
+
+
+def test_retry_after_short_connector_export_does_not_conflict(tmp_path, monkeypatch):
+    import errno
+    from contextlib import contextmanager
+    from pathlib import Path
+    from worlds.kirbyam.mgba_launcher import export_connector
+
+    target = tmp_path / "connector_bizhawkclient_mgba.lua"
+    original = Path.open
+
+    class PartialWriter:
+        def __init__(self, stream):
+            self.stream = stream
+        def write(self, raw):
+            self.stream.write(raw[:12])
+            raise OSError(errno.ENOSPC, "disk full")
+
+    @contextmanager
+    def short_open(path, mode="r", *args, **kwargs):
+        with original(path, mode, *args, **kwargs) as stream:
+            yield PartialWriter(stream) if mode == "xb" and target.name in path.name else stream
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", short_open)
+        with pytest.raises(OSError, match="disk full"):
+            export_connector(tmp_path)
+
+    assert not target.exists()
+    assert not list(tmp_path.glob(".*.tmp"))
+    assert export_connector(tmp_path) == target
+    assert target.stat().st_size > 12
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_export_does_not_overwrite_target_created_after_preflight(tmp_path, monkeypatch, conflict):
+    from worlds.kirbyam import mgba_launcher
+
+    publish = mgba_launcher._publish_connector_file
+    target = tmp_path / "connector_bizhawkclient_mgba.lua"
+
+    def with_concurrent_writer(path, data):
+        if path == target:
+            path.write_bytes(b"user edit" if conflict else data)
+        return publish(path, data)
+
+    monkeypatch.setattr(mgba_launcher, "_publish_connector_file", with_concurrent_writer)
+    if conflict:
+        with pytest.raises(FileExistsError, match="Refusing to replace"):
+            mgba_launcher.export_connector(tmp_path)
+        assert target.read_bytes() == b"user edit"
+    else:
+        assert mgba_launcher.export_connector(tmp_path) == target
+        assert mgba_launcher.export_connector(tmp_path) == target
+    assert not list(tmp_path.glob(".*.tmp"))

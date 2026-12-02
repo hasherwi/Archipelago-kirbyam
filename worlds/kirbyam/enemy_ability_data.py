@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import pkgutil
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Iterable, Mapping
 
 
 @dataclass(frozen=True)
@@ -69,6 +69,7 @@ _runtime_ability_name_to_id: dict[str, int] = {}
 _valid_enemy_copy_abilities: list[str] = []
 _forbidden_enemy_copy_abilities: set[str] = set()
 _gateable_enemy_copy_abilities: list[str] = []
+_unlock_item_keys: dict[str, str] = {}
 
 for ability_name, raw_entry in _ABILITY_DATA.items():
     if not isinstance(ability_name, str) or not ability_name:
@@ -81,6 +82,13 @@ for ability_name, raw_entry in _ABILITY_DATA.items():
     enemy_copy_allowed_raw = raw_entry.get("enemy_copy_allowed", True)
     enemy_copy_allowed = True if enemy_copy_allowed_raw is None else bool(enemy_copy_allowed_raw)
     safe_to_gate = bool(raw_entry.get("safe_to_gate", False))
+    unlock_item = raw_entry.get("unlock_item")
+    if safe_to_gate:
+        if not isinstance(unlock_item, str) or not unlock_item or unlock_item in _unlock_item_keys.values():
+            raise ValueError(f"ability {ability_name} must declare a distinct unlock_item key")
+        _unlock_item_keys[ability_name] = unlock_item
+    elif "unlock_item" in raw_entry:
+        raise ValueError(f"non-gateable ability {ability_name} cannot declare an unlock_item")
 
     if runtime_id is not None:
         _runtime_ability_name_to_id[ability_name] = runtime_id
@@ -107,16 +115,41 @@ for ability_name, raw_entry in _ABILITY_DATA.items():
         _gateable_enemy_copy_abilities.append(ability_name)
 
 
+ABILITY_UNLOCK_ITEM_KEY_BY_NAME: dict[str, str] = dict(_unlock_item_keys)
 ABILITY_NAME_TO_ID: dict[str, int] = dict(_runtime_ability_name_to_id)
 VALID_ENEMY_COPY_ABILITIES: tuple[str, ...] = tuple(_valid_enemy_copy_abilities)
 FORBIDDEN_ENEMY_COPY_ABILITIES: frozenset[str] = frozenset(_forbidden_enemy_copy_abilities)
 GATEABLE_ENEMY_COPY_ABILITIES: tuple[str, ...] = tuple(_gateable_enemy_copy_abilities)
 
 
+def runtime_ability_mask(names: Iterable[str], *, strict: bool = True) -> int:
+    """Encode the shared 32-bit ability mask. Bit zero is reserved for Normal."""
+    mask = 0
+    for name in names:
+        ability_id = ABILITY_NAME_TO_ID.get(name)
+        if ability_id is None or not 0 < ability_id <= 31:
+            if strict:
+                raise ValueError(f"ability must have a runtime ID within 1..31: {name}")
+            continue
+        mask |= 1 << ability_id
+    return mask
+
+
+def validate_slot_ability_gates(slot: Mapping[str, object]) -> None:
+    """Require a generated gate declaration with unique names from the native catalog."""
+    values = slot.get("ability_gateable_abilities")
+    gating = slot.get("ability_gating")
+    if (not isinstance(values, list)
+            or any(not isinstance(name, str) or name not in GATEABLE_ENEMY_COPY_ABILITIES for name in values)
+            or len(set(values)) != len(values)
+            or type(gating) is not bool or bool(values) != gating):
+        raise ValueError("Invalid Kirby ability gate catalog; regenerate the seed with the matching APWorld.")
+
+
 def resolve_slot_gateable_abilities(value: object) -> tuple[str, ...]:
-    """Use the seed's declared gates or the current catalog when unspecified."""
-    if not isinstance(value, list) or not value:
-        return GATEABLE_ENEMY_COPY_ABILITIES
+    """Read the seed's explicitly declared gates; missing metadata never implies a catalog."""
+    if not isinstance(value, list):
+        return ()
     return tuple(name for name in value if isinstance(name, str))
 
 

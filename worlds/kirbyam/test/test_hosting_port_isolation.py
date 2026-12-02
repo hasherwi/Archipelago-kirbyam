@@ -1,12 +1,17 @@
 """Real Kirby hosting isolation with an occupied default and concurrent listeners."""
 import errno
+import json
 import shutil
 import socket
+import time
 from pathlib import Path
 from typing import Any, Callable, cast
 
-from test.hosting.client import Client
+import pytest
+
 from test.hosting.serve import LocalServeGame
+from Utils import version_tuple
+from websockets.sync.client import ClientConnection, connect
 
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
 from .test_hosting_integration import FIXTURE_YAML, _read_room_info_with_retry
@@ -14,12 +19,22 @@ from .test_hosting_integration import FIXTURE_YAML, _read_room_info_with_retry
 read_room_info = cast(Callable[[str], tuple[dict[str, Any], dict[str, Any]]], _read_room_info_with_retry)
 
 
-def _hosting_client(address: str) -> Client:
-    client = Client(address, "Kirby & The Amazing Mirror", "KirbyAM Test")
-    # Two real server processes share CPU with aggregate generation tests.
-    # Keep login bounded while allowing their Connected response to be handled.
-    client.recv_timeout = 10.0
-    return client
+def _kirby_connect(websocket: ClientConnection) -> dict[str, Any]:
+    assert json.loads(websocket.recv(10))[0]["cmd"] == "RoomInfo"
+    websocket.send(json.dumps([{
+        "cmd": "Connect",
+        "game": "Kirby & The Amazing Mirror",
+        "name": "KirbyAM Test",
+        "password": None,
+        "uuid": "",
+        "version": {"class": "Version", **version_tuple._asdict()},
+        "items_handling": 0,
+        "tags": [],
+        "slot_data": False,
+    }]))
+    packet = json.loads(websocket.recv(10))[0]
+    assert packet["cmd"] == "Connected", packet
+    return packet
 
 
 def test_concurrent_kirby_hosts_ignore_occupied_default_port(tmp_path: Path) -> None:
@@ -45,9 +60,18 @@ def test_concurrent_kirby_hosts_ignore_occupied_default_port(tmp_path: Path) -> 
                 room_info, packages = read_room_info(host.address)
                 assert {"Kirby & The Amazing Mirror", "Archipelago"} <= set(room_info["games"])
                 assert {"Kirby & The Amazing Mirror", "Archipelago"} <= set(packages)
-            with _hosting_client(first.address) as client:
-                collected_location = next(iter(client.missing_locations))
-                client.collect([collected_location])
+            with connect(f"ws://{first.address}") as websocket:
+                packet = _kirby_connect(websocket)
+                collected_location = packet["missing_locations"][0]
+                websocket.send(json.dumps([{"cmd": "LocationChecks", "locations": [collected_location]}]))
+                # Wait for the server to acknowledge before shutting it down.
+                deadline = time.monotonic() + 10
+                while (remaining := deadline - time.monotonic()) > 0:
+                    packets = json.loads(websocket.recv(remaining))
+                    if any(collected_location in update.get("checked_locations", []) for update in packets):
+                        break
+                else:
+                    pytest.fail(f"Host did not acknowledge check {collected_location}")
         assert first._exitcode == second._exitcode == 0
         assert first._proc is None and second._proc is None
         assert archive.with_suffix(".apsave").is_file()
@@ -55,6 +79,6 @@ def test_concurrent_kirby_hosts_ignore_occupied_default_port(tmp_path: Path) -> 
 
     # The other shared-helper caller relies on persisted checks after a normal stop/restart.
     with LocalServeGame(archive) as restarted:
-        with _hosting_client(restarted.address) as client:
-            assert collected_location in client.checked_locations
+        with connect(f"ws://{restarted.address}") as websocket:
+            assert collected_location in _kirby_connect(websocket)["checked_locations"]
     assert restarted._exitcode == 0 and restarted._proc is None

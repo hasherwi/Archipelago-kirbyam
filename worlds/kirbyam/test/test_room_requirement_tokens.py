@@ -141,7 +141,7 @@ def test_lever_wall_loader_rejects_invalid_metadata(payload: dict, message: str)
     ("legacy_unreviewed_tokens", ["can_fly"], "overlap"),
     ("legacy_capability_aliases", {"CanCutRopes": {
         "room_token": "can_cut_ropes", "provider_capabilities": ["not_a_capability"]}}, "alias"),
-    ("legacy_stake_transition_gate", "unknown", "stake transition"),
+    ("stake_transition_gate", "unknown", "stake transition"),
 ])
 def test_compact_room_catalog_rejects_invalid_data(field, value, message) -> None:
     payload = deepcopy(load_json_data("room_requirements.json"))

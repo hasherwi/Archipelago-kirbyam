@@ -29,7 +29,6 @@ requires acknowledgements for its physical checks.
 
 from __future__ import annotations
 
-from collections import deque
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -41,7 +40,7 @@ from .area_keys import (
     area_key_entrance_area_ids,
     dimension_mirror_entrance_names,
 )
-from .data import LocationCategory, data, load_json_data, normalize_region_exits
+from .data import LocationCategory, data, load_json_data
 from .generation_logging import logger
 from .goal_reporting_data import (
     BOSS_DEFEAT_LOCATION_LABELS as _BOSS_DEFEAT_LOCATION_LABELS,
@@ -101,7 +100,7 @@ def _load_compact_room_logic(payload):
         canonical_by_alias.update({canonical: canonical, room_token: canonical})
         providers_by_gate[canonical] = frozenset().union(*(CAPABILITY_ABILITIES[key] for key in capabilities))
         occupied.update((canonical, room_token))
-    stake = payload["legacy_stake_transition_gate"]
+    stake = payload["stake_transition_gate"]
     if stake not in providers_by_gate:
         raise ValueError("Kirby stake transition must name a legacy capability gate")
     return normal, unreviewed, canonical_by_alias, providers_by_gate, stake
@@ -247,46 +246,13 @@ def get_stake_breaking_abilities() -> tuple[str, ...]:
 
 
 def get_stake_gated_transition_entrance_names() -> tuple[str, ...]:
-    """Return directional entrance names that require the shared stake gate.
-
-    Source of truth is regions/rooms.json path-level exit requirements. Legacy
-    transition annotations remain supported during the data migration.
-    """
-    rooms_payload = load_json_data("regions/rooms.json")
-    rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
-
-    entrance_names: set[str] = set()
-    for source_room, room_data in rooms.items():
-        if not isinstance(source_room, str) or not isinstance(room_data, dict):
-            continue
-        exits, requirements = normalize_region_exits(source_room, room_data)
-        transitions = room_data.get("transitions", [])
-        exit_set = {room for room in exits if isinstance(room, str)}
-        for destination_room, requirement in requirements.items():
-            if _requirement_contains_token(requirement, _STAKE_TRANSITION_GATE_NAME):
-                entrance_names.add(f"{source_room} -> {destination_room}")
-
-        if not isinstance(transitions, list):
-            continue
-        for transition in transitions:
-            if not isinstance(transition, dict):
-                continue
-            destination_room = transition.get("destination_room")
-            ability_gate = transition.get("ability_gate")
-            if not isinstance(destination_room, str):
-                continue
-            if ability_gate != _STAKE_TRANSITION_GATE_NAME:
-                continue
-            if destination_room not in exit_set:
-                logger.warning(
-                    "Stake transition override references non-exit edge: %s -> %s",
-                    source_room,
-                    destination_room,
-                )
-                continue
-            entrance_names.add(f"{source_room} -> {destination_room}")
-
-    return tuple(sorted(entrance_names))
+    """List directed graph edges whose canonical requirement mentions the stake gate."""
+    return tuple(sorted(
+        f"{source} -> {destination}"
+        for source, region in data.regions.items()
+        for destination, requirement in region.exit_requirements.items()
+        if _requirement_contains_token(requirement, _STAKE_TRANSITION_GATE_NAME)
+    ))
 
 
 def _compile_goal_requirements(world: KirbyAmWorld, goal_value: int):
@@ -424,7 +390,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
 
     # Apply compact room-edge and location requirements after region creation.
     applied_room_requirements = 0
-    compact_requirement_entrances: set[str] = set()
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
             requirement_entrance_name = f"{source_name} -> {destination_name}"
@@ -441,7 +406,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                         world.player,
                     ),
                 )
-                compact_requirement_entrances.add(requirement_entrance_name)
                 applied_room_requirements += 1
             except KeyError:
                 logger.debug(
@@ -476,33 +440,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
         applied_room_requirements,
     )
 
-    # Shared stake-gate model (hammer peg) for directional room transitions.
-    def stake_gate_rule(state):
-        return ABILITY_GATE_RULES[_STAKE_TRANSITION_GATE_NAME](state, world.player)
-    stake_entrance_names = get_stake_gated_transition_entrance_names()
-    applied_stake_gates = 0
-    for stake_entrance_name in stake_entrance_names:
-        try:
-            stake_entrance = world.multiworld.get_entrance(stake_entrance_name, world.player)
-            # Compact rules already include this capability, possibly inside
-            # an all/any expression. Never replace that complete predicate.
-            if stake_entrance_name not in compact_requirement_entrances:
-                add_rule(stake_entrance, stake_gate_rule)
-            applied_stake_gates += 1
-        except KeyError:
-            logger.debug(
-                "[P%s] Stake-gated entrance %r not found; skipping",
-                world.player,
-                stake_entrance_name,
-            )
-
-    logger.debug(
-        "[P%s] Applied %s stake-gated transition rule(s) using abilities: %s",
-        world.player,
-        applied_stake_gates,
-        ", ".join(get_stake_breaking_abilities()),
-    )
-
     install_central_return_rule(world)
 
     from .mini_traversal import install_mini_rules
@@ -535,112 +472,3 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 world.player,
                 goal_location_name,
             )
-
-
-# ============================================================================
-# Room Graph Reachability Queries
-# ============================================================================
-# rooms.json defines room connectivity and may include non-room-sanity locations
-# (for example, boss/chest ownership). Room-sanity binding remains optional.
-# These functions allow querying which rooms are reachable from which other rooms.
-# The location binding (room-sanity checks) is separate and optional.
-
-
-def _get_room_graph() -> dict[str, dict]:
-    """Load room topology data used for reachability queries."""
-    from .data import load_json_data
-    return load_json_data("regions/rooms.json")
-
-
-def _reachable_rooms_from(
-    start_region: str,
-    graph: dict[str, dict] | None = None,
-) -> set[str]:
-    """
-    BFS to find all rooms reachable from a given start region.
-
-    Args:
-        start_region: The starting room region name (e.g., "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE").
-        graph: The room graph dict. If None, loads from data.
-
-    Returns:
-        Set of all reachable room region names.
-    """
-    if graph is None:
-        graph = _get_room_graph()
-
-    visited = set()
-    queued = {start_region}
-    queue = deque([start_region])
-
-    while queue:
-        current = queue.popleft()
-        if current in visited:
-            continue
-        if current not in graph:
-            continue
-
-        visited.add(current)
-        current_region = graph[current]
-        if not isinstance(current_region, dict):
-            continue
-        exits, _requirements = normalize_region_exits(current, current_region)
-        for next_room in exits:
-            if next_room not in visited and next_room not in queued:
-                queue.append(next_room)
-                queued.add(next_room)
-
-    return visited
-
-
-def _bind_room_sanity_locations(
-    world_regions: dict,
-    enable_room_sanity: bool = True,
-) -> None:
-    """
-    Optionally bind room-sanity locations to room regions.
-
-    Room topology may include non-room-sanity locations; this function selectively
-    attaches ROOM_SANITY_* locations to their corresponding room regions.
-
-    Args:
-        world_regions: The regions dict loaded from data files.
-        enable_room_sanity: If True, load and bind room-sanity locations to rooms.
-    """
-    if not enable_room_sanity:
-        return
-
-    from .data import load_json_data
-    import re
-
-    room_regions_topology = load_json_data("regions/rooms.json")
-
-    # Bind each room_sanity-enabled room region to its ROOM_SANITY_* location key.
-    for region_name, region_def in room_regions_topology.items():
-        if not isinstance(region_def, dict):
-            continue
-        room_meta = region_def.get("room_sanity")
-        locations_payload = region_def.get("locations")
-        if not isinstance(room_meta, dict) and isinstance(locations_payload, dict):
-            room_meta = locations_payload.get("room_sanity")
-        if not isinstance(room_meta, dict) or not bool(room_meta.get("included", False)):
-            continue
-
-        match = re.match(r"REGION_[A-Z_]+/ROOM_(\d+)_([A-Z0-9_]+)$", region_name)
-        if not match:
-            continue
-
-        area_code = int(match.group(1))
-        room_code = match.group(2)
-        location_name = f"ROOM_SANITY_{area_code}_{room_code}"
-
-        if region_name in world_regions:
-            locations = world_regions[region_name].get("locations")
-            if isinstance(locations, dict):
-                locations.setdefault(location_name, None)
-            else:
-                if not isinstance(locations, list):
-                    locations = []
-                    world_regions[region_name]["locations"] = locations
-                if location_name not in locations:
-                    locations.append(location_name)

@@ -1,11 +1,13 @@
 """Seed-resolved Capture the Flag target and shared slot-data contract."""
 from __future__ import annotations
 
+from collections.abc import Collection, Mapping, Set
 from typing import TYPE_CHECKING, Any
 
 from BaseClasses import CollectionState, Location, LocationProgressType
 
 from .data import LocationCategory, data
+from .locations import location_enabled
 from .options import Goal
 
 if TYPE_CHECKING:
@@ -23,13 +25,15 @@ def boss_flag_config(location_id: int | None) -> bytes | None:
     index = _BOSS_FLAG_INDEX.get(location_id) if location_id is not None else None
     return b"CFB" + bytes([index]) if index is not None and 0 <= index < 8 else None
 
-LOCATION_NAMES = {entry.location_id: entry.label for entry in data.locations.values()
-                  if entry.category != LocationCategory.GOAL and type(entry.location_id) is int}
+
+_FLAG_LOCATIONS = {entry.location_id: entry for entry in data.locations.values()
+                   if entry.category != LocationCategory.GOAL and type(entry.location_id) is int}
+LOCATION_NAMES = {address: entry.label for address, entry in _FLAG_LOCATIONS.items()}
 
 
-def flag_location_id(slot_data: dict[str, Any]) -> int | None:
+def flag_location_id(slot_data: Mapping[str, Any]) -> int | None:
     location_id = slot_data.get(FLAG_SLOT_KEY)
-    return location_id if type(location_id) is int and location_id in LOCATION_NAMES else None
+    return location_id if type(location_id) is int and location_id in _FLAG_LOCATIONS else None
 
 
 def active_flag_location_id(slot_data: Any) -> int | None:
@@ -38,12 +42,37 @@ def active_flag_location_id(slot_data: Any) -> int | None:
     return flag_location_id(slot_data) if slot_data["goal"] == Goal.option_capture_the_flag else None
 
 
+def _flag_eligible(address: int, *, room_sanity: bool, exclusions: Collection[str],
+                   minor_chests: bool = True) -> bool:
+    entry = _FLAG_LOCATIONS.get(address)
+    return (entry is not None and entry.label not in exclusions
+            and location_enabled(entry, room_sanity=room_sanity, minor_chests=minor_chests))
+
+
+def validate_flag_target(slot_data: Mapping[str, object], options: Mapping[str, object],
+                         *, active_ids: Set[int] | None = None) -> None:
+    """Reject a flag that this slot cannot capture; never choose a replacement."""
+    if slot_data.get("goal") != Goal.option_capture_the_flag:
+        return
+    address = flag_location_id(slot_data)
+    room_sanity = slot_data.get("room_sanity")
+    exclusions = options.get("exclude_locations")
+    if (address is None or type(room_sanity) is not bool
+            or not isinstance(exclusions, (list, tuple, set, frozenset))
+            or any(not isinstance(name, str) for name in exclusions)
+            or not _flag_eligible(address, room_sanity=room_sanity, exclusions=exclusions)
+            or (active_ids is not None and address not in active_ids)):
+        raise ValueError("Invalid Kirby Capture the Flag target: choose an enabled, non-excluded check. "
+                         "Regenerate the seed with the matching APWorld.")
+
+
 def eligible_locations(world: KirbyAmWorld) -> tuple[Location, ...]:
     """Enabled numeric checks, excluding anything the host marked excluded."""
     return tuple(location for location in world.multiworld.get_locations(world.player)
-                 if location.address in LOCATION_NAMES
-                 and location.progress_type != LocationProgressType.EXCLUDED
-                 and location.name not in world.options.exclude_locations.value)
+                 if location.address is not None and location.progress_type != LocationProgressType.EXCLUDED
+                 and _flag_eligible(location.address, room_sanity=bool(world.options.room_sanity.value),
+                                    exclusions=world.options.exclude_locations.value,
+                                    minor_chests=world.ENABLE_MINOR_CHESTS))
 
 
 def install_goal_event(world: KirbyAmWorld) -> None:

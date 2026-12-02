@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from base64 import b64encode
+from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -12,8 +13,10 @@ from NetUtils import ClientStatus, decode, encode
 
 from .. import KirbyAmWorld
 from ..capture_the_flag import FLAG_SLOT_KEY, GOAL_EVENT, LOCATION_NAMES, eligible_locations, resolve_flag
-from ..client import KirbyAmClient, _build_kirbyam_command_processor
+from ..client import KirbyAmClient, _build_kirbyam_command_processor, _current_seed_slot
 from ..completion import PHYSICAL_CHECK_NAMES, PHYSICAL_IDS
+from ..data import LocationCategory, data
+from ..runtime_session import ConnectedSlot
 from ..options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
 from ..tracker import validate_tracker_data
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
@@ -23,14 +26,16 @@ ROM_AUTH = b"test-rom-auth456"
 
 
 def make_context(goal: int, active: set[int], checked: set[int], **slot_fields):
-    return SimpleNamespace(
+    ctx = SimpleNamespace(
         game=KirbyAmClient.game, slot_data={"goal": goal, **slot_fields},
-        server=SimpleNamespace(socket=SimpleNamespace(closed=False)),
+        server=SimpleNamespace(socket=SimpleNamespace(open=True, closed=False)),
         checked_locations=checked, missing_locations=active - checked, server_locations=active,
         auth=b64encode(ROM_AUTH).decode(), team=0, slot=1, finished_game=False, send_msgs=AsyncMock(), items_received=[],
         server_seed_name="current-seed", connected_identity=("current-seed", 0, 1),
         auth_status=AuthStatus.AUTHENTICATED, bizhawk_ctx=object(),
     )
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
+    return ctx
 
 
 def run_command(ctx, command="/goal", expected=True):
@@ -65,7 +70,7 @@ def test_full_completion_does_not_use_stale_checks_after_disconnect() -> None:
     assert run_command(ctx)[0].startswith("1/99 checks done.")
     ctx.server.socket.closed = True
     assert "checks done" not in run_command(ctx)[0]
-    ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
     ctx.auth_status = AuthStatus.PENDING
     assert "checks done" not in run_command(ctx)[0]
     reconnected = make_context(Goal.option_full_completion, set(PHYSICAL_IDS), set())
@@ -81,7 +86,7 @@ def test_flag_reveal_is_explicit_and_local() -> None:
     assert LOCATION_NAMES[target] not in plain and "/goal reveal" in plain and "spoiler" in plain
     assert run_command(ctx, "/goal reveal") == [f"Capture the Flag location: {LOCATION_NAMES[target]}"]
     assert LOCATION_NAMES[target] not in run_command(ctx, "/goal yes", False)[0]
-    ctx.auth_status = AuthStatus.PENDING
+    ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
     assert "waiting" in run_command(ctx, "/goal reveal", False)[0]
     ctx.auth_status = AuthStatus.AUTHENTICATED
     ctx.connected_identity = ("old-seed", 0, 1)
@@ -215,6 +220,72 @@ Kirby & The Amazing Mirror:
             assert LOCATION_NAMES[target] != "Tutorial World Map - Big Chest"
             target_ids.append(target)
     assert target_ids[0] == target_ids[1]
+
+
+@pytest.fixture(scope="module")
+def capture_flag_archive(tmp_path_factory):
+    out = tmp_path_factory.mktemp("flag-contract")
+    player = out / "player.yaml"
+    player.write_text("name: Kirby\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+                      "  goal: capture_the_flag\n  room_sanity: false\n", encoding="utf-8")
+    archive = generate_archive_from_fixture(player, out / "output", seed=367)
+    multidata = load_multidata_from_archive(archive)
+    return decode(encode(multidata["slot_data"][1])), set(multidata["locations"][1])
+
+
+@pytest.mark.parametrize("variant", ["missing", "disabled_room", "unknown_check", "excluded"])
+def test_tracker_and_live_client_reject_ineligible_generated_flag(capture_flag_archive, variant):
+    original, active_ids = capture_flag_archive
+    assert _current_seed_slot(original, active_ids=active_ids)
+    assert KirbyAmWorld.interpret_slot_data(original) == original
+    slot = deepcopy(original)
+    if variant == "missing":
+        slot.pop(FLAG_SLOT_KEY)
+    elif variant == "disabled_room":
+        slot[FLAG_SLOT_KEY] = next(loc.location_id for loc in data.locations.values()
+                                  if loc.category == LocationCategory.ROOM_SANITY
+                                  and loc.location_id not in active_ids)
+    elif variant == "unknown_check":
+        slot[FLAG_SLOT_KEY] = 9_999_999
+    else:
+        slot["tracker"]["options"]["exclude_locations"] = [LOCATION_NAMES[slot[FLAG_SLOT_KEY]]]
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match="Capture the Flag target"):
+        KirbyAmWorld.interpret_slot_data(slot)
+
+
+def test_flag_can_be_a_core_landmark_with_room_sanity_off(capture_flag_archive):
+    original, active_ids = capture_flag_archive
+    assert original["room_sanity"] is False
+    landmark = next(loc.location_id for loc in data.locations.values()
+                    if "CoreLandmark" in loc.tags and loc.location_id in active_ids)
+    slot = {**original, FLAG_SLOT_KEY: landmark}
+    assert _current_seed_slot(slot, active_ids=active_ids)
+    assert KirbyAmWorld.interpret_slot_data(slot) == slot
+
+
+def test_live_client_requires_flag_exclusion_metadata(capture_flag_archive):
+    original, active_ids = capture_flag_archive
+    no_tracker = {key: value for key, value in original.items() if key != "tracker"}
+    assert not _current_seed_slot(no_tracker, active_ids=active_ids)
+    incomplete_tracker = deepcopy(original)
+    incomplete_tracker["tracker"]["options"].pop("exclude_locations")
+    assert not _current_seed_slot(incomplete_tracker, active_ids=active_ids)
+
+
+def test_live_client_rejects_flag_missing_from_server_locations(capture_flag_archive):
+    slot, active_ids = capture_flag_archive
+    assert _current_seed_slot(slot, active_ids=active_ids)
+    # Server's check list, not the broader slot display catalog, is authoritative.
+    available = active_ids - {slot[FLAG_SLOT_KEY]}
+    client = KirbyAmClient()
+    client.initialize_client()
+    ctx = make_context(slot["goal"], available, set())
+    ctx.slot_data = slot
+    client.on_package(ctx, "Connected", {})
+    assert client._connected_slot_rejected
+    assert ctx._kirby_connected_slot is None
+
 
 def test_resolve_flag_ignores_self_locked_and_excluded_candidates(tmp_path) -> None:
     # Inspect a real graph with real placements: make a target require an

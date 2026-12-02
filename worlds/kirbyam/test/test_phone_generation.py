@@ -4,26 +4,17 @@ from typing import Any
 
 import pytest
 
-from ..phone_generation import (
-    PHONE_DISABLED_CONFIG, phone_patch_config, validate_phone_patch_intent,
+from ..phone_protocol import (
+    PHONE_DISABLED_CONFIG, PHONE_ENABLED_CONFIG, validate_phone_patch_intent,
 )
-from ..phone_protocol import PHONE_ENABLED_CONFIG
 
 
-@pytest.mark.parametrize("enabled,expected", [(False, PHONE_DISABLED_CONFIG), (True, PHONE_ENABLED_CONFIG)])
-def test_exact_phone_intent(enabled: bool, expected: bytes) -> None:
-    assert phone_patch_config(enabled) == expected
-    assert validate_phone_patch_intent(expected) is expected
-
-
-@pytest.mark.parametrize("value", [0, 1, None, "on", b"1", [], {}])
-def test_phone_intent_rejects_non_boolean_authoring(value: object) -> None:
-    with pytest.raises(ValueError, match="boolean"):
-        phone_patch_config(value)  # type: ignore[arg-type]
+def test_exact_phone_intent() -> None:
+    assert validate_phone_patch_intent(PHONE_ENABLED_CONFIG) is PHONE_ENABLED_CONFIG
 
 
 @pytest.mark.parametrize("value", [
-    b"", PHONE_DISABLED_CONFIG[:-1], PHONE_DISABLED_CONFIG + b"\0",
+    b"", PHONE_DISABLED_CONFIG, PHONE_DISABLED_CONFIG[:-1], PHONE_DISABLED_CONFIG + b"\0",
     b"APPHN02\0" + bytes(4), b"APPHN01X" + bytes(4), bytes(12),
     b"APPHN01\0\2\0\0\0", b"APPHN01\0\0\1\0\0",
     bytearray(PHONE_DISABLED_CONFIG), memoryview(PHONE_DISABLED_CONFIG), None,
@@ -33,17 +24,15 @@ def test_phone_intent_rejects_noncanonical_bytes(value: object) -> None:
         validate_phone_patch_intent(value)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("enabled", [False, True])
-def test_final_guard_requires_matching_explicit_intent(enabled: bool) -> None:
-    from ..phone_generation import PHONE_CONFIG_FILE
+def test_final_guard_requires_matching_explicit_intent() -> None:
+    from ..phone_protocol import PHONE_CONFIG_FILE
     from ..phone_protocol import PHONE_CONFIG_OFFSET
     from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch
     patch = KirbyAmProcedurePatch()
-    expected = phone_patch_config(enabled)
-    patch.write_file(PHONE_CONFIG_FILE, expected)
-    rom = bytes(PHONE_CONFIG_OFFSET) + expected
+    patch.write_file(PHONE_CONFIG_FILE, PHONE_ENABLED_CONFIG)
+    rom = bytes(PHONE_CONFIG_OFFSET) + PHONE_ENABLED_CONFIG
     assert KirbyAmPatchExtension.validate_phone_seed_config(patch, rom) is rom
-    for invalid in (rom[:-1], bytes(PHONE_CONFIG_OFFSET) + phone_patch_config(not enabled)):
+    for invalid in (rom[:-1], bytes(PHONE_CONFIG_OFFSET) + PHONE_DISABLED_CONFIG):
         with pytest.raises(ValueError, match="differs from seed intent"):
             KirbyAmPatchExtension.validate_phone_seed_config(patch, invalid)
 
@@ -61,7 +50,7 @@ def test_actual_pool_slot_and_tokens(ability_gating: bool, area_keys: bool) -> N
     from test.general import setup_multiworld
     from worlds.Files import APPatchExtension
     from .. import KirbyAmWorld
-    from ..phone_generation import PHONE_CONFIG_FILE
+    from ..phone_protocol import PHONE_CONFIG_FILE
     from ..phone_protocol import PHONE_CONFIG_OFFSET, PHONE_ITEM_ID, validate_phone_pairing
     from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch, write_tokens
     multiworld = setup_multiworld(KirbyAmWorld, seed=1086, options={
@@ -134,7 +123,7 @@ def test_full_generation_phone_progression(
     import io
     import json
     from zipfile import ZipFile
-    from ..phone_generation import PHONE_CONFIG_FILE
+    from ..phone_protocol import PHONE_CONFIG_FILE
     with ZipFile(archive) as outer:
         patches = [name for name in outer.namelist() if name.endswith(".apkirbyam")]
         assert len(patches) == 1
@@ -187,16 +176,16 @@ def test_publication_rechecks_admitted_profile(mutation: str) -> None:
         world.fill_slot_data()
 
 
-@pytest.mark.parametrize("health,one_hit", [(1, False), (10, True)])
-def test_publication_does_not_require_player_health(health: int, one_hit: bool) -> None:
+@pytest.mark.parametrize("health,enemy_health", [(1, 50), (10, 500)])
+def test_publication_does_not_require_player_health(health: int, enemy_health: int) -> None:
     from test.general import setup_multiworld
     from .. import KirbyAmWorld
-    from ..phone_generation import PHONE_CONFIG_FILE
+    from ..phone_protocol import PHONE_CONFIG_FILE
     from ..rom import KirbyAmProcedurePatch, write_tokens
     multiworld = setup_multiworld(KirbyAmWorld, seed=1086, options={"ability_gating": 0})
     world = multiworld.worlds[1]
     world.options.minimum_health.value = health
-    world.options.one_hit_mode.value = one_hit
+    world.options.enemy_health_multiplier.value = enemy_health
     patch = KirbyAmProcedurePatch()
     write_tokens(world, patch)
     assert patch.get_file(PHONE_CONFIG_FILE) == PHONE_ENABLED_CONFIG

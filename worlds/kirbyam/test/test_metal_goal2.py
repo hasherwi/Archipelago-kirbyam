@@ -27,7 +27,6 @@ def simulate_burning_gating(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test the later permission contract without changing production options."""
     gateable = tuple(sorted(set(GATEABLE_ENEMY_COPY_ABILITIES) | {"Burning"}))
     monkeypatch.setattr(traversal, "GATEABLE_ENEMY_COPY_ABILITIES", gateable)
-    monkeypatch.setattr(rules, "GATEABLE_ENEMY_COPY_ABILITIES", gateable)
 
 
 @pytest.mark.parametrize("mode,minibosses,pool,weight,applies", [
@@ -205,7 +204,7 @@ def test_fixed_batafire_hammer_generation_and_tracker(tmp_path, monkeypatch, gat
         assert resolver.grant("BATAFIRE", lambda _: True).guaranteed == {"Hammer"}
         assert not room_traversal_graph(TARGET, "local").evaluate(resolver, owned, bool(gating)).reaches(end)
         assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(end)
-        assert not graph.evaluate(resolver, frozenset(), True).reaches(end)
+        assert graph.evaluate(resolver, frozenset(), bool(gating)).reaches(end) is (not gating)
         assert not replace(graph, placements=()).evaluate(resolver, owned, False).reaches(end)
     source, = graph.placements
     assert source.identity == "0x088BAE50"

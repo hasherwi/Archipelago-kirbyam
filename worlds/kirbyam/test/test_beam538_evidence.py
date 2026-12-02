@@ -121,6 +121,24 @@ def test_historical_reconstruction_rejects_changed_fire719_graph(mutation):
         before_reviewed_fire719_addition(rooms)
 
 
+@pytest.mark.parametrize(("target", "contract", "field", "changed"), [
+    ("wheel_108_chest", "rainbow_wheel_race_west_live_statue", "source_region", "OTHER_ROOM"),
+    ("switch_310_mustard_map", "mustard_map_hub4_live_cutter", "source_region", "OTHER_ROOM"),
+    ("switch_310_mustard_map", "mustard_map_local_kibble_fire", "requires_guaranteed_witness", False),
+    ("bomb_733_yellow", "carrot_yellow_cupid", "source_region", "OTHER_ROOM"),
+])
+def test_historical_projection_rejects_unreviewed_condition_changes(target, contract, field, changed):
+    from .support.conditional_route_history import before_conditional_routes_target
+
+    regions = load_json_data("regions/rooms.json")
+    row, = (row for region in regions.values() for row in region.get("traversal", {}).get("targets", ())
+            if row["id"] == target)
+    profile, = (profile for profile in row["conditional_routes"] if profile["contract"] == contract)
+    profile["activation"][field] = changed
+    with pytest.raises(AssertionError):
+        before_conditional_routes_target(row)
+
+
 def test_exact_owner_native_rooms_and_unchanged_neighbor_contracts():
     # Compare physical neighbor records to their historical pins, not new logic metadata.
     from .support.advanced_crash_history import rooms_before_advanced_crash
@@ -146,7 +164,7 @@ def test_exact_owner_native_rooms_and_unchanged_neighbor_contracts():
     assert CAPABILITY_ABILITIES[CAPABILITY] == frozenset({'Beam'})
     assert ROOM_SCOPED_CAPABILITIES[CAPABILITY] == 538
     assert 'Beam' in GATEABLE_ENEMY_COPY_ABILITIES
-    assert load_json_data('abilities.json')['Beam'] == {'runtime_ability_id': 7, 'safe_to_gate': True}
+    assert load_json_data('abilities.json')['Beam'] == {'runtime_ability_id': 7, 'safe_to_gate': True, 'unlock_item': 'ABILITY_UNLOCK_BEAM'}
     union = json.loads((ROOT / 'dev-docs/main-ranged-union-catalog.json').read_text())
     for name, sha256 in e['preserved_region_sha256'].items():
         expected = union['adopted_main_region_spaced_sha256'].get(name, sha256)
@@ -251,6 +269,9 @@ def test_provenance_is_compact_separate_from_integration_and_private_payloads():
         if path == 'client.py':
             raw = historical_client_before_ice_start(raw, expected)
         if path == 'data/abilities.json':
+            # Historical records predate explicit AP unlock item bindings.
+            raw, removed = re.subn(rb'    "unlock_item": "ABILITY_UNLOCK_[A-Z]+",\r?\n', b'', raw)
+            assert removed == 25
             # Permission classification was not part of the recorded native ability catalog.
             raw = re.sub(rb',\r?\n    "progression_permission": \{[^{}]*\r?\n    \}', b'', raw)
             # This witness used the older seed format in which Beam was ungated.

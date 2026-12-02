@@ -10,6 +10,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 from test.general import setup_multiworld
 
+from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
@@ -173,7 +174,7 @@ def test_raw_source_guard_never_filters_mixed_pool_into_a_guarantee(mode, pool, 
 @pytest.mark.parametrize('advanced', [0, 1])
 def test_actual_world_source_permission_options_and_unrelated_exits(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues, room_sanity, advanced):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', area_keys=area_keys,
                        ability_randomization_statues=statues, room_sanity=room_sanity, advanced_logic=advanced,
@@ -303,7 +304,7 @@ def test_normal_full_pool_seed12_fill_start_inventory_and_accessibility(
     archive = generate_archive_from_fixture(player, tmp_path / 'out', seed=12)
     decoded = load_multidata_from_archive(archive)
     raw = decoded['slot_data'][1]['enemy_copy_ability_policy']
-    assert json.loads(json.dumps(raw)) == evidence()['source_policy']
+    assert json.loads(json.dumps(raw)) == current_expected_source_policy(evidence()['source_policy'])
     assert SourcePolicy(raw).grant('FOLEY', lambda _: True).guaranteed == frozenset({'Magic'})
     assert decoded['precollected_items'][1].count(3860121) == count
     assert before == [0] and after == [count if gating else 0]

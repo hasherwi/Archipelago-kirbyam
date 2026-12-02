@@ -7,8 +7,7 @@ Issue #111 defines three enemy randomization modes:
 
 Ability statue/stand randomization is intentionally out of scope for this
 module (issue #209); this module covers enemy-granted copy abilities only.
-Minny is never randomized. A false legacy Minny policy flag is retained for
-older consumers; Mini can still appear in unrelated enemy output pools.
+Minny always grants Mini. Other eligible enemy output pools can still include Mini.
 """
 
 from __future__ import annotations
@@ -49,7 +48,7 @@ def build_enemy_copy_ability_policy(
     mode: int,
     include_boss_spawns: bool,
     include_minibosses: bool,
-    include_minny: bool = False,
+    *,
     whitelist: Iterable[str] = VALID_ENEMY_COPY_ABILITIES,
     include_passive_enemies: bool = False,
     no_ability_weight: int = 0,
@@ -59,10 +58,6 @@ def build_enemy_copy_ability_policy(
     For shuffled mode, enemy types can be mapped with `ability_for_enemy_type`.
     For completely random mode, source/event keys can be mapped with
     `ability_for_enemy_grant_event`.
-
-    ``include_minny`` is accepted only for old callers and ignored. Minny is
-    never randomized. The legacy policy field is emitted as false so old clients
-    also retain Mini. Other source pools may still produce Mini.
     """
     ordered = _normalize_whitelist(whitelist)
     normalized_no_ability_weight = _normalize_no_ability_weight(no_ability_weight)
@@ -72,7 +67,6 @@ def build_enemy_copy_ability_policy(
         "allowed_abilities": ordered,
         "ability_randomization_boss_spawns": bool(include_boss_spawns),
         "ability_randomization_minibosses": bool(include_minibosses),
-        "ability_randomization_minny": False,  # Legacy field: Minny is invariant.
         "ability_randomization_passive_enemies": bool(include_passive_enemies),
         "ability_randomization_no_ability_weight": normalized_no_ability_weight,
     }

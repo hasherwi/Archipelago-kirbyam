@@ -38,7 +38,6 @@ def wheel_graph(statue_room: bool) -> TraversalGraph:
 
 LOCAL_SOURCE_REGION = str(wheel_graph(False).access_region)
 COPY_ROOM_REGION = str(wheel_graph(True).access_region)
-CENTRAL_REGION = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
 assert len(HUB_SWITCH_LABELS) == 15
 
 

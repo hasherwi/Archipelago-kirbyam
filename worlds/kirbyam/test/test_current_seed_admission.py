@@ -1,5 +1,6 @@
 """Live connection rejects obsolete Kirby slots before emulator I/O."""
 
+from copy import deepcopy
 from unittest.mock import AsyncMock
 
 import pytest
@@ -10,6 +11,7 @@ from worlds._bizhawk.context import BizHawkClientContext
 from .. import KirbyAmWorld
 from ..client import KirbyAmClient, _REGENERATE_SEED_MESSAGE, _current_seed_slot
 from ..options import Goal
+from ..tracker import SEED_PROTOCOL_VERSIONS, validate_tracker_data
 
 
 @pytest.fixture
@@ -28,10 +30,13 @@ def generated_slot():
     ("health_protocol_version", 1),
     ("minimum_health", None),
     ("goal_game_protocol_version", 2),
+    ("goal_game_protocol_version", None),
     ("hub_connection_protocol_version", None),
     ("physical_check_save_version", 1),
     ("phone_protocol_version", None),
     ("copy_ability_room_protocol_version", 1),
+    ("copy_ability_room_protocol_version", None),
+    ("shared_save_protocol_version", 0),
     ("goal", 3),
     ("enemy_copy_ability_policy", None),
     ("phone_protocol_version", True),
@@ -44,9 +49,54 @@ def test_current_generated_slot_admission_rejects_downgraded_contract(generated_
     assert not _current_seed_slot(old_slot)
 
 
+@pytest.mark.parametrize("mode", [0, 1, 2])
+def test_generated_seed_options_and_policy_bind_in_both_consumers(mode):
+    world = setup_multiworld(
+        KirbyAmWorld, seed=1170,
+        steps=("generate_early", "create_regions", "create_items", "set_rules"),
+        options={"ability_randomization_mode": mode, "advanced_logic": 1},
+    ).worlds[1]
+    slot = world.fill_slot_data()
+    assert {key: slot[key] for key in SEED_PROTOCOL_VERSIONS} == SEED_PROTOCOL_VERSIONS
+    assert slot["enemy_copy_ability_policy"]["mode"] == mode
+    assert _current_seed_slot(slot)
+    assert validate_tracker_data(slot) is slot["tracker"]
+
+
+@pytest.mark.parametrize(("field", "replacement"), [
+    ("mode", 2),
+    ("mode", True),
+    ("mode", None),
+    ("ability_randomization_boss_spawns", False),
+    ("ability_randomization_minibosses", False),
+    ("ability_randomization_passive_enemies", False),
+    ("ability_randomization_passive_enemies", 1),
+    ("ability_randomization_no_ability_weight", 100),
+])
+def test_generated_seed_consumers_reject_conflicting_enemy_policy(generated_slot, field, replacement):
+    slot = deepcopy(generated_slot)
+    policy = slot["enemy_copy_ability_policy"]
+    assert policy[field] is not replacement
+    if replacement is None:
+        del policy[field]
+    else:
+        policy[field] = replacement
+
+    assert not _current_seed_slot(slot)
+    with pytest.raises(ValueError, match=f"enemy copy-ability policy: {field}"):
+        validate_tracker_data(slot)
+
+
+@pytest.mark.parametrize("changes", [{"minimum_health": 0}, {"maximum_health": 11},
+                                     {"minimum_health": 9, "maximum_health": 5}])
+def test_current_seed_bounds_cannot_be_masked_by_legacy_preset(generated_slot, changes):
+    assert not _current_seed_slot({**generated_slot, **changes})
+
+
 @pytest.mark.asyncio
-async def test_real_connected_callback_blocks_old_slot_and_allows_current_reconnect(
-    generated_slot, mock_bizhawk_context, monkeypatch,
+@pytest.mark.parametrize("fault", ["old_protocol", "contradictory_graph"])
+async def test_real_connected_callback_blocks_incompatible_slot_and_allows_current_reconnect(
+    generated_slot, mock_bizhawk_context, monkeypatch, fault,
 ):
     ctx = mock_bizhawk_context
     client = KirbyAmClient()
@@ -57,8 +107,12 @@ async def test_real_connected_callback_blocks_old_slot_and_allows_current_reconn
     log = []
     monkeypatch.setattr(client, "_log_client", lambda level, message, *args: log.append((level, message)))
 
-    legacy = {**generated_slot, "health_protocol_version": 1}
-    BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": legacy})
+    rejected = deepcopy(generated_slot)
+    if fault == "old_protocol":
+        rejected["health_protocol_version"] = 1
+    else:
+        rejected["tracker"]["options"]["room_sanity"] = int(not rejected["room_sanity"])
+    BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": rejected})
     await client.game_watcher(ctx)
     await client.game_watcher(ctx)
     connector_probe.assert_not_awaited()
@@ -98,10 +152,16 @@ async def test_current_slot_and_current_patch_pass_native_identity_contract(
         (PHONE_CONFIG_BUS_ADDRESS, "System Bus"): PHONE_ENABLED_CONFIG,
     })
 
+    batches = []
+
     async def read(_, requests):
+        batches.append(requests)
         return [memory[address, domain] for address, _, domain in requests]
 
     monkeypatch.setattr(bizhawk, "read", read)
     BizHawkClientContext.on_package(ctx, "Connected", {"slot_data": generated_slot})
     assert not client._connected_slot_rejected
     assert await client._health_protocol_ready(ctx)
+    batch, = batches
+    assert len(batch) == len(memory)
+    assert {(address, domain) for address, _, domain in batch} == set(memory)

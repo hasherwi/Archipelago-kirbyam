@@ -16,11 +16,11 @@ from .. import enemy_ability_runtime_patch as runtime_patch
 
 
 @pytest.mark.parametrize("mode", [0, 1, 2])
-@pytest.mark.parametrize("bosses,minibosses,minny,passive", tuple(itertools.product([False, True], repeat=4)))
-def test_source_bitmap_matches_option_exclusions(mode, bosses, minibosses, minny, passive):
+@pytest.mark.parametrize("bosses,minibosses,passive", tuple(itertools.product([False, True], repeat=3)))
+def test_source_bitmap_matches_option_exclusions(mode, bosses, minibosses, passive):
     policy = build_enemy_copy_ability_policy(
         random.Random(908), mode, bosses, minibosses,
-        include_minny=minny, include_passive_enemies=passive,
+        include_passive_enemies=passive,
     )
     encoded = runtime_patch.build_enemy_source_runtime_config(policy)
     assert len(encoded) == 36
@@ -46,7 +46,7 @@ def test_source_bitmap_rejects_unverified_addresses(monkeypatch, address):
     source = replace(ABILITY_SOURCES[0], addresses=(address,))
     monkeypatch.setattr(runtime_patch, "ABILITY_SOURCES", (source,))
     policy = build_enemy_copy_ability_policy(
-        random.Random(908), 2, True, True, include_minny=True, include_passive_enemies=True,
+        random.Random(908), 2, True, True, include_passive_enemies=True,
     )
     with pytest.raises(ValueError, match="Unverified enemy source table address"):
         runtime_patch.build_enemy_source_runtime_config(policy)
@@ -106,8 +106,8 @@ int main(void) {
     assert executed.returncode == 0, executed.stdout + executed.stderr
 
 
-@pytest.mark.parametrize("flags", [None, (False, False, False, False), (True, True, True, True),
-                                   (True, False, True, False)])
+@pytest.mark.parametrize("flags", [None, (False, False, False), (True, True, True),
+                                   (True, False, False)])
 def test_rom_tokens_embed_exact_source_policy(flags):
     from worlds.Files import APTokenTypes
     from ..rom import write_tokens
@@ -117,10 +117,10 @@ def test_rom_tokens_embed_exact_source_policy(flags):
     world = _make_world(mode)
     policy = None
     if flags is not None:
-        bosses, minibosses, minny, passive = flags
+        bosses, minibosses, passive = flags
         policy = build_enemy_copy_ability_policy(
             random.Random(908), mode, bosses, minibosses,
-            include_minny=minny, include_passive_enemies=passive,
+            include_passive_enemies=passive,
         )
         world._enemy_copy_ability_policy = policy
     patch = _DummyPatch()

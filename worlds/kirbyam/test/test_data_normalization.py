@@ -3,10 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..data import LocationCategory, _normalize_gba_rom_address, data as kirby_data, format_room_region_label
-from ..generated_hub_switch_contract import (
-    HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY,
-)
+from ..data import LocationCategory, normalize_gba_rom_address, data as kirby_data, format_room_region_label
 
 
 @pytest.mark.parametrize(
@@ -19,11 +16,11 @@ from ..generated_hub_switch_contract import (
     ],
 )
 def test_normalize_gba_rom_address_mapped_ranges(raw_addr: int, expected_offset: int) -> None:
-    assert _normalize_gba_rom_address(raw_addr) == expected_offset
+    assert normalize_gba_rom_address(raw_addr) == expected_offset
 
 
 def test_normalize_gba_rom_address_passthrough_for_non_mapped_values() -> None:
-    assert _normalize_gba_rom_address(0x00F00000) == 0x00F00000
+    assert normalize_gba_rom_address(0x00F00000) == 0x00F00000
 
 
 @pytest.mark.parametrize(
@@ -120,18 +117,6 @@ def test_generated_hub_switch_contract_matches_locations_data() -> None:
         assert location.bit_index == int(entry["ap_bit_index"])
 
 
-def test_generated_hub_switch_contract_compatibility_aliases_are_disjoint() -> None:
-    canonical_bits = {
-        location.bit_index
-        for location in kirby_data.locations.values()
-        if location.category == LocationCategory.HUB_SWITCH and location.bit_index is not None
-    }
-    for location_key, compatibility_bits in HUB_SWITCH_COMPATIBILITY_AP_BITS_BY_LOCATION_KEY.items():
-        assert location_key in kirby_data.locations
-        for bit in compatibility_bits:
-            assert bit not in canonical_bits
-
-
 def test_all_lever_locations_have_expected_unique_mapping() -> None:
     expected_lever_keys = {
         "LEVER_MOONLIGHT_MANSION_2_11",
@@ -165,3 +150,92 @@ def test_all_goal_locations_are_explicitly_region_claimed() -> None:
 
     assert goal_location_keys
     assert goal_location_keys.issubset(claimed_locations)
+
+
+@pytest.mark.parametrize("removed_field", ["exit_requirements", "transitions"])
+def test_directional_requirements_have_one_json_owner(removed_field: str) -> None:
+    from ..data import normalize_region_exits
+
+    assert normalize_region_exits("A", {"exits": ["B", "C"]}) == (["B", "C"], {})
+    assert normalize_region_exits("A", {
+        "exits": {"B": "can_pound_pegs", "C": None},
+    }) == (["B", "C"], {"B": "can_pound_pegs"})
+    with pytest.raises(ValueError, match="put directional requirements directly in exits"):
+        normalize_region_exits("A", {"exits": ["B"], removed_field: {}})
+
+
+@pytest.mark.parametrize("duplicate", [False, True], ids=["unknown", "duplicate"])
+def test_region_catalog_rejects_invalid_exit_destinations(monkeypatch, duplicate: bool) -> None:
+    from importlib import import_module
+
+    data_module = import_module("worlds.kirbyam.data")
+    load_json_data = data_module.load_json_data
+    source = "REGION_GAME_START"
+    destination = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE" if duplicate else "REGION_MISSING"
+
+    def load_with_invalid_exit(name):
+        payload = load_json_data(name)
+        if name == "regions/areas.json":
+            payload[source]["exits"].append(destination)
+        return payload
+
+    monkeypatch.setattr(data_module, "data", data_module.KirbyAmData())
+    monkeypatch.setattr(data_module, "load_json_data", load_with_invalid_exit)
+    problem = "has duplicate exit to" if duplicate else "exit references unknown region"
+    with pytest.raises(ValueError) as caught:
+        data_module._init()
+    assert str(caught.value) == f"Region [{source}] {problem} [{destination}]"
+
+
+def test_authored_location_rows_preserve_catalog_order_and_identities() -> None:
+    from ..data import load_json_data
+
+    authored = load_json_data("locations.json")
+    assert isinstance(authored, dict)
+    assert list(kirby_data.locations)[:len(authored)] == list(authored)
+    for key, row in authored.items():
+        location = kirby_data.locations[key]
+        assert (location.location_id, location.category.name, location.parent_region) == (
+            row["location_id"], row["category"], row["parent_region"],
+        )
+        assert location.label == row["label"]
+        assert key in kirby_data.regions[location.parent_region].locations
+
+
+_MISSING = object()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("location_id", _MISSING), ("location_id", None), ("location_id", 0),
+        ("location_id", -1), ("location_id", True), ("location_id", "3960401"),
+        ("location_id", 3960401.0),
+        ("category", _MISSING), ("category", "SHARDS"), ("category", 0),
+        ("category", True), ("category", []),
+        ("parent_region", _MISSING), ("parent_region", None), ("parent_region", 1),
+        ("parent_region", " "), ("parent_region", "REGION_MISSING"),
+    ],
+)
+def test_authored_location_requires_explicit_id_category_and_owner(
+    monkeypatch: pytest.MonkeyPatch, field: str, value: object,
+) -> None:
+    from importlib import import_module
+
+    data_module = import_module("worlds.kirbyam.data")
+    load_json_data = data_module.load_json_data
+    key = "HUB_SWITCH_MOONLIGHT"
+
+    def load_with_invalid_location(name: str):
+        payload = load_json_data(name)
+        if name == "locations.json":
+            if value is _MISSING:
+                del payload[key][field]
+            else:
+                payload[key][field] = value
+        return payload
+
+    monkeypatch.setattr(data_module, "data", data_module.KirbyAmData())
+    monkeypatch.setattr(data_module, "load_json_data", load_with_invalid_location)
+    with pytest.raises(ValueError, match=rf"{key}.*locations\.json.*{field}"):
+        data_module._init()

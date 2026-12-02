@@ -73,8 +73,8 @@ This repair is extracted from PR #914 commit `00e6ec57` for release regression
 an isolated AP runtime. It rejects accidental imports from loose source, invokes
 real generation, decodes each archive's multidata, checks the 263 room-sanity IDs
 per enabled player, and compares every embedded base patch with the package.
-The verifier removes successful temporary archives and retains failures plus
-YAML inputs. Run from the runtime directory, with no loose Kirby world installed:
+The verifier removes temporary files for verified cases and retains unexpected
+failures with their YAML inputs. Run from the runtime directory, with no loose Kirby world installed:
 
 ```sh
 python /path/to/verify_packaged_generation.py \
@@ -83,9 +83,12 @@ python /path/to/verify_packaged_generation.py \
 ```
 
 Its 384 cases cross all three goals, eight configured bosses, room-sanity on/off,
-vanilla/shuffled shards, ability gating, and starting maps. Three seeds produce
-1,152 archives and 1,728 player slots per runtime, alternating one- and two-player
-worlds. Each case gets both player counts; second players use different room and
+vanilla/shuffled shards, ability gating, and starting maps. Three seeds exercise
+1,152 profiles and 1,728 player slots per runtime, alternating one- and two-player
+worlds. Successful archives and expected rejections are reported separately.
+A profile with Shuffled and 100% no-ability weight in a RoomSanity slot must
+fail with the specific Room 4-16 source-planning rejection. Successful generation
+for such a profile, or any other rejection, fails the verifier. Each case gets both player counts; second players use different room and
 health settings. Other options cycle through health, One-Hit, color, trap, enemy
 health and ability-randomization boundaries; those fields are not a Cartesian
 cross-product. The CI packaging test runs a bounded 32-archive subset. Neither

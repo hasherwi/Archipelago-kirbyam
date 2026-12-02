@@ -30,6 +30,7 @@ from .enemy_ability_data import (
     ABILITY_NAME_TO_ID,
     ABILITY_SOURCES,
     VALID_ENEMY_COPY_ABILITIES,
+    runtime_ability_mask,
 )
 from .options import AbilityRandomizationMode
 
@@ -49,6 +50,28 @@ _STATUE_TABLES: tuple[tuple[int, tuple[str, ...]], ...] = (
     (0x35390B, ("Parasol",)),
     (0x35390C, ("Sword", "Cutter", "Cupid")),
 )
+
+STATUE_CONFIG_ROM_OFFSET = 0x100EE00
+STATUE_CONFIG_MARKER = b"APST01\0\0"
+STATUE_SLOT_ADDRESSES = tuple(address + index for address, abilities in _STATUE_TABLES
+                              for index in range(len(abilities)))
+STATUE_CONFIG_EMPTY = STATUE_CONFIG_MARKER + bytes(20)
+COPY_ABILITY_ROOM = 970
+
+
+def build_statue_seed_config(mode: int, enabled: bool, writes: dict[int, int]) -> bytes:
+    if not enabled or not mode:
+        return STATUE_CONFIG_EMPTY
+    if mode not in (1, 2):
+        raise ValueError(f"Unknown statue randomization mode {mode}")
+    try:
+        grants = bytes(writes[address] for address in STATUE_SLOT_ADDRESSES)
+    except KeyError as exc:
+        raise ValueError("Missing verified statue assignment") from exc
+    if len(grants) != 19 or any(not 0 < ability < 32 for ability in grants):
+        raise ValueError("Invalid statue ability ID in assignment")
+    return STATUE_CONFIG_MARKER + bytes([mode]) + grants
+
 
 _STATUE_SLOT_LABELS: dict[str, str] = {
     f"STATUE:{base_address + index:06X}": f"{default_ability} Statue"
@@ -105,15 +128,7 @@ def build_statue_runtime_allowed_mask(
         raise ValueError(f"unsupported enemy copy-ability randomization mode: {mode}")
 
     _validate_runtime_ability_ids()
-    mask = 0
-    for ability_name in _normalized_statue_pool(policy):
-        ability_id = _ability_name_to_id(ability_name)
-        if not 0 < ability_id <= 31:
-            raise ValueError(
-                f"statue ability ID must be within 1..31: {ability_name}={ability_id}"
-            )
-        mask |= 1 << ability_id
-    return mask & 0xFFFFFFFF
+    return runtime_ability_mask(_normalized_statue_pool(policy))
 
 
 def _statue_assignment_inputs(policy: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:

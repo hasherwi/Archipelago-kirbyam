@@ -49,7 +49,7 @@ def cutter_graph(area_keys=False):
 @pytest.mark.parametrize('statues', [False, True])
 def test_conditional_policy_preserves_base_rule_and_independent_entry(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = target_row()
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
     assert rules.target_applies(row, resolver) is applies
@@ -90,14 +90,10 @@ def test_conditional_policy_preserves_base_rule_and_independent_entry(
 
 
 @pytest.mark.parametrize('mode,pool,weight,applies', POLICIES)
-@pytest.mark.parametrize('gating', [0, 1])
-@pytest.mark.parametrize('area_keys', [0, 1])
-@pytest.mark.parametrize('statues', [0, 1])
-@pytest.mark.parametrize('room_sanity', [0, 1])
-@pytest.mark.parametrize('maps', [0, 1])
 def test_actual_world_only_map_and_unchanged_cutter_classification(
-        monkeypatch, mode, pool, weight, applies, gating, area_keys, statues, room_sanity, maps):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+        monkeypatch, mode, pool, weight, applies, mustard_map_with_maps):
+    gating, area_keys, statues, room_sanity, maps = mustard_map_with_maps
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', area_keys=area_keys,
                        ability_randomization_statues=statues, room_sanity=room_sanity,

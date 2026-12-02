@@ -196,7 +196,7 @@ def load_room_traversal(
     return tuple(targets), source_sets, graph_parts
 
 
-_LIVE_STATUE_TOGGLE_OPTIONS = {"area_keys", "ability_gating", "room_sanity", "one_hit_mode"}
+_LIVE_STATUE_TOGGLE_OPTIONS = {"area_keys", "ability_gating", "room_sanity"}
 
 
 def _valid_live_statue_fixture(options: Any) -> bool:
@@ -298,17 +298,13 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
                      and all(isinstance(k, str) and k != "mode" and type(v) is int for k, v in values.items())
                      and ("room16_switch_timer_frames" not in values
                           or 0 < values["room16_switch_timer_frames"] <= 0xFFFF))
-        elif set(condition) in ({"fixed_source_modes"}, {"fixed_source_modes", "fixture_options"}):
+        elif set(condition) in ({"fixed_source_modes"}, {"fixed_source_modes", "requires_guaranteed_witness"}):
             modes = condition["fixed_source_modes"]
-            health = condition.get("fixture_options")
             valid = (isinstance(modes, list) and bool(modes)
                      and all(type(mode) is int and mode in {0, 1} for mode in modes)
                      and len(modes) == len(set(modes))
-                     and (bool(row.get("exit")) if "fixture_options" not in condition else (
-                         bool(row.get("location")) and isinstance(health, dict)
-                         and set(health) == {"enemy_health_multiplier"}
-                         and type(health["enemy_health_multiplier"]) is int
-                         and ENEMY_HEALTH_MULTIPLIER_MIN <= health["enemy_health_multiplier"] <= ENEMY_HEALTH_MULTIPLIER_MAX
+                     and (bool(row.get("exit")) if "requires_guaranteed_witness" not in condition else (
+                         bool(row.get("location")) and condition["requires_guaranteed_witness"] is True
                      )))
         elif set(condition) == {"fixed_source_modes", "source_policy_values"}:
             # A persisted literal zero opts new mode-2 worlds into the witnessed stock route.
@@ -625,14 +621,25 @@ def _room_catalog() -> tuple[tuple[dict[str, Any], ...], dict[str, Any], dict[st
                                require_inventory=True)
 
 
+@lru_cache(maxsize=1)
+def _room_targets_by_id() -> dict[str, dict[str, Any]]:
+    # Catalog loading already rejects duplicate target IDs.
+    return {row["id"]: row for row in _room_catalog()[0]}
+
+
+def room_traversal_target(target_id: str) -> dict[str, Any]:
+    """Look up a validated traversal target without scanning its room or kind."""
+    return _room_targets_by_id()[target_id]
+
+
 def room_traversal_targets(kind: str) -> tuple[dict[str, Any], ...]:
     return tuple(row for row in _room_catalog()[0] if row["kind"] == kind)
 
 
 @lru_cache(maxsize=None)
 def room_traversal_graph(target_id: str, witness: str, area_keys: bool = False) -> TraversalGraph:
-    targets, source_sets, graph_parts = _room_catalog()
-    row = next(row for row in targets if row["id"] == target_id)
+    row = room_traversal_target(target_id)
+    _, source_sets, graph_parts = _room_catalog()
     return compile_room_graph(row["graphs"][witness], source_sets, area_keys=area_keys, graph_parts=graph_parts,
                               advanced=witness in row.get("advanced_graphs", ()), require_inventory=True)
 
@@ -654,11 +661,11 @@ def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | No
     This is not a reachability proof. Qualifying source grants leave access and
     fill failures unexplained. Unknown witness shapes also stay unclassified.
     """
-    rows = [row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16"]
-    if len(rows) != 1:
-        raise ValueError("Room16 catalog target changed")
-    row = rows[0]
-    if (row.get("fail_closed") is not True or row.get("required_for_generation") is not False
+    try:
+        row = room_traversal_target("switch_533_room16")
+    except KeyError as error:
+        raise ValueError("Room16 catalog target changed") from error
+    if (row.get("kind") != "switch" or row.get("fail_closed") is not True or row.get("required_for_generation") is not False
             or row.get("region") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
             or row.get("exit") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_16" or row.get("native_room") != 533
             or "requires_any_guaranteed_source" in row or row.get("enforce_standard_carry_limit")

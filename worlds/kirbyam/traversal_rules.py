@@ -6,12 +6,13 @@ from functools import lru_cache
 from typing import Any, Callable
 
 from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, load_json_data
-from .enemy_ability_data import ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
+from .enemy_ability_data import ABILITY_SOURCES
 from .generation_logging import log_generation_diagnostic
+from .items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME, ABILITY_UNLOCK_NAME_BY_ITEM_ID
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
-    _room_catalog, graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
-    room_traversal_graph, room_traversal_targets,
+    graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
+    room_traversal_graph, room_traversal_target, room_traversal_targets,
 )
 
 
@@ -45,7 +46,7 @@ def graph_succeeds(graph: TraversalGraph, policy: SourcePolicy, owned: frozenset
     return bool(graph.required_targets) and all(result.reaches(target) for target in graph.required_targets)
 
 
-_ABILITY_PERMISSION_ITEMS = frozenset(f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES)
+_ABILITY_PERMISSION_ITEMS = frozenset(ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.values())
 
 
 def witness_items(graphs: tuple[TraversalGraph, ...]) -> frozenset[str]:
@@ -144,7 +145,6 @@ def _compile_progression_permissions(
                 raise ValueError(f"Duplicate or invalid Kirby permission route: {name!r}")
             routes[name] = predicate
     sources = {source.key for source in ABILITY_SOURCES}
-    targets = {row["id"]: row for row in _room_catalog()[0]}
 
     def validate(clause: Any, active: frozenset[str]) -> None:
         if clause == "advanced_logic":
@@ -176,7 +176,10 @@ def _compile_progression_permissions(
                 return
         if kind == "reviewed_graph_sources" and isinstance(value, dict) and set(value) == {"target", "witnesses"}:
             target_id = value["target"]
-            target = targets.get(target_id) if isinstance(target_id, str) else None
+            try:
+                target = room_traversal_target(target_id) if isinstance(target_id, str) else None
+            except KeyError:
+                target = None
             witnesses = value["witnesses"]
             if target is not None and isinstance(witnesses, list) and witnesses and all(
                 isinstance(name, str) and name in target["graphs"] for name in witnesses
@@ -196,7 +199,7 @@ def _compile_progression_permissions(
         key, names = binding["item"], binding["routes"]
         code = data.item_key_to_id.get(key) if isinstance(key, str) else None
         if (code is None or code in by_code or "Abilities" not in data.items[code].tags
-                or data.items[code].label != f"{ability} Ability"
+                or code != ABILITY_UNLOCK_ITEM_ID_BY_NAME.get(ability)
                 or not isinstance(names, list) or not names
                 or any(not isinstance(name, str) or name not in routes for name in names)
                 or len(set(names)) != len(names)):
@@ -235,7 +238,7 @@ def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[st
     if kind == "reviewed_graph_sources":
         statues = getattr(getattr(world, "options", None), "ability_randomization_statues", None)
         policy = SourcePolicy(raw, bool(getattr(statues, "value", 0)))
-        row = next(row for row in _room_catalog()[0] if row["id"] == value["target"])
+        row = room_traversal_target(value["target"])
         if not target_applies(row, policy):
             return False
         for name in value["witnesses"]:
@@ -258,7 +261,7 @@ def permission_is_progression(world: Any, item_code: int) -> bool:
     names = by_code.get(item_code)
     if names is None or not world._ability_gating_enabled():
         return False
-    ability = data.items[item_code].label.removesuffix(" Ability")
+    ability = ABILITY_UNLOCK_NAME_BY_ITEM_ID[item_code]
     return any(_permission_predicate(world, ability, routes[name], routes) for name in names)
 
 
@@ -267,7 +270,7 @@ def static_room16_witness(policy: SourcePolicy, *, advanced: bool = False) -> bo
     from .conditional_routes import Room16TimerContract, mode_scoped_graphs
     if Room16TimerContract.enabled(policy):
         return graph_succeeds(Room16TimerContract.graph(), policy, frozenset(), False, retries=False)
-    row = next(row for row in room_traversal_targets("switch") if row["id"] == "switch_533_room16")
+    row = room_traversal_target("switch_533_room16")
     graphs = mode_scoped_graphs(row, policy)
     if target_applies(row, policy):
         graphs += target_graphs(row, False, advanced=advanced)

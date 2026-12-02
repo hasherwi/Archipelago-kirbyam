@@ -11,7 +11,7 @@ from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes,
 @pytest.mark.parametrize('mode', [0, 1, 2])
 @pytest.mark.parametrize('seed', [0, 17, 427])
 def test_maximally_enabled_policy_does_not_randomize_unconfigured_nuts(mode, seed):
-    policy = build_enemy_copy_ability_policy(random.Random(seed), mode, True, True, True,
+    policy = build_enemy_copy_ability_policy(random.Random(seed), mode, True, True,
                                              include_passive_enemies=True)
     writes = build_enemy_copy_runtime_patch_writes(policy, include_statues=True)
     words = struct.unpack('<9I', build_enemy_source_runtime_config(policy))

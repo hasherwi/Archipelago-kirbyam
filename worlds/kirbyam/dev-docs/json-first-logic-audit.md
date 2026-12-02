@@ -105,12 +105,18 @@ label, classification, and tags. The eight Mirror Shards retain IDs
 unclaimed integers. The loader rejects malformed records and duplicate IDs
 or labels rather than silently omitting or relabeling them.
 
-This is the identity catalog, not a complete pool or native behavior
-specification. Option-specific pool assembly and the weighted filler policy
-still live in the generator, and runtime item effects live in the client and
-ROM code. In particular, the Cell Phone Battery is Useful for AP placement
-but remains selectable by the weighted filler policy; it is not a
-progression requirement.
+The item's optional `transient_receipt: true` opts it into the local
+receipt journal. This is independent of AP classification: the Cell Phone
+Battery is Useful, still participates in the weighted consumable pool, and
+uses transient receipt handling. The optional `reward_art` names a native
+art variant without changing its numeric ROM ID. Trap art takes precedence;
+a non-trap item uses catalog art only in its recipient's Kirby world.
+
+Each unlockable row in `data/abilities.json` uses `unlock_item` to name
+its item key. Generation and Tracker use this binding rather than deriving a
+key from the display name. Runtime IDs and ROM marker bytes remain separate
+from item identity. The generator still owns option-specific pool assembly;
+the client and ROM still own the runtime effects.
 
 ### Room-owned conditional routes
 

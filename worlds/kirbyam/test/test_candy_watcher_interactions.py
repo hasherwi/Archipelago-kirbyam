@@ -10,10 +10,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from NetUtils import NetworkItem
 
-from ..candy import CANDY_ITEM_ID
 from ..client import KirbyAmClient
 from ..data import data
-from ..receipts import ReceiptJournal
+from ..receipts import CANDY_ITEM_ID, ReceiptJournal
+from ..tracker import SEED_PROTOCOL_VERSIONS
 from .test_candy_delivery import set_native_state
 from .test_hub_delivery_order import setup_client
 from .test_receipt_journal import receipt_env, make_client  # noqa: F401
@@ -28,7 +28,7 @@ async def test_deferred_candy_does_not_block_checks_or_goal(
     receipt_env: Any, room: int, goal: int, gameplay: bool, ai: int,  # noqa: F811
 ) -> None:
     ctx = receipt_env
-    ctx.slot_data['goal'] = goal
+    ctx.slot_data.update(SEED_PROTOCOL_VERSIONS, goal=goal)
     ctx.server_locations = set()
     ctx.finished_game = False
     ctx.items_received = [NetworkItem(CANDY_ITEM_ID, 1, 1), NetworkItem(3860026, 2, 1)]
@@ -57,7 +57,7 @@ async def test_deferred_candy_does_not_block_checks_or_goal(
         mocks['_health_protocol_ready'].return_value = True
         mocks['_start_inventory_cursor_ready'].return_value = True
         mocks['_runtime_gameplay_state'].return_value = (gameplay, None if gameplay else 'goal_clear', ai)
-        stack.enter_context(patch.object(client, '_hub_connection_item_history_ready', return_value=True))
+        stack.enter_context(patch.object(client, '_received_item_history_ready', return_value=True))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.read', side_effect=box.read))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.write', side_effect=box.write))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock))
@@ -89,7 +89,7 @@ async def test_reconnect_restores_hub_ownership_behind_deferred_candy(synthetic_
     client, bridge = await setup_client(ctx)
     client._delivered_item_index = 0
     ctx.items_received = [NetworkItem(CANDY_ITEM_ID, 1, 1), NetworkItem(3860405, 2, 1)]
-    ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False))
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
     client.on_package(ctx, 'Connected', {})
     client.on_package(ctx, 'ReceivedItems', {'index': 0})
     hp = client._native_addr('kirby_hp_native')

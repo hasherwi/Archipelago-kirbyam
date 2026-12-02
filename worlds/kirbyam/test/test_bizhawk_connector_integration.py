@@ -9,29 +9,23 @@ import pytest
 
 import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import AutoBizHawkClientRegister
+from worlds._bizhawk.context import BizHawkClientContext
 from worlds.kirbyam.client import (
     _MAIN_HOOK_OFFSET,
     EXPECTED_ROM_GAME_CODE,
-    EXPECTED_ROM_HEADER_TITLE,
     EXPECTED_ROM_MAKER_CODE,
     KirbyAmClient,
 )
 from worlds.kirbyam.data import data
 from worlds.kirbyam.rom import KirbyAmProcedurePatch
+from worlds.kirbyam.vitality import HEALTH_CONFIG_OFFSET, HEALTH_ROM_TITLE, VitalityPlan
 
 from .support.fake_bizhawk_connector import FakeBizHawkConnector
 
 
-def _normalize_gba_rom_address(value: int) -> int:
-    if 0x08000000 <= value < 0x0A000000:
-        return value - 0x08000000
-    if 0x0A000000 <= value < 0x0C000000:
-        return value - 0x0A000000
-    return value
-
-
 def _seed_kirby_rom_header(connector: FakeBizHawkConnector) -> None:
-    connector.set_bytes("ROM", 0xA0, EXPECTED_ROM_HEADER_TITLE.upper().encode("ascii"))
+    connector.set_bytes("ROM", 0xA0, HEALTH_ROM_TITLE)
+    connector.set_bytes("ROM", HEALTH_CONFIG_OFFSET, VitalityPlan(6, 10).config_word.to_bytes(4, "little"))
     connector.set_bytes("ROM", 0xAC, EXPECTED_ROM_GAME_CODE.upper().encode("ascii"))
     connector.set_bytes("ROM", 0xB0, EXPECTED_ROM_MAKER_CODE.encode("ascii"))
     connector.set_bytes("ROM", _MAIN_HOOK_OFFSET, b"\x00\xF0\x00\xF8")
@@ -41,7 +35,6 @@ def _seed_kirby_rom_header(connector: FakeBizHawkConnector) -> None:
 async def test_fake_connector_selects_kirby_handler_and_sets_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     auth_addr = data.rom_addresses.get("gArchipelagoInfo")
     assert isinstance(auth_addr, int)
-    auth_addr = _normalize_gba_rom_address(auth_addr)
     auth_raw = bytes(range(1, 17))
 
     connector = FakeBizHawkConnector(system="GBA", rom_hash="issue367-patched")
@@ -58,7 +51,9 @@ async def test_fake_connector_selects_kirby_handler_and_sets_auth(monkeypatch: p
         await bizhawk.ping(ctx)
         assert await bizhawk.get_system(ctx) == "GBA"
 
-        client_ctx = SimpleNamespace(bizhawk_ctx=ctx, rom_hash=await bizhawk.get_hash(ctx))
+        client_ctx = BizHawkClientContext(None, None)
+        client_ctx.bizhawk_ctx = ctx
+        client_ctx.rom_hash = await bizhawk.get_hash(ctx)
         handler = await AutoBizHawkClientRegister.get_handler(client_ctx, "GBA")
 
         assert isinstance(handler, KirbyAmClient)
@@ -79,7 +74,6 @@ async def test_fake_connector_selects_kirby_handler_and_sets_auth(monkeypatch: p
 async def test_fake_connector_rejects_unpatched_base_rom_hash(monkeypatch: pytest.MonkeyPatch) -> None:
     auth_addr = data.rom_addresses.get("gArchipelagoInfo")
     assert isinstance(auth_addr, int)
-    auth_addr = _normalize_gba_rom_address(auth_addr)
 
     connector = FakeBizHawkConnector(system="GBA", rom_hash=KirbyAmProcedurePatch.hash)
     _seed_kirby_rom_header(connector)
@@ -104,7 +98,6 @@ async def test_fake_connector_rejects_unpatched_base_rom_hash(monkeypatch: pytes
 async def test_fake_connector_does_not_claim_non_kirby_gba_rom(monkeypatch: pytest.MonkeyPatch) -> None:
     auth_addr = data.rom_addresses.get("gArchipelagoInfo")
     assert isinstance(auth_addr, int)
-    auth_addr = _normalize_gba_rom_address(auth_addr)
 
     connector = FakeBizHawkConnector(system="GBA", rom_hash="firered-rom")
     connector.set_bytes("ROM", 0xA0, b"POKEMON FIRE")

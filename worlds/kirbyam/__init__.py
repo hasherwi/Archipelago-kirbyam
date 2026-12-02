@@ -28,9 +28,6 @@ from .colors import COLOR_CATALOG_VERSION, STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_
 from .data import (
     LocationCategory,
     data as kirby_data,
-    format_room_region_label,
-    load_json_data,
-    normalize_region_exits,
 )
 from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from .mini_traversal import validate_mini_sources
@@ -45,13 +42,25 @@ from .generation_logging import (
     log_generation_start,
     log_items_created,
     log_regions_created,
+    log_rolled_options,
     logger,
 )
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, configured_area_boss_target
 from .groups import ITEM_GROUPS, LOCATION_GROUPS, resolve_item_group
 from .health import HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT, resolve_health_range
-from .item_pool_policy import ITEM_POOL_POLICY
-from .items import KirbyAmItem, create_item_label_to_code_map, get_item_classification
+from .item_pool_policy import ITEM_POOL_POLICY, trap_slots
+from .items import (
+    ABILITY_UNLOCK_ITEM_LABEL_BY_NAME,
+    KirbyAmItem,
+    capture_pool_plando,
+    capture_pool_plando_baseline,
+    create_item_label_to_code_map,
+    get_item_classification,
+    pool_plando_requests,
+    pool_start_counts,
+    raw_pool_plando_requests,
+    verify_pool_plando,
+)
 from .locations import KirbyAmLocation, create_location_label_to_id_map
 from .options import (
     Goal,
@@ -67,6 +76,8 @@ from .rom import KirbyAmProcedurePatch, write_tokens
 
 if TYPE_CHECKING:
     from NetUtils import MultiData
+
+    from .items import PoolPlandoBaseline, PoolPlandoCounts
 
 
 def launch_mgba_client(*args: str) -> None:
@@ -139,7 +150,7 @@ class KirbyAmWorld(World):
     item_name_groups = ITEM_GROUPS
     location_name_groups = LOCATION_GROUPS
 
-    required_client_version = (0, 4, 6)
+    required_client_version = (0, 6, 8)
 
     # Per-seed auth token used by BizHawk client connection
     auth: bytes
@@ -153,6 +164,9 @@ class KirbyAmWorld(World):
     _resolved_configured_area_boss_goal_key: str | None
     _flag_location_id: int | None = None
     _requested_fill_accessibility: Accessibility | None = None
+    _pool_plando_counts: "PoolPlandoCounts | None" = None
+    _deferred_tutorial_candidates: frozenset[str] = frozenset()
+    _pool_plando_baseline: "PoolPlandoBaseline | None" = None
 
     # Generation stages
     # Keep the historical public test-facing views derived from the policy.
@@ -177,6 +191,15 @@ class KirbyAmWorld(World):
             ROOM16_FOLEY_SWAP, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS,
         )
 
+        worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
+        baseline = worlds[0]._pool_plando_baseline if worlds else None
+        if baseline is not None:
+            verify_pool_plando(multiworld, {
+                world.player: counts for world in worlds if (counts := world._pool_plando_counts)
+            }, cls.game, baseline)
+        for world in worlds:
+            if candidates := world._deferred_tutorial_candidates:
+                world._reserve_tutorial_reward(set(), eligible=candidates)
         stone = "Stone Ability"
         stone_by_owner = {item.player: item for item in multiworld.itempool if item.name == stone and item.advancement}
         for player in multiworld.player_ids:
@@ -249,16 +272,6 @@ class KirbyAmWorld(World):
         value = getattr(option, "value", option)
         return bool(value)
 
-    def _one_hit_mode_value(self) -> int:
-        option = getattr(getattr(self, "options", None), "one_hit_mode", None)
-        value = getattr(option, "value", option)
-        if value is None:
-            return 0
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return 0
-
     def _health_range(self) -> HealthRange:
         options = getattr(self, "options", None)
         minimum = getattr(options, "minimum_health", MINIMUM_HEALTH_DEFAULT)
@@ -266,7 +279,6 @@ class KirbyAmWorld(World):
         return resolve_health_range(
             getattr(minimum, "value", minimum),
             getattr(maximum, "value", maximum),
-            self._one_hit_mode_value(),
         )
 
     def _traps_enabled(self) -> bool:
@@ -354,9 +366,20 @@ class KirbyAmWorld(World):
         return self._active_filler_weighted_pool()[0]
 
     def _active_filler_weighted_pool(self) -> tuple[tuple[str, ...], tuple[int, ...]]:
+        groups = getattr(getattr(self, "multiworld", None), "groups", None)
+        group = groups.get(self.player) if groups else None
+        recipients: list[KirbyAmWorld] = [self]
+        if group is not None:
+            # AP draws linked replacements from the group world, whose options
+            # are defaults. A shared item must be eligible for every recipient.
+            recipients = []
+            for player in group["players"]:
+                member = self.multiworld.worlds[player]
+                assert isinstance(member, KirbyAmWorld)
+                recipients.append(member)
         return ITEM_POOL_POLICY.filler_for(
-            maximum_health_is_one=self._health_range().maximum == 1,
-            no_extra_lives=self._no_extra_lives_enabled(),
+            maximum_health_is_one=any(world._health_range().maximum == 1 for world in recipients),
+            no_extra_lives=any(world._no_extra_lives_enabled() for world in recipients),
         )
 
     # Filler item name
@@ -373,13 +396,10 @@ class KirbyAmWorld(World):
         return self.random.choice(trap_labels)
 
     def _active_trap_pool(self) -> tuple[str, ...]:
-        from .random_teleport import TRAP_CATALOG_VERSION
-
         option = getattr(getattr(self, "options", None), "exclude_trap_types", None)
         return ITEM_POOL_POLICY.traps_for(
             minimum_health_is_one=self._health_range().minimum == 1,
             no_extra_lives=self._no_extra_lives_enabled(),
-            catalog_version=getattr(self, "_tracker_trap_catalog_version", TRAP_CATALOG_VERSION),
             player_excluded_labels=set(getattr(option, "value", ())),
         )
 
@@ -400,18 +420,8 @@ class KirbyAmWorld(World):
         reserved = {name for name, quantity in self.options.start_inventory.value.items() if quantity > 0}
         from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
         reserved.update(name for name, quantity in from_pool.items() if quantity > 0)
-        for block in self.options.plando_items.value:
-            if not block.from_pool:
-                continue
-            # At this stage Archipelago has resolved active blocks and item
-            # groups, but has not chosen a subset of a multi-item block.
-            # Keep every possible pool-backed pick available to plando.
-            if isinstance(block.items, dict):
-                reserved.update(name for name, quantity in block.items.items() if quantity > 0)
-            else:
-                reserved.update(block.items)
-        candidates = [f"{ability} Ability" for ability in GATEABLE_ENEMY_COPY_ABILITIES
-                      if f"{ability} Ability" not in reserved]
+        reserved.update(raw_pool_plando_requests(self.options.plando_items.value))
+        candidates = [label for label in ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.values() if label not in reserved]
         if count > len(candidates):
             raise OptionError(
                 f"KirbyAM ({self.player_name}): random_starting_abilities requests {count}, "
@@ -431,21 +441,12 @@ class KirbyAmWorld(World):
             validate_phone_profile(self, require_policy=True)
             self._generation_start_time = time.time()
             return
+        log_rolled_options(self)
         # Validate player settings before producing regions, items or a patch.
         with log_option_validation_rejections(self):
             validate_generation_options(self.options, self.player_name)
             validate_phone_profile(self)
-            health_range = self._health_range()
-        if self._one_hit_mode_value():
-            logger.warning(
-                "[P%s] one_hit_mode is deprecated; using minimum_health=%s and maximum_health=%s. "
-                "Replace one_hit_mode in your YAML with these health values.",
-                self.player, health_range.minimum, health_range.maximum,
-            )
-            self.options.minimum_health.value = health_range.minimum
-            self.options.maximum_health.value = health_range.maximum
-            self.options.one_hit_mode.value = 0
-
+            self._health_range()
         # Track generation start
         self._generation_start_time = time.time()
         log_generation_start(
@@ -477,7 +478,6 @@ class KirbyAmWorld(World):
             mode = int(self.options.ability_randomization_mode.value)
             randomize_boss_spawned = bool(self.options.ability_randomization_boss_spawns.value)
             randomize_miniboss = bool(self.options.ability_randomization_minibosses.value)
-            randomize_minny = False  # Minny is no longer a configurable randomized source.
             randomize_non_ability = bool(self.options.ability_randomization_passive_enemies.value)
             randomize_statues = bool(self.options.ability_randomization_statues.value)
             no_ability_weight = int(self.options.ability_randomization_no_ability_weight.value)
@@ -486,7 +486,6 @@ class KirbyAmWorld(World):
                 mode,
                 randomize_boss_spawned,
                 randomize_miniboss,
-                include_minny=randomize_minny,
                 include_passive_enemies=randomize_non_ability,
                 no_ability_weight=no_ability_weight,
             )
@@ -500,7 +499,7 @@ class KirbyAmWorld(World):
                 self._enemy_copy_ability_policy,
                 lambda: build_enemy_copy_ability_policy(
                     self.random, mode, randomize_boss_spawned, randomize_miniboss,
-                    include_minny=False, include_passive_enemies=randomize_non_ability,
+                    include_passive_enemies=randomize_non_ability,
                     no_ability_weight=no_ability_weight,
                 ), randomize_statues, require_all_witnesses=True,
                 # Room16 adds a rare joint source constraint. Keep the existing
@@ -533,20 +532,18 @@ class KirbyAmWorld(World):
             if mode == AbilityRandomizationMode.option_off:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: off "
-                    "(%s whitelist entries, minny=%s, statues=%s, no_ability_weight=%s)",
+                    "(%s whitelist entries, statues=%s, no_ability_weight=%s)",
                     self.player,
                     len(allowed_abilities),
-                    randomize_minny,
                     randomize_statues,
                     no_ability_weight,
                 )
             elif mode == AbilityRandomizationMode.option_shuffled:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: shuffled "
-                    "(%s whitelist entries, minny=%s, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
+                    "(%s whitelist entries, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
                     self.player,
                     len(allowed_abilities),
-                    randomize_minny,
                     randomize_non_ability,
                     randomize_statues,
                     no_ability_weight,
@@ -571,10 +568,9 @@ class KirbyAmWorld(World):
             else:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: completely_random "
-                    "(%s whitelist entries, minny=%s, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
+                    "(%s whitelist entries, passive_enemies=%s, statues=%s, no_ability_weight=%s)",
                     self.player,
                     len(allowed_abilities),
-                    randomize_minny,
                     randomize_non_ability,
                     randomize_statues,
                     no_ability_weight,
@@ -589,7 +585,7 @@ class KirbyAmWorld(World):
                 logger.info(
                     "[P%s] Statue copy-ability randomization enabled "
                     "(inherits mode=%s; always grants ability; ignores "
-                    "passive/no-ability enemy toggles; respects Minny toggle)",
+                    "passive/no-ability enemy settings; excludes Mini)",
                     self.player,
                     self.options.ability_randomization_mode.current_key,
                 )
@@ -659,7 +655,9 @@ class KirbyAmWorld(World):
 
     def _place_tutorial_hub_connection(self, locations_by_key: dict[str, KirbyAmLocation]) -> int | None:
         from .starting_mirror import (
-            TUTORIAL_WORLD_MAP_KEY, random_starting_mirror_enabled, starting_mirror_candidates,
+            TUTORIAL_WORLD_MAP_KEY,
+            random_starting_mirror_enabled,
+            starting_mirror_candidates,
         )
         if not random_starting_mirror_enabled(self):
             return None
@@ -671,22 +669,30 @@ class KirbyAmWorld(World):
         candidates = starting_mirror_candidates(self._area_keys_enabled())
         restored = getattr(self, "_starting_mirror_tutorial_item", None)
         if restored is None:
-            if any(block.from_pool and candidates.keys() & block.items
-                   for block in self.options.plando_items.value):
+            # The tutorial reward is locked before AP installs locality rules.
+            eligible = [name for name in candidates if name not in self.options.non_local_items.value]
+            if not eligible:
+                raise OptionError(
+                    f"[P{self.player}] Random Starting Mirror needs a local Central Circle Hub Connection. "
+                    "Remove at least one eligible connection from non_local_items."
+                )
+            if candidates.keys() & raw_pool_plando_requests(self.options.plando_items.value):
                 # Keep this location out of AP's plando targets without taking
                 # any of its possible rewards out of the real owner's pool.
-                # Upstream resolves and executes its plans before pre_fill.
-                placeholder = KirbyAmItem(
-                    "Reserved tutorial Hub Connection", ItemClassification.filler, None, self.player,
-                )
+                # AP will parse its plando blocks before the reservation stage.
+                # Match the reward's classification so AP cannot exclude the lock.
+                placeholder = self.create_event("Reserved tutorial Hub Connection")
                 self._starting_mirror_placeholder: KirbyAmItem | None = placeholder
                 location.place_locked_item(placeholder)
                 location.progress_type = LocationProgressType.DEFAULT
                 return None
-            configured_from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
-            draw = [name for name in candidates if not configured_from_pool.get(name, 0)]
+            configured_from_pool = pool_start_counts(self)
+            draw = [name for name in eligible if not configured_from_pool.get(name, 0)]
             if not draw:
-                raise ValueError("Random Starting Mirror needs a Central Circle connection outside start_inventory_from_pool.")
+                raise OptionError(
+                    "Random Starting Mirror needs a local Central Circle Hub Connection "
+                    "outside start_inventory_from_pool."
+                )
             restored = self.random.choice(draw)
             self._starting_mirror_tutorial_item = restored
         if restored not in candidates:
@@ -696,7 +702,7 @@ class KirbyAmWorld(World):
         location.progress_type = LocationProgressType.DEFAULT
         return self.item_name_to_id[restored]
 
-    def pre_fill(self) -> None:
+    def _reserve_tutorial_reward(self, planned: set[str], *, eligible: frozenset[str] | None = None) -> None:
         placeholder = getattr(self, "_starting_mirror_placeholder", None)
         if placeholder is None:
             return
@@ -704,28 +710,31 @@ class KirbyAmWorld(World):
 
         chest = placeholder.location
         assert chest is not None and chest.item is placeholder
-        candidates = starting_mirror_candidates(self._area_keys_enabled())
+        from_pool = pool_start_counts(self)
         owned = {
             item.name: (index, item)
             for index, item in enumerate(self.multiworld.itempool)
-            if item.player == self.player and item.name in candidates
+            if item.player == self.player and item.name not in planned and not from_pool.get(item.name)
         }
-        draw = [name for name in candidates if name in owned]
+        draw = [
+            owned[name] for name in starting_mirror_candidates(self._area_keys_enabled())
+            if name in owned and (eligible is None or name in eligible) and chest.item_rule(owned[name][1])
+        ]
         if not draw:
-            raise ValueError(
+            raise OptionError(
                 f"[P{self.player}] Random Starting Mirror has no eligible Central Circle Hub Connection "
-                "left in this player's pool after item plando and starting inventory. "
-                "Leave at least one eligible connection unreserved."
+                "left for the tutorial chest. Leave at least one eligible connection local and outside "
+                "pool-backed plando and starting inventory."
             )
-        reward = self.random.choice(draw)
-        index, item = owned[reward]
+
+        index, item = self.random.choice(draw)
         self.multiworld.itempool.pop(index)
         placeholder.location = None
         chest.item = None
         chest.place_locked_item(item)
         self._starting_mirror_placeholder = None
-        self._starting_mirror_tutorial_item = reward
-        self._verify_tutorial_hub_connection(after_plando=True)
+        self._starting_mirror_tutorial_item = item.name
+        self._verify_tutorial_hub_connection(after_plando=eligible is not None)
 
     def _verify_tutorial_hub_connection(self, *, after_plando: bool = False) -> None:
         from .starting_mirror import (
@@ -758,72 +767,33 @@ class KirbyAmWorld(World):
                 if isinstance(loc, KirbyAmLocation) and loc.address is not None
             ]
 
-            # Resolve fillable physical locations by category.
-            boss_locations: list[KirbyAmLocation] = []
-            map_chest_locations: list[KirbyAmLocation] = []
-            vitality_chest_locations: list[KirbyAmLocation] = []
-            sound_player_chest_locations: list[KirbyAmLocation] = []
-            hub_switch_locations: list[KirbyAmLocation] = []
-            lever_locations: list[KirbyAmLocation] = []
-            minor_chest_locations: list[KirbyAmLocation] = []
-            room_sanity_locations: list[KirbyAmLocation] = []
-            area_visit_locations: list[KirbyAmLocation] = []
-            goal_game_locations: list[KirbyAmLocation] = []
+            # Keep the existing fill order while counting each physical family only once.
+            by_category: dict[LocationCategory, list[KirbyAmLocation]] = {
+                category: [] for category in (
+                    LocationCategory.BOSS_DEFEAT, LocationCategory.MAP_CHEST,
+                    LocationCategory.VITALITY_CHEST, LocationCategory.SOUND_PLAYER_CHEST,
+                    LocationCategory.HUB_SWITCH, LocationCategory.LEVER, LocationCategory.MINOR_CHEST,
+                    LocationCategory.ROOM_SANITY, LocationCategory.AREA_VISIT, LocationCategory.GOAL_GAME,
+                )
+            }
             location_by_key: dict[str, KirbyAmLocation] = {}
             for loc in fill_locations:
                 if loc.key is None:
                     continue
                 location_by_key[loc.key] = loc
-                loc_meta = kirby_data.locations.get(loc.key)
-                if loc_meta is None:
-                    continue
-                if loc_meta.category == LocationCategory.BOSS_DEFEAT:
-                    boss_locations.append(loc)
-                elif loc_meta.category == LocationCategory.MAP_CHEST:
-                    map_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.VITALITY_CHEST:
-                    vitality_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.SOUND_PLAYER_CHEST:
-                    sound_player_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.HUB_SWITCH:
-                    hub_switch_locations.append(loc)
-                elif loc_meta.category == LocationCategory.LEVER:
-                    lever_locations.append(loc)
-                elif loc_meta.category == LocationCategory.MINOR_CHEST:
-                    minor_chest_locations.append(loc)
-                elif loc_meta.category == LocationCategory.ROOM_SANITY:
-                    room_sanity_locations.append(loc)
-                elif loc_meta.category == LocationCategory.GOAL_GAME:
-                    goal_game_locations.append(loc)
-                elif loc_meta.category == LocationCategory.AREA_VISIT:
-                    area_visit_locations.append(loc)
+                meta = kirby_data.locations.get(loc.key)
+                if meta is not None and meta.category in by_category:
+                    by_category[meta.category].append(loc)
 
-            boss_locations.sort(key=lambda loc: loc.key or "")
-            map_chest_locations.sort(key=lambda loc: loc.key or "")
-            vitality_chest_locations.sort(key=lambda loc: loc.key or "")
-            sound_player_chest_locations.sort(key=lambda loc: loc.key or "")
-            hub_switch_locations.sort(key=lambda loc: loc.key or "")
-            lever_locations.sort(key=lambda loc: loc.key or "")
-            minor_chest_locations.sort(key=lambda loc: loc.key or "")
-            room_sanity_locations.sort(key=lambda loc: loc.key or "")
-            area_visit_locations.sort(key=lambda loc: loc.key or "")
-            goal_game_locations.sort(key=lambda loc: loc.key or "")
-
+            physical_locations = [
+                loc for category_locations in by_category.values()
+                for loc in sorted(category_locations, key=lambda loc: loc.key or "")
+            ]
             tutorial_hub_code = self._place_tutorial_hub_connection(location_by_key)
             locked_shard_count = 0
             randomized_item_codes: list[int] = []
-            if (
-                boss_locations
-                or map_chest_locations
-                or vitality_chest_locations
-                or sound_player_chest_locations
-                or hub_switch_locations
-                or lever_locations
-                or minor_chest_locations
-                or room_sanity_locations
-                or area_visit_locations
-                or goal_game_locations
-            ):
+            if physical_locations:
+                boss_locations = by_category[LocationCategory.BOSS_DEFEAT]
                 shard_item_codes = ITEM_POOL_POLICY.shard_codes
 
                 expected_boss_defeat_count = sum(
@@ -855,24 +825,9 @@ class KirbyAmWorld(World):
                         self.options.shards.current_key,
                     )
 
-                open_physical_locations = [
-                    loc
-                    for loc in (
-                        boss_locations
-                        + map_chest_locations
-                        + vitality_chest_locations
-                        + sound_player_chest_locations
-                        + hub_switch_locations
-                        + lever_locations
-                        + minor_chest_locations
-                        + room_sanity_locations
-                        + area_visit_locations
-                        + goal_game_locations
-                    )
-                    if loc.item is None
-                ]
+                open_physical_locations = [loc for loc in physical_locations if loc.item is None]
                 # An unresolved tutorial lock removes a location but does not
-                # remove its eventual reward from AP's pool until pre_fill.
+                # remove its eventual reward from AP's pool until the reservation stage.
                 needed_pool_size = len(open_physical_locations) + int(
                     getattr(self, "_starting_mirror_placeholder", None) is not None
                 )
@@ -882,7 +837,7 @@ class KirbyAmWorld(World):
                 # native rewards and historical dormant location IDs are retained.
                 active_collection_item_codes = {
                     kirby_data.locations[loc.key].default_item
-                    for loc in minor_chest_locations if loc.key is not None
+                    for loc in by_category[LocationCategory.MINOR_CHEST] if loc.key is not None
                 }
                 # Weighted-slot eligibility is independent of AP classification.
                 weighted_item_codes = ITEM_POOL_POLICY.weighted_item_codes
@@ -953,7 +908,7 @@ class KirbyAmWorld(World):
                 ]
                 # A reconstructed seed retains its original gate catalog.
                 if (seed_gateable := getattr(self, "_seed_gateable_abilities", None)) is not None:
-                    seed_unlocks = {f"{name} Ability" for name in seed_gateable}
+                    seed_unlocks = {ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name] for name in seed_gateable}
                     non_filler_item_codes = [
                         code for code in non_filler_item_codes
                         if "Abilities" not in kirby_data.items[code].tags or self.item_id_to_name[code] in seed_unlocks
@@ -992,7 +947,7 @@ class KirbyAmWorld(World):
                 active_trap_labels = self._active_trap_pool()
                 trap_count = 0
                 if self._traps_enabled() and active_trap_labels and eligible_filler_slots > 0:
-                    trap_count = (eligible_filler_slots * self._trap_fill_percentage()) // 100
+                    trap_count = trap_slots(eligible_filler_slots, self._trap_fill_percentage())
                 filler_needed = eligible_filler_slots - trap_count
                 active_filler_labels, active_filler_weights = self._active_filler_weighted_pool()
                 randomized_item_codes.extend(non_filler_item_codes)
@@ -1079,20 +1034,7 @@ class KirbyAmWorld(World):
                         self.player,
                     )
 
-            if (
-                (
-                    boss_locations
-                    or map_chest_locations
-                    or vitality_chest_locations
-                    or sound_player_chest_locations
-                    or hub_switch_locations
-                    or minor_chest_locations
-                    or room_sanity_locations
-                    or area_visit_locations
-                    or goal_game_locations
-                )
-                and not randomized_item_codes
-            ):
+            if physical_locations and not randomized_item_codes:
                 raise ValueError(
                     "KirbyAM item pool build failed: no randomized items were produced. "
                     "This likely indicates a problem with boss/major/vitality/"
@@ -1156,8 +1098,25 @@ class KirbyAmWorld(World):
 
     # Helper methods for generation and output
     def generate_basic(self) -> None:
-        # Create auth for client connection; the item pool is already final.
+        # Create auth for client connection after building the item pool.
         self.auth = self.random.randbytes(16)
+
+    @classmethod
+    def stage_generate_basic(cls, multiworld: MultiWorld) -> None:
+        from .starting_mirror import deferred_tutorial_candidates
+
+        worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
+        for world in worlds:
+            blocks = multiworld.plando_item_blocks.get(world.player, ())
+            planned = pool_plando_requests(blocks)
+            if getattr(world, "_starting_mirror_placeholder", None) is not None:
+                world._deferred_tutorial_candidates = deferred_tutorial_candidates(world, planned)
+                if not world._deferred_tutorial_candidates:
+                    world._reserve_tutorial_reward(planned)
+            if planned:
+                world._pool_plando_counts = capture_pool_plando(world, planned)
+        if any(world._pool_plando_counts for world in worlds):
+            worlds[0]._pool_plando_baseline = capture_pool_plando_baseline(multiworld, cls.game)
 
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():
@@ -1288,42 +1247,18 @@ class KirbyAmWorld(World):
         validate_phone_profile(self, require_policy=True)
         from .conditional_routes import YellowCupidContract
         YellowCupidContract.validate_profile(self)
-        # The client and Tracker consume the canonical ability_randomization_* slot keys.
+        from .tracker import (
+            SEED_PROTOCOL_VERSIONS, SLOT_OPTION_NAMES, export_tracker_data, validate_seed_enemy_source_policy,
+            validate_seed_start_contract,
+        )
         slot_data = self.options.as_dict(
-            "goal",
-            "configured_area_boss",
-            "required_area_bosses",
-            "shards",
-            "start_with_all_maps",
-            "random_starting_mirror",
-            "starting_kirby_color",
-            "no_extra_lives",
-            "ability_gating",
-            "advanced_logic",
-            "enable_traps",
-            "trap_fill_percentage",
-            "enemy_health_multiplier",
-            "minimum_health",
-            "maximum_health",
-            "death_link",
-            "ability_randomization_mode",
-            "ability_randomization_boss_spawns",
-            "ability_randomization_minibosses",
-            "ability_randomization_passive_enemies",
-            "ability_randomization_no_ability_weight",
-            "ability_randomization_statues",
-            "room_sanity",
+            *SLOT_OPTION_NAMES,
             toggles_as_bools=True,
         )
         if self.options.goal.value == Goal.option_full_completion:
             slot_data["full_completion_version"] = 1
         slot_data["world_version"] = self.world_version.as_simple_string()
-        from .completion import PHYSICAL_CHECK_SAVE_VERSION
-        slot_data["physical_check_save_version"] = PHYSICAL_CHECK_SAVE_VERSION
-        slot_data["goal_game_protocol_version"] = 3
-        slot_data["health_protocol_version"] = 2
-        slot_data["hub_connection_protocol_version"] = 2
-        slot_data["copy_ability_room_protocol_version"] = 2
+        slot_data.update(SEED_PROTOCOL_VERSIONS)
         resolved_color_id, resolved_color_name = self._get_resolved_starting_kirby_color()
         slot_data["kirby_color_catalog_version"] = COLOR_CATALOG_VERSION
         slot_data["starting_kirby_color"] = resolved_color_id
@@ -1345,12 +1280,14 @@ class KirbyAmWorld(World):
         if multiworld is not None:
             precollected_by_player = getattr(multiworld, "precollected_items", {})
             precollected_items = precollected_by_player.get(getattr(self, "player", 1), ())
+        from .copy_room_protocol import COPY_ROOM_ITEM_LABEL
+        from .phone_protocol import PHONE_ITEM_LABEL
+
         slot_data["starting_copy_ability_room_access"] = any(
-            item.name == "Copy Ability Room Access" for item in precollected_items
+            item.name == COPY_ROOM_ITEM_LABEL for item in precollected_items
         )
-        slot_data["phone_protocol_version"] = 1
         slot_data["starting_phone_access"] = any(
-            item.name == "Phone a Friend" for item in precollected_items
+            item.name == PHONE_ITEM_LABEL for item in precollected_items
         )
         slot_data["area_keys"] = self._area_keys_enabled()
         slot_data["starting_area_key_bitfield"] = (
@@ -1379,24 +1316,12 @@ class KirbyAmWorld(World):
         slot_data["stake_breaking_abilities"] = list(get_stake_breaking_abilities())
         slot_data["stake_gated_transitions"] = list(get_stake_gated_transition_entrance_names())
 
-        ability_unlock_items: dict[str, str] = {}
-        for item_data in kirby_data.items.values():
-            if "Abilities" not in item_data.tags:
-                continue
-            if not item_data.label.endswith(" Ability"):
-                continue
-            ability_name = item_data.label.removesuffix(" Ability")
-            ability_unlock_items[ability_name] = item_data.label
-
         if ability_gating_enabled:
             slot_data["ability_gateable_abilities"] = list(getattr(self, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
         else:
             slot_data["ability_gateable_abilities"] = []
         # Ownership is represented even when gates are disabled; it never equips.
-        slot_data["ability_unlock_items"] = {
-            ability_name: ability_unlock_items[ability_name]
-            for ability_name in sorted(ability_unlock_items)
-        }
+        slot_data["ability_unlock_items"] = dict(sorted(ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.items()))
 
         # Tracker surface integration (Issue #114)
         # Expose all locations and rooms for tracker display
@@ -1415,27 +1340,11 @@ class KirbyAmWorld(World):
             )
         }
 
-        # All rooms (visited and unvisited), including those not in Room Sanity
-        rooms_payload = load_json_data("regions/rooms.json")
-        rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
-        normalized_rooms: dict[str, dict[str, Any]] = {}
-        for room_key, room_data in rooms.items():
-            if not isinstance(room_key, str) or not isinstance(room_data, dict):
-                continue
-            exits, _requirements = normalize_region_exits(room_key, room_data)
-            room_sanity = room_data.get("room_sanity")
-            locations_payload = room_data.get("locations")
-            if not isinstance(room_sanity, dict) and isinstance(locations_payload, dict):
-                room_sanity = locations_payload.get("room_sanity")
-            normalized_rooms[room_key] = {
-                "label": room_data.get("label") or format_room_region_label(room_key),
-                "exits": exits,
-                "parent_region": room_key.split("/")[0] if "/" in room_key else "",
-                "room_sanity_location_id": (
-                    room_sanity.get("location_id") if isinstance(room_sanity, dict) else None
-                ),
-            }
-        slot_data["rooms"] = normalized_rooms
+        # Keep physical rooms (including those not enabled in Room Sanity),
+        # not the logical compartments and check sinks used by generation.
+        slot_data["rooms"] = {
+            name: room.slot_data() for name, room in kirby_data.authored_rooms.items()
+        }
 
         # Unique items for tracker display (items tagged as "Unique").
         # Emit in stable deduplicated order for tracker/cache determinism.
@@ -1447,14 +1356,23 @@ class KirbyAmWorld(World):
             }
         )
 
-        from .tracker import export_tracker_data
-        slot_data["tracker"] = export_tracker_data(self, precollected_items)
+        tracker = export_tracker_data(self, precollected_items)
+        slot_data["tracker"] = tracker
+        validate_seed_enemy_source_policy(slot_data)
+        validate_seed_start_contract(slot_data, tracker)
 
         return slot_data
 
     # Helper methods to create items and events
     def create_item(self, name: str) -> KirbyAmItem:
         return self.create_item_by_code(self.item_name_to_id[name])
+
+    def create_filler(self) -> KirbyAmItem:
+        # Stock AP calls this for pool refills, not for explicitly planned items.
+        item = super().create_filler()
+        assert isinstance(item, KirbyAmItem)
+        item.random_pool_refill = True
+        return item
 
     # Helper method to create item by item code
     def create_item_by_code(self, item_code: int) -> KirbyAmItem:

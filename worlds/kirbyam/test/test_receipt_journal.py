@@ -3,10 +3,13 @@ import sqlite3
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from BaseClasses import ItemClassification
 from NetUtils import NetworkItem
 from ..client import KirbyAmClient, _build_kirbyam_command_processor
-from ..narcolepsy import NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER_OFFSET
-from ..receipts import ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key
+from ..receipts import (
+    NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER_OFFSET, ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key,
+)
+from ..runtime_session import ConnectedSlot
 from .test_reset_counter_gaps import Mailbox
 
 
@@ -24,9 +27,9 @@ def make_client(ctx, auth=b'1234567890abcdef'):
     client = KirbyAmClient()
     client.initialize_client()
     client._health_rom_auth = auth
-    client._vitality_history_session = client._authenticated_session_key(ctx)
-    client._hub_connection_received_items_ready = True
-    client._hub_connection_received_items_socket = ctx.server.socket
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
+    client._mark_received_item_history_ready(ctx, ctx.server.socket)
     ctx.client_handler = client
     return client
 
@@ -165,7 +168,7 @@ async def test_journal_requires_index_zero_authority(receipt_env):
     ctx = receipt_env
     ctx.items_received = [NetworkItem(3860026, 1, 1)]
     client = make_client(ctx)
-    client._vitality_history_session = None
+    client._received_item_history = None
     box = Mailbox(client)
     await tick(client, ctx, box, AsyncMock())
     assert not box.offers
@@ -339,13 +342,15 @@ async def test_missing_offer_counter_cannot_confirm_transient(receipt_env, monke
 
 
 @pytest.mark.asyncio
-async def test_scope_change_on_same_handler_does_not_reuse_index_sets(receipt_env):
+async def test_scope_change_on_same_handler_does_not_reuse_index_sets(receipt_env, synthetic_slot_admission):
     ctx = receipt_env
     ctx.items_received = [NetworkItem(3860027, 42, 1)]
     client = make_client(ctx)
     display = AsyncMock()
     await drain(client, ctx, Mailbox(client), display)
     ctx.slot = 2
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    client.on_package(ctx, 'Connected', {})
     client.on_package(ctx, 'ReceivedItems', {'index': 0})
     box = Mailbox(client)
     await drain(client, ctx, box, display)
@@ -391,8 +396,13 @@ def test_all_existing_consumable_and_trap_tags_have_explicit_delivery_policy():
     from ..data import data
     transient = {item.item_id for item in data.items.values()
                  if {'Consumable', 'Life', 'Trap'} & set(item.tags)}
-    assert transient <= TRANSIENT_ITEM_IDS
+    assert transient == TRANSIENT_ITEM_IDS
     assert {3860035, 3860036} <= TRANSIENT_ITEM_IDS
+    assert len(TRANSIENT_ITEM_IDS) == 15
+    battery = data.items[data.item_key_to_id["BATTERY"]]
+    assert battery.classification == ItemClassification.useful and battery.item_id in TRANSIENT_ITEM_IDS
+    for key in ("MAP_RAINBOW_ROUTE", "AREA_KEY_1", "ABILITY_UNLOCK_BEAM"):
+        assert data.item_key_to_id[key] not in TRANSIENT_ITEM_IDS
 
 
 @pytest.mark.asyncio

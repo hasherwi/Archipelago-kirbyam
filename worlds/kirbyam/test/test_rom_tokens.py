@@ -228,7 +228,6 @@ def test_write_tokens_emits_exact_statue_runtime_pool_mask() -> None:
         AbilityRandomizationMode.option_completely_random,
         include_boss_spawns=False,
         include_minibosses=False,
-        include_minny=False,
         include_passive_enemies=True,
         no_ability_weight=100,
         whitelist=("Beam", "Mini", "Sword"),

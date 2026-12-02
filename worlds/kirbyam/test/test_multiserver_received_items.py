@@ -10,6 +10,7 @@ import pytest
 
 import CommonClient
 import MultiServer
+from worlds._bizhawk.context import AuthStatus, BizHawkClientContext
 
 
 class _Client:
@@ -92,6 +93,8 @@ async def _standard_connect_batch(slot_data: dict, received_items=()):
 def _game_client_context(game_client, socket, items_received):
     game_ctx = SimpleNamespace(
         server=SimpleNamespace(socket=socket),
+        auth_status=AuthStatus.PENDING,
+        client_handler=game_client,
         bizhawk_ctx=SimpleNamespace(_send_message=AsyncMock()),
         items_received=items_received,
         auth="Kirby",
@@ -115,12 +118,9 @@ def _game_client_context(game_client, socket, items_received):
         watcher_event=asyncio.Event(),
     )
 
-    def on_package(cmd, args):
-        if cmd == "Connected":
-            game_ctx.slot_data = args.get("slot_data")
-        game_client.on_package(game_ctx, cmd, args)
-
-    game_ctx.on_package = on_package
+    # Run the production BizHawk admission callback after CommonClient updates
+    # the connection identity, just as the linked client does.
+    game_ctx.on_package = BizHawkClientContext.on_package.__get__(game_ctx)
     return game_ctx
 
 
@@ -137,14 +137,16 @@ async def test_standard_empty_connect_batch_marks_reconnect_inventory_empty(kirb
     game_client = KirbyAmClient()
     game_client.initialize_client()
     game_client._notification_settings_loaded = True
-    old_socket = SimpleNamespace(closed=False)
-    new_socket = SimpleNamespace(closed=False)
-    game_ctx = _game_client_context(
-        game_client,
-        old_socket,
-        [SimpleNamespace(item=3860041, player=1)],
-    )
-    game_client.on_package(game_ctx, "ReceivedItems", {"index": 0})
+    old_socket = SimpleNamespace(open=True, closed=False)
+    new_socket = SimpleNamespace(open=True, closed=False)
+    game_ctx = _game_client_context(game_client, old_socket, [])
+    previous_item = MultiServer.NetworkItem(3860401, -1, 1)
+    with patch("CommonClient.Utils.persistent_store"):
+        for packet in await _standard_connect_batch(kirby_slot_data, [previous_item]):
+            await CommonClient.process_server_cmd(game_ctx, packet)
+    await asyncio.sleep(0)
+    assert game_client._received_item_history_ready(game_ctx) is True
+    assert game_ctx.items_received == [previous_item]
     game_ctx.server.socket = new_socket
 
     with patch("worlds.kirbyam.client.bizhawk.write", new_callable=AsyncMock) as write:
@@ -154,12 +156,12 @@ async def test_standard_empty_connect_batch_marks_reconnect_inventory_empty(kirb
         with patch("CommonClient.Utils.persistent_store"):
             for packet in connect_batch:
                 await CommonClient.process_server_cmd(game_ctx, packet)
-        assert game_client._hub_connection_item_history_ready(game_ctx) is False
+        assert game_client._received_item_history_ready(game_ctx) is False
 
         # The scheduled fallback runs after CommonClient has processed all
         # packets in this websocket batch. No ReceivedItems means known empty.
         await asyncio.sleep(0)
-        assert game_client._hub_connection_item_history_ready(game_ctx) is True
+        assert game_client._received_item_history_ready(game_ctx) is True
         assert game_ctx.items_received == []
 
         await game_client._sync_hub_connection_item_ownership(game_ctx)
@@ -180,7 +182,7 @@ async def test_received_items_in_connect_batch_cancels_empty_fallback(kirby_slot
     game_client = KirbyAmClient()
     game_client.initialize_client()
     game_client._notification_settings_loaded = True
-    socket = SimpleNamespace(closed=False)
+    socket = SimpleNamespace(open=True, closed=False)
     game_ctx = _game_client_context(game_client, socket, [SimpleNamespace(item=3860041, player=1)])
 
     with patch("CommonClient.Utils.persistent_store"):
@@ -188,5 +190,5 @@ async def test_received_items_in_connect_batch_cancels_empty_fallback(kirby_slot
             await CommonClient.process_server_cmd(game_ctx, packet)
     await asyncio.sleep(0)
 
-    assert game_client._hub_connection_item_history_ready(game_ctx) is True
+    assert game_client._received_item_history_ready(game_ctx) is True
     assert game_ctx.items_received[0].item == 3860042

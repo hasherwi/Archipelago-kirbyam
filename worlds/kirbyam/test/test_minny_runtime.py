@@ -14,13 +14,10 @@ from ..rom import ABILITY_RANDOMIZATION_MINNY_ROM_OFFSET, write_tokens
 from typing import Any, cast
 
 
-@pytest.mark.parametrize("include", [False, True, None])
 @pytest.mark.parametrize("mode", [0, 1, 2])
-def test_minny_rom_policy(mode: int, include: bool | None) -> None:
+def test_minny_rom_reserved_word_is_zero(mode: int) -> None:
     world = _make_world(mode)
     world._enemy_copy_ability_policy = {"mode": mode, "allowed_abilities": ["Mini", "Beam"]}
-    if include is not None:
-        world._enemy_copy_ability_policy["ability_randomization_minny"] = include
     patch = _DummyPatch()
     write_tokens(cast(Any, world), cast(Any, patch))
     assert [(offset, value) for _, offset, value in patch.token_writes

@@ -227,7 +227,6 @@ def test_minny_toggle_excludes_minny_runtime_writes_only() -> None:
         AbilityRandomizationMode.option_shuffled,
         include_boss_spawns=True,
         include_minibosses=True,
-        include_minny=False,
         include_passive_enemies=False,
         no_ability_weight=0,
     )
@@ -484,7 +483,6 @@ def test_statue_toggle_off_emits_no_statue_runtime_writes() -> None:
         AbilityRandomizationMode.option_shuffled,
         include_boss_spawns=True,
         include_minibosses=True,
-        include_minny=True,
     )
 
     writes = build_enemy_copy_runtime_patch_writes(policy, include_statues=False)
@@ -499,7 +497,6 @@ def test_statue_toggle_on_emits_statue_runtime_writes() -> None:
         AbilityRandomizationMode.option_shuffled,
         include_boss_spawns=True,
         include_minibosses=True,
-        include_minny=True,
     )
 
     writes = build_enemy_copy_runtime_patch_writes(policy, include_statues=True)
@@ -515,7 +512,6 @@ def test_statues_always_grant_ability_even_with_full_no_ability_weight() -> None
         AbilityRandomizationMode.option_completely_random,
         include_boss_spawns=True,
         include_minibosses=True,
-        include_minny=True,
         include_passive_enemies=False,
         no_ability_weight=100,
     )
@@ -532,7 +528,6 @@ def test_statues_preserve_default_mini_exclusion() -> None:
         AbilityRandomizationMode.option_completely_random,
         include_boss_spawns=True,
         include_minibosses=True,
-        include_minny=False,
         include_passive_enemies=False,
         no_ability_weight=0,
     )
@@ -578,31 +573,29 @@ def test_statue_runtime_mask_matches_custom_whitelist_exactly() -> None:
     assert build_statue_runtime_allowed_mask(policy, include_statues=True) == expected
 
 
-def test_statue_runtime_mask_ignores_legacy_minny_toggle_without_other_option_leakage() -> None:
-    with_minny = build_enemy_copy_ability_policy(
+def test_statue_runtime_mask_excludes_mini_regardless_of_enemy_options() -> None:
+    enemy_options_off = build_enemy_copy_ability_policy(
         random.Random(3),
         AbilityRandomizationMode.option_completely_random,
         include_boss_spawns=False,
         include_minibosses=False,
-        include_minny=True,
         include_passive_enemies=False,
         no_ability_weight=0,
         whitelist=("Beam", "Mini"),
     )
-    without_minny = build_enemy_copy_ability_policy(
+    enemy_options_on = build_enemy_copy_ability_policy(
         random.Random(3),
         AbilityRandomizationMode.option_completely_random,
         include_boss_spawns=True,
         include_minibosses=True,
-        include_minny=False,
         include_passive_enemies=True,
         no_ability_weight=100,
         whitelist=("Beam", "Mini"),
     )
 
     beam_bit = 1 << ABILITY_NAME_TO_ID["Beam"]
-    assert build_statue_runtime_allowed_mask(with_minny, include_statues=True) == beam_bit
-    assert build_statue_runtime_allowed_mask(without_minny, include_statues=True) == beam_bit
+    assert build_statue_runtime_allowed_mask(enemy_options_off, include_statues=True) == beam_bit
+    assert build_statue_runtime_allowed_mask(enemy_options_on, include_statues=True) == beam_bit
 
 
 def test_statue_runtime_mask_rejects_empty_pool_after_minny_filtering() -> None:
@@ -611,7 +604,6 @@ def test_statue_runtime_mask_rejects_empty_pool_after_minny_filtering() -> None:
         AbilityRandomizationMode.option_completely_random,
         include_boss_spawns=True,
         include_minibosses=True,
-        include_minny=False,
         whitelist=("Mini",),
     )
 

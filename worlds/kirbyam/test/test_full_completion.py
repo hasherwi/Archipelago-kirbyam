@@ -12,12 +12,13 @@ from NetUtils import ClientStatus
 from ..client import KirbyAmClient
 from ..completion import (
     CompletionProgress, FULL_COMPLETION_MARKER, FULL_COMPLETION_MARKER_OFFSET, PHYSICAL_IDS,
-    LEGACY_PHYSICAL_CHECK_SAVE_MARKER, PHYSICAL_CHECK_SAVE_VERSION, PHYSICAL_SAVE_MASK,
+    PHYSICAL_CHECK_SAVE_VERSION, PHYSICAL_SAVE_MASK,
     PHYSICAL_SAVE_TAG, REQUIRED_ITEM_IDS, ROOM_INDICES, merge_acknowledged_levers,
     native_progress, ownership_complete, physical_check_save_marker, saved_physical_mask,
 )
 from ..vitality import VITALITY_ITEM_IDS
 from .test_client import _run_goal_command
+from .conftest import admit_test_slot
 from . import test_post_clear_gameplay
 
 completed_save = test_post_clear_gameplay.completed_save
@@ -95,11 +96,10 @@ def test_invalid_save_demo_and_stale_percentage_are_not_evidence() -> None:
     assert not progress(values).complete
 
 
-@pytest.mark.parametrize('minimum,maximum', [(a, b) for a in range(1, 11) for b in range(a, 11)])
-def test_health_range_ownership_is_independent(minimum: int, maximum: int) -> None:
+def test_full_completion_ownership_ignores_every_vitality_counter() -> None:
     required = set(REQUIRED_ITEM_IDS)
     assert ownership_complete(required)
-    assert ownership_complete([*required, *VITALITY_ITEM_IDS[:maximum-minimum], *VITALITY_ITEM_IDS])
+    assert ownership_complete([*required, *VITALITY_ITEM_IDS])
     for item in required:
         assert not ownership_complete((required - {item}) | set(VITALITY_ITEM_IDS))
     assert progress(complete_native()).complete
@@ -129,7 +129,7 @@ def test_cosmetic_boss_bits_survive_ack_recovery_without_proving_checks() -> Non
     assert fresh == bytes(16) + (0x48400000 | (2 << 15)).to_bytes(4, "little")
 
 
-def setup_client(ctx: Any, physical_version: int = 1) -> Any:
+def setup_client(ctx: Any, physical_version: int = PHYSICAL_CHECK_SAVE_VERSION) -> Any:
     client: Any = KirbyAmClient()
     client.initialize_client()
     ctx.slot_data = {'goal': 5, 'full_completion_version': 1, 'physical_check_save_version': physical_version}
@@ -139,8 +139,8 @@ def setup_client(ctx: Any, physical_version: int = 1) -> Any:
     ctx.finished_game = False
     ctx.items_received = [SimpleNamespace(item=item, location=100, player=1) for item in REQUIRED_ITEM_IDS]
     client._health_rom_auth = AUTH
-    client._hub_connection_received_items_ready = True
-    client._hub_connection_received_items_socket = ctx.server.socket
+    admit_test_slot(ctx)
+    client._mark_received_item_history_ready(ctx, ctx.server.socket)
     client._lever_checked_session = client._authenticated_session_key(ctx)
     client._post_clear_player_task_active = AsyncMock(return_value=True)
     return client
@@ -158,7 +158,7 @@ async def test_goal_complete_after_ack_dedup_and_reconnect(mock_bizhawk_context:
         await client._maybe_report_goal(ctx)
         await client._maybe_report_goal(ctx)
         ctx.send_msgs.assert_awaited_once_with([{'cmd': 'StatusUpdate', 'status': ClientStatus.CLIENT_GOAL}])
-        assert read.call_args_list[0].args[2][1] == (FULL_COMPLETION_MARKER_OFFSET, LEGACY_PHYSICAL_CHECK_SAVE_MARKER, 'ROM')
+        assert read.call_args_list[0].args[2][1] == (FULL_COMPLETION_MARKER_OFFSET, FULL_COMPLETION_MARKER, 'ROM')
         # New connection can finish without replaying the final boss.
         ctx.send_msgs.reset_mock()
         client = setup_client(ctx)
@@ -193,7 +193,7 @@ async def test_completion_fail_closed(mock_bizhawk_context: Any, case: str) -> N
     if case == 'bool_version':
         ctx.slot_data['full_completion_version'] = True
     if case == 'history':
-        client._hub_connection_received_items_ready = False
+        client._received_item_history = None
     if case == 'foreign_auth':
         ctx.auth = 'different'
     if case == 'missing_item':
@@ -249,21 +249,20 @@ def test_goal_description() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('race', [None, 'owner', 'task', 'credits'])
-@pytest.mark.parametrize('physical_version', [1, PHYSICAL_CHECK_SAVE_VERSION])
 async def test_real_player_evidence_reaches_final_guard(
-    completed_save: Any, mock_bizhawk_context: Any, race: str | None, physical_version: int,
+    completed_save: Any, mock_bizhawk_context: Any, race: str | None,
 ) -> None:
     from ..completion import NATIVE_READS, PHYSICAL_SAVE_ADDRESS
     _unused, _ctx, memory, hp, owner, task, _header = completed_save
     ctx = mock_bizhawk_context
-    client = setup_client(ctx, physical_version)
+    client = setup_client(ctx)
     del client._post_clear_player_task_active  # Exercise shipping helper, not the ordinary mock.
     for (address, _size, _domain), value in zip(NATIVE_READS, complete_native()):
         memory[address] = value
     memory[hp] = bytes([6])
     memory[PHYSICAL_SAVE_ADDRESS] = record()
     memory[0xF00000] = AUTH
-    memory[FULL_COMPLETION_MARKER_OFFSET] = physical_check_save_marker(physical_version)
+    memory[FULL_COMPLETION_MARKER_OFFSET] = FULL_COMPLETION_MARKER
     memory[0x0203B040] = (0x4B41504D).to_bytes(4, 'little')
     final_guards = []
 
@@ -316,13 +315,13 @@ async def test_acknowledged_lever_restore_uses_guarded_native_record(
         assert (SAVE_ID_ADDRESS, save, 'System Bus') in guards
         assert (PHYSICAL_SAVE_ADDRESS, previous, 'System Bus') in guards
         assert (0xF00000, AUTH, 'ROM') in guards
-        assert (FULL_COMPLETION_MARKER_OFFSET, LEGACY_PHYSICAL_CHECK_SAVE_MARKER, 'ROM') in guards
+        assert (FULL_COMPLETION_MARKER_OFFSET, FULL_COMPLETION_MARKER, 'ROM') in guards
 
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('version,rom_version,allowed', [
-    (1, 1, True), (2, 2, True), (1, 2, False), (2, 1, False), (True, 1, False),
+    (1, 1, False), (2, 2, True), (1, 2, False), (2, 1, False), (True, 1, False),
     (3, 2, False), (None, 2, False),
 ])
 async def test_physical_save_protocol_matches_before_watcher_writes(
@@ -333,8 +332,9 @@ async def test_physical_save_protocol_matches_before_watcher_writes(
     ctx = mock_bizhawk_context
     client = setup_client(ctx, version)
     memory = _identity(client, ctx)
+    ctx.slot_data["physical_check_save_version"] = version
     ctx.items_received = []  # Test the physical boundary without unrelated Hub setup.
-    memory[FULL_COMPLETION_MARKER_OFFSET, 'ROM'] = physical_check_save_marker(rom_version)
+    memory[FULL_COMPLETION_MARKER_OFFSET, 'ROM'] = (FULL_COMPLETION_MARKER if rom_version == 2 else b"APFULL01")
 
     async def read(_ctx: Any, requests: Any) -> list[bytes]:
         return [memory[address, domain] for address, _size, domain in requests]
@@ -360,27 +360,21 @@ async def test_same_auth_rom_swap_cannot_overwrite_shared_physical_save(
 ) -> None:
     from ..completion import PHYSICAL_SAVE_ADDRESS, SAVE_ID_ADDRESS
 
-    # A legacy slot (or legacy client) can pass its earlier read. The new
-    # ROM's changed marker must still reject that in-flight legacy guarded
-    # write, even with the same connector, authenticated seed and save bytes.
+    # A version-1 slot is rejected outright. A current slot cannot complete
+    # an in-flight write to an old ROM with the same token and save bytes.
     ctx = mock_bizhawk_context
     client = setup_client(ctx, 1 if old_session else PHYSICAL_CHECK_SAVE_VERSION)
-    version = 1 if old_session and swap_before_write else PHYSICAL_CHECK_SAVE_VERSION
-    if not old_session and swap_before_write:
-        next_marker = LEGACY_PHYSICAL_CHECK_SAVE_MARKER
-    elif swap_before_write:
-        next_marker = FULL_COMPLETION_MARKER
-    else:
-        next_marker = None
+    initial_marker = b"APFULL01" if old_session and swap_before_write else FULL_COMPLETION_MARKER
+    next_marker = (FULL_COMPLETION_MARKER if old_session else b"APFULL01") if swap_before_write else None
     previous = AUTH + (0x50000000 | (1 << 19) | 0x1234).to_bytes(4, 'little')
     memory = {
         (PHYSICAL_SAVE_ADDRESS, "System Bus"): previous,
         (SAVE_ID_ADDRESS, "System Bus"): bytes(2),
         (0xF00000, "ROM"): AUTH,
         (0x0203B040, "System Bus"): (0x4B41504D).to_bytes(4, 'little'),
-        (FULL_COMPLETION_MARKER_OFFSET, "ROM"): physical_check_save_marker(version),
+        (FULL_COMPLETION_MARKER_OFFSET, "ROM"): initial_marker,
     }
-    assert physical_check_save_marker(1) == b"APFULL01"  # exact shipped legacy guard
+    assert physical_check_save_marker(1) is None
     assert physical_check_save_marker(PHYSICAL_CHECK_SAVE_VERSION) == b"APFULL02"
     marker_key = (FULL_COMPLETION_MARKER_OFFSET, "ROM")
 
@@ -405,7 +399,7 @@ async def test_same_auth_rom_swap_cannot_overwrite_shared_physical_save(
     with patch('worlds.kirbyam.client.bizhawk.guarded_read', side_effect=read), \
          patch('worlds.kirbyam.client.bizhawk.guarded_write', side_effect=write) as write_call:
         await client._reconcile_lever_activations(ctx)
-    assert write_call.await_count == (0 if old_session and not swap_before_write else 1)
+    assert write_call.await_count == (0 if old_session else 1)
     post = previous if old_session or swap_before_write else merge_acknowledged_levers(previous, AUTH, 15)
     assert memory[PHYSICAL_SAVE_ADDRESS, "System Bus"] == post
     assert saved_physical_mask(post, AUTH) == (0x1234 if post == previous else 0x79234)

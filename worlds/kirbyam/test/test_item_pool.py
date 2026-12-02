@@ -1,20 +1,23 @@
 # mypy: ignore-errors
 
+import json
 import random
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
-from collections import Counter
 
 import pytest
 
 from BaseClasses import ItemClassification
+from Options import OptionError
 
-from ..starting_mirror import STARTING_MIRROR_ITEM_ID
 from .. import KirbyAmWorld
 from ..data import BASE_OFFSET, LocationCategory, data, load_json_data
 from ..items import get_item_classification
 from ..locations import KirbyAmLocation
-from ..options import OneHitMode, RandomizeShards
+from ..options import RandomizeShards
+from ..starting_mirror import STARTING_MIRROR_ITEM_ID
+from .support.integration_generation import generate_from_player_yamls, load_multidata_from_archive
 
 
 class _DummyMultiWorld:
@@ -61,7 +64,9 @@ def _build_fill_locations() -> list[KirbyAmLocation]:
 
 def _build_world_for_create_items(
     shard_mode: int,
-    one_hit_mode: int = OneHitMode.option_off,
+    *,
+    minimum_health: int = 6,
+    maximum_health: int = 10,
     start_with_all_maps: int = 0,
     enable_traps: int = 0,
     trap_fill_percentage: int = 25,
@@ -79,7 +84,8 @@ def _build_world_for_create_items(
         no_extra_lives=SimpleNamespace(value=False),
         enable_traps=SimpleNamespace(value=enable_traps),
         trap_fill_percentage=SimpleNamespace(value=trap_fill_percentage),
-        one_hit_mode=SimpleNamespace(value=one_hit_mode),
+        minimum_health=SimpleNamespace(value=minimum_health),
+        maximum_health=SimpleNamespace(value=maximum_health),
         start_with_all_maps=SimpleNamespace(value=start_with_all_maps),
     )
     return world, locations
@@ -317,6 +323,7 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
             "classification": expected_classification(label),
             "item_id": 3860100 + runtime_id,
             "tags": ["Abilities", "Unique"],
+            "reward_art": f"ABILITY_{label.removesuffix(' Ability').upper()}",
         }
         assert data.item_key_to_id[key] == raw_abilities[key]["item_id"]
     assert not {"ABILITY_UNLOCK_NORMAL", "ABILITY_UNLOCK_MASTER", "ABILITY_UNLOCK_WAIT"} & raw_items.keys()
@@ -375,7 +382,6 @@ def test_get_trap_item_name_can_return_life_wipeout_trap() -> None:
     world.random = SimpleNamespace(choice=_choose)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     assert world.get_trap_item_name() == "Life Wipeout Trap"
@@ -386,7 +392,6 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     assert world._active_trap_pool() == (
@@ -399,11 +404,12 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
     )
 
 
-def test_one_hit_mode_removes_health_down_from_active_trap_pool() -> None:
+def test_one_hp_removes_health_down_from_active_trap_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_include_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=5),
     )
 
     assert world._active_trap_pool() == (
@@ -421,7 +427,8 @@ def test_combined_modes_remove_life_and_health_traps_from_active_trap_pool() -> 
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_include_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=5),
     )
 
     assert world._active_trap_pool() == (
@@ -506,7 +513,6 @@ def test_no_extra_lives_excludes_1_up_from_active_filler_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     assert world._active_filler_pool() == (
@@ -523,7 +529,6 @@ def test_no_extra_lives_excludes_1_up_from_weighted_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     labels, weights = world._active_filler_weighted_pool()
@@ -544,7 +549,6 @@ def test_no_extra_lives_filler_selection_never_picks_1_up() -> None:
     world.random = random.Random(12345)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_off),
     )
 
     picks = [world.get_filler_item_name() for _ in range(50)]
@@ -553,11 +557,12 @@ def test_no_extra_lives_filler_selection_never_picks_1_up() -> None:
     assert all(pick in world._active_filler_pool() for pick in picks)
 
 
-def test_one_hit_mode_exclude_vitality_counters_excludes_food_from_active_filler_pool() -> None:
+def test_one_hp_exclude_vitality_counters_excludes_food_from_active_filler_pool() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     assert world._active_filler_pool() == (
@@ -567,11 +572,12 @@ def test_one_hit_mode_exclude_vitality_counters_excludes_food_from_active_filler
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_and_no_extra_lives_stack_filler_exclusions() -> None:
+def test_one_hp_exclude_vitality_counters_and_no_extra_lives_stack_filler_exclusions() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     assert world._active_filler_pool() == (
@@ -584,7 +590,8 @@ def test_one_hit_and_no_extra_lives_stack_weighted_pool_exclusions() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=True),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     labels, weights = world._active_filler_weighted_pool()
@@ -596,12 +603,13 @@ def test_one_hit_and_no_extra_lives_stack_weighted_pool_exclusions() -> None:
     assert weights == (25, 5)
 
 
-def test_one_hit_mode_exclude_vitality_counters_filler_selection_never_picks_healing_fillers() -> None:
+def test_one_hp_exclude_vitality_counters_filler_selection_never_picks_healing_fillers() -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.random = random.Random(12345)
     world.options = SimpleNamespace(
         no_extra_lives=SimpleNamespace(value=False),
-        one_hit_mode=SimpleNamespace(value=OneHitMode.option_exclude_vitality_counters),
+        minimum_health=SimpleNamespace(value=1),
+        maximum_health=SimpleNamespace(value=1),
     )
 
     picks = [world.get_filler_item_name() for _ in range(50)]
@@ -828,10 +836,9 @@ def _vitality_item_codes() -> set[int]:
     return {item.item_id for item in data.items.values() if "Vitality" in item.tags}
 
 
-def test_one_hit_mode_vanilla_includes_all_vitality_items() -> None:
+def test_one_hp_vanilla_includes_all_vitality_items() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_off,
     )
     world.create_items()
 
@@ -842,10 +849,10 @@ def test_one_hit_mode_vanilla_includes_all_vitality_items() -> None:
     )
 
 
-def test_one_hit_mode_include_vitality_counters_includes_all_vitality_items() -> None:
+def test_one_hp_include_vitality_counters_includes_all_vitality_items() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_include_vitality_counters,
+        minimum_health=1, maximum_health=5,
     )
     world.create_items()
 
@@ -859,7 +866,6 @@ def test_one_hit_mode_include_vitality_counters_includes_all_vitality_items() ->
 def test_vitality_items_appear_exactly_once_in_vanilla_pool() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_off,
     )
     world.create_items()
 
@@ -879,7 +885,7 @@ def test_vitality_items_appear_exactly_once_in_vanilla_pool() -> None:
 def test_vitality_items_appear_exactly_once_in_include_mode_pool() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_include_vitality_counters,
+        minimum_health=1, maximum_health=5,
     )
     world.create_items()
 
@@ -896,10 +902,10 @@ def test_vitality_items_appear_exactly_once_in_include_mode_pool() -> None:
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_removes_vitality_items() -> None:
+def test_one_hp_exclude_vitality_counters_removes_vitality_items() -> None:
     world, _locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_exclude_vitality_counters,
+        minimum_health=1, maximum_health=1,
     )
     world.create_items()
 
@@ -910,17 +916,16 @@ def test_one_hit_mode_exclude_vitality_counters_removes_vitality_items() -> None
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_pool_size_unchanged() -> None:
+def test_one_hp_exclude_vitality_counters_pool_size_unchanged() -> None:
     """Total pool size should not change; filler fills the slots vacated by vitality items."""
     world_vanilla, _locs_v = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_off,
     )
     world_vanilla.create_items()
 
     world_exclude, _locs_e = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_exclude_vitality_counters,
+        minimum_health=1, maximum_health=1,
     )
     world_exclude.create_items()
 
@@ -929,11 +934,11 @@ def test_one_hit_mode_exclude_vitality_counters_pool_size_unchanged() -> None:
     )
 
 
-def test_one_hit_mode_exclude_vitality_counters_vitality_chest_locations_exist() -> None:
+def test_one_hp_exclude_vitality_counters_vitality_chest_locations_exist() -> None:
     """Vitality Chest locations remain in the pool; pool has enough items to fill them (with filler)."""
     world, locations = _build_world_for_create_items(
         RandomizeShards.option_completely_random,
-        one_hit_mode=OneHitMode.option_exclude_vitality_counters,
+        minimum_health=1, maximum_health=1,
     )
     world.create_items()
 
@@ -1027,3 +1032,318 @@ def test_start_with_all_maps_off_includes_all_map_items_in_pool() -> None:
     assert map_codes.issubset(pool_codes), (
         "When start_with_all_maps is off, all map items should remain in the pool"
     )
+
+
+
+@pytest.mark.parametrize("split_restrictions", [False, True])
+def test_linked_filler_respects_all_kirby_members(tmp_path, split_restrictions):
+    from .support.integration_generation import generate_from_player_yamls
+
+    def yaml(name, *, one_hp, no_lives):
+        challenge = "  minimum_health: 1\n  maximum_health: 1\n" if one_hp else ""
+        lives = "  no_extra_lives: true\n" if no_lives else ""
+        return (
+            f"name: {name}\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+            + challenge + lives +
+            "  item_links:\n"
+            "    - name: Shared abilities\n"
+            "      item_pool: [Abilities]\n"
+            "      replacement_item: null\n"
+            "      link_replacement: true\n"
+        )
+
+    multiworld = generate_from_player_yamls(
+        tmp_path, 526,
+        yaml("First", one_hp=True, no_lives=not split_restrictions),
+        yaml("Second", one_hp=not split_restrictions, no_lives=True),
+    )
+    group, = multiworld.groups
+    replacements = {
+        loc.item.name for loc in multiworld.get_filled_locations()
+        if loc.item is not None and loc.item.player == group and loc.item.name in KirbyAmWorld.ACTIVE_FILLER_POOL
+    }
+    assert replacements and replacements <= {"Cell Phone Battery", "Invincibility Candy"}
+
+
+def _plando_kirby_yaml(name, *, links=None, planned=None, **overrides):
+    game = KirbyAmWorld.game
+    options = {"area_keys": True, "room_sanity": True, "ability_gating": True, **overrides}
+    if links is not None:
+        options["item_links"] = [links]
+    if planned is not None:
+        options["plando_items"] = planned
+    return json.dumps({"name": name, "game": game, game: options})
+
+
+@pytest.mark.parametrize("plan_type", ["missing_private", "excluded_from_link", "explicit_extra"])
+def test_pool_plando_checks_linked_stone_in_stock_generation(tmp_path, caplog, plan_type):
+    stone = "Stone Ability"
+    link = {"name": "Copy Abilities", "item_pool": [stone], "replacement_item": None}
+    if plan_type == "excluded_from_link":
+        link.update(item_pool=[stone, "Sword Ability"], exclude=[stone])
+    plan = {"item": stone, "location": "Room 1-CENTRAL_CIRCLE", "force": True}
+    if plan_type == "explicit_extra":
+        plan["from_pool"] = False
+    players = (
+        _plando_kirby_yaml("First", links=link, planned=[plan]),
+        _plando_kirby_yaml("Second", links=link),
+    )
+    if plan_type == "missing_private":
+        with pytest.raises(OptionError, match=r"Item Link 'Copy Abilities'.*'Stone Ability'.*from-pool plando"):
+            generate_from_player_yamls(tmp_path, 526, *players)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, *players)
+    assert not mw.get_unfilled_locations()
+    assert "Could not remove" not in caplog.text
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"]
+    code = KirbyAmWorld.item_name_to_id[stone]
+    owners = Counter(award[1] for checks in locations.values() for award in checks.values() if award[0] == code)
+    check = mw.get_location(plan["location"], 1).address
+    assert tuple(locations[1][check]) == (code, 1, ItemClassification.progression)
+    group, = mw.groups
+    if plan_type == "explicit_extra":
+        assert owners == {1: 1, group: 1}
+    else:
+        assert owners == {1: 1, 2: 1}
+        sword_code = KirbyAmWorld.item_name_to_id["Sword Ability"]
+        assert any(award[:2] == (sword_code, group) for checks in locations.values() for award in checks.values())
+
+
+@pytest.mark.parametrize("explicit_extra", [False, True])
+def test_pool_plando_distinguishes_real_and_extra_area_keys_without_links(tmp_path, caplog, explicit_extra):
+    key = "Moonlight Mansion - Area Key"
+    plans = [
+        {"item": key, "location": "Room 1-CENTRAL_CIRCLE", "force": True},
+        {"item": key, "location": "Room 1-01", "force": True, "from_pool": not explicit_extra},
+    ]
+    player = _plando_kirby_yaml("First", planned=plans)
+    if not explicit_extra:
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of .*Moonlight Mansion"):
+            generate_from_player_yamls(tmp_path, 526, player)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, player)
+    assert not mw.get_unfilled_locations()
+    assert "Could not remove" not in caplog.text
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"][1]
+    code = KirbyAmWorld.item_name_to_id[key]
+    assert {check for check, award in locations.items() if award[:2] == (code, 1)} == {
+        mw.get_location(plan["location"], 1).address for plan in plans
+    }
+
+
+@pytest.mark.parametrize("case", ["disjoint", "overlapping_forced", "synthetic"])
+def test_pool_plando_credits_distinct_extra_locks_only_once(tmp_path, caplog, case):
+    stone = "Stone Ability"
+    first, second, third, fourth = "Room 1-CENTRAL_CIRCLE", "Room 1-01", "Room 1-02", "Room 1-10"
+    if case == "disjoint":
+        plans = [
+            {"item": stone, "locations": [first, second], "force": True},
+            {"item": stone, "location": second, "force": True, "from_pool": False},
+            {"item": stone, "location": third, "from_pool": False},
+        ]
+        expected = {first, second, third}
+    elif case == "overlapping_forced":
+        # Both minima could match the same exclusive check, but only one may claim it.
+        plans = [
+            {"item": stone, "locations": [first, second, third], "force": True},
+            {"item": stone, "location": fourth, "force": True, "from_pool": False},
+            {"item": stone, "locations": [third, fourth], "force": True, "from_pool": False},
+        ]
+        expected = None
+    else:
+        plans = [
+            {"item": stone, "location": first, "force": True},
+            {"item": stone, "location": second, "force": True, "from_pool": False},
+            {"item": stone, "location": third, "force": True},
+        ]
+        expected = None
+
+    if case == "synthetic":
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Stone Ability'"):
+            generate_from_player_yamls(tmp_path, 526, _plando_kirby_yaml("First", planned=plans))
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, _plando_kirby_yaml("First", planned=plans))
+    checks = {
+        loc.name for loc in mw.get_filled_locations()
+        if loc.address is not None and loc.item is not None and loc.item.name == stone
+    }
+    assert len(checks) == 3
+    if expected is not None:
+        assert checks == expected
+    else:
+        assert fourth in checks and checks <= {first, second, third, fourth}
+    assert "Could not remove" not in caplog.text
+    assert not mw.get_unfilled_locations()
+
+
+@pytest.mark.parametrize(("linked", "seed", "first_player_refills"), [
+    (False, 526, False), (True, 526, True), (True, 4, False),
+])
+def test_pool_plando_checks_actual_random_refill(tmp_path, caplog, monkeypatch, linked, seed, first_player_refills):
+    battery = "Cell Phone Battery"
+    location = "Room 1-CENTRAL_CIRCLE"
+    trap_only = {"enable_traps": True, "trap_fill_percentage": 100}
+    plan = {"item": battery, "location": location, "force": True}
+    links = {"name": "Stone link", "item_pool": ["Stone Ability"], "replacement_item": None,
+             "link_replacement": False} if linked else None
+    generated_refills = []
+    create_filler = KirbyAmWorld.create_filler
+
+    def record_refill(world):
+        item = create_filler(world)
+        generated_refills.append((item.player, item.name))
+        return item
+
+    monkeypatch.setattr(KirbyAmWorld, "create_filler", record_refill)
+    players = [_plando_kirby_yaml("First", links=links, planned=[plan], **trap_only)]
+    if linked:
+        players.append(_plando_kirby_yaml("Second", links=links, **trap_only))
+    if not first_player_refills:
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Cell Phone Battery'"):
+            generate_from_player_yamls(tmp_path, seed, *players)
+        assert not list((tmp_path / "output").glob("*.zip"))
+        if linked:
+            # Both players draw a battery, but stock Item Link selects only the second player's.
+            assert generated_refills == [(1, battery), (2, battery)]
+        else:
+            assert not generated_refills
+        return
+
+    mw = generate_from_player_yamls(tmp_path, seed, *players)
+    item = mw.get_location(location, 1).item
+    assert item is not None and item.name == battery and item.player == 1 and item.random_pool_refill
+    assert "Could not remove" not in caplog.text
+    assert not mw.get_unfilled_locations()
+
+
+def test_pool_plando_does_not_double_count_starting_key_fallback(tmp_path, monkeypatch):
+    from worlds import kirbyam as world_module
+
+    battery = "Cell Phone Battery"
+    # Exercise the real early fallback and keep its one refill deterministic.
+    monkeypatch.setattr(world_module, "EARLY_REACHABLE_CHECK_THRESHOLD", 10_000)
+    monkeypatch.setattr(KirbyAmWorld, "get_filler_item_name", lambda _world: battery)
+    plans = [
+        {"item": battery, "location": check, "force": True}
+        for check in ("Room 1-CENTRAL_CIRCLE", "Room 1-01")
+    ]
+    player = _plando_kirby_yaml("First", planned=plans, enable_traps=True, trap_fill_percentage=100)
+    with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Cell Phone Battery'"):
+        generate_from_player_yamls(tmp_path, 526, player)
+    assert not list((tmp_path / "output").glob("*.zip"))
+
+
+@pytest.mark.parametrize("pooled_copies", [1, 2])
+@pytest.mark.parametrize("failed_pool_plans", [0, 1, 2])
+def test_pool_plando_distinguishes_optional_extra_with_identical_targets(
+    tmp_path, caplog, pooled_copies, failed_pool_plans,
+):
+    stone = "Stone Ability"
+    targets = ["Room 1-CENTRAL_CIRCLE", "Room 1-01"]
+    pool = {"item": stone} if pooled_copies == 1 else {"items": {stone: pooled_copies}}
+    plans = [
+        {**pool, "locations": targets, "force": True},
+        {"item": stone, "locations": targets, "force": False, "from_pool": False},
+    ]
+    options = {}
+    if failed_pool_plans:
+        # An optional plan can draw its candidate from the pool and return it
+        # when its only target is excluded. It places no lock of its own.
+        excluded_check = "Room 1-02"
+        options["exclude_locations"] = [excluded_check]
+        plans.extend(
+            {"item": stone, "location": excluded_check, "force": False} for _ in range(failed_pool_plans)
+        )
+    player = _plando_kirby_yaml("First", planned=plans, **options)
+    if pooled_copies == 2:
+        # The forced plan fills both targets, one with a synthetic Stone.
+        # A matching optional plan does not prove that it placed anything.
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Stone Ability'"):
+            generate_from_player_yamls(tmp_path, 526, player)
+        assert "Could not remove Stone Ability" in caplog.text
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, 526, player)
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"][1]
+    code = KirbyAmWorld.item_name_to_id[stone]
+    assert {check for check, award in locations.items() if award[:2] == (code, 1)} == {
+        mw.get_location(target, 1).address for target in targets
+    }
+    assert not mw.get_unfilled_locations()
+    assert "Could not remove" not in caplog.text
+
+
+def test_plando_capacity_counts_a_shared_observed_lock_once():
+    from ..items import _unmatched_plando_claims
+
+    stone = "Stone Ability"
+    shared, *other = [KirbyAmLocation(1, f"Check {index}", index) for index in range(1, 5)]
+    targets = [{shared}, {shared}, set(other)]
+    observed = {location: (1, stone) for location in [shared, *other]}
+    claims = Counter({(index, stone): 1 for index in range(len(targets))})
+
+    # Three blocks can name four locks, but only two simultaneous placements
+    # are possible: the first pair competes for the same physical check.
+    assert _unmatched_plando_claims(claims, targets, observed, set(observed)).total() == 1
+
+
+@pytest.mark.parametrize("seed", [4, 526])
+@pytest.mark.parametrize("synthetic", [False, True])
+@pytest.mark.parametrize("dead_pool_plan", [False, True])
+def test_pool_plando_mixed_names_share_one_block_budget(tmp_path, caplog, seed, synthetic, dead_pool_plan):
+    stone, sword = "Stone Ability", "Sword Ability"
+    targets = ["Room 1-CENTRAL_CIRCLE", "Room 1-01", "Room 1-02", "Room 1-10"]
+    plans = [
+        {"items": {stone: 2 if synthetic else 1, sword: 1}, "count": 3 if synthetic else 1,
+         "locations": targets, "force": True},
+        *({"item": item, "locations": targets, "force": False, "from_pool": False} for item in (stone, sword)),
+    ]
+    options = {}
+    if dead_pool_plan:
+        check = "Room 1-17"
+        options["exclude_locations"] = [check]
+        plans.append({"items": {stone: 1, sword: 1}, "count": 1, "location": check, "force": False})
+    player = _plando_kirby_yaml("First", planned=plans, **options)
+    if synthetic:
+        with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Stone Ability'"):
+            generate_from_player_yamls(tmp_path, seed, player)
+        assert "Could not remove Stone Ability" in caplog.text
+        assert not list((tmp_path / "output").glob("*.zip"))
+        return
+
+    mw = generate_from_player_yamls(tmp_path, seed, player)
+    archive, = (tmp_path / "output").glob("*.zip")
+    locations = load_multidata_from_archive(archive)["locations"][1]
+    codes = {KirbyAmWorld.item_name_to_id[name] for name in (stone, sword)}
+    assert Counter(award[0] for award in locations.values() if award[0] in codes) == dict.fromkeys(codes, 2)
+    assert sum(locations[mw.get_location(check, 1).address][0] in codes for check in targets) == 3
+    assert "Could not remove" not in caplog.text
+    assert not mw.get_unfilled_locations()
+
+
+def test_plando_pool_capacity_can_reassign_required_locks_and_respects_name_caps():
+    from ..items import _PoolPlandoBlock, _max_optional_pool_locks
+
+    sword, stone = "Sword Ability", "Stone Ability"
+    required, first, second = [KirbyAmLocation(1, f"Check {index}", index) for index in range(1, 4)]
+    observed = {required: (1, sword), first: (1, stone), second: (1, stone)}
+    blocks = [
+        _PoolPlandoBlock(2, Counter({sword: 1, stone: 1}), set(observed)),
+        _PoolPlandoBlock(1, Counter({sword: 1}), {required}),
+    ]
+    # A Stone name quota still caps the two optional locks, even with two total
+    # places left. A tighter first block then has to move the required Sword.
+    assert _max_optional_pool_locks(blocks, observed, {required}, {first, second}) == 1
+    blocks[0] = _PoolPlandoBlock(1, blocks[0].offered, blocks[0].locations)
+    assert _max_optional_pool_locks(blocks, observed, {required}, {first, second}) == 1
+    assert _max_optional_pool_locks(blocks[:1], observed, {required}, {first, second}) == 0

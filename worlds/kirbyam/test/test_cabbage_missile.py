@@ -1,7 +1,6 @@
 """Finite Missile carry and local dry detonation only for the Chocolate chest."""
 
 import json
-from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 
+from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available, chocolate_policy_applies, finite_doo_graphs
 from .support import source_policy as permission_probe
@@ -20,7 +20,9 @@ from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes,
 from ..traversal import Position, SourcePolicy
 from ..master_source import CENTRAL_RETURN_EVENT
 from ..traversal_data import load_room_traversal, room_traversal_graph, room_traversal_targets, graph_items
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 from .test_mini_traversal import make_world
 from .test_traversal import policy
 
@@ -183,7 +185,7 @@ def test_actual_world_binds_only_chest_and_preserves_progression(
 @pytest.mark.parametrize('mode,pool,weight,ability', POLICIES)
 @pytest.mark.parametrize('gating', [0, 1])
 def test_actual_world_uncertain_enemy_policies_use_native_statues(monkeypatch, mode, pool, weight, ability, gating):
-    resolver = policy(mode, pool=pool, weight=weight, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight)
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', ability_randomization_no_ability_weight=weight)
     chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
@@ -208,17 +210,7 @@ def test_actual_world_uncertain_enemy_policies_use_native_statues(monkeypatch, m
 
 @pytest.mark.parametrize('gating,area_keys,health', [(0, 0, 100), (1, 0, 100), (0, 1, 500), (1, 1, 500)])
 def test_full_seed5_fill_uses_actual_policy_and_progression(tmp_path, monkeypatch, gating, area_keys, health):
-    import Main
-
-    generated = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        multiworld = main(*args, **kwargs)
-        generated.append(multiworld)
-        return multiworld
-
-    monkeypatch.setattr(Main, 'main', capture)
+    generated = capture_generated_worlds(monkeypatch)
     player = tmp_path / 'player.yaml'
     player.write_text(
         'name: Missile517\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'
@@ -228,7 +220,7 @@ def test_full_seed5_fill_uses_actual_policy_and_progression(tmp_path, monkeypatc
     archive = generate_archive_from_fixture(player, tmp_path / 'out', seed=5)
     decoded = load_multidata_from_archive(archive)
     raw = decoded['slot_data'][1]['enemy_copy_ability_policy']
-    assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == (
+    assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == current_expected_source_policy(
         json.loads(EVIDENCE.read_text())['source_policy'])
     assert SourcePolicy(raw).grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({'Missile'})
     assert decoded['locations'][1][3960511]

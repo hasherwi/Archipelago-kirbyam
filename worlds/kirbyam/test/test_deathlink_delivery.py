@@ -6,14 +6,22 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from NetUtils import NetworkItem
 
+from ..tracker import SEED_PROTOCOL_VERSIONS
 from .test_receipt_journal import make_client, tick
 from .test_reset_counter_gaps import Mailbox
+
+
+def sent_deaths(ctx):
+    return [packet for call in ctx.send_msgs.await_args_list for packet in call.args[0]
+            if packet["cmd"] == "Bounce" and "DeathLink" in packet.get("tags", ())]
 
 
 @pytest.fixture
 def deathlink_session(mock_bizhawk_context, deathlink_clock):
     ctx = mock_bizhawk_context
     ctx.server_seed_name = 'deathlink-ordering'
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    ctx.slot_data.update(SEED_PROTOCOL_VERSIONS, death_link=True)
     ctx.items_received = [NetworkItem(3860018, 3960301, 1)]
     client = make_client(ctx)
     client.on_package(ctx, "ReceivedItems", {"index": 0})
@@ -47,6 +55,7 @@ def deathlink_session(mock_bizhawk_context, deathlink_clock):
         stack.enter_context(patch.object(client, '_health_protocol_ready', AsyncMock(return_value=True)))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.read', side_effect=box.read))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.write', side_effect=box.write))
+        stack.enter_context(patch('worlds.kirbyam.client.bizhawk.guarded_write', side_effect=box.guarded_write))
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.display_message', display))
         yield client, ctx, box, hp, display
 

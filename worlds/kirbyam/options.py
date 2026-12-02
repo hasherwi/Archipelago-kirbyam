@@ -14,7 +14,6 @@ from Options import (
     PerGameCommonOptions,
     Range,
     Toggle,
-    Visibility,
 )
 
 from .colors import (
@@ -22,7 +21,7 @@ from .colors import (
     kirby_color_names_for_docs,
     load_kirby_colors,
 )
-from .data import data as kirby_data
+from .data import LocationCategory, data as kirby_data
 from .enemy_health_scaling import (
     ENEMY_HEALTH_MULTIPLIER_DEFAULT,
     ENEMY_HEALTH_MULTIPLIER_MAX,
@@ -56,12 +55,6 @@ class Goal(Choice):
     option_defeat_area_boss_count = 4
     option_full_completion = 5
     option_capture_the_flag = 6
-
-    # Issue #872 rename compatibility: the old configured-goal name had the
-    # same semantics, so accepting it as an alias is safe. The old hidden-random
-    # goal is deliberately not aliased because doing so would silently change an
-    # old YAML to the default configured boss; use configured_area_boss: random.
-    alias_defeat_configured_area_boss = option_defeat_area_boss
 
     @classmethod
     def get_option_name(cls, value: int) -> str:
@@ -256,7 +249,7 @@ class NoExtraLives(Toggle):
     Start with zero lives and clamp all extra-life gains to zero during gameplay.
       Starts after the tutorial. Off by default.
 
-      Yes, you can combine this with One-Hit Mode for an extra challenge.
+      For an extra challenge, set both Minimum Health and Maximum Health to 1.
     """
     display_name = "No Extra Lives"
     default = 0
@@ -382,21 +375,6 @@ class MaximumHealth(Range):
     default = MAXIMUM_HEALTH_DEFAULT
 
 
-class OneHitMode(Choice):
-    """Deprecated YAML compatibility alias; use Minimum Health / Maximum Health.
-
-    Exclude Vitality Counters maps to 1/1 and Include Vitality Counters to 1/5.
-    Nonzero legacy values retain their original precedence over custom bounds.
-    Generation normalizes them once; new slot data contains only health bounds.
-    """
-    display_name = "One-Hit Mode (legacy)"
-    visibility = Visibility.none
-    default = 0
-    option_off = 0
-    option_exclude_vitality_counters = 1
-    option_include_vitality_counters = 2
-
-
 class StartWithAllMaps(Toggle):
     """
     Start the game with all nine area maps already acquired.
@@ -467,8 +445,18 @@ class AreaKeys(DefaultOnToggle):
     display_name = "Area Keys"
 
 
+_OPTIONAL_ROOM_CHECK_COUNT = sum(
+    location.category == LocationCategory.ROOM_SANITY and "CoreLandmark" not in location.tags
+    for location in kirby_data.locations.values()
+)
+
+
 class RoomSanity(Toggle):
-    """Adds room-visit checks (for example, `Room X-*`). Off by default because it adds 263 locations."""
+    __doc__ = (
+        "Adds room-visit checks (for example, `Room X-*`). "
+        f"Off by default. Turning it on adds {_OPTIONAL_ROOM_CHECK_COUNT} locations "
+        "beyond the always-active core hub landmarks."
+    )
     display_name = "Room Sanity"
     default = 0
 
@@ -542,7 +530,6 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     maximum_health: MaximumHealth
 
-    one_hit_mode: OneHitMode
 
     ability_randomization_mode: AbilityRandomizationMode
 

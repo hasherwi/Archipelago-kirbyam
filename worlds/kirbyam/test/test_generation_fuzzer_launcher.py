@@ -420,7 +420,7 @@ def test_unconditional_phone_does_not_override_fuzz_profiles(room_sanity: str) -
     original = {"minimum_health": 2,
                 "maximum_health": 1, "enemy_health_multiplier": 200,
                 "ability_gating": "true", "ability_randomization_mode": "shuffled",
-                "one_hit_mode": "include_vitality_counters", "room_sanity": room_sanity}
+                "room_sanity": room_sanity}
     resolved = roll_triggers({game: original}, meta["triggers"], set())[game]
     assert resolved == {**original, "maximum_health": "random-range-2-6"}
 
@@ -605,7 +605,7 @@ def test_room16_classifier_rejects_changed_catalog_contract(
     rows = deepcopy(traversal_data.room_traversal_targets('switch'))
     row = next(row for row in rows if row['id'] == 'switch_533_room16')
     row[key] = value
-    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+    monkeypatch.setattr(traversal_data, 'room_traversal_target', lambda target_id: row)
     assert not launcher.classify_minimal_rejections(report, tmp_path, room16=True)['unsafe_rejected']
 
 
@@ -621,7 +621,7 @@ def test_room16_classifier_rejects_witness_with_attack_free_bypass(
     row = next(row for row in rows if row['id'] == 'switch_533_room16')
     routes = row['graphs']['hub4_entry']['routes']
     routes.append({key: value for key, value in routes[-1].items() if key != 'capability'})
-    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+    monkeypatch.setattr(traversal_data, 'room_traversal_target', lambda target_id: row)
 
     outcomes = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
     assert not outcomes['unsafe_rejected']
@@ -652,7 +652,7 @@ def test_room16_catalog_tier_change_controls_fuzzer_and_validator(
     rows = deepcopy(traversal_data.room_traversal_targets('switch'))
     row = next(row for row in rows if row['id'] == 'switch_533_room16')
     row['advanced_graphs'].remove('hub4_crash_entry')
-    monkeypatch.setattr(traversal_data, 'room_traversal_targets', lambda kind: rows)
+    monkeypatch.setattr(traversal_data, 'room_traversal_target', lambda target_id: row)
 
     after = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
     assert not after['unsafe_rejected']
@@ -862,7 +862,7 @@ def test_early_room16_requires_one_typed_terminal_trace(tmp_path: Path, mutation
 
 @pytest.mark.parametrize("mutation", [
     "none", "wrapper", "duplicate_trace", "foreign_wrapper", "budget", "advanced", "wrong_roster",
-    "wrong_cut", "omitted_proof", "retired_burning", "retired_missile", "retired_pegs",
+    "wrong_cut", "omitted_proof", "legacy_minny", "retired_burning", "retired_missile", "retired_pegs",
 ])
 def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutation: str, monkeypatch) -> None:
     from ..ability_randomization import build_enemy_copy_ability_policy
@@ -920,6 +920,8 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         options["advanced_logic"] = 1
     if mutation == "wrong_roster":
         raw["ability_randomization_no_ability_weight"] = weight + 1
+    if mutation == "legacy_minny":
+        raw["ability_randomization_minny"] = False
     if mutation == "wrong_cut":
         cut["available"] = 2
     message = ROSTER_REJECTION if mutation != "budget" else "KirbyAM bounded assignment search exhausted"

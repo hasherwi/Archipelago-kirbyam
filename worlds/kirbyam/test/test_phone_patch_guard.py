@@ -11,11 +11,11 @@ from zipfile import ZipFile
 import bsdiff4  # type: ignore[import-untyped]
 import pytest
 
-from worlds.Files import APTokenTypes
+from worlds.Files import APTokenTypes, InvalidDataError
 from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_LEGACY, ENEMY_SOURCE_CONFIG_ROM_OFFSET
 from ..enemy_health_scaling import BOSS_HEALTH_TABLE_OFFSET
-from ..phone_generation import PHONE_CONFIG_FILE
-from ..phone_protocol import PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, PHONE_MARKER, validate_phone_pairing
+from ..phone_protocol import PHONE_CONFIG_FILE
+from ..phone_protocol import PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, PHONE_MARKER
 from ..reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET
 from ..rom import (
     AREA_KEYS_CONFIG_ON, AREA_KEYS_CONFIG_ROM_OFFSET, ENEMY_HEALTH_MULTIPLIER_FILE,
@@ -23,7 +23,7 @@ from ..rom import (
     ROOM_VISIT_ART_CONFIG_ROM_OFFSET, ROOM_VISIT_ART_CORE_ONLY,
 )
 from ..conditional_routes import CANDY_FUSE as candy912_fuse
-from ..statue_seed import STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET
+from ..enemy_ability_runtime_patch import STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET
 from ..vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 
@@ -82,7 +82,8 @@ def synthetic_source(monkeypatch: pytest.MonkeyPatch) -> None:
 def _synthetic_patch(base_diff: bytes) -> KirbyAmProcedurePatch:
     patch = KirbyAmProcedurePatch(player=1, player_name="ROM-free Phone guard")
     patch.write_file("base_patch.bsdiff4", base_diff)
-    patch.write_file(PHONE_CONFIG_FILE, DISABLED_PHONE_CONFIG)
+    patch.write_file(PHONE_CONFIG_FILE, PHONE_ENABLED_CONFIG)
+    patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, PHONE_ENABLED_CONFIG[8:])
     patch.write_file(ENEMY_HEALTH_MULTIPLIER_FILE, (150).to_bytes(2, "little"))
     patch.write_token(APTokenTypes.WRITE, HEALTH_INITIAL_ROM_OFFSET, HEALTH_CONFIG)
     patch.write_token(APTokenTypes.WRITE, 0x100, b"synthetic token")
@@ -171,6 +172,7 @@ def test_archive_patch_dispatch_produces_valid_synthetic_output(
     KirbyAmProcedurePatch(str(archive)).patch(str(output))
 
     expected = bytearray(synthetic_post_base)
+    expected[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12] = PHONE_ENABLED_CONFIG
     expected[HEALTH_INITIAL_ROM_OFFSET:HEALTH_INITIAL_ROM_OFFSET + 4] = HEALTH_CONFIG
     expected[0x100:0x10F] = b"synthetic token"
     expected[BOSS_HEALTH_TABLE_OFFSET:BOSS_HEALTH_TABLE_OFFSET + 2] = (12).to_bytes(2, "little")
@@ -181,7 +183,7 @@ def test_archive_patch_dispatch_produces_valid_synthetic_output(
 
 @pytest.mark.parametrize("existing_output", [False, True], ids=["absent-output", "existing-output"])
 @pytest.mark.parametrize("base,relative_offset,payload", [
-    ("disabled", 8, b"\1\0\0\0"),
+    ("disabled", 8, bytes(4)),
     ("disabled", 8, b"\0\1\0\0"),
     ("disabled", 0, b"X"),
     ("disabled", 6, b"2"),
@@ -210,19 +212,20 @@ def test_archive_rejects_invalid_phone_without_creating_or_overwriting_output(
         assert not output.exists()
 
 
-def test_historical_manifest_and_legacy_client_do_not_gain_new_guard(
-        tmp_path: Path, synthetic_source: None, synthetic_bsdiffs: dict[str, bytes]) -> None:
-    """Old archives execute their saved procedure; this guard is not retroactive."""
+def test_historical_manifest_is_rejected_before_reading_source_or_overwriting_output(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, synthetic_bsdiffs: dict[str, bytes]) -> None:
+    def no_source(cls):
+        pytest.fail("an obsolete archive should be rejected before reading the base ROM")
+
+    monkeypatch.setattr(KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(no_source))
     patch = _synthetic_patch(synthetic_bsdiffs["marker-free"])
     patch.procedure = HISTORICAL_PROCEDURE
     archive = _write_archive(patch, tmp_path)
     output = tmp_path / "synthetic-legacy.gba"
-    loaded = KirbyAmProcedurePatch(str(archive))
-    loaded.patch(str(output))
-    assert [(name, args) for name, args in loaded.procedure] == HISTORICAL_PROCEDURE
-    config = output.read_bytes()[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12]
-    assert config == bytes(12)
-    assert validate_phone_pairing({}, config) == 0
+    output.write_bytes(b"keep me")
+    with pytest.raises(InvalidDataError, match="unsupported KirbyAM patch procedure"):
+        KirbyAmProcedurePatch(str(archive)).patch(str(output))
+    assert output.read_bytes() == b"keep me"
 
 
 @pytest.mark.parametrize("existing_output", [False, True])

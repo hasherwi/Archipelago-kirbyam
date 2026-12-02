@@ -12,15 +12,26 @@ from pathlib import Path
 from collections.abc import Sequence
 from typing import Any
 
-from .narcolepsy import NARCOLEPSY_ITEM_ID
-from .random_teleport import RANDOM_TELEPORT_ITEM_ID
+from .data import data
 
-# Delivery semantics must not follow AP progression/filler classification.
-TRANSIENT_ITEM_IDS = frozenset({
-    3860001,  # 1 Up
-    3860026, 3860027, 3860028, 3860029, 3860030, 3860031,  # Consumables
-    3860032, 3860033, 3860034, 3860035, 3860036, 3860300, NARCOLEPSY_ITEM_ID, RANDOM_TELEPORT_ITEM_ID,  # Transient traps
-})
+# Native receipt behavior is catalog metadata, independent of AP classification.
+TRANSIENT_ITEM_IDS = frozenset(item.item_id for item in data.items.values() if item.transient_receipt)
+
+CANDY_ITEM_ID = data.item_key_to_id["INVINCIBILITY_CANDY"]
+# Retail gUnk_0835105C[1:9]; patch construction verifies this table.
+CANDY_EXCLUDED_ROOMS = frozenset((801, 324, 710, 417, 822, 219, 516, 738, 129))
+
+NARCOLEPSY_ITEM_ID = data.item_key_to_id["TRAP_NARCOLEPSY"]
+NARCOLEPSY_ITEM_NAME = data.items[NARCOLEPSY_ITEM_ID].label
+NARCOLEPSY_ROM_MARKER_OFFSET = 0x0100FFC0
+NARCOLEPSY_ROM_MARKER = b"APN1"
+
+
+def candy_delivery_ready(room: int, task: int, flags: int, hp: int) -> bool:
+    """Wait until the native effect can start, without replacing active Candy."""
+    return (0 <= room <= 899 and room not in CANDY_EXCLUDED_ROOMS
+            and 0x03000000 <= task < 0x03008000 and task % 4 == 0
+            and hp > 0 and not flags & 0x40)
 
 
 def receipt_key(items: Sequence[Any], index: int) -> str:

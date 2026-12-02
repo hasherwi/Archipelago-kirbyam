@@ -11,7 +11,7 @@ from BaseClasses import Item, ItemClassification, Location
 import pytest
 from worlds.Files import APTokenTypes
 
-from ..data import LocationCategory, data, load_json_data
+from ..data import LocationCategory, _parse_item_catalog, data, load_json_data
 from ..items import KirbyAmItem
 from ..locations import KirbyAmLocation
 from ..options import AbilityRandomizationMode
@@ -25,10 +25,9 @@ from ..reward_art_config import (
     reward_art_location_key,
 )
 from ..reward_art_types import (
-    KIRBY_CONSUMABLE_ART_BY_ITEM_CODE,
     KIRBY_NATIVE_ART_BY_ITEM_CODE,
-    KIRBY_STATUE_ART_BY_ITEM_CODE,
     RewardArt,
+    _catalog_reward_art,
     reward_art_for_item,
 )
 from ..rom import KirbyAmProcedurePatch, write_tokens
@@ -333,8 +332,30 @@ def test_unknown_local_kirby_item_and_unsupported_item_keep_generic() -> None:
     assert not _variants(build_reward_art_config((outbound, outbound_copy_room)))
 
 
+@pytest.mark.parametrize(("field", "bad"), [
+    ("transient_receipt", 1),
+    ("transient_receipt", "true"),
+    ("reward_art", 4),
+    ("reward_art", None),
+    ("reward_art", ""),
+])
+def test_item_catalog_rejects_malformed_delivery_metadata(field, bad) -> None:
+    row = dict(load_json_data("items.json")["BATTERY"], **{field: bad})
+    with pytest.raises(ValueError, match=field):
+        _parse_item_catalog({"BATTERY": row})
+
+
+@pytest.mark.parametrize("variant", ["BATERI", "GEM", "TRAP"])
+def test_item_catalog_rejects_unknown_or_contextual_art_names(variant) -> None:
+    row = {**load_json_data("items.json")["BATTERY"], "reward_art": variant}
+    items, _, _ = _parse_item_catalog({"BATTERY": row})
+    with pytest.raises(ValueError, match="Invalid Kirby reward art"):
+        _catalog_reward_art(items)
+
+
 def test_consumable_art_registry_matches_the_seven_native_items() -> None:
-    assert {art: data.items[code].label for code, art in KIRBY_CONSUMABLE_ART_BY_ITEM_CODE.items()} == {
+    assert {art: data.items[code].label for code, art in KIRBY_NATIVE_ART_BY_ITEM_CODE.items()
+            if RewardArt.ONE_UP <= art <= RewardArt.BATTERY} == {
         RewardArt.ONE_UP: "1 Up",
         RewardArt.FOOD: "Small Food",
         RewardArt.DRINK: "Energy Drink",
@@ -451,7 +472,8 @@ def test_ability_art_registry_matches_native_statue_subtypes_only() -> None:
         if row["source_type"] == "statue" and row["native_room"] == 970
     }
     vanilla_names_to_runtime_id = load_json_data("abilities.json")
-    native = KIRBY_STATUE_ART_BY_ITEM_CODE
+    native = {code: art for code, art in KIRBY_NATIVE_ART_BY_ITEM_CODE.items()
+              if RewardArt.ABILITY_BEAM <= art <= RewardArt.ABILITY_PARASOL}
     assert len(native) == len(statue_abilities) == 19
 
     # Retail 0x2D1 variants 11–29 are grouped by object families 1, 2, 4,

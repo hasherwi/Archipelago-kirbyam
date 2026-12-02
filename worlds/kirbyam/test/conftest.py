@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any, Dict, Generator
 from unittest.mock import AsyncMock, Mock
 
+from worlds._bizhawk.context import AuthStatus
+
 from ..data import data
 
 
@@ -39,7 +41,43 @@ def _format_payload(payload: Any) -> Any:
     return payload
 
 
+def pytest_addoption(parser):
+    group = parser.getgroup("KirbyAM")
+    group.addoption("--kirby-exhaustive", action="store_true",
+                    help="Run every Kirby health and generation combination.")
+    group.addoption("--kirby-debug-log", action="store_true",
+                    help="Write the detailed Kirby test log, including passing tests.")
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    # Every source-policy case runs with every pair of binary option values.
+    # RoomSanity and Start With All Maps are XOR columns of the three bases,
+    # so all four value combinations occur for any pair of columns.
+    for fixture, size in (("mustard_map_profile", 4), ("mustard_map_with_maps", 5)):
+        if fixture not in metafunc.fixturenames:
+            continue
+        from itertools import product
+
+        if metafunc.config.getoption("--kirby-exhaustive"):
+            profiles = tuple(product((0, 1), repeat=size))
+        else:
+            pairwise = (
+                (gating, keys, statues, gating ^ keys, gating ^ statues)[:size]
+                for gating, keys, statues in product((0, 1), repeat=3)
+            )
+            # Pin all settings on, the exact ungated/keys-off Cutter live statue
+            # exception with either map setting, and maps precollected by itself.
+            pinned = (
+                (1, 1, 1, 1, 1), (0, 0, 1, 0, 0),
+                (0, 0, 1, 0, 1), (0, 0, 0, 0, 1),
+            )
+            profiles = tuple(dict.fromkeys((*pairwise, *(profile[:size] for profile in pinned))))
+        metafunc.parametrize(fixture, profiles, ids=lambda row: "-".join(map(str, row)))
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    if not config.getoption("--kirby-debug-log"):
+        return
     TEST_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     handler = logging.FileHandler(TEST_LOG_FILE, mode="w", encoding="utf-8")
@@ -86,8 +124,9 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     if handler is not None and handler not in root_logger.handlers:
         # Some tests may reconfigure root logging; keep the session file handler attached.
         root_logger.addHandler(handler)
-    root_logger.setLevel(logging.DEBUG)
-    TEST_LOGGER.info("START test=%s", item.nodeid)
+    if handler is not None:
+        root_logger.setLevel(logging.DEBUG)
+        TEST_LOGGER.info("START test=%s", item.nodeid)
 
 
 def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> None:
@@ -138,6 +177,9 @@ def mock_bizhawk_context() -> Mock:
     ctx.team = 0
     ctx.server_seed_name = "test_seed"
     ctx.auth = "test_auth_token"
+    ctx.server.socket.open = True
+    ctx.auth_status = AuthStatus.AUTHENTICATED
+    admit_test_slot(ctx)
 
     async def send_msgs_side_effect(messages):
         request_id = next(_IO_SEQUENCE)
@@ -163,7 +205,6 @@ def mock_bizhawk_context() -> Mock:
     ctx.send_msgs = AsyncMock(side_effect=send_msgs_side_effect)  # Mock the async send_msgs method
     ctx.bizhawk_ctx._send_message = AsyncMock(side_effect=bizhawk_send_side_effect)
     ctx.update_death_link = AsyncMock(return_value=None)
-    ctx.send_death = AsyncMock(return_value=None)
     TEST_LOGGER.debug(
         "client.context created slot=%s team=%s address=%s checked_locations=%s items_received=%s",
         ctx.slot,
@@ -348,4 +389,13 @@ def deathlink_clock(monkeypatch):
 @pytest.fixture
 def synthetic_slot_admission(monkeypatch):
     """Permit partial mock slots in connector tests that isolate post-admission behavior."""
-    monkeypatch.setattr("worlds.kirbyam.client._current_seed_slot", lambda _: True)
+    monkeypatch.setattr("worlds.kirbyam.client._current_seed_slot", lambda _slot, *, active_ids=None: True)
+
+
+def admit_test_slot(ctx):
+    """Simulate a Connected receipt in tests that bypass stock packet dispatch."""
+    from ..runtime_session import ConnectedSlot
+
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
+    assert ctx._kirby_connected_slot is not None

@@ -7,10 +7,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from ..client import KirbyAmClient
-from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS
+from ..client import KirbyAmClient, _CHALLENGE_RUNTIME_CONFIG_REVALIDATE_TICKS
+from ..vitality import resolve_vitality_plan
 from ..health import HealthRange, reconcile_health, resolve_health_range
-from ..options import KirbyAmOptions, MaximumHealth, MinimumHealth, OneHitMode, OPTION_GROUPS, RandomizeShards
+from ..options import KirbyAmOptions, MaximumHealth, MinimumHealth, OPTION_GROUPS, RandomizeShards
 from .test_item_pool import _build_world_for_create_items, _vitality_item_codes
 
 
@@ -36,14 +36,6 @@ def test_health_option_defaults_and_registration() -> None:
                 option.from_any(invalid)
 
 
-@pytest.mark.parametrize("minimum,maximum", VALID_RANGES)
-def test_all_supported_health_ranges(minimum: int, maximum: int) -> None:
-    resolved = resolve_health_range(minimum, maximum)
-    assert resolved.minimum == minimum
-    assert resolved.maximum == maximum
-    assert resolved.vitality_count == maximum - minimum
-
-
 @pytest.mark.parametrize("minimum,maximum,message", [
     (0, 4, "within 1..10"), (7, 11, "within 1..10"),
     (8, 7, "at least minimum_health"),
@@ -52,11 +44,6 @@ def test_all_supported_health_ranges(minimum: int, maximum: int) -> None:
 def test_invalid_health_ranges_are_rejected(minimum, maximum, message) -> None:
     with pytest.raises(ValueError, match=message):
         resolve_health_range(minimum, maximum)
-
-
-@pytest.mark.parametrize("mode,expected", [(1, HealthRange(1, 1)), (2, HealthRange(1, 5))])
-def test_legacy_one_hit_overrides_custom_pair(mode, expected) -> None:
-    assert resolve_health_range(10, 1, mode) == expected
 
 
 @pytest.mark.parametrize("shards", [RandomizeShards.option_vanilla, RandomizeShards.option_completely_random])
@@ -73,18 +60,6 @@ def test_custom_health_pool_contains_exact_unique_counter_prefix(shards, minimum
     assert actual == expected
     assert len(world.multiworld.itempool) == sum(location.item is None for location in locations)
     assert len(all_counter_codes) == 9  # Each upgrade has a unique identity.
-
-
-@pytest.mark.parametrize("mode,count", [
-    (OneHitMode.option_exclude_vitality_counters, 0),
-    (OneHitMode.option_include_vitality_counters, 4),
-])
-def test_one_hit_pool_ignores_custom_pair(mode, count) -> None:
-    world, _ = _build_world_for_create_items(RandomizeShards.option_completely_random, one_hit_mode=mode)
-    world.options.minimum_health = SimpleNamespace(value=10)
-    world.options.maximum_health = SimpleNamespace(value=1)
-    world.create_items()
-    assert sum(item.code in _vitality_item_codes() for item in world.multiworld.itempool) == count
 
 
 def test_custom_one_hp_filters_healing_and_health_traps() -> None:
@@ -118,13 +93,14 @@ def test_health_reconciliation(minimum, maximum, vitality, hp, max_hp, expected)
 
 
 @pytest.mark.asyncio
+@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
 async def test_client_guards_health_snapshot_and_retries_changed_state(mock_bizhawk_context) -> None:
     client = KirbyAmClient()
     client.initialize_client()
     mock_bizhawk_context.slot_data.update(minimum_health=8, maximum_health=10)
     initial = [b"\0\0", b"\x06", b"\x06"]
     dead = [b"\0\0", b"\0", b"\x06"]
-    responses = [[bytes(12)], initial, [bytes(12)], dead]
+    responses = [initial, dead]
     with patch("worlds.kirbyam.client.bizhawk.read", AsyncMock(side_effect=responses)), \
          patch("worlds.kirbyam.client.bizhawk.guarded_write", AsyncMock(side_effect=[False, True])) as write:
         await client._enforce_health_range(mock_bizhawk_context)
@@ -145,36 +121,43 @@ async def test_client_guards_health_snapshot_and_retries_changed_state(mock_bizh
     {"minimum_health": 1, "maximum_health": 10},
     {"minimum_health": None, "maximum_health": 10},
 ])
-async def test_client_does_not_touch_default_legacy_or_invalid_ranges(mock_bizhawk_context, slot_data) -> None:
+async def test_client_does_not_touch_no_protocol_or_invalid_ranges(mock_bizhawk_context, slot_data) -> None:
     client = KirbyAmClient()
     client.initialize_client()
     mock_bizhawk_context.slot_data = slot_data
     with patch("worlds.kirbyam.client.bizhawk.read", AsyncMock(return_value=[bytes(12)])) as read, \
          patch("worlds.kirbyam.client.bizhawk.guarded_write", AsyncMock()) as write:
         await client._enforce_health_range(mock_bizhawk_context)
-    read.assert_awaited_once_with(
-        mock_bizhawk_context.bizhawk_ctx, [(PHONE_CONFIG_BUS_ADDRESS, 12, "System Bus")])
+    read.assert_not_awaited()  # Missing protocol metadata fails before connector I/O.
     write.assert_not_awaited()
 
 
-@pytest.mark.parametrize("minimum,maximum,mode", [
-    (minimum, maximum, "off") for minimum, maximum in VALID_RANGES
-] + [(10, 1, "include_vitality_counters"), (10, 1, "exclude_vitality_counters")])
-def test_custom_health_yaml_generates_patch_and_slot_data(tmp_path: Path, minimum, maximum, mode) -> None:
+# PR smoke crosses both extrema, equal/no-upgrade and varying ranges, and
+# the default. The exhaustive run restores all 55 pairs at the same entry point.
+_ARCHIVE_SMOKE_RANGES = ((1, 1), (1, 10), (2, 3), (3, 5), (6, 6), (6, 10), (9, 10), (10, 10))
+
+
+def pytest_generate_tests(metafunc):
+    if "health_yaml_range" in metafunc.fixturenames:
+        ranges = VALID_RANGES if metafunc.config.getoption("--kirby-exhaustive") else _ARCHIVE_SMOKE_RANGES
+        metafunc.parametrize("health_yaml_range", ranges, ids=[f"{low}-{high}" for low, high in ranges])
+
+
+def test_custom_health_yaml_generates_patch_and_slot_data(tmp_path: Path, health_yaml_range) -> None:
+    minimum, maximum = health_yaml_range
     import zipfile
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
 
     player_file = tmp_path / "health.yaml"
     player_file.write_text(
         "name: Health Test\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
-        f"  minimum_health: {minimum}\n  maximum_health: {maximum}\n  one_hit_mode: {mode}\n",
+        f"  minimum_health: {minimum}\n  maximum_health: {maximum}\n",
         encoding="utf-8",
     )
     archive = generate_archive_from_fixture(player_file, tmp_path / "output", seed=778)
     decoded = load_multidata_from_archive(archive)
     slot_data = decoded["slot_data"][1]
-    expected_mode = {"off": 0, "exclude_vitality_counters": 1, "include_vitality_counters": 2}[mode]
-    expected_range = resolve_health_range(minimum, maximum, expected_mode)
+    expected_range = resolve_health_range(minimum, maximum)
     assert slot_data["minimum_health"] == expected_range.minimum
     assert slot_data["maximum_health"] == expected_range.maximum
     assert "one_hit_mode" not in slot_data
@@ -209,3 +192,41 @@ def test_invalid_health_pair_fails_early_before_generation(minimum: int, maximum
     report = json.loads(diagnostic.removeprefix(GENERATION_DIAGNOSTIC))
     assert (report["kind"], report["stage"]) == ("invalid_settings", "option_validation")
     assert (report["profile"]["minimum_health"], report["profile"]["maximum_health"]) == (minimum, maximum)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('minimum,maximum', [(1, 1), (1, 10), (6, 6), (6, 10), (10, 10)])
+async def test_new_health_bounds_drive_native_trap_policy(mock_bizhawk_context, minimum, maximum):
+    ctx = mock_bizhawk_context
+    ctx.slot_data = {'minimum_health': minimum, 'maximum_health': maximum, 'no_extra_lives': False}
+    client = KirbyAmClient()
+    client.initialize_client()
+    memory = {}
+
+    async def write(_ctx, requests):
+        for address, value, _domain in requests:
+            memory[address] = value
+
+    async def read(_ctx, requests):
+        return [memory.get(address, bytes(size)) for address, size, _domain in requests]
+
+    with patch('worlds.kirbyam.client.bizhawk.write', side_effect=write), \
+         patch('worlds.kirbyam.client.bizhawk.read', side_effect=read):
+        for _ in range(2):
+            # Native cold boot initializes both config words to the sentinel.
+            for key in ('one_hit_mode_runtime', 'no_extra_lives_runtime'):
+                memory[client._transport_addr(key)] = b'\xff' * 4
+            for _tick in range(_CHALLENGE_RUNTIME_CONFIG_REVALIDATE_TICKS):
+                await client._sync_challenge_runtime_config(ctx)
+            assert int.from_bytes(memory[client._transport_addr('one_hit_mode_runtime')], 'little') == (minimum == 1)
+    assert resolve_vitality_plan(minimum, maximum).count == maximum - minimum
+
+
+@pytest.mark.asyncio
+async def test_invalid_canonical_bounds_do_not_write_trap_policy(mock_bizhawk_context):
+    client = KirbyAmClient()
+    client.initialize_client()
+    mock_bizhawk_context.slot_data = {'minimum_health': 8, 'maximum_health': 3}
+    with patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as write:
+        await client._sync_challenge_runtime_config(mock_bizhawk_context)
+    write.assert_not_awaited()

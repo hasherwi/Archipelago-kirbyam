@@ -3,277 +3,329 @@
     "label": "1 Up",
     "classification": "FILLER",
     "item_id": 3860001,
-    "tags": ["Filler", "Life"]
+    "tags": ["Filler", "Life"],
+    "transient_receipt": true,
+    "reward_art": "ONE_UP"
   },
   "SMALL_FOOD": {
     "label": "Small Food",
     "classification": "FILLER",
     "item_id": 3860026,
-    "tags": ["Filler", "Consumable", "Health"]
+    "tags": ["Filler", "Consumable", "Health"],
+    "transient_receipt": true,
+    "reward_art": "FOOD"
   },
   "ENERGY_DRINK": {
     "label": "Energy Drink",
     "classification": "FILLER",
     "item_id": 3860030,
-    "tags": ["Filler", "Consumable", "Health"]
+    "tags": ["Filler", "Consumable", "Health"],
+    "transient_receipt": true,
+    "reward_art": "DRINK"
   },
   "HUNK_OF_MEAT": {
     "label": "Hunk of Meat",
     "classification": "FILLER",
     "item_id": 3860031,
-    "tags": ["Filler", "Consumable", "Health"]
+    "tags": ["Filler", "Consumable", "Health"],
+    "transient_receipt": true,
+    "reward_art": "MEAT"
   },
   "BATTERY": {
     "label": "Cell Phone Battery",
     "classification": "USEFUL",
     "item_id": 3860027,
-    "tags": ["Filler", "Consumable", "Battery"]
+    "tags": ["Filler", "Consumable", "Battery"],
+    "transient_receipt": true,
+    "reward_art": "BATTERY"
   },
   "MAX_TOMATO": {
     "label": "Max Tomato",
     "classification": "FILLER",
     "item_id": 3860028,
-    "tags": ["Filler", "Consumable", "Health"]
+    "tags": ["Filler", "Consumable", "Health"],
+    "transient_receipt": true,
+    "reward_art": "TOMATO"
   },
   "INVINCIBILITY_CANDY": {
     "label": "Invincibility Candy",
     "classification": "FILLER",
     "item_id": 3860029,
-    "tags": ["Filler", "Consumable", "Invincibility"]
+    "tags": ["Filler", "Consumable", "Invincibility"],
+    "transient_receipt": true,
+    "reward_art": "CANDY"
   },
   "TRAP_HEALTH_DOWN": {
     "label": "Health Down Trap",
     "_comment": "This trap reduces the player's health by 2, but never kills Kirby (minimum HP is 1). Disabled by one-hit mode runtime.",
     "classification": "TRAP",
     "item_id": 3860032,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "TRAP_LIFE_DOWN": {
     "label": "Life Down Trap",
     "_comment": "This trap reduces the player's life by 1 if lives > 0. Disabled by no-extra-lives runtime.",
     "classification": "TRAP",
     "item_id": 3860033,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "TRAP_BOMB": {
     "label": "Bomb Trap",
     "_comment": "This trap sets the player's health to 0, killing them.",
     "classification": "TRAP",
     "item_id": 3860034,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "TRAP_BATTERY_DRAIN": {
     "label": "Battery Drain Trap",
     "_comment": "This trap sets the player's battery to 0.",
     "classification": "TRAP",
     "item_id": 3860035,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "TRAP_LIFE_WIPEOUT": {
     "label": "Life Wipeout Trap",
     "_comment": "This trap sets the player's lives to 0.",
     "classification": "TRAP",
     "item_id": 3860036,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "AREA_KEY_1": {
     "label": "Rainbow Route - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860056,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_RAINBOW"
   },
   "AREA_KEY_2": {
     "label": "Moonlight Mansion - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860041,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_MOONLIGHT"
   },
   "AREA_KEY_3": {
     "label": "Cabbage Cavern - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860042,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_CABBAGE"
   },
   "AREA_KEY_4": {
     "label": "Mustard Mountain - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860043,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_MUSTARD"
   },
   "AREA_KEY_5": {
     "label": "Carrot Castle - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860044,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_CARROT"
   },
   "AREA_KEY_6": {
     "label": "Olive Ocean - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860045,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_OLIVE"
   },
   "AREA_KEY_7": {
     "label": "Peppermint Palace - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860046,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_PEPPERMINT"
   },
   "AREA_KEY_8": {
     "label": "Radish Ruins - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860047,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_RADISH"
   },
   "AREA_KEY_9": {
     "label": "Candy Constellation - Area Key",
     "classification": "PROGRESSION",
     "item_id": 3860048,
-    "tags": ["AreaKeys", "Unique"]
+    "tags": ["AreaKeys", "Unique"],
+    "reward_art": "KEY_CANDY"
   },
   "TRAP_HUB_TELEPORT": {
     "label": "Hub Teleport Trap",
     "_comment": "Returns Kirby to the Rainbow Route hub when native room-transition state is safe. Defers during scripts and transitions.",
     "classification": "TRAP",
     "item_id": 3860300,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "TRAP_NARCOLEPSY": {
     "label": "Narcolepsy",
     "classification": "TRAP",
     "item_id": 3860301,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "TRAP_RANDOM_TELEPORT": {
     "label": "Random Teleport Trap",
     "classification": "TRAP",
     "item_id": 3860302,
-    "tags": ["Trap"]
+    "tags": ["Trap"],
+    "transient_receipt": true
   },
   "SHARD_1": {
     "label": "Mustard Mountain - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860002,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "SHARD_2": {
     "label": "Moonlight Mansion - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860003,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "SHARD_3": {
     "label": "Candy Constellation - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860004,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "SHARD_4": {
     "label": "Olive Ocean - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860005,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "SHARD_5": {
     "label": "Peppermint Palace - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860006,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "SHARD_6": {
     "label": "Cabbage Cavern - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860007,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "SHARD_7": {
     "label": "Carrot Castle - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860008,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "SHARD_8": {
     "label": "Radish Ruins - Mirror Shard",
     "classification": "PROGRESSION",
     "item_id": 3860009,
-    "tags": ["Shards", "Unique"]
+    "tags": ["Shards", "Unique"],
+    "reward_art": "SHARD"
   },
   "MAP_RAINBOW_ROUTE": {
     "label": "Rainbow Route - Map",
     "classification": "USEFUL",
     "item_id": 3860024,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_RAINBOW"
   },
   "MAP_MUSTARD_MOUNTAIN": {
     "label": "Mustard Mountain - Map",
     "classification": "USEFUL",
     "item_id": 3860010,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_MUSTARD"
   },
   "MAP_MOONLIGHT_MANSION": {
     "label": "Moonlight Mansion - Map",
     "classification": "USEFUL",
     "item_id": 3860011,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_MOONLIGHT"
   },
   "MAP_CANDY_CONSTELLATION": {
     "label": "Candy Constellation - Map",
     "classification": "USEFUL",
     "item_id": 3860012,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_CANDY"
   },
   "MAP_OLIVE_OCEAN": {
     "label": "Olive Ocean - Map",
     "classification": "USEFUL",
     "item_id": 3860013,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_OLIVE"
   },
   "MAP_PEPPERMINT_PALACE": {
     "label": "Peppermint Palace - Map",
     "classification": "USEFUL",
     "item_id": 3860014,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_PEPPERMINT"
   },
   "MAP_CABBAGE_CAVERN": {
     "label": "Cabbage Cavern - Map",
     "classification": "USEFUL",
     "item_id": 3860015,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_CABBAGE"
   },
   "MAP_CARROT_CASTLE": {
     "label": "Carrot Castle - Map",
     "classification": "USEFUL",
     "item_id": 3860016,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_CARROT"
   },
   "MAP_RADISH_RUINS": {
     "label": "Radish Ruins - Map",
     "classification": "USEFUL",
     "item_id": 3860017,
-    "tags": ["Maps", "Useful", "Unique"]
+    "tags": ["Maps", "Useful", "Unique"],
+    "reward_art": "MAP_RADISH"
   },
   "VITALITY_COUNTER_1": {
     "label": "Carrot Castle - Vitality Counter",
     "classification": "USEFUL",
     "item_id": 3860018,
-    "tags": ["Vitality", "Useful", "Unique"]
+    "tags": ["Vitality", "Useful", "Unique"],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_2": {
     "label": "Olive Ocean - Vitality Counter",
     "classification": "USEFUL",
     "item_id": 3860019,
-    "tags": ["Vitality", "Useful", "Unique"]
+    "tags": ["Vitality", "Useful", "Unique"],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_3": {
     "label": "Radish Ruins - Vitality Counter",
     "classification": "USEFUL",
     "item_id": 3860020,
-    "tags": ["Vitality", "Useful", "Unique"]
+    "tags": ["Vitality", "Useful", "Unique"],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_4": {
     "label": "Candy Constellation - Vitality Counter",
     "classification": "USEFUL",
     "item_id": 3860021,
-    "tags": ["Vitality", "Useful", "Unique"]
+    "tags": ["Vitality", "Useful", "Unique"],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_5": {
     "label": "Vitality Counter #5",
@@ -283,7 +335,8 @@
       "Vitality",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_6": {
     "label": "Vitality Counter #6",
@@ -293,7 +346,8 @@
       "Vitality",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_7": {
     "label": "Vitality Counter #7",
@@ -303,7 +357,8 @@
       "Vitality",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_8": {
     "label": "Vitality Counter #8",
@@ -313,7 +368,8 @@
       "Vitality",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_9": {
     "label": "Vitality Counter #9",
@@ -323,37 +379,43 @@
       "Vitality",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "VITALITY"
   },
   "SOUND_PLAYER": {
     "label": "Sound Player",
     "classification": "USEFUL",
     "item_id": 3860025,
-    "tags": ["SoundPlayer", "Useful", "Unique"]
+    "tags": ["SoundPlayer", "Useful", "Unique"],
+    "reward_art": "SOUND_PLAYER"
   },
   "LEVER_WALL_MOONLIGHT_MANSION_2_11": {
     "label": "Moonlight Mansion 2-11 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860037,
-    "tags": ["Levers", "Progression", "Unique"]
+    "tags": ["Levers", "Progression", "Unique"],
+    "reward_art": "LEVER_WALL"
   },
   "LEVER_WALL_OLIVE_OCEAN_6_13": {
     "label": "Olive Ocean 6-13 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860038,
-    "tags": ["Levers", "Progression", "Unique"]
+    "tags": ["Levers", "Progression", "Unique"],
+    "reward_art": "LEVER_WALL"
   },
   "LEVER_WALL_CARROT_CASTLE_5_12": {
     "label": "Carrot Castle 5-05 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860039,
-    "tags": ["Levers", "Progression", "Unique"]
+    "tags": ["Levers", "Progression", "Unique"],
+    "reward_art": "LEVER_WALL"
   },
   "LEVER_WALL_RADISH_RUINS_8_12": {
     "label": "Radish Ruins 8-12 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860040,
-    "tags": ["Levers", "Progression", "Unique"]
+    "tags": ["Levers", "Progression", "Unique"],
+    "reward_art": "LEVER_WALL"
   },
   "SPRAY_PAINT_01": {
     "label": "Spray Paint #1",
@@ -363,7 +425,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_01"
   },
   "SPRAY_PAINT_02": {
     "label": "Spray Paint #2",
@@ -373,7 +436,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_02"
   },
   "SPRAY_PAINT_03": {
     "label": "Spray Paint #3",
@@ -383,7 +447,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_03"
   },
   "SPRAY_PAINT_04": {
     "label": "Spray Paint #4",
@@ -393,7 +458,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_04"
   },
   "SPRAY_PAINT_05": {
     "label": "Spray Paint #5",
@@ -403,7 +469,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_05"
   },
   "SPRAY_PAINT_06": {
     "label": "Spray Paint #6",
@@ -413,7 +480,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_06"
   },
   "SPRAY_PAINT_07": {
     "label": "Spray Paint #7",
@@ -423,7 +491,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_07"
   },
   "SPRAY_PAINT_08": {
     "label": "Spray Paint #8",
@@ -433,7 +502,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_08"
   },
   "SPRAY_PAINT_09": {
     "label": "Spray Paint #9",
@@ -443,7 +513,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_09"
   },
   "SPRAY_PAINT_10": {
     "label": "Spray Paint #10",
@@ -453,7 +524,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_10"
   },
   "SPRAY_PAINT_11": {
     "label": "Spray Paint #11",
@@ -463,7 +535,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_11"
   },
   "SPRAY_PAINT_12": {
     "label": "Spray Paint #12",
@@ -473,7 +546,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_12"
   },
   "SPRAY_PAINT_13": {
     "label": "Spray Paint #13",
@@ -483,7 +557,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_13"
   },
   "SPRAY_PAINT_14": {
     "label": "Spray Paint #14",
@@ -493,7 +568,8 @@
       "SprayPaint",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "PAINT_14"
   },
   "MUSIC_SHEET_01": {
     "label": "Music Sheet #1",
@@ -503,7 +579,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_01"
   },
   "MUSIC_SHEET_02": {
     "label": "Music Sheet #2",
@@ -513,7 +590,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_02"
   },
   "MUSIC_SHEET_03": {
     "label": "Music Sheet #3",
@@ -523,7 +601,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_03"
   },
   "MUSIC_SHEET_04": {
     "label": "Music Sheet #4",
@@ -533,7 +612,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_04"
   },
   "MUSIC_SHEET_05": {
     "label": "Music Sheet #5",
@@ -543,7 +623,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_05"
   },
   "MUSIC_SHEET_06": {
     "label": "Music Sheet #6",
@@ -553,7 +634,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_06"
   },
   "MUSIC_SHEET_07": {
     "label": "Music Sheet #7",
@@ -563,7 +645,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_07"
   },
   "MUSIC_SHEET_08": {
     "label": "Music Sheet #8",
@@ -573,7 +656,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_08"
   },
   "MUSIC_SHEET_09": {
     "label": "Music Sheet #9",
@@ -583,7 +667,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_09"
   },
   "MUSIC_SHEET_10": {
     "label": "Music Sheet #10",
@@ -593,7 +678,8 @@
       "MusicSheet",
       "Useful",
       "Unique"
-    ]
+    ],
+    "reward_art": "SHEET_10"
   },
   "HUB_CONNECTION_RAINBOW_ROUTE_EAST": {
     "label": "Rainbow Route East - Hub Connection",
@@ -603,7 +689,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_MOONLIGHT_MANSION": {
     "label": "Moonlight Mansion - Hub Connection",
@@ -613,7 +700,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_RAINBOW_ROUTE_SOUTH": {
     "label": "Rainbow Route South - Hub Connection",
@@ -623,7 +711,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_CABBAGE_CAVERN_CENTER": {
     "label": "Cabbage Cavern Center - Hub Connection",
@@ -633,7 +722,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_RAINBOW_ROUTE_WEST": {
     "label": "Rainbow Route West - Hub Connection",
@@ -643,7 +733,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_CARROT_CASTLE": {
     "label": "Carrot Castle - Hub Connection",
@@ -653,7 +744,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_RAINBOW_ROUTE_NORTH": {
     "label": "Rainbow Route North - Hub Connection",
@@ -663,7 +755,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_MUSTARD_MOUNTAIN": {
     "label": "Mustard Mountain - Hub Connection",
@@ -673,7 +766,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_CABBAGE_CAVERN_WEST": {
     "label": "Cabbage Cavern West - Hub Connection",
@@ -683,7 +777,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_RADISH_RUINS": {
     "label": "Radish Ruins - Hub Connection",
@@ -693,7 +788,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_PEPPERMINT_PALACE_EAST": {
     "label": "Peppermint Palace East - Hub Connection",
@@ -703,7 +799,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_PEPPERMINT_PALACE_WEST": {
     "label": "Peppermint Palace West - Hub Connection",
@@ -713,7 +810,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_CABBAGE_CAVERN_EAST": {
     "label": "Cabbage Cavern East - Hub Connection",
@@ -723,7 +821,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_OLIVE_OCEAN": {
     "label": "Olive Ocean - Hub Connection",
@@ -733,7 +832,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_CANDY_CONSTELLATION": {
     "label": "Candy Constellation - Hub Connection",
@@ -743,7 +843,8 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_STARTING_MIRROR": {
     "label": "Room 1-01 Mirror - Hub Connection",
@@ -753,168 +854,196 @@
       "HubConnections",
       "Progression",
       "Unique"
-    ]
+    ],
+    "reward_art": "HUB_SWITCH"
   },
   "ABILITY_UNLOCK_FIRE": {
     "label": "Fire Ability",
     "classification": "PROGRESSION",
     "item_id": 3860101,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_FIRE"
   },
   "ABILITY_UNLOCK_ICE": {
     "label": "Ice Ability",
     "classification": "USEFUL",
     "item_id": 3860102,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_ICE"
   },
   "ABILITY_UNLOCK_BURNING": {
     "label": "Burning Ability",
     "classification": "PROGRESSION",
     "item_id": 3860103,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_BURNING"
   },
   "ABILITY_UNLOCK_WHEEL": {
     "label": "Wheel Ability",
     "classification": "PROGRESSION",
     "item_id": 3860104,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_WHEEL"
   },
   "ABILITY_UNLOCK_PARASOL": {
     "label": "Parasol Ability",
     "classification": "USEFUL",
     "item_id": 3860105,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_PARASOL"
   },
   "ABILITY_UNLOCK_CUTTER": {
     "label": "Cutter Ability",
     "classification": "PROGRESSION",
     "item_id": 3860106,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_CUTTER"
   },
   "ABILITY_UNLOCK_BEAM": {
     "label": "Beam Ability",
     "classification": "PROGRESSION",
     "item_id": 3860107,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_BEAM"
   },
   "ABILITY_UNLOCK_STONE": {
     "label": "Stone Ability",
     "classification": "PROGRESSION",
     "item_id": 3860108,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_STONE"
   },
   "ABILITY_UNLOCK_BOMB": {
     "label": "Bomb Ability",
     "classification": "PROGRESSION",
     "item_id": 3860109,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_BOMB"
   },
   "ABILITY_UNLOCK_THROW": {
     "label": "Throw Ability",
     "classification": "USEFUL",
     "item_id": 3860110,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_THROW"
   },
   "ABILITY_UNLOCK_SLEEP": {
     "label": "Sleep Ability",
     "classification": "FILLER",
     "item_id": 3860111,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_SLEEP"
   },
   "ABILITY_UNLOCK_COOK": {
     "label": "Cook Ability",
     "classification": "USEFUL",
     "item_id": 3860112,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_COOK"
   },
   "ABILITY_UNLOCK_LASER": {
     "label": "Laser Ability",
     "classification": "PROGRESSION",
     "item_id": 3860113,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_LASER"
   },
   "ABILITY_UNLOCK_UFO": {
     "label": "UFO Ability",
     "classification": "PROGRESSION",
     "item_id": 3860114,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_UFO"
   },
   "ABILITY_UNLOCK_SPARK": {
     "label": "Spark Ability",
     "classification": "USEFUL",
     "item_id": 3860115,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_SPARK"
   },
   "ABILITY_UNLOCK_TORNADO": {
     "label": "Tornado Ability",
     "classification": "USEFUL",
     "item_id": 3860116,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_TORNADO"
   },
   "ABILITY_UNLOCK_HAMMER": {
     "label": "Hammer Ability",
     "classification": "PROGRESSION",
     "item_id": 3860117,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_HAMMER"
   },
   "ABILITY_UNLOCK_SWORD": {
     "label": "Sword Ability",
     "classification": "PROGRESSION",
     "item_id": 3860118,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_SWORD"
   },
   "ABILITY_UNLOCK_CUPID": {
     "label": "Cupid Ability",
     "classification": "PROGRESSION",
     "item_id": 3860119,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_CUPID"
   },
   "ABILITY_UNLOCK_FIGHTER": {
     "label": "Fighter Ability",
     "classification": "USEFUL",
     "item_id": 3860120,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_FIGHTER"
   },
   "ABILITY_UNLOCK_MAGIC": {
     "label": "Magic Ability",
     "classification": "USEFUL",
     "item_id": 3860121,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_MAGIC"
   },
   "ABILITY_UNLOCK_SMASH": {
     "label": "Smash Ability",
     "classification": "PROGRESSION",
     "item_id": 3860122,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_SMASH"
   },
   "ABILITY_UNLOCK_MINI": {
     "label": "Mini Ability",
     "classification": "PROGRESSION",
     "item_id": 3860123,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_MINI"
   },
   "ABILITY_UNLOCK_CRASH": {
     "label": "Crash Ability",
     "classification": "USEFUL",
     "item_id": 3860124,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_CRASH"
   },
   "ABILITY_UNLOCK_MISSILE": {
     "label": "Missile Ability",
     "classification": "USEFUL",
     "item_id": 3860125,
-    "tags": ["Abilities", "Unique"]
+    "tags": ["Abilities", "Unique"],
+    "reward_art": "ABILITY_MISSILE"
   },
   "COPY_ABILITY_ROOM_ACCESS": {
     "label": "Copy Ability Room Access",
     "classification": "PROGRESSION",
     "item_id": 3860500,
-    "tags": ["RoomAccess"]
+    "tags": ["RoomAccess"],
+    "reward_art": "KEY_COPY_ROOM"
   },
   "PHONE_A_FRIEND": {
     "label": "Phone a Friend",
     "classification": "PROGRESSION",
     "item_id": 3860501,
-    "tags": ["Phone", "Unique"]
+    "tags": ["Phone", "Unique"],
+    "reward_art": "PHONE"
   }
 }

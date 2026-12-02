@@ -16,7 +16,6 @@ import io
 import collections
 import importlib
 import logging
-import re
 import warnings
 import pathlib
 
@@ -44,11 +43,7 @@ if typing.TYPE_CHECKING:
 
 
 def tuplize_version(version: str) -> Version:
-    # Accept prerelease/build suffixes (e.g. 0.6.0-rc7) when parsing manifest versions.
-    numeric_parts = [int(match.group(0)) for match in re.finditer(r"\d+", version)]
-    while len(numeric_parts) < 3:
-        numeric_parts.append(0)
-    return Version(*numeric_parts[:3])
+    return Version(*(int(piece) for piece in version.split(".")))
 
 
 class Version(typing.NamedTuple):

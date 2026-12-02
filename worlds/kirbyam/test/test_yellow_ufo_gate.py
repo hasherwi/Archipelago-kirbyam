@@ -11,12 +11,15 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 from test.general import setup_multiworld
 
+from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data
 from ..traversal import Grant, SourcePolicy
 from ..traversal_data import load_room_traversal, room_traversal_graph, room_traversal_targets
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 from .test_mini_traversal import make_world
 from .test_traversal import policy
 
@@ -40,7 +43,7 @@ def target_row():
 @pytest.mark.parametrize('gating', [0, 1])
 @pytest.mark.parametrize('statues', [0, 1])
 def test_actual_world_guaranteed_source_policy(monkeypatch, mode, pool, weight, applies, gating, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues, minny=False)
+    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     set_rule_test_policy(monkeypatch, lambda *a, **kw: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', ability_randomization_statues=statues,
                        ability_randomization_no_ability_weight=weight)
@@ -200,7 +203,6 @@ def test_actual_full_generation_seed8_at_one_hp(
     from .support.source_policy import keep_historical_room16_assignment
 
     keep_historical_room16_assignment(monkeypatch)
-    import Main
     from .. import build_enemy_copy_ability_policy, check_accessibility
     from .support.check_accessibility import audit_local_checks
 
@@ -221,15 +223,7 @@ def test_actual_full_generation_seed8_at_one_hp(
 
     # Observe real draws without replacing policies, RNG inputs or validators.
     monkeypatch.setattr('worlds.kirbyam.build_enemy_copy_ability_policy', counted_builder)
-    generated = []
-    main = Main.main
-
-    def capture(*args, **kwargs):
-        mw = main(*args, **kwargs)
-        generated.append(mw)
-        return mw
-
-    monkeypatch.setattr(Main, 'main', capture)
+    generated = capture_generated_worlds(monkeypatch)
     player = tmp_path / 'player.yaml'
     player.write_text(
         'name: Yellow\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'
@@ -266,7 +260,7 @@ def test_actual_full_generation_seed8_at_one_hp(
     # Keep the exact historical native UFO policy for the no-statue controls.
     applies = applies and not statues
     if applies:
-        assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == (
+        assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == current_expected_source_policy(
             json.loads(EVIDENCE.read_text())['source_policy'])
     expected_ability = 'Spark' if mode == 0 else ('Cupid' if statues else 'UFO')
     assert SourcePolicy(raw).grant('SPARKY', lambda _: True).guaranteed == frozenset({expected_ability})
@@ -275,7 +269,10 @@ def test_actual_full_generation_seed8_at_one_hp(
 
         assert not YellowCupidContract.validate_profile(mw.worlds[1])
         assert builder_calls == 259
-        assert hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
+        # The frozen digest predates removal of the invariant Minny setting.
+        assert "ability_randomization_minny" not in raw
+        recorded = dict(raw, ability_randomization_minny=False)
+        assert hashlib.sha256(json.dumps(recorded, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
             '5ab3fe3fa14867ce5b7bdddfd8a50613ffef93f61e354a9ae6be745ef37303be'
         )
     assert rules.target_applies(target_row(), SourcePolicy(raw)) is applies

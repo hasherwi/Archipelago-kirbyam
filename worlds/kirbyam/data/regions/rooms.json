@@ -2207,8 +2207,7 @@
                   "ability_gating": 1,
                   "room_sanity": 0,
                   "enemy_health_multiplier": 100,
-                  "minimum_health": 6,
-                  "one_hit_mode": 0
+                  "minimum_health": 6
                 }
               },
               "witnesses": [
@@ -12716,8 +12715,7 @@
                   "ability_gating": 0,
                   "room_sanity": 0,
                   "enemy_health_multiplier": 100,
-                  "minimum_health": 6,
-                  "one_hit_mode": 0
+                  "minimum_health": 6
                 }
               },
               "witnesses": [
@@ -12812,9 +12810,7 @@
                 "fixed_source_modes": [
                   1
                 ],
-                "fixture_options": {
-                  "enemy_health_multiplier": 100
-                }
+                "requires_guaranteed_witness": true
               },
               "witnesses": [
                 {
@@ -16163,7 +16159,7 @@
                   "source_key": "SPARKY",
                   "ability": "Cupid"
                 },
-                "policy_sha256": "1b5321f57d0ed75ed938aaeda8889ab5c9d5439a3cac7c6df5a5b634bdb21ac0",
+                "policy_sha256": "a93917a41ac7c0e90b6260583208111436609b5bc31bb09c808936de09f6c538",
                 "fixture_options": {
                   "ability_randomization_mode": 1,
                   "ability_gating": 0,
@@ -16171,7 +16167,6 @@
                   "minimum_health": 6,
                   "maximum_health": 6,
                   "enemy_health_multiplier": 100,
-                  "one_hit_mode": 0,
                   "area_keys": 0,
                   "room_sanity": 1,
                   "advanced_logic": 0
@@ -16179,7 +16174,7 @@
                 "fixture_only_options": [
                   "minimum_health",
                   "maximum_health",
-                  "one_hit_mode"
+                  "enemy_health_multiplier"
                 ],
                 "any_boolean_options": [
                   "room_sanity",

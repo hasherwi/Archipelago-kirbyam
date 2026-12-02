@@ -14,7 +14,7 @@ import pytest
 
 from ..health import resolve_health_range
 from ..vitality import (
-    HEALTH_ROM_TITLE, LEGACY_ROM_TITLE, VITALITY_ITEM_IDS, VitalityPlan,
+    HEALTH_ROM_TITLE, VITALITY_ITEM_IDS, VitalityPlan,
     authoritative_health, decode_health_config, history_mask, partial_receipt,
     remaining_pool, replace_owned_bits, resolve_vitality_plan, validate_health_protocol,
 )
@@ -64,11 +64,11 @@ def test_partial_replay_loaded_save_then_fresh_items(minimum, maximum):
         assert increases == plan.count - saved
 
 
-def test_defaults_one_hit_ids_and_legacy_gate():
+def test_default_and_fixed_health_ids():
     assert resolve_vitality_plan().item_ids == (3860018, 3860019, 3860020, 3860021)
     assert resolve_vitality_plan(1, 10).item_ids[-5:] == tuple(range(3860224, 3860229))
-    assert resolve_vitality_plan(10, 1, 1) == VitalityPlan(1, 1)
-    assert resolve_vitality_plan(10, 1, 2) == VitalityPlan(1, 5)
+    assert resolve_vitality_plan(1, 1) == VitalityPlan(1, 1)
+    assert resolve_vitality_plan(1, 5) == VitalityPlan(1, 5)
     assert remaining_pool(VitalityPlan(6, 6), 100, 20)[0] == remaining_pool(VitalityPlan(6, 10), 100, 20)[0] + 4
     assert resolve_health_range(1, 10).vitality_count == 9
     catalog = json.loads((WORLD / "data/items.json").read_text())
@@ -84,12 +84,19 @@ def test_invalid_bounds(minimum, maximum):
         VitalityPlan(minimum, maximum)
 
 
+@pytest.mark.parametrize("minimum,maximum", [(6, 10), (2, 3), (1, 1), (1, 5)])
+def test_world_health_and_vitality_plan_resolve_same_bounds(minimum, maximum):
+    bounds = resolve_health_range(minimum, maximum)
+    plan = resolve_vitality_plan(minimum, maximum)
+    assert (plan.minimum, plan.maximum, plan.count) == (bounds.minimum, bounds.maximum, bounds.vitality_count)
+
+
 def test_protocol_fail_closed():
-    assert len(HEALTH_ROM_TITLE) == len(LEGACY_ROM_TITLE) == 12
+    assert len(HEALTH_ROM_TITLE) == 12
     plan = VitalityPlan(1, 10)
     validate_health_protocol(HEALTH_ROM_TITLE, plan.config_word, 2, plan)
     for title, config, version in (
-        (LEGACY_ROM_TITLE, plan.config_word, 2),
+        (b"AGB KIRBY AM", plan.config_word, 2),
         (HEALTH_ROM_TITLE, plan.config_word, 1),
         (HEALTH_ROM_TITLE, 0xA9020000, 2),
         (HEALTH_ROM_TITLE, VitalityPlan(6, 10).config_word, 2),
@@ -219,14 +226,11 @@ def test_native_patch_plan_rejects_unknown_code_and_targets():
 def test_real_pool_builder_with_shipping_format2_catalog( minimum, maximum, shards):
     """Exercise real catalog and pool code across ranges and option modifiers."""
     from BaseClasses import ItemClassification
-    from .. import KirbyAmWorld
-    from ..data import data, ItemData
-    from ..health import HealthRange
     from .test_item_pool import _build_world_for_create_items
 
-    for one_hit, maps, no_lives, gating in product(range(3), range(2), range(2), range(2)):
-        plan = resolve_vitality_plan(minimum, maximum, one_hit)
-        world, locations = _build_world_for_create_items(shards, one_hit_mode=one_hit,
+    for maps, no_lives, gating in product(range(2), repeat=3):
+        plan = resolve_vitality_plan(minimum, maximum)
+        world, locations = _build_world_for_create_items(shards,
                                                         start_with_all_maps=maps, enable_traps=1,
                                                         trap_fill_percentage=25)
         world.options.no_extra_lives = SimpleNamespace(value=no_lives)

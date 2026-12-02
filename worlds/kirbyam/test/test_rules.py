@@ -143,9 +143,10 @@ def test_dark_mind_goal_requires_dark_mind_event() -> None:
     assert completion_fn(_FakeState({"Defeat Dark Mind"}))
 
 
-def test_goal_configured_legacy_name_aliases_to_consolidated_area_boss_mode() -> None:
+def test_goal_configured_requires_current_name() -> None:
     assert Goal.from_text("defeat_area_boss").value == Goal.option_defeat_area_boss
-    assert Goal.from_text("defeat_configured_area_boss").value == Goal.option_defeat_area_boss
+    with pytest.raises(KeyError):
+        Goal.from_text("defeat_configured_area_boss")
 
 
 def test_removed_hidden_random_goal_requires_explicit_two_option_replacement() -> None:
@@ -474,13 +475,18 @@ def test_room_subareas_preserve_two_way_and_one_way_transitions() -> None:
 
 
 def test_room_reachability_from_start() -> None:
-    from ..rules import _reachable_rooms_from
-
-    # Include compiled logical entry routing and singleton room-check sinks;
-    # the raw JSON adjacency omits those synthetic regions.
     from ..data import data
-    topology = {name: {"exits": list(region.exits)} for name, region in data.regions.items()}
-    reachable = _reachable_rooms_from("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", topology)
+
+    # Inspect compiled logical entry routing and singleton room-check sinks;
+    # the raw JSON adjacency omits those synthetic regions.
+    reachable: set[str] = set()
+    pending = ["REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"]
+    while pending:
+        room = pending.pop()
+        if room in reachable:
+            continue
+        reachable.add(room)
+        pending.extend(data.regions[room].exits)
 
     assert "REGION_RAINBOW_ROUTE/ROOM_1_41__LOGIC__TOP_MUSTARD" in reachable
     assert "REGION_RAINBOW_ROUTE/ROOM_1_41__LOGIC__EAST_MOONLIGHT" in reachable
@@ -519,30 +525,25 @@ def test_room_reachability_from_start() -> None:
     assert "REGION_CANDY_CONSTELLATION/ROOM_9_20" in reachable
 
 
-def test_room_sanity_binding_optional() -> None:
-    from ..data import load_json_data
-    from ..rules import _bind_room_sanity_locations
+@pytest.mark.parametrize("enabled", [0, 1])
+def test_room_sanity_binding_optional(enabled: int) -> None:
+    from test.general import setup_multiworld
 
-    room_regions = load_json_data("regions/rooms.json")
+    from ..data import LocationCategory, data
 
-    central_locations_before = room_regions["REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"]["locations"].copy()
-
-    _bind_room_sanity_locations(room_regions, enable_room_sanity=False)
-    assert (
-        room_regions["REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"].get("locations", [])
-        == central_locations_before
-    )
-
-    _bind_room_sanity_locations(room_regions, enable_room_sanity=True)
-    assert "ROOM_SANITY_1_CENTRAL_CIRCLE" in room_regions["REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"]["locations"]
-    assert "ROOM_SANITY_1_WARP" in room_regions["REGION_RAINBOW_ROUTE/ROOM_1_WARP"]["locations"]
-    assert "ROOM_SANITY_2_WARP" in room_regions["REGION_MOONLIGHT_MANSION/ROOM_2_WARP"]["locations"]
-    assert "ROOM_SANITY_4_WARP" in room_regions["REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP"]["locations"]
-    assert "ROOM_SANITY_5_WARP" in room_regions["REGION_CARROT_CASTLE/ROOM_5_WARP"]["locations"]
-    assert "ROOM_SANITY_7_WARP" in room_regions["REGION_PEPPERMINT_PALACE/ROOM_7_WARP"]["locations"]
-    assert "ROOM_SANITY_9_WARP" in room_regions["REGION_CANDY_CONSTELLATION/ROOM_9_WARP"]["locations"]
-    assert "ROOM_SANITY_10_01" not in room_regions.get("REGION_DIMENSION_MIRROR/ROOM_10_01", {}).get("locations", [])
-    assert "ROOM_SANITY_0_01" not in room_regions.get("REGION_TUTORIAL/ROOM_0_01", {}).get("locations", [])
+    multiworld = setup_multiworld([KirbyAmWorld], steps=("generate_early", "create_regions"),
+                                  options={"room_sanity": enabled, "area_keys": 0}, seed=526)
+    actual = {loc.address: loc for loc in multiworld.get_locations(1)}
+    room_checks = {loc.location_id: loc for loc in data.locations.values()
+                   if loc.category == LocationCategory.ROOM_SANITY}
+    expected = {address for address, loc in room_checks.items() if enabled or "CoreLandmark" in loc.tags}
+    assert set(actual) & room_checks.keys() == expected
+    if enabled:
+        for key in ("ROOM_SANITY_1_CENTRAL_CIRCLE", *(f"ROOM_SANITY_{area}_WARP" for area in (1, 2, 4, 5, 7, 9))):
+            room_check = data.locations[key]
+            assert actual[room_check.location_id].name == room_check.label
+    assert "ROOM_SANITY_10_01" not in data.locations
+    assert "ROOM_SANITY_0_01" not in data.locations
 
 
 ALL_SHARDS = {
@@ -945,51 +946,19 @@ def test_stake_gated_transitions_come_from_room_exit_requirements() -> None:
     assert set(get_stake_gated_transition_entrance_names()) == annotated
 
 
-def test_stake_gated_transitions_ignore_non_stake_non_exit_mismatch_warning() -> None:
-    rooms_payload = {
-        "REGION_TEST/ROOM_A": {
-            "exits": ["REGION_TEST/ROOM_B"],
-            "transitions": [
-                {
-                    "destination_room": "REGION_TEST/ROOM_MISSING",
-                    "ability_gate": "CanCutRopes",
-                },
-                {
-                    "destination_room": "REGION_TEST/ROOM_MISSING",
-                    "ability_gate": "CanPoundPegs",
-                },
-            ],
-        }
-    }
+def test_stake_summary_detects_alternative_without_making_it_mandatory(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from ..data import data
 
-    with patch("worlds.kirbyam.rules.load_json_data", return_value=rooms_payload), \
-         patch("worlds.kirbyam.rules.logger.warning") as warning_log:
-        assert get_stake_gated_transition_entrance_names() == ()
-        warning_log.assert_called_once_with(
-            "Stake transition override references non-exit edge: %s -> %s",
-            "REGION_TEST/ROOM_A",
-            "REGION_TEST/ROOM_MISSING",
-        )
-
-
-def test_stake_gated_transitions_rejects_invalid_exit_shapes() -> None:
-    import pytest
-
-    rooms_payload = {
-        "REGION_TEST/ROOM_A": {
-            "exits": None,
-            "transitions": [
-                {
-                    "destination_room": "REGION_TEST/ROOM_B",
-                    "ability_gate": "CanPoundPegs",
-                }
-            ],
-        }
-    }
-
-    with patch("worlds.kirbyam.rules.load_json_data", return_value=rooms_payload), \
-         pytest.raises(TypeError, match="exits must be a list or object"):
-        get_stake_gated_transition_entrance_names()
+    requirement = {"any": ["can_pound_pegs", "can_climb"]}
+    monkeypatch.setattr(data, "regions", {
+        "A": SimpleNamespace(exit_requirements={"B": requirement}),
+        "B": SimpleNamespace(exit_requirements={}),
+    })
+    assert get_stake_gated_transition_entrance_names() == ("A -> B",)
+    monkeypatch.setattr("worlds.kirbyam.rules._allow_pending_ability_gate", lambda *_: False)
+    assert not evaluate_room_logic_requirement("can_pound_pegs", _FakeState(), 1)
+    assert evaluate_room_logic_requirement(requirement, _FakeState(), 1)
 
 
 def test_lever_rooms_define_four_lever_events() -> None:
@@ -1085,3 +1054,33 @@ def test_json_goal_contract_rejects_invalid_references(invalid):
         payload["dark_mind_prerequisite_event"] = "Not a real event"
     with pytest.raises(ValueError):
         parse_goal_catalog(payload)
+
+
+def test_slot_rooms_preserve_authored_metadata_without_exposing_runtime_compartments() -> None:
+    from test.general import setup_multiworld
+
+    from ..data import data, format_room_region_label, load_json_data
+
+    multiworld = setup_multiworld([KirbyAmWorld], steps=("generate_early", "create_regions"),
+                                  options={"room_sanity": 0}, seed=526)
+    world = multiworld.worlds[1]
+    rooms = world.fill_slot_data()["rooms"]
+    source = load_json_data("regions/rooms.json")
+    assert isinstance(source, dict)
+    assert set(rooms) == set(source)
+    assert set(data.regions) - set(rooms)
+    for name, definition in source.items():
+        metadata = definition.get("room_sanity") or {}
+        if not metadata and isinstance(definition.get("locations"), dict):
+            metadata = definition["locations"].get("room_sanity", {})
+        assert rooms[name] == {
+            "label": definition.get("label") or format_room_region_label(name),
+            "exits": list(definition.get("exits", [])),
+            "parent_region": name.partition("/")[0] if "/" in name else "",
+            "room_sanity_location_id": metadata.get("location_id"),
+        }
+
+    # A per-slot caller can edit its copy without mutating the canonical metadata.
+    hub = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+    rooms[hub]["exits"].clear()
+    assert world.fill_slot_data()["rooms"][hub]["exits"] == list(source[hub]["exits"])

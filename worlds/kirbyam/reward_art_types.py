@@ -1,11 +1,10 @@
 """Stable item-art variants shared by the generator and KirbyAM client."""
+from collections.abc import Mapping
 from enum import IntEnum
 
 from BaseClasses import Item, ItemClassification
 
-from .area_keys import RAINBOW_ROUTE_AREA_KEY_ID
-from .data import data
-from .vitality import VITALITY_ITEM_IDS
+from .data import ItemData, data
 
 
 class RewardArt(IntEnum):
@@ -99,84 +98,20 @@ CUSTOM_STATUE_ART_MARKER = b"APSTA01\0"
 CUSTOM_STATUE_REWARDS = frozenset(range(RewardArt.ABILITY_SLEEP, RewardArt.ABILITY_CRASH + 1))
 
 
-KIRBY_CONSUMABLE_ART_BY_ITEM_CODE = {
-    3860001: RewardArt.ONE_UP,
-    3860026: RewardArt.FOOD,
-    3860030: RewardArt.DRINK,
-    3860031: RewardArt.MEAT,
-    3860028: RewardArt.TOMATO,
-    3860029: RewardArt.CANDY,
-    3860027: RewardArt.BATTERY,
-}
+def _catalog_reward_art(items: Mapping[int, ItemData]) -> dict[int, RewardArt]:
+    """Resolve authored names to the fixed on-wire art enum."""
+    result = {}
+    for code, item in items.items():
+        if item.reward_art is None:
+            continue
+        variant = RewardArt.__members__.get(item.reward_art)
+        if variant is None or variant in (RewardArt.GEM, RewardArt.TRAP):
+            raise ValueError(f"Invalid Kirby reward art {item.reward_art!r} for {item.label!r}")
+        result[code] = variant
+    return result
 
 
-# Native statue subtype order: CopyAbilityObject1 (0x92), then 2/3/4.
-# Baseline ROM inventory for room 970 contains each of these 19 variants.
-KIRBY_STATUE_ART_BY_ITEM_CODE = {
-    3860107: RewardArt.ABILITY_BEAM,
-    3860103: RewardArt.ABILITY_BURNING,
-    3860113: RewardArt.ABILITY_LASER,
-    3860101: RewardArt.ABILITY_FIRE,
-    3860108: RewardArt.ABILITY_STONE,
-    3860120: RewardArt.ABILITY_FIGHTER,
-    3860109: RewardArt.ABILITY_BOMB,
-    3860116: RewardArt.ABILITY_TORNADO,
-    3860104: RewardArt.ABILITY_WHEEL,
-    3860102: RewardArt.ABILITY_ICE,
-    3860115: RewardArt.ABILITY_SPARK,
-    3860125: RewardArt.ABILITY_MISSILE,
-    3860122: RewardArt.ABILITY_SMASH,
-    3860110: RewardArt.ABILITY_THROW,
-    3860117: RewardArt.ABILITY_HAMMER,
-    3860118: RewardArt.ABILITY_SWORD,
-    3860106: RewardArt.ABILITY_CUTTER,
-    3860119: RewardArt.ABILITY_CUPID,
-    3860105: RewardArt.ABILITY_PARASOL,
-}
-
-
-
-KIRBY_AREA_KEY_ART_BY_ITEM_CODE = {
-    RAINBOW_ROUTE_AREA_KEY_ID: RewardArt.KEY_RAINBOW,
-    **{3860041 + n: RewardArt(RewardArt.KEY_MOONLIGHT + n) for n in range(8)},
-}
-
-
-KIRBY_CUSTOM_STATUE_ART_BY_ITEM_CODE = {
-    3860111: RewardArt.ABILITY_SLEEP,
-    3860112: RewardArt.ABILITY_COOK,
-    3860114: RewardArt.ABILITY_UFO,
-    3860121: RewardArt.ABILITY_MAGIC,
-    3860123: RewardArt.ABILITY_MINI,
-    3860124: RewardArt.ABILITY_CRASH,
-}
-
-
-KIRBY_NATIVE_ART_BY_ITEM_CODE = {
-    **KIRBY_CONSUMABLE_ART_BY_ITEM_CODE,
-    **KIRBY_STATUE_ART_BY_ITEM_CODE,
-    **KIRBY_AREA_KEY_ART_BY_ITEM_CODE,
-    3860500: RewardArt.KEY_COPY_ROOM,
-    **KIRBY_CUSTOM_STATUE_ART_BY_ITEM_CODE,
-    3860024: RewardArt.MAP_RAINBOW,
-    3860011: RewardArt.MAP_MOONLIGHT,
-    3860015: RewardArt.MAP_CABBAGE,
-    3860010: RewardArt.MAP_MUSTARD,
-    3860016: RewardArt.MAP_CARROT,
-    3860013: RewardArt.MAP_OLIVE,
-    3860014: RewardArt.MAP_PEPPERMINT,
-    3860017: RewardArt.MAP_RADISH,
-    3860012: RewardArt.MAP_CANDY,
-    3860025: RewardArt.SOUND_PLAYER,
-    **dict.fromkeys(VITALITY_ITEM_IDS, RewardArt.VITALITY),
-    **{3860200 + index: RewardArt(RewardArt.PAINT_01 + index) for index in range(14)},
-    **{3860214 + index: RewardArt(RewardArt.SHEET_01 + index) for index in range(10)},
-    **dict.fromkeys(range(3860002, 3860010), RewardArt.SHARD),
-    3860501: RewardArt.PHONE,
-    # Hub Connections all share the native Big Switch asset, including optional connections.
-    **{code: RewardArt.HUB_SWITCH for code, item in data.items.items() if "HubConnections" in item.tags},
-    **dict.fromkeys(range(3860037, 3860041), RewardArt.LEVER_WALL),
-}
+KIRBY_NATIVE_ART_BY_ITEM_CODE = _catalog_reward_art(data.items)
 
 
 def reward_art_for_item(item: Item | None, location_player: int) -> RewardArt:

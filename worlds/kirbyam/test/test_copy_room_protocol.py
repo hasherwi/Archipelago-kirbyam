@@ -25,7 +25,8 @@ def _raw(slot: int = 0, epoch: int = 7, owned: int = 0) -> bytes:
 
 
 def test_protocol_requires_native_layout_and_explicit_capability() -> None:
-    assert protocol.copy_room_slot_version({}) == 0
+    with pytest.raises(ValueError):
+        protocol.copy_room_slot_version({})
     assert protocol.copy_room_slot_version({"copy_ability_room_protocol_version": 2}) == 2
     invalid_slots: tuple[dict[str, Any], ...] = (
         {"copy_ability_room_protocol_version": True}, {"copy_ability_room_protocol_version": 1},
@@ -127,8 +128,6 @@ def test_saved_grant_is_permanent_across_complete_history_replay(
 @pytest.mark.parametrize("key,before,after", [
     ("copy_ability_room_protocol_version", 2, 0),
     ("copy_ability_room_protocol_version", 2, 2.0),
-    ("shared_save_protocol_version", 0, 1),
-    ("shared_save_protocol_version", 0, False),
     ("starting_copy_ability_room_access", True, False),
     ("starting_copy_ability_room_access", True, 1),
 ])

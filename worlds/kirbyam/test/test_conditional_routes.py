@@ -133,7 +133,7 @@ def test_wheel_live_statue_keeps_exact_recorded_route_and_fixture():
             "ability_randomization_mode": 2, "ability_randomization_statues": 1,
             "ability_randomization_no_ability_weight": 100, "area_keys": 0,
             "ability_gating": 1, "room_sanity": 0, "enemy_health_multiplier": 100,
-            "minimum_health": 6, "one_hit_mode": 0,
+            "minimum_health": 6,
         },
     }
     graph = rules.graph(name)
@@ -153,7 +153,7 @@ def test_wheel_live_statue_keeps_exact_recorded_route_and_fixture():
 
 @pytest.mark.parametrize("option,value", [
     ("ability_randomization_no_ability_weight", 101),
-    ("ability_gating", 2), ("one_hit_mode", True),
+    ("ability_gating", 2),
     ("minimum_health", 0), ("enemy_health_multiplier", 0),
 ])
 def test_wheel_live_statue_rejects_out_of_range_fixture_options(option, value):

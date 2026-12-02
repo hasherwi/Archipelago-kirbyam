@@ -185,7 +185,10 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(monkeypatch:
     assert not target.can_reach(state)
 
 
-def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("target", ["metal_216_chest", TARGET])
+def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(
+    monkeypatch: pytest.MonkeyPatch, target: str,
+) -> None:
     from .. import logic_aware_shuffle, wheel_traversal
     from ..ability_randomization import build_enemy_copy_ability_policy
 
@@ -195,7 +198,8 @@ def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(mon
         key: value for key, value in good.items() if key != "seed"}
     monkeypatch.setattr(logic_aware_shuffle, "PEG_ROUTES", ())
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda _: True)
-    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
+    row = next(row for row in room_traversal_targets("metal") if row["id"] == target)
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     calls: list[int] = []
 
     def candidate() -> dict[str, Any]:
@@ -283,7 +287,9 @@ def test_east_statue_hammer_exact_712_generator_and_tracker(monkeypatch, tmp_pat
         assert resolver.grant("STATUE:353901", lambda _: True).guaranteed == {"Hammer"}
         assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(target)
         for missing in owned:
-            assert not graph.evaluate(resolver, owned - {missing}, True, advanced_logic=False).reaches(target)
+            assert graph.evaluate(resolver, owned - {missing}, bool(gating), advanced_logic=False).reaches(target) is (
+                not gating and missing == "Hammer Ability"
+            ), missing
         for omitted in (timed, metal):
             blocked = replace(graph, routes=tuple(route for route in graph.routes if route != omitted))
             assert not blocked.evaluate(resolver, owned, False).reaches(target)
@@ -353,7 +359,7 @@ def test_short_upper_batty_smash_matches_generator_and_tracker(tmp_path, monkeyp
         assert any(pos.node == mirror.target and pos.carried_room_transitions == 1 for pos in result.positions)
         for missing in required:
             assert not graph.evaluate(resolver, owned - {missing}, bool(gating)).reaches(mirror.target)
-        assert not graph.evaluate(resolver, frozenset(required), True).reaches(mirror.target)
+        assert graph.evaluate(resolver, frozenset(required), bool(gating)).reaches(mirror.target) is (not gating)
         for omitted in (timed, bank, mirror):
             blocked = replace(graph, routes=tuple(r for r in graph.routes if r != omitted))
             assert not blocked.evaluate(resolver, owned, False).reaches(mirror.target)

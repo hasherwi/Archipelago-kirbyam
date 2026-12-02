@@ -273,7 +273,7 @@ def _room16_rejection_evidence(message: str, log: str, terminal: dict[str, Any])
     if type(options.get("ability_randomization_mode")) is not int or raw["mode"] != options["ability_randomization_mode"]:
         raise ValueError("source mode differs from rolled options")
     keys = {"mode", "allowed_abilities", "ability_randomization_boss_spawns", "ability_randomization_minibosses",
-            "ability_randomization_minny", "ability_randomization_passive_enemies", "ability_randomization_no_ability_weight"}
+            "ability_randomization_passive_enemies", "ability_randomization_no_ability_weight"}
     keys |= {"identity_map"} if raw["mode"] == 0 else {"seed", "mapping_style"}
     if set(raw) != keys:
         raise ValueError("source policy is incomplete or has unreviewed fields")
@@ -289,9 +289,8 @@ def _room16_rejection_evidence(message: str, log: str, terminal: dict[str, Any])
     weight = raw["ability_randomization_no_ability_weight"]
     if (type(weight) is not int or not 0 <= weight <= 100
             or type(options.get("ability_randomization_no_ability_weight")) is not int
-            or weight != options["ability_randomization_no_ability_weight"]
-            or raw["ability_randomization_minny"] is not False):
-        raise ValueError("source weight or legacy policy differs")
+            or weight != options["ability_randomization_no_ability_weight"]):
+        raise ValueError("source weight differs from rolled options")
     if raw["mode"] == 0:
         if raw["identity_map"] != {name: name for name in pool}:
             raise ValueError("invalid native policy")
@@ -369,11 +368,10 @@ def _shuffle_roster_rejection_evidence(message: str, log: str, terminal: dict[st
              "ability_randomization_passive_enemies")
     weight = "ability_randomization_no_ability_weight"
     if (not isinstance(raw, dict)
-            or set(raw) != {"mode", "seed", "allowed_abilities", "mapping_style", "ability_randomization_minny",
-                            weight, *flags}
+            or set(raw) != {"mode", "seed", "allowed_abilities", "mapping_style", weight, *flags}
             or type(raw["seed"]) is not int or not 0 <= raw["seed"] < 2**64
             or raw["allowed_abilities"] != sorted(VALID_ENEMY_COPY_ABILITIES)
-            or raw["mapping_style"] != "per_enemy_type" or raw["ability_randomization_minny"] is not False
+            or raw["mapping_style"] != "per_enemy_type"
             or type(raw["mode"]) is not int or raw["mode"] != 1
             or type(options.get(weight)) is not int or type(raw[weight]) is not int
             or not 0 <= raw[weight] < 100 or raw[weight] != options[weight]):

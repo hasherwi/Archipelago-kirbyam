@@ -1,25 +1,38 @@
-"""Exercise stock server history, precollect authority and cursor migration."""
+"""Exercise stock server history, precollect authority and cursor isolation."""
+import base64
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
 from MultiServer import Client, process_client_cmd
 from NetUtils import NetworkItem
-from ..client import KirbyAmClient
+from .conftest import admit_test_slot
+from ..client import KirbyAmClient, _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX
 from ..data import data
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
-from ..narcolepsy import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
+from ..receipts import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
 from ..random_teleport import RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET
-from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS
+from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS, PHONE_ENABLED_CONFIG
+from ..completion import FULL_COMPLETION_MARKER, FULL_COMPLETION_MARKER_OFFSET
+from ..copy_room_protocol import COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET
+from ..goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET
+from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET
 
 
 async def validated_client(ctx):
     client = KirbyAmClient()
     ctx.command_processor = None
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as read:
-        read.side_effect = [[b'AGB KIRBY AM', b'B8KE', b'01'], [b'\x01' + bytes(15)], [b'\x00\xf0\x00\xf8']]
+        read.side_effect = [[b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')], [b'\x01' + bytes(15)], [b'\x00\xf0\x00\xf8']]
         assert await client.validate_rom(ctx)
-    import base64
     ctx.auth = base64.b64encode(b'\x01' + bytes(15)).decode()
+    # The simulated Connected packet must admit the validated ROM token.
+    ctx.slot_data.update(
+        health_protocol_version=2, minimum_health=6, maximum_health=10,
+        goal_game_protocol_version=3, hub_connection_protocol_version=2, copy_ability_room_protocol_version=2,
+        phone_protocol_version=1, physical_check_save_version=2,
+        ability_gating=False, ability_gateable_abilities=[],
+    )
+    admit_test_slot(ctx)
     return client
 
 
@@ -50,9 +63,13 @@ def mailbox(client, *, received=0, delivered=0, bits=0, cookie=0x4B41504D, flag=
         client._native_addr('kirby_max_hp_native'): bytes([6]),
     })
     memory.update({
-        PHONE_CONFIG_BUS_ADDRESS: bytes(0x0C),
-        0xA0: b'AGB KIRBY AM',
-        0x15F690: bytes(4),
+        PHONE_CONFIG_BUS_ADDRESS: PHONE_ENABLED_CONFIG,
+        GOAL_MARKER_OFFSET: GOAL_MARKER,
+        HUB_MARKER_OFFSET: HUB_MARKER,
+        COPY_ROOM_MARKER_OFFSET: COPY_ROOM_MARKER,
+        FULL_COMPLETION_MARKER_OFFSET: FULL_COMPLETION_MARKER,
+        0xA0: b'KIRBYAM APV2',
+        0x15F690: bytes.fromhex('060a02a9'),
         data.rom_addresses['gArchipelagoInfo'] & 0x1FFFFFF: b'\x01' + bytes(15),
     })
     # A live primary Kirby in a room where native consumables can activate.
@@ -132,7 +149,7 @@ async def test_truly_empty_stock_history_does_not_authorize_migration(synthetic_
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('received,delivered,flag', [(3, 3, 0), (0, 2, 0), (0, 0, 1)])
-async def test_legacy_prefixed_history_blocks_then_adopts_cold_boot(mock_bizhawk_context, received, delivered, flag):
+async def test_unmarked_live_cursor_blocks_until_current_cold_boot(mock_bizhawk_context, received, delivered, flag):
     ctx = mock_bizhawk_context
     client = await validated_client(ctx)
     ctx.items_received = [NetworkItem(3860018, -2, 0), NetworkItem(3860026, 3960566, 1)]
@@ -153,7 +170,7 @@ async def test_legacy_prefixed_history_blocks_then_adopts_cold_boot(mock_bizhawk
             memory[client._transport_addr(key)] = bytes(4)
         assert await client._start_inventory_cursor_ready(ctx)
         assert client._delivered_item_index == 0
-        assert client._acknowledged_non_redeliverable_indices == {1}
+        assert client._acknowledged_non_redeliverable_indices == {0}
         # A new-format live cursor remains valid through reconnect, without reset.
         memory[client._transport_addr('debug_item_counter')] = (2).to_bytes(4, 'little')
         client._delivered_item_index = 2
@@ -210,7 +227,7 @@ async def test_all_starting_item_ids_keep_mailbox_order_before_normal_history(
             memory[a] = v
 
     async def guarded(_ctx, requests, guards):
-        assert all((memory[a][:len(v)] == v for a, v, d in guards))
+        assert all((memory.get(a, bytes(len(v)))[:len(v)] == v for a, v, d in guards))
         await write(_ctx, requests)
         return True
     observed = []
@@ -241,6 +258,12 @@ async def test_all_starting_item_ids_keep_mailbox_order_before_normal_history(
             await client._deliver_items(ctx)
             assert int.from_bytes(memory[flag], 'little') == 1
             observed.append(int.from_bytes(memory[client._transport_addr('incoming_item_id')], 'little'))
+            # Current native File 1 records Hub ownership before ACK.
+            door = _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(observed[-1])
+            if door is not None and 1 <= door <= 15:
+                ownership = 0x02028C64
+                current = int.from_bytes(memory.get(ownership, bytes(4)), "little")
+                memory[ownership] = (0xA8000000 | current | (1 << (door + 7))).to_bytes(4, "little")
             memory[flag] = bytes(4)
             counter = client._transport_addr('debug_item_counter')
             memory[counter] = (int.from_bytes(memory[counter], 'little') + 1).to_bytes(4, 'little')

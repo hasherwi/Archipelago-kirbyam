@@ -1,7 +1,6 @@
 # mypy: ignore-errors
 
 """Integration tests for client polling and delivery logic."""
-import asyncio
 import json
 import logging
 from pathlib import Path
@@ -15,10 +14,10 @@ import pytest
 from NetUtils import NetworkItem
 
 import worlds._bizhawk as bizhawk
-from worlds._bizhawk.context import _game_watcher, AuthStatus, BizHawkClientCommandProcessor
+from worlds._bizhawk.context import BizHawkClientCommandProcessor
 
 from ..area_keys import AREA_KEY_AREA_ID_BY_LABEL
-from ..data import LocationCategory, data, load_json_data
+from ..data import LocationCategory, data, format_room_region_label, load_json_data
 from ..client import (
     KirbyAmClient,
     _AREA_KEY_ITEM_ID_TO_AREA_ID,
@@ -31,7 +30,6 @@ from ..client import (
     _ROOM_PROPS_STRIDE,
     _ROOM_UPDATE_BOUNCE_TYPE,
 )
-from ..options import OneHitMode
 from ..rom import KirbyAmProcedurePatch
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
 
@@ -48,6 +46,14 @@ WORLD_VERSION = _load_world_version_from_manifest()
 def _mark_received_item_history_ready(client, ctx):
     """Model a complete server ReceivedItems replay for watcher tests."""
     client.on_package(ctx, "ReceivedItems", {"index": 0})
+
+
+@pytest.fixture
+def isolated_watcher_protocols(monkeypatch):
+    """Isolate watcher behavior from the seed-authenticated ROM mailbox operations."""
+    monkeypatch.setattr(KirbyAmClient, "_health_protocol_ready", AsyncMock(return_value=True))
+    for name in ("sync_copy_room_ownership", "sync_phone_ownership", "poll_goal_games"):
+        monkeypatch.setattr(f"worlds.kirbyam.client.{name}", AsyncMock(return_value=None))
 
 
 _GOAL_TARGET_CASES = [
@@ -189,7 +195,7 @@ def _run_abilities_command(ctx):
 
 def test_abilities_command_lists_unlocked_and_always_available_abilities(mock_bizhawk_context):
     mock_bizhawk_context.game = KirbyAmClient.game
-    mock_bizhawk_context.slot_data = {"ability_gating": True, "ability_gateable_abilities": []}
+    mock_bizhawk_context.slot_data = {"ability_gating": True, "ability_gateable_abilities": list(GATEABLE_ENEMY_COPY_ABILITIES)}
     mock_bizhawk_context.items_received = []
 
     unlocked = sorted(set(ABILITY_NAME_TO_ID) - set(GATEABLE_ENEMY_COPY_ABILITIES) - {"Wait"})
@@ -201,7 +207,7 @@ def test_abilities_command_lists_unlocked_and_always_available_abilities(mock_bi
 
 def test_abilities_command_includes_received_unlocks_once_and_ignores_other_items(mock_bizhawk_context):
     mock_bizhawk_context.game = KirbyAmClient.game
-    mock_bizhawk_context.slot_data = {"ability_gating": True}
+    mock_bizhawk_context.slot_data = {"ability_gating": True, "ability_gateable_abilities": list(GATEABLE_ENEMY_COPY_ABILITIES)}
     gated_ability = next(
         item for item in data.items.values()
         if item.label.endswith(" Ability") and item.label.removesuffix(" Ability") in GATEABLE_ENEMY_COPY_ABILITIES
@@ -226,7 +232,7 @@ def test_abilities_command_includes_received_unlocks_once_and_ignores_other_item
 
 def test_abilities_command_lists_every_ability_when_gating_is_disabled(mock_bizhawk_context):
     mock_bizhawk_context.game = KirbyAmClient.game
-    mock_bizhawk_context.slot_data = {"ability_gating": False}
+    mock_bizhawk_context.slot_data = {"ability_gating": False, "ability_gateable_abilities": []}
     mock_bizhawk_context.items_received = []
 
     assert _run_abilities_command(mock_bizhawk_context) == [
@@ -235,13 +241,16 @@ def test_abilities_command_lists_every_ability_when_gating_is_disabled(mock_bizh
     ]
 
 
-@pytest.mark.parametrize("slot_data", [None, {}, {"ability_gating": True}, {"ability_gating": False}])
+@pytest.mark.parametrize("gating", [False, True])
 @pytest.mark.parametrize("received_cutter", [False, True])
 def test_abilities_command_hides_wait_without_removing_real_abilities(
-    mock_bizhawk_context, slot_data, received_cutter,
+    mock_bizhawk_context, gating, received_cutter,
 ):
     mock_bizhawk_context.game = KirbyAmClient.game
-    mock_bizhawk_context.slot_data = slot_data
+    mock_bizhawk_context.slot_data = {
+        "ability_gating": gating,
+        "ability_gateable_abilities": list(GATEABLE_ENEMY_COPY_ABILITIES) if gating else [],
+    }
     mock_bizhawk_context.items_received = (
         [NetworkItem(3860106, -2, 0)] if received_cutter else []
     )
@@ -249,13 +258,21 @@ def test_abilities_command_hides_wait_without_removing_real_abilities(
     output = _run_abilities_command(mock_bizhawk_context)
 
     assert "Wait" not in output
-    gating = not isinstance(slot_data, dict) or slot_data.get("ability_gating", True)
     assert ("Beam" in output) == (not gating)
     assert ("Ice" in output) == (not gating)
     assert ("Cutter" in output) == (received_cutter or not gating)
     assert output[1:] == sorted(set(output[1:]))
     # Wait is still needed by native ability logic; hide it only in this display.
     assert "Wait" in ABILITY_NAME_TO_ID
+
+
+@pytest.mark.parametrize("slot_data", [None, {}, {"ability_gating": True}])
+def test_abilities_command_waits_for_declared_gate_catalog(mock_bizhawk_context, slot_data):
+    mock_bizhawk_context.game = KirbyAmClient.game
+    mock_bizhawk_context.slot_data = slot_data
+    assert _run_abilities_command(mock_bizhawk_context) == [
+        "Unlocked abilities unavailable: waiting for valid KirbyAM slot data from the server."
+    ]
 
 
 def test_abilities_command_is_noop_for_other_games(mock_bizhawk_context):
@@ -279,7 +296,7 @@ async def test_validate_rom_accepts_patched_kirby_header(mock_bizhawk_context):
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
         mock_read.side_effect = [
-            [b'AGB KIRBY AM', b'B8KE', b'01'],
+            [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             [b'\x01' + (b'\x00' * 15)],
             [b'\x00\xF0\x00\xF8'],
         ]
@@ -456,16 +473,57 @@ def test_build_room_metadata_maps_returns_sorted_boss_location_lists():
         assert location_ids == sorted(location_ids)
 
 
+def test_runtime_room_maps_use_authored_visits_without_reparsing(monkeypatch):
+    from .. import client as client_module
+
+    rooms = load_json_data("regions/rooms.json")
+    expected_visits = {}
+    for key, room in rooms.items():
+        metadata = room.get("room_sanity")
+        if not isinstance(metadata, dict) and isinstance(room.get("locations"), dict):
+            metadata = room["locations"].get("room_sanity")
+        if isinstance(metadata, dict) and metadata.get("bit_index") is not None:
+            expected_visits[int(metadata["bit_index"])] = key
+    expected_bosses: dict[str, list[int]] = {}
+    for location in data.locations.values():
+        if location.category == LocationCategory.BOSS_DEFEAT and location.parent_region in rooms:
+            expected_bosses.setdefault(location.parent_region, []).append(location.location_id)
+
+    def fail_if_reparsed(path):
+        pytest.fail(f"Client should not read {path} when assembling room lookup maps")
+
+    monkeypatch.setattr(client_module, "load_json_data", fail_if_reparsed)
+    labels, visits, areas, bosses = KirbyAmClient._build_room_metadata_maps()
+    assert visits == expected_visits
+    assert labels == {index: format_room_region_label(key) for index, key in expected_visits.items()}
+    assert bosses == {key: sorted(ids) for key, ids in expected_bosses.items()}
+    assert len(visits) == len(areas) == 263
+    enabled_checks = {loc.bit_index for loc in data.locations.values() if loc.category == LocationCategory.ROOM_SANITY}
+    assert enabled_checks <= visits.keys()
+    assert len(enabled_checks) == 263
+
+
+def test_runtime_room_map_keeps_physical_visit_without_enabled_check(monkeypatch):
+    from ..data import AuthoredRoom
+
+    key = "REGION_RAINBOW_ROUTE/ROOM_1_99"
+    monkeypatch.setitem(data.authored_rooms, key, AuthoredRoom("Test-only label", (), "", None, 287))
+    labels, visits, areas, _ = KirbyAmClient._build_room_metadata_maps()
+    assert labels[287] == key
+    assert visits[287] == key
+    assert areas[287] == 1
+
+
 @pytest.mark.asyncio
 async def test_validate_rom_reads_auth_from_rom_domain_offset(mock_bizhawk_context):
     client = KirbyAmClient()
 
     original_auth_addr = data.rom_addresses.get("gArchipelagoInfo")
-    data.rom_addresses["gArchipelagoInfo"] = 0x08F00000
+    data.rom_addresses["gArchipelagoInfo"] = 0x00F00000
     try:
         with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
             mock_read.side_effect = [
-                [b'AGB KIRBY AM', b'B8KE', b'01'],
+                [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
                 [b'\x01' + (b'\x00' * 15)],
                 [b'\x00\xF0\x00\xF8'],
             ]
@@ -492,7 +550,7 @@ async def test_validate_rom_rejects_missing_auth_address(mock_bizhawk_context, c
         with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
              patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
             mock_read.side_effect = [
-                [b'AGB KIRBY AM', b'B8KE', b'01'],
+                [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             ]
 
             with caplog.at_level(logging.ERROR):
@@ -533,7 +591,7 @@ async def test_validate_rom_rejects_missing_auth_block_read(mock_bizhawk_context
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
         mock_read.side_effect = [
-            [b'AGB KIRBY AM', b'B8KE', b'01'],
+            [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             bizhawk.RequestFailedError("Connection closed"),
         ]
 
@@ -572,7 +630,7 @@ async def test_validate_rom_rejects_empty_patch_metadata(mock_bizhawk_context, c
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
         mock_read.side_effect = [
-            [b'AGB KIRBY AM', b'B8KE', b'01'],
+            [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             [b'\x00' * 16],
         ]
 
@@ -593,7 +651,7 @@ async def test_validate_rom_rejects_missing_main_hook_patch(mock_bizhawk_context
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
         mock_read.side_effect = [
-            [b'AGB KIRBY AM', b'B8KE', b'01'],
+            [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             [b'\x01' + (b'\x00' * 15)],
             [b'\x00\x00\x00\x00'],
         ]
@@ -615,7 +673,7 @@ async def test_validate_rom_rejects_main_hook_probe_read_failure(mock_bizhawk_co
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
         mock_read.side_effect = [
-            [b'AGB KIRBY AM', b'B8KE', b'01'],
+            [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             [b'\x01' + (b'\x00' * 15)],
             bizhawk.RequestFailedError("Connection closed"),
         ]
@@ -637,9 +695,9 @@ async def test_validate_rom_rejects_empty_patch_metadata_logs_once(mock_bizhawk_
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
          patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
         mock_read.side_effect = [
-            [b'AGB KIRBY AM', b'B8KE', b'01'],
+            [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             [b'\x00' * 16],
-            [b'AGB KIRBY AM', b'B8KE', b'01'],
+            [b'KIRBYAM APV2', b'B8KE', b'01'], [bytes.fromhex('060a02a9')],
             [b'\x00' * 16],
         ]
 
@@ -1594,8 +1652,8 @@ async def test_poll_hub_switch_reads_existing_saved_bits_without_migration(
 
 
 @pytest.mark.asyncio
-async def test_poll_hub_switch_bit15_fallback_sends_rainbow_route_north(mock_bizhawk_context):
-    """Compatibility: transport bit 15 should still register Rainbow Route North."""
+async def test_poll_hub_switch_ignores_retired_bit15_and_reports_canonical_rainbow_route_north(mock_bizhawk_context):
+    """Only canonical bit 6 reports the Rainbow Route North switch."""
     client = KirbyAmClient()
     client.initialize_client()
 
@@ -1607,10 +1665,14 @@ async def test_poll_hub_switch_bit15_fallback_sends_rainbow_route_north(mock_biz
          patch.object(mock_bizhawk_context, 'send_msgs', new_callable=AsyncMock) as mock_send:
         mock_read.side_effect = [
             [(0).to_bytes(4, 'little')],
-            [((1 << 15)).to_bytes(4, 'little')],
+            [(1 << 15).to_bytes(4, 'little')],
+            [((1 << 15) | (1 << 6)).to_bytes(4, 'little')],
         ]
 
         await client._poll_hub_switch_locations(mock_bizhawk_context)
+        await client._poll_hub_switch_locations(mock_bizhawk_context)
+
+        mock_send.assert_not_awaited()
         await client._poll_hub_switch_locations(mock_bizhawk_context)
 
     mock_send.assert_awaited_once_with([
@@ -2160,7 +2222,6 @@ def test_client_initialization():
     client = KirbyAmClient()
     client.initialize_client()
 
-    assert client._checked_location_bits == set()
     assert client._delivered_item_index == 0
     assert client._delivery_pending is False
     assert client._delivery_pending_frame is None
@@ -2254,7 +2315,7 @@ async def test_empty_index_zero_snapshot_marks_known_empty_inventory_ready(mock_
     # servers; the standard host instead omits ReceivedItems for this case.
     client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0, "items": []})
 
-    assert client._hub_connection_item_history_ready(mock_bizhawk_context) is True
+    assert client._received_item_history_ready(mock_bizhawk_context) is True
     with patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
         await client._sync_hub_connection_item_ownership(mock_bizhawk_context)
 
@@ -2264,7 +2325,7 @@ async def test_empty_index_zero_snapshot_marks_known_empty_inventory_ready(mock_
 
 
 @pytest.mark.asyncio
-async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock_bizhawk_context):
+async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock_bizhawk_context, synthetic_slot_admission):
     client = KirbyAmClient()
     client.initialize_client()
     client._notification_settings_loaded = True
@@ -2281,14 +2342,35 @@ async def test_hub_connection_reconnect_clears_mask_until_index_zero_replay(mock
         # The new socket must not inherit the old connection's complete mask.
         await client._sync_hub_connection_item_ownership(mock_bizhawk_context)
         assert mock_write.await_args.args[1] == [(mask_addr, (0xFFFFFFFF).to_bytes(4, "little"), "System Bus")]
-        assert client._hub_connection_item_history_ready(mock_bizhawk_context) is False
+        assert client._received_item_history_ready(mock_bizhawk_context) is False
 
+        client.on_package(mock_bizhawk_context, "Connected", {})
         mock_bizhawk_context.items_received = [Mock(item=3860415, player=1)]
         client.on_package(mock_bizhawk_context, "ReceivedItems", {"index": 0})
         await client._sync_hub_connection_item_ownership(mock_bizhawk_context)
         assert mock_write.await_args.args[1] == [(mask_addr, (1 << 15).to_bytes(4, "little"), "System Bus")]
-        assert client._hub_connection_item_history_ready(mock_bizhawk_context) is True
+        assert client._received_item_history_ready(mock_bizhawk_context) is True
         assert old_socket is not mock_bizhawk_context.server.socket
+
+
+def test_received_item_history_requires_the_same_authenticated_slot(mock_bizhawk_context, synthetic_slot_admission):
+    client = KirbyAmClient()
+    client.initialize_client()
+    client._notification_settings_loaded = True
+    ctx = mock_bizhawk_context
+    client.on_package(ctx, "ReceivedItems", {"index": 0, "items": []})
+    assert client._received_item_history_ready(ctx)
+
+    # Matching the socket alone does not establish the new slot's history.
+    ctx.slot += 1
+    assert not client._received_item_history_ready(ctx)
+    client.on_package(ctx, "ReceivedItems", {"index": 1, "items": []})
+    assert not client._received_item_history_ready(ctx)
+    assert not client._server_session_ready(ctx)
+    ctx.connected_identity = (ctx.server_seed_name, ctx.team, ctx.slot)
+    client.on_package(ctx, "Connected", {})
+    client.on_package(ctx, "ReceivedItems", {"index": 0, "items": []})
+    assert client._received_item_history_ready(ctx)
 
 
 @pytest.mark.asyncio
@@ -2832,45 +2914,6 @@ async def test_goal_dark_mind_native_signal_reports_client_goal_for_addressless_
 
 
 @pytest.mark.asyncio
-async def test_goal_dark_mind_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Dark Mind goal should preserve legacy location-check flow when the server exposes a numeric goal location."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    dark_mind_goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {dark_mind_goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-        mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-            {"cmd": "LocationChecks", "locations": [dark_mind_goal_id]}
-        ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(dark_mind_goal_id)
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
 async def test_goal_dark_mind_falls_back_to_10000_when_9999_was_missed(mock_bizhawk_context):
     """Dark Mind goal mode should accept 10000 as a fallback post-clear goal signal."""
     from NetUtils import ClientStatus
@@ -2896,66 +2939,6 @@ async def test_goal_dark_mind_falls_back_to_10000_when_9999_was_missed(mock_bizh
 
 
 @pytest.mark.asyncio
-async def test_goal_dark_mind_reports_client_goal_after_10000_fallback_ack(mock_bizhawk_context):
-    """Dark Mind goal mode should still send CLIENT_GOAL after a 10000 fallback goal check is acknowledged."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = {goal_id}
-    mock_bizhawk_context.server_locations = {goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(10000).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
-async def test_goal_any_area_boss_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Any-area-boss goal should wait for goal-location acknowledgement before sending CLIENT_GOAL."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    any_boss_goal_id = data.locations["GOAL_ANY_AREA_BOSS"].location_id
-    first_boss_id = data.locations["BOSS_DEFEAT_1"].location_id
-
-    mock_bizhawk_context.slot_data["goal"] = 1
-    mock_bizhawk_context.checked_locations = {first_boss_id}
-    mock_bizhawk_context.server_locations = {any_boss_goal_id}
-    mock_bizhawk_context.finished_game = False
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [any_boss_goal_id]}
-    ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(any_boss_goal_id)
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
-
-
-@pytest.mark.asyncio
 async def test_goal_any_area_boss_does_not_trigger_without_acknowledged_boss_check(mock_bizhawk_context):
     """Any-area-boss goal should not report until at least one boss-defeat check is acknowledged."""
     client = KirbyAmClient()
@@ -2972,43 +2955,6 @@ async def test_goal_any_area_boss_does_not_trigger_without_acknowledged_boss_che
     mock_bizhawk_context.send_msgs.assert_not_awaited()
     assert mock_bizhawk_context.finished_game is False
     assert client._goal_reported is False
-
-
-@pytest.mark.asyncio
-async def test_goal_area_boss_server_exposed_goal_reports_location_then_goal_status(mock_bizhawk_context):
-    """Configured area-boss goal should wait for goal-location acknowledgement before sending CLIENT_GOAL."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    configured_goal_key = "BOSS_DEFEAT_3"
-    configured_goal_id = data.locations["GOAL_CONFIGURED_AREA_BOSS"].location_id
-
-    mock_bizhawk_context.slot_data["goal"] = 2
-    mock_bizhawk_context.slot_data["goal_configured_area_boss_key"] = configured_goal_key
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {configured_goal_id}
-    mock_bizhawk_context.finished_game = False
-
-    client._native_goal_signal_seen = True
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [configured_goal_id]}
-    ])
-
-    mock_bizhawk_context.send_msgs.reset_mock()
-    mock_bizhawk_context.checked_locations.add(configured_goal_id)
-
-    await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    assert mock_bizhawk_context.finished_game is True
-    assert client._goal_reported is True
 
 
 @pytest.mark.asyncio
@@ -3053,8 +2999,9 @@ async def test_goal_area_boss_rejects_an_acknowledged_non_boss_target(mock_bizha
 
 
 @pytest.mark.asyncio
-async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_bizhawk_context):
-    """The selected boss check itself must activate the consolidated area-boss goal."""
+@pytest.mark.parametrize("goal", [1, 2])
+async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_bizhawk_context, goal):
+    """Any-boss and configured-boss both report after the physical boss check's ACK."""
     from NetUtils import ClientStatus
 
     client = KirbyAmClient()
@@ -3063,12 +3010,12 @@ async def test_goal_area_boss_target_acknowledgement_activates_goal_signal(mock_
     configured_goal_key = "BOSS_DEFEAT_5"
     target_boss_id = data.locations[configured_goal_key].location_id
 
-    mock_bizhawk_context.slot_data["goal"] = 2
-    mock_bizhawk_context.slot_data["goal_configured_area_boss_key"] = configured_goal_key
+    mock_bizhawk_context.slot_data["goal"] = goal
+    if goal == 2:
+        mock_bizhawk_context.slot_data["goal_configured_area_boss_key"] = configured_goal_key
     mock_bizhawk_context.checked_locations = {target_boss_id}
-    # Exercise the direct CLIENT_GOAL fallback too; older generated worlds may
-    # not expose the addressless goal event in server_locations.
-    mock_bizhawk_context.server_locations = set()
+    # The goal event is addressless; the selected physical boss is addressed.
+    mock_bizhawk_context.server_locations = {target_boss_id}
     mock_bizhawk_context.finished_game = False
 
     await client._maybe_report_goal(mock_bizhawk_context)
@@ -3117,14 +3064,17 @@ async def test_goal_native_signal_missing_falls_back_to_noop(mock_bizhawk_contex
 
 
 @pytest.mark.asyncio
-async def test_goal_location_check_sent_once_before_ack(mock_bizhawk_context):
-    """Native signal should not spam duplicate goal location checks before server acknowledgement."""
+async def test_reserved_goal_id_never_emits_a_location_check(mock_bizhawk_context):
+    """An obsolete numeric event ID does not change the canonical completion packet."""
+    from NetUtils import ClientStatus
     client = KirbyAmClient()
     client.initialize_client()
 
     goal_id = data.locations["GOAL_DARK_MIND"].location_id
     mock_bizhawk_context.slot_data["goal"] = 0
     mock_bizhawk_context.server_locations = {goal_id}
+    mock_bizhawk_context.checked_locations = set()
+    mock_bizhawk_context.finished_game = False
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
@@ -3133,31 +3083,7 @@ async def test_goal_location_check_sent_once_before_ack(mock_bizhawk_context):
         await client._maybe_report_goal(mock_bizhawk_context)
 
     mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [goal_id]}
-    ])
-
-
-@pytest.mark.asyncio
-async def test_goal_location_uses_locations_checked_for_reconnect_safe_dedup(mock_bizhawk_context):
-    """Goal location checks should dedupe via ctx.locations_checked when available."""
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.locations_checked = set()
-    mock_bizhawk_context.server_locations = {goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-
-        await client._maybe_report_goal(mock_bizhawk_context)
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    assert goal_id in mock_bizhawk_context.locations_checked
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "LocationChecks", "locations": [goal_id]}
+        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
     ])
 
 
@@ -3229,41 +3155,14 @@ async def test_goal_reporting_logs_target_trace_once(mock_bizhawk_context):
 
 
 @pytest.mark.asyncio
-async def test_goal_reporting_logs_location_check_sent(mock_bizhawk_context):
-    """Info log should fire when goal location check is sent to server."""
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = {goal_id}
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch_client_loggers() as mock_logger:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    check_calls = [
-        c for c in mock_logger.info.call_args_list
-        if "sending goal location check" in c.args[0]
-    ]
-    assert len(check_calls) == 1
-    assert check_calls[0].args[1:] == (goal_id,)
-    assert check_calls[0].kwargs.get("extra", {}).get("NoStream") is True
-
-
-@pytest.mark.asyncio
 async def test_goal_reporting_logs_client_goal_status(mock_bizhawk_context):
     """Info log should fire when CLIENT_GOAL status is sent."""
     client = KirbyAmClient()
     client.initialize_client()
 
-    goal_id = data.locations["GOAL_DARK_MIND"].location_id
     mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = {goal_id}
-    mock_bizhawk_context.server_locations = {goal_id}
+    mock_bizhawk_context.checked_locations = set()
+    mock_bizhawk_context.server_locations = set()
 
     with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3279,37 +3178,7 @@ async def test_goal_reporting_logs_client_goal_status(mock_bizhawk_context):
     ]
     assert len(complete_calls) == 1
     assert complete_calls[0].args[1:] == (0,)  # goal_option=0
-
-
-@pytest.mark.asyncio
-async def test_goal_reporting_logs_direct_client_goal_for_addressless_event(mock_bizhawk_context):
-    """Info log should explain direct CLIENT_GOAL reporting when the goal is addressless."""
-    from NetUtils import ClientStatus
-
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    mock_bizhawk_context.slot_data["goal"] = 0
-    mock_bizhawk_context.checked_locations = set()
-    mock_bizhawk_context.server_locations = set()
-    mock_bizhawk_context.finished_game = False
-
-    with patch.dict(data.native_ram_addresses, {"ai_kirby_state_native": 0x0203AD2C}, clear=False), \
-         patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch_client_loggers() as mock_logger:
-        mock_read.return_value = [(9999).to_bytes(4, 'little')]
-        await client._maybe_report_goal(mock_bizhawk_context)
-
-    mock_bizhawk_context.send_msgs.assert_awaited_once_with([
-        {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
-    ])
-    direct_calls = [
-        c for c in mock_logger.info.call_args_list
-        if "goal location is addressless in this world" in c.args[0]
-    ]
-    assert len(direct_calls) == 1
-    assert direct_calls[0].args[1:] == (0,)
-    assert direct_calls[0].kwargs.get("extra", {}).get("NoStream") is True
+    assert complete_calls[0].kwargs.get("extra", {}).get("NoStream") is True
 
 
 @pytest.mark.asyncio
@@ -3523,7 +3392,7 @@ async def test_deliver_items_skips_already_acked_trap_when_rom_counter_not_advan
         Mock(item=3860032, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 1
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3561,7 +3430,7 @@ async def test_deliver_items_skips_already_acked_trap_when_rom_counter_already_a
         Mock(item=3860032, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 0
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3600,7 +3469,7 @@ async def test_deliver_items_skips_already_acked_filler_when_rom_counter_not_adv
         Mock(item=filler_item_id, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 1
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3643,7 +3512,7 @@ async def test_deliver_items_replays_progression_when_rom_counter_not_advanced(m
         Mock(item=replayable_item_id, player=2),
     ]
 
-    client._acknowledged_trap_indices.add(0)
+    client._acknowledged_non_redeliverable_indices.add(0)
     client._delivered_item_index = 1
 
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
@@ -3764,7 +3633,8 @@ async def test_receive_notification_not_emitted_on_fast_forward_stale_flag(mock_
     mock_display.assert_not_awaited()
 
 
-def test_send_notification_dedupes_outgoing_printjson_events(mock_bizhawk_context):
+@pytest.mark.asyncio
+async def test_send_notification_dedupes_outgoing_printjson_events(mock_bizhawk_context):
     """Outgoing ItemSend PrintJSON should notify once and dedupe reconnect echoes."""
     client = KirbyAmClient()
     client.initialize_client()
@@ -3783,13 +3653,13 @@ def test_send_notification_dedupes_outgoing_printjson_events(mock_bizhawk_contex
 
     with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display, \
          patch('worlds.kirbyam.client.Utils.async_start') as mock_async_start:
-        mock_async_start.side_effect = lambda coro: coro.close()
-
         client.on_package(mock_bizhawk_context, "PrintJSON", printjson_payload)
         client.on_package(mock_bizhawk_context, "PrintJSON", printjson_payload)
 
-    assert mock_async_start.call_count == 1
-    assert mock_display.call_count == 1
+        mock_async_start.assert_called_once()
+        await mock_async_start.call_args.args[0]
+
+    mock_display.assert_awaited_once()
     display_args = mock_display.call_args.args
     # Format: "You sent <item> to <receiver> at <location>"
     message = display_args[1]
@@ -3827,52 +3697,72 @@ def test_send_notification_ignores_unrelated_itemsend_traffic(mock_bizhawk_conte
     assert mock_display.call_count == 0
 
 
-def test_self_send_printjson_queues_fallback_received_item(mock_bizhawk_context):
+@pytest.mark.asyncio
+async def test_stock_self_send_uses_indexed_delivery_not_printjson(mock_bizhawk_context):
+    """A self-send log arriving before the real packet must not alter AP's item index."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from CommonClient import process_server_cmd
+    from MultiServer import process_client_cmd, register_location_checks
+    from NetUtils import decode, encode
+
+    ctx = mock_bizhawk_context
     client = KirbyAmClient()
     client.initialize_client()
+    ctx.on_package = lambda cmd, args: client.on_package(ctx, cmd, args)
+    existing = NetworkItem(3860001, 3961001, 2, 0)
+    self_item = NetworkItem(3860002, 3961002, 1, 0)
+    ctx.items_received = [existing]
+    ctx.locations_checked = set()
 
-    mock_bizhawk_context.slot = 1
-    mock_bizhawk_context.items_received = []
+    endpoint = SimpleNamespace(auth=True, team=0, slot=1, send_index=1,
+                               no_items=False, remote_items=True, remote_start_inventory=True)
+    traffic = []
+    server = SimpleNamespace(
+        locations={1: {self_item.location: (self_item.item, 1, self_item.flags)}},
+        received_items={(0, 1, True): [existing]},
+        start_inventory={},
+        location_checks={(0, 1): set()},
+        clients={0: {1: [endpoint]}},
+        slot_set=lambda slot: [slot],
+        slot_info={1: SimpleNamespace(game=KirbyAmClient.game)},
+        logger=Mock(),
+        player_names={(0, 1): "Kirby"},
+        item_names={KirbyAmClient.game: {self_item.item: "Self item"}},
+        location_names={KirbyAmClient.game: {self_item.location: "Self check"}},
+        broadcast_team=lambda team, packets: traffic.extend(decode(encode(packets))),
+        broadcast=Mock(),
+        send_msgs=AsyncMock(side_effect=lambda receiver, packets: traffic.extend(decode(encode(packets)))),
+        get_hint_cost=lambda slot: 0,
+        hints_used={(0, 1): 0},
+        location_check_points=0,
+        recheck_hints=Mock(),
+        save=Mock(),
+    )
+    tasks = []
+    with patch("MultiServer.async_start", side_effect=lambda coro: tasks.append(asyncio.create_task(coro))):
+        register_location_checks(server, 0, 1, [self_item.location], count_activity=False)
+        await asyncio.gather(*tasks)
+    warning, indexed = traffic
+    assert warning["cmd"] == "PrintJSON" and warning["type"] == "ItemSend"
+    assert indexed["cmd"] == "ReceivedItems" and indexed["index"] == 1
 
-    payload = {
-        "type": "ItemSend",
-        "item": Mock(item=3860001, player=1, location=3961000, flags=0),
-        "receiving": 1,
-    }
+    await process_server_cmd(ctx, warning)
+    assert ctx.items_received == [existing]
+    await process_server_cmd(ctx, indexed)
+    assert ctx.items_received == [existing, self_item]
+    await process_server_cmd(ctx, warning)
+    assert ctx.items_received == [existing, self_item]
+    ctx.send_msgs.assert_not_awaited()
 
-    with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock), \
-         patch('worlds.kirbyam.client.Utils.async_start') as mock_async_start:
-        mock_async_start.side_effect = lambda coro: coro.close()
-        client.on_package(mock_bizhawk_context, "PrintJSON", payload)
-
-    assert len(mock_bizhawk_context.items_received) == 1
-    queued = mock_bizhawk_context.items_received[0]
-    assert queued.item == 3860001
-    assert queued.location == 3961000
-    assert queued.player == 1
-    assert queued.flags == 0
-
-
-def test_self_send_printjson_fallback_dedupes_identical_packet(mock_bizhawk_context):
-    client = KirbyAmClient()
-    client.initialize_client()
-
-    mock_bizhawk_context.slot = 1
-    mock_bizhawk_context.items_received = []
-
-    payload = {
-        "type": "ItemSend",
-        "item": Mock(item=3860001, player=1, location=3961000, flags=0),
-        "receiving": 1,
-    }
-
-    with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock), \
-         patch('worlds.kirbyam.client.Utils.async_start') as mock_async_start:
-        mock_async_start.side_effect = lambda coro: coro.close()
-        client.on_package(mock_bizhawk_context, "PrintJSON", payload)
-        client.on_package(mock_bizhawk_context, "PrintJSON", payload)
-
-    assert len(mock_bizhawk_context.items_received) == 1
+    # A stock AP Sync includes the whole authoritative history at index 0.
+    traffic.clear()
+    await process_client_cmd(server, endpoint, {"cmd": "Sync"})
+    replay, = traffic
+    assert replay["index"] == 0
+    await process_server_cmd(ctx, replay)
+    assert ctx.items_received == [existing, self_item]
 
 
 def test_send_notification_rate_limit_suppresses_burst(mock_bizhawk_context):
@@ -3949,7 +3839,6 @@ async def test_room_sanity_resend_log_is_file_only(mock_bizhawk_context):
     client.initialize_client()
     mock_bizhawk_context.slot_data["room_sanity"] = True
     client._room_sanity_location_ids_by_bit = {0: [3961000]}
-    client._room_sanity_bits_sorted = [0]
 
     raw = bytearray(0x120 * 2)
     raw[0:2] = (0x8000).to_bytes(2, 'little')
@@ -3971,72 +3860,6 @@ async def test_room_sanity_resend_log_is_file_only(mock_bizhawk_context):
     assert matching_disabled
     assert all(call.kwargs.get("extra", {}).get("NoStream") is True for call in matching_disabled)
     assert all(call.kwargs.get("extra", {}).get("skip_gui") is True for call in matching_disabled)
-
-
-@pytest.mark.asyncio
-async def test_core_landmark_room_visit_polls_when_full_room_sanity_is_off(mock_bizhawk_context):
-    client = KirbyAmClient()
-    client.initialize_client()
-    landmark_bit, landmark_location_ids = next(
-        iter(client._core_landmark_location_ids_by_bit.items())
-    )
-    landmark_location_id = landmark_location_ids[0]
-    non_landmark_bit, non_landmark_location_ids = next(
-        (bit_index, location_ids)
-        for bit_index, location_ids in client._room_sanity_location_ids_by_bit.items()
-        if not set(location_ids) & client._core_landmark_location_ids
-    )
-
-    mock_bizhawk_context.slot_data["room_sanity"] = False
-    mock_bizhawk_context.slot_data["core_landmark_location_ids"] = [landmark_location_id]
-    mock_bizhawk_context.server_locations = {
-        landmark_location_id,
-        non_landmark_location_ids[0],
-    }
-    mock_bizhawk_context.checked_locations = set()
-    raw = bytearray(0x120 * 2)
-    raw[landmark_bit * 2:landmark_bit * 2 + 2] = (0x8000).to_bytes(2, "little")
-    raw[non_landmark_bit * 2:non_landmark_bit * 2 + 2] = (0x8000).to_bytes(2, "little")
-
-    with patch.dict(
-        data.native_ram_addresses,
-        {"room_visit_flags_native": 0x02028CA0},
-        clear=False,
-    ), patch(
-        "worlds.kirbyam.client.bizhawk.read",
-        new_callable=AsyncMock,
-        return_value=[bytes(raw)],
-    ), patch.object(
-        mock_bizhawk_context,
-        "send_msgs",
-        new_callable=AsyncMock,
-    ) as mock_send:
-        await client._poll_room_sanity_locations(mock_bizhawk_context)
-
-    mock_send.assert_awaited_once_with(
-        [{"cmd": "LocationChecks", "locations": [landmark_location_id]}]
-    )
-
-
-@pytest.mark.asyncio
-async def test_old_seed_without_core_landmark_contract_keeps_room_sanity_off(mock_bizhawk_context):
-    client = KirbyAmClient()
-    client.initialize_client()
-    mock_bizhawk_context.slot_data["room_sanity"] = False
-    mock_bizhawk_context.slot_data.pop("core_landmark_location_ids", None)
-
-    with patch(
-        "worlds.kirbyam.client.bizhawk.read",
-        new_callable=AsyncMock,
-    ) as mock_read, patch.object(
-        mock_bizhawk_context,
-        "send_msgs",
-        new_callable=AsyncMock,
-    ) as mock_send:
-        await client._poll_room_sanity_locations(mock_bizhawk_context)
-
-    mock_read.assert_not_awaited()
-    mock_send.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -4282,10 +4105,11 @@ async def test_enforce_no_extra_lives_log_is_file_only(mock_bizhawk_context):
 
 
 @pytest.mark.asyncio
-async def test_enforce_one_hit_mode_clamps_max_hp_and_current_hp(mock_bizhawk_context):
+@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+async def test_enforce_low_health_clamps_max_hp_and_current_hp(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["one_hit_mode"] = OneHitMode.option_exclude_vitality_counters
+    mock_bizhawk_context.slot_data.update(minimum_health=1, maximum_health=1)
 
     with patch.dict(
         data.native_ram_addresses,
@@ -4302,9 +4126,6 @@ async def test_enforce_one_hit_mode_clamps_max_hp_and_current_hp(mock_bizhawk_co
             (4).to_bytes(1, 'little', signed=True),
             (6).to_bytes(1, 'little', signed=True),
         ]
-
-        mock_read.side_effect = lambda _ctx, requests: (
-            [bytes(12)] if requests == [(0x0900FFC8, 12, "System Bus")] else mock_read.return_value)
 
         await client._enforce_health_range(mock_bizhawk_context)
 
@@ -4323,10 +4144,11 @@ async def test_enforce_one_hit_mode_clamps_max_hp_and_current_hp(mock_bizhawk_co
 
 
 @pytest.mark.asyncio
-async def test_enforce_one_hit_mode_exclude_scrubs_native_vitality_counter(mock_bizhawk_context):
+@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+async def test_fixed_health_range_scrubs_native_vitality_counter(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["one_hit_mode"] = OneHitMode.option_exclude_vitality_counters
+    mock_bizhawk_context.slot_data.update(minimum_health=1, maximum_health=1)
 
     with patch.dict(
         data.native_ram_addresses,
@@ -4344,9 +4166,6 @@ async def test_enforce_one_hit_mode_exclude_scrubs_native_vitality_counter(mock_
             (1).to_bytes(1, 'little', signed=True),
         ]
 
-        mock_read.side_effect = lambda _ctx, requests: (
-            [bytes(12)] if requests == [(0x0900FFC8, 12, "System Bus")] else mock_read.return_value)
-
         await client._enforce_health_range(mock_bizhawk_context)
 
     mock_write.assert_awaited_once_with(
@@ -4363,10 +4182,11 @@ async def test_enforce_one_hit_mode_exclude_scrubs_native_vitality_counter(mock_
 
 
 @pytest.mark.asyncio
-async def test_enforce_one_hit_mode_preserves_dead_hp_state(mock_bizhawk_context):
+@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+async def test_enforce_low_health_preserves_dead_hp_state(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["one_hit_mode"] = OneHitMode.option_include_vitality_counters
+    mock_bizhawk_context.slot_data.update(minimum_health=1, maximum_health=5)
 
     with patch.dict(
         data.native_ram_addresses,
@@ -4384,9 +4204,6 @@ async def test_enforce_one_hit_mode_preserves_dead_hp_state(mock_bizhawk_context
             (6).to_bytes(1, 'little', signed=True),
         ]
 
-        mock_read.side_effect = lambda _ctx, requests: (
-            [bytes(12)] if requests == [(0x0900FFC8, 12, "System Bus")] else mock_read.return_value)
-
         await client._enforce_health_range(mock_bizhawk_context)
 
     mock_write.assert_awaited_once_with(
@@ -4403,10 +4220,11 @@ async def test_enforce_one_hit_mode_preserves_dead_hp_state(mock_bizhawk_context
 
 
 @pytest.mark.asyncio
-async def test_enforce_one_hit_mode_skips_writes_when_already_within_cap(mock_bizhawk_context):
+@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+async def test_enforce_low_health_skips_writes_when_already_within_cap(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
-    mock_bizhawk_context.slot_data["one_hit_mode"] = OneHitMode.option_include_vitality_counters
+    mock_bizhawk_context.slot_data.update(minimum_health=1, maximum_health=5)
 
     with patch.dict(
         data.native_ram_addresses,
@@ -4659,12 +4477,10 @@ def test_log_slot_metadata_once_emits_file_only_diagnostics(mock_bizhawk_context
         "ability_gating": True,
         "enable_traps": False,
         "trap_fill_percentage": 25,
-        "one_hit_mode": 0,
         "death_link": True,
         "ability_randomization_mode": 1,
         "ability_randomization_boss_spawns": True,
         "ability_randomization_minibosses": False,
-        "ability_randomization_minny": False,
         "ability_randomization_passive_enemies": False,
         "ability_randomization_no_ability_weight": 55,
         "ability_randomization_statues": False,
@@ -4755,7 +4571,7 @@ async def test_game_watcher_recovers_locally_from_transport_errors(
 
 
 @pytest.mark.asyncio
-@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+@pytest.mark.usefixtures("isolated_watcher_protocols")
 async def test_game_watcher_reloads_state_after_transport_recovery(mock_bizhawk_context):
     """After a transport error, the next successful tick should reload RAM-backed state and clear recovery flags."""
     client = KirbyAmClient()
@@ -4815,39 +4631,6 @@ async def test_game_watcher_reloads_state_after_transport_recovery(mock_bizhawk_
 
 
 @pytest.mark.asyncio
-async def test_global_game_watcher_recovers_when_handler_tick_times_out():
-    """A RequestFailedError in handler game_watcher should not crash the global watcher loop."""
-    ctx = Mock()
-    ctx.watcher_timeout = 0.01
-    ctx.watcher_event = asyncio.Event()
-    ctx.watcher_event.set()
-    ctx.exit_event = asyncio.Event()
-    ctx.bizhawk_ctx = Mock()
-    ctx.bizhawk_ctx.connection_status = bizhawk.ConnectionStatus.CONNECTED
-    ctx.client_handler = Mock()
-    ctx.server = None
-    ctx.auth_status = AuthStatus.NOT_AUTHENTICATED
-    ctx.rom_hash = "test_rom_hash"
-
-    async def raise_timeout(*_args, **_kwargs):
-        ctx.exit_event.set()
-        raise bizhawk.RequestFailedError("Connection timed out")
-
-    ctx.client_handler.game_watcher = AsyncMock(side_effect=raise_timeout)
-
-    with patch('worlds._bizhawk.context.ping', new_callable=AsyncMock) as mock_ping, \
-         patch('worlds._bizhawk.context.get_hash', new_callable=AsyncMock) as mock_get_hash, \
-         patch('worlds._bizhawk.context.logger') as mock_logger:
-        mock_get_hash.return_value = "test_rom_hash"
-
-        await asyncio.wait_for(_game_watcher(ctx), timeout=0.2)
-
-    mock_ping.assert_awaited_once_with(ctx.bizhawk_ctx)
-    ctx.client_handler.game_watcher.assert_awaited_once_with(ctx)
-    mock_logger.info.assert_any_call("Lost connection to BizHawk: Connection timed out")
-
-
-@pytest.mark.asyncio
 @patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
 async def test_game_watcher_skips_when_slot_data_is_none(mock_bizhawk_context):
     """game_watcher should do nothing when ctx.slot_data is None (handshake not complete)."""
@@ -4888,7 +4671,7 @@ async def test_game_watcher_skips_when_server_socket_is_closed(mock_bizhawk_cont
 
 
 @pytest.mark.asyncio
-@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+@pytest.mark.usefixtures("isolated_watcher_protocols")
 async def test_game_watcher_reconnect_entry_resets_transient_state_once(mock_bizhawk_context):
     """First watcher tick after AP session readiness should reset transient reconnect state and log once."""
     client = KirbyAmClient()
@@ -5295,9 +5078,11 @@ async def test_tutorial_room_transition_rerolls_color_and_releases_payload_latch
     """A tutorial room change reaches the existing runtime color update mailbox."""
     client = KirbyAmClient()
     client.initialize_client()
+    client._curated_color_rom_confirmed = True
     mock_bizhawk_context.slot_data = {
         "starting_kirby_color_randomize_on_room_transition": True,
         "starting_kirby_color": 2,
+        "kirby_color_catalog_version": 4,
         "starting_kirby_color_name": "Green",
     }
     client._starting_kirby_color_synced_id = 2
@@ -5317,14 +5102,14 @@ async def test_tutorial_room_transition_rerolls_color_and_releases_payload_latch
     writes = mock_write.await_args.args[1]
     assert writes[0][0] == 0x0203B050
     assert writes[0][1] != (2).to_bytes(4, "little")
-    assert 0 <= int.from_bytes(writes[0][1], "little") <= 13
+    assert 0 <= int.from_bytes(writes[0][1], "little") < 65
     assert writes[1] == (0x0203B0B8, (0).to_bytes(4, "little"), "System Bus")
     assert client._room_transition_color_last_native_room_id == 0x0324
     assert client._starting_kirby_color_synced_id == int.from_bytes(writes[0][1], "little")
 
 
 @pytest.mark.asyncio
-@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+@pytest.mark.usefixtures("isolated_watcher_protocols")
 async def test_game_watcher_emits_pause_then_resume_popups_on_transition(mock_bizhawk_context):
     """Watcher should emit one pause and one resume popup across gameplay gate transitions."""
     client = KirbyAmClient()
@@ -5427,7 +5212,7 @@ async def test_game_watcher_emits_file_only_runtime_gate_logs(mock_bizhawk_conte
 
 
 @pytest.mark.asyncio
-@patch.object(KirbyAmClient, "_health_protocol_ready", new=AsyncMock(return_value=True))
+@pytest.mark.usefixtures("isolated_watcher_protocols")
 async def test_game_watcher_emits_runtime_gate_logs_file_only(mock_bizhawk_context):
     client = KirbyAmClient()
     client.initialize_client()
@@ -5557,7 +5342,7 @@ def test_on_package_queues_incoming_death_link_when_enabled(mock_bizhawk_context
     """DeathLink Bounced packets should queue one pending incoming kill event."""
     client = KirbyAmClient()
     client.initialize_client()
-    client._death_link_enabled = True
+    mock_bizhawk_context.slot_data["death_link"] = True
 
     client.on_package(
         mock_bizhawk_context,
@@ -5566,7 +5351,7 @@ def test_on_package_queues_incoming_death_link_when_enabled(mock_bizhawk_context
     )
 
     assert client._incoming_death_link_pending is True
-    assert client._last_incoming_death_link_time == 123.0
+    assert list(client._received_death_links) == [(123.0, "Other Player")]
 
 
 def test_death_link_flavor_templates_loaded_from_data_file():
@@ -5584,6 +5369,10 @@ def test_death_link_flavor_templates_loaded_from_data_file():
     assert client._death_link_flavor_templates == sentinel_templates
 
 
+def _death_link_native_sample(hp):
+    return [(300).to_bytes(4, "little"), bytes(4), bytes([hp])]
+
+
 @pytest.mark.asyncio
 async def test_apply_pending_death_link_writes_zero_hp(mock_bizhawk_context):
     """Incoming DeathLink should write Kirby HP to zero when gameplay is active."""
@@ -5594,14 +5383,19 @@ async def test_apply_pending_death_link_writes_zero_hp(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
-        mock_read.return_value = [(5).to_bytes(1, 'little')]
+         patch('worlds.kirbyam.client.bizhawk.guarded_write', AsyncMock(return_value=True)) as mock_write:
+        mock_read.return_value = _death_link_native_sample(5)
 
         await client._apply_pending_death_link(mock_bizhawk_context)
 
     mock_write.assert_awaited_once_with(
         mock_bizhawk_context.bizhawk_ctx,
-        [(0x02020FE0, (0).to_bytes(1, 'little'), 'System Bus')]
+        [(0x02020FE0, b"\0", "System Bus")],
+        [(address, value, "System Bus") for address, value in zip(
+            (data.native_ram_addresses["ai_kirby_state_native"],
+             data.native_ram_addresses["demo_playback_flags_native"], 0x02020FE0),
+            _death_link_native_sample(5),
+        )],
     )
     assert client._incoming_death_link_pending is False
     assert client._suppress_next_local_death_send is True
@@ -5619,16 +5413,21 @@ async def test_local_death_transition_sends_death_link_once(mock_bizhawk_context
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read:
         mock_read.side_effect = [
-            [(5).to_bytes(1, 'little')],
-            [(0).to_bytes(1, 'little')],
-            [(0).to_bytes(1, 'little')],
+            _death_link_native_sample(5),
+            _death_link_native_sample(0),
+            _death_link_native_sample(0),
         ]
 
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
 
-    mock_bizhawk_context.send_death.assert_awaited_once_with("hasherwi got lost in the mirror world.")
+    mock_bizhawk_context.send_msgs.assert_awaited_once()
+    [packet] = mock_bizhawk_context.send_msgs.await_args.args[0]
+    assert packet == {"cmd": "Bounce", "tags": ["DeathLink"], "data": {
+        "time": mock_bizhawk_context.last_death_link,
+        "source": "hasherwi", "cause": "hasherwi got lost in the mirror world.",
+    }}
 
 
 @pytest.mark.asyncio
@@ -5642,17 +5441,17 @@ async def test_incoming_death_link_suppresses_echo_send(mock_bizhawk_context):
 
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
+         patch('worlds.kirbyam.client.bizhawk.guarded_write', AsyncMock(return_value=True)) as mock_write:
         mock_read.side_effect = [
-            [(5).to_bytes(1, 'little')],
-            [(0).to_bytes(1, 'little')],
+            _death_link_native_sample(5),
+            _death_link_native_sample(0),
         ]
 
         await client._apply_pending_death_link(mock_bizhawk_context)
         await client._poll_and_send_local_death_link(mock_bizhawk_context)
 
     mock_write.assert_awaited_once()
-    mock_bizhawk_context.send_death.assert_not_awaited()
+    mock_bizhawk_context.send_msgs.assert_not_awaited()
     assert client._suppress_next_local_death_send is False
 
 
@@ -5666,8 +5465,8 @@ async def test_apply_pending_death_link_already_dead_does_not_suppress(mock_bizh
 
     with patch.dict(data.native_ram_addresses, {"kirby_hp_native": 0x02020FE0}, clear=False), \
          patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as mock_read, \
-         patch('worlds.kirbyam.client.bizhawk.write', new_callable=AsyncMock) as mock_write:
-        mock_read.return_value = [(0).to_bytes(1, 'little')]
+         patch('worlds.kirbyam.client.bizhawk.guarded_write', AsyncMock(return_value=True)) as mock_write:
+        mock_read.return_value = _death_link_native_sample(0)
 
         await client._apply_pending_death_link(mock_bizhawk_context)
 
@@ -6174,7 +5973,11 @@ async def test_sync_enemy_copy_ability_runtime_config_revalidates_each_tick_for_
         "ability_randomization_no_ability_weight": 55,
         "allowed_abilities": [],
     }
-    mock_bizhawk_context.slot_data = {"enemy_copy_ability_policy": policy, "ability_gating": True}
+    mock_bizhawk_context.slot_data = {
+        "enemy_copy_ability_policy": policy,
+        "ability_gating": True,
+        "ability_gateable_abilities": list(GATEABLE_ENEMY_COPY_ABILITIES),
+    }
 
     mode = 2
     seed_lo = 2
@@ -6226,7 +6029,11 @@ async def test_sync_enemy_copy_ability_runtime_config_rewrites_when_revalidation
         "ability_randomization_no_ability_weight": 55,
         "allowed_abilities": [],
     }
-    mock_bizhawk_context.slot_data = {"enemy_copy_ability_policy": policy, "ability_gating": True}
+    mock_bizhawk_context.slot_data = {
+        "enemy_copy_ability_policy": policy,
+        "ability_gating": True,
+        "ability_gateable_abilities": list(GATEABLE_ENEMY_COPY_ABILITIES),
+    }
 
     mode = 2
     seed_lo = 2
@@ -6423,3 +6230,55 @@ async def test_minor_chest_reset_recovers_retained_sources_until_ack(mock_bizhaw
         ctx.checked_locations.add(target.location_id)
         await client._poll_minor_chest_locations(ctx)
         assert ctx.send_msgs.await_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["unlock", "reconnect", "ownership_drift", "seed"])
+async def test_completely_random_ability_rng_resets_only_for_roll_policy(mock_bizhawk_context, change):
+    client = KirbyAmClient()
+    client.initialize_client()
+    ctx = mock_bizhawk_context
+    ctx.slot_data = {"ability_gating": True, "enemy_copy_ability_policy": {
+        "mode": 2, "seed": 123, "ability_randomization_no_ability_weight": 0,
+        "allowed_abilities": ["Sword", "Fire"],
+    }}
+    ctx.items_received = []
+    memory = {}
+    writes = []
+
+    def addr(key):
+        return data.transport_ram_addresses[key]
+
+    async def read(_ctx, reqs):
+        return [memory.get(address, bytes(length)) for address, length, _ in reqs]
+
+    async def write(_ctx, reqs):
+        for address, value, _ in reqs:
+            memory[address] = value
+            writes.append(address)
+
+    with patch("worlds.kirbyam.client.bizhawk.read", side_effect=read), \
+         patch("worlds.kirbyam.client.bizhawk.write", side_effect=write):
+        await client._sync_enemy_copy_ability_runtime_config(ctx)
+        rng = addr("ability_randomization_rng_state_runtime")
+        memory[rng] = (0x12345678).to_bytes(4, "little")
+        writes.clear()
+        if change == "unlock":
+            item = next(entry for entry in data.items.values() if entry.label == "Sword Ability")
+            ctx.items_received.append(NetworkItem(item.item_id, -2, 0))
+        elif change == "reconnect":
+            client._last_ability_runtime_config_signature = None
+        elif change == "ownership_drift":
+            memory[addr("ability_unlock_mask_runtime")] = b"\xff" * 4
+            client._ability_runtime_config_revalidate_counter = 999
+        else:
+            ctx.slot_data["enemy_copy_ability_policy"]["seed"] = 124
+
+        await client._sync_enemy_copy_ability_runtime_config(ctx)
+        assert (rng in writes) is (change == "seed")
+        assert memory[rng] == (bytes(4) if change == "seed" else (0x12345678).to_bytes(4, "little"))
+        if change == "reconnect":
+            assert not writes
+        if change in {"unlock", "ownership_drift"}:
+            unlock = addr("ability_unlock_mask_runtime")
+            assert unlock in writes and bool(int.from_bytes(memory[unlock], "little")) == (change == "unlock")

@@ -74,8 +74,10 @@ def test_tracker_restores_patch_without_inventing_it_for_old_slots(rooms):
 
 
 @pytest.mark.parametrize("gating,keys,rooms", [(0, 0, 0), (1, 1, 0), (0, 0, 1)])
-def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating, keys, rooms):
+def test_seed176_bomb_statue_and_foley_hammer_match_generator_and_tracker(tmp_path, monkeypatch, gating, keys, rooms):
     from .test_cutter_progression import _generate
+    from .test_metal_room216 import assert_short_foley_hammer_matches_generator_and_tracker
+    from .test_peg_traversal import assert_fixed_foley_hammer_routes
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
     from ..conditional_routes import graph, mode_scoped_graphs
     from ..traversal_data import graph_items, room_traversal_targets
@@ -87,7 +89,9 @@ def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating,
                    start_inventory={"Cabbage Cavern West - Hub Connection": 1})
     original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
     tracker = _rebuild_filled_archive(decoded, original)
-    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (frozenset(decoded["locations"][1]), True)
+    worlds = (original, tracker)
+    expected = frozenset(decoded["locations"][1])
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (expected, True)
     witness = graph("mustard_room_4_16_stock_statue_bomb", area_keys=bool(keys))
     assert [(p.identity, p.source_key) for p in witness.placements] == [("0x088B6908", "STATUE:353903")]
     row = next(r for r in room_traversal_targets("switch") if r["id"] == timer.TARGET)
@@ -97,7 +101,7 @@ def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating,
     north = "Rainbow Route North - Hub Connection"
     key = "Mustard Mountain - Area Key"
     assert items == ({north, key} if keys else {north})
-    for multiworld in (original, tracker):
+    for multiworld in worlds:
         world = multiworld.worlds[1]
         raw = world._enemy_copy_ability_policy
         resolver = SourcePolicy.for_world(world, raw)
@@ -114,7 +118,7 @@ def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating,
         assert graph_succeeds(witness, resolver, owned, bool(gating), retries=False, advanced=False)
         for missing in items:
             assert not graph_succeeds(witness, resolver, owned - {missing}, bool(gating), retries=False)
-        assert not graph_succeeds(witness, resolver, items, True, retries=False)
+        assert graph_succeeds(witness, resolver, items, bool(gating), retries=False) is not bool(gating)
         assert not graph_succeeds(witness, SourcePolicy(raw, False), owned, False, retries=False)
         live = policy(2, statues=True, pool=["Bomb"], weight=100)
         assert live.grant("STATUE:353903", lambda _: True).randomized
@@ -124,12 +128,19 @@ def test_stock_bomb_statue_generation_and_tracker(tmp_path, monkeypatch, gating,
         assert not graph_succeeds(witness, policy(1, pool=["Hammer"]), owned, False, retries=False)
         starting_state = CollectionState(multiworld)
         assert not entrance.access_rule(starting_state)
-        entrance.access_rule = lambda _: False
-        independent = multiworld.get_all_state()
-        assert has_graph_access(world, independent, witness) and independent.has(north, 1)
-        assert not entrance.can_reach(independent)
+        with monkeypatch.context() as closed:
+            closed.setattr(entrance, "access_rule", lambda _: False)
+            independent = multiworld.get_all_state()
+            assert has_graph_access(world, independent, witness) and independent.has(north, 1)
+            assert not entrance.can_reach(independent)
         if rooms:
             assert multiworld.get_location("Room 4-16", 1).can_reach(state)
+
+    # Both RoomSanity-off profiles are the canonical Foley-Hammer seed; the
+    # additional RoomSanity-on case independently checks the visit location.
+    if not rooms:
+        assert_fixed_foley_hammer_routes(worlds, expected, monkeypatch, gating, keys)
+        assert_short_foley_hammer_matches_generator_and_tracker(worlds, gating, keys)
 
 
 @pytest.mark.parametrize("seed,gating,keys,rooms,weight,hp,east", [
@@ -215,7 +226,9 @@ def test_stock_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, seed, ga
         assert any(p.node == terminal and p.carried_room_transitions == 2 for p in trace.positions)
         assert trace.reaches(landing)
         for missing in owned:
-            assert not graph_succeeds(witness, resolver, owned - {missing}, True, retries=False)
+            assert graph_succeeds(witness, resolver, owned - {missing}, bool(gating), retries=False) == (
+                missing == "UFO Ability" and not gating
+            )
         for edge in witness.routes:
             reduced = replace(witness, routes=tuple(route for route in witness.routes if route != edge))
             assert not reduced.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(landing)
@@ -393,4 +406,4 @@ def test_stock_fire_selector_defaults_to_unmodified_fallback(case):
     if case != "legacy":
         raw = timer.configure_policy(raw)
     assert timer.select_stock_fire(world, raw) == (
-        {**raw, timer.POLICY_KEY: 0} if case == "ready" else raw)
+        {**raw, timer.POLICY_KEY: 0} if case in ("ready", "scaled_enemy_hp") else raw)

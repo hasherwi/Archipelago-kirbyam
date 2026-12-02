@@ -2,7 +2,7 @@
 Pulls data from JSON files in worlds/kirbyam/data/ into classes.
 
 This module is intentionally "Kirby-first" and avoids Pokemon Emerald assumptions.
-It is tolerant of incomplete data while you iterate on JSON schemas.
+Authored AP identities and region ownership are validated before use.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import orjson
 from BaseClasses import ItemClassification
 
 
-# If your JSON does not provide explicit numeric IDs, we will auto-assign IDs starting here.
+# Base of the stable KirbyAM AP item ID range.
 BASE_OFFSET = 3_860_000
 _ROOM_REGION_KEY_PATTERN = re.compile(r"^REGION_[A-Z_]+/ROOM_(\d+)_([A-Z0-9_]+)$")
 
@@ -106,48 +106,25 @@ def _validate_logic_requirement(requirement: Any, *, context: str) -> None:
 
 
 def normalize_region_exits(region_name: str, region_def: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
-    """Return stable adjacency plus optional requirements for either supported room schema.
+    """Read unconditional exit lists or canonical destination-to-requirement maps."""
+    if "exit_requirements" in region_def or "transitions" in region_def:
+        raise ValueError(f"Region [{region_name}] must put directional requirements directly in exits")
 
-    Existing room definitions use ``exits: list[str]``. Newer definitions may use
-    ``exits: {destination: requirement}``. ``exit_requirements`` is an additive
-    compatibility field for list-shaped rooms that need per-edge rules.
-    """
-    exits_raw = region_def.get("exits", [])
-    requirements_raw = region_def.get("exit_requirements", {})
-    if not isinstance(requirements_raw, dict):
-        raise TypeError(f"Region [{region_name}] exit_requirements must be an object")
-
-    if isinstance(exits_raw, list):
-        exits = exits_raw
-        requirements = dict(requirements_raw)
-    elif isinstance(exits_raw, dict):
-        exits = list(exits_raw)
-        requirements = {destination: requirement for destination, requirement in exits_raw.items()}
-        requirements.update(requirements_raw)
-    else:
+    exits = region_def.get("exits", [])
+    if not isinstance(exits, (list, dict)):
         raise TypeError(f"Region [{region_name}] exits must be a list or object")
 
     normalized_exits: list[str] = []
-    for exit_name in exits:
-        if not isinstance(exit_name, str) or not exit_name:
-            raise TypeError(f"Region [{region_name}] exit names must be non-empty strings")
-        normalized_exits.append(exit_name)
-
-    exit_set = set(normalized_exits)
-    unknown_requirements = sorted(str(destination) for destination in requirements if destination not in exit_set)
-    if unknown_requirements:
-        raise ValueError(
-            f"Region [{region_name}] exit_requirements reference destinations missing from exits: "
-            f"{unknown_requirements}"
-        )
-
     normalized_requirements: dict[str, Any] = {}
-    for destination, requirement in requirements.items():
+    for destination in exits:
         if not isinstance(destination, str) or not destination:
-            raise TypeError(f"Region [{region_name}] exit requirement destinations must be non-empty strings")
-        _validate_logic_requirement(requirement, context=f"Region [{region_name}] exit [{destination}]")
-        if requirement is not None:
-            normalized_requirements[destination] = requirement
+            raise TypeError(f"Region [{region_name}] exit names must be non-empty strings")
+        normalized_exits.append(destination)
+        if isinstance(exits, dict):
+            requirement = exits[destination]
+            _validate_logic_requirement(requirement, context=f"Region [{region_name}] exit [{destination}]")
+            if requirement is not None:
+                normalized_requirements[destination] = requirement
 
     return normalized_exits, normalized_requirements
 
@@ -184,25 +161,25 @@ def format_room_region_label(region_key: str) -> str:
     return f"Area {area_num} - {special_label}"
 
 
-def _load_room_sanity_locations_from_room_subareas() -> dict[str, dict[str, Any]]:
-    """Build ROOM_SANITY location definitions from regions/rooms.json metadata."""
-    room_subareas = _maybe_load_json_data("regions/rooms.json")
-    if not isinstance(room_subareas, dict):
-        return {}
+def _room_visit_metadata(region: dict[str, Any]) -> dict[str, Any] | None:
+    room_meta = region.get("room_sanity")
+    if not isinstance(room_meta, dict):
+        locations = region.get("locations")
+        room_meta = locations.get("room_sanity") if isinstance(locations, dict) else None
+    return room_meta if isinstance(room_meta, dict) else None
 
+
+def _load_room_sanity_locations_from_room_subareas(
+    room_subareas: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Build ROOM_SANITY location definitions from authored room metadata."""
     generated_locations: dict[str, dict[str, Any]] = {}
     for region_name, region_def in room_subareas.items():
         if not isinstance(region_name, str) or not isinstance(region_def, dict):
             continue
 
-        room_meta = region_def.get("room_sanity")
-        if not isinstance(room_meta, dict):
-            locations_raw = region_def.get("locations")
-            if isinstance(locations_raw, dict):
-                room_meta = locations_raw.get("room_sanity")
-        if not isinstance(room_meta, dict):
-            continue
-        if not bool(room_meta.get("included", False)):
+        room_meta = _room_visit_metadata(region_def)
+        if room_meta is None or not room_meta.get("included", False):
             continue
 
         match = _ROOM_REGION_KEY_PATTERN.match(region_name)
@@ -265,7 +242,7 @@ def _logical_subregion_region_name(parent_room_region: str, logical_key: str) ->
     return f"{parent_room_region}__LOGIC__{logical_key}"
 
 
-def _normalize_gba_rom_address(value: int) -> int:
+def normalize_gba_rom_address(value: int) -> int:
     """
     Convert a GBA cartridge bus address to a ROM file/domain offset.
 
@@ -304,6 +281,8 @@ class ItemData(NamedTuple):
     item_id: int
     classification: ItemClassification
     tags: frozenset[str]
+    transient_receipt: bool = False
+    reward_art: str | None = None
 
 
 class LocationData(NamedTuple):
@@ -352,6 +331,24 @@ class RegionData:
         self.traversal = {}
 
 
+class AuthoredRoom(NamedTuple):
+    """Physical room metadata used by the client and tracker before synthetic graph rewrites."""
+
+    label: str
+    exits: tuple[str, ...]
+    parent_region: str
+    room_sanity_location_id: int | None
+    visit_bit_index: int | None
+
+    def slot_data(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "exits": list(self.exits),
+            "parent_region": self.parent_region,
+            "room_sanity_location_id": self.room_sanity_location_id,
+        }
+
+
 class KirbyAmData:
     """
     Central loaded data container.
@@ -362,6 +359,7 @@ class KirbyAmData:
     rom_addresses: dict[str, int]
 
     regions: dict[str, RegionData]
+    authored_rooms: dict[str, AuthoredRoom]
     locations: dict[str, LocationData]
     items: dict[int, ItemData]
     item_key_to_id: dict[str, int]
@@ -373,6 +371,7 @@ class KirbyAmData:
         self.native_ram_addresses = {}
         self.rom_addresses = {}
         self.regions = {}
+        self.authored_rooms = {}
         self.locations = {}
         self.items = {}
         self.item_key_to_id = {}
@@ -429,7 +428,15 @@ def _parse_item_catalog(
         if item_id in id_owners:
             raise ValueError(f"Duplicate KirbyAM item_id {item_id}: {id_owners[item_id]!r} and {key!r}")
 
-        items[item_id] = ItemData(label=label, item_id=item_id, classification=classification, tags=frozenset(tags))
+        transient_receipt = attrs.get("transient_receipt", False)
+        if type(transient_receipt) is not bool:
+            raise ValueError(f"Invalid transient_receipt for KirbyAM item {key!r}; expected a boolean")
+        reward_art = attrs.get("reward_art")
+        if "reward_art" in attrs and (not isinstance(reward_art, str) or not reward_art):
+            raise ValueError(f"Invalid reward_art for KirbyAM item {key!r}; expected a symbolic variant name")
+
+        items[item_id] = ItemData(label=label, item_id=item_id, classification=classification, tags=frozenset(tags),
+                                  transient_receipt=transient_receipt, reward_art=reward_art)
         key_to_id[key] = item_id
         id_owners[item_id] = key
         label_owners[label] = key
@@ -453,7 +460,7 @@ def _parse_address_catalog(raw: object) -> tuple[dict[str, int], dict[str, int],
     transport, native = parse_map(ram["transport"]), parse_map(ram["native"])
     if transport.keys() & native.keys():
         raise ValueError("addresses.json repeats a key in transport and native RAM")
-    normalized_rom = {name: _normalize_gba_rom_address(value) for name, value in parse_map(rom).items()}
+    normalized_rom = {name: normalize_gba_rom_address(value) for name, value in parse_map(rom).items()}
     return transport, native, normalized_rom
 
 
@@ -471,19 +478,17 @@ def _init() -> None:  # noqa: C901
         data.available_trap_item_labels,
     ) = _parse_item_catalog(load_json_data("items.json"))
 
-    # Load physical checks from the single authored location catalog.
-    # Expected forms:
-    #   { "LOC_KEY": {"label":"...", "parent_region":"REGION_X", "default_item":"ITEM_KEY" or item_id,
-    #                "category":"SHARD", "tags":[...], "location_id":123,
-    #                "source_rom_offset": "0x008B6EB4"} }
-    # or without location_id (auto-assigned)
+    # Each authored physical check declares its stable AP ID, category and owner.
+    # Room Sanity comes from room topology instead.
     locations_json = load_json_data("locations.json")
-    if not isinstance(locations_json, dict):
-        raise TypeError("locations.json must be a JSON object mapping location keys to attributes")
+    if not isinstance(locations_json, dict) or not locations_json:
+        raise ValueError("locations.json must be a nonempty JSON object mapping location keys to attributes")
 
     merged_locations_json: dict[str, Any] = dict(locations_json)
     # Build Room Sanity locations from room topology metadata.
-    room_sanity_locations = _load_room_sanity_locations_from_room_subareas()
+    rooms_payload = _maybe_load_json_data("regions/rooms.json")
+    authored_rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
+    room_sanity_locations = _load_room_sanity_locations_from_room_subareas(authored_rooms)
     duplicate_room_sanity = set(merged_locations_json.keys()) & set(room_sanity_locations.keys())
     if duplicate_room_sanity:
         dup_list = sorted(duplicate_room_sanity)
@@ -493,33 +498,24 @@ def _init() -> None:  # noqa: C901
         )
     merged_locations_json.update(room_sanity_locations)
 
-    next_location_id = BASE_OFFSET + 100_000  # keep items and locations in separate ranges
-    auto_assign_needed = any(
-        isinstance(attrs, dict) and attrs.get("location_id") in (None, 0, "0")
-        for attrs in merged_locations_json.values()
-    )
-    iter_locations: Iterable[tuple[str, Any]]
-    if auto_assign_needed:
-        iter_locations = ((loc_key, merged_locations_json[loc_key]) for loc_key in sorted(merged_locations_json))
-    else:
-        iter_locations = merged_locations_json.items()
+    for loc_key, attrs in merged_locations_json.items():
+        source = "locations.json" if loc_key in locations_json else "regions/rooms.json"
+        context = f"KirbyAM location {loc_key!r} in {source}"
+        if not isinstance(loc_key, str) or not loc_key or loc_key != loc_key.strip() or not isinstance(attrs, dict):
+            raise ValueError(f"Invalid {context}: expected a nonempty key and a row object")
 
-    for loc_key, attrs in iter_locations:
-        if not isinstance(loc_key, str) or not isinstance(attrs, dict):
-            continue
+        location_id = attrs.get("location_id")
+        if type(location_id) is not int or location_id <= 0:
+            raise ValueError(f"{context} requires an explicit positive integer location_id, got {location_id!r}")
+        category_name = attrs.get("category")
+        if not isinstance(category_name, str) or category_name not in LocationCategory.__members__:
+            raise ValueError(f"{context} requires a valid named category, got {category_name!r}")
+        category = LocationCategory[category_name]
+        parent_region = attrs.get("parent_region")
+        if not isinstance(parent_region, str) or not parent_region or parent_region != parent_region.strip():
+            raise ValueError(f"{context} requires an explicit parent_region, got {parent_region!r}")
 
         label = attrs.get("label", loc_key)
-        parent_region = attrs.get("parent_region")
-        if not isinstance(parent_region, str) or not parent_region:
-            # You can temporarily put everything in REGION_GAME_START, but explicit is better.
-            parent_region = "REGION_GAME_START"
-
-        cat_raw = attrs.get("category", "SHARD")
-        try:
-            category = LocationCategory[cat_raw] if isinstance(cat_raw, str) else LocationCategory(int(cat_raw))
-        except Exception:
-            category = LocationCategory.SHARD
-
         tags = frozenset(attrs.get("tags", []))
 
         # default_item can be:
@@ -551,14 +547,6 @@ def _init() -> None:  # noqa: C901
         if source_rom_offset_raw not in (None, "", "null"):
             source_rom_offset = _parse_int(source_rom_offset_raw)
 
-        loc_id_raw = attrs.get("location_id")
-        # Treat 0 as "unset" to allow placeholder JSON during early development.
-        if loc_id_raw in (None, 0, "0"):
-            location_id = next_location_id
-            next_location_id += 1
-        else:
-            location_id = _parse_int(loc_id_raw)
-
         data.locations[loc_key] = LocationData(
             name=loc_key,
             label=label,
@@ -582,7 +570,7 @@ def _init() -> None:  # noqa: C901
             continue
 
         try:
-            region_subset = load_json_data("regions/" + file)
+            region_subset = authored_rooms if file == "rooms.json" else load_json_data("regions/" + file)
         except FileNotFoundError:
             continue
 
@@ -651,6 +639,17 @@ def _init() -> None:  # noqa: C901
             )
 
         exits_raw, exit_requirements = normalize_region_exits(region_name, region_def)
+
+        if region_name in authored_rooms:
+            room_meta = _room_visit_metadata(region_def)
+            visit_bit_raw = room_meta.get("bit_index") if room_meta is not None else None
+            data.authored_rooms[region_name] = AuthoredRoom(
+                region_def.get("label") or format_room_region_label(region_name),
+                tuple(exits_raw),
+                region_name.split("/")[0] if "/" in region_name else "",
+                room_meta.get("location_id") if room_meta is not None else None,
+                _parse_int(visit_bit_raw) if visit_bit_raw is not None else None,
+            )
 
         exit_destinations: set[str] = set()
         for exit_name in exits_raw:
@@ -796,6 +795,12 @@ def _init() -> None:  # noqa: C901
 
             data.regions[logical_region_name] = logical_region
 
+    for loc_key in locations_json:
+        parent = data.locations[loc_key].parent_region
+        if parent not in data.regions:
+            raise ValueError(
+                f"KirbyAM location {loc_key!r} in locations.json references unknown parent_region {parent!r}"
+            )
     claim_locations_from_parent_regions()
 
     # Auto-claim generated room-sanity locations by their parent region.
@@ -842,8 +847,21 @@ def _init() -> None:  # noqa: C901
         ):
             region.locations.append(loc_key)
             claimed_locations.add(loc_key)
+    _validate_region_exits(data.regions)
     _bind_check_events(data)
     validate_check_placement(data)
+
+
+def _validate_region_exits(regions: dict[str, RegionData]) -> None:
+    """Validate destination keys after logical redirects and synthetic regions are resolved."""
+    for source, region in regions.items():
+        seen: set[str] = set()
+        for destination in region.exits:
+            if destination not in regions:
+                raise ValueError(f"Region [{source}] exit references unknown region [{destination}]")
+            if destination in seen:
+                raise ValueError(f"Region [{source}] has duplicate exit to [{destination}]")
+            seen.add(destination)
 
 
 def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: dict[str, Any]) -> dict[str, list[str]]:
@@ -852,11 +870,8 @@ def _load_room_visit_aliases(visit_owners: Iterable[str], authored_regions: dict
     for owner, definition in authored_regions.items():
         if not isinstance(definition, dict):
             continue
-        room_meta = definition.get("room_sanity")
-        if not isinstance(room_meta, dict):
-            locations = definition.get("locations")
-            room_meta = locations.get("room_sanity") if isinstance(locations, dict) else None
-        if isinstance(room_meta, dict) and "additional_visit_compartments" in room_meta:
+        room_meta = _room_visit_metadata(definition)
+        if room_meta is not None and "additional_visit_compartments" in room_meta:
             mapping[owner] = room_meta["additional_visit_compartments"]
     canonical = set(visit_owners)
     authored = set(authored_regions)

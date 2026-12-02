@@ -32,16 +32,14 @@ def test_native_initializer_patch_fail_closed():
 
 
 @pytest.mark.parametrize('minimum,maximum', RANGES)
-@pytest.mark.parametrize('one_hit', [0, 1, 2])
-def test_seed_health_and_old_config_offsets(minimum, maximum, one_hit):
+def test_seed_health_and_old_config_offsets(minimum, maximum):
     world = _make_world(0)
     world.options.minimum_health = SimpleNamespace(value=minimum)
     world.options.maximum_health = SimpleNamespace(value=maximum)
-    world._one_hit_mode_value = lambda: one_hit
     world._health_range = lambda: KirbyAmWorld._health_range(world)
     out = _DummyPatch(); write_tokens(world, out)
     values = {offset: int.from_bytes(value, 'little') for _, offset, value in out.token_writes}
-    health = resolve_health_range(minimum, maximum, one_hit)
+    health = resolve_health_range(minimum, maximum)
     assert values[HEALTH_INITIAL_ROM_OFFSET] == 0xA9020000 | health.maximum << 8 | health.minimum
     assert {0x15F690, 0x15F694, 0x15F698, 0x15F69C} <= values.keys()
 

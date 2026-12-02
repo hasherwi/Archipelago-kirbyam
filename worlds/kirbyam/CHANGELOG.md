@@ -8,46 +8,46 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Bug Fixes`
 - `### Internal Changes`
 
-## Unreleased
+## v1.0.0
 
 ### New Features
-- Add **Random Starting Abilities**: with Ability Gating on, move a chosen number of distinct random copy-ability unlocks from the item pool into starting inventory (Issue #915).
-- Add **Capture the Flag** goal: physically complete one hidden, randomly selected check. Use `/goal reveal` only if you want to spoil its location (Issue #1173).
-- Add **Random Starting Mirror** (on by default). The tutorial World Map chest awards a random usable Central Circle Hub Connection. The original mirror to Room 1-01 stays locked until its Hub Connection is received (PR #1156).
-- Add 38 Kirby starting color palettes and a [visual gallery of all 65 colors](docs/color-palettes.md) (PR #1135).
-- Play distinct in-game sound cues and display item sprites when new Archipelago items are received (PR #1136, PR #1137).
-- Traps:
-  - Choose which trap types to exclude from randomized item pools (Issue #1040).
-  - Narcolepsy replaces Kirby's held copy ability with Sleep (Issue #1113).
-  - Random Teleport moves Kirby to a safe room already in logic (Issue #696).
+- **Random Starting Abilities:** With Ability Gating on, you can choose to start with a chosen number of distinct random ability unlocks instead of finding them in the item pool. Zero by default. (Issue #915).
+- **Capture the Flag Goal:** Win by completing one hidden, randomly selected check. Use `/goal reveal` if you want to see its location. Defeating Dark Mind is still the default goal (Issue #1173).
+- **Random Starting Mirror:** On by default. The tutorial World Map chest gives you a random usable Central Circle connection. The original Room 1-01 mirror needs its own connection (PR #1156).
+- **More Kirby colors:** 38 new palettes bring the total to 65. Browse the [full color gallery](docs/color-palettes.md) (PR #1135).
+- **More traps and trap control:** Exclude individual trap types. Narcolepsy replaces your current ability with Sleep; Random Teleport sends you to a safe room you can already reach in the seed's logic (Issues #696, #1040 and #1113).
 
 ### Improvements
-- Keep randomly selected area bosses hidden unless the player uses `/goal reveal` (PR #1175).
-- Show required check progress for **100% Game Completion** in `/goal`, with an alphabetical hint or the full list when ten or fewer remain (Issue #1174).
-- The title screen now shows **Aarcayne Art**’s Archipelago badge so you can tell you’re running the randomizer.
-- When statues are included in Ability Randomization, Shuffled statues show the abilities they grant and Completely Random statues show a question mark. Six new sprites by **Aarcayne Art** appear for the Sleep, Cook, UFO, Magic, Mini, and Crash unlocks and on eligible Shuffled statues (PR #1141).
-- Ability Randomization no longer affects the Copy Ability Room: its statues always grant their original abilities once unlocked (PR #1141).
-- Allow only File 1 to be selected, preventing cross-save problems (Issue #1144).
-- Sprite Swapping (**custom sprite artwork by Aarcayne Art**): Local check rewards and incoming items show the item’s own sprite when available, including new sprites for Area Keys and the Copy Ability Room unlock. When Area Keys are enabled, Kirby starts with the Rainbow Route key, so its return mirrors don’t need a separate unlock. This key is for future use and isn’t in the randomized item pool. Outgoing non-trap rewards and awards without their own artwork still use the AP gem (PRs #1137 and #1164; Issues #1139 and #1140).
-- Show boss defeat progress in `/goal` when using the boss-count goal (PR #1133).
-- Improved Logic for Item Placement and Accessible Locations, including a same-room Smash route and a supplemental Fire route for Candy Constellation 9-12’s Small Chest. If the seed does not guarantee a verified copy route, the western Bomb Block also opens the chest seal for Normal Kirby (PR #1141; Issue #1161). Phone-dependent checks require access to a repeatable Goal Game before the gate. Batteries remain Useful consumables.
+- **See your goal progress:** `/goal` counts boss defeats for the boss-count goal and shows progress toward 100% completion, with an alphabetical hint or the full list at ten or fewer remaining. Random boss names stay hidden in the player-facing display unless you use `/goal reveal` (PRs #1133 and #1175; Issue #1174).
+- **Art and sound:** Incoming items play a distinct sound. Local rewards and incoming items use their own sprites when available, including the new Area Key and Copy Ability Room art; outgoing non-trap rewards and items without art use the AP gem. The title screen now displays Aarcayne Art’s Archipelago badge (PRs #1136, #1137 and #1164; Issues #1139 and #1140).
+- **See what statues grant:** Shuffled world statues show their ability; Completely Random statues show a question mark. Aarcayne Art added sprites for Sleep, Cook, UFO, Magic, Mini, and Crash. The Copy Ability Room always keeps its original abilities (PR #1141).
+- **Simpler starts and saves:** Use Adventure File 1. With Area Keys on, Kirby starts with the Rainbow Route key, which isn't placed in the item pool (Issue #1144; PR #1164).
+- **Better route logic:** Candy Constellation 9-12’s Small Chest has more verified ability routes. If the seed can’t guarantee one, the western Bomb Block also opens the seal for Normal Kirby. Phone-dependent checks require a repeatable Goal Game before the gate; batteries remain Useful consumables (PRs #1141 and #1160; Issue #1161).
 
 ### Known Limitations
-- Phone charges can exceed three, but the battery display does not show the extra charges (PR #1086).
-- Only the North American ROM is supported; AP notifications and all documentation are English.
-- mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays like BizHawk.
+- Archipelago **0.6.8** or later and the North American ROM are required.
+- Documentation and notifications are in English.
+- The Phone can hold more than three charges, but its display only shows three (PR #1086).
+- mGBA notifications appear as text in the **Archipelago Connector** scripting panel. BizHawk supports in-game overlays.
 
 ### Bug Fixes
-- The Moonlight Mansion and Rainbow Route East Big Switches now report their own checks and display the correct reward sprites in newly generated seeds.
-- Keep pending traps and consumables from blocking item delivery after an emulator pause (PR #1142).
-- Restored previously received Area Keys and Hub Connections when switching Adventure files without restarting the emulator.
-- Area Keys now remain usable after restarting the game offline in the same seed and save file.
-- Hub Connections are saved when received, so restarting offline no longer loses newly opened routes.
-- Fixed an exhausted source search for Shuffled seeds that require Mustard Mountain Room 4-16.
-- Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
+- The eight hub landmarks still report with Room Sanity off. The Moonlight Mansion and Rainbow Route East Big Switches report their own checks and show the right rewards.
+- Area Keys and Hub Connections persist after a same-seed offline restart. Vitality also recovers when a reconnect confirms there were no received items.
+- DeathLink survives same-slot reconnects without echoing your own death or sending one from a menu or credits. The client stops using a replaced connection and retries temporary connector errors instead of shutting down.
+- Held traps and consumables no longer block item delivery after an emulator pause (PR #1142).
+- Completely Random abilities keep their roll sequence through reconnects and unlocks. Enemy HP no longer changes traversal requirements. Shuffled generation can recover more valid seeds without changing the grant totals, including Mustard Mountain 4-16.
+- The tutorial keeps a usable local Hub Connection even with non-local settings, shared Item Link pools, or planned placements. Item Link filler respects each linked player’s health and life rules.
+- Planned placements count only requests that can actually place items. Zero-count plans don’t reserve abilities or tutorial rewards; overlapping plans can still make valid placements without creating a copy that wasn't in the pool.
+- The client and Universal Tracker reject conflicting seed settings, and Capture the Flag can’t select an excluded or unavailable check.
+- Both clients recover from a stale or wrong base ROM choice and patch the exact bytes they validated. Malformed or incomplete builds no longer replace a working APWorld.
+- The mGBA launcher preserves existing connector edits, can export an updated bundle, and keeps an explicitly configured server address if the patch has none. Headless mode never opens a file picker and reports startup failures.
 
 ### Internal Changes
-- Save routine KirbyAM client diagnostics by default without adding to live output, and tag invalid generation settings with the seed and validation stage (Issue #1176).
+- Keep one current seed, ROM, and Tracker format. Use explicit minimum and maximum HP instead of One-Hit Mode; remove retired Minny settings, numeric goal checks, client and switch aliases, and ignored ROM-builder arguments.
+- Use shared catalog data for items, room visits, stakes, and Full Completion requirements. Reject invalid location or exit data instead of silently guessing. Keep Kirby-specific patching inside the APWorld (Issue #1171).
+- Reuse one ROM identity read and one package validation path. Keep runtime files and linked palette images in the APWorld; leave development material in the repository.
+- Run the full Kirby suite once per PR plus targeted cross-platform smoke tests. Reuse identical seed and Tracker setup, keep the exhaustive health matrix runnable on demand, and test real three-player Item Links.
+- Save routine client diagnostics without adding live messages, and report invalid settings with the seed and generation stage (Issue #1176).
 
 ## v0.6.0
 
@@ -64,7 +64,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 
 ### Known Limitations
 - Phone charges can exceed three, but the battery display does not show the extra charges (PR #1086).
-- Ranged-attack coverage remains incomplete. Three targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](dev-docs/ranged-coverage-ledger.md) (PR #1052).
+- Ranged-attack coverage remains incomplete. Three targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/ranged-coverage-ledger.md) (PR #1052).
 - Only the North American ROM is supported; AP notifications are English.
 - Chests retain their original item sprites and collection animations; statues retain their original ability appearance.
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays.
@@ -76,7 +76,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Keep the Mustard Mountain Room 15 timed exit out of logic when no reviewed source-backed route is available, including mixed/failable source policies (Issue #1099). The ordinary Room 17 bypass remains available.
 
 ### Internal Changes
-- Detailed Phone source and historical validation records remain in the [Phone documentation](dev-docs/phone-progression-admission.md) (PR #1086).
+- Detailed Phone source and historical validation records remain in the [Phone documentation](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/phone-progression-admission.md) (PR #1086).
 - Record bounded Rainbow Route East Map Chest acquisition, independent native cold persistence and real-server delivery evidence; full-goal acceptance remains pending.
 - Validate receipt-first Carrot Castle physical save/cold-load in all three native files using real starting-item delivery; full-goal acceptance remains pending.
 - Extend bounded Moonlight physical-first real-server reconnect validation to all three native files; this is not full-completion acceptance.
@@ -92,7 +92,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Starting inventory: Ice added; Beam kept; Wheel, Mini, Cutter, Stone and Burning removed (PR #1041, #1042, #1051, #1052).
 
 ### Known Limitations
-- Ranged-attack coverage remains incomplete. Four targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](dev-docs/ranged-coverage-ledger.md) (PR #1052).
+- Ranged-attack coverage remains incomplete. Four targets retain older rules outside reviewed source assignments; broader physical outcomes still need review. See the [detailed coverage ledger](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/ranged-coverage-ledger.md) (PR #1052).
 - Only the North American ROM is supported; AP notifications are English.
 - Chests retain their original item sprites and collection animations; statues retain their original ability appearance.
 - mGBA notifications require the visible **Archipelago Connector** scripting panel; they are plain text, not game-image overlays.
@@ -106,7 +106,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 
 ### Internal Changes
 - Keep Minny fixed to Mini (PR #1041).
-- Detailed logic, source, ownership and historical validation records remain in the [traversal documentation](dev-docs/ranged-coverage-ledger.md).
+- Detailed logic, source, ownership and historical validation records remain in the [traversal documentation](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/ranged-coverage-ledger.md).
 
 ## v0.5.0
 
@@ -156,7 +156,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Pin Kirby workflow actions to audited commit identities and reject mutable action references (Issue #981; interpreter/toolchain downloads remain separate).
 - Add draft-artifact receipts, signed provenance and download verification; refuse published-asset replacement (Issue #983). Plugin-trust guidance and optional immutability safeguards are documented.
 - Gate Kirby staging on release-tag pushes and trusted-main validation, preserving existing environment restrictions with optional tag protection; remove publisher PR authority and limit self-hosted smoke runs to main (Issue #982).
-- Carry the abandoned v0.4.2 security work into v0.5.0; see the [integration plan](dev-docs/v050-security-integration.md) for dependencies and pending acceptance gates.
+- Carry the abandoned v0.4.2 security work into v0.5.0; see the [integration plan](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/v050-security-integration.md) for dependencies and pending acceptance gates.
 - Execute the full native mailbox/ACK path for all 24 Spray Paint/Music Sheet IDs and Vitality grants for all four player structures, including duplicate delivery and dead-state safety (Issues #971, #953).
 - Exercise all eight shard receipts through twelve cold client/transport restarts, partial native saves and interleaved acknowledged food receipts (Issue #974).
 - Verify starting Vitality with stock-server empty/nonempty normal histories, duplicate precollects and repeated cold-RAM recovery without replay healing (Issue #943).

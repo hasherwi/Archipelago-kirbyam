@@ -9,13 +9,15 @@ exact-source event1; matched no-upper/no-lower-shot controls never collect it.
 
 ## Admission boundary
 
-Only the complete production source policy with SHA256
-`1b5321f57d0ed75ed938aaeda8889ab5c9d5439a3cac7c6df5a5b634bdb21ac0`
-is admitted. It is the actual seed14 assignment in the retained fixtures and
-complete generation test, with original upper/lower Sparky granting Cupid.
+Only the complete seed 14 policy with SHA-256
+`a93917a41ac7c0e90b6260583208111436609b5bc31bb09c808936de09f6c538`
+is admitted in 1.0.0. The recorded native evidence retains its original digest,
+`1b5321f57d0ed75ed938aaeda8889ab5c9d5439a3cac7c6df5a5b634bdb21ac0`.
+The only input difference is removal of the disabled Minny field; the original
+upper and lower Sparky still grant Cupid.
 Another policy granting Cupid is not enough. Required settings are mode1,
-gated or ungated abilities, statues off, enemy health100,
-Area Keys off and Advanced Logic off. Player health and One-Hit settings are not
+gated or ungated abilities, statues off,
+Area Keys off and Advanced Logic off. Player and enemy health settings are not
 route prerequisites; the historical HP6 fixture remains unchanged. Room Sanity on and off
 were replayed separately. This is not native unshuffled ability assignment.
 

@@ -91,11 +91,16 @@ def peg_graph(row: dict[str, Any]) -> TraversalGraph:
     return room_traversal_graph(row["id"], "local")
 
 
+def peg_witness_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalGraph, ...]:
+    """Pair the option-independent local route with the option-scoped carry witnesses."""
+    return (peg_graph(row), *carry_graphs(row, area_keys))
+
+
 def assignment_has_peg_witness(
     row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False, area_keys: bool = False,
 ) -> bool:
     unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
-    graphs = (peg_graph(row), *carry_graphs(row, area_keys))
+    graphs = peg_witness_graphs(row, area_keys)
     return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False, advanced=unrestricted)
                for graph in graphs)
 
@@ -111,7 +116,7 @@ def install_peg_rules(world: Any) -> None:
     advanced = advanced_traversal_enabled(world)
     for row in PEG_ROUTES:
         unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
-        graphs = (peg_graph(row), *carry_graphs(row, world._area_keys_enabled()))
+        graphs = peg_witness_graphs(row, world._area_keys_enabled())
         all_items = witness_items(graphs)
         if requires_all_traversal_witnesses(world) and not any(
             graph_succeeds(graph, policy, all_items, gating, retries=True, advanced=unrestricted)

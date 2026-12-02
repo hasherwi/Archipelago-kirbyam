@@ -3,9 +3,11 @@ import base64
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from worlds import _bizhawk as bizhawk
+from . import runtime_session as runtime
+from .data import data
 
-COPY_ROOM_ITEM_ID = 3860500
+COPY_ROOM_ITEM_ID = data.item_key_to_id["COPY_ABILITY_ROOM_ACCESS"]
+COPY_ROOM_ITEM_LABEL = data.items[COPY_ROOM_ITEM_ID].label
 COPY_ROOM_PROTOCOL_VERSION = 2
 COPY_ROOM_MARKER_OFFSET = 0x100FFD4
 COPY_ROOM_MARKER = b"APCPY04\0"
@@ -15,13 +17,11 @@ PROGRESS_RESTORE_ADDRESS = 0x0203B1F0
 
 
 def copy_room_slot_version(slot: dict[str, Any]) -> int:
-    version = slot.get("copy_ability_room_protocol_version", 0)
-    if type(version) is not int or version not in (0, COPY_ROOM_PROTOCOL_VERSION):
+    version = slot.get("copy_ability_room_protocol_version")
+    if type(version) is not int or version != COPY_ROOM_PROTOCOL_VERSION:
         raise ValueError("unsupported Copy Ability Room protocol; regenerate seed and patch")
-    if not version and "Copy Ability Room Access" in slot.get("unique_items", ()):
-        raise ValueError("Copy Ability Room item requires a compatible slot")
-    if version and slot.get("shared_save_protocol_version", 0):
-        raise ValueError("Copy Ability Room protocol 2 requires the native save layout")
+    if "shared_save_protocol_version" in slot:
+        raise ValueError("Copy Ability Room protocol requires the native save layout")
     return version
 
 
@@ -56,8 +56,9 @@ def _session(ctx: Any) -> tuple[Any, ...]:
 async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -> bool:
     """Grant permanently within the authenticated native file; never revoke."""
     slot = getattr(ctx, "slot_data", {})
-    if not copy_room_slot_version(slot) or not history_ready(ctx):
+    if not history_ready(ctx):
         return False
+    copy_room_slot_version(slot)
     # Fence scalar authorization too: slot dictionaries can change in place
     # while either connector read is pending. Types distinguish bool/int aliases;
     # the sentinel distinguishes absent optional fields from explicit None.
@@ -80,9 +81,9 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         return False
     if len(auth) != 16:
         return False
-    raw = await bizhawk.read(ctx.bizhawk_ctx, [
+    raw = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"), (0xF00000, 16, "ROM")])
-    fence = await bizhawk.read(ctx.bizhawk_ctx, [
+    fence = await runtime.read(ctx.bizhawk_ctx, [
         (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), (0xF00000, 16, "ROM")])
     if (session != _session(ctx) or ctx.slot_data is not slot or not history_ready(ctx)
             or any(type(slot.get(key, missing)) is not type(value) or slot.get(key, missing) != value
@@ -97,7 +98,7 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         return True
     # The native handler checks the epoch, selected/loaded file, live task and
     # saved seed identity again. Publish request epoch last, never write WORLD.
-    return await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+    return await runtime.guarded_write(ctx.bizhawk_ctx, [
         (COPY_ROOM_REQUEST_ADDRESS + 4, (1).to_bytes(4, "little"), "System Bus"),
         (COPY_ROOM_REQUEST_ADDRESS, snapshot.epoch.to_bytes(4, "little"), "System Bus"),
     ], [

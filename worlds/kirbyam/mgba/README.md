@@ -31,8 +31,9 @@ and [`src/script/socket.c`](https://github.com/mgba-emu/mgba/blob/0.10.5/src/scr
 - Use the **KirbyAM mGBA Client** Launcher component, or
   `python -m worlds.kirbyam.mgba_launcher` from source. It exports this APWorld
   resource, its notices and AP's existing `base64.lua`/`json.lua` into the directory
-  printed in the client log. Load that exported script. `--connector-dir` selects
-  a fresh destination; differing existing files are preserved rather than replaced.
+  printed in the client log. Load that exported script again after an upgrade
+  changes the default bundle directory. `--connector-dir` selects an explicit
+  destination; differing existing files are preserved rather than replaced.
   The standard BizHawk client and patch association remain unchanged.
 - One mGBA connector instance at a time. The upstream cross-instance binding
   limitation is not solved by this adaptation. Close competing BizHawk connectors too.
@@ -69,7 +70,7 @@ No mGBA version/platform combination is yet certified for this v0.4.0 integratio
 The [historical #876 closing report](https://github.com/hasherwi/Archipelago-kirbyam/issues/876#issuecomment-5138157837)
 was posted July 31, 2026 and describes a June 24 adapter with APWorld 0.3.0-rc2:
 goal completion and remaining checks worked there. It does not validate this
-candidate. See `worlds/kirbyam/dev-docs/mgba-acceptance.md` for current acceptance.
+candidate. See the [current acceptance notes](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/mgba-acceptance.md).
 
 
 ## Repository scope

@@ -91,10 +91,13 @@ def dimension_mirror_entrance_names() -> tuple[str, ...]:
 
 def area_key_bitfield_from_items(items: Iterable[object]) -> int:
     """Encode precollected Area Keys using their AP destination-area bits."""
+    return area_key_bitfield_from_labels(getattr(item, "name", None) for item in items)
+
+
+def area_key_bitfield_from_labels(labels: Iterable[object]) -> int:
     bitfield = 0
-    for item in items:
-        item_name = getattr(item, "name", None)
-        area_id = AREA_KEY_AREA_ID_BY_LABEL.get(item_name) if isinstance(item_name, str) else None
+    for name in labels:
+        area_id = AREA_KEY_AREA_ID_BY_LABEL.get(name) if isinstance(name, str) else None
         if area_id is not None:
             bitfield |= 1 << area_id
     return bitfield & AREA_KEY_BITFIELD_MASK

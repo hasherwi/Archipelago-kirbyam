@@ -134,7 +134,7 @@ def test_actual_world_scope(monkeypatch, ability, gating, area_keys, statues, ro
 
 def natural_policy(ability):
     from ..enemy_ability_data import ABILITY_NAME_TO_ID
-    raw = policy(1, pool=sorted(set(ABILITY_NAME_TO_ID) - {'Normal', 'Master', 'Wait'}), minny=False).policy
+    raw = policy(1, pool=sorted(set(ABILITY_NAME_TO_ID) - {'Normal', 'Master', 'Wait'})).policy
     raw['seed'] = {'Spark': 14282527318440564224, 'Ice': 13204005821666718668}[ability]
     resolver = SourcePolicy(raw)
     assert resolver.grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({ability})

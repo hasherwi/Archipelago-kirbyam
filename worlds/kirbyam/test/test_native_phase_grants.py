@@ -139,7 +139,7 @@ def test_excluding_passive_enemies_retains_native_attached_parasol(mode):
     import random
     from ..ability_randomization import build_enemy_copy_ability_policy
     from ..traversal import SourcePolicy
-    raw = build_enemy_copy_ability_policy(random.Random(427), mode, True, True, True,
+    raw = build_enemy_copy_ability_policy(random.Random(427), mode, True, True,
                                          include_passive_enemies=False, whitelist=['Stone'])
     resolver = SourcePolicy(raw)
     grant = resolver.grant('WADDLE_DEE', lambda _: True, ('Parasol',))

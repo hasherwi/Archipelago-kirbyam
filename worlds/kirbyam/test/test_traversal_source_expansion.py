@@ -112,11 +112,36 @@ def catalog_graphs() -> tuple[tuple[str, str], ...]:
                  for row in room_traversal_targets(kind) for witness in row["graphs"])
 
 
+@pytest.fixture(scope="module")
+def catalog_resolvers() -> tuple[SourcePolicy, ...]:
+    return tuple(policy(mode, statues=statues, pool=pool, weight=weight)
+                 for mode, statues, pool, weight in POLICIES)
+
+
 @pytest.mark.parametrize("target,witness", catalog_graphs())
-def test_reviewed_graphs_match_reference(target: str, witness: str, resolver: SourcePolicy) -> None:
-    for area_keys, gating, retries in product((False, True), repeat=3):
+def test_reviewed_graphs_match_reference(target: str, witness: str,
+                                         catalog_resolvers: tuple[SourcePolicy, ...]) -> None:
+    # With every ability permission owned, gating off repeated the same source
+    # searches. Keep both retry modes for every policy, then make gating earn its
+    # coverage by withholding ability permissions while retaining route items.
+    for area_keys in (False, True):
         graph = room_traversal_graph(target, witness, area_keys)
-        assert_equivalent(graph, resolver, graph_items(graph) | ALL_PERMISSIONS, gating, retries)
+        route_items = graph_items(graph)
+        owned = route_items | ALL_PERMISSIONS
+        for spec, resolved in zip(POLICIES, catalog_resolvers, strict=True):
+            mode, statues, _, weight = spec
+            checks = [("full permissions", owned, False), ("full permissions", owned, True)]
+            if mode == 0 or (mode == 2 and statues and weight == 50):
+                # Stock grants exercise deterministic acquisition. The 50% live
+                # statue policy exercises the missing-permission retry path.
+                checks.append(("missing ability permissions", route_items - ALL_PERMISSIONS, mode == 2))
+            for permissions, inventory, retries in checks:
+                try:
+                    assert_equivalent(graph, resolved, inventory, True, retries)
+                except AssertionError as exc:
+                    exc.add_note(f"{target}/{witness}: policy={spec!r}, "
+                                 f"Area Keys={area_keys}, {permissions}, retries={retries}")
+                    raise
 
 
 @pytest.mark.parametrize("retries", [False, True])

@@ -1,17 +1,13 @@
 # mypy: ignore-errors
 
 """Tests for item notification formatting and location name resolution."""
-from unittest.mock import Mock, patch
+import asyncio
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
 from ..data import data
 from ..client import KirbyAmClient
-
-
-def _close_async_start_coro(coro):
-    """Mimic async_start scheduling in tests by explicitly closing created coroutines."""
-    coro.close()
 
 
 def test_item_name_resolves_from_data_items():
@@ -106,13 +102,12 @@ def test_location_name_handles_none():
     assert name == "", f"Expected empty string for None, got {name}"
 
 
-def test_send_notification_omits_sender_includes_receiver_and_location():
+@pytest.mark.asyncio
+async def test_send_notification_omits_sender_includes_receiver_and_location(mock_bizhawk_context):
     """_maybe_emit_send_notification should omit sender, include receiver and location in message."""
     client = KirbyAmClient()
     client.initialize_client()
-    ctx = Mock()
-    ctx.slot = 1
-    ctx.bizhawk_ctx = Mock()
+    ctx = mock_bizhawk_context
     ctx.item_names = None
     ctx.player_names = {2: "OtherPlayer"}
 
@@ -138,9 +133,11 @@ def test_send_notification_omits_sender_includes_receiver_and_location():
         "receiving": 2,
     }
 
-    with patch('worlds.kirbyam.client.bizhawk.display_message') as mock_display:
-        with patch('worlds.kirbyam.client.Utils.async_start', side_effect=_close_async_start_coro):
+    pending = []
+    with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
+        with patch('worlds.kirbyam.client.Utils.async_start', side_effect=pending.append):
             client._maybe_emit_send_notification(ctx, args)
+        await asyncio.gather(*pending)
 
         # Verify display_message was called with proper formatting
         assert mock_display.called, "display_message should be called"
@@ -156,13 +153,12 @@ def test_send_notification_omits_sender_includes_receiver_and_location():
             f"Expected resolved item label {test_item_data.label!r} in message: {message}"
 
 
-def test_send_notification_deduplicates_by_key():
+@pytest.mark.asyncio
+async def test_send_notification_deduplicates_by_key(mock_bizhawk_context):
     """_maybe_emit_send_notification should deduplicate by (item, sender, receiver, location)."""
     client = KirbyAmClient()
     client.initialize_client()
-    ctx = Mock()
-    ctx.slot = 1
-    ctx.bizhawk_ctx = Mock()
+    ctx = mock_bizhawk_context
     ctx.item_names = None
     ctx.player_names = {}
 
@@ -172,18 +168,14 @@ def test_send_notification_deduplicates_by_key():
         "receiving": 2,
     }
 
-    with patch('worlds.kirbyam.client.bizhawk.display_message') as mock_display:
-        with patch('worlds.kirbyam.client.Utils.async_start', side_effect=_close_async_start_coro):
-            # First call should go through
+    pending = []
+    with patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock) as mock_display:
+        with patch('worlds.kirbyam.client.Utils.async_start', side_effect=pending.append):
             client._maybe_emit_send_notification(ctx, args)
-            first_call_count = mock_display.call_count
-
-            # Second identical call should be deduplicated
             client._maybe_emit_send_notification(ctx, args)
-            second_call_count = mock_display.call_count
-
-            assert first_call_count >= 1, "First call should trigger display"
-            assert second_call_count == first_call_count, "Duplicate should be suppressed"
+        assert len(pending) == 1
+        await asyncio.gather(*pending)
+        mock_display.assert_awaited_once()
 
 
 def test_send_notification_only_emits_own_items():
@@ -203,12 +195,10 @@ def test_send_notification_only_emits_own_items():
         "receiving": 2,
     }
 
-    with patch('worlds.kirbyam.client.bizhawk.display_message') as mock_display:
-        with patch('worlds.kirbyam.client.Utils.async_start', side_effect=_close_async_start_coro):
-            client._maybe_emit_send_notification(ctx, args)
+    with patch.object(client, "_queue_send_popup") as queue:
+        client._maybe_emit_send_notification(ctx, args)
+    queue.assert_not_called()
 
-        # Should not emit for items from other players
-        assert mock_display.call_count == 0, "Should not emit notifications for other players' items"
 
 
 def test_send_notification_suppresses_self_send_popups():
@@ -227,11 +217,10 @@ def test_send_notification_suppresses_self_send_popups():
         "receiving": 1,
     }
 
-    with patch('worlds.kirbyam.client.bizhawk.display_message') as mock_display:
-        with patch('worlds.kirbyam.client.Utils.async_start', side_effect=_close_async_start_coro):
-            client._maybe_emit_send_notification(ctx, args)
+    with patch.object(client, "_queue_send_popup") as queue:
+        client._maybe_emit_send_notification(ctx, args)
+    queue.assert_not_called()
 
-        assert mock_display.call_count == 0, "Self-send should not emit a send popup"
 
 
 def test_send_notification_ignores_non_itemsend_events():
@@ -247,12 +236,10 @@ def test_send_notification_ignores_non_itemsend_events():
         "receiving": 2,
     }
 
-    with patch('worlds.kirbyam.client.bizhawk.display_message') as mock_display:
-        with patch('worlds.kirbyam.client.Utils.async_start', side_effect=_close_async_start_coro):
-            client._maybe_emit_send_notification(ctx, args)
+    with patch.object(client, "_queue_send_popup") as queue:
+        client._maybe_emit_send_notification(ctx, args)
+    queue.assert_not_called()
 
-        # Should not emit for non-ItemSend types
-        assert mock_display.call_count == 0, "Should not emit for non-ItemSend events"
 
 
 def test_player_name_handles_archipelago_id():

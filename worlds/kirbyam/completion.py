@@ -14,7 +14,6 @@ from .starting_mirror import STARTING_MIRROR_ITEM_ID
 FULL_COMPLETION_VERSION = 1
 FULL_COMPLETION_MARKER_OFFSET = 0x1000018
 PHYSICAL_CHECK_SAVE_VERSION = 2
-LEGACY_PHYSICAL_CHECK_SAVE_MARKER = b"APFULL01"
 FULL_COMPLETION_MARKER = b"APFULL02"
 PHYSICAL_SAVE_ADDRESS = 0x02028C7C
 PHYSICAL_SAVE_TAG = 0x48400000
@@ -22,10 +21,17 @@ PHYSICAL_SAVE_MASK = 0x7FFFF
 PHYSICAL_SAVE_V3_TAG = 0x50000000
 PHYSICAL_SAVE_V3_MASK = 0x07FFFFFF
 PHYSICAL_SAVE_BOSS_FLAG_TAG = 0x58000000
-LEGACY_HUB_SAVE_TAG = 0x48530000
-LEGACY_HUB_SAVE_MASK = 0x7FFF
+# Keep the shipped payload's read ABI until the native save reader is rebuilt.
+_HUB_ONLY_SAVE_TAG = 0x48530000
+_HUB_ONLY_SAVE_MASK = 0x7FFF
 MANIFEST: dict[str, Any] = dict(load_json_data("full_completion.json"))
 ROOM_INDICES = tuple(room["doors_idx"] for room in MANIFEST["rooms"])
+CHEST_MASK = sum(1 << bit for bit in MANIFEST["chest_flags"])
+SHARD_MASK = int(MANIFEST["required_shard_mask"])
+# The native switch array uses one little-endian u32 per one-based switch ID.
+_SWITCH_WORD_BYTES = 4
+_SWITCH_OFFSETS = tuple((switch_id - 1) * _SWITCH_WORD_BYTES
+                        for switch_id in MANIFEST["native_world_switch_ids"])
 # Resolve the same physical visit owner used by RoomSanity, including every
 # compartment of a shared native room. The owner region exists even when the
 # optional AP check itself is disabled. The ten final-encounter rooms are
@@ -57,8 +63,6 @@ def physical_check_save_marker(version: object) -> bytes | None:
     """Negotiated ROM marker for shared native save reads and writes."""
     if type(version) is not int:
         return None
-    if version == 1:
-        return LEGACY_PHYSICAL_CHECK_SAVE_MARKER
     return FULL_COMPLETION_MARKER if version == PHYSICAL_CHECK_SAVE_VERSION else None
 
 
@@ -71,8 +75,8 @@ def _saved_physical_bits(raw: bytes, auth: bytes) -> int | None:
         return word & PHYSICAL_SAVE_V3_MASK
     if word & ~PHYSICAL_SAVE_MASK == PHYSICAL_SAVE_TAG:
         return word & PHYSICAL_SAVE_MASK
-    if word & ~LEGACY_HUB_SAVE_MASK == LEGACY_HUB_SAVE_TAG:
-        return word & LEGACY_HUB_SAVE_MASK
+    if word & ~_HUB_ONLY_SAVE_MASK == _HUB_ONLY_SAVE_TAG:
+        return word & _HUB_ONLY_SAVE_MASK
     return None
 
 
@@ -107,7 +111,9 @@ class CompletionProgress:
 
     @property
     def complete(self) -> bool:
-        return (self.chests, self.rooms, self.switches, self.shards, self.final_clear) == (84, 272, 15, 8, True)
+        return self.final_clear and (self.chests, self.rooms, self.switches, self.shards) == (
+            CHEST_MASK.bit_count(), len(ROOM_INDICES), len(_SWITCH_OFFSETS), SHARD_MASK.bit_count(),
+        )
 
 
 def native_progress(values: list[bytes]) -> CompletionProgress | None:
@@ -119,10 +125,11 @@ def native_progress(values: list[bytes]) -> CompletionProgress | None:
     if int.from_bytes(save, "little") > 2 or int.from_bytes(demo, "little") & 0x70 or state < 300:
         return None
     return CompletionProgress(
-        (int.from_bytes(chests, "little") & ((1 << 84) - 1)).bit_count(),
+        (int.from_bytes(chests, "little") & CHEST_MASK).bit_count(),
         sum(bool(int.from_bytes(visits[index * 2:index * 2 + 2], "little") & 0x8000) for index in ROOM_INDICES),
-        sum(bool(int.from_bytes(switches[index:index + 4], "little")) for index in range(0, 60, 4)),
-        (int.from_bytes(shards, "little") & 255).bit_count(),
+        sum(bool(int.from_bytes(switches[offset:offset + _SWITCH_WORD_BYTES], "little"))
+            for offset in _SWITCH_OFFSETS),
+        (int.from_bytes(shards, "little") & SHARD_MASK).bit_count(),
         state in (9999, 10000),
     )
 

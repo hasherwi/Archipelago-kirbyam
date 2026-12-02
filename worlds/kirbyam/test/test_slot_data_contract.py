@@ -9,11 +9,13 @@ from unittest.mock import Mock
 import pytest
 
 from .. import KirbyAmWorld
+from ..capture_the_flag import FLAG_SLOT_KEY, LOCATION_NAMES
 from ..conditional_routes import CANDY_FUSE
 from ..options import Goal
 
 
 CANDY912_FUSE_SLOT_KEY = CANDY_FUSE.SLOT_KEY
+_FLAG_TEST_LOCATION_ID = min(LOCATION_NAMES)
 
 PROTOCOL_PATH = Path(__file__).resolve().parents[1] / "PROTOCOL.md"
 _DOC_SLOT_DATA_HEADER = "`slot_data` currently includes:"
@@ -74,16 +76,16 @@ def _emit_slot_data_for_contract_test(
 
     for key in ("ability_randomization_mode", "ability_gating", "minimum_health", "maximum_health", "enemy_health_multiplier", "room_sanity"):
         setattr(options, key, Mock(value=int(options.as_dict.return_value[key])))
-    options.one_hit_mode = Mock(value=0)
     world.options = options
     world._candy912_linked_west_fuse = linked_candy_fuse
+    world._flag_location_id = _FLAG_TEST_LOCATION_ID if goal == Goal.option_capture_the_flag else None
     world._resolved_starting_kirby_color_id = 7
     world._resolved_starting_kirby_color_name = "Sapphire"
     world._resolved_configured_area_boss_goal_key = "BOSS_DEFEAT_3"
     import random
     from ..ability_randomization import build_enemy_copy_ability_policy
     world._enemy_copy_ability_policy = build_enemy_copy_ability_policy(
-        random.Random(1086), 1, True, False, include_minny=False,
+        random.Random(1086), 1, True, False,
         include_passive_enemies=False, no_ability_weight=55)
 
 
@@ -117,15 +119,21 @@ def _emit_slot_data_for_contract_test(
     return slot_data
 
 
-@pytest.mark.parametrize("goal", [Goal.option_dark_mind, Goal.option_full_completion])
+@pytest.mark.parametrize("goal", [Goal.option_dark_mind, Goal.option_full_completion, Goal.option_capture_the_flag])
 @pytest.mark.parametrize("linked_candy_fuse", [False, True])
 def test_protocol_slot_data_keys_match_emitted_slot_data_keys(goal: int, linked_candy_fuse: bool) -> None:
     keys = set(_documented_slot_data_keys())
     if goal != Goal.option_full_completion:
         keys.remove("full_completion_version")
+    if goal != Goal.option_capture_the_flag:
+        keys.remove(FLAG_SLOT_KEY)
     if not linked_candy_fuse:
         keys.remove(CANDY912_FUSE_SLOT_KEY)
     slot_data = _emit_slot_data_for_contract_test(goal, linked_candy_fuse=linked_candy_fuse)
+    if goal == Goal.option_capture_the_flag:
+        assert slot_data[FLAG_SLOT_KEY] == _FLAG_TEST_LOCATION_ID
+    else:
+        assert FLAG_SLOT_KEY not in slot_data
     if linked_candy_fuse:
         assert slot_data[CANDY912_FUSE_SLOT_KEY] is True
     documented = sorted(keys)

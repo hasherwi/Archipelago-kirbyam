@@ -123,8 +123,49 @@ response = request(conn, {
 assert(response[2].type == "WRITE_RESPONSE" and emu.bytes[0x02000001] == 9)
 assert(base64.decode(response[3].value)[1] == 9)
 assert(logs[#logs] == "Received item\n")
-response = request(conn, {{type="READ", domain="Unsupported", address=0, size=1}})
-assert(response[1].type == "ERROR")
+local rom_guard = {type="GUARD", domain="ROM", address=0xF00000, expected_data=base64.encode({1, 2})}
+local guarded_write = {type="WRITE", domain="System Bus", address=0x02000002, value=base64.encode({9})}
+local popup = {type="DISPLAY_MESSAGE", message="Guarded notice"}
+local read_range = emu.memory.cart0.readRange
+for _, scenario in ipairs({
+    {function() error("cartridge read unavailable") end, "ERROR"},
+    {function() return string.char(1) end, "GUARD_RESPONSE"},  -- Matching prefix, missing final byte.
+    {function() return "" end, "GUARD_RESPONSE"},
+}) do
+    emu.memory.cart0.readRange = scenario[1]
+    local log_count = #logs
+    response = request(conn, {rom_guard, guarded_write, popup})
+    assert(#response == 3 and response[1].type == scenario[2])
+    if response[1].type == "ERROR" then
+        assert(response[1].err:find("cartridge read unavailable", 1, true))
+    else
+        assert(response[1].type == "GUARD_RESPONSE" and response[1].value == false)
+    end
+    for i = 2, #response do
+        assert(response[i].type == "GUARD_RESPONSE" and response[i].value == false)
+        assert(response[i].address == rom_guard.address)
+    end
+    assert(emu.bytes[guarded_write.address] == nil)
+    assert(#logs == log_count)
+end
+emu.memory.cart0.readRange = read_range
+emu.memory.cart0.bytes[0xF00000] = 1
+emu.memory.cart0.bytes[0xF00001] = 2
+response = request(conn, {rom_guard, guarded_write, popup})
+assert(response[1].type == "GUARD_RESPONSE" and response[1].value == true)
+assert(response[2].type == "WRITE_RESPONSE" and emu.bytes[guarded_write.address] == 9)
+assert(response[3].type == "DISPLAY_MESSAGE_RESPONSE" and logs[#logs] == "Guarded notice\n")
+
+-- An error on a non-guard request still permits the rest of the batch.
+for _, unguarded_error in ipairs({
+    {type="READ", domain="Unsupported", address=0, size=1},
+    {type="WRITE", domain="Unsupported", address=0, value=base64.encode({9})},
+}) do
+    emu.bytes[guarded_write.address] = nil
+    response = request(conn, {unguarded_error, guarded_write})
+    assert(response[1].type == "ERROR")
+    assert(response[2].type == "WRITE_RESPONSE" and emu.bytes[guarded_write.address] == 9)
+end
 -- Drop partial input on disconnect; the next connection starts at a fresh line.
 feed(conn, '[{"type":')
 conn.callbacks.error()

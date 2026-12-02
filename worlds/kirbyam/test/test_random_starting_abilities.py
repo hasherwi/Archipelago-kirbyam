@@ -13,7 +13,11 @@ from .. import KirbyAmWorld
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..options import RandomStartingAbilities
 from ..tracker import validate_tracker_data
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    generate_archive_from_fixture,
+    generate_from_player_yamls,
+    load_multidata_from_archive,
+)
 from .test_universal_tracker import reconstruct
 
 GATEABLE = {f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES}
@@ -146,3 +150,27 @@ def test_random_starting_unlocks_reserve_optional_pooled_starts(tmp_path, monkey
     assert len(archive["locations"][1]) == 140
     assert not any(item_code in CODES for item_code, *_ in archive["locations"][1].values())
     assert Counter(i.name for i in reconstruct(slot).precollected_items[1]) == Counter(tracker["precollected_items"])
+
+
+@pytest.mark.parametrize(("count", "reserves_an_unlock"), [
+    ("{min: 0, max: 0}", False),
+    ("{min: 0, max: 1}", True),
+    ("0", True),  # Stock AP's integer zero means auto-count.
+])
+def test_raw_plando_reserves_only_possible_starting_unlocks(tmp_path, count, reserves_an_unlock):
+    player = (
+        "name: Ability Starts\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+        f"  ability_gating: true\n  random_starting_abilities: {len(GATEABLE)}\n"
+        "  plando_items:\n"
+        "    - items: {Stone Ability: 1}\n"
+        "      locations: [Room 1-CENTRAL_CIRCLE]\n"
+        f"      count: {count}\n      force: false\n"
+    )
+    if reserves_an_unlock:
+        with pytest.raises(OptionError, match="only 24 distinct unlocks remain.*pool-backed plando"):
+            generate_from_player_yamls(tmp_path, 526, player)
+        return
+    generate_from_player_yamls(tmp_path, 526, player)
+    archive, = (tmp_path / "output").glob("*.zip")
+    starting = load_multidata_from_archive(archive)["precollected_items"][1]
+    assert Counter(code for code in starting if code in CODES) == dict.fromkeys(CODES, 1)

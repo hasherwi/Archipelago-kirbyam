@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ..candy import CANDY_EXCLUDED_ROOMS
+from ..receipts import CANDY_EXCLUDED_ROOMS
 from .test_native_transport_guards import _function
 from .test_runtime_regression_hooks import PAYLOAD_DIR, patch_rom
 

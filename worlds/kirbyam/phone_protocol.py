@@ -1,4 +1,4 @@
-"""Phone receipt transport for current seeds and compatible historical slots.
+"""Phone receipt transport for current seeds.
 
 Ownership shares the authenticated native-file record with Copy Room, but has
 its own request queue. Empty histories cannot revoke either item.
@@ -6,52 +6,57 @@ its own request queue. Empty histories cannot revoke either item.
 import base64
 from typing import Any, Callable
 
-from worlds import _bizhawk as bizhawk
+from . import runtime_session as runtime
+from .data import data
 from .copy_room_protocol import (
     COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
 )
 
-PHONE_ITEM_ID = 3860501
+PHONE_ITEM_ID = data.item_key_to_id["PHONE_A_FRIEND"]
+PHONE_ITEM_LABEL = data.items[PHONE_ITEM_ID].label
 PHONE_PROTOCOL_VERSION = 1
 PHONE_CONFIG_OFFSET = 0x100FFC8
 PHONE_CONFIG_BUS_ADDRESS = 0x08000000 + PHONE_CONFIG_OFFSET
 PHONE_MARKER = b"APPHN01\0"
 PHONE_ENABLED_CONFIG = PHONE_MARKER + b"\1\0\0\0"
+PHONE_DISABLED_CONFIG = PHONE_MARKER + bytes(4)
+PHONE_CONFIG_FILE = "phone_config.bin"
 PHONE_CONTEXT_ADDRESS = 0x0203B170
 PHONE_REQUEST_ADDRESS = 0x0203B180
 PHONE_COOKIE = 0x50484E31
 
 
+def validate_phone_patch_intent(raw: bytes) -> bytes:
+    """The base artifact is disabled; the final seed must always enable Phone."""
+    if type(raw) is not bytes or raw != PHONE_ENABLED_CONFIG:
+        raise ValueError("invalid Phone patch intent; regenerate the seed")
+    return raw
+
+
 def phone_slot_version(slot: dict[str, Any]) -> int:
-    version = slot.get("phone_protocol_version", 0)
-    if type(version) is not int or version not in (0, PHONE_PROTOCOL_VERSION):
+    version = slot.get("phone_protocol_version")
+    if type(version) is not int or version != PHONE_PROTOCOL_VERSION:
         raise ValueError("unsupported Phone protocol; regenerate seed and patch")
-    if not version and "Phone a Friend" in slot.get("unique_items", ()):
-        raise ValueError("Phone item requires a compatible slot")
-    if version and copy_room_slot_version(slot) != 2:
-        raise ValueError("Phone protocol requires authenticated native-file ownership")
+    copy_room_slot_version(slot)
     return version
 
 
 def validate_phone_pairing(slot: dict[str, Any], config: bytes) -> int:
-    """Check both directions; absent markers preserve pre-Phone ROM support."""
+    """Require the enabled Phone configuration for this seed."""
     version = phone_slot_version(slot)
     if len(config) != 12:
         raise ValueError("truncated Phone configuration")
-    if version:
-        if config != PHONE_ENABLED_CONFIG:
-            raise ValueError("ROM and slot Phone versions differ")
-    elif config.startswith(b"APPHN"):
-        if config != PHONE_MARKER + bytes(4):
-            raise ValueError("Phone ROM requires a compatible slot")
+    if config != PHONE_ENABLED_CONFIG:
+        raise ValueError("ROM and slot Phone versions differ")
     return version
 
 
 async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -> bool:
     """Grant only after complete history, ROM identity and native-file fencing."""
     slot = getattr(ctx, "slot_data", {})
-    if not phone_slot_version(slot) or not history_ready(ctx):
+    if not history_ready(ctx):
         return False
+    phone_slot_version(slot)
     # Keep the scalar authorization fields as well as the dictionary identity:
     # a pending connector read can outlive an in-place capability update.
     # The sentinel distinguishes absent optional fields from explicit None.
@@ -76,8 +81,8 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
     reads = [(COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
              (PHONE_CONTEXT_ADDRESS, 16, "System Bus"),
              (0xF00000, 16, "ROM"), (PHONE_CONFIG_OFFSET, 12, "ROM")]
-    raw = await bizhawk.read(ctx.bizhawk_ctx, reads)
-    fence = await bizhawk.read(ctx.bizhawk_ctx, [(COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), *reads[1:]])
+    raw = await runtime.read(ctx.bizhawk_ctx, reads)
+    fence = await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), *reads[1:]])
     if (session != _session(ctx) or ctx.slot_data is not slot or not history_ready(ctx)
             or any(type(slot.get(key, missing)) is not type(value) or slot.get(key, missing) != value
                    for key, value in grant_config.items())
@@ -93,7 +98,7 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
         return False
     if saved:
         return True
-    return await bizhawk.guarded_write(ctx.bizhawk_ctx, [
+    return await runtime.guarded_write(ctx.bizhawk_ctx, [
         (PHONE_REQUEST_ADDRESS + 4, (1).to_bytes(4, "little"), "System Bus"),
         (PHONE_REQUEST_ADDRESS, epoch.to_bytes(4, "little"), "System Bus"),
     ], [

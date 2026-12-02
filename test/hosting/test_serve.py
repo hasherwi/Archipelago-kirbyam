@@ -324,6 +324,10 @@ def test_real_oversized_child_error_is_bounded_and_cleanup_preserves_outer(
     host._proc, host._status, host._stop = process, receiver, stop
     try:
         assert ready.wait(10)
+        # Make the invalid frame readable before the short shutdown deadline.
+        # A busy runner must not kill the writer before it can send the header.
+        stop.set()
+        assert receiver.poll(10), "oversized status frame never reached the pipe"
         if outer_failure:
             original = AssertionError('original outer test failure')
             with pytest.raises(AssertionError) as caught:
@@ -332,6 +336,7 @@ def test_real_oversized_child_error_is_bounded_and_cleanup_preserves_outer(
                 finally:
                     host.__exit__(*sys.exc_info())
             assert caught.value is original
+            assert any('status channel failed' in note for note in caught.value.__notes__)
         else:
             with pytest.raises(RuntimeError, match='status channel failed'):
                 host.__exit__(None, None, None)

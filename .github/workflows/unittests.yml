@@ -4,6 +4,7 @@
 name: unittests
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -31,13 +32,14 @@ on:
       - '.github/workflows/unittests.yml'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'push' && github.sha || github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: true
 
 permissions: {}
 
 jobs:
   unit:
+    if: github.event_name != 'workflow_dispatch'
     # Preserve the check identity while avoiding unavailable hosted ARM capacity.
     runs-on: ${{ matrix.runner || matrix.os }}
     name: Test Python ${{ matrix.python.version }} ${{ matrix.os }}
@@ -78,10 +80,19 @@ jobs:
         python ModuleUpdate.py --yes --force --append "WebHostLib/requirements.txt"
         python Launcher.py --update_settings  # make sure host.yaml exists for tests
     - name: Unittests
-      run: |
-        pytest -n auto --dist worksteal
+      # The dedicated Kirby job runs its full suite once; keep upstream collection unchanged.
+      run: pytest -n auto --dist worksteal --ignore=worlds/kirbyam/test
+    - name: KirbyAM platform smoke
+      env:
+        AP_TEST_WORLDS: kirbyam
+      # Synthetic ROM and mocked launcher/transport: no native toolchain, ROM or emulator.
+      run: >-
+        python -m pytest worlds/kirbyam/test/test_patch_rom.py
+        worlds/kirbyam/test/test_mgba_launch.py
+        worlds/kirbyam/test/test_mgba_transport.py
 
   hosting:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     name: Test hosting with ${{ matrix.python.version }} on ${{ matrix.os }}
 
@@ -134,9 +145,33 @@ jobs:
           python -m pip install -r ci-requirements.txt
           python ModuleUpdate.py --yes --force --append "WebHostLib/requirements.txt"
           python Launcher.py --update_settings
-      - name: KirbyAM fast path
+      - name: KirbyAM exhaustive health and generation matrix
+        if: github.event_name == 'workflow_dispatch'
         env:
           AP_TEST_WORLDS: kirbyam
-        run: python -m pytest worlds/kirbyam/test -n auto --dist worksteal
-      - name: Standard server item-history integration
-        run: python -m pytest test/multiworld/test_multiserver_received_items.py
+        run: >-
+          python -m pytest worlds/kirbyam/test/test_health_range.py
+          worlds/kirbyam/test/test_health_option_matrix.py
+          --kirby-exhaustive -n auto --dist worksteal --durations=20
+      - name: KirbyAM exhaustive peg replay
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          AP_TEST_WORLDS: kirbyam
+        run: >-
+          python -m pytest worlds/kirbyam/test/test_peg_traversal.py
+          --kirby-exhaustive -k weight100_static_assignments
+      - name: KirbyAM exhaustive Mustard Map coverage
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          AP_TEST_WORLDS: kirbyam
+        run: >-
+          python -m pytest worlds/kirbyam/test/test_cutter_map310.py
+          worlds/kirbyam/test/test_cupid_map310.py
+          worlds/kirbyam/test/test_crash_map310.py
+          worlds/kirbyam/test/test_conditional_mustard_map_gate.py
+          --kirby-exhaustive -k test_actual_world -n auto --dist worksteal --durations=20
+      - name: KirbyAM fast path
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          AP_TEST_WORLDS: kirbyam
+        run: python -m pytest worlds/kirbyam/test -n auto --dist worksteal --durations=20

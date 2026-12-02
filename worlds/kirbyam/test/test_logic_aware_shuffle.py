@@ -10,13 +10,16 @@ from .. import KirbyAmWorld
 from ..ability_randomization import build_enemy_copy_ability_policy
 from ..enemy_ability_data import ABILITY_SOURCES, ABILITY_NAME_TO_ID
 from ..enemy_ability_runtime_patch import (
-    SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows,
+    MAX_SHUFFLE_SOURCE_SWAPS, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS,
+    build_enemy_copy_runtime_patch_writes, build_enemy_copy_spoiler_rows,
     shuffled_source_grants,
 )
-from ..logic_aware_shuffle import constrain_shuffled_abilities, select_source_assignment
+from ..logic_aware_shuffle import Assignment, constrain_shuffled_abilities, select_source_assignment
 from ..traversal import SourcePolicy
 from ..traversal_rules import static_room16_witness
-from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+from .support.integration_generation import (
+    capture_generated_worlds, generate_archive_from_fixture, load_multidata_from_archive,
+)
 
 
 def base_policy(seed=2, mode=1, weight=0):
@@ -27,6 +30,28 @@ def counts_by_pool(policy, statues):
     grants = shuffled_source_grants(policy, statues)
     return tuple(Counter(v for k, v in grants.items() if k.startswith("STATUE:") is pool)
                  for pool in (False, True))
+
+
+def test_compact_exploratory_swaps_keeps_exact_grants_and_frees_repair_headroom():
+    raw = base_policy()
+    grants = shuffled_source_grants(raw, True)
+    initial = Assignment(grants, {key: key for key in grants})
+    pairs = []
+    for statue in (False, True):
+        first, *rest = [key for key in grants if key.startswith("STATUE:") == statue]
+        second = next(key for key in rest if grants[key] != grants[first])
+        pairs.append((first, second))
+    state = initial
+    for _ in range((MAX_SHUFFLE_SOURCE_SWAPS - len(pairs)) // 2):
+        state = state.swap(*pairs[0]).swap(*pairs[0])
+    for pair in pairs:
+        state = state.swap(*pair)
+    assert len(state.swaps) == MAX_SHUFFLE_SOURCE_SWAPS
+
+    compacted = state.compact_swaps(initial)
+    assert len(compacted.swaps) == len(pairs)
+    assert compacted.grants == state.grants == shuffled_source_grants(compacted.policy(raw), True)
+    assert counts_by_pool(compacted.policy(raw), True) == counts_by_pool(raw, True)
 
 
 @pytest.mark.parametrize(("weight", "room16"), [(0, True), (100, False)])
@@ -270,18 +295,10 @@ def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path,
 
 def test_hosted_fuzz_210_recovers_from_independent_short_sparky(tmp_path, monkeypatch):
     _omit_short_flamer_557(monkeypatch)
-    import Main
     from ..traversal_data import has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
-    worlds = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        worlds.append(run(*args, **kwargs))
-        return worlds[-1]
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_210.yaml"
     archive = generate_archive_from_fixture(fixture, tmp_path, seed=591143686)
     original, = worlds
@@ -454,19 +471,9 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
                 inspect(invalid, statues)
 
 def test_latest_catalog_archived_fuzz_63_preserves_complete_archive(tmp_path, monkeypatch):
-    import Main
-
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
-    worlds = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        worlds.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_63.yaml"
     archive = generate_archive_from_fixture(fixture, tmp_path, seed=98094939, player_filename="63-0.yaml")
     original, = worlds
@@ -526,7 +533,7 @@ def shuffle_roster_replay(tmp_path, monkeypatch):
     return load
 
 
-@pytest.mark.parametrize("case", (319, 487, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
+@pytest.mark.parametrize("case", (201, 319, 487, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
 def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog, shuffle_roster_replay, case):
     import Main
 
@@ -552,6 +559,8 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog
     policy = decoded["slot_data"][1]["enemy_copy_ability_policy"]
     assert policy["seed"] == replay["policy_seed"]
     exchange = policy.get(SHUFFLE_POOL_EXCHANGE)
+    if replay.get("require_exchange"):
+        assert exchange is not None and list(exchange) == replay["exchange"]
     if replay["exchange"] is None:
         assert exchange is None  # Native routes in these cases never required a trade.
     if exchange is not None:
@@ -566,6 +575,13 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog
 
     if exchange is None:
         assert counts_by_pool(raw, True) == counts_by_pool(policy, True)
+    elif replay.get("require_exchange"):
+        # Exactly one new statue grant, never more abilities overall.
+        _, before_statues = counts_by_pool(raw, True)
+        _, after_statues = counts_by_pool(policy, True)
+        assert sum((after_statues - before_statues).values()) == 1
+        assert sum((before_statues - after_statues).values()) == 1
+        assert after_statues[before[donor]] == 1 and before_statues[before[donor]] == 0
     if replay.get("closest_repair"):
         assert "recovered the closest assignment" in caplog.text
 
@@ -783,8 +799,6 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
 def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
         tmp_path, monkeypatch, shuffle_roster_replay):
     _omit_short_flamer_557(monkeypatch)
-    import Main
-
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -837,8 +851,14 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
     }
 
     def unresolved(directory):
-        with pytest.raises(ValueError, match="bounded assignment search") as failure:
-            generate(directory)
+        from .. import logic_aware_shuffle
+
+        # This comparison measures the historical route change, not the later
+        # trade fallback. The current archive below still uses the real planner.
+        with monkeypatch.context() as historic_planner:
+            historic_planner.setattr(logic_aware_shuffle, "_missing_statue_exchanges", lambda *a: ())
+            with pytest.raises(ValueError, match="bounded assignment search") as failure:
+                generate(directory)
         assert not isinstance(failure.value, KirbyAmShuffleRosterError)
         kind, details = failure.value._kirby_source_planning
         assert kind == "source_search_exhausted" and details["candidate_limit_reached"]
@@ -863,15 +883,7 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
                 assert unresolved(f"without_olive_and_{target}") == present | {target}
     assert not list(tmp_path.rglob("*.zip"))
 
-    originals = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        result = run(*args, **kwargs)
-        originals.append(result)
-        return result
-
-    monkeypatch.setattr(Main, "main", capture)
+    originals = capture_generated_worlds(monkeypatch)
     decoded = load_multidata_from_archive(generate("with_olive"))
     original, = originals
     tracker = _rebuild_filled_archive(decoded, original)
@@ -933,7 +945,6 @@ def _omit_fixed_foley_216(monkeypatch):
 def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
         tmp_path, monkeypatch, shuffle_roster_replay):
     _omit_short_flamer_557(monkeypatch)
-    import Main
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -970,15 +981,7 @@ def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
         }
 
     assert not list(tmp_path.rglob("*.zip"))
-    worlds = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        worlds.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_ufo", seed=replay["seed"],
                                             player_filename=player.name)
     original, = worlds
@@ -1008,7 +1011,6 @@ def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
 @pytest.mark.parametrize("case", [86, 1837])
 def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypatch, shuffle_roster_replay, case):
     _omit_short_flamer_557(monkeypatch)
-    import Main
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -1022,14 +1024,7 @@ def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypat
             generate_archive_from_fixture(player, tmp_path / "without_rocky", seed=replay["seed"],
                                           player_filename=player.name)
 
-    worlds = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        worlds.append(run(*args, **kwargs))
-        return worlds[-1]
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_rocky", seed=replay["seed"],
                                             player_filename=player.name)
     original, = worlds
@@ -1058,8 +1053,6 @@ def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypat
 
 def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
         tmp_path, monkeypatch, shuffle_roster_replay):
-    import Main
-
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..peg_traversal import short_peg_graphs
     from ..data import SPECIAL_ROUTE_PROFILES
@@ -1088,15 +1081,7 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
         finally:
             short_peg_graphs.cache_clear()
 
-    originals = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        originals.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    originals = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_beam", seed=replay["seed"],
                                             player_filename=player.name)
     original, = originals
@@ -1139,8 +1124,6 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
 
 
 def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, shuffle_roster_replay):
-    import Main
-
     from .. import traversal_rules
     from ..check_accessibility import KirbyAmCheckAccessibilityError
     from ..data import data
@@ -1148,15 +1131,7 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     player, replay = shuffle_roster_replay(387)
-    original = []
-    run = Main.main
-
-    def capture(*args, **kwargs):
-        result = run(*args, **kwargs)
-        original.append(result)
-        return result
-
-    monkeypatch.setattr(Main, "main", capture)
+    original = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "fixed", seed=replay["seed"],
                                             player_filename=player.name)
     decoded = load_multidata_from_archive(archive)
@@ -1200,7 +1175,7 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
 
 
 def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monkeypatch, shuffle_roster_replay):
-    import Main
+    from .. import logic_aware_shuffle
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
@@ -1212,6 +1187,8 @@ def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monke
     rows = {row["id"]: row for row in room_traversal_targets("metal")}
     for target, witness, source, ability, address, carry in witnesses:
         with monkeypatch.context() as prior:
+            # Isolate the earlier same-roster route proofs from later trades.
+            prior.setattr(logic_aware_shuffle, "_missing_statue_exchanges", lambda *a: ())
             prior.delitem(rows[target]["graphs"], witness)
             with pytest.raises(ValueError) as refusal:
                 generate_archive_from_fixture(player, tmp_path / f"without_{source}", seed=replay["seed"],
@@ -1220,15 +1197,7 @@ def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monke
             assert kind == "source_search_exhausted"
             assert details["candidate_limit_reached"] and not details["initial_roster_shortage"]
 
-    worlds = []
-    run_main = Main.main
-
-    def capture(*args, **kwargs):
-        world = run_main(*args, **kwargs)
-        worlds.append(world)
-        return world
-
-    monkeypatch.setattr(Main, "main", capture)
+    worlds = capture_generated_worlds(monkeypatch)
     archive = generate_archive_from_fixture(player, tmp_path / "with_both", seed=replay["seed"],
                                             player_filename=player.name)
     original, = worlds
@@ -1313,7 +1282,7 @@ def test_post_selection_chocolate_reports_actual_finite_roster_cut(monkeypatch):
     from .test_traversal import policy
 
     row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
-    raw = policy(1, minny=False, statues=True, weight=80, pool=["Burning", "Tornado"]).policy
+    raw = policy(1, statues=True, weight=80, pool=["Burning", "Tornado"]).policy
     graph_constraint = logic_aware_shuffle._graph_constraint(
         row["id"], traversal_rules.target_graphs(row, False),
         lambda candidate: traversal_rules.target_applies(row, candidate),
@@ -1338,7 +1307,7 @@ def test_post_selection_chocolate_does_not_reset_exhausted_assignment_budget(mon
     from .test_traversal import policy
 
     row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
-    template = policy(1, minny=False, statues=True, weight=80, pool=["Smash", "Tornado"]).policy
+    template = policy(1, statues=True, weight=80, pool=["Smash", "Tornado"]).policy
     graph_constraint = logic_aware_shuffle._graph_constraint(
         row["id"], traversal_rules.target_graphs(row, False),
         lambda candidate: traversal_rules.target_applies(row, candidate),
@@ -1404,7 +1373,7 @@ def test_close_repair_activates_chocolate_or_preserves_catalog_fallback(monkeypa
     monkeypatch.setattr(solver, "_MAX_CLOSE_REPAIR_CANDIDATES", close_budget)
     monkeypatch.setattr(solver, "SourcePolicy", grants)
     monkeypatch.setattr(solver, "shuffled_source_grants", grants)
-    monkeypatch.setattr(solver, "room_traversal_targets", lambda _: [row])
+    monkeypatch.setattr(solver, "room_traversal_target", lambda _: row)
     monkeypatch.setattr(solver, "proven_roster_shortage", lambda *a, **kw: None)
     monkeypatch.setattr(traversal_rules, "target_applies", lambda _, p: chocolate_applies(p))
 

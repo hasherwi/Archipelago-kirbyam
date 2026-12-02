@@ -135,17 +135,14 @@ request_handlers = {
     ["GUARD"] = function (req)
         local expected_data = base64.decode(req["expected_data"])
 
-        local s = memory_domains[req["domain"]]:readRange(req["address"], #expected_data)
-        local actual_data = {}
-        for i = 1, #s do
-            actual_data[i] = s:byte(i)
-        end
-
-        local data_is_validated = true
-        for i, byte in ipairs(actual_data) do
-            if byte ~= expected_data[i] then
-                data_is_validated = false
-                break
+        local actual_data = memory_domains[req["domain"]]:readRange(req["address"], #expected_data)
+        local data_is_validated = #actual_data == #expected_data
+        if data_is_validated then
+            for i, byte in ipairs(expected_data) do
+                if actual_data:byte(i) ~= byte then
+                    data_is_validated = false
+                    break
+                end
             end
         end
 
@@ -262,8 +259,14 @@ local function process_line(line)
             responses[i] = failed_guard_response
         else
             responses[i] = process_request(req)
-            if responses[i].type == "GUARD_RESPONSE" and not responses[i].value then
-                failed_guard_response = responses[i]
+            if req.type == "GUARD" then
+                if responses[i].type == "ERROR" then
+                    -- Preserve the original error once, but skip every later
+                    -- operation just as for an ordinary failed guard.
+                    failed_guard_response = {type = "GUARD_RESPONSE", address = req.address, value = false}
+                elseif not responses[i].value then
+                    failed_guard_response = responses[i]
+                end
             end
         end
     end

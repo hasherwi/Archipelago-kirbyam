@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from hashlib import sha256
 import logging
+import os
 from pathlib import Path
 import pkgutil
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 import Utils
 
@@ -17,12 +20,37 @@ logger = logging.getLogger("Client")
 _CONNECTOR_FILES = ("connector_bizhawkclient_mgba.lua", "LICENSE.bhc-substitutes", "README.md")
 
 
-def export_connector(destination: Path) -> Path:
+def _check_connector_file(target: Path, data: bytes) -> None:
+    if target.name != "README.md" and target.read_bytes() != data:
+        raise FileExistsError(f"Refusing to replace {target}; select a fresh --connector-dir")
+
+
+def _publish_connector_file(target: Path, data: bytes) -> None:
+    # Stage beside the destination. Do not expose partial bytes and do not
+    # replace existing paths, even if another launcher exports concurrently.
+    temp = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
+    try:
+        with temp.open("xb") as output:
+            output.write(data)
+        try:
+            if os.name == "nt":  # rename does not replace on Windows
+                temp.rename(target)
+            else:
+                os.link(temp, target)
+        except FileExistsError:
+            _check_connector_file(target, data)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def export_connector(destination: Path | None = None) -> Path:
     """Materialize zipped APWorld assets beside AP's existing Lua dependencies.
 
     Never replace different existing files: the player may have edited them or
     chosen a directory holding another connector version. Choose a fresh directory
-    to upgrade. Read all inputs and detect conflicts before creating output files.
+    for incompatible scripts. An existing README is kept and does not block
+    launch. Read all assets and detect required conflicts before creating files.
+    The default path tracks the required bundle so upgrades leave old files intact.
     """
     package = __package__
     if not package:
@@ -35,17 +63,24 @@ def export_connector(destination: Path) -> Path:
         contents[name] = data
     for name in ("base64.lua", "json.lua"):
         contents[name] = Path(Utils.local_path("data", "lua", name)).read_bytes()
+    if destination is None:
+        # The launcher will never overwrite conflicting required files, even in
+        # its default directory. A changed bundle gets its own directory.
+        fingerprint = sha256()
+        for name, data in sorted(contents.items()):
+            if name != "README.md":
+                fingerprint.update(name.encode("ascii") + b"\0" + sha256(data).digest())
+        destination = Path(Utils.user_path("kirbyam", f"mgba-connector-{fingerprint.hexdigest()[:16]}"))
+    missing = {}
     for name, data in contents.items():
         target = destination / name
-        if target.exists() and target.read_bytes() != data:
-            raise FileExistsError(f"Refusing to replace {target}; select a fresh --connector-dir")
+        if target.exists():
+            _check_connector_file(target, data)
+        else:
+            missing[target] = data
     destination.mkdir(parents=True, exist_ok=True)
-    for name, data in contents.items():
-        target = destination / name
-        if not target.exists():
-            # Exclusive creation also protects a file created after the preflight.
-            with target.open("xb") as output:
-                output.write(data)
+    for target, data in missing.items():
+        _publish_connector_file(target, data)
     return destination / _CONNECTOR_FILES[0]
 
 
@@ -54,39 +89,19 @@ def _get_parser() -> argparse.ArgumentParser:
     parser = get_base_parser()
     parser.add_argument("patch_file", default="", nargs="?", help="KirbyAM .apkirbyam patch (optional)")
     parser.add_argument("--connector-dir", type=Path, default=None,
-                        help="Export the connector here; use a fresh directory when upgrading")
+                        help="Export the connector here; use a fresh directory for conflicting scripts")
     return parser
 
 
-def _patch_game(patch_file: str) -> tuple[RomMeta, str]:
+def _patch_game(patch_file: str, *, use_gui: bool) -> tuple[RomMeta, str]:
     import Patch
+    from .rom import base_rom_prompt
     if not patch_file.lower().endswith(".apkirbyam"):
         raise ValueError("The KirbyAM mGBA launcher accepts only .apkirbyam patches")
-    _ensure_base_rom_valid()
-    metadata, output_file = Patch.create_rom_file(patch_file)
+    with base_rom_prompt(use_gui):
+        metadata, output_file = Patch.create_rom_file(patch_file)
     logger.info("KirbyAM mGBA: patched ROM created", extra={"NoStream": True, "skip_gui": True})
     return metadata, output_file
-
-
-def _ensure_base_rom_valid() -> None:
-    # Keep Kirby-specific preflight inside the APWorld; stock AP need not carry
-    # this fork's helper in the shared BizHawk context module.
-    import settings
-    cfg = settings.get_settings()
-    kirby_settings = cfg.kirby_am_settings
-    rom_cls = getattr(type(kirby_settings), "KirbyAmRomFile")
-    rom_path = str(kirby_settings.rom_file)
-    try:
-        rom_cls.validate(rom_path)
-    except (ValueError, FileNotFoundError, OSError):
-        if settings.no_gui:
-            raise
-        replacement = rom_cls(rom_path).browse()
-        if replacement is None:
-            raise FileNotFoundError("KirbyAM base ROM validation failed; no replacement selected")
-        rom_cls.validate(str(replacement))
-        kirby_settings.rom_file = replacement
-        cfg.save()
 
 
 def _show_setup_paths(connector: Path, patched_rom: str | None) -> None:
@@ -112,7 +127,7 @@ def _report_failure(stage: str, error: Exception, *, use_gui: bool) -> None:
 
 async def _run_client(
     args: argparse.Namespace, connector: Path, patched_rom: str | None, *, use_gui: bool,
-) -> None:
+) -> bool:
     from CommonClient import server_loop
     from worlds._bizhawk import disconnect
     from worlds._bizhawk.context import BizHawkClientContext, _game_watcher
@@ -135,10 +150,12 @@ async def _run_client(
         await watcher_task
     except Exception as exc:
         _report_failure("client watcher", exc, use_gui=use_gui)
+        return False
     finally:
         ctx.exit_event.set()
         disconnect(ctx.bizhawk_ctx)
         await ctx.shutdown()
+    return True
 
 
 def main(*launch_args: str) -> None:
@@ -157,23 +174,25 @@ def main(*launch_args: str) -> None:
                 [("KirbyAM patch", (".apkirbyam",))],
             ) or ""
         stage = "connector export"
-        connector_dir = args.connector_dir or Path(Utils.user_path("kirbyam", "mgba-connector"))
-        connector = export_connector(connector_dir)
+        connector = export_connector(args.connector_dir)
         patched_rom = None
         if args.patch_file:
             stage = "ROM patch"
-            metadata, patched_rom = _patch_game(args.patch_file)
-            if "server" in metadata:
-                args.connect = metadata["server"]
+            metadata, patched_rom = _patch_game(args.patch_file, use_gui=use_gui)
+            if patch_server := metadata.get("server"):
+                args.connect = patch_server
         logger.info("Use mGBA 0.10+ with scripting and only one connector instance. Notices appear in the "
                     "Archipelago Connector text panel, not over the game image. Shared transport logs still "
                     "use the name BizHawk; protocol 1 does not identify the emulator.")
         stage = "client startup"
-        asyncio.run(_run_client(args, connector, patched_rom, use_gui=use_gui))
+        clean_exit = asyncio.run(_run_client(args, connector, patched_rom, use_gui=use_gui))
     except Exception as exc:
         _report_failure(stage, exc, use_gui=use_gui)
+        clean_exit = False
     finally:
         colorama.deinit()
+    if not use_gui and not clean_exit:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

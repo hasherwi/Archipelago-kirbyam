@@ -1,27 +1,143 @@
 """Seed-exact Universal Tracker reconstruction, independent of UT imports."""
 from collections import Counter
+from collections.abc import Set
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Iterable
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from BaseClasses import Item
-from .capture_the_flag import flag_location_id
+from Options import Choice, Range, Toggle
+from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, area_key_bitfield_from_labels
+from .capture_the_flag import flag_location_id, validate_flag_target
+from .completion import PHYSICAL_CHECK_SAVE_VERSION
 from .conditional_routes import CANDY_FUSE as candy912_fuse
-from .enemy_ability_data import resolve_slot_gateable_abilities
+from .copy_room_protocol import COPY_ROOM_PROTOCOL_VERSION
+from .enemy_ability_data import resolve_slot_gateable_abilities, validate_slot_ability_gates
+from .goal_game_protocol import GOAL_PROTOCOL_VERSION
 from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal_binding
+from .hub_protocol import HUB_PROTOCOL_VERSION
+from .items import ABILITY_UNLOCK_ITEM_LABEL_BY_NAME
 from .options import (
     ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
+from .phone_protocol import PHONE_PROTOCOL_VERSION
 from .starting_mirror import starting_mirror_candidates
-from .narcolepsy import NARCOLEPSY_ITEM_NAME, NARCOLEPSY_TRAP_CATALOG_VERSION
-from .random_teleport import RANDOM_TELEPORT_ITEM_NAME, TRAP_CATALOG_VERSION
+from .vitality import HEALTH_PROTOCOL_VERSION
+
+# Generation and live admission use exactly the same wire versions.
+SEED_PROTOCOL_VERSIONS = MappingProxyType({
+    "health_protocol_version": HEALTH_PROTOCOL_VERSION,
+    "physical_check_save_version": PHYSICAL_CHECK_SAVE_VERSION,
+    "goal_game_protocol_version": GOAL_PROTOCOL_VERSION,
+    "hub_connection_protocol_version": HUB_PROTOCOL_VERSION,
+    "copy_ability_room_protocol_version": COPY_ROOM_PROTOCOL_VERSION,
+    "phone_protocol_version": PHONE_PROTOCOL_VERSION,
+})
+
+# These rolled options are also encoded in the resolved enemy source policy.
+# Keys derived later (route overrides, exchanges, mappings) are not options.
+ENEMY_SOURCE_OPTION_NAMES = (
+    "ability_randomization_mode",
+    "ability_randomization_boss_spawns",
+    "ability_randomization_minibosses",
+    "ability_randomization_passive_enemies",
+    "ability_randomization_no_ability_weight",
+)
+SLOT_OPTION_NAMES = (
+    "goal",
+    "configured_area_boss",
+    "required_area_bosses",
+    "shards",
+    "start_with_all_maps",
+    "random_starting_mirror",
+    "starting_kirby_color",
+    "no_extra_lives",
+    "ability_gating",
+    "advanced_logic",
+    "enable_traps",
+    "trap_fill_percentage",
+    "enemy_health_multiplier",
+    "minimum_health",
+    "maximum_health",
+    "death_link",
+    *ENEMY_SOURCE_OPTION_NAMES,
+    "ability_randomization_statues",
+    "room_sanity",
+)
 
 TRACKER_SCHEMA_VERSION = 2
+TRACKER_TRAP_CATALOG_VERSION = 2
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
-_OPTIONAL_TRACKER_OPTIONS = {"exclude_trap_types", "random_starting_mirror", "random_starting_abilities"}
+_OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities"}
+# Only options that also appear as the same setting in the public slot. Resolved
+# runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
+_MIRRORED_GRAPH_OPTIONS = (
+    "room_sanity", "area_keys", "ability_gating", "advanced_logic",
+    "random_starting_mirror", "start_with_all_maps", "shards",
+    *ENEMY_SOURCE_OPTION_NAMES, "ability_randomization_statues",
+)
 
 if TYPE_CHECKING:
     from . import KirbyAmWorld
+
+
+def _matches_slot_option(name: str, public: object, resolved: object, *, tracker: bool) -> bool:
+    """Check the same option across bool-valued slot and numeric Tracker encodings."""
+    option_type = KirbyAmOptions.type_hints[name]
+    if issubclass(option_type, Toggle):
+        if tracker:
+            return type(public) is bool and type(resolved) is int and resolved in (0, 1) and public == bool(resolved)
+        return type(public) is bool and type(resolved) is bool and public == resolved
+    if type(public) is not int or type(resolved) is not int or public != resolved:
+        return False
+    if issubclass(option_type, Choice):
+        return public in option_type.name_lookup
+    if issubclass(option_type, Range):
+        return option_type.range_start <= public <= option_type.range_end
+    raise AssertionError(f"Unsupported mirrored Kirby option: {name}")
+
+
+def validate_tracker_option_binding(
+    slot_data: Mapping[str, object], options: Mapping[str, object], *, active_ids: Set[int] | None = None,
+) -> None:
+    """Keep the live client and Tracker bound to the same generated graph."""
+    validate_tracker_goal_binding(slot_data, options)
+    for name in _MIRRORED_GRAPH_OPTIONS:
+        if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
+            raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
+                             "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
+
+    validate_flag_target(slot_data, options, active_ids=active_ids)
+
+
+def validate_seed_enemy_source_policy(slot_data: Mapping[str, object]) -> None:
+    """Bind generated source settings to the same resolved policy in both consumers."""
+    policy = slot_data.get("enemy_copy_ability_policy")
+    if not isinstance(policy, dict):
+        raise ValueError("Missing Kirby enemy copy-ability policy.")
+    for option_name in ENEMY_SOURCE_OPTION_NAMES:
+        policy_key = "mode" if option_name == "ability_randomization_mode" else option_name
+        if not _matches_slot_option(option_name, slot_data.get(option_name), policy.get(policy_key), tracker=False):
+            raise ValueError(f"Invalid Kirby enemy copy-ability policy: {policy_key} must match {option_name}.")
+
+
+def validate_seed_start_contract(slot_data: Mapping[str, object],
+                                 tracker: Mapping[str, object] | None) -> None:
+    """Validate starting state identically in the generator and both consumers."""
+    validate_slot_ability_gates(slot_data)
+    if tracker is None:
+        return
+    inventory = tracker.get("precollected_items")
+    if not isinstance(inventory, dict):
+        raise ValueError("Missing Kirby tracker starting inventory.")
+    keys = {name: count for name, count in inventory.items() if name in AREA_KEY_AREA_ID_BY_LABEL}
+    if any(type(count) is not int or count <= 0 for count in keys.values()):
+        raise ValueError("Invalid Kirby starting Area Keys: counts must be positive integers.")
+    expected = area_key_bitfield_from_labels(keys) if slot_data.get("area_keys") is True else 0
+    actual = slot_data.get("starting_area_key_bitfield")
+    if type(actual) is not int or actual != expected:
+        raise ValueError("Invalid Kirby starting Area Keys: slot mask must match the starting inventory.")
 
 
 def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
@@ -36,32 +152,22 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
     options = tracker.get("options")
     if not isinstance(options, dict) or not required.issubset(options):
         raise ValueError("Incomplete Kirby tracker options; refusing to reroll the seed.")
-    version = tracker.get("trap_catalog_version", 0)
-    if "trap_catalog_version" in tracker:
-        if type(version) is not int or version not in (NARCOLEPSY_TRAP_CATALOG_VERSION, TRAP_CATALOG_VERSION):
-            raise ValueError("Unsupported Kirby tracker trap catalog; use the matching APWorld.")
-        if "exclude_trap_types" not in options:
-            raise ValueError("Missing Kirby tracker exclude_trap_types for this trap catalog.")
-    if "exclude_trap_types" in options:
-        exclusions = options["exclude_trap_types"]
-        if not isinstance(exclusions, list) or any(
-            not isinstance(name, str) or name not in ExcludeTrapTypes.valid_keys for name in exclusions
-        ):
-            raise ValueError("Invalid Kirby tracker exclude_trap_types; expected a list of known trap names.")
-        if version < TRAP_CATALOG_VERSION and RANDOM_TELEPORT_ITEM_NAME in exclusions:
-            raise ValueError("Kirby tracker lists Random Teleport Trap without its trap catalog version.")
-        if version < NARCOLEPSY_TRAP_CATALOG_VERSION and NARCOLEPSY_ITEM_NAME in exclusions:
-            raise ValueError("Kirby tracker lists Narcolepsy without its trap catalog version.")
+    version = tracker.get("trap_catalog_version")
+    if type(version) is not int or version != TRACKER_TRAP_CATALOG_VERSION:
+        raise ValueError("Unsupported Kirby tracker trap catalog; regenerate with the matching APWorld.")
+    exclusions = options["exclude_trap_types"]
+    if not isinstance(exclusions, list) or any(
+        not isinstance(name, str) or name not in ExcludeTrapTypes.valid_keys for name in exclusions
+    ):
+        raise ValueError("Invalid Kirby tracker exclude_trap_types; expected a list of known trap names.")
     for key in ("enemy_copy_ability_policy", CONFIGURED_AREA_BOSS_KEY,
                 "starting_kirby_color", "starting_kirby_color_name"):
         if key not in slot_data:
             raise ValueError(f"Missing Kirby tracker field: {key}")
-    validate_tracker_goal_binding(slot_data, options)
-    if options["goal"] == Goal.option_capture_the_flag and flag_location_id(slot_data) is None:
-        raise ValueError("Missing or invalid Kirby tracker Capture the Flag target.")
+    validate_tracker_option_binding(slot_data, options)
+    validate_seed_enemy_source_policy(slot_data)
     candy912_fuse.enabled(slot_data)  # Reject invalid explicit seed intent.
-    if not isinstance(tracker.get("precollected_items"), dict):
-        raise ValueError("Missing Kirby tracker starting inventory.")
+    validate_seed_start_contract(slot_data, tracker)
     count = options.get("random_starting_abilities", RandomStartingAbilities.default)
     selected = tracker.get("random_starting_ability_items", [])
     if type(count) is not int or not 0 <= count <= RandomStartingAbilities.range_end:
@@ -71,16 +177,13 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
             or len(set(selected)) != count):
         raise ValueError("Missing or invalid Kirby tracker random starting ability unlocks.")
     if selected:
-        gateable_items = {f"{name} Ability" for name in resolve_slot_gateable_abilities(
+        gateable_items = {ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name] for name in resolve_slot_gateable_abilities(
             slot_data.get("ability_gateable_abilities"))}
         inventory = tracker["precollected_items"]
         if (not options["ability_gating"] or not set(selected) <= gateable_items
                 or any(type(inventory.get(name)) is not int or inventory[name] != 1 for name in selected)):
             raise ValueError("Kirby tracker random starting unlocks do not match the seed's starting inventory.")
-    mirror = options.get("random_starting_mirror", 0)
-    if type(mirror) is not int or mirror not in (0, 1):
-        raise ValueError("Invalid Kirby tracker Random Starting Mirror option.")
-    if mirror and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(bool(options["area_keys"])):
+    if options["random_starting_mirror"] and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(bool(options["area_keys"])):
         raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
     return tracker
 
@@ -96,8 +199,7 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
         options[name] = sorted(value) if isinstance(value, (set, frozenset)) else deepcopy(value)
     return {
         "version": TRACKER_SCHEMA_VERSION,
-        **({"trap_catalog_version": version} if
-           (version := getattr(world, "_tracker_trap_catalog_version", TRAP_CATALOG_VERSION)) else {}),
+        "trap_catalog_version": TRACKER_TRAP_CATALOG_VERSION,
         # Keep original options separate from resolved client fields.
         "options": options,
         **({"starting_mirror_tutorial_item": reward}
@@ -110,13 +212,12 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
 
 def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> None:
     tracker = validate_tracker_data(slot_data)
-    world._tracker_trap_catalog_version = tracker.get("trap_catalog_version", 0)
     world._random_starting_ability_items = tuple(tracker.get("random_starting_ability_items", ()))
     for name, option_type in KirbyAmOptions.type_hints.items():
         if name in TRACKER_OPTIONS:
             # Values were already rolled by generation. Do not call from_any,
             # which permits random choice strings to consume fresh randomness.
-            value = deepcopy(tracker["options"].get(name, 0 if name == "random_starting_mirror" else option_type.default))
+            value = deepcopy(tracker["options"].get(name, option_type.default))
             setattr(world.options, name, option_type(set(value) if name in {"exclude_locations", "exclude_trap_types"} else value))
     world._starting_mirror_tutorial_item = tracker.get("starting_mirror_tutorial_item")
     world._enemy_copy_ability_policy = deepcopy(slot_data["enemy_copy_ability_policy"])

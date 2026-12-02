@@ -95,3 +95,13 @@ The reconciler's promise to preserve dead HP applies to that helper, not every
 native item path. Native grants, respawn, HP-meter rendering, save/load and
 DeathLink interleavings still need actual emulator acceptance. The ROM payload
 and packaged base patch are unchanged by this PR.
+
+## Running the current health tests
+
+The PR suite covers all HP pairs with cheap assertions, representative solo archives, and one archive per cross-option scenario. Run the **unittests** workflow manually for the exhaustive health matrix, or locally run:
+
+```sh
+python -m pytest worlds/kirbyam/test/test_health_range.py worlds/kirbyam/test/test_health_option_matrix.py --kirby-exhaustive --durations=20
+```
+
+Add `--kirby-debug-log` for a detailed per-test disk log.

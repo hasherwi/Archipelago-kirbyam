@@ -7,9 +7,49 @@ import sys
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from MultiServer import Context as MultiServerContext
+
+if TYPE_CHECKING:
+    from pytest import MonkeyPatch
+
+    from BaseClasses import MultiWorld
+
+
+def capture_generated_worlds(monkeypatch: MonkeyPatch) -> list[MultiWorld]:
+    """Collect actual filled worlds while preserving the generator's return value."""
+    import Main
+
+    worlds: list[MultiWorld] = []
+    original = Main.main
+
+    def capture(*args: Any, **kwargs: Any) -> MultiWorld:
+        world = original(*args, **kwargs)
+        worlds.append(world)
+        return world
+
+    monkeypatch.setattr(Main, "main", capture)
+    return worlds
+
+
+def generate_from_player_yamls(tmp_path: Path, seed: int, *player_yamls: str) -> MultiWorld:
+    """Run production generation with one test YAML per player, with item plando enabled."""
+    import Generate
+    import Main
+
+    players = tmp_path / "players"
+    players.mkdir()
+    output = tmp_path / "output"
+    output.mkdir()
+    for slot, yaml in enumerate(player_yamls, 1):
+        (players / f"{slot}.yaml").write_text(yaml, encoding="utf-8")
+    args = Generate.mystery_argparse([
+        "--multi", str(len(player_yamls)), "--seed", str(seed), "--plando", "items",
+        "--player_files_path", str(players), "--outputpath", str(output),
+    ])
+    args.weights_file_path = args.meta_file_path = None
+    return Main.main(*Generate.main(args))
 
 
 def generate_archive_from_fixture(
