@@ -88,9 +88,10 @@ only source, metadata and distributable patches may be published.
 The restored macOS baseline exposed a default-option Overcooked! 2 fill failure
 at seed `51633506502411458318`: 25 items remain unplaceable. The same seed fails
 in a clean upstream `54803be0` snapshot. At the owner's request, the slot-data
-test now uses the verified fillable seed `0` for OC2 only; other games retain
-their existing randomized coverage. OC2 serialization, other OC2 tests and all
-memory assertions remain enabled.
+test uses the verified fillable seed `0` for OC2 only. PR #1181's sphere parity
+check also uses seed `0` for OC2 after CI seed `17485335235067270098` left 23
+items unplaceable before the sphere assertions ran. Both tests still fill and
+run their full assertions for OC2; other games retain randomized coverage.
 
 `test/general/test_overcooked_slot_data_regression.py` separately runs the exact
 bad seed with a strict expected failure. Only its specific 25-item `FillError`

@@ -6,6 +6,10 @@ from worlds.AutoWorld import AutoWorldRegister, call_all
 from worlds import failed_world_loads
 from . import setup_solo_multiworld
 
+# These checks require a completed fill. OC2's default fill is seed-sensitive
+# on AP 0.6.8; keep its positive assertions and the separate strict regression.
+_DEFAULT_FILL_SMOKE_SEEDS = {"Overcooked! 2": 0}
+
 
 class TestImplemented(unittest.TestCase):
     world_relevant = True
@@ -44,11 +48,7 @@ class TestImplemented(unittest.TestCase):
         worlds_to_test = {game: world
                           for game, world in AutoWorldRegister.testable_worlds.items() if game not in excluded_games}
         for game_name, world_type in worlds_to_test.items():
-            # Keep OC2 slot-data coverage with a known fillable default seed. Its
-            # reproduced upstream failing seed is a separate strict xfail in
-            # test_overcooked_slot_data_regression.py (PR #960).
-            seed = 0 if game_name == "Overcooked! 2" else None
-            multiworld = setup_solo_multiworld(world_type, seed=seed)
+            multiworld = setup_solo_multiworld(world_type, seed=_DEFAULT_FILL_SMOKE_SEEDS.get(game_name))
             with self.subTest(game=game_name, seed=multiworld.seed):
                 distribute_items_restrictive(multiworld)
                 call_all(multiworld, "post_fill")
@@ -85,7 +85,7 @@ class TestImplemented(unittest.TestCase):
         # nondeterministic, this test may sometimes pass with the same seed even when there are missing indirect
         # conditions.
         for game_name, world_type in AutoWorldRegister.testable_worlds.items():
-            multiworld = setup_solo_multiworld(world_type)
+            multiworld = setup_solo_multiworld(world_type, seed=_DEFAULT_FILL_SMOKE_SEEDS.get(game_name))
             world = multiworld.get_game_worlds(game_name)[0]
             if not world.explicit_indirect_conditions:
                 # The world does not use explicit indirect conditions, so it can be skipped.
