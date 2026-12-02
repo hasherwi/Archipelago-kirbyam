@@ -66,6 +66,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Account for Beam, UFO, Spark, Missile, and Sword routes to Candy Constellation 9-12’s Small Chest when the local enemy is guaranteed to grant that ability. The room visit and exits are unchanged (PR #1160).
 
 ### Internal Changes
+- Use the Full Completion manifest for native chest, room, switch, and shard obligations, and fix the reconnect test fixture to exercise the current client admission interface.
 - Group physical locations once when sizing the item pool, retaining the existing fill order.
 - Validate the ROM identity and protocol markers in one emulator read batch.
 - Reclaim redundant swaps before the bounded Standard Shuffle fallback, preserving the enemy and statue grant pools.

@@ -26,6 +26,12 @@ LEGACY_HUB_SAVE_TAG = 0x48530000
 LEGACY_HUB_SAVE_MASK = 0x7FFF
 MANIFEST: dict[str, Any] = dict(load_json_data("full_completion.json"))
 ROOM_INDICES = tuple(room["doors_idx"] for room in MANIFEST["rooms"])
+CHEST_MASK = sum(1 << bit for bit in MANIFEST["chest_flags"])
+SHARD_MASK = int(MANIFEST["required_shard_mask"])
+# The native switch array uses one little-endian u32 per one-based switch ID.
+_SWITCH_WORD_BYTES = 4
+_SWITCH_OFFSETS = tuple((switch_id - 1) * _SWITCH_WORD_BYTES
+                        for switch_id in MANIFEST["native_world_switch_ids"])
 # Resolve the same physical visit owner used by RoomSanity, including every
 # compartment of a shared native room. The owner region exists even when the
 # optional AP check itself is disabled. The ten final-encounter rooms are
@@ -107,7 +113,9 @@ class CompletionProgress:
 
     @property
     def complete(self) -> bool:
-        return (self.chests, self.rooms, self.switches, self.shards, self.final_clear) == (84, 272, 15, 8, True)
+        return self.final_clear and (self.chests, self.rooms, self.switches, self.shards) == (
+            CHEST_MASK.bit_count(), len(ROOM_INDICES), len(_SWITCH_OFFSETS), SHARD_MASK.bit_count(),
+        )
 
 
 def native_progress(values: list[bytes]) -> CompletionProgress | None:
@@ -119,10 +127,11 @@ def native_progress(values: list[bytes]) -> CompletionProgress | None:
     if int.from_bytes(save, "little") > 2 or int.from_bytes(demo, "little") & 0x70 or state < 300:
         return None
     return CompletionProgress(
-        (int.from_bytes(chests, "little") & ((1 << 84) - 1)).bit_count(),
+        (int.from_bytes(chests, "little") & CHEST_MASK).bit_count(),
         sum(bool(int.from_bytes(visits[index * 2:index * 2 + 2], "little") & 0x8000) for index in ROOM_INDICES),
-        sum(bool(int.from_bytes(switches[index:index + 4], "little")) for index in range(0, 60, 4)),
-        (int.from_bytes(shards, "little") & 255).bit_count(),
+        sum(bool(int.from_bytes(switches[offset:offset + _SWITCH_WORD_BYTES], "little"))
+            for offset in _SWITCH_OFFSETS),
+        (int.from_bytes(shards, "little") & SHARD_MASK).bit_count(),
         state in (9999, 10000),
     )
 

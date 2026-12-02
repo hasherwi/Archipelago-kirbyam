@@ -352,7 +352,7 @@ def deathlink_clock(monkeypatch):
 @pytest.fixture
 def synthetic_slot_admission(monkeypatch):
     """Permit partial mock slots in connector tests that isolate post-admission behavior."""
-    monkeypatch.setattr("worlds.kirbyam.client._current_seed_slot", lambda _: True)
+    monkeypatch.setattr("worlds.kirbyam.client._current_seed_slot", lambda _slot, *, active_ids=None: True)
 
 
 def admit_test_slot(ctx):
