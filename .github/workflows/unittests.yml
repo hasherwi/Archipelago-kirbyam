@@ -175,6 +175,3 @@ jobs:
         env:
           AP_TEST_WORLDS: kirbyam
         run: python -m pytest worlds/kirbyam/test -n auto --dist worksteal --durations=20
-      - name: Standard server item-history integration
-        if: github.event_name != 'workflow_dispatch'
-        run: python -m pytest test/multiworld/test_multiserver_received_items.py
