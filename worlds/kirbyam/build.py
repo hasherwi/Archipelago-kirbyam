@@ -190,6 +190,7 @@ _REQUIRED_PACKAGE_PATHS = (
     "receipt_visuals.py",
     "receipts.py",
     "regions.py",
+    "retain_ability.py",
     "reward_art_config.py",
     "reward_art_types.py",
     "rom.py",

@@ -2324,6 +2324,58 @@ def apply_candy912_fuse_hook(rom: bytearray, target: int) -> None:
     rom[offset:offset + 4] = thumb_bl_bytes(callsite, target)
 
 
+# Issue #1132 (Retain Ability on Hit): exact USA-ROM sites for the 7 inlined
+# damage/knockback ability-drop guards, 3 UFO recovery prologue guards, and
+# 3 missing hurt-body animation slots (Sword/Master, Hammer, Parasol).
+RETAIN_ABILITY_DAMAGE_SITES = (
+    (0x04A9C4, "3a 49 70 18 02 78", "30 1c", "standard/elemental damage ability drop"),
+    (0x04AFE0, "62 49 70 18 02 78", "30 1c", "banana-slip ability drop"),
+    (0x04D6E8, "5a 49 60 18 02 78", "20 1c", "water-geyser landing ability drop"),
+    (0x04DC98, "3c 49 70 18 02 78", "30 1c", "hazard-tile ability drop"),
+    (0x04EAA4, "56 49 60 18 02 78", "20 1c", "grab-throw ability drop"),
+    (0x04EE50, "56 49 60 18 02 78", "20 1c", "grab-splat ability drop"),
+    (0x04F528, "5e 49 60 18 02 78", "20 1c", "grab-slam tumble ability drop"),
+)
+
+RETAIN_ABILITY_PROLOGUE_HOOKS = (
+    (0x059810, "10 b5 81 b0 04 1c 62 30", "ap_retain_water_entry", "UFO water-entry guard"),
+    (0x04CE74, "30 b5 04 1c a0 6d 02 21", "ap_retain_recovery_hop_entry", "UFO recovery-hop guard"),
+    (0x06A798, "10 b5 81 b0 04 1c 00 22", "ap_retain_ufo_hover_entry", "UFO hover palette guard"),
+)
+
+RETAIN_ABILITY_HURT_ANIM_FIXES = (
+    (0x34CA48, "Sword/Master hurt body animation slot"),
+    (0x34CC30, "Hammer hurt body animation slot"),
+    (0x34CDE4, "Parasol hurt body animation slot"),
+)
+RETAIN_ABILITY_HURT_ANIM_ORIGINAL = bytes(4)
+RETAIN_ABILITY_HURT_ANIM_REPLACEMENT = bytes.fromhex("0a 00 01 00")
+
+
+def build_retain_ability_writes(
+    rom: bytes | bytearray,
+    damage_target: int,
+    prologue_targets: dict[str, int],
+) -> dict[int, bytes]:
+    """Validate and build all ROM writes for Retain Ability on Hit."""
+    writes: dict[int, bytes] = {}
+    if not 0x0815DB00 <= (damage_target & ~1) < 0x0815F688:
+        raise SystemExit("Retain Ability damage trampoline is outside the base payload window")
+    for offset, expected_hex, mov_kirby_hex, label in RETAIN_ABILITY_DAMAGE_SITES:
+        validate_expected_instruction_sequence(rom, offset, bytes.fromhex(expected_hex), label)
+        writes[offset] = bytes.fromhex(mov_kirby_hex) + thumb_bl_bytes(0x08000000 + offset + 2, damage_target)
+    for offset, expected_hex, symbol, label in RETAIN_ABILITY_PROLOGUE_HOOKS:
+        validate_expected_instruction_sequence(rom, offset, bytes.fromhex(expected_hex), label)
+        target = prologue_targets[symbol]
+        if not 0x09000000 <= (target & ~1) < 0x09006FF4:
+            raise SystemExit(f"{symbol}: Retain Ability prologue handler outside extension code")
+        writes[offset] = bytes.fromhex("00 4b 18 47") + (target | 1).to_bytes(4, "little")
+    for offset, label in RETAIN_ABILITY_HURT_ANIM_FIXES:
+        validate_exact_rom_bytes(rom, offset, RETAIN_ABILITY_HURT_ANIM_ORIGINAL, label)
+        writes[offset] = RETAIN_ABILITY_HURT_ANIM_REPLACEMENT
+    return writes
+
+
 def apply_color_extension(rom: bytearray, elf_path: Path) -> None:
     # This module also supports callers that import patch_rom.py by filename.
     import importlib.util
@@ -2352,6 +2404,9 @@ def apply_color_extension(rom: bytearray, elf_path: Path) -> None:
     if (resolve_elf_symbol_address(elf_path, "gApEnemySourceConfig") != 0x0900FFDC
             or extension[0xFFDC:0x10000] != (0x41534500).to_bytes(4, "little") + bytes(32)):
         raise SystemExit("Error: missing versioned enemy source policy config")
+    if (resolve_elf_symbol_address(elf_path, "gApRetainAbilityConfig") != 0x09006FFC
+            or extension[0x6FFC:0x7000] != (0x52414800).to_bytes(4, "little")):
+        raise SystemExit("Error: missing versioned Retain Ability config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),
@@ -2505,6 +2560,14 @@ def main() -> None:
         for offset, data in (area_object_writes | selector_writes).items():
             rom[offset:offset + len(data)] = data
         apply_candy912_fuse_hook(rom, resolve_elf_symbol_address(payload_elf_path, "ap_candy912_bomb_chain"))
+        retain_writes = build_retain_ability_writes(
+            rom,
+            resolve_elf_symbol_address(payload_elf_path, "ap_retain_ability_damage_entry"),
+            {symbol: resolve_elf_symbol_address(payload_elf_path, symbol)
+             for _, _, symbol, _ in RETAIN_ABILITY_PROLOGUE_HOOKS},
+        )
+        for offset, data in retain_writes.items():
+            rom[offset:offset + len(data)] = data
         apply_color_extension(rom, payload_elf_path)
 
         with open(INTERMEDIARY_ROM, "wb") as f:

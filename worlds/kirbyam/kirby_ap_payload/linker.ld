@@ -50,6 +50,8 @@ SECTIONS
     KEEP(*(.apbossflagconfig))
     . = 0x6FF8;
     KEEP(*(.apcandy912config))
+    . = 0x6FFC;
+    KEEP(*(.apretainabilityconfig))
     /* The shared pickup art table includes native statue frames at E388..ED07. */
     . = 0xED10;
     KEEP(*(.apstatueart))
@@ -80,6 +82,7 @@ ASSERT(SIZEOF(.data) == 0 && SIZEOF(.bss) == 0, "KirbyAM ROM payload must not co
 
 ASSERT(ap_extension_code_end <= 0x09006FF4, "Capture the Flag config overlaps extension code")
 ASSERT(gApCandy912Fuse == 0x09006FF8, "Candy 9-12 fuse config address changed")
+ASSERT(gApRetainAbilityConfig == 0x09006FFC, "Retain Ability config address changed")
 ASSERT(gApBossFlagConfig == 0x09006FF4, "Capture the Flag boss config address changed")
 ASSERT(gApRewardArtConfig == 0x0900F000, "Reward art config address changed")
 ASSERT(gApVisitRoomArtConfig == 0x0900FFBC, "Room visit config address changed")

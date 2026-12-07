@@ -7887,6 +7887,21 @@
               ]
             }
           ]
+        },
+        {
+          "reason": "Include retain_ability_on_hit in client slot option diagnostics; no delivery or native gameplay change.",
+          "previous_sha256": "7c9e6564d2f56be45a5f557ca015487c4bdc4fa194455fbc08f96bc2bed7d2b9",
+          "integrated_sha256": "59f3be6965dadde9605e7d984c79368c7df69b2f50a67a8b2953df33843cbbba",
+          "reverse_slices": [
+            {
+              "start": 238,
+              "stop": 239,
+              "current": [
+                "    \"retain_ability_on_hit\",\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },

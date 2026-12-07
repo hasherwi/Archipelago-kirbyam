@@ -236,6 +236,7 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "required_area_bosses",
     "shards",
     "start_with_all_maps",
+    "retain_ability_on_hit",
     "starting_kirby_color",
     "starting_kirby_color_randomize_on_room_transition",
     "no_extra_lives",

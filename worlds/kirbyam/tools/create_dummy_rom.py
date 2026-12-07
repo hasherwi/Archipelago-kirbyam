@@ -53,6 +53,17 @@ def build_dummy_rom() -> bytearray:
     # The Bomb Block chain hook validates the exact retail target.
     put_bl(patch_rom.BOMB_ATTACK_CHAIN_CALL_OFFSET, patch_rom.ORIGINAL_BOMB_CHAIN_ADDR)
 
+    # Retain Ability on Hit validates all 7 damage drop guards, 3 UFO recovery
+    # prologues, and 3 missing hurt-body animation slots.
+    for offset, expected_hex, _, _ in patch_rom.RETAIN_ABILITY_DAMAGE_SITES:
+        expected = bytes.fromhex(expected_hex)
+        rom[offset:offset + len(expected)] = expected
+    for offset, expected_hex, _, _ in patch_rom.RETAIN_ABILITY_PROLOGUE_HOOKS:
+        expected = bytes.fromhex(expected_hex)
+        rom[offset:offset + len(expected)] = expected
+    for offset, _ in patch_rom.RETAIN_ABILITY_HURT_ANIM_FIXES:
+        rom[offset:offset + 4] = patch_rom.RETAIN_ABILITY_HURT_ANIM_ORIGINAL
+
     for offset, expected, _, _ in patch_rom.FILE_SELECTOR_EDITS:
         rom[offset:offset + len(expected)] = expected
     for offset, native, _ in patch_rom.TITLE_BADGE_CALLBACKS:
