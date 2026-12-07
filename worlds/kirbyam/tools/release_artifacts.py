@@ -1,4 +1,4 @@
-"""Kirby-only artifact receipts and read-only draft upload planning."""
+"""Kirby-only artifact receipts and read-only release upload planning."""
 import argparse
 import hashlib
 import json
@@ -32,14 +32,19 @@ def verify(directory: Path, context: Mapping[str, str]) -> None:
 
 
 def plan(directory: Path, state: dict[str, Any]) -> list[str]:
-    """Return missing allowlisted assets; never mutate a release or replace an asset."""
-    if state.get("isDraft") is not True:
-        raise ValueError("refusing to change a published release")
+    """Return missing allowlisted assets; never replace, delete, or mutate an existing asset."""
+    if not isinstance(state.get("isDraft"), bool):
+        raise ValueError("release state must include boolean isDraft")
+    if state.get("isImmutable") is True:
+        raise ValueError("refusing to modify an immutable release")
+    assets = state.get("assets")
+    if not isinstance(assets, list):
+        raise ValueError("release state must include an assets list")
     if {path.name for path in directory.iterdir()} != set(ASSETS):
         raise ValueError("staging must contain exactly the APWorld, receipt and attestation bundle")
     hashes = {name: "sha256:" + digest(directory / name) for name in ASSETS}
     existing: set[str] = set()
-    for asset in state["assets"]:
+    for asset in assets:
         name = asset["name"]
         if name not in hashes or name in existing:
             raise ValueError("unexpected or duplicate release asset; owner review required")

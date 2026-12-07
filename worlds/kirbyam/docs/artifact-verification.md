@@ -30,8 +30,10 @@ This is source implementation, not evidence of a successfully signed public rele
 
 ## Draft assembly and owner review
 
-An owner prepares an empty draft for the intended release tag; absent drafts fail
-closed rather than treating an API failure as permission to create a release. Only
+An owner prepares a release for the intended release tag (preferably an empty draft before
+pushing the tag, or a release/prerelease published via the GitHub UI that creates the tag
+simultaneously); absent releases fail closed rather than treating an API failure as
+permission to create a release, and immutable releases fail closed. Only
 kirbyam.apworld, kirbyam.provenance.json and kirbyam.attestation.jsonl are permitted.
 Full ROMs are forbidden. Unknown assets cause failure and are never deleted.
 Existing identical assets are retained only when their API digest matches; changed

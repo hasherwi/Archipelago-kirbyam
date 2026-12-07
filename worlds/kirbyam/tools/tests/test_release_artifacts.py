@@ -35,20 +35,41 @@ class ReleaseArtifactTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 artifacts.verify(root, context)
 
-    def test_draft_retry_and_published_release_policy(self) -> None:
+    def test_draft_and_published_additive_release_policy(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for name in artifacts.ASSETS:
                 (root / name).write_bytes(b"fixture")
-            self.assertEqual(artifacts.plan(root, {"isDraft": True, "assets": []}), list(artifacts.ASSETS))
             existing = [{"name": name, "digest": "sha256:" + artifacts.digest(root / name)}
                         for name in artifacts.ASSETS]
-            self.assertEqual(artifacts.plan(root, {"isDraft": True, "assets": existing}), [])
+            # Drafts and published releases (including prereleases published via GitHub UI
+            # that create the tag simultaneously) allow additive upload of missing verified assets.
+            for base_state in (
+                {"isDraft": True},
+                {"isDraft": False, "isPrerelease": True, "isImmutable": False},
+                {"isDraft": False, "isPrerelease": False, "isImmutable": False},
+            ):
+                with self.subTest(base_state=base_state):
+                    self.assertEqual(artifacts.plan(root, {**base_state, "assets": []}), list(artifacts.ASSETS))
+                    self.assertEqual(
+                        artifacts.plan(root, {**base_state, "assets": existing[:1]}),
+                        list(artifacts.ASSETS[1:]),
+                    )
+                    self.assertEqual(artifacts.plan(root, {**base_state, "assets": existing}), [])
             state: dict[str, Any]
-            for state in ({"isDraft": False, "assets": []}, {"assets": []},
-                          {"isDraft": True, "assets": [{"name": "full.gba", "digest": "sha256:bad"}]},
-                          {"isDraft": True, "assets": [{"name": artifacts.ASSETS[0]}]},
-                          {"isDraft": True, "assets": [{"name": artifacts.ASSETS[0], "digest": "sha256:bad"}]}):
+            for state in (
+                {"assets": []},
+                {"isDraft": "true", "assets": []},
+                {"isDraft": False, "isImmutable": True, "assets": []},
+                {"isDraft": True, "assets": "not-a-list"},
+                {"isDraft": True, "assets": [{"name": "full.gba", "digest": "sha256:bad"}]},
+                {"isDraft": False, "assets": [{"name": "full.gba", "digest": "sha256:bad"}]},
+                {"isDraft": True, "assets": [{"name": artifacts.ASSETS[0]}]},
+                {"isDraft": False, "assets": [{"name": artifacts.ASSETS[0]}]},
+                {"isDraft": True, "assets": [{"name": artifacts.ASSETS[0], "digest": "sha256:bad"}]},
+                {"isDraft": False, "assets": [{"name": artifacts.ASSETS[0], "digest": "sha256:bad"}]},
+                {"isDraft": False, "assets": [existing[0], existing[0]]},
+            ):
                 with self.subTest(state=state), self.assertRaises(ValueError):
                     artifacts.plan(root, state)
             (root / "full.gba").write_bytes(b"synthetic forbidden fixture")

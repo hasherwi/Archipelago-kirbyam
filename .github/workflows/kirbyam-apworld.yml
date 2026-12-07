@@ -143,7 +143,7 @@ jobs:
           BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
         run: cp "$BUNDLE_PATH" dist/kirbyam.attestation.jsonl
 
-      - name: Verify signatures and plan draft-only additions
+      - name: Verify signatures and plan release asset additions
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.authorize.outputs.release_tag }}
@@ -154,17 +154,17 @@ jobs:
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/kirbyam-apworld.yml" \
               --source-digest "$GITHUB_SHA" --source-ref "$GITHUB_REF" --deny-self-hosted-runners
           done
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets > release-state.json
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isImmutable,isPrerelease,assets > release-state.json
           python worlds/kirbyam/tools/release_artifacts.py plan dist --state release-state.json > upload-plan.txt
 
-      - name: Add missing draft assets without replacement
+      - name: Add missing release assets without replacement
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.authorize.outputs.release_tag }}
         run: |
           while IFS= read -r asset; do
-            # Recheck draft state immediately before each addition; no clobber or deletion.
-            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets > release-state.json
+            # Recheck release state immediately before each addition; no clobber or deletion.
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isImmutable,isPrerelease,assets > release-state.json
             python worlds/kirbyam/tools/release_artifacts.py plan dist --state release-state.json > current-plan.txt
             grep -Fx "$asset" current-plan.txt
             gh release upload "$RELEASE_TAG" "dist/$asset" --repo "$GITHUB_REPOSITORY"
