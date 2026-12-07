@@ -2,9 +2,11 @@
 #define KIRBYAM_LEVER_RUNTIME_LOGIC_H
 
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
-/* Verified USA Chest objects in the four repository lever savestates.
- * See dev-docs/lever-runtime-regressions.md for provenance and lifecycle. */
+/* Verified physical Chest ObjectTemplate pointers for the four lever switches.
+ * Regional bus addresses are supplied by generated_rom_symbols.h; see
+ * dev-docs/lever-runtime-regressions.md for provenance and lifecycle. */
 static inline uint32_t ap_lever_bit_for_chest(
     uint32_t source_ptr, uint16_t reward, uint8_t chest_id
 ) {
@@ -12,10 +14,14 @@ static inline uint32_t ap_lever_bit_for_chest(
         return 0u;
     }
     switch (source_ptr) {
-        case 0x088BE07Cu: return chest_id == 18u ? 1u : 0u;
-        case 0x088CD240u: return chest_id == 65u ? 2u : 0u;
-        case 0x088D2E68u: return chest_id == 77u ? 4u : 0u;
-        case 0x088D1454u: return chest_id == 74u ? 8u : 0u;
+        case KIRBY_LEVER_MOONLIGHT_PTR:
+            return chest_id == KIRBY_LEVER_MOONLIGHT_CHEST_ID ? KIRBY_LEVER_MOONLIGHT_BIT_MASK : 0u;
+        case KIRBY_LEVER_OLIVE_PTR:
+            return chest_id == KIRBY_LEVER_OLIVE_CHEST_ID ? KIRBY_LEVER_OLIVE_BIT_MASK : 0u;
+        case KIRBY_LEVER_RADISH_PTR:
+            return chest_id == KIRBY_LEVER_RADISH_CHEST_ID ? KIRBY_LEVER_RADISH_BIT_MASK : 0u;
+        case KIRBY_LEVER_CARROT_PTR:
+            return chest_id == KIRBY_LEVER_CARROT_CHEST_ID ? KIRBY_LEVER_CARROT_BIT_MASK : 0u;
         default: return 0u;
     }
 }

@@ -1,9 +1,10 @@
 #ifndef KIRBYAM_GOAL_GAME_RUNTIME_LOGIC_H
 #define KIRBYAM_GOAL_GAME_RUNTIME_LOGIC_H
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
 /* Immediately after the Phone battery context; never alias Phone snapshot. */
-#define AP_GOAL_RUN_ADDRESS 0x0203B1A4u
+#define AP_GOAL_RUN_ADDRESS KIRBY_TRANSPORT_GOAL_RUN
 
 struct ApGoalDoor {
     uint32_t pointer;

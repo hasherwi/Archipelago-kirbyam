@@ -1,9 +1,10 @@
 #ifndef KIRBYAM_RECEIPT_VISUAL_RUNTIME_H
 #define KIRBYAM_RECEIPT_VISUAL_RUNTIME_H
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 #include "reward_art_config.h"
 
-#define AP_VISUAL_MAILBOX_ADDRESS 0x0203B1E0u
+#define AP_VISUAL_MAILBOX_ADDRESS KIRBY_TRANSPORT_VISUAL_MAILBOX
 #define AP_VISUAL_FRAME_MASK 0x00FFFFFFu
 #define AP_VISUAL_CODE_MASK 127u
 #define AP_VISUAL_FRAME_SHIFT 7u

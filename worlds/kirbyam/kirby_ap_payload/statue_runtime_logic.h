@@ -2,6 +2,7 @@
 #define KIRBYAM_STATUE_RUNTIME_LOGIC_H
 
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
 /*
  * Pure helpers for the ability-statue runtime hook.
@@ -16,12 +17,13 @@
 #define AP_STATUE_ABILITY_ID_MASK 0x1Fu
 
 /*
- * sub_080AA588 is the regular ability-statue callback.  sub_080AA618 begins
- * the Master Sword stand callback, which is intentionally not randomized.
- * The payload records the original BL callsite as (lr & ~1) - 4.
+ * Regular ability-statue callback range (sub_080AA588..sub_080AA618 on USA).
+ * The following function begins the Master Sword stand callback, which is
+ * intentionally not randomized. The payload records the original BL callsite
+ * as (lr & ~1) - 4.
  */
-#define AP_STATUE_TOUCH_CALLSITE_START 0x080AA588u
-#define AP_STATUE_TOUCH_CALLSITE_END   0x080AA618u
+#define AP_STATUE_TOUCH_CALLSITE_START KIRBY_PC_STATUE_TOUCH_START
+#define AP_STATUE_TOUCH_CALLSITE_END   KIRBY_PC_STATUE_TOUCH_END
 
 static inline uint8_t ap_statue_is_direct_touch_callsite(uint32_t caller_pc) {
     return (caller_pc >= AP_STATUE_TOUCH_CALLSITE_START

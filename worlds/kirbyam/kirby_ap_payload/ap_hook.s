@@ -1,6 +1,9 @@
 .syntax unified
 .thumb
 
+/* Regional native Thumb addresses & displaced-prologue resume targets. */
+.include "generated_rom_symbols.inc"
+
 .global ap_hook_entry
 .type ap_hook_entry, %function
 .extern ap_poll_mailbox_c
@@ -113,7 +116,7 @@ ap_area_spawn_level_entry:
     bx r1
 1:  bx r3
 .balign 4
-2:  .word 0x080027E9
+2:  .word KIRBY_FN_CHECK_SPAWN_SLOT_THUMB
 4:  .word ap_area_key_spawn_blocked
 .size ap_area_spawn_level_entry, .-ap_area_spawn_level_entry
 
@@ -137,7 +140,7 @@ ap_area_spawn_strip_entry:
     bx r1
 1:  bx r3
 .balign 4
-2:  .word 0x080027E9
+2:  .word KIRBY_FN_CHECK_SPAWN_SLOT_THUMB
 4:  .word ap_area_key_spawn_blocked
 .size ap_area_spawn_strip_entry, .-ap_area_spawn_strip_entry
 
@@ -206,7 +209,8 @@ ap_phone_call_entry:
     pop {r0-r2}
     pop {r3}
     mov lr, r3
-    // Replay the exact eight displaced bytes from USA 0x08056C2C.
+    // Replay the exact eight displaced bytes from the native Phone R entry
+    // (0x08056C2C on USA), then resume at the next Thumb instruction.
     push {r4-r7, lr}
     mov r7, r8
     push {r7}
@@ -214,7 +218,7 @@ ap_phone_call_entry:
     ldr r3, 1f
     bx r3
 .balign 4
-1:  .word 0x08056C35
+1:  .word KIRBY_PHONE_GATE_RESUME_THUMB
 2:  pop {r0-r2, pc}
 .size ap_phone_call_entry, .-ap_phone_call_entry
 
@@ -335,7 +339,7 @@ ap_retain_water_entry:
     ldr r3, 1f
     bx r3
 .balign 4
-1:  .word 0x08059819
+1:  .word KIRBY_RESUME_AP_RETAIN_WATER_ENTRY
 2:  pop {r0-r2, pc}
 .size ap_retain_water_entry, .-ap_retain_water_entry
 
@@ -362,7 +366,7 @@ ap_retain_recovery_hop_entry:
     ldr r3, 1f
     bx r3
 .balign 4
-1:  .word 0x0804CE7D
+1:  .word KIRBY_RESUME_AP_RETAIN_RECOVERY_HOP_ENTRY
 2:  pop {r0-r2, pc}
 .size ap_retain_recovery_hop_entry, .-ap_retain_recovery_hop_entry
 
@@ -387,5 +391,5 @@ ap_retain_ufo_hover_entry:
     ldr r3, 1f
     bx r3
 .balign 4
-1:  .word 0x0806A7A1
+1:  .word KIRBY_RESUME_AP_RETAIN_UFO_HOVER_ENTRY
 .size ap_retain_ufo_hover_entry, .-ap_retain_ufo_hover_entry

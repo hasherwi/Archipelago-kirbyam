@@ -1,10 +1,11 @@
 #include "battery.h"
-#define LOCAL_KIRBY 0x02020EE0u
+/* Player 1 Kirby struct (gKirbys[0]) and its native battery counter (+0xDC). */
+#define LOCAL_KIRBY KIRBY_EWRAM_KIRBYS
 #define LOCAL_BYTE (LOCAL_KIRBY+0xDCu)
 #define BATCTX AP_BATTERY_CONTEXT
 _Static_assert(sizeof(struct ApBatteryContext)==20u, "battery RAM contract");
-_Static_assert(0x0203B180u+16u==0x0203B190u, "Phone request boundary");
-_Static_assert(0x0203B190u+sizeof(struct ApBatteryContext)<=0x02040000u, "EWRAM boundary");
+_Static_assert(KIRBY_TRANSPORT_PHONE_REQUEST+16u==KIRBY_TRANSPORT_BATTERY_CONTEXT, "Phone request boundary");
+_Static_assert(KIRBY_TRANSPORT_BATTERY_CONTEXT+sizeof(struct ApBatteryContext)<=0x02040000u, "EWRAM boundary");
 AP_COPY_EXT void ap_battery_deactivate(void) { BATCTX->active=0u; BATCTX->epoch=0u; }
 /* Called only by the actual Adventure start wrapper after native creation and
  * authenticated task/epoch publication. Reconnect and ownership never call it. */

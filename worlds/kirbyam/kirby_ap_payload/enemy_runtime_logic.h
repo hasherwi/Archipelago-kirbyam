@@ -2,13 +2,14 @@
 #define KIRBYAM_ENEMY_RUNTIME_LOGIC_H
 
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
-/* US ROM sub_0809C48C: ordinary object swallow BL at 0x0809C6AA.
+/* Regional ordinary object swallow BL (0x0809C6AA on USA).
  * r5 is Object2*, type at +0x82; Minny is OBJ_MINNY (0x27).
- * The separate ability-star (0x0809C69C), special-object (0x0809C674)
+ * The separate ability-star (KIRBY_PC_MINI_STAR_CALLSITE), special-object,
  * and effect-object callers do not qualify for this exception.
  */
-#define AP_ENEMY_SWALLOW_CALLSITE 0x0809C6AAu
+#define AP_ENEMY_SWALLOW_CALLSITE KIRBY_PC_ENEMY_SWALLOW_CALLSITE
 #define AP_ENEMY_MINNY_TYPE 0x27u
 
 /* TaskCreate may fall back from EWRAM to IWRAM for an enemy allocation.
@@ -38,15 +39,15 @@ static inline uint8_t ap_enemy_should_reroll(
 }
 
 /* Native star swallow loads Object2::kirbyAbility from r5+0x84 and ORs
- * 0x80 at 0x0809C69C. Preserve only raw Mini from verified A3/A4 stars.
- * Do not infer recovery from Mini on an ordinary randomized enemy. The
- * caller still applies the request gate and authoritative commit gate.
+ * 0x80 at KIRBY_PC_MINI_STAR_CALLSITE. Preserve only raw Mini from verified
+ * A3/A4 stars. Do not infer recovery from Mini on an ordinary randomized enemy.
+ * The caller still applies the request gate and authoritative commit gate.
  */
 static inline uint8_t ap_is_mini_star_recovery(
     uint32_t caller_pc, uint32_t source_ptr, uint32_t ability_flags
 ) {
     uint8_t type;
-    if (caller_pc != 0x0809C69Cu || (ability_flags & 0x9Fu) != 0x97u
+    if (caller_pc != KIRBY_PC_MINI_STAR_CALLSITE || (ability_flags & 0x9Fu) != 0x97u
         || ap_enemy_source_pointer_is_readable(source_ptr) == 0u) return 0u;
     type = *(volatile uint8_t *)(uintptr_t)(source_ptr + 0x82u);
     return (type == 0xA3u || type == 0xA4u) ? 1u : 0u;

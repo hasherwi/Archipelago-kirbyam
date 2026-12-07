@@ -1,18 +1,25 @@
 ENTRY(ap_hook_entry)
 
 /*
- * Reserve the final twenty-four bytes in patch_rom.py's 0x1BA0-byte payload window
- * for per-seed Area Keys, Minny, health, starting color, ability gating, and statue-pool
- * configuration. Moving the
- * location counter here also makes the linker fail if code/data grows into the
- * reserved words.
+ * Regional ROM memory layout is generated from rom_profiles/<region>.json by
+ * generate_rom_profile.py into generated_rom_layout.ld:
+ *   - AP_PAYLOAD_ADDR:     start of the primary Thumb payload inside retail
+ *                          zero-filled padding (0x0815DB00 on USA).
+ *   - AP_CONFIG_ADDR:      fixed 24-byte per-seed configuration ABI at the end
+ *                          of the primary payload window (0x0815F688 on USA).
+ *   - AP_EXTENSION_ADDR:   appended 64 KiB ROM extension beyond the clean 16 MiB
+ *                          cartridge image (0x09000000).
+ *   - AP_EXT_*_ADDR / OFF: fixed extension ABI markers and per-seed config slots.
+ *
+ * Moving the location counter to AP_CONFIG_ADDR makes the linker fail closed if
+ * primary .text/.rodata ever grows into the reserved configuration words.
  */
-AP_CONFIG_ADDR = 0x0815F688;
+INCLUDE generated_rom_layout.ld
 
 SECTIONS
 {
-  /* Extend backward within the retail zero-filled padding; config stays fixed. */
-  . = 0x0815DB00;
+  /* Place primary payload inside the verified retail zero-filled padding window. */
+  . = AP_PAYLOAD_ADDR;
 
   .text : {
     /* Keep the Thumb tail entry within branch range of its C implementation. */
@@ -28,7 +35,7 @@ SECTIONS
 
   . = AP_CONFIG_ADDR;
   .apconfig : {
-    /* Explicit subsection order is the per-seed token-write ABI. */
+    /* Explicit subsection order is the per-seed token-write ABI (6 x u32 = 24 B). */
     KEEP(*(.apconfig.area_keys))
     KEEP(*(.apconfig.minny))
     KEEP(*(.apconfig.health))
@@ -36,8 +43,17 @@ SECTIONS
     KEEP(*(.apconfig.gate))
     KEEP(*(.apconfig.statue))
   }
+
   /* Append beyond the clean 16 MiB ROM; never allocate presumed internal padding. */
-  .apcolors 0x09000000 : { KEEP(*(.apcolorinfo)) KEEP(*(.aphubinfo)) KEEP(*(.apgoalinfo)) KEEP(*(.apfullinfo)) KEEP(*(.apcueinfo)) KEEP(*(.apvisualinfo)) color_payload.o(.text* .rodata*) *(.aphub)
+  .apcolors AP_EXTENSION_ADDR : {
+    KEEP(*(.apcolorinfo))
+    KEEP(*(.aphubinfo))
+    KEEP(*(.apgoalinfo))
+    KEEP(*(.apfullinfo))
+    KEEP(*(.apcueinfo))
+    KEEP(*(.apvisualinfo))
+    color_payload.o(.text* .rodata*)
+    *(.aphub)
     KEEP(*(.aphubboards))
     KEEP(*(.apchestart))
     KEEP(*(.aprewardfx))
@@ -46,58 +62,56 @@ SECTIONS
     KEEP(*(.apstatuefx))
     KEEP(*(.apstatuefx_data))
     ap_extension_code_end = .;
-    . = 0x6FF4;
+    . = AP_EXT_BOSS_FLAG_CONFIG_OFF;
     KEEP(*(.apbossflagconfig))
-    . = 0x6FF8;
+    . = AP_EXT_CANDY912_CONFIG_OFF;
     KEEP(*(.apcandy912config))
-    . = 0x6FFC;
+    . = AP_EXT_RETAIN_ABILITY_CONFIG_OFF;
     KEEP(*(.apretainabilityconfig))
     /* The shared pickup art table includes native statue frames at E388..ED07. */
-    . = 0xED10;
+    . = AP_EXT_WORLD_STATUE_LOGO_OFF;
     KEEP(*(.apstatueart))
-    . = 0xEE00;
+    . = AP_EXT_WORLD_STATUE_CONFIG_OFF;
     KEEP(*(.apstatueconfig))
-    . = 0xF000;
+    . = AP_EXT_REWARD_ART_CONFIG_OFF;
     KEEP(*(.aprewardconfig))
-    . = 0xFFBC;
+    . = AP_EXT_VISIT_ROOM_ART_CONFIG_OFF;
     KEEP(*(.aproomvisitconfig))
-    . = 0xFFC0;
+    . = AP_EXT_NARCOLEPSY_INFO_OFF;
     KEEP(*(.apnarcolepsyinfo))
     KEEP(*(.aprandomteleportinfo))
-    . = 0xFFC8;
+    . = AP_EXT_PHONE_CONFIG_OFF;
     KEEP(*(.apphoneinfo))
-    . = 0xFFD4;
+    . = AP_EXT_COPY_ROOM_INFO_OFF;
     KEEP(*(.apcopyinfo))
-    . = 0xFFDC;
+    . = AP_EXT_ENEMY_SOURCE_CONFIG_OFF;
     KEEP(*(.apsourceconfig))
   }
 }
 
 ASSERT(SIZEOF(.apconfig) == 24, "KirbyAM runtime config must be exactly 24 bytes")
-
-ASSERT(SIZEOF(.apcolors) <= 0x10000, "Curated palette extension exceeds 64 KiB")
-
+ASSERT(SIZEOF(.apcolors) <= AP_EXTENSION_LIMIT, "Curated palette extension exceeds 64 KiB")
 ASSERT(ADDR(.text) + SIZEOF(.text) <= AP_CONFIG_ADDR, "KirbyAM payload overlaps fixed configuration ABI")
 ASSERT(SIZEOF(.data) == 0 && SIZEOF(.bss) == 0, "KirbyAM ROM payload must not contain writable static storage")
 
-ASSERT(ap_extension_code_end <= 0x09006FF4, "Capture the Flag config overlaps extension code")
-ASSERT(gApCandy912Fuse == 0x09006FF8, "Candy 9-12 fuse config address changed")
-ASSERT(gApRetainAbilityConfig == 0x09006FFC, "Retain Ability config address changed")
-ASSERT(gApBossFlagConfig == 0x09006FF4, "Capture the Flag boss config address changed")
-ASSERT(gApRewardArtConfig == 0x0900F000, "Reward art config address changed")
-ASSERT(gApVisitRoomArtConfig == 0x0900FFBC, "Room visit config address changed")
-ASSERT(gApNarcolepsyInfo == 0x0900FFC0, "Narcolepsy marker address changed")
-ASSERT(gApRandomTeleportInfo == 0x0900FFC4, "Random Teleport marker address changed")
-ASSERT(gApEnemySourceConfig == 0x0900FFDC, "Enemy source config address changed")
+ASSERT(ap_extension_code_end <= AP_EXT_BOSS_FLAG_CONFIG_ADDR, "Capture the Flag config overlaps extension code")
+ASSERT(gApCandy912Fuse == AP_EXT_CANDY912_CONFIG_ADDR, "Candy 9-12 fuse config address changed")
+ASSERT(gApRetainAbilityConfig == AP_EXT_RETAIN_ABILITY_CONFIG_ADDR, "Retain Ability config address changed")
+ASSERT(gApBossFlagConfig == AP_EXT_BOSS_FLAG_CONFIG_ADDR, "Capture the Flag boss config address changed")
+ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
+ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
+ASSERT(gApNarcolepsyInfo == AP_EXT_NARCOLEPSY_INFO_ADDR, "Narcolepsy marker address changed")
+ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")
+ASSERT(gApEnemySourceConfig == AP_EXT_ENEMY_SOURCE_CONFIG_ADDR, "Enemy source config address changed")
 
-ASSERT(ap_full_completion_marker == 0x09000018, "Full completion marker address changed")
-ASSERT(ap_copy_room_marker == 0x0900FFD4, "Copy Room marker address changed")
+ASSERT(ap_full_completion_marker == AP_EXT_FULL_COMPLETION_INFO_ADDR, "Full completion marker address changed")
+ASSERT(ap_copy_room_marker == AP_EXT_COPY_ROOM_INFO_ADDR, "Copy Room marker address changed")
 
-ASSERT(gApGoalInfo == 0x09000010, "Goal Game marker address changed")
-ASSERT(gApPhoneConfig == 0x0900FFC8, "Phone config address changed")
+ASSERT(gApGoalInfo == AP_EXT_GOAL_INFO_ADDR, "Goal Game marker address changed")
+ASSERT(gApPhoneConfig == AP_EXT_PHONE_CONFIG_ADDR, "Phone config address changed")
 
-ASSERT(gApReceiptCueInfo == 0x09000020, "Receipt cue marker address changed")
+ASSERT(gApReceiptCueInfo == AP_EXT_RECEIPT_CUE_INFO_ADDR, "Receipt cue marker address changed")
 
-ASSERT(gApWorldStatueLogo == 0x0900ED10, "World-statue logo address changed")
-ASSERT(gApWorldStatueConfig == 0x0900EE00, "World-statue seed config address changed")
-ASSERT(gApReceiptVisualInfo == 0x09000028, "Receipt visual marker address changed")
+ASSERT(gApWorldStatueLogo == AP_EXT_WORLD_STATUE_LOGO_ADDR, "World-statue logo address changed")
+ASSERT(gApWorldStatueConfig == AP_EXT_WORLD_STATUE_CONFIG_ADDR, "World-statue seed config address changed")
+ASSERT(gApReceiptVisualInfo == AP_EXT_RECEIPT_VISUAL_INFO_ADDR, "Receipt visual marker address changed")

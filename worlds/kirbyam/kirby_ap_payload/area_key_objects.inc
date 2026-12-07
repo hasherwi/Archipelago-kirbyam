@@ -1,5 +1,6 @@
-/* USA object lifecycle integration. No AP object registry or saved pointers:
- * native spawn slots remain authoritative for presence and consumption. */
+/* Native object lifecycle integration (parameterized via generated_rom_symbols.h).
+ * No AP object registry or saved pointers: native spawn slots remain authoritative
+ * for presence and consumption. */
 /* Patch builder fills this reserved ROM table from verified native metadata.
  * Variant 11 adds only the four wood OAM pieces; retail variants stay intact. */
 const uint8_t gApHubBoardSpriteData[776]
@@ -19,7 +20,7 @@ const uint8_t gApStartingMirrorObjectData[524]
 #define OBJ_S32(p, o) (*(volatile int32_t*)((uint32_t)(p) + (o)))
 typedef void (*AreaObjectVoidFn)(void);
 typedef uint32_t (*AreaObjectSlotFn)(uint32_t, uint32_t, uint32_t);
-#define AREA_NATIVE_SLOT ((AreaObjectSlotFn)0x080027E9u)
+#define AREA_NATIVE_SLOT ((AreaObjectSlotFn)KIRBY_FN_CHECK_SPAWN_SLOT_THUMB)
 
 /* Invoked only after the native spawn-slot predicate returned zero. */
 AREA_OBJECT_EXT uint32_t ap_area_key_spawn_blocked(uint32_t template, uint32_t level) {
@@ -32,7 +33,7 @@ AREA_OBJECT_EXT uint32_t ap_area_key_spawn_blocked(uint32_t template, uint32_t l
 }
 
 static __attribute__((noinline, section(".aphub"))) uint32_t ap_area_current_object(void) {
-    uint32_t task = *(volatile uint32_t*)0x030035D0u;
+    uint32_t task = *(volatile uint32_t*)KIRBY_IWRAM_CURRENT_TASK;
     uint32_t offset = OBJ_U16(task, 6u);
     return (OBJ_U16(task, 0x12u) & 0x10u) ? 0x02000000u + (offset << 2) : 0x03000000u + offset;
 }
@@ -46,10 +47,10 @@ AREA_OBJECT_EXT void ap_area_warp_star_main(void) {
         /* Destroy through the native destructor: releases VRAM, room-object
          * registration and the spawn slot. Do not flag an ordinary death. */
         OBJ_U32(obj, 8u) |= 0x1000u;
-        ((void (*)(void*))0x08152C3Du)((void*)*(volatile uint32_t*)0x030035D0u);
+        ((void (*)(void*))KIRBY_FN_TASK_DESTROY_THUMB)((void*)*(volatile uint32_t*)KIRBY_IWRAM_CURRENT_TASK);
         return;
     }
-    ((AreaObjectVoidFn)0x08099B81u)();
+    ((AreaObjectVoidFn)KIRBY_FN_OBJECT_TASK_MAIN_THUMB)();
 }
 
 /* Native movement spawners scan only newly exposed screen strips. Recheck
@@ -57,7 +58,7 @@ AREA_OBJECT_EXT void ap_area_warp_star_main(void) {
  * This deliberately does not rescan enemies or modify any native slot bits. */
 AREA_OBJECT_EXT void ap_area_spawn_main(void) {
     uint8_t player, count = *(volatile uint8_t*)KIRBY_NUM_HUMAN_PLAYERS_ADDR;
-    ((AreaObjectVoidFn)0x0800A6E9u)();
+    ((AreaObjectVoidFn)KIRBY_FN_OBJECT_SPAWNER_MAIN_THUMB)();
     if (!ap_area_keys_enabled() || count > 4u) return;
     for (player = 0; player < count; ++player) {
         uint32_t level = KIRBY_LEVEL_INFO_BASE_ADDR + player * KIRBY_LEVEL_INFO_STRIDE;
@@ -78,7 +79,7 @@ AREA_OBJECT_EXT void ap_area_spawn_main(void) {
                 int32_t x = (int16_t)OBJ_U16(template, 6u) >> 4;
                 int32_t y = (int16_t)OBJ_U16(template, 8u) >> 4;
                 if ((OBJ_U8(template, 5u) & 1u) || (left <= x && x < left + 0x16 && top <= y && y < top + 0x11))
-                    ((void* (*)(uint8_t, void*))0x0800A869u)(player, (void*)template);
+                    ((void* (*)(uint8_t, void*))KIRBY_FN_SPAWN_OBJECT_TEMPLATE_THUMB)(player, (void*)template);
             }
             template += size;
         }
@@ -108,7 +109,7 @@ AREA_OBJECT_EXT void ap_area_mirror_main(void) {
             OBJ_U16(obj, 0xC0u) = (OBJ_U16(obj, 0xC0u) & ~2u) | (open ? 2u : 0u);
         }
     }
-    ((AreaObjectVoidFn)0x08099B81u)();
+    ((AreaObjectVoidFn)KIRBY_FN_OBJECT_TASK_MAIN_THUMB)();
 }
 
 AREA_OBJECT_EXT void ap_area_door_decoration(void *door) {
@@ -146,11 +147,11 @@ AREA_OBJECT_EXT void ap_area_door_decoration(void *door) {
             OBJ_U32(effect, 0x38u) = OBJ_U32(obj, 0x44u) - (decorated ? 0xA00u : 0x2800u);
             if (!decorated) OBJ_U16(effect, 6u) |= 1u;
         }
-        ((void (*)(void*))0x0802B2F5u)(door);
+        ((void (*)(void*))KIRBY_FN_AREA_DOOR_DECORATION_THUMB)(door);
     } else {
         uint32_t effect = OBJ_U32(obj, 0xB4u);
         if (!effect) {
-            effect = (uint32_t)((void* (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t))0x0808B62Du)(door, 0, 0x294, board_variant, 0);
+            effect = (uint32_t)((void* (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t))KIRBY_FN_CREATE_EFFECT_OBJECT_THUMB)(door, 0, 0x294, board_variant, 0);
             OBJ_U32(obj, 0xB4u) = effect;
         }
         if (OBJ_U16(effect, 0x18u) != 0x294u || OBJ_U8(effect, 0x26u) != board_variant) {
@@ -193,7 +194,7 @@ AREA_OBJECT_EXT void ap_area_hub_mirror_main(void) {
             uint32_t effect = OBJ_U32(slot, 0u);
             if (!ap_transition_allowed(source, dest)) {
                 if (!effect) {
-                    effect = (uint32_t)((void* (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t))0x0808B62Du)((void*)obj, 0, 0x294, AP_HUB_BOARD_VARIANT, 0);
+                    effect = (uint32_t)((void* (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t))KIRBY_FN_CREATE_EFFECT_OBJECT_THUMB)((void*)obj, 0, 0x294, AP_HUB_BOARD_VARIANT, 0);
                     OBJ_U32(slot, 0u) = effect;
                 }
                 if (OBJ_U16(effect, 0x18u) != 0x294u || OBJ_U8(effect, 0x26u) != AP_HUB_BOARD_VARIANT) {
@@ -211,5 +212,5 @@ AREA_OBJECT_EXT void ap_area_hub_mirror_main(void) {
             }
         }
     }
-    ((AreaObjectVoidFn)0x08099B81u)();
+    ((AreaObjectVoidFn)KIRBY_FN_OBJECT_TASK_MAIN_THUMB)();
 }

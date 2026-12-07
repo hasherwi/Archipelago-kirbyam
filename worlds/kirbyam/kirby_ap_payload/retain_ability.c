@@ -1,10 +1,11 @@
 #include <stdint.h>
 
+#include "generated_rom_symbols.h"
 #include "retain_ability_runtime_logic.h"
 
 #define AP_RETAIN_CODE __attribute__((noinline, long_call, section(".aphub")))
 
-#define KIRBY_NUM_HUMAN_PLAYERS (*(const volatile uint8_t *)0x0203AD30u)
+#define KIRBY_NUM_HUMAN_PLAYERS (*(const volatile uint8_t *)KIRBY_EWRAM_NUM_HUMAN_PLAYERS)
 #define KIRBY_FLAGS_OFFSET      0x08u
 #define KIRBY_FLAGS2_OFFSET     0x0Cu
 #define KIRBY_PLAYER_OFFSET     0x56u
@@ -12,8 +13,8 @@
 #define KIRBY_ANIM_OFFSET       0xD4u
 #define KIRBY_ABILITY_OFFSET    0x103u
 
-#define KIRBY_RESTORE_PALETTE_FN ((void (*)(uint8_t))0x0803E559u)
-#define KIRBY_UFO_HOVER_FN       ((void (*)(void *))0x0806A799u)
+#define KIRBY_RESTORE_PALETTE_FN ((void (*)(uint8_t))KIRBY_FN_REFRESH_KIRBY_PALETTE_THUMB)
+#define KIRBY_UFO_HOVER_FN       ((void (*)(void *))KIRBY_FN_KIRBY_UFO_HOVER_START_THUMB)
 
 /* Fixed per-seed config word outside the base payload window (0x09006FFC). */
 __attribute__((used, section(".apretainabilityconfig")))
