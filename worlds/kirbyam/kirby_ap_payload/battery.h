@@ -3,7 +3,7 @@
 #include "phone.h"
 #include "battery_runtime_logic.h"
 struct ApBatteryContext { uint32_t cookie, task, epoch, count, active; };
-#define AP_BATTERY_CONTEXT ((volatile struct ApBatteryContext *)0x0203B190u)
+#define AP_BATTERY_CONTEXT ((volatile struct ApBatteryContext *)KIRBY_TRANSPORT_BATTERY_CONTEXT)
 #define AP_BATTERY_COOKIE 0x42415431u
 AP_COPY_EXT void ap_battery_start(void);
 AP_COPY_EXT void ap_battery_deactivate(void);

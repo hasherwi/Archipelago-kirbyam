@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
 /* Only new seeds without a guaranteed 9-12 copy source enable this link.
  * The marker is outside the base payload and separate from other seed flags. */
@@ -9,10 +10,11 @@ typedef uint8_t (*CollisionFn)(uint8_t, uint16_t, uint16_t);
 typedef void *(*TileRecordFn)(uint8_t, uint8_t, uint8_t);
 typedef void (*BreakTileFn)(uint8_t, void *, void *, void *);
 
-#define BOMB_CHAIN ((BombChainFn)0x0800E0E5u)
-#define COLLISION_TILE ((CollisionFn)0x080023E5u)
-#define TILE_RECORD ((TileRecordFn)0x080025ADu)
-#define BREAK_TILE ((BreakTileFn)0x08001409u)
+/* Native bomb-chain and tile-destruction helpers (regional Thumb addresses). */
+#define BOMB_CHAIN ((BombChainFn)KIRBY_FN_BOMB_BLOCK_CHAIN_THUMB)
+#define COLLISION_TILE ((CollisionFn)KIRBY_FN_GET_COLLISION_TILE_THUMB)
+#define TILE_RECORD ((TileRecordFn)KIRBY_FN_GET_SPECIAL_TILE_THUMB)
+#define BREAK_TILE ((BreakTileFn)KIRBY_FN_BREAK_TILE_THUMB)
 
 enum {
     CANDY_ROOM = 402,

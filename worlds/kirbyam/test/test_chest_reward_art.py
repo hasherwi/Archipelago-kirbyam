@@ -118,9 +118,9 @@ def test_actual_popup_wrapper_changes_only_matching_tile_upload(tmp_path: Path) 
     end = code.index("\n}", begin) + 2
     wrapper = code[begin:end]
     substitutes = (
-        ("(ChestPopupFn)0x0800B415u", "(ChestPopupFn)native_popup_host"),
-        ("(volatile uint8_t *)0x030039A4u", "&head"),
-        ("(volatile struct ApChestTileUpload *)0x03002EC0u", "ring"),
+        ("(ChestPopupFn)KIRBY_FN_CHEST_ITEM_POPUP_CREATE_THUMB", "(ChestPopupFn)native_popup_host"),
+        ("(volatile uint8_t *)KIRBY_IWRAM_TILE_UPLOAD_HEAD", "&head"),
+        ("(volatile struct ApChestTileUpload *)KIRBY_IWRAM_TILE_UPLOAD_RING", "ring"),
     )
     for old, new in substitutes:
         assert wrapper.count(old) == 1
@@ -159,7 +159,7 @@ def test_big_switch_reward_art_triggers_only_on_fresh_physical_ap_checks(tmp_pat
     begin = code.index("void ap_big_switch_reward_art(")
     end = code.index("\n}", begin) + 2
     wrapper = code[begin:end]
-    hook = "((void (*)(void*))0x08119B3Du)(object);"
+    hook = "((void (*)(void*))KIRBY_FN_SMALL_SWITCH_DISPATCH_THUMB)(object);"
     assert wrapper.count(hook) == 1
     wrapper = wrapper.replace(hook, "native_dispatch(object);")
     # The native source pointer is four bytes; avoid overlapping adjacent
@@ -171,9 +171,9 @@ def test_big_switch_reward_art_triggers_only_on_fresh_physical_ap_checks(tmp_pat
     frame_end = code.index("\n}", frame_begin) + 2
     frame = code[frame_begin:frame_end]
     for old, new in (
-        ("*(void *volatile*)0x030035D0u", "fixture_task"),
-        ("((void (*)(void*))0x08152C3Du)(task)", "destroy_task(task)"),
-        ("((void (*)(void*))0x0806FAC9u)(effect)", "draw_effect(effect)"),
+        ("*(void *volatile*)KIRBY_IWRAM_CURRENT_TASK", "fixture_task"),
+        ("((void (*)(void*))KIRBY_FN_TASK_DESTROY_THUMB)(task)", "destroy_task(task)"),
+        ("((void (*)(void*))KIRBY_FN_EFFECT_OBJECT_POST_UPDATE_THUMB)(effect)", "draw_effect(effect)"),
     ):
         assert frame.count(old) == 1
         frame = frame.replace(old, new)
@@ -185,6 +185,7 @@ def test_big_switch_reward_art_triggers_only_on_fresh_physical_ap_checks(tmp_pat
                     str(source), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 
+
 def test_pressure_guards_mirror_native_allocator_and_safe_cleanup(tmp_path: Path) -> None:
     cc = shutil.which("cc")
     if not cc:
@@ -193,7 +194,7 @@ def test_pressure_guards_mirror_native_allocator_and_safe_cleanup(tmp_path: Path
     begin = code.index("void ap_drop_invalid_reward_task(")
     end = code.index("\n}", begin) + 2
     cleanup = code[begin:end]
-    native = "((void (*)(void*))0x08152C3Du)(task)"
+    native = "((void (*)(void*))KIRBY_FN_TASK_DESTROY_THUMB)(task)"
     assert cleanup.count(native) == 1
     cleanup = cleanup.replace(native, "destroy_task(task)")
     source = tmp_path / "pressure.c"
@@ -264,14 +265,14 @@ def test_saturated_dma_ring_preserves_native_chest_timer_and_drops_optional_effe
         return entry
 
     chest = project("void ap_chest_reward_art(", (
-        ("(ChestPopupFn)0x0800B415u", "native_chest"),
-        ("(volatile uint8_t *)0x030039A4u", "&dma_head"),
-        ("(volatile struct ApChestTileUpload *)0x03002EC0u", "dma_ring"),
+        ("(ChestPopupFn)KIRBY_FN_CHEST_ITEM_POPUP_CREATE_THUMB", "native_chest"),
+        ("(volatile uint8_t *)KIRBY_IWRAM_TILE_UPLOAD_HEAD", "&dma_head"),
+        ("(volatile struct ApChestTileUpload *)KIRBY_IWRAM_TILE_UPLOAD_RING", "dma_ring"),
     ))
     overlay = project("uint8_t ap_show_room_reward_gem(", (
-        ("(volatile uint8_t*)0x030039A4u", "&dma_head"),
-        ("(volatile struct ApChestTileUpload*)0x03002EC0u", "dma_ring"),
-        ("((TaskCreateFn)0x08152B01u)", "((TaskCreateFn)create_task)"),
+        ("(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD", "&dma_head"),
+        ("(volatile struct ApChestTileUpload*)KIRBY_IWRAM_TILE_UPLOAD_RING", "dma_ring"),
+        ("((TaskCreateFn)KIRBY_FN_TASK_CREATE_THUMB)", "((TaskCreateFn)create_task)"),
     ))
     harness = (WORLD / "test" / "native" / "reward_dma_pressure_host.c").read_text()
     source = tmp_path / "dma_pressure.c"

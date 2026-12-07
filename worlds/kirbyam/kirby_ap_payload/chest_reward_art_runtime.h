@@ -1,8 +1,9 @@
 #ifndef KIRBYAM_CHEST_REWARD_ART_RUNTIME_H
 #define KIRBYAM_CHEST_REWARD_ART_RUNTIME_H
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
-/* Native sub_08155370 appends a 12-byte tile DMA record to the 64-entry ring.
+/* Native sprite tile DMA helper appends a 12-byte record to the 64-entry ring.
  * Visual variant zero requests one four-tile transfer at construction. */
 struct ApChestTileUpload {
     uint32_t source;
@@ -11,7 +12,7 @@ struct ApChestTileUpload {
     uint16_t padding;
 };
 
-#define AP_CHEST_NATIVE_TILES 0x0861F46Cu
+#define AP_CHEST_NATIVE_TILES KIRBY_ART_CHEST_NATIVE_TILES
 #define AP_CHEST_ART_SIZE 128u
 #define AP_REWARD_EFFECT_SIZE 0x4Cu
 
@@ -61,10 +62,12 @@ static inline uint8_t ap_reward_native_vram_can_fit(
 static inline uint32_t ap_reward_task_effect_address(uint16_t offset, uint16_t flags) {
     if (flags & 0x10u) {
         uint32_t address = 0x02000000u + ((uint32_t)offset << 2);
-        return address >= 0x02000008u && address <= 0x02020080u - AP_REWARD_EFFECT_SIZE ? address : 0u;
+        return address >= KIRBY_EWRAM_EWRAM_TASK_HEAP_START
+            && address <= KIRBY_EWRAM_EWRAM_TASK_HEAP_END - AP_REWARD_EFFECT_SIZE ? address : 0u;
     }
     uint32_t address = 0x03000000u + offset;
-    return address >= 0x03003A24u && address <= 0x03006024u - AP_REWARD_EFFECT_SIZE
+    return address >= KIRBY_IWRAM_IWRAM_TASK_HEAP_START
+        && address <= KIRBY_IWRAM_IWRAM_TASK_HEAP_END - AP_REWARD_EFFECT_SIZE
         && !(address & 3u) ? address : 0u;
 }
 

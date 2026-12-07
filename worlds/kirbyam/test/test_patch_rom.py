@@ -162,7 +162,9 @@ def test_patch_installs_popup_and_spray_paint_hooks(monkeypatch: pytest.MonkeyPa
         native_file_selection[offset] = bytes.fromhex("fc912d08")
     for offset, native_bytes in native_file_selection.items():
         rom[offset:offset + len(native_bytes)] = native_bytes
-    rom[patch_rom.PAYLOAD_OFFSET:patch_rom.PAYLOAD_LEGACY_OFFSET] = bytes(patch_rom.PAYLOAD_LEGACY_OFFSET - patch_rom.PAYLOAD_OFFSET)
+    rom[patch_rom.PAYLOAD_OFFSET:patch_rom.PAYLOAD_LEGACY_OFFSET] = bytes(
+        patch_rom.PAYLOAD_LEGACY_OFFSET - patch_rom.PAYLOAD_OFFSET
+    )
     for offset in patch_rom.HEALTH_HUD_CALLSITES:
         rom[offset:offset + 4] = patch_rom.thumb_bl_bytes(0x08000000 + offset, 0x0803518C)
     rom[0x14406C:0x144070] = patch_rom.thumb_bl_bytes(0x0814406C, 0x081447E0)
@@ -242,7 +244,7 @@ def test_big_switch_init_state_lookup_callsite_matches_verified_target() -> None
     assert original == rom[offset:offset + 4]
 
 
-def test_door_to_hub_init_state_lookup_is_separate_and_left_native(monkeypatch) -> None:
+def test_door_to_hub_init_state_lookup_is_separate_and_left_native(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(patch_rom, "build_runtime_regression_writes", lambda *args: {})
     monkeypatch.setattr(patch_rom, "build_initial_health_writes", lambda *args: {})
     monkeypatch.setattr(patch_rom, "build_health_hud_writes", lambda *args: {})
@@ -325,7 +327,9 @@ def test_small_switch_effect_call_offset_matches_verified_hook_site() -> None:
     (["--source-type", "file", "old-output.bsdiff4"], "only accepted with --source-type arg"),
     (["a.gba", "out.gba"], "unrecognized arguments"),
 ])
-def test_parse_args_rejects_wrong_positionals(argv, message, capsys):
+def test_parse_args_rejects_wrong_positionals(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     with pytest.raises(SystemExit) as caught:
         patch_rom.parse_args(["patch_rom.py", *argv])
     assert caught.value.code == 2
@@ -335,12 +339,16 @@ def test_parse_args_rejects_wrong_positionals(argv, message, capsys):
 @pytest.mark.parametrize(("argv", "source", "path"), [
     ([], "file", "file.gba"),
     (["--source-type", "file"], "file", "file.gba"),
+    (["--source-type", "file", "--region", "usa"], "file", "file.gba"),
     (["--source-type", "arg", "a.gba", "--hash-debug"], "arg", "a.gba"),
 ])
-def test_parse_args_accepts_current_inputs(argv, source, path, monkeypatch):
+def test_parse_args_accepts_current_inputs(
+    argv: list[str], source: str, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(patch_rom, "read_rom_path_from_tmp", lambda _: "file.gba")
     assert patch_rom.parse_args(["patch_rom.py", *argv]) == {
-        "source_type": source, "in_path": path, "patch_path": str(patch_rom.get_fixed_patch_out()),
+        "source_type": source, "region": "usa", "in_path": path,
+        "patch_path": str(patch_rom.get_fixed_patch_out("usa")),
         "hash_debug": "--hash-debug" in argv,
     }
 
@@ -547,7 +555,7 @@ def test_extended_payload_padding_rejects_unexpected_native_bytes() -> None:
         patch_rom.patch_rom_with_payload(rom, b"", {}, {}, [], [], [], [], [], [], [], [], {}, 0x08000000)
 
 
-def test_hub_dispatch_table_rejects_shifted_or_changed_callbacks():
+def test_hub_dispatch_table_rejects_shifted_or_changed_callbacks() -> None:
     start = patch_rom.HUB_UNLOCK_CALLBACK_TABLE_OFFSET
     rom = bytearray(start + 15 * 4)
     for i, callback in enumerate(patch_rom.HUB_UNLOCK_CALLBACKS):
@@ -562,7 +570,7 @@ def test_hub_dispatch_table_rejects_shifted_or_changed_callbacks():
         patch_rom.validate_hub_unlock_callback_table(rom[:-1])
 
 
-def test_goal_game_hooks_validate_exact_native_completion_and_transition():
+def test_goal_game_hooks_validate_exact_native_completion_and_transition() -> None:
     rom = bytearray(0x60000)
     rom[0xC5F0:0xC5F4] = (0x0800DCAD).to_bytes(4, 'little')
     rom[0xD2DC:0xD2E0] = (0x0800D2E1).to_bytes(4, 'little')
@@ -582,7 +590,7 @@ def test_goal_game_hooks_validate_exact_native_completion_and_transition():
 
 
 @pytest.mark.parametrize("name", ["goal_start_target", "goal_landed_target"])
-def test_goal_callbacks_validate_only_extension_code(name):
+def test_goal_callbacks_validate_only_extension_code(name: str) -> None:
     patch_rom.validate_payload_targets({name: 0x09002000}, 0x0815DC00, 0x0815F688)
     for target in (0x02000000, 0x0815DC00, 0x0900FFD4, 0x09010000):
         with pytest.raises(SystemExit, match="callback outside extension"):

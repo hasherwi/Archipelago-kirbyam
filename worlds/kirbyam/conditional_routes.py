@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from .ability_source_inventory import source_inventory
+from .rom_profile import DEFAULT_ROM_PROFILE
 from .traversal import SourcePolicy, TraversalGraph, compile_traversal_graph
 from .traversal_data import _room_catalog, compile_room_graph, graph_items
 
@@ -57,7 +58,7 @@ def policy_has_contract(name: str, policy: SourcePolicy) -> bool:
             and _policy_matches_values(policy, condition["source_policy_values"]))
 
 
-def signed_world_profile(name: str, world: Any) -> tuple[bool, tuple]:
+def signed_world_profile(name: str, world: Any) -> tuple[bool, tuple[Any, ...]]:
     """Match an exact witnessed slot without accepting a mixed/partial match."""
     condition = contract(name)[1]["activation"]
     options = getattr(world, "options", None)
@@ -69,8 +70,11 @@ def signed_world_profile(name: str, world: Any) -> tuple[bool, tuple]:
     serialized = json.dumps(raw, sort_keys=True, separators=(",", ":"))
     signature = (tuple((type(value).__name__, value) for value in values), serialized)
     qualified = (bool(getattr(world, "ENABLE_MINOR_CHESTS", False))
-                 and all(type(value) is int and value in ((0, 1) if key in condition["any_boolean_options"] else (item,))
-                         for key, value, item in zip(expected, values, expected.values()))
+                 and all(
+                     type(value) is int and value in ((0, 1) if key in condition["any_boolean_options"] else (item,))
+                     for key, value, item in zip(expected, values, expected.values())
+                 )
+                 and isinstance(raw, dict)
                  and hashlib.sha256(serialized.encode()).hexdigest() == condition["policy_sha256"]
                  and _guaranteed(SourcePolicy(raw), condition["guaranteed_source"]))
     return qualified, signature
@@ -156,7 +160,7 @@ class CandyFuseContract:
     TARGET = _TARGET["id"]
     LOCATION = _TARGET["location"]
     SLOT_KEY = "candy912_linked_west_fuse"
-    ROM_OFFSET = 0x1006FF8
+    ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("candy912_config")
     STOCK_CONFIG = b"\x00" b"19C"
     LINKED_CONFIG = b"\x01" b"19C"
 
@@ -199,15 +203,16 @@ class Room16TimerContract:
     _TARGET, _AUTHORED = contract(CONTRACT)
     TARGET = _TARGET["id"]
     POLICY_KEY = "room16_switch_timer_frames"
-    TIMER_FRAMES = _AUTHORED["activation"]["source_policy_values"][POLICY_KEY]
-    ROM_OFFSET = 0x008C2708  # native533 switch0x088C26F0, template+0x18
+    TIMER_FRAMES: int = int(_AUTHORED["activation"]["source_policy_values"][POLICY_KEY])
+    # native533 switch 0x088C26F0, template+0x18
+    ROM_OFFSET = DEFAULT_ROM_PROFILE.table_offset("room16_switch_timer_offset")
 
     @classmethod
-    def configure_policy(cls, raw: dict) -> dict:
+    def configure_policy(cls, raw: dict[str, Any]) -> dict[str, Any]:
         return policy_with_contract(cls.CONTRACT, raw, runtime_key=cls.POLICY_KEY)
 
     @classmethod
-    def select_stock_fire(cls, world: Any, raw: dict) -> dict:
+    def select_stock_fire(cls, world: Any, raw: dict[str, Any]) -> dict[str, Any]:
         timer_frames = raw.get(cls.POLICY_KEY)
         if (raw.get("mode") != 2 or type(timer_frames) is not int or timer_frames != cls.TIMER_FRAMES
                 or world.options.ability_randomization_statues.value
@@ -230,7 +235,7 @@ class Room16TimerContract:
         return policy_has_contract(cls.CONTRACT, policy)
 
     @classmethod
-    def timer_bytes(cls, raw: dict) -> bytes:
+    def timer_bytes(cls, raw: dict[str, Any]) -> bytes:
         policy = SourcePolicy(raw)
         if cls.enabled(policy):
             return cls.TIMER_FRAMES.to_bytes(2, "little")
@@ -245,7 +250,7 @@ class Room16TimerContract:
         return graph(cls.CONTRACT)
 
     @classmethod
-    def target_graphs(cls, row: dict, policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
+    def target_graphs(cls, row: dict[str, Any], policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
         return active_graphs(row, frozenset({cls.CONTRACT}) if cls.enabled(policy) else frozenset(), policy)
 
 

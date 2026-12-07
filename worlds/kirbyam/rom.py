@@ -51,6 +51,7 @@ from .retain_ability import (
     RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET, retain_ability_config_bytes,
 )
 from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
+from .rom_profile import DEFAULT_ROM_PROFILE
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 if TYPE_CHECKING:
@@ -61,19 +62,21 @@ if TYPE_CHECKING:
 # Fixed per-seed words reserved by kirby_ap_payload/linker.ld. Starting color
 # is consumed before CreateKirby so the first gameplay palette is correct. The
 # gate and statue masks retain their existing offsets for patch compatibility.
-AREA_KEYS_CONFIG_ROM_OFFSET = 0x0015F688
+AREA_KEYS_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.area_keys_config_offset
 AREA_KEYS_CONFIG_OFF = 0x414B0100
 AREA_KEYS_CONFIG_ON = 0x414B0101
 RANDOM_STARTING_MIRROR_CONFIG_BIT = 0x2
 STARTING_RAINBOW_ROUTE_KEY_CONFIG_BIT = 4
 
-HEALTH_INITIAL_ROM_OFFSET = 0x0015F690
-STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET = 0x0015F694
-ABILITY_GATE_MASK_INITIAL_ROM_OFFSET = 0x0015F698
-ABILITY_RANDOMIZATION_MINNY_ROM_OFFSET = 0x0015F68C
-ABILITY_RANDOMIZATION_STATUE_ALLOWED_MASK_ROM_OFFSET = 0x0015F69C
+HEALTH_INITIAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.health_config_offset
+STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.starting_color_config_offset
+ABILITY_GATE_MASK_INITIAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.ability_gate_mask_config_offset
+ABILITY_RANDOMIZATION_MINNY_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.minny_config_offset
+ABILITY_RANDOMIZATION_STATUE_ALLOWED_MASK_ROM_OFFSET = (
+    DEFAULT_ROM_PROFILE.linker.statue_allowed_mask_config_offset
+)
 ENEMY_HEALTH_MULTIPLIER_FILE = "enemy_health_multiplier.bin"
-ROOM_VISIT_ART_CONFIG_ROM_OFFSET = 0x100FFBC
+ROOM_VISIT_ART_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("visit_room_art_config")
 ROOM_VISIT_ART_CORE_ONLY = b"APR0"
 ROOM_VISIT_ART_ALL = b"APR1"
 
@@ -84,7 +87,6 @@ def _initial_ability_gate_mask(world: "KirbyAmWorld") -> int:
         return 0
 
     return runtime_ability_mask(getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
-
 
 
 class KirbyAmPatchExtension(APPatchExtension):
@@ -183,7 +185,9 @@ class KirbyAmPatchExtension(APPatchExtension):
     def finalize_health_header(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Version the ROM contract and recalculate the GBA header checksum."""
         from .vitality import decode_health_config
-        decode_health_config(int.from_bytes(rom[0x15F690:0x15F694], "little"))
+        decode_health_config(int.from_bytes(
+            rom[HEALTH_INITIAL_ROM_OFFSET:HEALTH_INITIAL_ROM_OFFSET + 4], "little"
+        ))
         result = bytearray(rom)
         result[0xA0:0xAC] = HEALTH_ROM_TITLE.ljust(12, b"\0")
         result[0xBD] = (-sum(result[0xA0:0xBD]) - 0x19) & 0xFF
@@ -250,7 +254,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
     game = "Kirby & The Amazing Mirror"
     # Calculated with PowerShell Command:
     # Get-FileHash "D:\\...\\Kirby & The Amazing Mirror (USA).gba" -Algorithm MD5
-    hash = "DF5EFE075B35859529EBF82A4D824458"  # md5 hash of base USA rom
+    hash = DEFAULT_ROM_PROFILE.provenance.md5  # md5 hash of base USA rom
     patch_file_ending = ".apkirbyam"
     result_file_ending = ".gba"
 
@@ -366,14 +370,14 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     area_keys_option = getattr(world.options, "area_keys", True)
     area_keys_enabled = bool(getattr(area_keys_option, "value", area_keys_option))
     from .starting_mirror import random_starting_mirror_enabled
-    config = AREA_KEYS_CONFIG_ON if area_keys_enabled else AREA_KEYS_CONFIG_OFF
+    area_keys_config = AREA_KEYS_CONFIG_ON if area_keys_enabled else AREA_KEYS_CONFIG_OFF
     if area_keys_enabled:
-        config |= STARTING_RAINBOW_ROUTE_KEY_CONFIG_BIT
+        area_keys_config |= STARTING_RAINBOW_ROUTE_KEY_CONFIG_BIT
     if random_starting_mirror_enabled(world):
-        config |= RANDOM_STARTING_MIRROR_CONFIG_BIT
+        area_keys_config |= RANDOM_STARTING_MIRROR_CONFIG_BIT
     patch.write_token(
         APTokenTypes.WRITE, AREA_KEYS_CONFIG_ROM_OFFSET,
-        config.to_bytes(4, "little"),
+        area_keys_config.to_bytes(4, "little"),
     )
 
     health = world._health_range()

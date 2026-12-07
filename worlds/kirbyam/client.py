@@ -32,6 +32,7 @@ from .receipts import (
 )
 from .receipt_sounds import ReceiptSounds
 from .receipt_visuals import ReceiptVisuals
+from .rom_profile import DEFAULT_ROM_PROFILE
 from .colors import (
     COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER, choose_different_kirby_color, kirby_color_name_by_id,
 )
@@ -82,8 +83,8 @@ _DIAGNOSTIC_LOGGER.setLevel(logging.DEBUG)
 
 _CHEST_RECOVERY_RECORDS = load_json_data("chest_recovery.json")["records"]
 
-EXPECTED_ROM_GAME_CODE = "b8ke"
-EXPECTED_ROM_MAKER_CODE = "01"
+EXPECTED_ROM_GAME_CODE = DEFAULT_ROM_PROFILE.provenance.game_code.lower()
+EXPECTED_ROM_MAKER_CODE = DEFAULT_ROM_PROFILE.provenance.maker_code
 _AUTH_TOKEN_SIZE = 16
 _START_INVENTORY_HISTORY_BIT = 1 << 31
 _BOSS_MIRROR_TABLE_PROBE_BYTES = 32
@@ -95,8 +96,10 @@ _MAILBOX_ACK_TIMEOUT_FRAMES = 30
 _MAILBOX_ACK_TIMEOUT_SECONDS = 1.0  # Fallback when frame_counter is stuck
 _MAILBOX_ACK_RETRY_BACKOFF_SECONDS = 0.5
 _MAILBOX_TIMEOUT_SUMMARY_EVERY = 5
-_MAIN_HOOK_OFFSET = 0x00152696
-_PAYLOAD_OFFSET = 0x0015E000
+_MAIN_HOOK_OFFSET = DEFAULT_ROM_PROFILE.hook_int("main_hook_offset")
+_PAYLOAD_OFFSET = DEFAULT_ROM_PROFILE.linker.payload_legacy_offset
+_EXTENSION_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.extension_offset
+_OWNERSHIP_ADDR = DEFAULT_ROM_PROFILE.ewram_addr("world_props_progress_word")
 _AI_STATE_CUTSCENE_THRESHOLD = 200
 _AI_STATE_NORMAL = 300
 _DEMO_PLAYBACK_FLAGS_ADDR_KEY = "demo_playback_flags_native"
@@ -107,7 +110,7 @@ _KIRBY_HP_ADDR_KEY = "kirby_hp_native"
 _KIRBY_HP_READ_WIDTH = 1
 # USA CreateKirby (0803E920) installs this task callback and a one-byte
 # KirbyIdx payload. TaskDestroy replaces the callback before freeing it.
-_KIRBY_TASK_CALLBACK = 0x0803EE19
+_KIRBY_TASK_CALLBACK = DEFAULT_ROM_PROFILE.thumb_fn("kirby_task_main")
 _KIRBY_TASK_OFFSET_FROM_HP = 0xCC - 0x100
 _KIRBY_ROOM_OFFSET_FROM_HP = 0x60 - 0x100
 _KIRBY_MAX_HP_ADDR_KEY = "kirby_max_hp_native"
@@ -205,7 +208,7 @@ _MAILBOX_DEFERRAL_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (
     "TRAP_HUB_TELEPORT", "INVINCIBILITY_CANDY", "BATTERY", "HUB_CONNECTION_STARTING_MIRROR",
 ))
 _NON_REDELIVERABLE_ITEM_IDS = TRANSIENT_ITEM_IDS
-_ROOM_PROPS_ROM_BASE = 0x009331AC  # gRoomProps[] — ROM domain offset (GBA ROM 0x089331AC)
+_ROOM_PROPS_ROM_BASE = DEFAULT_ROM_PROFILE.table_offset("room_props_offset")
 _ROOM_PROPS_STRIDE = 0x28  # sizeof(struct RoomProps)
 _ROOM_PROPS_DOORS_IDX_OFFSET = 0x24  # offsetof(struct RoomProps, doorsIdx)
 _ROOM_UPDATE_BOUNCE_TYPE = "RoomUpdate"
@@ -1504,7 +1507,7 @@ class KirbyAmClient(BizHawkClient):
         expected = COLOR_EXTENSION_MARKER
         if self._curated_color_rom_confirmed is None:
             try:
-                marker = (await runtime.read(ctx.bizhawk_ctx, [(0x1000000, 8, "ROM")]))[0]
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(_EXTENSION_ROM_OFFSET, 8, "ROM")]))[0]
             except bizhawk.RequestFailedError:
                 return False
             self._curated_color_rom_confirmed = bytes(marker) == expected
@@ -3529,7 +3532,8 @@ class KirbyAmClient(BizHawkClient):
         if config is None or cookie is None:
             return None
         auth_addr = data.rom_addresses["gArchipelagoInfo"]
-        record = await runtime.guarded_read(ctx.bizhawk_ctx,
+        record = await runtime.guarded_read(
+            ctx.bizhawk_ctx,
             [(PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (SAVE_ID_ADDRESS, 2, "System Bus")],
             [(auth_addr, auth, "ROM"), (BOSS_FLAG_CONFIG_ROM_OFFSET, config, "ROM"),
              (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus")])
@@ -4768,7 +4772,7 @@ class KirbyAmClient(BizHawkClient):
             return True
 
         auth_addr = data.rom_addresses["gArchipelagoInfo"]
-        ownership_addr = 0x02028C64
+        ownership_addr = _OWNERSHIP_ADDR
         request_addr = PROGRESS_RESTORE_ADDRESS
         domain = "System Bus"
         raw, owned, request, rom, marker = await runtime.read(ctx.bizhawk_ctx, [

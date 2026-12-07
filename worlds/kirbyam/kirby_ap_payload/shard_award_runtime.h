@@ -2,7 +2,7 @@
 #define KIRBYAM_SHARD_AWARD_RUNTIME_H
 #include "chest_reward_art_runtime.h"
 
-#define AP_SHARD_AWARD_ROM 0x09007000u
+#define AP_SHARD_AWARD_ROM KIRBY_EXT_SHARD_ANIM_TABLE
 #define AP_SHARD_AWARD_MAGIC_FIRST 0x48535041u
 #define AP_SHARD_AWARD_MAGIC_LAST 0x00313044u
 #define AP_SHARD_AWARD_FIRST (AP_SHARD_AWARD_ROM + 8u)
@@ -10,7 +10,7 @@
 #define AP_SHARD_AWARD_ART_SIZE 512u
 #define AP_SHARD_AWARD_VRAM_TILES 16u
 #define AP_SHARD_AWARD_STATIC_ANIM 0x2D2u
-#define AP_SHARD_AWARD_NATIVE_TILES 0x0861FB6Cu
+#define AP_SHARD_AWARD_NATIVE_TILES KIRBY_ART_SHARD_AWARD_NATIVE_TILES
 
 static inline uint8_t ap_shard_award_vram_valid(uint32_t destination) {
     return destination >= 0x06014000u && destination <= 0x06018000u - AP_SHARD_AWARD_ART_SIZE;

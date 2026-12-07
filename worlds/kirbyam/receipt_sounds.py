@@ -1,12 +1,14 @@
 """Non-blocking, ACK-gated transport for native receipt cues."""
 from collections import deque
 from struct import pack, unpack
+from typing import Any
 
 from . import runtime_session as runtime
+from .rom_profile import DEFAULT_ROM_PROFILE
 
-CUE_ROM_OFFSET = 0x1000020
+CUE_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("receipt_cue_info")
 CUE_ROM_MARKER = b"APCUE01\0"
-CUE_MAILBOX = 0x0203B1B0  # request, result, current ready bitmask
+CUE_MAILBOX = DEFAULT_ROM_PROFILE.transport_addr("cue_mailbox")  # request, result, current ready bitmask
 CUE_FRAME_MASK = (1 << 29) - 1
 CUE_REJECTED = 1 << 31
 BUS = "System Bus"
@@ -34,17 +36,18 @@ class ReceiptSounds:
         if cue and self.supported is not False:
             self.pending.append(cue)
 
-    async def pump(self, transport, *, auth_offset: int, auth: bytes, frame_addr: int) -> None:
+    async def pump(self, transport: Any, *, auth_offset: int, auth: bytes, frame_addr: int) -> None:
         if not self.pending or self.supported is False:
             return
         if self.supported is None:
-            marker, = await runtime.read(transport, [(CUE_ROM_OFFSET, len(CUE_ROM_MARKER), "ROM")])
+            marker, = await runtime.read(  # type: ignore[no-untyped-call]
+                transport, [(CUE_ROM_OFFSET, len(CUE_ROM_MARKER), "ROM")])
             self.supported = marker == CUE_ROM_MARKER
             if not self.supported:
                 self.pending.clear()
                 return
 
-        mailbox, native_frame = await runtime.read(transport, [
+        mailbox, native_frame = await runtime.read(transport, [  # type: ignore[no-untyped-call]
             (CUE_MAILBOX, 12, BUS), (frame_addr, 4, BUS),
         ])
         if len(mailbox) != 12 or len(native_frame) != 4:
@@ -66,7 +69,7 @@ class ReceiptSounds:
         # Publish request last. Guard the ROM and idle state atomically; a
         # connector exception after write is ambiguous, not a safe retry.
         self.in_flight = token
-        if not await runtime.guarded_write(transport, [
+        if not await runtime.guarded_write(transport, [  # type: ignore[no-untyped-call]
             (CUE_MAILBOX + 4, bytes(4), BUS),
             (CUE_MAILBOX, pack("<I", token), BUS),
         ], [

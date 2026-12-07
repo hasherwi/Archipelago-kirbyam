@@ -18,11 +18,17 @@ static inline uint8_t ap_boss_shard_redirect_upload(
     volatile struct ApChestTileUpload *upload = &ring[before];
     if (upload->destination != dest) return 0u;
     switch (upload->source) {
-        case 0x086249ECu: case 0x08624DACu:
+        case KIRBY_ART_BOSS_SHARD_SMALL_0:
+        case KIRBY_ART_BOSS_SHARD_SMALL_1:
             if (upload->size != 96u) return 0u;
             break;
-        case 0x086247ACu: case 0x086248CCu: case 0x08624A4Cu:
-        case 0x08624B6Cu: case 0x08624C8Cu: case 0x08624E0Cu: case 0x08624F2Cu:
+        case KIRBY_ART_BOSS_SHARD_LARGE_0:
+        case KIRBY_ART_BOSS_SHARD_LARGE_1:
+        case KIRBY_ART_BOSS_SHARD_LARGE_2:
+        case KIRBY_ART_BOSS_SHARD_LARGE_3:
+        case KIRBY_ART_BOSS_SHARD_LARGE_4:
+        case KIRBY_ART_BOSS_SHARD_LARGE_5:
+        case KIRBY_ART_BOSS_SHARD_LARGE_6:
             if (upload->size != AP_SHARD_ART_PADDED_SIZE) return 0u;
             break;
         default: return 0u;

@@ -1,5 +1,7 @@
 .syntax unified
 .cpu arm7tdmi
+/* Regional battery hook LR return addresses generated from rom_profiles/<region>.json. */
+.include "generated_rom_symbols.inc"
 /* Native BL sites have dead LR (saved by their containing functions). All
  * remaining registers and incoming flags are saved before calling C. */
 .section .text.battery_entries,"ax",%progbits
@@ -71,43 +73,43 @@ ap_battery_dispatch_arm:
     str r3, [sp,#12]
     mrs r3, cpsr
     stmdb sp!, {r3}
-    ldr r3, =0x08033A03
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_INIT
     cmp lr, r3
     beq ap_battery_hud_init_arm
-    ldr r3, =0x08033F0B
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_COMPARE
     cmp lr, r3
     beq ap_battery_hud_compare_arm
-    ldr r3, =0x08034005
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_CACHE
     cmp lr, r3
     beq ap_battery_hud_cache_arm
-    ldr r3, =0x08034121
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_ALT_COMPARE
     cmp lr, r3
     beq ap_battery_hud_alt_compare_arm
-    ldr r3, =0x0803415F
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_ALT_CACHE
     cmp lr, r3
     beq ap_battery_hud_alt_cache_arm
-    ldr r3, =0x08034D9F
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_RENDER
     cmp lr, r3
     beq ap_battery_hud_render_arm
-    ldr r3, =0x0804FFE9
+    ldr r3, =KIRBY_RET_AP_BATTERY_REFILL_A
     cmp lr, r3
     beq ap_battery_refill_a_arm
-    ldr r3, =0x080501B1
+    ldr r3, =KIRBY_RET_AP_BATTERY_REFILL_B
     cmp lr, r3
     beq ap_battery_refill_b_arm
-    ldr r3, =0x080501BF
+    ldr r3, =KIRBY_RET_AP_BATTERY_DEATH_A
     cmp lr, r3
     beq ap_battery_death_a_arm
-    ldr r3, =0x08050831
+    ldr r3, =KIRBY_RET_AP_BATTERY_DEATH_B
     cmp lr, r3
     beq ap_battery_death_b_arm
-    ldr r3, =0x0805735F
+    ldr r3, =KIRBY_RET_AP_BATTERY_SPEND
     cmp lr, r3
     beq ap_battery_spend_arm
-    ldr r3, =0x081231F7
+    ldr r3, =KIRBY_RET_AP_BATTERY_PICKUP
     cmp lr, r3
     beq ap_battery_pickup_arm
-    ldr r3, =0x0801B2E7
+    ldr r3, =KIRBY_RET_AP_BATTERY_GOAL_PICKUP
     cmp lr, r3
     beq ap_battery_goal_pickup_arm
     /* Not an API: an unknown callsite performs no memory operation. */

@@ -5,6 +5,7 @@ from enum import IntEnum
 from BaseClasses import Item, ItemClassification
 
 from .data import ItemData, data
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 
 class RewardArt(IntEnum):
@@ -93,7 +94,7 @@ class RewardArt(IntEnum):
     ABILITY_CRASH = 82
 
 
-CUSTOM_STATUE_ART_ROM_OFFSET = 0x100C600
+CUSTOM_STATUE_ART_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("custom_statue_art_table")
 CUSTOM_STATUE_ART_MARKER = b"APSTA01\0"
 CUSTOM_STATUE_REWARDS = frozenset(range(RewardArt.ABILITY_SLEEP, RewardArt.ABILITY_CRASH + 1))
 

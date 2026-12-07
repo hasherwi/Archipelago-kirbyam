@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
 #include "hub_connection_runtime_logic.h"
 #define AP_PHYSICAL_SAVE_CODE __attribute__((noinline, long_call, section(".aphub")))
@@ -13,9 +14,9 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "statue_logo.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
-#define AP_STATUE_UPLOAD_HEAD ((volatile uint8_t*)0x030039A4u)
-#define AP_STATUE_UPLOAD_TAIL (*(volatile uint8_t*)0x03006078u)
-#define AP_STATUE_UPLOAD_RING ((volatile struct ApStatueTileUpload*)0x03002EC0u)
+#define AP_STATUE_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
+#define AP_STATUE_UPLOAD_TAIL (*(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_TAIL)
+#define AP_STATUE_UPLOAD_RING ((volatile struct ApStatueTileUpload*)KIRBY_IWRAM_TILE_UPLOAD_RING)
 
 __attribute__((used, section(".apstatueconfig")))
 const volatile struct ApStatueConfig gApWorldStatueConfig = {.magic = "APST01"};
@@ -50,7 +51,7 @@ static AP_STATUE_FX uint32_t ap_world_statue_tiles(uint8_t art) {
         [11] = 1u, [12] = 2u, [14] = 3u, [21] = 4u, [23] = 5u, [24] = 6u,
     };
     if (art < 32u && mapping[art]) {
-        return 0x0900E388u + (mapping[art] - 1u) * AP_STATUE_ART_SIZE;
+        return KIRBY_EXT_WORLD_STATUE_ART_TABLE + (mapping[art] - 1u) * AP_STATUE_ART_SIZE;
     }
     uint8_t index = art == AP_STATUE_QUESTION ? 6u
         : art < 32u && custom[art] ? (uint8_t)(custom[art] - 1u) : AP_STATUE_CUSTOM_FRAME_COUNT;
@@ -67,12 +68,12 @@ static AP_STATUE_FX void ap_world_statue_redirect(const uint8_t *sprite, uint8_t
 
 AP_STATUE_FX __attribute__((used)) void ap_init_world_statue_sprite(void *obj) {
     uint8_t before = *AP_STATUE_UPLOAD_HEAD;
-    ((void (*)(void*))0x0809F3E1u)(obj); /* ObjectInitSprite */
+    ((void (*)(void*))KIRBY_FN_OBJECT_INIT_SPRITE_THUMB)(obj); /* ObjectInitSprite */
     ap_world_statue_redirect((const uint8_t*)obj + 0x10u, before);
 }
 
 AP_STATUE_FX __attribute__((used)) void ap_init_world_statue_grant(void *obj) {
-    ((void (*)(void*))0x080AA4EDu)(obj); /* Native statue setup including callback. */
+    ((void (*)(void*))KIRBY_FN_WORLD_STATUE_SETUP_THUMB)(obj); /* Native statue setup including callback. */
     uint8_t *object = obj;
     uint8_t ability = ap_statue_world_ability(*(const volatile uint16_t*)(object + 0x60u),
         object[0x82u], object[0x83u], &gApWorldStatueConfig);
@@ -81,12 +82,12 @@ AP_STATUE_FX __attribute__((used)) void ap_init_world_statue_grant(void *obj) {
 
 AP_STATUE_FX __attribute__((used)) void ap_reload_world_statue_sprite(void *obj) {
     uint8_t before = *AP_STATUE_UPLOAD_HEAD;
-    ((void (*)(void*))0x0809A631u)(obj); /* Native object residency reload. */
+    ((void (*)(void*))KIRBY_FN_OBJECT_RELOAD_SPRITE_THUMB)(obj); /* Native object residency reload. */
     ap_world_statue_redirect((const uint8_t*)obj + 0x10u, before);
 }
 
 static AP_STATUE_FX void ap_draw_world_statue_sprite(void *sprite) {
-    void (*native)(void*) = (void (*)(void*))0x0815604Du;
+    void (*native)(void*) = (void (*)(void*))KIRBY_FN_SPRITE_DISPLAY_THUMB;
     uint8_t *data = sprite;
     uint8_t art = ap_world_statue_visual(data);
     if (!art) {
@@ -156,8 +157,8 @@ const char gApReceiptVisualInfo[8] = "APVIS05";
 // Kirby AP item ID base offset
 #define KIRBY_ITEM_ID_BASE_OFFSET       3860000u  // must match worlds/kirbyam/data.py BASE_OFFSET
 
-// AP Mailbox Registers
-#define AP_BASE                 0x0203B000u
+// AP Mailbox Registers (EWRAM transport contract)
+#define AP_BASE                 KIRBY_TRANSPORT_MAILBOX_BASE
 #define AP_IN_FLAG              (*(volatile uint32_t*)(AP_BASE + 0x04u))
 #define AP_IN_ITEM_ID           (*(volatile uint32_t*)(AP_BASE + 0x08u))
 #define AP_IN_PLAYER            (*(volatile uint32_t*)(AP_BASE + 0x0Cu))
@@ -236,24 +237,9 @@ const char gApReceiptVisualInfo[8] = "APVIS05";
 #define AP_MINOR_CHEST_ITEM_SUPPRESSION_MARKER 0x41504348u  // "APCH"
 #define KIRBY_MINOR_CHEST_NO_NATIVE_ITEM 0x63u
 
-/* Exact AP-owned chest sources from data/locations.json, stored as GBA bus pointers. */
+/* Exact AP-owned chest sources for this regional ROM, stored as GBA bus pointers. */
 static const uint32_t AP_OWNED_MINOR_CHEST_SOURCE_PTRS[] = {
-    0x088B5FA8u, 0x088B6510u, 0x088B6EB4u, 0x088B7288u,
-    0x088B9280u, 0x088B9FD8u, 0x088BA7A4u, 0x088BAEE0u,
-    0x088BB0BCu, 0x088BBAF8u, 0x088BC018u, 0x088BC114u,
-    0x088BC4A0u, 0x088BD1B0u, 0x088BDD10u, 0x088BE5E0u,
-    0x088BE724u, 0x088BEF84u, 0x088BF3C8u, 0x088BF3ECu,
-    0x088BF610u, 0x088BFD78u, 0x088C026Cu, 0x088C0290u,
-    0x088C02B4u, 0x088C046Cu, 0x088C04D8u, 0x088C0648u,
-    0x088C06B4u, 0x088C06D8u, 0x088C0E38u, 0x088C1380u,
-    0x088C1ADCu, 0x088C21ACu, 0x088C4798u, 0x088C4DFCu,
-    0x088C4F24u, 0x088C54B0u, 0x088C5BA4u, 0x088C5EA0u, 0x088C78F8u,
-    0x088C86B8u, 0x088C876Cu, 0x088C8AACu, 0x088C9114u,
-    0x088C9478u, 0x088C96E8u, 0x088C9FFCu, 0x088CA0B8u,
-    0x088CA520u, 0x088CAF08u, 0x088CBDACu, 0x088CC458u,
-    0x088CCEFCu, 0x088CD2F4u, 0x088CD464u, 0x088D02C0u,
-    0x088D039Cu, 0x088D03E4u, 0x088D2234u, 0x088D230Cu,
-    0x088D39FCu, 0x088D3DD0u, 0x088D3E64u, 0x088D3E88u,
+#include "generated_minor_chests.inc"
 };
 // Boss Defeat Transport Register (Issue #35: Boss-defeat locations with shard-delivery decoupling)
 // Written by ROM payload when an area boss is defeated; polled by Python client for location checks.
@@ -269,40 +255,40 @@ static const uint32_t AP_OWNED_MINOR_CHEST_SOURCE_PTRS[] = {
 // 0xFFFFFFFF means client has not synced yet (treat as off/0).
 #define AP_ONE_HIT_MODE_RUNTIME    (*(volatile uint32_t*)(AP_BASE + 0x54u))
 #define AP_NO_EXTRA_LIVES_RUNTIME  (*(volatile uint32_t*)(AP_BASE + 0x58u))
-#define KIRBY_SHARD_FLAGS_ADDR  0x02038970u
+#define KIRBY_SHARD_FLAGS_ADDR  KIRBY_EWRAM_TREASURES_SHARDS
 #define KIRBY_SHARD_FLAGS       (*(volatile uint8_t*)(KIRBY_SHARD_FLAGS_ADDR))
 /* Native player-one color state identified from the KATAM decomp. */
 #define KIRBY_PLAYER_COUNT 4u
 #define KIRBY_STARTING_COLOR_PLAYER 0u
-#define KIRBY_PLAYER_COLOR_TABLE_ADDR 0x0203AD1Cu
+#define KIRBY_PLAYER_COLOR_TABLE_ADDR KIRBY_EWRAM_PLAYER_COLOR_TABLE
 #define KIRBY_PLAYER_COLOR_TABLE ((volatile uint8_t*)KIRBY_PLAYER_COLOR_TABLE_ADDR)
 /* gUnk_0203ADE0 is an s16 selected-color value, not an active 8-bit palette. */
-#define KIRBY_SELECTED_COLOR_ADDR 0x0203ADE0u
+#define KIRBY_SELECTED_COLOR_ADDR KIRBY_EWRAM_SELECTED_COLOR
 #define KIRBY_SELECTED_COLOR (*(volatile int16_t*)KIRBY_SELECTED_COLOR_ADDR)
-#define AI_KIRBY_STATE_ADDR     0x0203AD2Cu
+#define AI_KIRBY_STATE_ADDR     KIRBY_EWRAM_AI_KIRBY_STATE
 #define AI_KIRBY_STATE          (*(volatile uint32_t*)(AI_KIRBY_STATE_ADDR))
-#define DEMO_PLAYBACK_FLAGS_ADDR 0x0203AD10u
+#define DEMO_PLAYBACK_FLAGS_ADDR KIRBY_EWRAM_DEMO_PLAYBACK_FLAGS
 #define DEMO_PLAYBACK_FLAGS     (*(volatile uint32_t*)(DEMO_PLAYBACK_FLAGS_ADDR))
 #define DEMO_PLAYBACK_ACTIVE_FLAG 0x10u
 #define AI_STATE_NORMAL         300u
 #define AI_STATE_DARK_MIND_CLEAR 9999u
 #define AI_STATE_FULL_CLEAR     10000u
-#define KIRBY_SMALL_CHEST_FLAGS_ADDR 0x02038960u
-#define KIRBY_SPRAY_PAINT_FLAGS (*(volatile uint32_t*)0x02038974u)
-#define KIRBY_MUSIC_PLAYER_AND_SHEETS_FLAGS (*(volatile uint32_t*)0x02038978u)
-#define KIRBY_BIG_CHEST_FLAGS_ADDR 0x0203897Cu
+#define KIRBY_SMALL_CHEST_FLAGS_ADDR KIRBY_EWRAM_TREASURES_SMALL_CHESTS
+#define KIRBY_SPRAY_PAINT_FLAGS (*(volatile uint32_t*)KIRBY_EWRAM_TREASURES_SPRAY_PAINTS)
+#define KIRBY_MUSIC_PLAYER_AND_SHEETS_FLAGS (*(volatile uint32_t*)KIRBY_EWRAM_TREASURES_MUSIC)
+#define KIRBY_BIG_CHEST_FLAGS_ADDR KIRBY_EWRAM_TREASURES_BIG_CHESTS
 #define KIRBY_BIG_CHEST_FLAGS   (*(volatile uint32_t*)(KIRBY_BIG_CHEST_FLAGS_ADDR))
-#define KIRBY_VITALITY_COUNTER_ADDR 0x02038980u
+#define KIRBY_VITALITY_COUNTER_ADDR KIRBY_EWRAM_TREASURES_VITALITY
 #define KIRBY_VITALITY_COUNTER  (*(volatile uint16_t*)(KIRBY_VITALITY_COUNTER_ADDR))
 // Format 2 has nine distinct AP vitality counter identities.
 // Clamp native vitality state to that count so mailbox replay/reset paths
 // cannot over-grant vitality above intended progression.
 #define KIRBY_MAX_VITALITY_COUNTERS 9u
 
-#define KIRBY_STRUCTS_ADDR       0x02020EE0u
-#define KIRBY_NUM_KIRBYS_ADDR    0x0203AD44u
-#define KIRBY_NUM_HUMAN_PLAYERS_ADDR 0x0203AD30u
-#define KIRBY_CURRENT_PLAYER_ADDR 0x0203AD3Cu
+#define KIRBY_STRUCTS_ADDR       KIRBY_EWRAM_KIRBYS
+#define KIRBY_NUM_KIRBYS_ADDR    KIRBY_EWRAM_NUM_KIRBYS
+#define KIRBY_NUM_HUMAN_PLAYERS_ADDR KIRBY_EWRAM_NUM_HUMAN_PLAYERS
+#define KIRBY_CURRENT_PLAYER_ADDR KIRBY_EWRAM_CURRENT_PLAYER
 #define KIRBY_CURRENT_PLAYER     (*(volatile uint8_t*)(KIRBY_CURRENT_PLAYER_ADDR))
 #define KIRBY_STRUCT_STRIDE      0x1A8u
 #define KIRBY_STRUCT_FLAGS2_OFFSET 0x0Cu
@@ -331,8 +317,8 @@ static const uint32_t AP_OWNED_MINOR_CHEST_SOURCE_PTRS[] = {
 #define KIRBY_INVINCIBILITY_DURATION 1000u
 #define KIRBY_EFFECT_ACTIVE_COUNTDOWN 0xFFu
 
-// Player lives is a single byte in EWRAM
-#define KIRBY_LIVES_ADDR        0x02020FE2u
+// Player lives is a single byte in EWRAM (gKirbys[0].lives)
+#define KIRBY_LIVES_ADDR        KIRBY_EWRAM_KIRBY_P1_LIVES
 #define KIRBY_LIVES             (*(volatile uint8_t*)(KIRBY_LIVES_ADDR))
 
 /* Save records are owned by the native serializer. Do not write guessed SRAM
@@ -476,8 +462,8 @@ uint32_t ap_lever_bit_for_obj(uint32_t chest_obj_ptr) {
 
 static __attribute__((noinline, long_call, section(".aprewardfx")))
 uint8_t ap_reward_native_vram_available(void) {
-    return ap_reward_native_vram_can_fit((const volatile uint16_t*)0x030064B0u,
-        *(const volatile uint16_t*)0x03002488u, *(const volatile uint32_t*)0x03002540u);
+    return ap_reward_native_vram_can_fit((const volatile uint16_t*)KIRBY_IWRAM_VRAM_SEGMENTS,
+        *(const volatile uint16_t*)KIRBY_IWRAM_VRAM_TILE_SLOTS, *(const volatile uint32_t*)KIRBY_IWRAM_VRAM_HEAP_BASE);
 }
 
 __attribute__((used, section(".aprewardconfig")))
@@ -560,19 +546,19 @@ ap_reward_key_for_chest(const void *chest) {
         ? AP_REWARD_KEY(AP_REWARD_MINOR_CHEST, source - 0x08000000u) : 0u;
 }
 
-#define AP_REWARD_UPLOAD_HEAD ((volatile uint8_t*)0x030039A4u)
-#define AP_REWARD_UPLOAD_TAIL (*(volatile uint8_t*)0x03006078u)
-#define AP_REWARD_UPLOAD_RING ((volatile struct ApChestTileUpload*)0x03002EC0u)
+#define AP_REWARD_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
+#define AP_REWARD_UPLOAD_TAIL (*(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_TAIL)
+#define AP_REWARD_UPLOAD_RING ((volatile struct ApChestTileUpload*)KIRBY_IWRAM_TILE_UPLOAD_RING)
 static inline uint16_t ap_reward_local_room(void);
 
 /* TitleStruct's previously unused word at +0x0C owns a native OBJ tile allocation.
  * The title constructor clears it; the title destructor returns the slots.
  * Neither the retail logo nor any Press Start frame is replaced. */
-#define AP_TITLE_NATIVE_MAIN ((void (*)(void))0x08149DC1u)
-#define AP_TITLE_NATIVE_DESTROY ((void (*)(void *))0x0814A1C9u)
-#define AP_TITLE_VRAM_ALLOC ((uint32_t (*)(uint32_t))0x081570B1u)
-#define AP_TITLE_VRAM_FREE ((void (*)(uint32_t))0x08157191u)
-#define AP_TITLE_OAM_ALLOC ((volatile uint16_t *(*)(uint8_t))0x08156D85u)
+#define AP_TITLE_NATIVE_MAIN ((void (*)(void))KIRBY_FN_TITLE_SCREEN_MAIN_THUMB)
+#define AP_TITLE_NATIVE_DESTROY ((void (*)(void *))KIRBY_FN_TITLE_SCREEN_DESTROY_THUMB)
+#define AP_TITLE_VRAM_ALLOC ((uint32_t (*)(uint32_t))KIRBY_FN_VRAM_ALLOC_THUMB)
+#define AP_TITLE_VRAM_FREE ((void (*)(uint32_t))KIRBY_FN_VRAM_FREE_THUMB)
+#define AP_TITLE_OAM_ALLOC ((volatile uint16_t *(*)(uint8_t))KIRBY_FN_OAM_ALLOC_THUMB)
 #define AP_TITLE_BADGE_BANK 15u
 #define AP_TITLE_BADGE_X 200u
 #define AP_TITLE_BADGE_Y 8u
@@ -584,7 +570,7 @@ static inline uint8_t *ap_title_task_data(const void *task) {
 }
 
 AP_REWARD_FX __attribute__((used)) void ap_title_badge_main(void) {
-    void *task = *(void *volatile *)0x030035D0u;
+    void *task = *(void *volatile *)KIRBY_IWRAM_CURRENT_TASK;
     uint8_t *title = ap_title_task_data(task);
     uint32_t *badge_vram = (uint32_t *)(title + 0x0Cu);
     if (*(const uint32_t *)(title + 4u) != 0u) {
@@ -599,10 +585,10 @@ AP_REWARD_FX __attribute__((used)) void ap_title_badge_main(void) {
                         0x5EA0, 0x7E80, 0x00D2, 0x01B8, 0x02FE, 0x08BF, 0x025F, 0x0000,
                         0x6E9F, 0x7D40, 0x7FA0, 0x1C96, 0x393B, 0x1262, 0x7FFF, 0x03FF,
                     };
-                    volatile uint16_t *palette = (volatile uint16_t *)0x03002C60u;
+                    volatile uint16_t *palette = (volatile uint16_t *)KIRBY_IWRAM_OBJ_PALETTE_BUFFER;
                     for (unsigned i = 0; i < 16; ++i)
                         palette[AP_TITLE_BADGE_BANK * 16u + i] = colors[i];
-                    *(volatile uint32_t *)0x03002440u |= 1u << 1; /* OBJ palette sync */
+                    *(volatile uint32_t *)KIRBY_IWRAM_MAIN_FLAGS |= 1u << 1; /* OBJ palette sync */
                     AP_REWARD_UPLOAD_RING[head].source = (uint32_t)(uintptr_t)gApTitleBadgeArt;
                     AP_REWARD_UPLOAD_RING[head].destination = vram;
                     AP_REWARD_UPLOAD_RING[head].size = sizeof(gApTitleBadgeArt);
@@ -635,8 +621,8 @@ static AP_REWARD_FX uint8_t ap_can_show_animated_shard(void) {
     const volatile uint32_t *header = (const volatile uint32_t*)AP_SHARD_AWARD_ROM;
     return header[0] == AP_SHARD_AWARD_MAGIC_FIRST && header[1] == AP_SHARD_AWARD_MAGIC_LAST
         && ap_reward_tile_queue_available(*AP_REWARD_UPLOAD_HEAD, AP_REWARD_UPLOAD_TAIL)
-        && ap_reward_native_vram_can_fit_tiles((const volatile uint16_t*)0x030064B0u,
-            *(const volatile uint16_t*)0x03002488u, *(const volatile uint32_t*)0x03002540u,
+        && ap_reward_native_vram_can_fit_tiles((const volatile uint16_t*)KIRBY_IWRAM_VRAM_SEGMENTS,
+            *(const volatile uint16_t*)KIRBY_IWRAM_VRAM_TILE_SLOTS, *(const volatile uint32_t*)KIRBY_IWRAM_VRAM_HEAP_BASE,
             AP_SHARD_AWARD_VRAM_TILES);
 }
 
@@ -646,9 +632,9 @@ static AP_REWARD_FX uint8_t ap_can_show_animated_shard(void) {
 __attribute__((used, noinline, long_call, section(".aphub")))
 void ap_chest_reward_art(void *chest, int16_t x, int16_t y, uint16_t item) {
     typedef void (*ChestPopupFn)(void *, int16_t, int16_t, uint16_t);
-    ChestPopupFn native_popup = (ChestPopupFn)0x0800B415u;
-    volatile uint8_t *tile_head = (volatile uint8_t *)0x030039A4u;
-    volatile struct ApChestTileUpload *tile_ring = (volatile struct ApChestTileUpload *)0x03002EC0u;
+    ChestPopupFn native_popup = (ChestPopupFn)KIRBY_FN_CHEST_ITEM_POPUP_CREATE_THUMB;
+    volatile uint8_t *tile_head = (volatile uint8_t *)KIRBY_IWRAM_TILE_UPLOAD_HEAD;
+    volatile struct ApChestTileUpload *tile_ring = (volatile struct ApChestTileUpload *)KIRBY_IWRAM_TILE_UPLOAD_RING;
     uint8_t before;
 
     /* Physical lever pulls use this same native open call. Wall receipts
@@ -679,8 +665,8 @@ void ap_chest_reward_art(void *chest, int16_t x, int16_t y, uint16_t item) {
     ap_chest_redirect_upload(tile_ring, before, *tile_head, ap_reward_tiles_for_art(art));
 }
 
-#define AP_HUB_SAVED_CHECKS ((volatile uint32_t*)0x02028C7Cu)
-#define AP_HUB_ROM_AUTH ((const volatile uint32_t*)0x08F00000u)
+#define AP_HUB_SAVED_CHECKS ((volatile uint32_t*)KIRBY_EWRAM_WORLD_PROPS_SAVED_CHECKS)
+#define AP_HUB_ROM_AUTH ((const volatile uint32_t*)KIRBY_AUTH_TOKEN_ADDR)
 
 const volatile uint32_t gApBossFlagConfig __attribute__((used, section(".apbossflagconfig"))) = 0xFF424643u;
 
@@ -731,14 +717,14 @@ void ap_record_minor_chest_collection_from_obj_ptr(uint32_t chest_obj_ptr) {
 
 static __attribute__((noinline, long_call, section(".aphub")))
 void ap_commit_physical_world_save(void) {
-    switch (ap_hub_save_action(*(volatile uint32_t*)0x0203AD10u,
-                              *(volatile uint8_t*)0x0203AD3Cu,
-                              *(volatile uint8_t*)0x0203AD24u)) {
+    switch (ap_hub_save_action(*(volatile uint32_t*)KIRBY_EWRAM_DEMO_PLAYBACK_FLAGS,
+                              *(volatile uint8_t*)KIRBY_EWRAM_CURRENT_PLAYER,
+                              *(volatile uint8_t*)KIRBY_EWRAM_LINK_STATE)) {
         case 1u:
-            ((int16_t (*)(uint32_t, uint16_t))0x0800ACD5u)(
-                1u, ap_hub_save_slot(*(volatile uint16_t*)0x0203AD48u));
+            ((int16_t (*)(uint32_t, uint16_t))KIRBY_FN_SAVE_WRITE_SECTION_THUMB)(
+                1u, ap_hub_save_slot(*(volatile uint16_t*)KIRBY_EWRAM_SAVE_SLOT_ID));
             break;
-        case 2u: ((void (*)(uint32_t))0x08031CE5u)(8u); break;
+        case 2u: ((void (*)(uint32_t))KIRBY_FN_WORLD_MAP_SAVE_TRIGGER_THUMB)(8u); break;
         default: break;
     }
 }
@@ -759,9 +745,9 @@ void ap_restore_hub_switch_checks(void) {
 }
 
 typedef uint32_t *(*KirbyWorldPropsEntryFn)(uint32_t, uint8_t, uint8_t);
-#define KIRBY_WORLD_PROPS_ENTRY_FN ((KirbyWorldPropsEntryFn)0x08002889u)
+#define KIRBY_WORLD_PROPS_ENTRY_FN ((KirbyWorldPropsEntryFn)KIRBY_FN_WORLD_PROPS_ENTRY_THUMB)
 #define KIRBY_WORLD_PROPS_HUB_UNLOCK_KIND 2u
-#define KIRBY_WORLD_MAP_TRANSITION_COMPLETE_FN ((WorldMapUnlockFn)0x08039671u)
+#define KIRBY_WORLD_MAP_TRANSITION_COMPLETE_FN ((WorldMapUnlockFn)KIRBY_FN_WORLD_MAP_TRANSITION_COMPLETE_THUMB)
 
 // sub_08039ED4 dispatches using enum WorldMapDoor where 0 = NO_UNLOCK.
 // AP hub-switch bits use a different stable ordering contract, so translate
@@ -823,7 +809,7 @@ _Static_assert(AP_BOSS_ITEM_DRAW_ADDRESS + sizeof(struct ApBossItemDraw) <= AP_V
 _Static_assert(AP_VISUAL_MAILBOX_ADDRESS + sizeof(struct ApReceiptVisualMailbox) <= AP_PROGRESS_RESTORE_ADDRESS,
                "Receipt visual state overlaps offline progress restore mailbox");
 
-#define AP_NATIVE_VISITS ((const volatile uint16_t*)0x02028CA0u)
+#define AP_NATIVE_VISITS ((const volatile uint16_t*)KIRBY_EWRAM_VISITED_DOORS)
 #include "generated_visit_reward_art_rooms.inc"
 
 __attribute__((used, section(".aproomvisitconfig")))
@@ -833,12 +819,12 @@ AP_REWARD_FX __attribute__((used)) void ap_record_room_visit_for_reward_art(uint
     uint32_t epoch = 0u;
     uint16_t arts = 0u, index = AP_VISIT_ENTRY_COUNT; /* Invalid index unless native room table matches. */
     if (kirby == (void*)KIRBY_STRUCTS_ADDR && room < 0x9998u / 40u) {
-        index = *(const volatile uint16_t*)(0x089331ACu + (uint32_t)room * 40u + 36u);
+        index = *(const volatile uint16_t*)(KIRBY_TBL_ROOM_PROPS + (uint32_t)room * 40u + 36u);
         arts = ap_visit_reward_arts(AP_NATIVE_VISITS, ap_visit_areas, ap_visit_room_kinds,
             index, gApVisitRoomArtConfig, &gApRewardArtConfig);
         if (arts) epoch = ap_copy_room_epoch();
     }
-    ((void (*)(uint16_t))0x08002A81u)(room);
+    ((void (*)(uint16_t))KIRBY_FN_RECORD_ROOM_VISIT_THUMB)(room);
     if (epoch != 0u && (AP_NATIVE_VISITS[index] & AP_VISIT_NATIVE_BIT) != 0u) {
         AP_VISIT_PENDING->start = AP_FRAME_COUNTER;
         AP_VISIT_PENDING->room = room;
@@ -850,7 +836,7 @@ AP_REWARD_FX __attribute__((used)) void ap_record_room_visit_for_reward_art(uint
 /* The native palette manager can keep a room white even when hardware blend
  * shadows are zero. Inspect only its currently queued, bank-F effects. */
 static inline uint8_t ap_visit_palette_ready(void) {
-    const uintptr_t manager = 0x02022930u;
+    const uintptr_t manager = KIRBY_EWRAM_ROOM_VISIT_MANAGER;
     for (uint32_t i = 0u; i < 8u; ++i) {
         uintptr_t effect = *(const volatile uint32_t*)(manager + 0x80u + i * 4u);
         if (effect < manager || effect >= manager + 0x80u || ((effect - manager) & 15u) != 0u) {
@@ -877,8 +863,8 @@ static __attribute__((noinline, long_call, section(".aprewardfx"))) void ap_visi
         return;
     }
     if (!ap_visit_scene_ready(*(volatile uint32_t*)(KIRBY_STRUCTS_ADDR + 8u),
-            *(volatile uint32_t*)0x03002440u, *(volatile uint16_t*)0x030024E8u,
-            *(volatile uint16_t*)0x030024ECu) || !ap_visit_palette_ready()) return;
+            *(volatile uint32_t*)KIRBY_IWRAM_MAIN_FLAGS, *(volatile uint16_t*)KIRBY_IWRAM_BLD_CNT,
+            *(volatile uint16_t*)KIRBY_IWRAM_BLD_Y) || !ap_visit_palette_ready()) return;
     AP_VISIT_PENDING->epoch = 0u;
     ap_show_player_reward_gem(room, AP_VISIT_PENDING->arts);
 }
@@ -898,7 +884,7 @@ static inline void ap_drop_invalid_reward_task(void *task) {
     uint8_t *native = task;
     *(volatile uint16_t*)(native + 6u) = 0u;
     *(volatile uint32_t*)(native + 0xCu) = 0u;
-    ((void (*)(void*))0x08152C3Du)(task);
+    ((void (*)(void*))KIRBY_FN_TASK_DESTROY_THUMB)(task);
 }
 
 static inline uint16_t ap_reward_local_room(void) {
@@ -919,7 +905,7 @@ static __attribute__((noinline, section(".aprewardfx"))) uint8_t ap_is_boss_shar
     uint16_t subtype = *(const volatile uint16_t*)(object + 0xD4u);
     if (subtype >= 8u || *(const volatile uint16_t*)(object + 0x60u) != ap_area_boss_rooms[subtype]) return 0u;
     uintptr_t source = *(const volatile uint32_t*)(object + 0xB0u);
-    if (source < 0x02000000u || source > 0x0203FFDCu) return 0u;
+    if (source < 0x02000000u || source > KIRBY_EWRAM_EWRAM_SOURCE_MAX) return 0u;
     const uint8_t *template = (const uint8_t*)source;
     return template[0] == 1u && template[1] == 0x24u && template[3] == 0x1Fu
         && template[0xCu] == 0x65u && template[0xEu] == subtype;
@@ -936,13 +922,13 @@ static inline void ap_replace_boss_shard_tiles(const uint8_t *object, const uint
     /* A real Mirror Shard awarded at a native shard drop already has the
      * correct dynamic sprite; leave its full animation and palette alone. */
     if (art == AP_REWARD_MIRROR_SHARD) return;
-    ap_boss_shard_redirect_upload((volatile struct ApChestTileUpload*)0x03002EC0u, before,
-        *(volatile uint8_t*)0x030039A4u, *(const volatile uint32_t*)sprite, ap_reward_tiles_for_art(art), art >= AP_REWARD_ONE_UP);
+    ap_boss_shard_redirect_upload((volatile struct ApChestTileUpload*)KIRBY_IWRAM_TILE_UPLOAD_RING, before,
+        *(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD, *(const volatile uint32_t*)sprite, ap_reward_tiles_for_art(art), art >= AP_REWARD_ONE_UP);
 }
 
 AP_REWARD_FX __attribute__((used)) void ap_init_boss_shard_sprite(void *object) {
-    uint8_t before = *(volatile uint8_t*)0x030039A4u;
-    ((void (*)(void*))0x0809F3E1u)(object);
+    uint8_t before = *(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD;
+    ((void (*)(void*))KIRBY_FN_OBJECT_INIT_SPRITE_THUMB)(object);
     if (ap_is_boss_shard(object)) {
         uint16_t boss = *(const volatile uint16_t*)((const uint8_t*)object + 0xD4u);
         uint32_t epoch = ap_copy_room_epoch();
@@ -961,8 +947,8 @@ AP_REWARD_FX __attribute__((used)) void ap_init_boss_shard_sprite(void *object) 
 }
 
 AP_REWARD_FX __attribute__((used)) int32_t ap_update_reward_or_statue_sprite(void *sprite) {
-    uint8_t before = *(volatile uint8_t*)0x030039A4u;
-    int32_t result = ((int32_t (*)(void*))0x08155129u)(sprite);
+    uint8_t before = *(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD;
+    int32_t result = ((int32_t (*)(void*))KIRBY_FN_SPRITE_UPDATE_THUMB)(sprite);
     const uint8_t *data = sprite;
     if (*(const volatile uint16_t*)(data + 0xCu) == AP_SHARD_NATIVE_ANIM
         && ap_is_boss_shard(data - 0x10u)) {
@@ -975,7 +961,7 @@ AP_REWARD_FX __attribute__((used)) int32_t ap_update_reward_or_statue_sprite(voi
 
 static AP_REWARD_FX void ap_draw_boss_shard_sprite(void *sprite) {
     typedef void (*DisplayFn)(void *);
-    DisplayFn native = (DisplayFn)0x0815604Du;
+    DisplayFn native = (DisplayFn)KIRBY_FN_SPRITE_DISPLAY_THUMB;
     uint8_t *data = sprite;
     volatile uint32_t *frame = (volatile uint32_t*)(data + 4u);
     volatile uint32_t *draw_flags = (volatile uint32_t*)(data + 8u);
@@ -1013,7 +999,7 @@ AP_REWARD_FX __attribute__((used)) void ap_draw_reward_or_statue_sprite(void *sp
 }
 
 static __attribute__((noinline, section(".aprewardfx"))) void ap_reward_gem_frame(void) {
-    void *task = *(void *volatile*)0x030035D0u;
+    void *task = *(void *volatile*)KIRBY_IWRAM_CURRENT_TASK;
     uint8_t *effect = ap_reward_task_data(task);
     if (effect == 0) {
         ap_drop_invalid_reward_task(task);
@@ -1032,7 +1018,7 @@ static __attribute__((noinline, section(".aprewardfx"))) void ap_reward_gem_fram
             ap_shard_award_cancel_uploads(AP_REWARD_UPLOAD_RING, *AP_REWARD_UPLOAD_HEAD,
                 AP_REWARD_UPLOAD_TAIL, *(const volatile uint32_t*)(effect + 0xCu));
         }
-        ((void (*)(void*))0x08152C3Du)(task); /* TaskDestroy invokes ObjectBaseDestroy. */
+        ((void (*)(void*))KIRBY_FN_TASK_DESTROY_THUMB)(task); /* TaskDestroy invokes ObjectBaseDestroy. */
         return;
     }
     if (animated && ap_shard_award_frame_changed(ticks)) {
@@ -1043,7 +1029,7 @@ static __attribute__((noinline, section(".aprewardfx"))) void ap_reward_gem_fram
     }
     if ((ticks & 1u) == 0u) *(volatile int32_t*)(effect + 0x38u) -= 256;
     *age = ticks + 1u;
-    ((void (*)(void*))0x0806FAC9u)(effect); /* EffectObjectPostUpdate */
+    ((void (*)(void*))KIRBY_FN_EFFECT_OBJECT_POST_UPDATE_THUMB)(effect); /* EffectObjectPostUpdate */
 }
 
 AP_REWARD_FX uint8_t ap_show_room_reward_gem(uint16_t room, int32_t x, int32_t y, uint32_t stop_hub_bit, uint8_t art) {
@@ -1051,25 +1037,25 @@ AP_REWARD_FX uint8_t ap_show_room_reward_gem(uint16_t room, int32_t x, int32_t y
     typedef void (*DtorFn)(void *);
     typedef void *(*TaskCreateFn)(TaskFn, uint16_t, uint16_t, uint16_t, DtorFn);
     typedef void (*SpriteInitFn)(void *, void *, uint32_t, uint16_t, uint8_t, uint16_t);
-    volatile uint8_t *head = (volatile uint8_t*)0x030039A4u;
-    volatile struct ApChestTileUpload *ring = (volatile struct ApChestTileUpload*)0x03002EC0u;
+    volatile uint8_t *head = (volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD;
+    volatile struct ApChestTileUpload *ring = (volatile struct ApChestTileUpload*)KIRBY_IWRAM_TILE_UPLOAD_RING;
     if (room != ap_reward_local_room()
         || !ap_reward_tile_queue_available(*head, AP_REWARD_UPLOAD_TAIL)) return 0u;
     uint8_t animated = art == AP_REWARD_MIRROR_SHARD && ap_can_show_animated_shard();
     if (!animated && !ap_reward_native_vram_available()) return 0u;
-    void *task = ((TaskCreateFn)0x08152B01u)(ap_reward_gem_frame, AP_REWARD_EFFECT_SIZE, 0x3500u, 0u,
-                                          (DtorFn)0x0803DCCDu);
-    if (task == (void*)0x03002500u) return 0u; /* gEmptyTask */
+    void *task = ((TaskCreateFn)KIRBY_FN_TASK_CREATE_THUMB)(ap_reward_gem_frame, AP_REWARD_EFFECT_SIZE, 0x3500u, 0u,
+                                          (DtorFn)KIRBY_FN_EFFECT_OBJECT_DESTRUCTOR_THUMB);
+    if (task == (void*)KIRBY_IWRAM_EMPTY_TASK) return 0u; /* gEmptyTask */
     uint8_t *effect = ap_reward_task_data(task);
     if (effect == 0) {
         ap_drop_invalid_reward_task(task);
         return 0u;
     }
-    ((void (*)(void*))0x0803E3B1u)(effect); /* ClearEffectObject */
+    ((void (*)(void*))KIRBY_FN_CLEAR_EFFECT_OBJECT_THUMB)(effect); /* ClearEffectObject */
     effect[0] = 3u;
-    uint32_t vram = ((uint32_t (*)(uint32_t))0x081570B1u)(animated ? AP_SHARD_AWARD_VRAM_TILES : 4u);
+    uint32_t vram = ((uint32_t (*)(uint32_t))KIRBY_FN_VRAM_ALLOC_THUMB)(animated ? AP_SHARD_AWARD_VRAM_TILES : 4u);
     if (!(animated ? ap_shard_award_vram_valid(vram) : ap_reward_vram_address_is_valid(vram))) {
-        ((void (*)(void*))0x08152C3Du)(task);
+        ((void (*)(void*))KIRBY_FN_TASK_DESTROY_THUMB)(task);
         return 0u;
     }
     *(volatile int32_t*)(effect + 0x34u) = x;
@@ -1077,7 +1063,7 @@ AP_REWARD_FX uint8_t ap_show_room_reward_gem(uint16_t room, int32_t x, int32_t y
     *(volatile uint16_t*)(effect + 0x42u) = room;
     *(volatile uint32_t*)(effect + 0x48u) = stop_hub_bit;
     uint8_t before = *head;
-    ((SpriteInitFn)0x080709F9u)(effect, effect + 0xCu, vram,
+    ((SpriteInitFn)KIRBY_FN_EFFECT_SPRITE_INIT_THUMB)(effect, effect + 0xCu, vram,
         animated ? AP_SHARD_AWARD_STATIC_ANIM : AP_GEM_RENDER_ANIM, 0u, 0xBu);
     uint8_t redirected = animated ? ap_shard_award_redirect_first(ring, before, *head, vram)
         : ap_chest_redirect_upload(ring, before, *head, ap_reward_tiles_for_art(art));
@@ -1096,7 +1082,7 @@ AP_REWARD_FX void ap_show_player_reward_gem(uint16_t room, uint16_t arts) {
     uint8_t player = KIRBY_CURRENT_PLAYER;
     if (player >= KIRBY_PLAYER_COUNT || room != ap_reward_local_room()) return;
     uintptr_t kirby = KIRBY_STRUCTS_ADDR + (uint32_t)player * KIRBY_STRUCT_STRIDE;
-    uintptr_t viewport = 0x02023530u + (uint32_t)player * 0x668u + 0xCu;
+    uintptr_t viewport = KIRBY_EWRAM_LEVEL_INFO_BASE + (uint32_t)player * 0x668u + 0xCu;
     int32_t camera_x = *(volatile int32_t*)viewport;
     int32_t camera_y = *(volatile int32_t*)(viewport + 4u);
     int32_t x = *(volatile int32_t*)(kirby + 0x40u);
@@ -1140,7 +1126,7 @@ void ap_big_switch_reward_art(void *object) {
     }
     /* Keep the original press latch/interlude/check/save flow untouched,
      * even on dropped art or native switches outside the AP table. */
-    ((void (*)(void*))0x08119B3Du)(object);
+    ((void (*)(void*))KIRBY_FN_SMALL_SWITCH_DISPATCH_THUMB)(object);
     if (show_bit) {
         ap_show_room_reward_gem(room, *(const volatile int32_t*)(sw + 0x40u),
             *(const volatile int32_t*)(sw + 0x44u) - 30 * 256, show_bit, art);
@@ -1205,20 +1191,20 @@ static void ap_unlock_area_map(uint32_t area_id) {
 }
 
 typedef uint32_t (*KirbySpecialDoorVisitedFn)(uint16_t, uint16_t, uint8_t, uint8_t);
-#define KIRBY_SPECIAL_DOOR_VISITED_FN ((KirbySpecialDoorVisitedFn)0x08002BA9u)
-#define KIRBY_ROOM_AREA_INFO_TABLE_ADDR 0x08D6CD0Cu
+#define KIRBY_SPECIAL_DOOR_VISITED_FN ((KirbySpecialDoorVisitedFn)KIRBY_FN_SPECIAL_DOOR_VISITED_THUMB)
+#define KIRBY_ROOM_AREA_INFO_TABLE_ADDR KIRBY_TBL_ROOM_AREA_INFO
 #define KIRBY_ROOM_AREA_INFO_AREA_OFFSET 0x46u
 #define KIRBY_ROOM_AREA_INFO_COUNT 1000u
 #define KIRBY_NATIVE_AREA_UNKNOWN 0xFFu
-#define ROOM_PROPS_BASE_ADDR 0x089331ACu
+#define ROOM_PROPS_BASE_ADDR KIRBY_TBL_ROOM_PROPS
 #define ROOM_PROPS_STRIDE 0x28u
 #define ROOM_PROPS_DOORS_IDX_OFFSET 0x24u
 #define ROOM_PROPS_ROOM_ID_LIMIT 0x400u
-#define KIRBY_CURRENT_ROOM_ADDR 0x02023B28u
+#define KIRBY_CURRENT_ROOM_ADDR KIRBY_EWRAM_CURRENT_ROOM
 #define KIRBY_CURRENT_ROOM      (*(volatile uint16_t*)(KIRBY_CURRENT_ROOM_ADDR))
-#define KIRBY_COLLISION_ATTRIBUTES_ADDR 0x082D88B8u
+#define KIRBY_COLLISION_ATTRIBUTES_ADDR KIRBY_TBL_COLLISION_ATTRIBUTES
 #define KIRBY_COLLISION_ATTRIBUTES ((volatile const uint32_t*)KIRBY_COLLISION_ATTRIBUTES_ADDR)
-#define KIRBY_LEVEL_INFO_BASE_ADDR 0x02023530u
+#define KIRBY_LEVEL_INFO_BASE_ADDR KIRBY_EWRAM_LEVEL_INFO_BASE
 #define KIRBY_LEVEL_INFO_STRIDE 0x668u
 #define KIRBY_LEVEL_MIN_X_OFFSET 0x48u
 #define KIRBY_LEVEL_MIN_Y_OFFSET 0x4Cu
@@ -1236,19 +1222,19 @@ typedef uint32_t (*KirbySpecialDoorVisitedFn)(uint16_t, uint16_t, uint8_t, uint8
 #define KIRBY_MIRROR_SHARD_DESTINATION_ROOM_OFFSET 0x1Eu
 
 typedef uint8_t (*KirbyGetCollisionTileFn)(uint8_t, uint16_t, uint16_t);
-#define KIRBY_GET_COLLISION_TILE_FN ((KirbyGetCollisionTileFn)0x080023E5u)
+#define KIRBY_GET_COLLISION_TILE_FN ((KirbyGetCollisionTileFn)KIRBY_FN_GET_COLLISION_TILE_THUMB)
 typedef void *(*KirbySpecialTileFn)(uint8_t, uint8_t, uint8_t);
-#define KIRBY_SPECIAL_TILE_FN ((KirbySpecialTileFn)0x080025ADu)
+#define KIRBY_SPECIAL_TILE_FN ((KirbySpecialTileFn)KIRBY_FN_GET_SPECIAL_TILE_THUMB)
 typedef uint8_t (*KirbyButtonTransitionFn)(void *);
-#define KIRBY_BUTTON_TRANSITION_FN ((KirbyButtonTransitionFn)0x0805BC79u)
+#define KIRBY_BUTTON_TRANSITION_FN ((KirbyButtonTransitionFn)KIRBY_FN_BUTTON_SPECIAL_TRANSITION_THUMB)
 typedef uint8_t (*KirbyExplicitTransitionFn)(void *, uint16_t, uint8_t, uint8_t);
-#define KIRBY_EXPLICIT_TRANSITION_FN ((KirbyExplicitTransitionFn)0x080551FDu)
+#define KIRBY_EXPLICIT_TRANSITION_FN ((KirbyExplicitTransitionFn)KIRBY_FN_EXPLICIT_ROOM_TRANSITION_THUMB)
 typedef uint32_t (*KirbyWarpStarTransitionFn)(void *, uint32_t);
-#define KIRBY_WARP_STAR_TRANSITION_FN ((KirbyWarpStarTransitionFn)0x0800C085u)
+#define KIRBY_WARP_STAR_TRANSITION_FN ((KirbyWarpStarTransitionFn)KIRBY_FN_WARP_STAR_TRANSITION_THUMB)
 typedef void (*KirbyMirrorShardUpdateFn)(void *);
-#define KIRBY_MIRROR_SHARD_UPDATE_FN ((KirbyMirrorShardUpdateFn)0x0801BE4Du)
+#define KIRBY_MIRROR_SHARD_UPDATE_FN ((KirbyMirrorShardUpdateFn)KIRBY_FN_MIRROR_SHARD_UPDATE_THUMB)
 typedef uint8_t (*KirbyCannonBoardFn)(void *);
-#define KIRBY_CANNON_BOARD_FN ((KirbyCannonBoardFn)0x080510EDu)
+#define KIRBY_CANNON_BOARD_FN ((KirbyCannonBoardFn)KIRBY_FN_CANNON_BOARD_HELPER_THUMB)
 
 static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_native_area_for_room(uint16_t room_id) {
     uint32_t info_addr;
@@ -1726,13 +1712,13 @@ __attribute__((used)) void ap_on_small_switch_effect(KirbySmallSwitchEffectFn na
 }
 
 typedef void (*KirbyChestFn)(void*);
-#define KIRBY_CHEST_INIT_FN ((KirbyChestFn)0x0800BD4Du)
-#define KIRBY_CHEST_WAIT_FN ((KirbyChestFn)0x0800AEB1u)
-#define KIRBY_CHEST_OPEN_FN ((KirbyChestFn)0x0800BD9Du)
+#define KIRBY_CHEST_INIT_FN ((KirbyChestFn)KIRBY_FN_CHEST_INIT_CALLBACK_THUMB)
+#define KIRBY_CHEST_WAIT_FN ((KirbyChestFn)KIRBY_FN_CHEST_WAIT_CALLBACK_THUMB)
+#define KIRBY_CHEST_OPEN_FN ((KirbyChestFn)KIRBY_FN_CHEST_OPEN_CALLBACK_THUMB)
 typedef void (*KirbyRoomCounterFn)(uint32_t, uint32_t);
-#define KIRBY_ROOM_COUNTER_FN ((KirbyRoomCounterFn)0x080029F5u)
+#define KIRBY_ROOM_COUNTER_FN ((KirbyRoomCounterFn)KIRBY_FN_INCREMENT_ROOM_COUNTER_THUMB)
 /* gCurLevelInfo[player].unk65E; currentRoom is at +0x5F8, stride 0x668. */
-#define KIRBY_LEVEL_INFO_BASE 0x02023530u
+#define KIRBY_LEVEL_INFO_BASE KIRBY_EWRAM_LEVEL_INFO_BASE
 #define KIRBY_LEVEL_INFO_STRIDE 0x668u
 #define KIRBY_LEVEL_INFO_ROOM_SLOT_OFFSET 0x65Eu
 
@@ -1842,7 +1828,7 @@ static AP_REWARD_FX void ap_note_boss_tomato_for_reward_art(uint32_t boss) {
 }
 
 typedef void (*KirbyBossAlreadyOwnedRewardFn)(void *obj2, int16_t x, int16_t y, uint32_t boss_index);
-#define KIRBY_BOSS_ALREADY_OWNED_REWARD_FN ((KirbyBossAlreadyOwnedRewardFn)0x08088A39u)
+#define KIRBY_BOSS_ALREADY_OWNED_REWARD_FN ((KirbyBossAlreadyOwnedRewardFn)KIRBY_FN_BOSS_ALREADY_OWNED_REWARD_THUMB)
 
 // Hook target for native HasShard==true boss reward path (Issue #754).
 // In this branch, the game does not run CollectShard(), so the existing
@@ -1907,17 +1893,17 @@ __attribute__((used)) void ap_on_minor_chest_reward_popup(void) {
 
 
 typedef void (*KirbyCollectSoundPlayerFn)(uint32_t reward_index);
-#define KIRBY_COLLECT_SOUND_PLAYER_FN ((KirbyCollectSoundPlayerFn)0x08019E69u)
+#define KIRBY_COLLECT_SOUND_PLAYER_FN ((KirbyCollectSoundPlayerFn)KIRBY_FN_COLLECT_SOUND_PLAYER_THUMB)
 
 typedef void (*KirbyRequestAbilityTransitionFn)(void*, uint32_t);
-#define KIRBY_REQUEST_ABILITY_TRANSITION_FN ((KirbyRequestAbilityTransitionFn)0x080547C5u)
+#define KIRBY_REQUEST_ABILITY_TRANSITION_FN ((KirbyRequestAbilityTransitionFn)KIRBY_FN_REQUEST_ABILITY_TRANSITION_THUMB)
 
 typedef void (*KirbyStartAbilityTransitionFn)(void*);
-#define KIRBY_START_ABILITY_TRANSITION_FN ((KirbyStartAbilityTransitionFn)0x08054C0Du)
+#define KIRBY_START_ABILITY_TRANSITION_FN ((KirbyStartAbilityTransitionFn)KIRBY_FN_START_ABILITY_TRANSITION_THUMB)
 
 typedef void (*KirbyRefreshPaletteFn)(uint8_t player);
-/* Thumb entry for native sub_0803E558(u8), which rebuilds and uploads Kirby's OBJ palette. */
-#define KIRBY_REFRESH_PALETTE_FN ((KirbyRefreshPaletteFn)0x0803E559u)
+/* Thumb entry for native palette refresh (sub_0803E558 on USA), which rebuilds and uploads Kirby's OBJ palette. */
+#define KIRBY_REFRESH_PALETTE_FN ((KirbyRefreshPaletteFn)KIRBY_FN_REFRESH_KIRBY_PALETTE_THUMB)
 
 typedef void (*KirbyStartGameFn)(
     uint8_t mode,
@@ -1926,11 +1912,11 @@ typedef void (*KirbyStartGameFn)(
     const int32_t *positions,
     const uint32_t *flags
 );
-/* Thumb entry for native sub_080332BC, which creates the Kirby players. */
+/* Thumb entry for native single-player game start wrapper (creates Kirby players). */
 #define KIRBY_START_GAME_FN ap_copy_room_start
 
 typedef void (*KirbyGiveInvincibilityFn)(void *kirby, uint16_t duration);
-#define KIRBY_GIVE_INVINCIBILITY_FN ((KirbyGiveInvincibilityFn)0x0808324Du)
+#define KIRBY_GIVE_INVINCIBILITY_FN ((KirbyGiveInvincibilityFn)KIRBY_FN_GIVE_INVINCIBILITY_CANDY_THUMB)
 
 #define ABILITY_RANDOMIZATION_MODE_SHUFFLED 1u
 #define ABILITY_RANDOMIZATION_MODE_COMPLETELY_RANDOM 2u
@@ -1941,7 +1927,7 @@ typedef void (*KirbyGiveInvincibilityFn)(void *kirby, uint16_t duration);
 #define ABILITY_REROLL_SOURCE_KIND_NULL_SOURCE_PTR 2u
 #define ABILITY_REROLL_SOURCE_KIND_NON_EWRAM_SOURCE_PTR 3u
 #define ABILITY_REROLL_SOURCE_KIND_ABILITY_STATUE 4u
-#define ENEMY_ABILITY_TABLE_BASE_ADDR 0x35164Eu
+#define ENEMY_ABILITY_TABLE_BASE_ADDR KIRBY_TBL_ENEMY_ABILITY_BASE_OFFSET
 #define ENEMY_ABILITY_TABLE_STRIDE 0x18u
 #define OBJECT2_TYPE_OFFSET 0x82u
 
@@ -2277,7 +2263,7 @@ __attribute__((used)) void ap_on_commit_copy_ability_transition(void *kirby) {
     }
     pending = (volatile uint8_t*)((uintptr_t)kirby + KIRBY_TRANSITIONING_ABILITY_OFFSET);
     *pending = ap_statue_apply_final_gate(*pending, AP_ABILITY_GATE_MASK, AP_ABILITY_UNLOCK_MASK);
-    ((KirbyCommitAbilityFn)0x0805C619u)(kirby);
+    ((KirbyCommitAbilityFn)KIRBY_FN_COMMIT_ABILITY_TRANSITION_THUMB)(kirby);
 }
 
 /* Native CollectSprayPaint only ORs its ownership bit (katam/src/treasures.c).
@@ -2318,7 +2304,7 @@ typedef void (*WorldMapUnlockFn)(void);
  * patch_rom validates this exact USA table before installing the hook. */
 static __attribute__((noinline, long_call, section(".aphub")))
 void ap_dispatch_hub_unlock_callback(WorldMapUnlockFn unlock_fn) {
-    const volatile uint32_t *callbacks = (const volatile uint32_t*)0x0834BDBCu;
+    const volatile uint32_t *callbacks = (const volatile uint32_t*)KIRBY_TBL_HUB_UNLOCK_CALLBACKS;
     uint32_t door;
     for (door = 1u; door <= 15u; door++) {
         if ((uintptr_t)unlock_fn == callbacks[door - 1u]) {
@@ -2360,17 +2346,17 @@ static void ap_sync_active_kirby_health_from_vitality(void) {
 }
 
 /* Only a confirmed owned-paint menu action writes this saved marker. */
-#define AP_SAVED_PAINT_CHOICE (*(volatile uint16_t*)0x02038982u)
-#define KIRBY_SAVE_ID (*(volatile uint16_t*)0x0203AD48u)
-#define KIRBY_PRESSED_KEYS (*(volatile uint16_t*)0x030039FCu)
-#define KIRBY_MAIN_FLAGS (*(volatile uint32_t*)0x03002440u)
-#define KIRBY_BLD_CONTROL (*(volatile uint16_t*)0x030024E8u)
-#define KIRBY_BLD_Y (*(volatile uint16_t*)0x030024ECu)
-#define KIRBY_HUD_TASK (*(volatile uint32_t*)0x03000010u)
-#define KIRBY_MENU_SELECT_FN ((uint32_t (*)(uint8_t*))0x081447E1u)
-#define KIRBY_SAVE_WORLD_FN ((int16_t (*)(uint32_t, uint16_t))0x0800ACD5u)
-#define KIRBY_TRANSFORM_BG_PALETTE_FN ((void (*)(const uint16_t*, uint8_t, uint16_t))0x08158335u)
-#define KIRBY_LOAD_BG_PALETTE_FN ((void (*)(const uint16_t*, uint8_t, uint16_t))0x0803D21Du)
+#define AP_SAVED_PAINT_CHOICE (*(volatile uint16_t*)KIRBY_EWRAM_TREASURES_PAINT_CHOICE)
+#define KIRBY_SAVE_ID (*(volatile uint16_t*)KIRBY_EWRAM_SAVE_SLOT_ID)
+#define KIRBY_PRESSED_KEYS (*(volatile uint16_t*)KIRBY_IWRAM_PRESSED_KEYS)
+#define KIRBY_MAIN_FLAGS (*(volatile uint32_t*)KIRBY_IWRAM_MAIN_FLAGS)
+#define KIRBY_BLD_CONTROL (*(volatile uint16_t*)KIRBY_IWRAM_BLD_CNT)
+#define KIRBY_BLD_Y (*(volatile uint16_t*)KIRBY_IWRAM_BLD_Y)
+#define KIRBY_HUD_TASK (*(volatile uint32_t*)KIRBY_IWRAM_HUD_TASK)
+#define KIRBY_MENU_SELECT_FN ((uint32_t (*)(uint8_t*))KIRBY_FN_TREASURE_MENU_SELECT_THUMB)
+#define KIRBY_SAVE_WORLD_FN ((int16_t (*)(uint32_t, uint16_t))KIRBY_FN_SAVE_WRITE_SECTION_THUMB)
+#define KIRBY_TRANSFORM_BG_PALETTE_FN ((void (*)(const uint16_t*, uint8_t, uint16_t))KIRBY_FN_TRANSFORM_BG_PALETTE_THUMB)
+#define KIRBY_LOAD_BG_PALETTE_FN ((void (*)(const uint16_t*, uint8_t, uint16_t))KIRBY_FN_LOAD_BG_PALETTE_THUMB)
 
 static uint32_t ap_get_effective_starting_kirby_color(void) {
     uint32_t runtime = AP_MAILBOX_INIT_COOKIE == AP_MAILBOX_INIT_COOKIE_VALUE
@@ -2386,7 +2372,7 @@ __attribute__((used)) uint32_t ap_on_treasure_paint_selection(uint8_t *menu) {
     uint32_t index = menu[0x2A];
     if ((KIRBY_PRESSED_KEYS & 1u) && index < 40u && menu[2u + index]
         && KIRBY_SAVE_ID < 3u) {
-        uint32_t tag = ((const uint16_t*)0x08386A50u)[index * 2u];
+        uint32_t tag = ((const uint16_t*)KIRBY_TBL_COLLECTION_TREASURE_TAGS)[index * 2u];
         uint32_t paint = tag - 0x101u;
         if (tag == 0x100u || (ap_native_color_valid(paint)
             && (KIRBY_SPRAY_PAINT_FLAGS & (1u << paint)))) {
@@ -2461,7 +2447,7 @@ static void ap_apply_starting_kirby_color_config(void) {
      * RGB transformation flags can remain enabled throughout normal gameplay;
      * use the native loaders instead of treating those flags as an active fade. */
     if (hud < 0x03000000u || hud >= 0x03007FECu || (hud & 3u)
-        || *(volatile uint32_t*)(hud + 8u) != 0x08033B9Du
+        || *(volatile uint32_t*)(hud + 8u) != KIRBY_FN_HUD_TASK_MAIN_THUMB
         || ((KIRBY_BLD_CONTROL & 0x80u) && KIRBY_BLD_Y != 0u)
         || KIRBY_CURRENT_PLAYER != KIRBY_STARTING_COLOR_PLAYER
         || (DEMO_PLAYBACK_FLAGS & 0x12u)
@@ -2472,10 +2458,10 @@ static void ap_apply_starting_kirby_color_config(void) {
     KIRBY_PLAYER_COLOR_TABLE[KIRBY_STARTING_COLOR_PLAYER] = (uint8_t)desired_color;
     *(volatile uint8_t*)(kirby_addr + KIRBY_STRUCT_COLOR_OFFSET) = (uint8_t)desired_color;
     KIRBY_REFRESH_PALETTE_FN(KIRBY_STARTING_COLOR_PLAYER);
-    KIRBY_LOAD_BG_PALETTE_FN((const uint16_t*)(0x0834BB20u + desired_color * 32u), 0xF0u, 16u);
+    KIRBY_LOAD_BG_PALETTE_FN((const uint16_t*)(KIRBY_TBL_HUD_PALETTES + desired_color * 32u), 0xF0u, 16u);
     if (KIRBY_MAIN_FLAGS & 0x10000u) {
         /* The raw loader also preserves the resolved HUD row in its backup. */
-        KIRBY_TRANSFORM_BG_PALETTE_FN((const uint16_t*)0x02022300u, 0xF0u, 16u);
+        KIRBY_TRANSFORM_BG_PALETTE_FN((const uint16_t*)KIRBY_EWRAM_BG_PALETTE_STAGING, 0xF0u, 16u);
     }
     KIRBY_MAIN_FLAGS |= 1u; /* Native VBlank uploader consumes the BG sync flag. */
     AP_STARTING_KIRBY_COLOR_APPLIED = 1u;
@@ -2500,7 +2486,7 @@ static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_runtim
     kirby = ap_get_active_kirby_addr();
     task = *(volatile uint32_t*)(kirby + KIRBY_STRUCT_TASK_OFFSET);
     if (task < 0x03000000u || task > 0x03007FECu || (task & 3u)
-        || *(volatile uint32_t*)(task + 8u) != 0x0803EE19u
+        || *(volatile uint32_t*)(task + 8u) != KIRBY_FN_KIRBY_TASK_MAIN_THUMB
         || *(volatile uint16_t*)(task + 0x10u) != 0x3000u
         || *(volatile uint16_t*)(task + 2u) == 0u
         || *(volatile uint16_t*)(task + 4u) == 0u) return 0u;
@@ -2584,7 +2570,7 @@ static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_invinc
         && *(volatile int8_t*)(kirby_addr + KIRBY_STRUCT_HP_OFFSET) > 0
         && (*(volatile uint32_t*)(kirby_addr + 0xCu) & 0x40u) == 0u
         && ap_candy_room_supported(*(volatile uint16_t*)(kirby_addr + KIRBY_STRUCT_ROOM_OFFSET),
-                                   (const volatile uint16_t*)0x0835105Cu);
+                                   (const volatile uint16_t*)KIRBY_TBL_CANDY_EXCLUSION_ROOMS);
 }
 
 static void ap_grant_invincibility_candy(void) {
@@ -2687,11 +2673,11 @@ static void ap_trap_battery_drain(void) {
 
 /* The native input decoder reads gHeldKeys and derives Kirby's press edges.
  * Keep native room/boss/ability eligibility and cancellation authoritative. */
-#define HUB_HELD_KEYS (*(volatile uint16_t *)0x03002E90u)
+#define HUB_HELD_KEYS (*(volatile uint16_t *)KIRBY_IWRAM_HELD_KEYS)
 #define HUB_STATE_FN (*(volatile uint32_t *)(KIRBY_STRUCTS_ADDR + 0x78u))
-#define HUB_CALL_STATE 0x0805701Du
-#define HUB_CHARGE_STATE 0x080573D1u
-#define HUB_TAKEOFF_STATE 0x080575D9u
+#define HUB_CALL_STATE KIRBY_FN_HUB_CALL_STATE_THUMB
+#define HUB_CHARGE_STATE KIRBY_FN_HUB_CHARGE_STATE_THUMB
+#define HUB_TAKEOFF_STATE KIRBY_FN_HUB_TAKEOFF_STATE_THUMB
 #define HUB_EXT __attribute__((noinline, long_call, section(".aphub")))
 
 static HUB_EXT uint8_t ap_hub_pending_ready(void) {
@@ -2702,13 +2688,13 @@ static HUB_EXT uint8_t ap_hub_pending_ready(void) {
         || AP_IN_ITEM_ID != KIRBY_ITEM_ID_BASE_OFFSET + 300u) return 0u;
     if (!ap_runtime_ai_allows_gameplay()
         || (DEMO_PLAYBACK_FLAGS & 0x16u) != 0u
-        || (*(volatile uint32_t *)0x03002440u & 0x800u) != 0u
+        || (*(volatile uint32_t *)KIRBY_IWRAM_MAIN_FLAGS & 0x800u) != 0u
         || KIRBY_CURRENT_PLAYER != 0u
-        || *(volatile uint8_t *)0x0203AD30u != 1u) return 0u;
+        || *(volatile uint8_t *)KIRBY_EWRAM_NUM_HUMAN_PLAYERS != 1u) return 0u;
     hud = KIRBY_HUD_TASK;
     if (hud < 0x03000000u || hud >= 0x03007FECu || (hud & 3u)
-        || *(volatile uint32_t *)(hud + 8u) != 0x08033B9Du) return 0u;
-    if ((*(volatile uint8_t *)0x03000514u & 0x11u) != 0u
+        || *(volatile uint32_t *)(hud + 8u) != KIRBY_FN_HUD_TASK_MAIN_THUMB) return 0u;
+    if ((*(volatile uint8_t *)KIRBY_IWRAM_PAUSE_FLAGS & 0x11u) != 0u
         || *(volatile uint32_t *)(KIRBY_STRUCTS_ADDR + KIRBY_STRUCT_TASK_OFFSET) == 0u
         || *(volatile int8_t *)(KIRBY_STRUCTS_ADDR + KIRBY_STRUCT_HP_OFFSET) <= 0
         || animation == 39u || animation > 122u
@@ -2721,12 +2707,12 @@ static HUB_EXT uint8_t ap_hub_idle_ready(void) {
         && (*(volatile uint32_t *)(KIRBY_STRUCTS_ADDR + 0xCu) & 0x1000u) != 0u;
 }
 
-/* US retail m4a player/song tables. Progression uses the first native
- * effects player; useful/filler and trap use the second. Never start an AP
- * cue over a native effect already using its player. */
-#define AP_CUE_MPLAY_TABLE ((const uint32_t *)0x08B59EA0u)
-#define AP_CUE_SONG_TABLE ((const uint32_t *)0x08B59ED0u)
-#define AP_CUE_SONG_START ((void (*)(uint16_t))0x0815011Du)
+/* Retail m4a player/song tables (regional addresses). Progression uses the
+ * first native effects player; useful/filler and trap use the second. Never
+ * start an AP cue over a native effect already using its player. */
+#define AP_CUE_MPLAY_TABLE ((const uint32_t *)KIRBY_TBL_MPLAY_TABLE)
+#define AP_CUE_SONG_TABLE ((const uint32_t *)KIRBY_TBL_SONG_TABLE)
+#define AP_CUE_SONG_START ((void (*)(uint16_t))KIRBY_FN_M4A_SONG_NUM_START_THUMB)
 
 static HUB_EXT uint8_t ap_cue_mplay_busy(uint32_t player) {
     const volatile uint32_t *info = (const volatile uint32_t *)AP_CUE_MPLAY_TABLE[player * 3u];
@@ -2744,11 +2730,11 @@ static HUB_EXT uint8_t ap_receipt_cue_gameplay_ready(void) {
         && ap_runtime_ai_allows_gameplay()
         && !(DEMO_PLAYBACK_FLAGS & 0x76u)
         && !(KIRBY_MAIN_FLAGS & 0x4C00u)
-        && *(volatile uint32_t *)0x0203AD4Cu == 0u /* gInGameInterludeTask */
-        && KIRBY_CURRENT_PLAYER == 0u && *(volatile uint8_t *)0x0203AD30u == 1u
+        && *(volatile uint32_t *)KIRBY_EWRAM_IN_GAME_INTERLUDE_TASK == 0u /* gInGameInterludeTask */
+        && KIRBY_CURRENT_PLAYER == 0u && *(volatile uint8_t *)KIRBY_EWRAM_NUM_HUMAN_PLAYERS == 1u
         && hud >= 0x03000000u && hud < 0x03007FECu && !(hud & 3u)
-        && *(volatile uint32_t *)(hud + 8u) == 0x08033B9Du
-        && !(*(volatile uint8_t *)0x03000514u & 0x11u)
+        && *(volatile uint32_t *)(hud + 8u) == KIRBY_FN_HUD_TASK_MAIN_THUMB
+        && !(*(volatile uint8_t *)KIRBY_IWRAM_PAUSE_FLAGS & 0x11u)
         && *(volatile uint32_t *)(kirby + KIRBY_STRUCT_TASK_OFFSET) != 0u
         && *(volatile int8_t *)(kirby + KIRBY_STRUCT_HP_OFFSET) > 0
         && KIRBY_CURRENT_ROOM != 0u
@@ -2768,10 +2754,10 @@ const uint8_t gApNarcolepsyInfo[4] = {'A', 'P', 'N', '1'};
 #define KIRBY_ABILITY_UFO 14u
 #define KIRBY_ABILITY_MINI 23u
 #define KIRBY_ABILITY_MASTER 26u
-#define KIRBY_NATIVE_GROUNDED_IDLE 0x0803FF65u
-#define KIRBY_NATIVE_GROUNDED_WALK 0x080411E9u
-#define KIRBY_NATIVE_GROUNDED_RUN  0x08041B09u
-#define KIRBY_NATIVE_UFO_HOVER 0x0806A85Du
+#define KIRBY_NATIVE_GROUNDED_IDLE KIRBY_FN_KIRBY_GROUNDED_IDLE_THUMB
+#define KIRBY_NATIVE_GROUNDED_WALK KIRBY_FN_KIRBY_GROUNDED_WALK_THUMB
+#define KIRBY_NATIVE_GROUNDED_RUN  KIRBY_FN_KIRBY_GROUNDED_RUN_THUMB
+#define KIRBY_NATIVE_UFO_HOVER KIRBY_FN_KIRBY_UFO_HOVER_THUMB
 
 static HUB_EXT uint8_t ap_trap_narcolepsy(void) {
     uint32_t kirby = KIRBY_STRUCTS_ADDR; /* Only the local, human-controlled Kirby. */
@@ -2822,9 +2808,9 @@ static HUB_EXT uint8_t ap_trap_narcolepsy(void) {
     /* Bypass the final ownership gate for this one actor/state only. Nothing
      * is unlocked: native commit replaces this callback, and interruption or
      * death discards it together with any ordinary ability transition. */
-    *(volatile uint32_t *)(kirby + 0x78u) = 0x0805C619u;
+    *(volatile uint32_t *)(kirby + 0x78u) = KIRBY_FN_COMMIT_ABILITY_TRANSITION_THUMB;
     /* Native Master loss releases the global uniqueness latch. */
-    if (ability == KIRBY_ABILITY_MASTER) *(volatile uint8_t *)0x0203AD34u = 0u;
+    if (ability == KIRBY_ABILITY_MASTER) *(volatile uint8_t *)KIRBY_EWRAM_MASTER_SWORD_FLAG = 0u;
     return 1u;
 }
 
@@ -2875,7 +2861,7 @@ static HUB_EXT uint8_t ap_trap_random_teleport(void) {
     area = ap_native_area_for_room(source);
     if (area >= 9u
             || !ap_random_teleport_source_supported(source, area,
-                  *(volatile const uint16_t *)(0x089331ACu + 40u * source + 0x12u))
+                  *(volatile const uint16_t *)(KIRBY_TBL_ROOM_PROPS + 40u * source + 0x12u))
             || ability == KIRBY_ABILITY_SLEEP || ability == KIRBY_ABILITY_MINI
             || ability == KIRBY_ABILITY_MASTER || ability == KIRBY_ABILITY_UFO) return 1u;
     if (*(volatile uint32_t *)(kirby + 0x78u) != KIRBY_NATIVE_GROUNDED_IDLE
@@ -2936,7 +2922,7 @@ static HUB_EXT void ap_receipt_cue_poll(void) {
 }
 
 static AP_REWARD_FX uint8_t ap_show_incoming_reward(uint8_t art, uint32_t active) {
-    uintptr_t viewport = 0x0202353Cu;
+    uintptr_t viewport = KIRBY_EWRAM_VIEWPORT_P1;
     int32_t cx = *(const volatile int32_t*)viewport;
     int32_t cy = *(const volatile int32_t*)(viewport + 4u);
     int32_t x = *(const volatile int32_t*)(KIRBY_STRUCTS_ADDR + 0x40u);
@@ -2997,7 +2983,7 @@ HUB_EXT void ap_hub_tasks(void) {
         }
     }
     if (inject) HUB_HELD_KEYS = held | 0x200u;
-    ((void (*)(void))0x08152CF5u)();
+    ((void (*)(void))KIRBY_FN_TASKS_RUN_ALL_THUMB)();
     HUB_HELD_KEYS = held;
     /* Native TasksExec has already updated menu, transition and mixer state. */
     ap_receipt_cue_poll();
@@ -3356,9 +3342,9 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
  */
 void ap_draw_health_hud(uint8_t *kirby) {
     typedef void (*draw_fn)(uint8_t *);
-    ((draw_fn)0x0803518Du)(kirby);
+    ((draw_fn)KIRBY_FN_DRAW_HEALTH_HUD_THUMB)(kirby);
     int8_t capacity = *(volatile int8_t *)(kirby + 0x101u);
-    if ((*(volatile uint32_t *)0x0203AD10u & 0x10u) != 0u
+    if ((*(volatile uint32_t *)KIRBY_EWRAM_DEMO_PLAYBACK_FLAGS & 0x10u) != 0u
             || capacity < 1 || capacity > 10) {
         return;
     }

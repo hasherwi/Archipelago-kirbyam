@@ -3,13 +3,14 @@
 from hashlib import sha256
 
 from .data import data
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 RANDOM_TELEPORT_ITEM_ID = data.item_key_to_id["TRAP_RANDOM_TELEPORT"]
 RANDOM_TELEPORT_ITEM_NAME = data.items[RANDOM_TELEPORT_ITEM_ID].label
-RANDOM_TELEPORT_ROM_MARKER_OFFSET = 0x0100FFC4
+RANDOM_TELEPORT_ROM_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("random_teleport_info")
 RANDOM_TELEPORT_ROM_MARKER = b"APR2"
-RANDOM_TELEPORT_NONCE_ADDR = 0x0203B1C0
-RANDOM_TELEPORT_EPOCH_ADDR = 0x0203B1C4
+RANDOM_TELEPORT_NONCE_ADDR = DEFAULT_ROM_PROFILE.transport_addr("random_teleport_nonce")
+RANDOM_TELEPORT_EPOCH_ADDR = DEFAULT_ROM_PROFILE.transport_addr("random_teleport_epoch")
 
 
 # Priority mirrors are chosen only from items preceding this receipt.

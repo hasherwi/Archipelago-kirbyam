@@ -25,8 +25,9 @@ def test_shipping_switch_callback_and_initializer(tmp_path: Path) -> None:
     source = re.sub(r'register uint32_t (\w+) asm\("r[458]"\);', r'uint32_t \1 = 0;', source)
     source = source.replace('__asm__ volatile("mov %0, lr" : "=r"(caller_lr_snapshot));',
                             'caller_lr_snapshot = 0;')
-    source = source.replace('0x08039671u', '&fake_complete')
-    source = source.replace('0x0800ACD5u', '&fake_save').replace('0x08031CE5u', '&fake_network')
+    source = source.replace('KIRBY_FN_WORLD_MAP_TRANSITION_COMPLETE_THUMB', '&fake_complete')
+    source = source.replace('KIRBY_FN_SAVE_WRITE_SECTION_THUMB', '&fake_save')
+    source = source.replace('KIRBY_FN_WORLD_MAP_SAVE_TRIGGER_THUMB', '&fake_network')
     source = '''#define _GNU_SOURCE
 #include <sys/mman.h>
 #include <string.h>

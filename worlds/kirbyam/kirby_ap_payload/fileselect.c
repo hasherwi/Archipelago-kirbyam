@@ -1,11 +1,12 @@
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
-/* Native ROM 0x0813AD9C draws the three-file selector (and only its own
- * transition frames). Banks 3 and 7 are its unselected row labels/numbers
- * and completion medallions. File 1 keeps the native selected banks. */
-#define NATIVE_FILE_SELECT_DRAW ((void (*)(void *))0x0813AD9Du)
-#define NATIVE_OBJ_PALETTE ((volatile uint16_t *)0x03002C60u)
-#define NATIVE_MAIN_FLAGS (*(volatile uint32_t *)0x03002440u)
+/* Native file-selector renderer (0x0813AD9C on USA) draws the three-file menu
+ * (and only its own transition frames). Banks 3 and 7 are its unselected row
+ * labels/numbers and completion medallions. File 1 keeps the selected banks. */
+#define NATIVE_FILE_SELECT_DRAW ((void (*)(void *))KIRBY_FN_FILE_SELECT_DRAW_THUMB)
+#define NATIVE_OBJ_PALETTE ((volatile uint16_t *)KIRBY_IWRAM_OBJ_PALETTE_BUFFER)
+#define NATIVE_MAIN_FLAGS (*(volatile uint32_t *)KIRBY_IWRAM_MAIN_FLAGS)
 #define OBJ_PALETTE_SYNC (1u << 1)
 
 static void ap_file_select_mute_bank(unsigned bank)

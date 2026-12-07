@@ -25,17 +25,17 @@ import subprocess
 import sys
 import uuid
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 DEFAULT_WORLD_NAME = "kirbyam"
 KIRBY_GAME_NAME = "Kirby & The Amazing Mirror"
 DEFAULT_APCONTAINER_VERSION = 7
 
 
-def _augment_toolchain_path(base_env: dict[str, str]) -> dict[str, str]:
+def _augment_toolchain_path(base_env: Mapping[str, str]) -> dict[str, str]:
     """Return a child-process env with common Windows toolchain paths prepended."""
     env = dict(base_env)
     if os.name != "nt":
@@ -65,7 +65,7 @@ def _augment_toolchain_path(base_env: dict[str, str]) -> dict[str, str]:
 def load_json(path: Path) -> dict[str, Any]:
     try:
         with path.open("r", encoding="utf-8") as f:
-            return json.load(f)
+            return cast(dict[str, Any], json.load(f))
     except FileNotFoundError as e:
         raise SystemExit(
             f"Missing manifest: {path}\n"
@@ -194,6 +194,7 @@ _REQUIRED_PACKAGE_PATHS = (
     "reward_art_config.py",
     "reward_art_types.py",
     "rom.py",
+    "rom_profile.py",
     "rules.py",
     "runtime_session.py",
     "sanity_check.py",
@@ -232,6 +233,7 @@ _REQUIRED_PACKAGE_PATHS = (
     "data/phone_return.json",
     "data/regions/areas.json",
     "data/regions/rooms.json",
+    "rom_profiles/usa.json",
     "data/room_requirements.json",
     "data/traversal_capabilities.json",
     "data/traversal_source_scopes.json",
@@ -400,7 +402,7 @@ def _validate_runtime_members(archive: zipfile.ZipFile, names: set[str]) -> None
             raise ValueError(f"{name}: {exc}") from exc
 
 
-def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:
+def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:  # noqa: C901
     """Verify the staged bundle's integrity, member set, and runtime source syntax."""
     try:
         with zipfile.ZipFile(path) as archive:
@@ -511,7 +513,11 @@ def parse_args() -> argparse.Namespace:
         default=DEFAULT_APCONTAINER_VERSION,
         help="APContainer version fields written only into the packaged manifest.",
     )
-    p.add_argument("--skip-patch", action="store_true", help="Package the existing base ROM patch instead of rebuilding it.")
+    p.add_argument(
+        "--skip-patch",
+        action="store_true",
+        help="Package the existing base ROM patch instead of rebuilding it.",
+    )
     p.add_argument(
         "--source-type",
         choices=("file", "arg"),

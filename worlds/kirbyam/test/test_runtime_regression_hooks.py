@@ -87,7 +87,7 @@ def test_native_lever_lifecycle_and_final_ability_gate(tmp_path: Path) -> None:
     functions = "\n\n".join(_function(source, name) for name in names)
     functions = functions.replace('register uint32_t popup_obj_ptr asm("r8");',
                                   'uint32_t popup_obj_ptr = TEST_POPUP;')
-    functions = functions.replace('((KirbyCommitAbilityFn)0x0805C619u)', 'commit_native')
+    functions = functions.replace('((KirbyCommitAbilityFn)KIRBY_FN_COMMIT_ABILITY_TRANSITION_THUMB)', 'commit_native')
     harness = r'''
 #define _GNU_SOURCE
 #include <stdint.h>

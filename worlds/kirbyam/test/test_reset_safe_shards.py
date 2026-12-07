@@ -81,9 +81,14 @@ def test_payload_suppresses_native_rewards_for_exact_ap_minor_chests() -> None:
         re.DOTALL,
     )
     assert table_match is not None, "Payload must define AP-owned minor chest sources"
+    table_body = table_match.group(1)
+    if "#include \"generated_minor_chests.inc\"" in table_body:
+        inc_path = os.path.join(_WORLD_DIR, "kirby_ap_payload", "generated_minor_chests.inc")
+        with open(inc_path, "r", encoding="utf-8") as f:
+            table_body = f.read()
     payload_sources = {
         int(address, 16)
-        for address in re.findall(r"0x([0-9A-Fa-f]+)u", table_match.group(1))
+        for address in re.findall(r"0x([0-9A-Fa-f]+)u", table_body)
     }
     expected_sources = {
         0x08000000 + int(location["source_rom_offset"], 16)
@@ -205,7 +210,6 @@ def test_payload_applies_connection_items_and_excludes_their_unlocks_from_switch
 
     assert "ap_sync_hub_switch_flags_from_world_props" not in content
     assert "ap_restore_hub_switch_checks();" in content
-
 
 
 def test_hub_switch_contract_generator_uses_canonical_source() -> None:

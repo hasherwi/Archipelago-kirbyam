@@ -16,7 +16,12 @@ from .master_source import (
     CARROT_HUB, CARROT_KEY, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_SOURCE, CENTRAL_REGION,
     CENTRAL_RETURN_EVENT, MASTER719_CAPABILITY, MASTER719_NODES, MASTER719_PREFIX, RAINBOW_WEST_HUB,
 )
-from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES
+from .enemy_ability_data import (
+    ABILITY_NAME_TO_ID,
+    ABILITY_SOURCES,
+    ENEMY_ABILITY_TABLE_BASE_OFFSET,
+    GATEABLE_ENEMY_COPY_ABILITIES,
+)
 from .enemy_ability_runtime_patch import (
     COPY_ABILITY_ROOM,
     _STATUE_TABLES,
@@ -33,7 +38,9 @@ def load_capability_catalog(payload: Any) -> tuple[
 ]:
     """Validate authored capability facts without inferring unstated equipment."""
     if (not isinstance(payload, dict)
-            or set(payload) - {"schema", "underwater_attack_abilities", "capabilities", "logic_tiers", "movement_restrictions"}
+            or set(payload) - {
+                "schema", "underwater_attack_abilities", "capabilities", "logic_tiers", "movement_restrictions",
+            }
             or not {"schema", "underwater_attack_abilities", "capabilities"} <= payload.keys()
             or type(payload["schema"]) is not int or payload["schema"] != 1):
         raise ValueError("Unsupported traversal capability catalog")
@@ -78,6 +85,8 @@ def load_capability_catalog(payload: Any) -> tuple[
 
 
 _CAPABILITY_CATALOG = load_json_data("traversal_capabilities.json")
+if not isinstance(_CAPABILITY_CATALOG, dict):
+    raise ValueError("Unsupported traversal capability catalog")
 (CAPABILITY_ABILITIES, ROOM_SCOPED_CAPABILITIES, ROOM_SCOPED_ATTACK_WATER_STATES,
  CAPABILITY_CONSUMED_ABILITIES, UNDERWATER_ATTACK_ABILITIES) = load_capability_catalog(_CAPABILITY_CATALOG)
 
@@ -201,7 +210,7 @@ class SourcePolicy:
             if not source.can_be_swallowed:
                 return Grant(frozenset())
             address, native_name = source.addresses[0], source.default_ability_name
-            native_type = (address - 0x35164E) // 24
+            native_type = (address - ENEMY_ABILITY_TABLE_BASE_OFFSET) // 24
             config_word = int.from_bytes(
                 self.source_config[4 + 4 * (native_type // 32):8 + 4 * (native_type // 32)], "little"
             )
@@ -505,8 +514,8 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
         if route.capability == "underwater_block_hit" and route.water_state != "swimming":
             raise ValueError("An underwater block hit needs swimming attack state")
         if (route.capability in {"frozen_enemy_hit", "metal_throw", "bomb_110_upper_normal_spit",
-                                "mirra_117_upper_payload", "mirra_117_lower_payload",
-                                "normal_534_twister_payload", "normal_534_dee_payload"}) != (
+                                 "mirra_117_upper_payload", "mirra_117_lower_payload",
+                                 "normal_534_twister_payload", "normal_534_dee_payload"}) != (
             route.uses_object is not None
         ):
             raise ValueError("A projectile hit needs a physical target object and no unrelated capability")
@@ -659,7 +668,9 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
         visited.add(position)
         # Dropping is possible, but a dropped star is NOT a free initial source.
         if position.equipped != "Normal":
-            queue.append(Position(position.node, "Normal", position.opened, position.consumed, position.expired, position.active))
+            queue.append(Position(
+                position.node, "Normal", position.opened, position.consumed, position.expired, position.active,
+            ))
         # Acquiring a source replaces equipment; its successors depend only on
         # this physical phase and the fixed policy/permissions, not what is held.
         # Keep both phase sets: finite source use and opened barriers must never
@@ -678,18 +689,22 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                 if identity in position.consumed:
                     continue
                 consumed = position.consumed if source.renewable else position.consumed | {identity}
-                room = COPY_ABILITY_ROOM if node_by_key[source.node].room == COPY_ABILITY_ROOM else None
+                source_room: int | None = (
+                    COPY_ABILITY_ROOM if node_by_key[source.node].room == COPY_ABILITY_ROOM else None
+                )
                 grant = (policy.grant_choice(source.source_choices, permitted) if source.source_choices
-                         else source_grant(source.source_key, source.native_grants, room))
+                         else source_grant(source.source_key, source.native_grants, source_room))
                 # Ownership-filtered live pools can expand on later unlocks.
                 # A finite guarantee must survive that expansion; renewable
                 # documented retries below retain the actual runtime pool.
-                raw_key = (source.source_key, source.native_grants, room)
+                raw_key = (source.source_key, source.native_grants, source_room)
                 if source.source_choices:
                     raw_grant = policy.grant_choice(source.source_choices, lambda _: True)
                 else:
                     if raw_key not in raw_grants:
-                        raw_grants[raw_key] = grant_at(source.source_key, source.native_grants, room, lambda _: True)
+                        raw_grants[raw_key] = grant_at(
+                            source.source_key, source.native_grants, source_room, lambda _: True,
+                        )
                     raw_grant = raw_grants[raw_key]
                 bounded = not raw_grant.can_fail and grant.abilities == raw_grant.abilities
                 abilities = grant.guaranteed if bounded else frozenset()
@@ -698,11 +713,15 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                     abilities = grant.abilities
                     assumptions.add(source.retry_evidence)
                 for granted_ability in abilities:
-                    queue.append(Position(position.node, granted_ability, position.opened, consumed, position.expired, position.active))
+                    queue.append(Position(
+                        position.node, granted_ability, position.opened, consumed, position.expired, position.active,
+                    ))
                 if bounded and not grant.can_fail and grant.abilities and not abilities:
                     # Player receives one of these, not all of them. Retain the
                     # uncertainty: a subsequent edge must work for EVERY outcome.
-                    queue.append(Position(position.node, grant.abilities, position.opened, consumed, position.expired, position.active))
+                    queue.append(Position(
+                        position.node, grant.abilities, position.opened, consumed, position.expired, position.active,
+                    ))
         equipment = position.equipment_outcomes
         stale = position.carried_room_transitions > STANDARD_CARRY_LIMIT
         for route in outgoing[position.node]:
@@ -902,7 +921,7 @@ def _validate_metal_evidence(row: Mapping[str, Any]) -> None:
         raise ValueError("Metal routes need move and geometry evidence for every allowed ability")
 
 
-def _compile_route(row: Mapping[str, Any], area_keys: bool) -> Route:
+def _compile_route(row: Mapping[str, Any], area_keys: bool) -> Route:  # noqa: C901
     if set(row) - {
         "from", "to", "capability", "opens", "items", "area_key_items", "evidence",
         "allowed_abilities", "recover_dropped_ability", "room_transition",
@@ -995,7 +1014,8 @@ def _compile_placement(row: Mapping[str, Any]) -> Placement:
     if row.get("retry_evidence") and not row.get("renewable"):
         raise ValueError("Retry evidence requires a renewable source")
     native_grants = row.get('native_grants', [])
-    if (not isinstance(native_grants, list) or any(not isinstance(name, str) or name not in _NATIVE_EQUIPMENT for name in native_grants)
+    if (not isinstance(native_grants, list)
+            or any(not isinstance(name, str) or name not in _NATIVE_EQUIPMENT for name in native_grants)
             or len(set(native_grants)) != len(native_grants)):
         raise ValueError('Native phase grants must be distinct native equipment names')
     if native_grants and row.get('source_choices'):

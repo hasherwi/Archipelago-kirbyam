@@ -33,6 +33,6 @@ AP_COPY_EXT void ap_phone_poll(void) {
 }
 AP_COPY_EXT uint32_t ap_phone_call_blocked(uintptr_t kirby) {
     return ap_phone_blocks_initiation(AP_PHONE_CONFIG_ENABLED,
-        ap_copy_room_epoch(), ap_phone_owned(), kirby == 0x02020EE0u,
-        U16(kirby + 0x60u), U8(0x02021580u), U8(0x0203AD44u));
+        ap_copy_room_epoch(), ap_phone_owned(), kirby == KIRBY_EWRAM_KIRBYS,
+        U16(kirby + 0x60u), U8(KIRBY_EWRAM_KIRBY_PARTNER_STATE), U8(KIRBY_EWRAM_NUM_KIRBYS));
 }

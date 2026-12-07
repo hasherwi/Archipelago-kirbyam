@@ -2,6 +2,7 @@
 #define KIRBYAM_STATUE_ART_RUNTIME_H
 
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 
 #define AP_STATUE_ART_SIZE 128u
 
@@ -19,7 +20,7 @@ static inline uint8_t ap_statue_vram_address_is_valid(uint32_t address) {
 
 #define AP_STATUE_COPY_ROOM 970u
 #define AP_STATUE_QUESTION 0xFFu
-#define AP_STATUE_CUSTOM_ROM_ADDRESS 0x0900C600u
+#define AP_STATUE_CUSTOM_ROM_ADDRESS KIRBY_EXT_CUSTOM_STATUE_ART_TABLE
 #define AP_STATUE_CUSTOM_MARKER_FIRST 0x54535041u /* APST */
 #define AP_STATUE_CUSTOM_MARKER_LAST 0x00313041u /* A01\0 */
 #define AP_STATUE_CUSTOM_FRAME_COUNT 7u
@@ -40,7 +41,7 @@ static inline uint32_t ap_statue_custom_address(uint8_t index) {
     return index < AP_STATUE_CUSTOM_FRAME_COUNT ? AP_STATUE_CUSTOM_ROM_ADDRESS + 8u + index * AP_STATUE_ART_SIZE : 0u;
 }
 #define AP_STATUE_NATIVE_ANIM 0x384u
-#define AP_STATUE_NATIVE_TILES 0x087E63ECu
+#define AP_STATUE_NATIVE_TILES KIRBY_ART_STATUE_NATIVE_TILES
 #define AP_STATUE_SLOT_COUNT 19u
 
 struct ApStatueConfig {

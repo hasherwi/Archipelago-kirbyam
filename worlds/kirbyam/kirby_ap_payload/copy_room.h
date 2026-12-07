@@ -1,6 +1,7 @@
 #ifndef KIRBYAM_COPY_ROOM_H
 #define KIRBYAM_COPY_ROOM_H
 #include <stdint.h>
+#include "generated_rom_symbols.h"
 #define AP_COPY_EXT __attribute__((noinline, long_call, section(".aphub")))
 #define AP_COPY_ROOM_ITEM 3860500u
 #define AP_COPY_INVALID_SLOT 0xFFFFFFFFu
@@ -18,11 +19,11 @@ AP_COPY_EXT uint8_t ap_copy_room_complete_goal(uint32_t bit);
 struct ApCopyContext {
     uint32_t epoch, serial, slot, dirty, loaded_slot, task, owned, cookie, retry;
 };
-/* Following the four receipt visual words at 0x0203B1E0..1EF. */
-#define AP_PROGRESS_RESTORE_ADDRESS 0x0203B1F0u
-_Static_assert(AP_PROGRESS_RESTORE_ADDRESS + 8u <= 0x0203B200u,
+/* Following the four receipt visual words at KIRBY_TRANSPORT_VISUAL_MAILBOX..+0xF. */
+#define AP_PROGRESS_RESTORE_ADDRESS KIRBY_TRANSPORT_PROGRESS_RESTORE
+_Static_assert(AP_PROGRESS_RESTORE_ADDRESS + 8u <= KIRBY_TRANSPORT_RECEIPT_MAILBOX,
                "Progress restoration overlaps the end of the AP mailbox reservation");
-#define AP_COPY_CONTEXT ((volatile struct ApCopyContext *)0x0203B13Cu)
+#define AP_COPY_CONTEXT ((volatile struct ApCopyContext *)KIRBY_TRANSPORT_COPY_ROOM_CONTEXT)
 AP_COPY_EXT uint32_t ap_copy_room_epoch(void);
 AP_COPY_EXT uint32_t ap_copy_room_owned(void);
 AP_COPY_EXT uint32_t ap_copy_room_access_owned(uint32_t mask);

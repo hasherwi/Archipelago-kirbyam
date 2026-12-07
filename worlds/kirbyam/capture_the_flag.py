@@ -9,13 +9,14 @@ from BaseClasses import CollectionState, Location, LocationProgressType
 from .data import LocationCategory, data
 from .locations import location_enabled
 from .options import Goal
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 GOAL_EVENT = "Capture the Flag"
 FLAG_SLOT_KEY = "goal_flag_location_id"
-BOSS_FLAG_CONFIG_ROM_OFFSET = 0x1006FF4
+BOSS_FLAG_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("boss_flag_config")
 _BOSS_FLAG_INDEX = {entry.location_id: entry.bit_index for entry in data.locations.values()
                     if entry.category == LocationCategory.BOSS_DEFEAT and entry.bit_index is not None}
 

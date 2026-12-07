@@ -5,15 +5,17 @@ from typing import Any, Callable
 
 from . import runtime_session as runtime
 from .data import data
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 COPY_ROOM_ITEM_ID = data.item_key_to_id["COPY_ABILITY_ROOM_ACCESS"]
 COPY_ROOM_ITEM_LABEL = data.items[COPY_ROOM_ITEM_ID].label
 COPY_ROOM_PROTOCOL_VERSION = 2
-COPY_ROOM_MARKER_OFFSET = 0x100FFD4
+COPY_ROOM_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("copy_room_info")
 COPY_ROOM_MARKER = b"APCPY04\0"
-COPY_ROOM_CONTEXT_ADDRESS = 0x0203B13C
-COPY_ROOM_REQUEST_ADDRESS = 0x0203B160
-PROGRESS_RESTORE_ADDRESS = 0x0203B1F0
+COPY_ROOM_CONTEXT_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("copy_room_context")
+COPY_ROOM_REQUEST_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("copy_room_request")
+PROGRESS_RESTORE_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("progress_restore")
+AUTH_TOKEN_OFFSET = DEFAULT_ROM_PROFILE.linker.auth_token_offset
 
 
 def copy_room_slot_version(slot: dict[str, Any]) -> int:
@@ -81,10 +83,10 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         return False
     if len(auth) != 16:
         return False
-    raw = await runtime.read(ctx.bizhawk_ctx, [
-        (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"), (0xF00000, 16, "ROM")])
-    fence = await runtime.read(ctx.bizhawk_ctx, [
-        (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), (0xF00000, 16, "ROM")])
+    raw = await runtime.read(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
+        (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"), (AUTH_TOKEN_OFFSET, 16, "ROM")])
+    fence = await runtime.read(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
+        (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), (AUTH_TOKEN_OFFSET, 16, "ROM")])
     if (session != _session(ctx) or ctx.slot_data is not slot or not history_ready(ctx)
             or any(type(slot.get(key, missing)) is not type(value) or slot.get(key, missing) != value
                    for key, value in grant_config.items())
@@ -98,10 +100,10 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         return True
     # The native handler checks the epoch, selected/loaded file, live task and
     # saved seed identity again. Publish request epoch last, never write WORLD.
-    return await runtime.guarded_write(ctx.bizhawk_ctx, [
+    return bool(await runtime.guarded_write(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
         (COPY_ROOM_REQUEST_ADDRESS + 4, (1).to_bytes(4, "little"), "System Bus"),
         (COPY_ROOM_REQUEST_ADDRESS, snapshot.epoch.to_bytes(4, "little"), "System Bus"),
     ], [
         (COPY_ROOM_CONTEXT_ADDRESS, bytes(fence[0]), "System Bus"),
-        (0xF00000, auth, "ROM"),
-    ])
+        (AUTH_TOKEN_OFFSET, auth, "ROM"),
+    ]))

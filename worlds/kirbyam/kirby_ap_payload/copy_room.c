@@ -3,29 +3,28 @@
 #define U32(a) (*(volatile uint32_t *)(a))
 #define U16(a) (*(volatile uint16_t *)(a))
 #define U8(a) (*(volatile uint8_t *)(a))
-#define RECORD ((volatile uint32_t *)0x02028C68u)
-#define AUTH ((const volatile uint32_t *)0x08F00000u)
+/* Native WORLD save record (words 22..26) paired with the seed auth token. */
+#define RECORD ((volatile uint32_t *)KIRBY_EWRAM_WORLD_PROPS_AUTH_RECORD)
+#define AUTH ((const volatile uint32_t *)KIRBY_AUTH_TOKEN_ADDR)
 #define CTX AP_COPY_CONTEXT
 #define COOKIE 0x43504332u
-#define SAVE_SLOT U16(0x0203AD48u)
-#define FLAGS U32(0x0203AD10u)
-#define LOCAL U8(0x0203AD3Cu)
-#define HUMANS U8(0x0203AD30u)
-#define KIRBY 0x02020EE0u
-#define INCOMING_FLAG U32(0x0203B004u)
-#define INCOMING_ITEM U32(0x0203B008u)
-#define WORD18 U32(0x02028C58u)
+#define SAVE_SLOT U16(KIRBY_EWRAM_SAVE_SLOT_ID)
+#define FLAGS U32(KIRBY_EWRAM_DEMO_PLAYBACK_FLAGS)
+#define LOCAL U8(KIRBY_EWRAM_CURRENT_PLAYER)
+#define HUMANS U8(KIRBY_EWRAM_NUM_HUMAN_PLAYERS)
+#define KIRBY KIRBY_EWRAM_KIRBYS
+#define INCOMING_FLAG U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x04u)
+#define INCOMING_ITEM U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x08u)
+#define WORD18 U32(KIRBY_EWRAM_WORLD_PROPS_COPY_ROOM_WORD)
 /* WORLD word 21 shares the full seed token in words 22..25. Do not
  * alias native words 1..15, Copy Room word 18, or goal/switch records. */
-#define PROGRESS U32(0x02028C64u)
+#define PROGRESS U32(KIRBY_EWRAM_WORLD_PROPS_PROGRESS_WORD)
 #define PROGRESS_TAG 0xA8000000u
 #define PROGRESS_SLOT_SHIFT 24u
 #define PROGRESS_BITS 0x007FFFFFu
-#define INCOMING_FLAG U32(0x0203B004u)
-#define INCOMING_ITEM U32(0x0203B008u)
-#define REQUEST ((volatile uint32_t *)0x0203B160u)
+#define REQUEST ((volatile uint32_t *)KIRBY_TRANSPORT_COPY_ROOM_REQUEST)
 #define PROGRESS_RESTORE ((volatile uint32_t *)AP_PROGRESS_RESTORE_ADDRESS)
-#define NATIVE_SAVE ((int16_t (*)(uint32_t,uint16_t))0x0800ACD5u)
+#define NATIVE_SAVE ((int16_t (*)(uint32_t,uint16_t))KIRBY_FN_SAVE_WRITE_SECTION_THUMB)
 
 __attribute__((used,section(".apcopyinfo")))
 const char ap_copy_room_marker[8] = "APCPY04";
@@ -53,7 +52,7 @@ static AP_COPY_EXT uint8_t live_task(uint32_t task) {
     uint32_t payload;
     uint16_t offset, flags;
     if (!task || task < 0x03000000u || task > 0x03007FECu || (task & 3u)
-        || U32(task+8u) != 0x0803EE19u || U16(task+0x10u) != 0x3000u
+        || U32(task+8u) != KIRBY_FN_KIRBY_TASK_MAIN_THUMB || U16(task+0x10u) != 0x3000u
         || !U16(task+2u) || !U16(task+4u)) return 0u;
     flags=U16(task+0x12u); offset=U16(task+6u);
     if ((flags & 1u) || !offset) return 0u;
@@ -145,7 +144,7 @@ AP_COPY_EXT int16_t ap_copy_room_load(uint32_t kind, uint16_t slot) {
     int16_t result;
     initialize();
     if (kind==1u) { abandon_progress_offer(); deactivate(); CTX->loaded_slot=AP_COPY_INVALID_SLOT; }
-    result=((int16_t (*)(uint32_t,uint16_t))0x0800A91Du)(kind,slot);
+    result=((int16_t (*)(uint32_t,uint16_t))KIRBY_FN_SAVE_LOAD_SECTION_THUMB)(kind,slot);
     if (kind==1u && result==0 && slot<=2u) {
         CTX->loaded_slot=slot;
         ap_project_hub_doors(progress_for_slot(slot));
@@ -155,7 +154,7 @@ AP_COPY_EXT int16_t ap_copy_room_load(uint32_t kind, uint16_t slot) {
 AP_COPY_EXT void ap_copy_room_clear(uint32_t kind) {
     initialize();
     if (kind==1u) { abandon_progress_offer(); deactivate(); CTX->loaded_slot=AP_COPY_INVALID_SLOT; }
-    ((void (*)(uint32_t))0x0800AC01u)(kind);
+    ((void (*)(uint32_t))KIRBY_FN_SAVE_CLEAR_SECTION_THUMB)(kind);
     if (kind==1u && SAVE_SLOT<=2u) CTX->loaded_slot=SAVE_SLOT;
 }
 /* Only the two Adventure starts use this wrapper. Native file selection,
@@ -164,7 +163,7 @@ AP_COPY_EXT void ap_copy_room_start(uint8_t humans, uint8_t local, const uint16_
                                    const int32_t *positions, const uint32_t *spawn) {
     uint32_t task;
     initialize(); deactivate();
-    ((void (*)(uint8_t,uint8_t,const uint16_t*,const int32_t*,const uint32_t*))0x080332BDu)(
+    ((void (*)(uint8_t,uint8_t,const uint16_t*,const int32_t*,const uint32_t*))KIRBY_FN_START_SINGLE_PLAYER_GAME_THUMB)(
         humans,local,rooms,positions,spawn);
     task=U32(KIRBY+0xCCu);
     if (SAVE_SLOT>2u || CTX->loaded_slot!=SAVE_SLOT || (FLAGS&0x76u)
@@ -217,9 +216,9 @@ AP_COPY_EXT void ap_copy_room_poll(void) {
 AP_COPY_EXT uint32_t *ap_copy_room_state(uint32_t kind, uint32_t index, uint32_t player) {
     if (kind==2u && index==18u) {
         WORD18=ap_copy_room_owned();
-        return (uint32_t *)0x02028C58u;
+        return (uint32_t *)KIRBY_EWRAM_WORLD_PROPS_COPY_ROOM_WORD;
     }
-    return ((uint32_t *(*)(uint32_t,uint32_t,uint32_t))0x08002889u)(kind,index,player);
+    return ((uint32_t *(*)(uint32_t,uint32_t,uint32_t))KIRBY_FN_WORLD_PROPS_ENTRY_THUMB)(kind,index,player);
 }
 
 /* Report only a newly recorded completion. The visual caller must not

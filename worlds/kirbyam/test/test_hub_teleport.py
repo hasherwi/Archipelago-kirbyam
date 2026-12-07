@@ -57,8 +57,8 @@ def test_actual_mailbox_and_hub_dispatch(tmp_path: Path, optimization: str) -> N
     assert source.count(lr_snapshot) == 1
     source = source.replace(lr_snapshot, 'caller_lr_snapshot = 0;')
     assert not re.search(r'\b(?:__asm__|asm)\s*\(', source)
-    source = source.replace('((KirbyWorldPropsEntryFn)0x08002889u)', 'native_world_props')
-    source = source.replace('((void (*)(void))0x08152CF5u)', 'native_tasks')
+    source = source.replace('((KirbyWorldPropsEntryFn)KIRBY_FN_WORLD_PROPS_ENTRY_THUMB)', 'native_world_props')
+    source = source.replace('((void (*)(void))KIRBY_FN_TASKS_RUN_ALL_THUMB)', 'native_tasks')
     harness = (Path(__file__).parent / 'native/hub_teleport_host.c').read_text()
     source += '\nvoid ap_after_tasks(void) { ap_hub_tasks(); }\n'
     source = harness.replace('/* PAYLOAD */', source)

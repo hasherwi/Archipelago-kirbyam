@@ -1,0 +1,663 @@
+{
+  "schema_version": 1,
+  "region": "usa",
+  "description": "Kirby & The Amazing Mirror (USA, Rev 0, AGB-B8KE) baseline ROM profile for native payload compilation and patching.",
+  "provenance": {
+    "decomp_repo": "katam",
+    "rom_title": "AGB KIRBY AM",
+    "game_code": "B8KE",
+    "maker_code": "01",
+    "software_version": 0,
+    "expected_rom_size": "0x01000000",
+    "crc32": "9F2A3048",
+    "md5": "DF5EFE075B35859529EBF82A4D824458",
+    "sha1": "274b102b6d940f46861a92b4e65f89a51815c12c",
+    "sha256": "cfb194cd0cb373787094a962852e3e564fb2ecdb0609fe065afdd8de3f4e11f1"
+  },
+  "linker": {
+    "rom_base": "0x08000000",
+    "payload_offset": "0x0015DB00",
+    "payload_legacy_offset": "0x0015E000",
+    "payload_max_size": "0x1BA0",
+    "ap_config_addr": "0x0815F688",
+    "extension_offset": "0x01000000",
+    "extension_addr": "0x09000000",
+    "extension_limit": "0x00010000",
+    "auth_token_addr": "0x08F00000",
+    "extension_slots": {
+      "hub_info": "0x09000008",
+      "goal_info": "0x09000010",
+      "full_completion_info": "0x09000018",
+      "receipt_cue_info": "0x09000020",
+      "receipt_visual_info": "0x09000028",
+      "boss_flag_config": "0x09006FF4",
+      "candy912_config": "0x09006FF8",
+      "retain_ability_config": "0x09006FFC",
+      "shard_anim_table": "0x09007000",
+      "area_key_art_table": "0x0900C000",
+      "custom_statue_art_table": "0x0900C600",
+      "collectible_art_table": "0x0900D000",
+      "world_statue_art_table": "0x0900E388",
+      "world_statue_logo": "0x0900ED10",
+      "world_statue_config": "0x0900EE00",
+      "reward_art_config": "0x0900F000",
+      "visit_room_art_config": "0x0900FFBC",
+      "narcolepsy_info": "0x0900FFC0",
+      "random_teleport_info": "0x0900FFC4",
+      "phone_config": "0x0900FFC8",
+      "phone_config_enabled": "0x0900FFD0",
+      "copy_room_info": "0x0900FFD4",
+      "enemy_source_config": "0x0900FFDC"
+    }
+  },
+  "ram_transport": {
+    "mailbox_base": "0x0203B000",
+    "copy_room_context": "0x0203B13C",
+    "copy_room_request": "0x0203B160",
+    "phone_context": "0x0203B170",
+    "phone_request": "0x0203B180",
+    "battery_context": "0x0203B190",
+    "goal_run": "0x0203B1A4",
+    "cue_mailbox": "0x0203B1B0",
+    "random_teleport_nonce": "0x0203B1C0",
+    "random_teleport_epoch": "0x0203B1C4",
+    "visual_mailbox": "0x0203B1E0",
+    "progress_restore": "0x0203B1F0",
+    "receipt_mailbox": "0x0203B200"
+  },
+  "ram_native": {
+    "ewram": {
+      "ewram_task_heap_start": "0x02000008",
+      "ewram_task_heap_end": "0x02020080",
+      "kirbys": "0x02020EE0",
+      "kirby_p1_lives": "0x02020FE2",
+      "kirby_partner_state": "0x02021580",
+      "bg_palette_backup": "0x02022120",
+      "bg_palette_staging": "0x02022300",
+      "room_visit_manager": "0x02022930",
+      "level_info_base": "0x02023530",
+      "viewport_p1": "0x0202353C",
+      "current_room": "0x02023B28",
+      "boss_mirror_table": "0x02028C14",
+      "world_props_copy_room_word": "0x02028C58",
+      "world_props_progress_word": "0x02028C64",
+      "world_props_auth_record": "0x02028C68",
+      "world_props_saved_checks": "0x02028C7C",
+      "visited_doors": "0x02028CA0",
+      "treasures_small_chests": "0x02038960",
+      "treasures_shards": "0x02038970",
+      "treasures_spray_paints": "0x02038974",
+      "treasures_music": "0x02038978",
+      "treasures_big_chests": "0x0203897C",
+      "treasures_vitality": "0x02038980",
+      "treasures_paint_choice": "0x02038982",
+      "demo_playback_flags": "0x0203AD10",
+      "player_color_table": "0x0203AD1C",
+      "link_state": "0x0203AD24",
+      "ai_kirby_state": "0x0203AD2C",
+      "num_human_players": "0x0203AD30",
+      "master_sword_flag": "0x0203AD34",
+      "current_player": "0x0203AD3C",
+      "num_kirbys": "0x0203AD44",
+      "save_slot_id": "0x0203AD48",
+      "in_game_interlude_task": "0x0203AD4C",
+      "selected_color": "0x0203ADE0",
+      "ewram_source_max": "0x0203FFDC"
+    },
+    "iwram": {
+      "hud_task": "0x03000010",
+      "pause_flags": "0x03000514",
+      "main_flags": "0x03002440",
+      "vram_tile_slots": "0x03002488",
+      "bld_cnt": "0x030024E8",
+      "bld_y": "0x030024EC",
+      "empty_task": "0x03002500",
+      "vram_heap_base": "0x03002540",
+      "obj_palette_buffer": "0x03002C60",
+      "held_keys": "0x03002E90",
+      "tile_upload_ring": "0x03002EC0",
+      "current_task": "0x030035D0",
+      "sprite_anim_ctx": "0x03003674",
+      "bg_palette_work": "0x030037A0",
+      "tile_upload_head": "0x030039A4",
+      "pressed_keys": "0x030039FC",
+      "iwram_task_heap_start": "0x03003A24",
+      "iwram_task_heap_end": "0x03006024",
+      "tile_upload_tail": "0x03006078",
+      "vram_segments": "0x030064B0"
+    }
+  },
+  "rom_functions": {
+    "break_tile": "0x08001408",
+    "get_collision_tile": "0x080023E4",
+    "get_special_tile": "0x080025AC",
+    "check_spawn_slot": "0x080027E8",
+    "world_props_entry": "0x08002888",
+    "increment_room_counter": "0x080029F4",
+    "record_room_visit": "0x08002A80",
+    "special_door_visited": "0x08002BA8",
+    "object_spawner_main": "0x0800A6E8",
+    "spawn_object_template": "0x0800A868",
+    "save_load_section": "0x0800A91C",
+    "save_clear_section": "0x0800AC00",
+    "save_write_section": "0x0800ACD4",
+    "chest_wait_callback": "0x0800AEB0",
+    "chest_item_popup_create": "0x0800B414",
+    "chest_init_callback": "0x0800BD4C",
+    "chest_open_callback": "0x0800BD9C",
+    "warp_star_transition": "0x0800C084",
+    "goal_landed_callback": "0x0800D2E0",
+    "goal_start_callback": "0x0800DCAC",
+    "goal_return_callback": "0x0800DE20",
+    "bomb_block_chain": "0x0800E0E4",
+    "collect_sound_player": "0x08019E68",
+    "get_vitality_count": "0x08019F0C",
+    "mirror_shard_update": "0x0801BE4C",
+    "area_door_decoration": "0x0802B2F4",
+    "world_map_save_trigger": "0x08031CE4",
+    "start_single_player_game": "0x080332BC",
+    "hud_task_main": "0x08033B9C",
+    "draw_health_hud": "0x0803518C",
+    "world_map_transition_complete": "0x08039670",
+    "load_bg_palette": "0x0803D21C",
+    "effect_object_destructor": "0x0803DCCC",
+    "clear_effect_object": "0x0803E3B0",
+    "refresh_kirby_palette": "0x0803E558",
+    "kirby_task_main": "0x0803EE18",
+    "kirby_grounded_idle": "0x0803FF64",
+    "kirby_grounded_walk": "0x080411E8",
+    "kirby_grounded_run": "0x08041B08",
+    "kirby_recovery_hop": "0x0804CE74",
+    "cannon_board_helper": "0x080510EC",
+    "request_ability_transition": "0x080547C4",
+    "start_ability_transition": "0x08054C0C",
+    "explicit_room_transition": "0x080551FC",
+    "goal_doorway_transition": "0x080562D0",
+    "hub_call_state": "0x0805701C",
+    "hub_charge_state": "0x080573D0",
+    "hub_takeoff_state": "0x080575D8",
+    "kirby_start_water_movement": "0x08059810",
+    "button_special_transition": "0x0805BC78",
+    "commit_ability_transition": "0x0805C618",
+    "kirby_ufo_hover_start": "0x0806A798",
+    "kirby_ufo_hover": "0x0806A85C",
+    "effect_object_post_update": "0x0806FAC8",
+    "effect_sprite_init": "0x080709F8",
+    "give_invincibility_candy": "0x0808324C",
+    "boss_already_owned_reward": "0x08088A38",
+    "create_effect_object": "0x0808B62C",
+    "object_task_main": "0x08099B80",
+    "object_reload_sprite": "0x0809A630",
+    "object_init_sprite": "0x0809F3E0",
+    "unknown83_transport_update": "0x080A9BB4",
+    "world_statue_setup": "0x080AA4EC",
+    "small_switch_dispatch": "0x08119B3C",
+    "file_select_draw": "0x0813AD9C",
+    "treasure_menu_select": "0x081447E0",
+    "title_screen_main": "0x08149DC0",
+    "title_screen_destroy": "0x0814A1C8",
+    "m4a_song_num_start": "0x0815011C",
+    "task_create": "0x08152B00",
+    "task_destroy": "0x08152C3C",
+    "tasks_run_all": "0x08152CF4",
+    "sprite_update": "0x08155128",
+    "sprite_palette_cmd": "0x08155400",
+    "sprite_display": "0x0815604C",
+    "oam_alloc": "0x08156D84",
+    "vram_alloc": "0x081570B0",
+    "vram_free": "0x08157190",
+    "transform_obj_palette": "0x0815828C",
+    "transform_bg_palette": "0x08158334"
+  },
+  "rom_tables": {
+    "collision_attributes": "0x082D88B8",
+    "hud_palettes": "0x0834BB20",
+    "hub_unlock_callbacks": "0x0834BDBC",
+    "hub_unlock_callback_stride": 12,
+    "hub_unlock_callback_first": "0x08126405",
+    "hub_unlock_callback_count": 15,
+    "candy_exclusion_rooms": "0x0835105C",
+    "candy_exclusion_room_ids": [999, 324, 710, 417, 822, 219, 516, 738, 129],
+    "regular_enemy_meter_table_offset": "0x003513E8",
+    "boss_meter_table_offset": "0x00351458",
+    "boss_health_table_offset": "0x00351530",
+    "dark_mind_form1_health_table_offset": "0x00351608",
+    "dark_mind_form1_meter_table_offset": "0x00351628",
+    "object2_metadata_table": "0x08351648",
+    "enemy_ability_table_base_offset": "0x0035164E",
+    "statue_ability_table_offsets": ["0x003538FC", "0x00353904", "0x0035390B", "0x0035390C"],
+    "collection_treasure_tags": "0x08386A50",
+    "room16_switch_timer_offset": "0x008C2708",
+    "room_props_offset": "0x009331AC",
+    "room_props_stride": "0x28",
+    "room_props_doors_idx_offset": "0x24",
+    "mplay_table": "0x08B59EA0",
+    "song_table": "0x08B59ED0",
+    "obj_palette_dispatch_offset": "0x00D60820",
+    "room_area_info_offset": "0x00D6CD0C",
+    "room_area_info_area_offset": "0x46",
+    "room_area_info_count": 1000,
+    "central_object_list_info_offset": "0x008B4CC0",
+    "central_native_templates_offset": "0x008B4AD8",
+    "central_native_preload_offset": "0x008B4CB8",
+    "central_template_size": "0x24",
+    "central_native_template_count": 13
+  },
+  "rom_hooks": {
+    "main_hook_offset": "0x00152696",
+    "boss_collect_shard_call_offset": "0x0001D952",
+    "minor_chest_collect_call_offset": "0x0000AFEC",
+    "bomb_attack_chain_call_offset": "0x00037180",
+    "minor_chest_reward_popup_hook_offset": "0x0000B9A4",
+    "minor_chest_reward_popup_expected_hex": "D4 6C 20 1C",
+    "big_chest_collect_call_offset": "0x0000B144",
+    "vitality_chest_collect_call_offset": "0x0000B0CC",
+    "spray_paint_chest_collect_call_offset": "0x0000B1D0",
+    "sound_player_chest_collect_call_offset": "0x0000B264",
+    "big_switch_unlock_call_offset": "0x00039EEE",
+    "door_to_hub_init_state_lookup_call_offset": "0x0002AD24",
+    "big_switch_init_state_lookup_call_offset": "0x001193C4",
+    "small_switch_effect_call_offset": "0x00119B98",
+    "expected_special_door_state_callsites": 5,
+    "expected_button_special_transition_callsites": 28,
+    "expected_explicit_room_transition_callsites": 8,
+    "expected_warp_star_transition_callsites": 3,
+    "expected_cannon_board_callsites": 4,
+    "cannon_board_routine_start": "0x08121B70",
+    "cannon_board_routine_end": "0x08121D70",
+    "unknown83_callback_pointer_offset": "0x000AA95C",
+    "expected_mirror_shard_callback_pointers": 1,
+    "automatic_transition_guard_offset": "0x0003FE10",
+    "automatic_transition_guard_return_rom_addr": "0x0803FE5A",
+    "automatic_transition_guard_expected_hex": "82 20 40 03 86 42 20 D1 A8 6D 80 21 C9 01 08 43",
+    "minny_swallow_call_offset": "0x0009C6AA",
+    "minny_swallow_prefix_hex": "2C 1C 84 34 21 78 30 1C",
+    "mini_star_call_offset": "0x0009C69C",
+    "mini_star_prefix_hex": "2C 1C 84 34 20 78 80 21 01 43 30 1C",
+    "statue_touch_callsite_start": "0x080AA588",
+    "statue_touch_callsite_end": "0x080AA618",
+    "expected_boss_already_owned_reward_callsites": 8,
+    "starting_color_start_game_call_offsets": ["0x00123EF2", "0x00124022"],
+    "big_chest_initializer_pointer_offset": "0x00352270",
+    "chest_popup_function_range": ["0x0000B97C", "0x0000BD4C"],
+    "ability_commit_installer_range": ["0x0005C11C", "0x0005C618"],
+    "chest_reward_art_callsite": "0x0000B3FE",
+    "big_switch_reward_art_callsite": "0x001199F6",
+    "room_visit_reward_art_callsite": "0x0005655C",
+    "boss_shard_art_hook_groups": [
+      {
+        "symbol": "ap_init_boss_shard_sprite_entry",
+        "native_function": "object_init_sprite",
+        "callsites": ["0x0001B9CE"]
+      },
+      {
+        "symbol": "ap_update_reward_or_statue_sprite_entry",
+        "native_function": "sprite_update",
+        "callsites": ["0x0009A884", "0x0009A8B0", "0x0009D868"]
+      },
+      {
+        "symbol": "ap_draw_reward_or_statue_sprite_entry",
+        "native_function": "sprite_display",
+        "callsites": ["0x0009A97E", "0x0009D8B8"]
+      }
+    ],
+    "world_statue_hook_groups": [
+      {
+        "symbol": "ap_init_world_statue_sprite_entry",
+        "native_function": "object_init_sprite",
+        "callsites": ["0x000AA4B0"]
+      },
+      {
+        "symbol": "ap_init_world_statue_grant_entry",
+        "native_function": "world_statue_setup",
+        "callsites": ["0x000AA4CE"]
+      },
+      {
+        "symbol": "ap_reload_world_statue_sprite_entry",
+        "native_function": "object_reload_sprite",
+        "callsites": ["0x00099E42"]
+      },
+      {
+        "symbol": "ap_update_reward_or_statue_sprite_entry",
+        "native_function": "sprite_update",
+        "callsites": ["0x0009A884", "0x0009A8B0", "0x0009D868"]
+      },
+      {
+        "symbol": "ap_draw_reward_or_statue_sprite_entry",
+        "native_function": "sprite_display",
+        "callsites": ["0x0009A97E", "0x0009D8B8"]
+      }
+    ],
+    "goal_game": {
+      "start_callback_pointer_offset": "0x0000C5F0",
+      "landed_callback_pointer_offset": "0x0000D2DC",
+      "doorway_transition_call_offset": "0x00055DF0"
+    },
+    "file_selector": {
+      "draw_offsets": [
+        "0x0013C666", "0x0013C6CC", "0x0013C808", "0x0013C8A0", "0x0013C9EA",
+        "0x0013CB50", "0x0013CC88", "0x0013CDB0", "0x00141D2C", "0x00141FEA",
+        "0x0014204E", "0x001420B2", "0x00142A80"
+      ],
+      "edits": [
+        {
+          "offset": "0x00138C96",
+          "expected_hex": "01 1C",
+          "replacement_hex": "C0 46",
+          "label": "initialize both selector cursor indices to File 1"
+        },
+        {
+          "offset": "0x0013CA3A",
+          "expected_hex": "04 28",
+          "replacement_hex": "02 28",
+          "label": "ignore native selector directional actions"
+        },
+        {
+          "offset": "0x0013CA50",
+          "expected_hex": "60 CA 13 08",
+          "replacement_hex": "E0 CA 13 08",
+          "label": "route file confirmation through the slot-0 guard"
+        },
+        {
+          "offset": "0x0013CAE0",
+          "expected_hex": "03 48 13 F0 1B FB A0 7A",
+          "replacement_hex": "A0 7A 00 28 14 D1 BB E7",
+          "label": "guard file confirmation"
+        }
+      ]
+    },
+    "title_badge_callbacks": [
+      {
+        "offset": "0x00149D7C",
+        "native_function": "title_screen_main",
+        "symbol": "ap_title_badge_main"
+      },
+      {
+        "offset": "0x00149D80",
+        "native_function": "title_screen_destroy",
+        "symbol": "ap_title_badge_destroy"
+      }
+    ],
+    "copy_room_native_calls": [
+      {
+        "native_function": "save_load_section",
+        "target_key": "copy_room_load_target",
+        "offsets": [
+          "0x00000222", "0x00000242", "0x00032384", "0x00138CB2", "0x0013CA80",
+          "0x00140430", "0x00141CA0", "0x00142638", "0x001428AE"
+        ]
+      },
+      {
+        "native_function": "save_clear_section",
+        "target_key": "copy_room_clear_target",
+        "offsets": [
+          "0x0000022E", "0x00000250", "0x00000270", "0x00025F9E", "0x00032390",
+          "0x00138D10", "0x0013CA8C", "0x0014043C", "0x00141CAC", "0x00142644",
+          "0x001428BA", "0x001429A6"
+        ]
+      },
+      {
+        "native_function": "world_props_entry",
+        "target_key": "copy_room_state_target",
+        "offsets": ["0x0001E5B2"]
+      }
+    ],
+    "copy_room_native_grant": {
+      "grant_offset": "0x0012630A",
+      "grant_expected_hex": "0F 2D 46 D1 02 20 12 21 00 22 DC F6 B8 FA 01 21 01 60",
+      "patch_offset": "0x0012630C",
+      "patch_replacement_hex": "46 E0",
+      "cleanup_offset": "0x0012639C",
+      "cleanup_expected_hex": "03 48 00 68 2C F0 4C FC 13 F7 64 F9"
+    },
+    "battery_sites": [
+      {"symbol": "ap_battery_hud_init", "offset": "0x000339FE", "expected_hex": "00783073", "return_lr": "0x08033A03"},
+      {"symbol": "ap_battery_hud_compare", "offset": "0x00033F06", "expected_hex": "12789042", "return_lr": "0x08033F0B"},
+      {"symbol": "ap_battery_hud_cache", "offset": "0x00034000", "expected_hex": "18782873", "return_lr": "0x08034005"},
+      {"symbol": "ap_battery_hud_alt_compare", "offset": "0x0003411C", "expected_hex": "20788142", "return_lr": "0x08034121"},
+      {"symbol": "ap_battery_hud_alt_cache", "offset": "0x0003415A", "expected_hex": "20783073", "return_lr": "0x0803415F"},
+      {"symbol": "ap_battery_hud_render", "offset": "0x00034D9A", "expected_hex": "00780128", "return_lr": "0x08034D9F"},
+      {"symbol": "ap_battery_refill_a", "offset": "0x0004FFE4", "expected_hex": "03200870", "return_lr": "0x0804FFE9"},
+      {"symbol": "ap_battery_refill_b", "offset": "0x000501AC", "expected_hex": "03202070", "return_lr": "0x080501B1"},
+      {"symbol": "ap_battery_death_a", "offset": "0x000501BA", "expected_hex": "01202070", "return_lr": "0x080501BF"},
+      {"symbol": "ap_battery_death_b", "offset": "0x0005082C", "expected_hex": "01200870", "return_lr": "0x08050831"},
+      {"symbol": "ap_battery_spend", "offset": "0x0005735A", "expected_hex": "01390170", "return_lr": "0x0805735F"},
+      {"symbol": "ap_battery_pickup", "offset": "0x001231F2", "expected_hex": "01300870", "return_lr": "0x081231F7"},
+      {"symbol": "ap_battery_goal_pickup", "offset": "0x0001B2E2", "expected_hex": "01300870", "return_lr": "0x0801B2E7"}
+    ],
+    "phone_gate": {
+      "entry_offset": "0x00056C2C",
+      "resume_thumb_addr": "0x08056C35",
+      "expected_hex": "F0 B5 47 46 80 B4 81 B0"
+    },
+    "area_object_spawn_sites": [
+      {"offset": "0x0000A19C", "adapter": "level", "expected_hex": "434BFA181278F8F724FB002870D1"},
+      {"offset": "0x0000A306", "adapter": "strip", "expected_hex": "154BFA181278F8F76FFA002800D0"},
+      {"offset": "0x0000A4B2", "adapter": "strip", "expected_hex": "154BFA181278F8F799F9002800D0"}
+    ],
+    "area_object_task_pointers": [
+      {"offset": "0x0000BE44", "native_function": "object_task_main", "symbol": "ap_area_warp_star_main"},
+      {"offset": "0x0001E300", "native_function": "object_task_main", "symbol": "ap_area_hub_mirror_main"},
+      {"offset": "0x0002AB38", "native_function": "object_task_main", "symbol": "ap_area_hub_mirror_main"},
+      {"offset": "0x00119D28", "native_function": "object_task_main", "symbol": "ap_area_mirror_main"},
+      {"offset": "0x0000A840", "native_function": "object_spawner_main", "symbol": "ap_area_spawn_main"}
+    ],
+    "area_door_decoration_sites": ["0x0002B2B8", "0x0002B446", "0x0002B48A"],
+    "area_door_decoration_scan_end": "0x00280000",
+    "hub_teleport": {
+      "scheduler_call_offset": "0x00151CF4",
+      "contracts": [
+        {
+          "start": "0x0003F324",
+          "end": "0x0003F46C",
+          "sha256": "bd420a33b1e8175c02ecc37c0d6f7f71ec989a5fb12c9d7b9dfcab0250f714f4"
+        },
+        {
+          "start": "0x00056E40",
+          "end": "0x000578E4",
+          "sha256": "73d6ac232300355a3d69012d2fc2e06aff888ff878e5a2f933838583c18dc9e3"
+        },
+        {
+          "start": "0x0005BEE8",
+          "end": "0x0005BF2C",
+          "sha256": "92931d3762d4ba7ecbb6762c9a367649bf6f1f74ff69285f864ebc45e20fb7b4"
+        }
+      ]
+    },
+    "health_hud_callsites": ["0x000339B2", "0x00033BF2", "0x00035A62"],
+    "treasure_paint_call_offset": "0x0014406C",
+    "initial_health_call_offset": "0x0003EB0E",
+    "initial_health_add_offset": "0x0003EB12",
+    "collection_menu_vitality_call_offset": "0x0014380A",
+    "color_extension": {
+      "hud_entry_offset": "0x0003D21C",
+      "hud_entry_expected_hex": "70 B5 04 1C 0D 1C 16 1C"
+    },
+    "receipt_sound": {
+      "start_signature_hex": "00 B5 00 04 07 4A 08 49",
+      "song_players": [[551, 1], [525, 2], [593, 2]]
+    },
+    "retain_ability": {
+      "damage_sites": [
+        {"offset": "0x0004A9C4", "expected_hex": "3a 49 70 18 02 78", "mov_kirby_hex": "30 1c", "label": "standard/elemental damage ability drop"},
+        {"offset": "0x0004AFE0", "expected_hex": "62 49 70 18 02 78", "mov_kirby_hex": "30 1c", "label": "banana-slip ability drop"},
+        {"offset": "0x0004D6E8", "expected_hex": "5a 49 60 18 02 78", "mov_kirby_hex": "20 1c", "label": "water-geyser landing ability drop"},
+        {"offset": "0x0004DC98", "expected_hex": "3c 49 70 18 02 78", "mov_kirby_hex": "30 1c", "label": "hazard-tile ability drop"},
+        {"offset": "0x0004EAA4", "expected_hex": "56 49 60 18 02 78", "mov_kirby_hex": "20 1c", "label": "grab-throw ability drop"},
+        {"offset": "0x0004EE50", "expected_hex": "56 49 60 18 02 78", "mov_kirby_hex": "20 1c", "label": "grab-splat ability drop"},
+        {"offset": "0x0004F528", "expected_hex": "5e 49 60 18 02 78", "mov_kirby_hex": "20 1c", "label": "grab-slam tumble ability drop"}
+      ],
+      "prologue_hooks": [
+        {"offset": "0x00059810", "expected_hex": "10 b5 81 b0 04 1c 62 30", "resume_thumb_addr": "0x08059819", "symbol": "ap_retain_water_entry", "label": "UFO water-entry guard"},
+        {"offset": "0x0004CE74", "expected_hex": "30 b5 04 1c a0 6d 02 21", "resume_thumb_addr": "0x0804CE7D", "symbol": "ap_retain_recovery_hop_entry", "label": "UFO recovery-hop guard"},
+        {"offset": "0x0006A798", "expected_hex": "10 b5 81 b0 04 1c 00 22", "resume_thumb_addr": "0x0806A7A1", "symbol": "ap_retain_ufo_hover_entry", "label": "UFO hover palette guard"}
+      ],
+      "hurt_anim_fixes": [
+        {"offset": "0x0034CA48", "label": "Sword/Master hurt body animation slot"},
+        {"offset": "0x0034CC30", "label": "Hammer hurt body animation slot"},
+        {"offset": "0x0034CDE4", "label": "Parasol hurt body animation slot"}
+      ]
+    }
+  },
+  "rom_assets": {
+    "chest_native_tiles": "0x0861F46C",
+    "shard_award_native_tiles": "0x0861FB6C",
+    "statue_native_tiles": "0x087E63EC",
+    "boss_shard_small_tile_sources": ["0x086249EC", "0x08624DAC"],
+    "boss_shard_large_tile_sources": [
+      "0x086247AC", "0x086248CC", "0x08624A4C", "0x08624B6C",
+      "0x08624C8C", "0x08624E0C", "0x08624F2C"
+    ],
+    "palette_base_offset": "0x004BB0EC",
+    "media_tiles_offset": "0x0062006C",
+    "shard_tiles_offset": "0x006247AC",
+    "aura_tiles_offset": "0x0061098C",
+    "phone_tiles_offset": "0x002ECD00",
+    "phone_pink_palette_offset": "0x0034BB20",
+    "switch_tiles_offset": "0x0062CFAC",
+    "lever_tiles_offset": "0x006201EC",
+    "statue_tiles_offset": "0x007E63EC",
+    "hub_board": {
+      "anim_pointer_offset": "0x00448FC4",
+      "attr_pointer_offset": "0x00479414",
+      "native_variants_offset": "0x0041E494",
+      "native_attrs_offset": "0x0046A744",
+      "native_script_offset": "0x0041E348",
+      "oam_base_offset": "0x004A108C",
+      "frame": 32,
+      "oam_first_entry": 137,
+      "script_tile_index": 43234
+    },
+    "chest_reward_art": {
+      "native_script_offset": "0x004219A8",
+      "native_tile_base": 45113,
+      "native_palette_index": 42
+    },
+    "boss_shard_script": {
+      "offset": "0x00422894",
+      "rows": [
+        [45779, 9, 3], [45788, 9, 5], [45797, 3, 5],
+        [45800, 9, 5], [45809, 9, 5], [45818, 9, 5],
+        [45827, 3, 5], [45830, 9, 5], [45839, 9, 2]
+      ]
+    },
+    "collectible_scripts": {
+      "media_script_offset": "0x00421C60",
+      "media_tile_index": 45209,
+      "sheet_script_offset": "0x00421E58",
+      "sheet_tile_index": 45213,
+      "area_script_offset": "0x00421FC0",
+      "area_tile_index": 45217,
+      "shard_static_script_offset": "0x00421BD0",
+      "shard_static_tile_index": 45169,
+      "shard_static_attrs_offset": "0x0046D528",
+      "shard_static_oam_offset": "0x004A7FE6",
+      "vitality_script_offset": "0x00421B50",
+      "vitality_tile_index": 45161,
+      "sound_player_script_offset": "0x00421B74",
+      "sound_player_tile_index": 45165,
+      "media_attrs_offset": "0x0046D558",
+      "shard_anim_attrs_offset": "0x0046D81C",
+      "shard_anim_oam_offset": "0x004A8286",
+      "aura_script_offset": "0x0041DCE0",
+      "aura_tile_index": 43234,
+      "aura_attrs_offset": "0x0046A234",
+      "aura_oam_offset": "0x004A043E",
+      "switch_script_offset": "0x00423934",
+      "switch_tile_index": 46867,
+      "switch_attrs_offset": "0x0046DCD8",
+      "switch_oam_offset": "0x004A8898",
+      "lever_script_offset": "0x00422128",
+      "lever_tile_index": 45221,
+      "lever_attrs_offset": "0x0046D57C",
+      "lever_oam_offset": "0x004A8010"
+    },
+    "statue_art": {
+      "anim_table_offset": "0x0035369C",
+      "ability_table_offset": "0x003538FC",
+      "script_table_offset": "0x0044073C",
+      "script_tile_base": 103349,
+      "attrs_table_offset": "0x004765E8",
+      "oam_table_offset": "0x004B7658"
+    },
+    "retail_hashes": {
+      "media_tiles": "51de6a74b6ef4dc84515c381384387b9e80cdbc855e3e8a3c3956addafcde4a7",
+      "shard_frame0_tiles": "ff2d8b54eac53bb96b7846f952862b36df77ca6796938f8e4e87445ec7333b34",
+      "media_palettes": "b7c01e9e0128df99f5916b6f21f1da094779cbba9f5f9badc56b76903bc1345c",
+      "aura_tiles": "16f2e8d1f4156257a850e8c1f6d4a1645920fd641716f1dbf09cb1b4b29b2e5c",
+      "shard_anim_tiles": "db1b5658eb3b9d524363ad09372e92ea1ccb04cfe25752adeb4d720645ce282a",
+      "aura_attrs": "be9eb9418c4f33341f1f9a1b0ea696c16f0ea99961df865f8f49bbe2db065c64",
+      "aura_oam": "c0a99433c3fb3f3773aae6b0fec6be75cf9723ef771d760e93282f11d2fb5c0a",
+      "shard_anim_attrs": "f4a035b36e9cb5a1f3cd554c8f8b512c62ceca66be76f0e0165c62b87635f857",
+      "shard_anim_oam": "d45d334320d0f41177b8c68a06aba5f5d7c7f0a0b3f7e3f7ca0eefdfe7611a21",
+      "phone_tiles": "8c01f992e79d5187c2739de8f144bca02783f873573dd8eb9dfb1a2dbae61957",
+      "phone_pink_palette": "788408cc93930da91747f3a08879a9203a864ee0d50dab5df3c6cb298c8dbbe0",
+      "switch_tiles": "c742776a996cc3000aa6c87d8ecd28ccd9e722087a7ac6cdd1c793316c154323",
+      "switch_palette": "ebe01e8ad3bd345ad6df704ce4052135a80118b9edbeb8109e148647960e7a47",
+      "lever_tiles": "df700d9cc5942911f0be01034a024a94d193b7d97ca6447c0c767a83dd4d9b95",
+      "lever_palette": "bd84dbaddcea92197b3164da1d4d9bf7a54c172951314717be5171fa1ae12247",
+      "statue_tiles": "69345a0f0ce23b7fd076f740f601a16307776e8b415938db8deecf1b5f684fa5",
+      "statue_palettes": "4b45a206c7ebeaf0e12035063f6e7dc749b504224e9b5555cf488921df4deeb4"
+    }
+  },
+  "minor_chest_source_ptrs": [
+    "0x088B5FA8", "0x088B6510", "0x088B6EB4", "0x088B7288",
+    "0x088B9280", "0x088B9FD8", "0x088BA7A4", "0x088BAEE0",
+    "0x088BB0BC", "0x088BBAF8", "0x088BC018", "0x088BC114",
+    "0x088BC4A0", "0x088BD1B0", "0x088BDD10", "0x088BE5E0",
+    "0x088BE724", "0x088BEF84", "0x088BF3C8", "0x088BF3EC",
+    "0x088BF610", "0x088BFD78", "0x088C026C", "0x088C0290",
+    "0x088C02B4", "0x088C046C", "0x088C04D8", "0x088C0648",
+    "0x088C06B4", "0x088C06D8", "0x088C0E38", "0x088C1380",
+    "0x088C1ADC", "0x088C21AC", "0x088C4798", "0x088C4DFC",
+    "0x088C4F24", "0x088C54B0", "0x088C5BA4", "0x088C5EA0",
+    "0x088C78F8", "0x088C86B8", "0x088C876C", "0x088C8AAC",
+    "0x088C9114", "0x088C9478", "0x088C96E8", "0x088C9FFC",
+    "0x088CA0B8", "0x088CA520", "0x088CAF08", "0x088CBDAC",
+    "0x088CC458", "0x088CCEFC", "0x088CD2F4", "0x088CD464",
+    "0x088D02C0", "0x088D039C", "0x088D03E4", "0x088D2234",
+    "0x088D230C", "0x088D39FC", "0x088D3DD0", "0x088D3E64",
+    "0x088D3E88"
+  ],
+  "levers": [
+    {"name": "moonlight", "source_ptr": "0x088BE07C", "chest_id": 18, "bit_mask": 1},
+    {"name": "olive", "source_ptr": "0x088CD240", "chest_id": 65, "bit_mask": 2},
+    {"name": "radish", "source_ptr": "0x088D2E68", "chest_id": 77, "bit_mask": 4},
+    {"name": "carrot", "source_ptr": "0x088D1454", "chest_id": 74, "bit_mask": 8}
+  ],
+  "goal_game_doors": [
+    {"door_ptr": "0x0887C8CE", "source_room": 557, "dest_room": 980, "bit_index": 0},
+    {"door_ptr": "0x0887C8DC", "source_room": 557, "dest_room": 980, "bit_index": 0},
+    {"door_ptr": "0x08881280", "source_room": 176, "dest_room": 980, "bit_index": 1},
+    {"door_ptr": "0x0888128E", "source_room": 176, "dest_room": 980, "bit_index": 1},
+    {"door_ptr": "0x08881854", "source_room": 177, "dest_room": 980, "bit_index": 2},
+    {"door_ptr": "0x08881862", "source_room": 177, "dest_room": 980, "bit_index": 2},
+    {"door_ptr": "0x08886AEC", "source_room": 745, "dest_room": 982, "bit_index": 3},
+    {"door_ptr": "0x08886AFA", "source_room": 745, "dest_room": 982, "bit_index": 3},
+    {"door_ptr": "0x08886B08", "source_room": 745, "dest_room": 982, "bit_index": 3},
+    {"door_ptr": "0x08882B04", "source_room": 148, "dest_room": 981, "bit_index": 4},
+    {"door_ptr": "0x08882B12", "source_room": 148, "dest_room": 981, "bit_index": 4},
+    {"door_ptr": "0x088A0FCA", "source_room": 531, "dest_room": 981, "bit_index": 5},
+    {"door_ptr": "0x088A0FD8", "source_room": 531, "dest_room": 981, "bit_index": 5},
+    {"door_ptr": "0x0888F86C", "source_room": 547, "dest_room": 981, "bit_index": 6},
+    {"door_ptr": "0x0888F87A", "source_room": 547, "dest_room": 981, "bit_index": 6},
+    {"door_ptr": "0x08892B80", "source_room": 326, "dest_room": 981, "bit_index": 7},
+    {"door_ptr": "0x08892B8E", "source_room": 326, "dest_room": 981, "bit_index": 7},
+    {"door_ptr": "0x088A1C26", "source_room": 135, "dest_room": 981, "bit_index": 8},
+    {"door_ptr": "0x088A1C34", "source_room": 135, "dest_room": 981, "bit_index": 8},
+    {"door_ptr": "0x088A46B8", "source_room": 825, "dest_room": 982, "bit_index": 9},
+    {"door_ptr": "0x088A46C6", "source_room": 825, "dest_room": 982, "bit_index": 9},
+    {"door_ptr": "0x08889488", "source_room": 214, "dest_room": 981, "bit_index": 10},
+    {"door_ptr": "0x08889496", "source_room": 214, "dest_room": 981, "bit_index": 10},
+    {"door_ptr": "0x0888D678", "source_room": 224, "dest_room": 982, "bit_index": 11},
+    {"door_ptr": "0x0888D686", "source_room": 224, "dest_room": 982, "bit_index": 11},
+    {"door_ptr": "0x088AB8DE", "source_room": 622, "dest_room": 981, "bit_index": 12},
+    {"door_ptr": "0x088AB8EC", "source_room": 622, "dest_room": 981, "bit_index": 12},
+    {"door_ptr": "0x088AEF40", "source_room": 526, "dest_room": 982, "bit_index": 13},
+    {"door_ptr": "0x088AEF4E", "source_room": 526, "dest_room": 982, "bit_index": 13},
+    {"door_ptr": "0x08896E3C", "source_room": 413, "dest_room": 982, "bit_index": 14},
+    {"door_ptr": "0x08896E4A", "source_room": 413, "dest_room": 982, "bit_index": 14},
+    {"door_ptr": "0x08899C5C", "source_room": 420, "dest_room": 982, "bit_index": 15},
+    {"door_ptr": "0x08899C6A", "source_room": 420, "dest_room": 982, "bit_index": 15}
+  ]
+}
