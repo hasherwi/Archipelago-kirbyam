@@ -1,0 +1,704 @@
+"""Typed loader and validator for regional KirbyAM ROM payload profiles.
+
+Each supported GBA localization defines a single JSON profile under
+``rom_profiles/<region>.json`` containing every ROM/RAM address, native
+function symbol, hook callsite, byte/hash precondition, sprite/palette/script
+contract, and ObjectTemplate/door pointer table needed to compile the native
+C/ASM payload and patch a clean retail ROM.
+
+Keeping all regional offsets in one validated profile allows:
+- ``generate_rom_profile.py`` to emit C (``generated_rom_symbols.h``),
+  GNU Assembler (``generated_rom_symbols.inc``), GNU Linker
+  (``generated_rom_layout.ld``), and pointer-table ``.inc`` headers.
+- ``patch_rom.py``, ``color_patch.py``, ``collectible_art.py``,
+  ``world_statue_assets.py``, and ``vitality_patch.py`` to parameterize every
+  native hook and asset read by region while preserving USA defaults.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping
+
+ROM_PROFILES_DIR = Path(__file__).resolve().parent / "rom_profiles"
+SUPPORTED_SCHEMA_VERSION = 1
+
+_EWRAM_START = 0x02000000
+_EWRAM_END = 0x02040000
+_IWRAM_START = 0x03000000
+_IWRAM_END = 0x03008000
+_ROM_BUS_START = 0x08000000
+_ROM_BUS_END = 0x0A000000
+_REGION_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def parse_hex_int(value: Any, *, field: str) -> int:
+    """Parse an integer or ``0x``-prefixed hex string."""
+    if isinstance(value, bool):
+        raise ValueError(f"{field}: expected int or hex string, got bool")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if text.lower().startswith("0x"):
+            return int(text, 16)
+        return int(text, 10)
+    raise ValueError(f"{field}: expected int or hex string, got {type(value).__name__}")
+
+
+def parse_hex_bytes(value: Any, *, field: str) -> bytes:
+    """Parse a whitespace-tolerant hexadecimal byte string."""
+    if not isinstance(value, str):
+        raise ValueError(f"{field}: expected hex string, got {type(value).__name__}")
+    try:
+        return bytes.fromhex(value)
+    except ValueError as exc:
+        raise ValueError(f"{field}: invalid hex byte string {value!r}") from exc
+
+
+def _parse_int_mapping(raw: Any, *, section: str) -> dict[str, int]:
+    if not isinstance(raw, Mapping):
+        raise ValueError(f"{section}: expected JSON object")
+    return {str(k): parse_hex_int(v, field=f"{section}.{k}") for k, v in raw.items()}
+
+
+def _require_range(value: int, low: int, high: int, *, field: str, align: int = 1) -> None:
+    if not (low <= value < high):
+        raise ValueError(
+            f"{field}: address 0x{value:08X} outside valid range [0x{low:08X}, 0x{high:08X})"
+        )
+    if align > 1 and (value % align) != 0:
+        raise ValueError(f"{field}: address 0x{value:08X} must be {align}-byte aligned")
+
+
+@dataclass(frozen=True)
+class RomProvenance:
+    """Retail ROM identification and checksum metadata."""
+
+    decomp_repo: str
+    rom_title: str
+    game_code: str
+    maker_code: str
+    software_version: int
+    expected_rom_size: int
+    crc32: str
+    md5: str
+    sha1: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class LinkerLayout:
+    """Fixed ROM payload, configuration, auth-token, and extension layout."""
+
+    rom_base: int
+    payload_offset: int
+    payload_legacy_offset: int
+    payload_max_size: int
+    ap_config_addr: int
+    extension_offset: int
+    extension_addr: int
+    extension_limit: int
+    auth_token_addr: int
+    extension_slots: Mapping[str, int]
+
+    @property
+    def payload_rom_addr(self) -> int:
+        return self.rom_base + self.payload_offset
+
+    @property
+    def ap_config_offset(self) -> int:
+        return self.ap_config_addr - self.rom_base
+
+    @property
+    def health_config_addr(self) -> int:
+        return self.ap_config_addr + 0x08
+
+    @property
+    def starting_color_config_addr(self) -> int:
+        return self.ap_config_addr + 0x0C
+
+    @property
+    def auth_token_offset(self) -> int:
+        return self.auth_token_addr - self.rom_base
+
+
+@dataclass(frozen=True)
+class HookGroupSpec:
+    """One payload entry symbol replacing callsites to a native ROM function."""
+
+    symbol: str
+    native_function: str
+    callsites: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class FileSelectorEditSpec:
+    """One verified raw byte edit inside the native file selector."""
+
+    offset: int
+    expected: bytes
+    replacement: bytes
+    label: str
+
+
+@dataclass(frozen=True)
+class TitleBadgeCallbackSpec:
+    """One title-screen task callback pointer literal to replace."""
+
+    offset: int
+    native_function: str
+    symbol: str
+
+
+@dataclass(frozen=True)
+class CopyRoomCallSpec:
+    """One native save/state call family wrapped by the Copy Room guards."""
+
+    native_function: str
+    target_key: str
+    offsets: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class BatterySiteSpec:
+    """One native battery read/write instruction window dispatched by return LR."""
+
+    symbol: str
+    offset: int
+    expected: bytes
+    return_lr: int
+
+
+@dataclass(frozen=True)
+class AreaObjectSpawnSpec:
+    """One native room/strip object-spawner callsite and surrounding ABI bytes."""
+
+    offset: int
+    adapter: str
+    expected: bytes
+
+
+@dataclass(frozen=True)
+class AreaObjectTaskPointerSpec:
+    """One native object task-main callback literal redirected for Area Keys."""
+
+    offset: int
+    native_function: str
+    symbol: str
+
+
+@dataclass(frozen=True)
+class HubTeleportContractSpec:
+    """SHA-256 precondition pinning a native hub-teleport routine byte range."""
+
+    start: int
+    end: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class LeverSpec:
+    """One verified physical lever ObjectTemplate pointer and chest ID."""
+
+    name: str
+    source_ptr: int
+    chest_id: int
+    bit_mask: int
+
+
+@dataclass(frozen=True)
+class GoalGameDoorSpec:
+    """One verified Goal Game doorway transition entry."""
+
+    door_ptr: int
+    source_room: int
+    dest_room: int
+    bit_index: int
+
+
+@dataclass(frozen=True)
+class RomProfile:
+    """Complete, validated regional ROM profile for native payload & patcher builds."""
+
+    schema_version: int
+    region: str
+    description: str
+    provenance: RomProvenance
+    linker: LinkerLayout
+    ram_transport: Mapping[str, int]
+    ram_ewram: Mapping[str, int]
+    ram_iwram: Mapping[str, int]
+    rom_functions: Mapping[str, int]
+    rom_tables: Mapping[str, Any]
+    rom_hooks: Mapping[str, Any]
+    rom_assets: Mapping[str, Any]
+    minor_chest_source_ptrs: tuple[int, ...]
+    levers: tuple[LeverSpec, ...]
+    goal_game_doors: tuple[GoalGameDoorSpec, ...]
+
+    # Typed helper accessors for structured hook tables
+    boss_shard_art_hook_groups: tuple[HookGroupSpec, ...]
+    world_statue_hook_groups: tuple[HookGroupSpec, ...]
+    file_selector_edits: tuple[FileSelectorEditSpec, ...]
+    title_badge_callbacks: tuple[TitleBadgeCallbackSpec, ...]
+    copy_room_native_calls: tuple[CopyRoomCallSpec, ...]
+    battery_sites: tuple[BatterySiteSpec, ...]
+    area_object_spawn_sites: tuple[AreaObjectSpawnSpec, ...]
+    area_object_task_pointers: tuple[AreaObjectTaskPointerSpec, ...]
+    hub_teleport_contracts: tuple[HubTeleportContractSpec, ...]
+
+    def fn(self, name: str) -> int:
+        """Return the even (2-byte aligned) GBA bus address of a native function."""
+        return self.rom_functions[name]
+
+    def thumb_fn(self, name: str) -> int:
+        """Return the Thumb-entry address (``addr | 1``) of a native function."""
+        return self.rom_functions[name] | 1
+
+    def table_addr(self, name: str) -> int:
+        """Return the GBA bus address of a native ROM table."""
+        return parse_hex_int(self.rom_tables[name], field=f"rom_tables.{name}")
+
+    def table_offset(self, name: str) -> int:
+        """Return the file offset of a native ROM table (strips ``rom_base`` if bus addr)."""
+        val = self.table_addr(name)
+        return val - self.linker.rom_base if val >= self.linker.rom_base else val
+
+    def hook_int(self, name: str) -> int:
+        """Return an integer/offset from ``rom_hooks``."""
+        return parse_hex_int(self.rom_hooks[name], field=f"rom_hooks.{name}")
+
+    def hook_bytes(self, name: str) -> bytes:
+        """Return decoded raw bytes from ``rom_hooks``."""
+        return parse_hex_bytes(self.rom_hooks[name], field=f"rom_hooks.{name}")
+
+    def asset_int(self, name: str) -> int:
+        """Return an integer/offset from ``rom_assets``."""
+        return parse_hex_int(self.rom_assets[name], field=f"rom_assets.{name}")
+
+    def hub_unlock_callbacks(self) -> tuple[int, ...]:
+        """Expand the expected native hub-unlock callback table addresses."""
+        first = parse_hex_int(
+            self.rom_tables["hub_unlock_callback_first"],
+            field="rom_tables.hub_unlock_callback_first",
+        )
+        stride = int(self.rom_tables["hub_unlock_callback_stride"])
+        count = int(self.rom_tables["hub_unlock_callback_count"])
+        return tuple(first + stride * idx for idx in range(count))
+
+
+def available_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]:
+    """Return sorted region keys for all JSON profiles under ``rom_profiles/``."""
+    if not profiles_dir.is_dir():
+        return ()
+    return tuple(sorted(p.stem for p in profiles_dir.glob("*.json") if p.is_file()))
+
+
+def load_rom_profile(
+    region: str = "usa",
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> RomProfile:
+    """Load and validate ``rom_profiles/<region>.json``."""
+    normalized = region.strip().lower()
+    if not _REGION_NAME_RE.fullmatch(normalized):
+        raise ValueError(f"Invalid ROM profile region name: {region!r}")
+
+    profile_path = profiles_dir / f"{normalized}.json"
+    if not profile_path.is_file():
+        available = ", ".join(available_rom_profiles(profiles_dir)) or "<none>"
+        raise FileNotFoundError(
+            f"Unknown ROM profile {region!r} (expected {profile_path}; available: {available})"
+        )
+
+    raw = json.loads(profile_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"{profile_path}: profile root must be a JSON object")
+
+    return parse_rom_profile(raw, source=str(profile_path))
+
+
+def _parse_provenance(prov_raw: Mapping[str, Any]) -> RomProvenance:
+    return RomProvenance(
+        decomp_repo=str(prov_raw["decomp_repo"]),
+        rom_title=str(prov_raw["rom_title"]),
+        game_code=str(prov_raw["game_code"]),
+        maker_code=str(prov_raw["maker_code"]),
+        software_version=int(prov_raw["software_version"]),
+        expected_rom_size=parse_hex_int(
+            prov_raw["expected_rom_size"], field="provenance.expected_rom_size"
+        ),
+        crc32=str(prov_raw["crc32"]),
+        md5=str(prov_raw["md5"]),
+        sha1=str(prov_raw["sha1"]),
+        sha256=str(prov_raw["sha256"]),
+    )
+
+
+def _parse_linker_layout(lnk_raw: Mapping[str, Any], *, source: str) -> LinkerLayout:
+    extension_slots = _parse_int_mapping(
+        lnk_raw["extension_slots"], section="linker.extension_slots"
+    )
+    linker = LinkerLayout(
+        rom_base=parse_hex_int(lnk_raw["rom_base"], field="linker.rom_base"),
+        payload_offset=parse_hex_int(lnk_raw["payload_offset"], field="linker.payload_offset"),
+        payload_legacy_offset=parse_hex_int(
+            lnk_raw["payload_legacy_offset"], field="linker.payload_legacy_offset"
+        ),
+        payload_max_size=parse_hex_int(
+            lnk_raw["payload_max_size"], field="linker.payload_max_size"
+        ),
+        ap_config_addr=parse_hex_int(lnk_raw["ap_config_addr"], field="linker.ap_config_addr"),
+        extension_offset=parse_hex_int(
+            lnk_raw["extension_offset"], field="linker.extension_offset"
+        ),
+        extension_addr=parse_hex_int(lnk_raw["extension_addr"], field="linker.extension_addr"),
+        extension_limit=parse_hex_int(lnk_raw["extension_limit"], field="linker.extension_limit"),
+        auth_token_addr=parse_hex_int(lnk_raw["auth_token_addr"], field="linker.auth_token_addr"),
+        extension_slots=extension_slots,
+    )
+    if linker.rom_base != _ROM_BUS_START:
+        raise ValueError(f"{source}: linker.rom_base must be 0x08000000, got 0x{linker.rom_base:08X}")
+    _require_range(
+        linker.payload_rom_addr, _ROM_BUS_START, _ROM_BUS_END,
+        field="linker.payload_offset", align=4,
+    )
+    if linker.payload_legacy_offset < linker.payload_offset:
+        raise ValueError(f"{source}: linker.payload_legacy_offset < payload_offset")
+    _require_range(
+        linker.ap_config_addr, linker.payload_rom_addr,
+        linker.payload_rom_addr + linker.payload_max_size,
+        field="linker.ap_config_addr", align=4,
+    )
+    if linker.ap_config_addr + 24 != linker.payload_rom_addr + linker.payload_max_size:
+        raise ValueError(
+            f"{source}: linker.ap_config_addr (0x{linker.ap_config_addr:08X}) + 24 must match "
+            f"payload window end (0x{linker.payload_rom_addr + linker.payload_max_size:08X})"
+        )
+    _require_range(
+        linker.auth_token_addr, _ROM_BUS_START, _ROM_BUS_END,
+        field="linker.auth_token_addr", align=4,
+    )
+    for slot_name, slot_addr in extension_slots.items():
+        _require_range(
+            slot_addr, linker.extension_addr, linker.extension_addr + linker.extension_limit,
+            field=f"linker.extension_slots.{slot_name}", align=4,
+        )
+    return linker
+
+
+def _parse_ram_and_functions(
+    raw: Mapping[str, Any], *, source: str
+) -> tuple[dict[str, int], dict[str, int], dict[str, int], dict[str, int]]:
+    ram_transport = _parse_int_mapping(raw["ram_transport"], section="ram_transport")
+    for name, addr in ram_transport.items():
+        _require_range(addr, _EWRAM_START, _EWRAM_END, field=f"ram_transport.{name}", align=4)
+
+    ram_native_raw = raw["ram_native"]
+    ram_ewram = _parse_int_mapping(ram_native_raw["ewram"], section="ram_native.ewram")
+    ram_iwram = _parse_int_mapping(ram_native_raw["iwram"], section="ram_native.iwram")
+    for name, addr in ram_ewram.items():
+        _require_range(addr, _EWRAM_START, _EWRAM_END, field=f"ram_native.ewram.{name}")
+    for name, addr in ram_iwram.items():
+        _require_range(addr, _IWRAM_START, _IWRAM_END, field=f"ram_native.iwram.{name}")
+
+    ewram_overlap = set(ram_transport.values()) & set(ram_ewram.values())
+    if ewram_overlap:
+        raise ValueError(
+            f"{source}: transport RAM overlaps native EWRAM at "
+            + ", ".join(f"0x{a:08X}" for a in sorted(ewram_overlap))
+        )
+
+    rom_functions = _parse_int_mapping(raw["rom_functions"], section="rom_functions")
+    for name, addr in rom_functions.items():
+        _require_range(
+            addr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_functions.{name}", align=2,
+        )
+    return ram_transport, ram_ewram, ram_iwram, rom_functions
+
+
+def _parse_hook_groups(
+    rom_hooks: Mapping[str, Any],
+    rom_functions: Mapping[str, int],
+    key: str,
+    *,
+    source: str,
+) -> tuple[HookGroupSpec, ...]:
+    groups = []
+    for idx, item in enumerate(rom_hooks[key]):
+        fn_name = str(item["native_function"])
+        if fn_name not in rom_functions:
+            raise ValueError(f"{source}: rom_hooks.{key}[{idx}] unknown function {fn_name!r}")
+        groups.append(
+            HookGroupSpec(
+                symbol=str(item["symbol"]),
+                native_function=fn_name,
+                callsites=tuple(
+                    parse_hex_int(off, field=f"rom_hooks.{key}[{idx}].callsites")
+                    for off in item["callsites"]
+                ),
+            )
+        )
+    return tuple(groups)
+
+
+def _parse_battery_and_phone_hooks(
+    rom_hooks: Mapping[str, Any],
+    linker: LinkerLayout,
+    *,
+    source: str,
+) -> tuple[BatterySiteSpec, ...]:
+    battery_sites = tuple(
+        BatterySiteSpec(
+            symbol=str(s["symbol"]),
+            offset=parse_hex_int(s["offset"], field=f"rom_hooks.battery_sites[{i}].offset"),
+            expected=parse_hex_bytes(
+                s["expected_hex"], field=f"rom_hooks.battery_sites[{i}].expected_hex"
+            ),
+            return_lr=parse_hex_int(
+                s["return_lr"], field=f"rom_hooks.battery_sites[{i}].return_lr"
+            ),
+        )
+        for i, s in enumerate(rom_hooks["battery_sites"])
+    )
+    for site in battery_sites:
+        expected_lr = (linker.rom_base + site.offset + 4) | 1
+        if site.return_lr != expected_lr:
+            raise ValueError(
+                f"{source}: battery site {site.symbol} return_lr 0x{site.return_lr:08X} != "
+                f"expected (rom_base + offset + 4) | 1 = 0x{expected_lr:08X}"
+            )
+
+    phone_gate = rom_hooks["phone_gate"]
+    phone_entry_offset = parse_hex_int(
+        phone_gate["entry_offset"], field="rom_hooks.phone_gate.entry_offset"
+    )
+    phone_resume = parse_hex_int(
+        phone_gate["resume_thumb_addr"], field="rom_hooks.phone_gate.resume_thumb_addr"
+    )
+    expected_phone_resume = (linker.rom_base + phone_entry_offset + 8) | 1
+    if phone_resume != expected_phone_resume:
+        raise ValueError(
+            f"{source}: phone_gate.resume_thumb_addr 0x{phone_resume:08X} != "
+            f"expected 0x{expected_phone_resume:08X}"
+        )
+
+    retain_cfg = rom_hooks.get("retain_ability")
+    if isinstance(retain_cfg, Mapping):
+        for i, hook in enumerate(retain_cfg.get("prologue_hooks", ())):
+            off = parse_hex_int(
+                hook["offset"], field=f"rom_hooks.retain_ability.prologue_hooks[{i}].offset"
+            )
+            resume = parse_hex_int(
+                hook["resume_thumb_addr"],
+                field=f"rom_hooks.retain_ability.prologue_hooks[{i}].resume_thumb_addr",
+            )
+            expected_resume = (linker.rom_base + off + 8) | 1
+            if resume != expected_resume:
+                raise ValueError(
+                    f"{source}: retain_ability prologue {hook['symbol']} resume_thumb_addr "
+                    f"0x{resume:08X} != expected 0x{expected_resume:08X}"
+                )
+    return battery_sites
+
+
+def _parse_pointer_tables(
+    raw: Mapping[str, Any], *, source: str
+) -> tuple[tuple[int, ...], tuple[LeverSpec, ...], tuple[GoalGameDoorSpec, ...]]:
+    minor_chest_source_ptrs = tuple(
+        parse_hex_int(ptr, field=f"minor_chest_source_ptrs[{i}]")
+        for i, ptr in enumerate(raw["minor_chest_source_ptrs"])
+    )
+    if len(set(minor_chest_source_ptrs)) != len(minor_chest_source_ptrs):
+        raise ValueError(f"{source}: duplicate pointer in minor_chest_source_ptrs")
+    for chest_ptr in minor_chest_source_ptrs:
+        _require_range(
+            chest_ptr, _ROM_BUS_START, _ROM_BUS_END,
+            field="minor_chest_source_ptrs", align=4,
+        )
+
+    levers = tuple(
+        LeverSpec(
+            name=str(lv["name"]),
+            source_ptr=parse_hex_int(lv["source_ptr"], field=f"levers[{i}].source_ptr"),
+            chest_id=int(lv["chest_id"]),
+            bit_mask=int(lv["bit_mask"]),
+        )
+        for i, lv in enumerate(raw["levers"])
+    )
+    for lv in levers:
+        _require_range(
+            lv.source_ptr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"levers.{lv.name}.source_ptr", align=4,
+        )
+
+    goal_game_doors = tuple(
+        GoalGameDoorSpec(
+            door_ptr=parse_hex_int(d["door_ptr"], field=f"goal_game_doors[{i}].door_ptr"),
+            source_room=int(d["source_room"]),
+            dest_room=int(d["dest_room"]),
+            bit_index=int(d["bit_index"]),
+        )
+        for i, d in enumerate(raw["goal_game_doors"])
+    )
+    for d in goal_game_doors:
+        _require_range(d.door_ptr, _ROM_BUS_START, _ROM_BUS_END, field="goal_game_doors", align=2)
+
+    return minor_chest_source_ptrs, levers, goal_game_doors
+
+
+def _require_known_functions(
+    names: tuple[str, ...],
+    rom_functions: Mapping[str, int],
+    *,
+    label: str,
+    source: str,
+) -> None:
+    for fn_name in names:
+        if fn_name not in rom_functions:
+            raise ValueError(f"{source}: unknown {label} function {fn_name!r}")
+
+
+def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomProfile:
+    """Parse and validate an in-memory ROM profile dictionary."""
+    schema_version = raw.get("schema_version")
+    if schema_version != SUPPORTED_SCHEMA_VERSION:
+        raise ValueError(
+            f"{source}: unsupported schema_version {schema_version!r} "
+            f"(expected {SUPPORTED_SCHEMA_VERSION})"
+        )
+
+    region = str(raw["region"]).strip().lower()
+    if not _REGION_NAME_RE.fullmatch(region):
+        raise ValueError(f"{source}: invalid region identifier {region!r}")
+    description = str(raw.get("description", "")).strip()
+
+    provenance = _parse_provenance(raw["provenance"])
+    linker = _parse_linker_layout(raw["linker"], source=source)
+    ram_transport, ram_ewram, ram_iwram, rom_functions = _parse_ram_and_functions(raw, source=source)
+
+    rom_tables = dict(raw["rom_tables"])
+    rom_hooks = dict(raw["rom_hooks"])
+    rom_assets = dict(raw["rom_assets"])
+
+    boss_shard_art_hook_groups = _parse_hook_groups(
+        rom_hooks, rom_functions, "boss_shard_art_hook_groups", source=source
+    )
+    world_statue_hook_groups = _parse_hook_groups(
+        rom_hooks, rom_functions, "world_statue_hook_groups", source=source
+    )
+
+    file_selector_edits = tuple(
+        FileSelectorEditSpec(
+            offset=parse_hex_int(e["offset"], field=f"rom_hooks.file_selector.edits[{i}].offset"),
+            expected=parse_hex_bytes(
+                e["expected_hex"], field=f"rom_hooks.file_selector.edits[{i}].expected_hex"
+            ),
+            replacement=parse_hex_bytes(
+                e["replacement_hex"], field=f"rom_hooks.file_selector.edits[{i}].replacement_hex"
+            ),
+            label=str(e["label"]),
+        )
+        for i, e in enumerate(rom_hooks["file_selector"]["edits"])
+    )
+
+    title_badge_callbacks = tuple(
+        TitleBadgeCallbackSpec(
+            offset=parse_hex_int(c["offset"], field=f"rom_hooks.title_badge_callbacks[{i}].offset"),
+            native_function=str(c["native_function"]),
+            symbol=str(c["symbol"]),
+        )
+        for i, c in enumerate(rom_hooks["title_badge_callbacks"])
+    )
+    _require_known_functions(
+        tuple(cb.native_function for cb in title_badge_callbacks),
+        rom_functions, label="title_badge", source=source,
+    )
+
+    copy_room_native_calls = tuple(
+        CopyRoomCallSpec(
+            native_function=str(c["native_function"]),
+            target_key=str(c["target_key"]),
+            offsets=tuple(
+                parse_hex_int(o, field=f"rom_hooks.copy_room_native_calls[{i}].offsets")
+                for o in c["offsets"]
+            ),
+        )
+        for i, c in enumerate(rom_hooks["copy_room_native_calls"])
+    )
+    _require_known_functions(
+        tuple(call.native_function for call in copy_room_native_calls),
+        rom_functions, label="copy_room", source=source,
+    )
+
+    battery_sites = _parse_battery_and_phone_hooks(rom_hooks, linker, source=source)
+
+    area_object_spawn_sites = tuple(
+        AreaObjectSpawnSpec(
+            offset=parse_hex_int(s["offset"], field=f"rom_hooks.area_object_spawn_sites[{i}]"),
+            adapter=str(s["adapter"]),
+            expected=parse_hex_bytes(
+                s["expected_hex"], field=f"rom_hooks.area_object_spawn_sites[{i}].expected_hex"
+            ),
+        )
+        for i, s in enumerate(rom_hooks["area_object_spawn_sites"])
+    )
+
+    area_object_task_pointers = tuple(
+        AreaObjectTaskPointerSpec(
+            offset=parse_hex_int(p["offset"], field=f"rom_hooks.area_object_task_pointers[{i}]"),
+            native_function=str(p["native_function"]),
+            symbol=str(p["symbol"]),
+        )
+        for i, p in enumerate(rom_hooks["area_object_task_pointers"])
+    )
+    _require_known_functions(
+        tuple(ptr.native_function for ptr in area_object_task_pointers),
+        rom_functions, label="area_object", source=source,
+    )
+
+    hub_teleport_contracts = tuple(
+        HubTeleportContractSpec(
+            start=parse_hex_int(c["start"], field=f"rom_hooks.hub_teleport.contracts[{i}].start"),
+            end=parse_hex_int(c["end"], field=f"rom_hooks.hub_teleport.contracts[{i}].end"),
+            sha256=str(c["sha256"]),
+        )
+        for i, c in enumerate(rom_hooks["hub_teleport"]["contracts"])
+    )
+
+    minor_chest_source_ptrs, levers, goal_game_doors = _parse_pointer_tables(raw, source=source)
+
+    return RomProfile(
+        schema_version=schema_version,
+        region=region,
+        description=description,
+        provenance=provenance,
+        linker=linker,
+        ram_transport=ram_transport,
+        ram_ewram=ram_ewram,
+        ram_iwram=ram_iwram,
+        rom_functions=rom_functions,
+        rom_tables=rom_tables,
+        rom_hooks=rom_hooks,
+        rom_assets=rom_assets,
+        minor_chest_source_ptrs=minor_chest_source_ptrs,
+        levers=levers,
+        goal_game_doors=goal_game_doors,
+        boss_shard_art_hook_groups=boss_shard_art_hook_groups,
+        world_statue_hook_groups=world_statue_hook_groups,
+        file_selector_edits=file_selector_edits,
+        title_badge_callbacks=title_badge_callbacks,
+        copy_room_native_calls=copy_room_native_calls,
+        battery_sites=battery_sites,
+        area_object_spawn_sites=area_object_spawn_sites,
+        area_object_task_pointers=area_object_task_pointers,
+        hub_teleport_contracts=hub_teleport_contracts,
+    )
+
+
+DEFAULT_ROM_PROFILE = load_rom_profile("usa")
