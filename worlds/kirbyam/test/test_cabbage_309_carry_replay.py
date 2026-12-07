@@ -1,9 +1,12 @@
 """Cabbage 3-09: isolate the reviewed carry routes in real generated seeds."""
 
 import json
+from pathlib import Path
+from typing import Any, Callable, cast
 
 import pytest
 
+from BaseClasses import CollectionState
 from .. import traversal
 from ..check_accessibility import KirbyAmCheckAccessibilityError
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
@@ -27,20 +30,24 @@ PROFILES = (
 )
 
 
-def _trace(world, state, keys):
+def _trace(world: Any, state: CollectionState, keys: bool) -> dict[str, dict[str, Any]]:
     kirby = world.worlds[1]
     policy = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
     gating = kirby._ability_gating_enabled()
-    graphs = {name: room_traversal_graph(TARGET, name, keys) for name in ("carry", "short_bonkers_hammer", "short_flamer_burning")}
+    graphs = {
+        name: room_traversal_graph(TARGET, name, keys)
+        for name in ("carry", "short_bonkers_hammer", "short_flamer_burning")
+    }
     graphs["short_rocky"], = short_peg_graphs(TARGET, keys)
-    trace = {}
+    trace: dict[str, dict[str, Any]] = {}
     for name, graph in graphs.items():
         owned = frozenset(item for item in graph_items(graph) |
                           {f"{ability} Ability" for ability in GATEABLE_ENEMY_COPY_ABILITIES}
                           if state.has(item, 1))
         sources = []
         for src in graph.placements:
-            allowed = lambda ability: ability_permission(ability, owned, gating, policy.gateable_abilities)
+            def allowed(ability: str) -> bool:
+                return ability_permission(ability, owned, gating, policy.gateable_abilities)
             grant = policy.grant(src.source_key, allowed, src.native_grants)
             raw = policy.grant(src.source_key, lambda _: True, src.native_grants)
             sources.append((src.identity, src.source_key, sorted(grant.guaranteed), sorted(grant.abilities),
@@ -51,19 +58,28 @@ def _trace(world, state, keys):
             "missing_items": sorted(graph_items(graph) - owned),
             "sources": sources,
             "unlimited": graph.evaluate(policy, owned, gating, allow_documented_retries=True).reaches("target"),
-            "capped": graph.evaluate(policy, owned, gating, allow_documented_retries=True,
-                                      advanced_logic=False).reaches("target"),
+            "capped": graph.evaluate(
+                policy, owned, gating, allow_documented_retries=True, advanced_logic=False,
+            ).reaches("target"),
         }
     return trace
 
 
 @pytest.mark.parametrize("seed,mode,weight,keys,statues,accessibility", PROFILES)
 def test_cabbage_active_cap_probe(
-    monkeypatch, tmp_path, record_property, seed, mode, weight, keys, statues, accessibility,
-):
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    record_property: Callable[[str, object], None],
+    seed: int,
+    mode: int,
+    weight: int,
+    keys: int,
+    statues: int,
+    accessibility: str,
+) -> None:
     row, = (row for row in PEG_ROUTES if row["id"] == TARGET)
     assert not row.get("enforce_standard_carry_limit")
-    options = {
+    options: dict[str, Any] = {
         "random_starting_mirror": 0, "advanced_logic": 0, "area_keys": keys,
         "ability_randomization_mode": mode, "ability_randomization_no_ability_weight": weight,
         "ability_randomization_statues": statues, "ability_gating": 1, "room_sanity": 0,
@@ -72,9 +88,9 @@ def test_cabbage_active_cap_probe(
     baseline = tmp_path / "baseline"
     baseline.mkdir()
     original, decoded, _ = _generate(monkeypatch, baseline, seed, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
-    state = _swept_state(original)
-    restored = _swept_state(tracker)
+    tracker = _rebuild_filled_archive(decoded, original)  # type: ignore[no-untyped-call]
+    state = _swept_state(original)  # type: ignore[no-untyped-call]
+    restored = _swept_state(tracker)  # type: ignore[no-untyped-call]
     assert state[1:] == restored[1:] == (frozenset(decoded["locations"][1]), True)
     trace = _trace(original, state[0], bool(keys))
     assert trace == _trace(tracker, restored[0], bool(keys))
@@ -104,24 +120,24 @@ def test_cabbage_active_cap_probe(
                            for pos in result.positions)
     if seed == 105100 and mode == keys == 1:
         chest = next(loc for loc in original.get_locations(1) if loc.address == CHECK)
-        assert chest.item is not None and chest.item.name == "Peppermint Palace East - Hub Connection"
-        graph_ids = _candidate_graphs(row, bool(keys))
+        assert chest.item is not None and chest.item.name == "UFO Ability"
+        graph_ids = _candidate_graphs(row, bool(keys))  # type: ignore[no-untyped-call]
         evaluate = TraversalGraph.evaluate
 
-        def only_cabbage(graph, *args, **kwargs):
+        def only_cabbage(graph: TraversalGraph, *args: Any, **kwargs: Any) -> Any:
             if id(graph) in graph_ids:
                 kwargs["advanced_logic"] = False
             return evaluate(graph, *args, **kwargs)
 
         with monkeypatch.context() as probe:
             probe.setattr(TraversalGraph, "evaluate", only_cabbage)
-            capped = _target_reach(original, row, _swept_state(original))
-            assert capped == _target_reach(tracker, row, _swept_state(tracker))
-            assert len(state[1] - capped.checks) == 95
-            assert not capped.target and not capped.goal
+            capped = _target_reach(original, row, _swept_state(original))  # type: ignore[no-untyped-call]
+            assert capped == _target_reach(tracker, row, _swept_state(tracker))  # type: ignore[no-untyped-call]
+            assert state[1] - capped.checks == {CHECK}
+            assert not capped.target and capped.goal
             probe.setattr(traversal, "STANDARD_CARRY_LIMIT", 4)
-            restored_four = _target_reach(original, row, _swept_state(original))
-            assert restored_four == _target_reach(tracker, row, _swept_state(tracker))
+            restored_four = _target_reach(original, row, _swept_state(original))  # type: ignore[no-untyped-call]
+            assert restored_four == _target_reach(tracker, row, _swept_state(tracker))  # type: ignore[no-untyped-call]
             assert restored_four == _target_reach(original, row, state)
             record_property("archived_checks_lost_at_three_crossings", sorted(state[1] - capped.checks))
 
@@ -130,6 +146,7 @@ def test_cabbage_active_cap_probe(
     with monkeypatch.context() as patch:
         patch.setitem(row, "enforce_standard_carry_limit", True)
         if mode == 2 or weight == 100:
+            error: type[Exception]
             if mode == 2 and weight == 100:
                 error, message = (KirbyAmCheckAccessibilityError,
                                   r"unavailable even with all inventory=\['Cabbage Cavern 3-09 - Small Chest'\]")
@@ -143,9 +160,9 @@ def test_cabbage_active_cap_probe(
             assert not list(candidate.glob("output/*.zip"))
             return
         regenerated, decoded_candidate, _ = _generate(patch, candidate, seed, [options])
-        rebuilt = _rebuild_filled_archive(decoded_candidate, regenerated)
-        candidate_state = _swept_state(regenerated)
-        rebuilt_state = _swept_state(rebuilt)
+        rebuilt = _rebuild_filled_archive(decoded_candidate, regenerated)  # type: ignore[no-untyped-call]
+        candidate_state = _swept_state(regenerated)  # type: ignore[no-untyped-call]
+        rebuilt_state = _swept_state(rebuilt)  # type: ignore[no-untyped-call]
         assert candidate_state[1:] == rebuilt_state[1:] == (frozenset(decoded_candidate["locations"][1]), True)
         trace = _trace(regenerated, candidate_state[0], bool(keys))
         assert trace == _trace(rebuilt, rebuilt_state[0], bool(keys))
@@ -167,28 +184,38 @@ def test_cabbage_active_cap_probe(
         record_property("capped_source_trace", json.dumps(trace))
 
 
-
 @pytest.mark.parametrize("name,seed,mode,source_id,family", [
     ("short_flamer_burning", 105100, 0, "0x088C95C4", "FLAMER"),
     ("short_sparky_burning", 183, 1, "0x088C9654", "SPARKY"),
 ])
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
 def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(
-        tmp_path, monkeypatch, gating, keys, name, seed, mode, source_id, family):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    gating: int,
+    keys: int,
+    name: str,
+    seed: int,
+    mode: int,
+    source_id: str,
+    family: str,
+) -> None:
     from types import SimpleNamespace
 
     from .test_traversal import policy
 
-    options = dict(random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
-                   ability_randomization_mode=mode, room_sanity=0, accessibility="minimal")
+    options: dict[str, Any] = dict(
+        random_starting_mirror=0, advanced_logic=0, area_keys=keys, ability_gating=gating,
+        ability_randomization_mode=mode, room_sanity=0, accessibility="minimal",
+    )
     if mode:
         options.update(ability_randomization_no_ability_weight=0, ability_randomization_statues=1,
                        start_inventory={"Cabbage Cavern West - Hub Connection": 1})
     original, decoded, _ = _generate(monkeypatch, tmp_path, seed, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
+    tracker = _rebuild_filled_archive(decoded, original)  # type: ignore[no-untyped-call]
     locations = frozenset(decoded["locations"][1])
     assert CHECK in locations
-    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)  # type: ignore[no-untyped-call]
     graph = room_traversal_graph(TARGET, name, bool(keys))
     feeder = "REGION_CABBAGE_CAVERN/ROOM_3_07"
     target_side = "REGION_CABBAGE_CAVERN/ROOM_3_09"
@@ -200,7 +227,7 @@ def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(
     nodes = {n.key: n.room for n in graph.nodes}
     transitions = {(nodes[r.source], nodes[r.target]): r for r in graph.routes if r.room_transition}
     assert transitions.keys() == {(514, 501), (501, 510)}
-    assert transitions[(501, 510)].required_equipment == {"Burning"}
+    assert transitions[(501, 510)].required_equipment == frozenset({"Burning"})
     bank, = (r for r in graph.routes if r.capability == "metal")
     assert bank.water_state == "dry" and bank.target in graph.required_targets
     assert not any(r.opens or r.source == "target" for r in graph.routes)
@@ -213,7 +240,7 @@ def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(
         assert any(pos.node == "target" and pos.equipped == "Burning" and pos.carried_room_transitions == 1
                    for pos in carried.positions)
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == CHECK)
-        state, _, _ = _swept_state(multiworld)
+        state, _, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
         assert chest.can_reach(state) and state.can_reach_region(feeder, 1)
         if keys:
             no_key = state.copy()
@@ -224,17 +251,17 @@ def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(
             assert not no_key.can_reach_region(feeder, 1) and not chest.can_reach(no_key)
         simulated = SimpleNamespace(has=lambda name, player: name == permission,
                                     can_reach_region=lambda name, player: name == feeder)
-        assert chest.access_rule(simulated)
+        assert chest.access_rule(cast(CollectionState, simulated))
         simulated.can_reach_region = lambda name, player: name == target_side
-        assert not chest.access_rule(simulated)
+        assert not chest.access_rule(cast(CollectionState, simulated))
         simulated.can_reach_region = lambda name, player: name == feeder
         simulated.has = lambda *args: False
-        assert chest.access_rule(simulated) is not bool(gating)
+        assert chest.access_rule(cast(CollectionState, simulated)) is not bool(gating)
         for wrong in (policy(1, pool=["Fire"]), policy(2, pool=["Burning"]), policy(2, pool=["Burning"], weight=100)):
             assert not graph.evaluate(wrong, frozenset({permission}), bool(gating),
                                       allow_documented_retries=True).reaches("target")
         with monkeypatch.context() as cut:
             cut.setattr(chest, "access_rule", lambda _: False)
-            independent, checks, _ = _swept_state(multiworld)
+            independent, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
             assert independent.can_reach_region(feeder, 1)
             assert CHECK not in checks

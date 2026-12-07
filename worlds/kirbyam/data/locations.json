@@ -794,8 +794,8 @@
     "source_rom_offset": "0x008D02C0"
   },
   "MINOR_CHEST_SPRAY_PAINT_11": {
-    "label": "Moonlight Mansion 2-07-UPPER-LEFT - Spray Paint #11 Chest",
-    "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT",
+    "label": "Moonlight Mansion 2-07-LOWER - Spray Paint #11 Chest",
+    "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER",
     "default_item": "SPRAY_PAINT_11",
     "tags": [
       "SmallChest",

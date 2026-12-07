@@ -1,7 +1,7 @@
 # Compact replays from the 500-case Kirby generation fuzz run. The triggers affect option rolls.
 '50':
   seed: 474145501
-  stranded_checks: 367
+  stranded_checks: 368
   locked_placements:
     3961115: 3860413
     3960205: 3860409
