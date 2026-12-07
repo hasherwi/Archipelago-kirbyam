@@ -45,6 +45,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - The mGBA launcher preserves existing connector edits, can export an updated bundle, and keeps an explicitly configured server address if the patch has none. Headless mode never opens a file picker and reports startup failures.
 
 ### Internal Changes
+- Refactored the native ROM payload, linker layout, hooks, and Python patchers to parameterize all ROM/RAM memory addresses behind regional profiles in preparation for potential future support of other ROM versions (Issue #96; PR #1185).
 - Keep one current seed, ROM, and Tracker format. Use explicit minimum and maximum HP instead of One-Hit Mode; remove retired Minny settings, numeric goal checks, client and switch aliases, and ignored ROM-builder arguments.
 - Use shared catalog data for items, room visits, stakes, and Full Completion requirements. Reject invalid location or exit data instead of silently guessing. Keep Kirby-specific patching inside the APWorld (Issue #1171).
 - Reuse one ROM identity read and one package validation path. Keep runtime files and linked palette images in the APWorld; leave development material in the repository.
