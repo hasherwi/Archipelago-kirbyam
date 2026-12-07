@@ -1,3 +1,12 @@
+"""Build the native KirbyAM payload, validate retail ROM contracts, and emit a bsdiff4 patch.
+
+All regional ROM/RAM addresses, native function targets, hook callsites, byte/hash
+preconditions, and asset metadata are loaded from ``rom_profiles/<region>.json``
+via ``rom_profile.py`` (defaulting to ``usa``). Existing module-level constants
+remain populated from the USA profile so existing callers and tests stay
+source-compatible while every helper accepts an optional ``profile`` argument.
+"""
+
 from __future__ import annotations
 
 import os
@@ -39,120 +48,294 @@ except ImportError:
     shared_is_thumb_bl_instruction = _thumb_module.is_thumb_bl_instruction
     shared_thumb_bl_bytes = _thumb_module.thumb_bl_bytes
 
-PAYLOAD_OFFSET = 0x0015DB00
-PAYLOAD_LEGACY_OFFSET = 0x0015E000
-MAIN_HOOK_OFFSET = 0x00152696
-BOSS_COLLECT_SHARD_CALL_OFFSET = 0x001D952
-MINOR_CHEST_COLLECT_CALL_OFFSET = 0x0000AFEC
+try:
+    from . import rom_profile as _rom_profile_mod
+except ImportError:
+    _rp_spec = importlib.util.spec_from_file_location(
+        "kirbyam_rom_profile",
+        Path(__file__).resolve().with_name("rom_profile.py"),
+    )
+    if _rp_spec is None or _rp_spec.loader is None:
+        raise SystemExit("Error: unable to load rom_profile.py helper module")
+    _rom_profile_mod = importlib.util.module_from_spec(_rp_spec)
+    sys.modules[_rp_spec.name] = _rom_profile_mod
+    _rp_spec.loader.exec_module(_rom_profile_mod)
+
+RomProfile = _rom_profile_mod.RomProfile
+DEFAULT_PROFILE: Any = _rom_profile_mod.DEFAULT_ROM_PROFILE
+load_rom_profile = _rom_profile_mod.load_rom_profile
+available_rom_profiles = _rom_profile_mod.available_rom_profiles
+_parse_hex_int = _rom_profile_mod.parse_hex_int
+_parse_hex_bytes = _rom_profile_mod.parse_hex_bytes
+
+
+def _boss_shard_art_hook_groups(profile: Any) -> tuple[tuple[str, int, tuple[int, ...]], ...]:
+    return tuple(
+        (group.symbol, profile.fn(group.native_function), group.callsites)
+        for group in profile.boss_shard_art_hook_groups
+    )
+
+
+def _world_statue_hook_groups(profile: Any) -> tuple[tuple[str, int, tuple[int, ...]], ...]:
+    return tuple(
+        (group.symbol, profile.fn(group.native_function), group.callsites)
+        for group in profile.world_statue_hook_groups
+    )
+
+
+def _boss_shard_native_script(profile: Any) -> bytes:
+    rows = profile.rom_assets["boss_shard_script"]["rows"]
+    values: list[int] = [-2, 220, 16]
+    for frame_idx, (tile, count, duration) in enumerate(rows):
+        values.extend((-1, int(tile), int(count), int(duration), frame_idx))
+    values.append(-4)
+    return struct.pack(f"<{len(values)}i", *values)
+
+
+def _chest_reward_art_native_script_offset(profile: Any) -> int:
+    return _parse_hex_int(
+        profile.rom_assets["chest_reward_art"]["native_script_offset"],
+        field="rom_assets.chest_reward_art.native_script_offset",
+    )
+
+
+def _chest_reward_art_native_script_data(profile: Any) -> bytes:
+    tile_base = int(profile.rom_assets["chest_reward_art"]["native_tile_base"])
+    return struct.pack("<9i", -2, 159, 16, -1, tile_base, 4, 1, 0, -4)
+
+
+def _chest_reward_art_consumable_scripts(profile: Any) -> tuple[tuple[int, bytes], ...]:
+    script_offset = _chest_reward_art_native_script_offset(profile)
+    tile_base = int(profile.rom_assets["chest_reward_art"]["native_tile_base"])
+    return tuple(
+        (
+            script_offset + variant * 36,
+            struct.pack("<9i", -2, 159, 16, -1, tile_base + 4 * variant, 4, 1, variant, -4),
+        )
+        for variant in range(1, 7)
+    )
+
+
+def _chest_reward_art_native_palette_offset(profile: Any) -> int:
+    palette_base = int(profile.asset_int("palette_base_offset"))
+    palette_index = int(profile.rom_assets["chest_reward_art"]["native_palette_index"])
+    return palette_base + palette_index * 32
+
+
+def _starting_color_call_offsets(profile: Any) -> tuple[int, ...]:
+    return tuple(
+        _parse_hex_int(off, field="rom_hooks.starting_color_start_game_call_offsets")
+        for off in profile.rom_hooks["starting_color_start_game_call_offsets"]
+    )
+
+
+def _range_pair(profile: Any, key: str) -> tuple[int, int]:
+    pair = profile.rom_hooks[key]
+    return (
+        _parse_hex_int(pair[0], field=f"rom_hooks.{key}[0]"),
+        _parse_hex_int(pair[1], field=f"rom_hooks.{key}[1]"),
+    )
+
+
+def _file_selector_draw_offsets(profile: Any) -> tuple[int, ...]:
+    return tuple(
+        _parse_hex_int(off, field="rom_hooks.file_selector.draw_offsets")
+        for off in profile.rom_hooks["file_selector"]["draw_offsets"]
+    )
+
+
+def _file_selector_edits(profile: Any) -> tuple[tuple[int, bytes, bytes, str], ...]:
+    return tuple(
+        (edit.offset, edit.expected, edit.replacement, edit.label)
+        for edit in profile.file_selector_edits
+    )
+
+
+def _title_badge_callbacks(profile: Any) -> tuple[tuple[int, int, str], ...]:
+    return tuple(
+        (cb.offset, profile.thumb_fn(cb.native_function), cb.symbol)
+        for cb in profile.title_badge_callbacks
+    )
+
+
+def _copy_room_native_calls(profile: Any) -> tuple[tuple[int, str, tuple[int, ...]], ...]:
+    return tuple(
+        (profile.fn(call.native_function), call.target_key, call.offsets)
+        for call in profile.copy_room_native_calls
+    )
+
+
+def _battery_sites(profile: Any) -> dict[str, tuple[int, str]]:
+    return {site.symbol: (site.offset, site.expected.hex()) for site in profile.battery_sites}
+
+
+def _area_object_spawn_sites(profile: Any) -> dict[int, tuple[str, bytes]]:
+    return {site.offset: (site.adapter, site.expected) for site in profile.area_object_spawn_sites}
+
+
+def _area_object_task_pointers(profile: Any) -> dict[int, tuple[int, str]]:
+    return {
+        ptr.offset: (profile.thumb_fn(ptr.native_function), ptr.symbol)
+        for ptr in profile.area_object_task_pointers
+    }
+
+
+def _area_door_decoration_sites(profile: Any) -> tuple[int, ...]:
+    return tuple(
+        _parse_hex_int(off, field="rom_hooks.area_door_decoration_sites")
+        for off in profile.rom_hooks["area_door_decoration_sites"]
+    )
+
+
+def _health_hud_callsites(profile: Any) -> tuple[int, ...]:
+    return tuple(
+        _parse_hex_int(off, field="rom_hooks.health_hud_callsites")
+        for off in profile.rom_hooks["health_hud_callsites"]
+    )
+
+
+def _receipt_sound_song_players(profile: Any) -> tuple[tuple[int, int], ...]:
+    return tuple(
+        (int(song), int(player))
+        for song, player in profile.rom_hooks["receipt_sound"]["song_players"]
+    )
+
+
+def _hub_board_cfg(profile: Any) -> dict[str, Any]:
+    return dict(profile.rom_assets["hub_board"])
+
+
+def _hub_board_script(profile: Any) -> bytes:
+    cfg = _hub_board_cfg(profile)
+    return struct.pack(
+        "<9I",
+        0xFFFFFFFE,
+        0xAF,
+        16,
+        0xFFFFFFFF,
+        int(cfg["script_tile_index"]),
+        0x100,
+        1,
+        int(cfg["frame"]),
+        0xFFFFFFFC,
+    )
+
+
+def _hub_board_frame_attrs(profile: Any) -> bytes:
+    cfg = _hub_board_cfg(profile)
+    return struct.pack("<6H", int(cfg["oam_first_entry"]), 6, 0, 0, 0, 0)
+
+
+# Default USA constants derived from rom_profiles/usa.json for backward
+# compatibility with direct module imports and existing unit tests.
+PAYLOAD_OFFSET = DEFAULT_PROFILE.linker.payload_offset
+PAYLOAD_LEGACY_OFFSET = DEFAULT_PROFILE.linker.payload_legacy_offset
+MAIN_HOOK_OFFSET = DEFAULT_PROFILE.hook_int("main_hook_offset")
+BOSS_COLLECT_SHARD_CALL_OFFSET = DEFAULT_PROFILE.hook_int("boss_collect_shard_call_offset")
+MINOR_CHEST_COLLECT_CALL_OFFSET = DEFAULT_PROFILE.hook_int("minor_chest_collect_call_offset")
 # ProcessAttackTileCollisions, only its Bomb Block chain call. Leave the two
 # separate native lever-wall calls untouched.
-BOMB_ATTACK_CHAIN_CALL_OFFSET = 0x00037180
-ORIGINAL_BOMB_CHAIN_ADDR = 0x0800E0E4
+BOMB_ATTACK_CHAIN_CALL_OFFSET = DEFAULT_PROFILE.hook_int("bomb_attack_chain_call_offset")
+ORIGINAL_BOMB_CHAIN_ADDR = DEFAULT_PROFILE.fn("bomb_block_chain")
 # sub_0800B97C: first instruction after the delayed-pickup guard. The four
 # overwritten bytes load popup->unk4C and copy that Chest* to r0.
-MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET = 0x0000B9A4
-MINOR_CHEST_REWARD_POPUP_EXPECTED_BYTES = bytes.fromhex("D4 6C 20 1C")
-BIG_CHEST_COLLECT_CALL_OFFSET = 0x0000B144
-VITALITY_CHEST_COLLECT_CALL_OFFSET = 0x0000B0CC
-SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET = 0x0000B1D0
+MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET = DEFAULT_PROFILE.hook_int("minor_chest_reward_popup_hook_offset")
+MINOR_CHEST_REWARD_POPUP_EXPECTED_BYTES = DEFAULT_PROFILE.hook_bytes("minor_chest_reward_popup_expected_hex")
+BIG_CHEST_COLLECT_CALL_OFFSET = DEFAULT_PROFILE.hook_int("big_chest_collect_call_offset")
+VITALITY_CHEST_COLLECT_CALL_OFFSET = DEFAULT_PROFILE.hook_int("vitality_chest_collect_call_offset")
+SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET = DEFAULT_PROFILE.hook_int("spray_paint_chest_collect_call_offset")
 # This native callsite handles reward-index 0 (Sound Player unlock) and
 # reward-index > 0 (Music Sheet collection rewards).
-SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET = 0x0000B264
-BIG_SWITCH_UNLOCK_CALL_OFFSET = 0x00039EEE
-HUB_UNLOCK_CALLBACK_TABLE_OFFSET = 0x0034BDBC
-HUB_UNLOCK_CALLBACKS = tuple(0x08126405 + 12 * index for index in range(15))
+SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET = DEFAULT_PROFILE.hook_int("sound_player_chest_collect_call_offset")
+BIG_SWITCH_UNLOCK_CALL_OFFSET = DEFAULT_PROFILE.hook_int("big_switch_unlock_call_offset")
+HUB_UNLOCK_CALLBACK_TABLE_OFFSET = DEFAULT_PROFILE.table_offset("hub_unlock_callbacks")
+HUB_UNLOCK_CALLBACKS = DEFAULT_PROFILE.hub_unlock_callbacks()
 # sub_0802AD00 is the door-to-hub initializer. Keep its native world-props
 # lookup intact so item-granted connections make their physical doors appear.
-DOOR_TO_HUB_INIT_STATE_LOOKUP_CALL_OFFSET = 0x0002AD24
+DOOR_TO_HUB_INIT_STATE_LOOKUP_CALL_OFFSET = DEFAULT_PROFILE.hook_int("door_to_hub_init_state_lookup_call_offset")
 # sub_0811938C is the Big Switch initializer. Mask an AP-owned native door
 # unlock only at this distinct lookup, until its physical switch check is hit.
-BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET = 0x001193C4
-ORIGINAL_WORLD_PROPS_ENTRY_FN_ADDR = 0x08002888
+BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET = DEFAULT_PROFILE.hook_int("big_switch_init_state_lookup_call_offset")
+ORIGINAL_WORLD_PROPS_ENTRY_FN_ADDR = DEFAULT_PROFILE.fn("world_props_entry")
 # sub_08119B3C: BL _call_via_r0 after resolving the small-switch effect function.
 # Legacy wrapper receives that function pointer in r0 and now preserves native behavior.
 # AP levers use the verified Chest reward-0x63 path, not this dispatcher.
-SMALL_SWITCH_EFFECT_CALL_OFFSET = 0x00119B98
-ORIGINAL_SPECIAL_DOOR_STATE_FN_ADDR = 0x08002BA8
-EXPECTED_SPECIAL_DOOR_STATE_CALLSITES = 5
-ORIGINAL_BUTTON_SPECIAL_TRANSITION_FN_ADDR = 0x0805BC78
-EXPECTED_BUTTON_SPECIAL_TRANSITION_CALLSITES = 28
-ORIGINAL_EXPLICIT_ROOM_TRANSITION_FN_ADDR = 0x080551FC
-EXPECTED_EXPLICIT_ROOM_TRANSITION_CALLSITES = 8
-ORIGINAL_WARP_STAR_TRANSITION_FN_ADDR = 0x0800C084
-EXPECTED_WARP_STAR_TRANSITION_CALLSITES = 3
-ORIGINAL_CANNON_BOARD_HELPER_ADDR = 0x080510EC
-EXPECTED_CANNON_BOARD_CALLSITES = 4
-CANNON_BOARD_ROUTINE_START = 0x08121B70
-CANNON_BOARD_ROUTINE_END = 0x08121D70
-UNKNOWN83_CALLBACK_POINTER_OFFSET = 0x000AA95C
-UNKNOWN83_CALLBACK_POINTER_ORIGINAL = (0x080A9BB5).to_bytes(4, "little")
-MIRROR_SHARD_CALLBACK_POINTER_ORIGINAL = (0x0801BE4D).to_bytes(4, "little")
-EXPECTED_MIRROR_SHARD_CALLBACK_POINTERS = 1
-ROOM_PROPS_TABLE_OFFSET = 0x009331AC
-ROOM_PROPS_STRIDE = 0x28
-ROOM_PROPS_DOORS_IDX_OFFSET = 0x24
-ROOM_AREA_INFO_TABLE_OFFSET = 0x00D6CD0C
-ROOM_AREA_INFO_AREA_OFFSET = 0x46
-ROOM_AREA_INFO_COUNT = 1000
-# In sub_0803FBB4, replace the retail collision-mask comparison and unk58 OR
-# before any transition state is written. The following store at 0x0803FE20
-# consumes the value returned by ap_prepare_automatic_transition.
-AUTOMATIC_TRANSITION_GUARD_OFFSET = 0x0003FE10
-AUTOMATIC_TRANSITION_GUARD_RETURN_ROM_ADDR = 0x0803FE5A
-AUTOMATIC_TRANSITION_GUARD_ORIGINAL = bytes.fromhex(
-    "82 20 40 03 86 42 20 D1 A8 6D 80 21 C9 01 08 43"
+SMALL_SWITCH_EFFECT_CALL_OFFSET = DEFAULT_PROFILE.hook_int("small_switch_effect_call_offset")
+ORIGINAL_SPECIAL_DOOR_STATE_FN_ADDR = DEFAULT_PROFILE.fn("special_door_visited")
+EXPECTED_SPECIAL_DOOR_STATE_CALLSITES = int(DEFAULT_PROFILE.rom_hooks["expected_special_door_state_callsites"])
+ORIGINAL_BUTTON_SPECIAL_TRANSITION_FN_ADDR = DEFAULT_PROFILE.fn("button_special_transition")
+EXPECTED_BUTTON_SPECIAL_TRANSITION_CALLSITES = int(
+    DEFAULT_PROFILE.rom_hooks["expected_button_special_transition_callsites"]
 )
-MINNY_SWALLOW_CALL_OFFSET = 0x0009C6AA
-ORIGINAL_ABILITY_TRANSITION_FN_ADDR = 0x080547C4
+ORIGINAL_EXPLICIT_ROOM_TRANSITION_FN_ADDR = DEFAULT_PROFILE.fn("explicit_room_transition")
+EXPECTED_EXPLICIT_ROOM_TRANSITION_CALLSITES = int(
+    DEFAULT_PROFILE.rom_hooks["expected_explicit_room_transition_callsites"]
+)
+ORIGINAL_WARP_STAR_TRANSITION_FN_ADDR = DEFAULT_PROFILE.fn("warp_star_transition")
+EXPECTED_WARP_STAR_TRANSITION_CALLSITES = int(DEFAULT_PROFILE.rom_hooks["expected_warp_star_transition_callsites"])
+ORIGINAL_CANNON_BOARD_HELPER_ADDR = DEFAULT_PROFILE.fn("cannon_board_helper")
+EXPECTED_CANNON_BOARD_CALLSITES = int(DEFAULT_PROFILE.rom_hooks["expected_cannon_board_callsites"])
+CANNON_BOARD_ROUTINE_START = DEFAULT_PROFILE.hook_int("cannon_board_routine_start")
+CANNON_BOARD_ROUTINE_END = DEFAULT_PROFILE.hook_int("cannon_board_routine_end")
+UNKNOWN83_CALLBACK_POINTER_OFFSET = DEFAULT_PROFILE.hook_int("unknown83_callback_pointer_offset")
+UNKNOWN83_CALLBACK_POINTER_ORIGINAL = DEFAULT_PROFILE.thumb_fn("unknown83_transport_update").to_bytes(4, "little")
+MIRROR_SHARD_CALLBACK_POINTER_ORIGINAL = DEFAULT_PROFILE.thumb_fn("mirror_shard_update").to_bytes(4, "little")
+EXPECTED_MIRROR_SHARD_CALLBACK_POINTERS = int(DEFAULT_PROFILE.rom_hooks["expected_mirror_shard_callback_pointers"])
+ROOM_PROPS_TABLE_OFFSET = DEFAULT_PROFILE.table_offset("room_props_offset")
+ROOM_PROPS_STRIDE = DEFAULT_PROFILE.table_addr("room_props_stride")
+ROOM_PROPS_DOORS_IDX_OFFSET = DEFAULT_PROFILE.table_addr("room_props_doors_idx_offset")
+ROOM_AREA_INFO_TABLE_OFFSET = DEFAULT_PROFILE.table_offset("room_area_info_offset")
+ROOM_AREA_INFO_AREA_OFFSET = DEFAULT_PROFILE.table_addr("room_area_info_area_offset")
+ROOM_AREA_INFO_COUNT = int(DEFAULT_PROFILE.rom_tables["room_area_info_count"])
+# In sub_0803FBB4, replace the retail collision-mask comparison and unk58 OR
+# before any transition state is written. The following store consumes the
+# value returned by ap_prepare_automatic_transition.
+AUTOMATIC_TRANSITION_GUARD_OFFSET = DEFAULT_PROFILE.hook_int("automatic_transition_guard_offset")
+AUTOMATIC_TRANSITION_GUARD_RETURN_ROM_ADDR = DEFAULT_PROFILE.hook_int("automatic_transition_guard_return_rom_addr")
+AUTOMATIC_TRANSITION_GUARD_ORIGINAL = DEFAULT_PROFILE.hook_bytes("automatic_transition_guard_expected_hex")
+MINNY_SWALLOW_CALL_OFFSET = DEFAULT_PROFILE.hook_int("minny_swallow_call_offset")
+ORIGINAL_ABILITY_TRANSITION_FN_ADDR = DEFAULT_PROFILE.fn("request_ability_transition")
 # sub_08054C0C consumes Kirby::transitioningAbility after statues write it directly.
-ORIGINAL_ABILITY_TRANSITION_START_FN_ADDR = 0x08054C0C
-ORIGINAL_BOSS_ALREADY_OWNED_REWARD_FN_ADDR = 0x08088A38
-EXPECTED_BOSS_ALREADY_OWNED_REWARD_CALLSITES = 8
+ORIGINAL_ABILITY_TRANSITION_START_FN_ADDR = DEFAULT_PROFILE.fn("start_ability_transition")
+ORIGINAL_BOSS_ALREADY_OWNED_REWARD_FN_ADDR = DEFAULT_PROFILE.fn("boss_already_owned_reward")
+EXPECTED_BOSS_ALREADY_OWNED_REWARD_CALLSITES = int(
+    DEFAULT_PROFILE.rom_hooks["expected_boss_already_owned_reward_callsites"]
+)
 # Two single-player gameplay-start calls in code_08123950.c. Both originally
 # target sub_080332BC and must run the seed-color wrapper before CreateKirby.
-ORIGINAL_START_GAME_FN_ADDR = 0x080332BC
-STARTING_COLOR_START_GAME_CALL_OFFSETS = (0x00123EF2, 0x00124022)
+ORIGINAL_START_GAME_FN_ADDR = DEFAULT_PROFILE.fn("start_single_player_game")
+STARTING_COLOR_START_GAME_CALL_OFFSETS = _starting_color_call_offsets(DEFAULT_PROFILE)
 
-# US decomp symbols and table layout; validate every replacement against the
+# Decomp symbols and table layout; validate every replacement against the
 # clean input rather than guessing new instruction offsets.
-BIG_CHEST_INITIALIZER_POINTER_OFFSET = 0x00351648 + 0x81 * 0x18 + 0x10
-ORIGINAL_CHEST_INITIALIZER_ADDR = 0x0800BD4C
-ORIGINAL_CHEST_ROOM_COUNTER_ADDR = 0x080029F4
-CHEST_POPUP_FUNCTION_RANGE = (0x0000B97C, 0x0000BD4C)
-ORIGINAL_ABILITY_COMMIT_ADDR = 0x0805C618
-ABILITY_COMMIT_INSTALLER_RANGE = (0x0005C11C, 0x0005C618)
+BIG_CHEST_INITIALIZER_POINTER_OFFSET = DEFAULT_PROFILE.hook_int("big_chest_initializer_pointer_offset")
+ORIGINAL_CHEST_INITIALIZER_ADDR = DEFAULT_PROFILE.fn("chest_init_callback")
+ORIGINAL_CHEST_ROOM_COUNTER_ADDR = DEFAULT_PROFILE.fn("increment_room_counter")
+CHEST_POPUP_FUNCTION_RANGE = _range_pair(DEFAULT_PROFILE, "chest_popup_function_range")
+ORIGINAL_ABILITY_COMMIT_ADDR = DEFAULT_PROFILE.fn("commit_ability_transition")
+ABILITY_COMMIT_INSTALLER_RANGE = _range_pair(DEFAULT_PROFILE, "ability_commit_installer_range")
 
 
 # ChestItemPopup constructor in the native chest-open handler, followed by
 # the known static 16×16 art-only variant and stock pickup palette.
-CHEST_REWARD_ART_CALLSITE = 0xB3FE
-CHEST_REWARD_ART_NATIVE_FUNCTION = 0x0800B414
-BIG_SWITCH_REWARD_ART_CALLSITE = 0x1199F6
-BIG_SWITCH_REWARD_ART_NATIVE_FUNCTION = 0x08119B3C
-ROOM_VISIT_REWARD_ART_CALLSITE = 0x5655C
-ROOM_VISIT_REWARD_ART_NATIVE_FUNCTION = 0x08002A80
-BOSS_SHARD_ART_HOOK_GROUPS = (
-    ("ap_init_boss_shard_sprite_entry", 0x0809F3E0, (0x01B9CE,)),
-    ("ap_update_reward_or_statue_sprite_entry", 0x08155128, (0x09A884, 0x09A8B0, 0x09D868)),
-    ("ap_draw_reward_or_statue_sprite_entry", 0x0815604C, (0x09A97E, 0x09D8B8)),
+CHEST_REWARD_ART_CALLSITE = DEFAULT_PROFILE.hook_int("chest_reward_art_callsite")
+CHEST_REWARD_ART_NATIVE_FUNCTION = DEFAULT_PROFILE.fn("chest_item_popup_create")
+BIG_SWITCH_REWARD_ART_CALLSITE = DEFAULT_PROFILE.hook_int("big_switch_reward_art_callsite")
+BIG_SWITCH_REWARD_ART_NATIVE_FUNCTION = DEFAULT_PROFILE.fn("small_switch_dispatch")
+ROOM_VISIT_REWARD_ART_CALLSITE = DEFAULT_PROFILE.hook_int("room_visit_reward_art_callsite")
+ROOM_VISIT_REWARD_ART_NATIVE_FUNCTION = DEFAULT_PROFILE.fn("record_room_visit")
+BOSS_SHARD_ART_HOOK_GROUPS = _boss_shard_art_hook_groups(DEFAULT_PROFILE)
+BOSS_SHARD_NATIVE_SCRIPT_OFFSET = _parse_hex_int(
+    DEFAULT_PROFILE.rom_assets["boss_shard_script"]["offset"],
+    field="rom_assets.boss_shard_script.offset",
 )
-BOSS_SHARD_NATIVE_SCRIPT_OFFSET = 0x422894
-BOSS_SHARD_NATIVE_SCRIPT = struct.pack(
-    "<49i", -2, 220, 16,
-    -1, 45779, 9, 3, 0, -1, 45788, 9, 5, 1, -1, 45797, 3, 5, 2,
-    -1, 45800, 9, 5, 3, -1, 45809, 9, 5, 4, -1, 45818, 9, 5, 5,
-    -1, 45827, 3, 5, 6, -1, 45830, 9, 5, 7, -1, 45839, 9, 2, 8, -4,
-)
-CHEST_REWARD_ART_NATIVE_SCRIPT = 0x4219A8
-CHEST_REWARD_ART_NATIVE_SCRIPT_DATA = struct.pack("<9i", -2, 159, 16, -1, 45113, 4, 1, 0, -4)
+BOSS_SHARD_NATIVE_SCRIPT = _boss_shard_native_script(DEFAULT_PROFILE)
+CHEST_REWARD_ART_NATIVE_SCRIPT = _chest_reward_art_native_script_offset(DEFAULT_PROFILE)
+CHEST_REWARD_ART_NATIVE_SCRIPT_DATA = _chest_reward_art_native_script_data(DEFAULT_PROFILE)
 # Six immediately following 16×16 variants share stock bank F, four tiles
 # each. Alongside variant zero, these are the seven native consumable frames.
-CHEST_REWARD_ART_CONSUMABLE_SCRIPTS = tuple(
-    (CHEST_REWARD_ART_NATIVE_SCRIPT + variant * 36,
-     struct.pack("<9i", -2, 159, 16, -1, 45113 + 4 * variant, 4, 1, variant, -4))
-    for variant in range(1, 7)
-)
-CHEST_REWARD_ART_NATIVE_PALETTE = 0x4BB0EC + 42 * 32
+CHEST_REWARD_ART_CONSUMABLE_SCRIPTS = _chest_reward_art_consumable_scripts(DEFAULT_PROFILE)
+CHEST_REWARD_ART_NATIVE_PALETTE = _chest_reward_art_native_palette_offset(DEFAULT_PROFILE)
 CHEST_REWARD_ART_NATIVE_PALETTE_DATA = (
     0x5EA0, 0x7E80, 0x00D2, 0x01B8, 0x02FE, 0x08BF, 0x025F, 0x0000,
     0x6E9F, 0x7D40, 0x7FA0, 0x1C96, 0x393B, 0x1262, 0x7FFF, 0x03FF,
@@ -160,36 +343,49 @@ CHEST_REWARD_ART_NATIVE_PALETTE_DATA = (
 
 
 # Retail audio ABI used by the native receipt cue scheduler.
-NATIVE_RECEIPT_START_OFFSET = 0x15011C
-NATIVE_RECEIPT_START_SIGNATURE = bytes.fromhex("00 b5 00 04 07 4a 08 49")
-NATIVE_RECEIPT_SONG_TABLE_OFFSET = 0xB59ED0
-NATIVE_RECEIPT_SONG_PLAYERS = ((0x227, 1), (0x20D, 2), (0x251, 2))
+NATIVE_RECEIPT_START_OFFSET = DEFAULT_PROFILE.fn("m4a_song_num_start") - DEFAULT_PROFILE.linker.rom_base
+NATIVE_RECEIPT_START_SIGNATURE = _parse_hex_bytes(
+    DEFAULT_PROFILE.rom_hooks["receipt_sound"]["start_signature_hex"],
+    field="rom_hooks.receipt_sound.start_signature_hex",
+)
+NATIVE_RECEIPT_SONG_TABLE_OFFSET = DEFAULT_PROFILE.table_offset("song_table")
+NATIVE_RECEIPT_SONG_PLAYERS = _receipt_sound_song_players(DEFAULT_PROFILE)
 
 
 ROM_PATH_TMP = "rom_path.tmp"
 INTERMEDIARY_ROM = "baseline_patched.tmp.gba"
-EXPECTED_BASE_ROM_SIZE = 0x1000000
+EXPECTED_BASE_ROM_SIZE = DEFAULT_PROFILE.provenance.expected_rom_size
 BSDIFF_TIMEOUT_SECONDS = int(os.environ.get("KIRBYAM_BSDIFF_TIMEOUT_SECONDS", "0"))
 BSDIFF_HEARTBEAT_SECONDS = int(os.environ.get("KIRBYAM_BSDIFF_HEARTBEAT_SECONDS", "30"))
 
 
-def validate_minny_swallow_callsite(rom: bytes | bytearray) -> None:
-    """Require the exact US-ROM r5 source/ability load and native BL target."""
-    offset = MINNY_SWALLOW_CALL_OFFSET
-    expected = bytes.fromhex("2c 1c 84 34 21 78 30 1c") + thumb_bl_bytes(
-        0x08000000 + offset, ORIGINAL_ABILITY_TRANSITION_FN_ADDR,
+def validate_minny_swallow_callsite(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
+    """Require the exact regional ROM r5 source/ability load and native BL target."""
+    offset = profile.hook_int("minny_swallow_call_offset")
+    prefix = profile.hook_bytes("minny_swallow_prefix_hex")
+    expected = prefix + thumb_bl_bytes(
+        profile.linker.rom_base + offset,
+        profile.fn("request_ability_transition"),
     )
-    if rom[offset - 8:offset + 4] != expected:
+    if rom[offset - len(prefix):offset + 4] != expected:
         raise SystemExit("Error: unverified Minny source ABI at ordinary swallow callsite")
 
 
-def validate_mini_star_callsite(rom: bytes | bytearray) -> None:
+def validate_mini_star_callsite(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
     """Verify r5 raw-ability load, native star flag, and original request BL."""
-    offset = 0x0009C69C
-    expected = bytes.fromhex("2c 1c 84 34 20 78 80 21 01 43 30 1c") + thumb_bl_bytes(
-        0x08000000 + offset, ORIGINAL_ABILITY_TRANSITION_FN_ADDR,
+    offset = profile.hook_int("mini_star_call_offset")
+    prefix = profile.hook_bytes("mini_star_prefix_hex")
+    expected = prefix + thumb_bl_bytes(
+        profile.linker.rom_base + offset,
+        profile.fn("request_ability_transition"),
     )
-    if rom[offset - 12:offset + 4] != expected:
+    if rom[offset - len(prefix):offset + 4] != expected:
         raise SystemExit("Error: unverified Mini star source ABI at star swallow callsite")
 
 
@@ -210,11 +406,12 @@ class Tee:
             s.flush()
 
 
-def get_fixed_patch_out() -> Path:
+def get_fixed_patch_out(region: str = "usa") -> Path:
     # patch_rom.py is in .../worlds/kirbyam/kirby_ap_payload/
     # world root is .../worlds/kirbyam
     world_root = Path(__file__).resolve().parent.parent
-    return world_root / "data" / "base_patch.bsdiff4"
+    filename = "base_patch.bsdiff4" if region == "usa" else f"base_patch_{region}.bsdiff4"
+    return world_root / "data" / filename
 
 
 def get_log_path() -> Path:
@@ -246,9 +443,9 @@ def setup_logging() -> Path:
     return log_path
 
 
-def run_make() -> None:
-    """Run `make clean` then `make` in the current working directory."""
-    for cmd in (["make", "clean"], ["make"]):
+def run_make(region: str = "usa") -> None:
+    """Run `make clean` then `make REGION=<region>` in the current working directory."""
+    for cmd in (["make", "clean"], ["make", f"REGION={region}"]):
         print("Running:", " ".join(cmd))
         try:
             result = subprocess.run(
@@ -387,7 +584,12 @@ def validate_thumb_bl_callsite(rom: bytes | bytearray, offset: int, label: str) 
 
 
 def validate_expected_instruction_sequence(
-    rom: bytes | bytearray, offset: int, expected: bytes, label: str
+    rom: bytes | bytearray,
+    offset: int,
+    expected: bytes,
+    label: str,
+    *,
+    region: str = "usa",
 ) -> bytes:
     """Require exact original instructions before replacing a Thumb sequence."""
     if offset < 0 or offset + len(expected) > len(rom):
@@ -401,7 +603,7 @@ def validate_expected_instruction_sequence(
     if original != expected:
         raise SystemExit(
             f"Error: {label} instruction sequence at {offset:#x} did not match the "
-            f"verified USA-ROM bytes. Expected {expected.hex(' ')}, found {original.hex(' ')}."
+            f"verified {region.upper()}-ROM bytes. Expected {expected.hex(' ')}, found {original.hex(' ')}."
         )
     return original
 
@@ -501,25 +703,43 @@ def load_expected_native_area_by_doors_idx() -> dict[int, int]:
     return expected
 
 
-def validate_area_key_native_area_contract(rom: bytes | bytearray) -> None:
+def validate_area_key_native_area_contract(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
     """Require rooms.json area names to agree with the retail native room metadata."""
     expected = load_expected_native_area_by_doors_idx()
     observed_doors_idx: set[int] = set()
+    rom_base = profile.linker.rom_base
+    if profile is DEFAULT_PROFILE:
+        room_props_offset = ROOM_PROPS_TABLE_OFFSET
+        room_props_stride = ROOM_PROPS_STRIDE
+        room_props_doors_idx_offset = ROOM_PROPS_DOORS_IDX_OFFSET
+        room_area_info_offset = ROOM_AREA_INFO_TABLE_OFFSET
+        room_area_info_area_offset = ROOM_AREA_INFO_AREA_OFFSET
+        room_area_info_count = ROOM_AREA_INFO_COUNT
+    else:
+        room_props_offset = profile.table_offset("room_props_offset")
+        room_props_stride = profile.table_addr("room_props_stride")
+        room_props_doors_idx_offset = profile.table_addr("room_props_doors_idx_offset")
+        room_area_info_offset = profile.table_offset("room_area_info_offset")
+        room_area_info_area_offset = profile.table_addr("room_area_info_area_offset")
+        room_area_info_count = int(profile.rom_tables["room_area_info_count"])
 
-    for room_id in range(ROOM_AREA_INFO_COUNT):
-        info_table_entry = ROOM_AREA_INFO_TABLE_OFFSET + (room_id * 4)
+    for room_id in range(room_area_info_count):
+        info_table_entry = room_area_info_offset + (room_id * 4)
         room_props_entry = (
-            ROOM_PROPS_TABLE_OFFSET
-            + (room_id * ROOM_PROPS_STRIDE)
-            + ROOM_PROPS_DOORS_IDX_OFFSET
+            room_props_offset
+            + (room_id * room_props_stride)
+            + room_props_doors_idx_offset
         )
         if info_table_entry + 4 > len(rom) or room_props_entry + 2 > len(rom):
             raise SystemExit("Error: native Area Key room metadata is outside the selected ROM.")
 
         info_address = struct.unpack_from("<I", rom, info_table_entry)[0]
-        if not (0x08000000 <= info_address < 0x0A000000):
+        if not (rom_base <= info_address < rom_base + 0x02000000):
             continue
-        area_offset = (info_address - 0x08000000) + ROOM_AREA_INFO_AREA_OFFSET
+        area_offset = (info_address - rom_base) + room_area_info_area_offset
         if area_offset >= len(rom):
             continue
 
@@ -551,8 +771,23 @@ def validate_area_key_native_area_contract(rom: bytes | bytearray) -> None:
     )
 
 
-def validate_wind_chute_routes(rom: bytes | bytearray) -> None:
+def validate_wind_chute_routes(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
     """Reject drift in the exact entries and forced exits used for admission gates."""
+    preconditions = profile.rom_hooks.get("wind_chute_preconditions")
+    if preconditions is not None:
+        for entry in preconditions:
+            validate_exact_rom_bytes(
+                rom,
+                _parse_hex_int(entry["rom_offset"], field="wind_chute_preconditions.rom_offset"),
+                _parse_hex_bytes(entry["expected_hex"], field="wind_chute_preconditions.expected_hex"),
+                "Area Key wind chute " + str(entry["purpose"]),
+            )
+        return
+    if profile.region != "usa":
+        return
     evidence_path = Path(__file__).resolve().parent.parent / "test/data/area_key_transports.json"
     evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
     for entry in evidence["byte_preconditions"]:
@@ -574,18 +809,23 @@ def thumb_beq_bytes(src_rom_addr: int, dst_rom_addr: int) -> bytes:
 def build_automatic_transition_guard_bytes(
     hook_target: int,
     *,
-    rom_base: int = 0x08000000,
+    rom_base: int | None = None,
+    profile: Any = DEFAULT_PROFILE,
 ) -> bytes:
     """Build the 16-byte pre-mutation guard installed inside sub_0803FBB4."""
-    start_addr = rom_base + AUTOMATIC_TRANSITION_GUARD_OFFSET
+    base = profile.linker.rom_base if rom_base is None else rom_base
+    guard_offset = profile.hook_int("automatic_transition_guard_offset")
+    guard_return = profile.hook_int("automatic_transition_guard_return_rom_addr")
+    guard_expected = profile.hook_bytes("automatic_transition_guard_expected_hex")
+    start_addr = base + guard_offset
     guard = (
         bytes.fromhex("28 46 31 46")  # mov r0, r5; mov r1, r6
         + thumb_bl_bytes(start_addr + 4, hook_target)
         + bytes.fromhex("00 28")  # cmp r0, #0
-        + thumb_beq_bytes(start_addr + 10, AUTOMATIC_TRANSITION_GUARD_RETURN_ROM_ADDR)
+        + thumb_beq_bytes(start_addr + 10, guard_return)
         + bytes.fromhex("C0 46 C0 46")  # two Thumb-1 NOPs
     )
-    if len(guard) != len(AUTOMATIC_TRANSITION_GUARD_ORIGINAL):
+    if len(guard) != len(guard_expected):
         raise AssertionError("automatic transition guard must preserve the 16-byte patch window")
     return guard
 
@@ -943,10 +1183,11 @@ def hash_debug_report(in_path: str, source_type: str) -> None:
 
 
 def parse_args(argv: list[str]) -> dict[str, Any]:
+    available_regions = available_rom_profiles() or ("usa",)
     parser = argparse.ArgumentParser(
         prog=os.path.basename(argv[0]),
         description="Build payload, patch ROM, and generate a bsdiff4 patch.",
-        epilog="The patch is written to worlds/kirbyam/data/base_patch.bsdiff4.",
+        epilog="The patch is written to worlds/kirbyam/data/base_patch.bsdiff4 (or base_patch_<region>.bsdiff4).",
     )
     parser.add_argument(
         "--source-type",
@@ -955,13 +1196,19 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
         help="Where to get the base ROM path: 'file' reads rom_path.tmp, 'arg' uses positional IN_ROM.",
     )
     parser.add_argument(
+        "--region",
+        choices=available_regions,
+        default="usa",
+        help="Regional ROM profile under kirby_ap_payload/rom_profiles/ (default: usa).",
+    )
+    parser.add_argument(
         "--hash-debug",
         action="store_true",
         help="Compute and print MD5 of selected base ROM and compare to KirbyAmProcedurePatch.hash from rom.py.",
     )
     parser.add_argument(
         "in_rom", metavar="IN_ROM", nargs="?",
-        help="Path to the clean USA ROM (required with --source-type arg only).",
+        help="Path to the clean retail ROM (required with --source-type arg only).",
     )
     ns = parser.parse_args(argv[1:])
     if ns.source_type == "arg":
@@ -975,8 +1222,9 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
 
     return {
         "source_type": ns.source_type,
+        "region": ns.region,
         "in_path": in_path,
-        "patch_path": str(get_fixed_patch_out()),
+        "patch_path": str(get_fixed_patch_out(ns.region)),
         "hash_debug": bool(ns.hash_debug),
     }
 
@@ -990,7 +1238,7 @@ def ensure_patch_output_dir_exists(patch_path: str) -> None:
         )
 
 
-def load_payload_and_validate() -> tuple[bytes, Path]:
+def load_payload_and_validate(profile: Any = DEFAULT_PROFILE) -> tuple[bytes, Path]:
     try:
         with open("payload.bin", "rb") as f:
             payload = f.read()
@@ -999,10 +1247,11 @@ def load_payload_and_validate() -> tuple[bytes, Path]:
             "Error: payload.bin not found. Ensure your build produces payload.bin in the current directory."
         ) from e
 
-    if len(payload) > 0x1BA0:
-        raise SystemExit(f"payload.bin too large: {len(payload)} bytes (max 0x1BA0)")
+    max_size = profile.linker.payload_max_size
+    if len(payload) > max_size:
+        raise SystemExit(f"payload.bin too large: {len(payload)} bytes (max {max_size:#x})")
 
-    area_keys_offset = 0x15F688 - PAYLOAD_OFFSET
+    area_keys_offset = profile.linker.ap_config_offset - profile.linker.payload_offset
     if payload[area_keys_offset:area_keys_offset + 4] != (0x414B0101).to_bytes(4, "little"):
         raise SystemExit("Error: payload Area Keys config marker missing; rebuild the native payload")
 
@@ -1015,7 +1264,10 @@ def load_payload_and_validate() -> tuple[bytes, Path]:
     return payload, payload_elf_path
 
 
-def resolve_payload_hook_targets(payload_elf_path: Path) -> dict[str, int]:
+def resolve_payload_hook_targets(
+    payload_elf_path: Path,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[str, int]:
     targets = {
         "goal_transition_target": resolve_elf_symbol_address(payload_elf_path, "ap_goal_transition_entry"),
         "goal_start_target": resolve_elf_symbol_address(payload_elf_path, "ap_goal_start_callback"),
@@ -1087,8 +1339,8 @@ def resolve_payload_hook_targets(payload_elf_path: Path) -> dict[str, int]:
     }
     targets["file_selector_draw_target"] = resolve_elf_symbol_address(
         payload_elf_path, "ap_draw_single_file_selector")
-    for name in BATTERY_SITES:
-        targets[name] = resolve_elf_symbol_address(payload_elf_path, name)
+    for site in profile.battery_sites:
+        targets[site.symbol] = resolve_elf_symbol_address(payload_elf_path, site.symbol)
     return {name: target & ~1 for name, target in targets.items()}
 
 
@@ -1138,10 +1390,13 @@ def validate_payload_targets(
     hook_targets: dict[str, int],
     payload_rom_start: int,
     payload_rom_end: int,
+    profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    ext_start = profile.linker.extension_addr
+    ext_copy_room = profile.linker.extension_slots["copy_room_info"]
     for name, target in hook_targets.items():
         if name in ("goal_start_target", "goal_landed_target"):
-            if not 0x09000000 <= target < 0x0900FFD4:
+            if not ext_start <= target < ext_copy_room:
                 raise SystemExit("Goal Game callback outside extension")
             continue
         if not (payload_rom_start <= target < payload_rom_end):
@@ -1154,337 +1409,443 @@ def validate_payload_targets(
             )
 
 
-def build_goal_game_writes(rom: bytes | bytearray, targets: dict[str, int]) -> dict[int, bytes]:
+def build_goal_game_writes(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     writes = {}
-    for offset, native, key in ((0xC5F0, 0x0800DCAD, "goal_start_target"),
-                                (0xD2DC, 0x0800D2E1, "goal_landed_target")):
-        validate_expected_instruction_sequence(rom, offset, native.to_bytes(4, "little"), key)
+    rom_base = profile.linker.rom_base
+    ext_start = profile.linker.extension_addr
+    ext_copy_room = profile.linker.extension_slots["copy_room_info"]
+    goal_cfg = profile.rom_hooks["goal_game"]
+    start_off = _parse_hex_int(
+        goal_cfg["start_callback_pointer_offset"],
+        field="rom_hooks.goal_game.start_callback_pointer_offset",
+    )
+    landed_off = _parse_hex_int(
+        goal_cfg["landed_callback_pointer_offset"],
+        field="rom_hooks.goal_game.landed_callback_pointer_offset",
+    )
+    doorway_off = _parse_hex_int(
+        goal_cfg["doorway_transition_call_offset"],
+        field="rom_hooks.goal_game.doorway_transition_call_offset",
+    )
+    for offset, native, key in (
+        (start_off, profile.thumb_fn("goal_start_callback"), "goal_start_target"),
+        (landed_off, profile.thumb_fn("goal_landed_callback"), "goal_landed_target"),
+    ):
+        validate_expected_instruction_sequence(
+            rom, offset, native.to_bytes(4, "little"), key, region=profile.region
+        )
         target = targets[key] | 1
-        if not 0x09000000 <= target < 0x0900FFD4:
+        if not ext_start <= target < ext_copy_room:
             raise SystemExit("Goal Game callback outside extension")
         writes[offset] = target.to_bytes(4, "little")
-    offset = 0x55DF0
-    validate_expected_instruction_sequence(rom, offset, thumb_bl_bytes(0x08000000 + offset, 0x080562D0),
-                                           "Goal Game doorway transition")
-    writes[offset] = thumb_bl_bytes(0x08000000 + offset, targets["goal_transition_target"])
+    validate_expected_instruction_sequence(
+        rom,
+        doorway_off,
+        thumb_bl_bytes(rom_base + doorway_off, profile.fn("goal_doorway_transition")),
+        "Goal Game doorway transition",
+        region=profile.region,
+    )
+    writes[doorway_off] = thumb_bl_bytes(rom_base + doorway_off, targets["goal_transition_target"])
     return writes
 
 
-# Verified USA-ROM selector sites in code_08138D64.c. The original title
-# dispatch, file previews, mode menu and save code are deliberately untouched.
-FILE_SELECTOR_DRAW_ADDR = 0x0813AD9C
-FILE_SELECTOR_DRAW_OFFSETS = (
-    0x13C666, 0x13C6CC, 0x13C808, 0x13C8A0, 0x13C9EA, 0x13CB50, 0x13CC88,
-    0x13CDB0, 0x141D2C, 0x141FEA, 0x14204E, 0x1420B2, 0x142A80,
-)
-FILE_SELECTOR_EDITS = (
-    (0x138C96, bytes.fromhex("01 1c"), bytes.fromhex("c0 46"),
-     "initialize both selector cursor indices to File 1"),
-    (0x13CA3A, bytes.fromhex("04 28"), bytes.fromhex("02 28"),
-     "ignore native selector directional actions"),
-    (0x13CA50, bytes.fromhex("60 ca 13 08"), bytes.fromhex("e0 ca 13 08"),
-     "route file confirmation through the slot-0 guard"),
-    # The original Up case is unreachable after the action cap above. Use
-    # its first eight bytes for a guard before *any* confirm-side save access.
-    # ldrb r0,[r4,#10]; cmp r0,#0; bne 0x0813cb10; b 0x0813ca60.
-    (0x13CAE0, bytes.fromhex("03 48 13 f0 1b fb a0 7a"),
-     bytes.fromhex("a0 7a 00 28 14 d1 bb e7"), "guard file confirmation"),
-)
+# Verified selector sites in code_08138D64.c (USA defaults from rom_profiles/usa.json).
+# The original title dispatch, file previews, mode menu and save code are deliberately untouched.
+FILE_SELECTOR_DRAW_ADDR = DEFAULT_PROFILE.fn("file_select_draw")
+FILE_SELECTOR_DRAW_OFFSETS = _file_selector_draw_offsets(DEFAULT_PROFILE)
+FILE_SELECTOR_EDITS = _file_selector_edits(DEFAULT_PROFILE)
 
 
-# CreateTitleScreen's task-main and task-destructor literals, USA ROM.
-TITLE_BADGE_CALLBACKS = (
-    (0x149D7C, 0x08149DC1, "ap_title_badge_main"),
-    (0x149D80, 0x0814A1C9, "ap_title_badge_destroy"),
-)
+# CreateTitleScreen's task-main and task-destructor literals (USA defaults from rom_profiles/usa.json).
+TITLE_BADGE_CALLBACKS = _title_badge_callbacks(DEFAULT_PROFILE)
 
 
-def build_title_badge_writes(rom: bytes | bytearray, targets: dict[str, int]) -> dict[int, bytes]:
+def build_title_badge_writes(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     writes = {}
-    for offset, native, symbol in TITLE_BADGE_CALLBACKS:
+    code_start = profile.linker.extension_addr + 0x30
+    code_end = profile.linker.extension_slots["candy912_config"]
+    for offset, native, symbol in _title_badge_callbacks(profile):
         validate_exact_rom_bytes(rom, offset, native.to_bytes(4, "little"), symbol)
         address = targets[symbol] & ~1
-        if not 0x09000030 <= address < 0x09006FF8:
+        if not code_start <= address < code_end:
             raise SystemExit(f"{symbol}: title badge callback outside extension code")
         writes[offset] = (address | 1).to_bytes(4, "little")
     return writes
 
 
-def build_file_selector_writes(rom: bytes | bytearray, draw_target: int) -> dict[int, bytes]:
+def build_file_selector_writes(
+    rom: bytes | bytearray,
+    draw_target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     writes = {}
-    for offset, expected, replacement, label in FILE_SELECTOR_EDITS:
+    rom_base = profile.linker.rom_base
+    draw_fn = profile.fn("file_select_draw")
+    for offset, expected, replacement, label in _file_selector_edits(profile):
         validate_exact_rom_bytes(rom, offset, expected, label)
         writes[offset] = replacement
-    for offset in FILE_SELECTOR_DRAW_OFFSETS:
-        validate_thumb_bl_callsite_target(rom, offset, "File selector draw", FILE_SELECTOR_DRAW_ADDR)
-        writes[offset] = thumb_bl_bytes(0x08000000 + offset, draw_target)
+    for offset in _file_selector_draw_offsets(profile):
+        validate_thumb_bl_callsite_target(
+            rom, offset, "File selector draw", draw_fn, rom_base=rom_base
+        )
+        writes[offset] = thumb_bl_bytes(rom_base + offset, draw_target)
     return writes
 
 
-COPY_ROOM_NATIVE_CALLS = (
-    (0x0800A91C, "copy_room_load_target", (0x222, 0x242, 0x32384, 0x138CB2,
-     0x13CA80, 0x140430, 0x141CA0, 0x142638, 0x1428AE)),
-    (0x0800AC00, "copy_room_clear_target", (0x22E, 0x250, 0x270, 0x25F9E,
-     0x32390, 0x138D10, 0x13CA8C, 0x14043C, 0x141CAC, 0x142644, 0x1428BA, 0x1429A6)),
-    (0x08002888, "copy_room_state_target", (0x1E5B2,)),
-)
+COPY_ROOM_NATIVE_CALLS = _copy_room_native_calls(DEFAULT_PROFILE)
 
 
-# Exact USA writer/read windows. Each containing function saves LR, and its
-# current LR is dead here; extension adapters preserve all other live state.
-BATTERY_SITES = {
-    "ap_battery_hud_init": (0x339FE, "00783073"),
-    "ap_battery_hud_compare": (0x33F06, "12789042"),
-    "ap_battery_hud_cache": (0x34000, "18782873"),
-    "ap_battery_hud_alt_compare": (0x3411C, "20788142"),
-    "ap_battery_hud_alt_cache": (0x3415A, "20783073"),
-    "ap_battery_hud_render": (0x34D9A, "00780128"),
-    "ap_battery_refill_a": (0x4FFE4, "03200870"),
-    "ap_battery_refill_b": (0x501AC, "03202070"),
-    "ap_battery_death_a": (0x501BA, "01202070"),
-    "ap_battery_death_b": (0x5082C, "01200870"),
-    "ap_battery_spend": (0x5735A, "01390170"),
-    "ap_battery_pickup": (0x1231F2, "01300870"),
-    "ap_battery_goal_pickup": (0x1B2E2, "01300870"),
-}
+# Exact writer/read windows (USA defaults from rom_profiles/usa.json). Each
+# containing function saves LR, and its current LR is dead here; extension
+# adapters preserve all other live state.
+BATTERY_SITES = _battery_sites(DEFAULT_PROFILE)
 
 
-def build_battery_writes(rom: bytes | bytearray, targets: dict[str, int]) -> dict[int, bytes]:
+def build_battery_writes(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     writes = {}
-    for name, (offset, original) in BATTERY_SITES.items():
-        validate_expected_instruction_sequence(rom, offset, bytes.fromhex(original), name)
+    rom_base = profile.linker.rom_base
+    payload_start = profile.linker.payload_rom_addr
+    config_start = profile.linker.ap_config_addr
+    for name, (offset, original) in _battery_sites(profile).items():
+        validate_expected_instruction_sequence(
+            rom, offset, bytes.fromhex(original), name, region=profile.region
+        )
         target = targets[name]
-        if type(target) is not int or not 0x08000000 + PAYLOAD_OFFSET <= target < 0x0815F688 or target & 1:
+        if type(target) is not int or not payload_start <= target < config_start or target & 1:
             raise SystemExit("Battery trampoline outside guarded main payload")
-        writes[offset] = thumb_bl_bytes(0x08000000 + offset, target)
+        writes[offset] = thumb_bl_bytes(rom_base + offset, target)
     return writes
 
 
-def build_phone_gate_writes(rom: bytes | bytearray, target: int) -> dict[int, bytes]:
+def build_phone_gate_writes(
+    rom: bytes | bytearray,
+    target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     """Gate the common R entry, never L or individual state-specific callsites."""
+    phone_cfg = profile.rom_hooks["phone_gate"]
+    entry_offset = _parse_hex_int(
+        phone_cfg["entry_offset"], field="rom_hooks.phone_gate.entry_offset"
+    )
+    expected = _parse_hex_bytes(
+        phone_cfg["expected_hex"], field="rom_hooks.phone_gate.expected_hex"
+    )
+    ext_start = profile.linker.extension_addr
+    ext_phone_cfg = profile.linker.extension_slots["phone_config"]
     validate_expected_instruction_sequence(
-        rom, 0x56C2C, bytes.fromhex("f0 b5 47 46 80 b4 81 b0"), "Phone R entry prologue")
-    if not 0x09000000 <= (target & ~1) < 0x0900FFC8:
+        rom, entry_offset, expected, "Phone R entry prologue", region=profile.region
+    )
+    if not ext_start <= (target & ~1) < ext_phone_cfg:
         raise SystemExit("Phone entry is outside the verified ROM extension")
-    return {0x56C2C: bytes.fromhex("00 4b 18 47") + (target | 1).to_bytes(4, "little")}
+    return {entry_offset: bytes.fromhex("00 4b 18 47") + (target | 1).to_bytes(4, "little")}
 
 
-def build_copy_room_context_writes(rom: bytes | bytearray, targets: dict[str, int]) -> dict[int, bytes]:
-    """Wrap exact USA calls, preserving native selector, bounds and save layout."""
+def build_copy_room_context_writes(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """Wrap exact regional calls, preserving native selector, bounds and save layout."""
     writes = {}
-    for native, key, offsets in COPY_ROOM_NATIVE_CALLS:
+    rom_base = profile.linker.rom_base
+    for native, key, offsets in _copy_room_native_calls(profile):
         for offset in offsets:
             validate_expected_instruction_sequence(
-                rom, offset, thumb_bl_bytes(0x08000000 + offset, native), key)
-            writes[offset] = thumb_bl_bytes(0x08000000 + offset, targets[key])
+                rom, offset, thumb_bl_bytes(rom_base + offset, native), key, region=profile.region
+            )
+            writes[offset] = thumb_bl_bytes(rom_base + offset, targets[key])
     return writes
 
 
-def build_copy_room_native_grant_writes(rom: bytes | bytearray) -> dict[int, bytes]:
+def build_copy_room_native_grant_writes(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     """Keep native switch progress/cleanup without all-switch room ownership."""
-    validate_expected_instruction_sequence(rom, 0x12630A, bytes.fromhex(
-        "0f 2d 46 d1 02 20 12 21 00 22 dc f6 b8 fa 01 21 01 60"), "Copy Room native grant")
-    validate_expected_instruction_sequence(rom, 0x12639C, bytes.fromhex(
-        "03 48 00 68 2c f0 4c fc 13 f7 64 f9"), "Copy Room native cleanup")
-    return {0x12630C: bytes.fromhex("46 e0")}
+    cfg = profile.rom_hooks["copy_room_native_grant"]
+    grant_offset = _parse_hex_int(
+        cfg["grant_offset"], field="rom_hooks.copy_room_native_grant.grant_offset"
+    )
+    grant_expected = _parse_hex_bytes(
+        cfg["grant_expected_hex"], field="rom_hooks.copy_room_native_grant.grant_expected_hex"
+    )
+    patch_offset = _parse_hex_int(
+        cfg["patch_offset"], field="rom_hooks.copy_room_native_grant.patch_offset"
+    )
+    patch_replacement = _parse_hex_bytes(
+        cfg["patch_replacement_hex"],
+        field="rom_hooks.copy_room_native_grant.patch_replacement_hex",
+    )
+    cleanup_offset = _parse_hex_int(
+        cfg["cleanup_offset"], field="rom_hooks.copy_room_native_grant.cleanup_offset"
+    )
+    cleanup_expected = _parse_hex_bytes(
+        cfg["cleanup_expected_hex"],
+        field="rom_hooks.copy_room_native_grant.cleanup_expected_hex",
+    )
+    validate_expected_instruction_sequence(
+        rom, grant_offset, grant_expected, "Copy Room native grant", region=profile.region
+    )
+    validate_expected_instruction_sequence(
+        rom, cleanup_offset, cleanup_expected, "Copy Room native cleanup", region=profile.region
+    )
+    return {patch_offset: patch_replacement}
 
 
-# USA native register contracts: full-room scanner holds template/LevelInfo in
+# Native register contracts: full-room scanner holds template/LevelInfo in
 # r6/r7; both strip scanners use r5/r7. Validate the surrounding instructions,
 # not just the BL, before installing their adapters.
-AREA_OBJECT_SPAWN_SITES = {
-    0xA19C: ("level", bytes.fromhex("434bfa181278f8f724fb002870d1")),
-    0xA306: ("strip", bytes.fromhex("154bfa181278f8f76ffa002800d0")),
-    0xA4B2: ("strip", bytes.fromhex("154bfa181278f8f799f9002800d0")),
-}
-AREA_OBJECT_TASK_POINTERS = {
-    0xBE44: (0x08099B81, "ap_area_warp_star_main"),
-    0x1E300: (0x08099B81, "ap_area_hub_mirror_main"),
-    0x2AB38: (0x08099B81, "ap_area_hub_mirror_main"),
-    0x119D28: (0x08099B81, "ap_area_mirror_main"),
-    0xA840: (0x0800A6E9, "ap_area_spawn_main"),
-}
-AREA_DOOR_DECORATION_SITES = (0x2B2B8, 0x2B446, 0x2B48A)
+AREA_OBJECT_SPAWN_SITES = _area_object_spawn_sites(DEFAULT_PROFILE)
+AREA_OBJECT_TASK_POINTERS = _area_object_task_pointers(DEFAULT_PROFILE)
+AREA_DOOR_DECORATION_SITES = _area_door_decoration_sites(DEFAULT_PROFILE)
 
 
-def build_area_object_writes(rom: bytes | bytearray, targets: dict[str, int]) -> dict[int, bytes]:
+def build_area_object_writes(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     writes = {}
+    rom_base = profile.linker.rom_base
+    decoration_fn = profile.fn("area_door_decoration")
+    decoration_sites = _area_door_decoration_sites(profile)
+    scan_end = profile.hook_int("area_door_decoration_scan_end")
     found = discover_thumb_bl_callsites_to_targets(
-        rom, {0x0802B2F4}, rom_base=0x08000000, scan_start=0, scan_end=0x280000,
+        rom, {decoration_fn}, rom_base=rom_base, scan_start=0, scan_end=scan_end,
     )
-    if found != list(AREA_DOOR_DECORATION_SITES):
+    if found != list(decoration_sites):
         raise SystemExit("Error: Area Door decoration callsite inventory changed")
-    for offset, (adapter, expected) in AREA_OBJECT_SPAWN_SITES.items():
+    for offset, (adapter, expected) in _area_object_spawn_sites(profile).items():
         validate_exact_rom_bytes(rom, offset - 6, expected, "Area Key spawn scanner register contract")
-        writes[offset] = thumb_bl_bytes(0x08000000 + offset, targets["ap_area_spawn_" + adapter + "_entry"])
-    for offset, (native, name) in AREA_OBJECT_TASK_POINTERS.items():
+        writes[offset] = thumb_bl_bytes(rom_base + offset, targets["ap_area_spawn_" + adapter + "_entry"])
+    for offset, (native, name) in _area_object_task_pointers(profile).items():
         validate_exact_rom_bytes(rom, offset, native.to_bytes(4, "little"), "Area Key native task callback")
         writes[offset] = (targets[name] | 1).to_bytes(4, "little")
-    for offset in AREA_DOOR_DECORATION_SITES:
-        validate_thumb_bl_callsite_target(rom, offset, "Area Door decoration", 0x0802B2F4)
-        writes[offset] = thumb_bl_bytes(0x08000000 + offset, targets["ap_area_door_decoration_entry"])
+    for offset in decoration_sites:
+        validate_thumb_bl_callsite_target(
+            rom, offset, "Area Door decoration", decoration_fn, rom_base=rom_base
+        )
+        writes[offset] = thumb_bl_bytes(rom_base + offset, targets["ap_area_door_decoration_entry"])
     return writes
 
 
-def build_hub_teleport_writes(rom: bytes | bytearray, target: int) -> dict[int, bytes]:
-    """Fail closed on the USA scheduler call, native input decoder and warp-star sequence."""
-    offset = 0x151CF4
-    validate_expected_instruction_sequence(
-        rom, offset, thumb_bl_bytes(0x08151CF4, 0x08152CF4), "hub trap scheduler call")
-    contracts = (
-        (0x3F324, 0x3F46C, "bd420a33b1e8175c02ecc37c0d6f7f71ec989a5fb12c9d7b9dfcab0250f714f4"),
-        (0x56E40, 0x578E4, "73d6ac232300355a3d69012d2fc2e06aff888ff878e5a2f933838583c18dc9e3"),
-        (0x5BEE8, 0x5BF2C, "92931d3762d4ba7ecbb6762c9a367649bf6f1f74ff69285f864ebc45e20fb7b4"),
+def build_hub_teleport_writes(
+    rom: bytes | bytearray,
+    target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """Fail closed on the regional scheduler call, native input decoder and warp-star sequence."""
+    rom_base = profile.linker.rom_base
+    offset = _parse_hex_int(
+        profile.rom_hooks["hub_teleport"]["scheduler_call_offset"],
+        field="rom_hooks.hub_teleport.scheduler_call_offset",
     )
-    for start, end, digest in contracts:
-        if hashlib.sha256(rom[start:end]).hexdigest() != digest:
-            raise SystemExit("Error: hub trap native transition contract differs from verified USA ROM")
-    return {offset: thumb_bl_bytes(0x08000000 + offset, target)}
+    validate_expected_instruction_sequence(
+        rom,
+        offset,
+        thumb_bl_bytes(rom_base + offset, profile.fn("tasks_run_all")),
+        "hub trap scheduler call",
+        region=profile.region,
+    )
+    for contract in profile.hub_teleport_contracts:
+        if hashlib.sha256(rom[contract.start:contract.end]).hexdigest() != contract.sha256:
+            raise SystemExit(
+                f"Error: hub trap native transition contract differs from verified {profile.region.upper()} ROM"
+            )
+    return {offset: thumb_bl_bytes(rom_base + offset, target)}
 
 
 def build_payload_hook_bl_bytes(
-    hook_targets: dict[str, int], rom_base: int
+    hook_targets: dict[str, int],
+    rom_base: int,
+    profile: Any = DEFAULT_PROFILE,
 ) -> dict[str, bytes]:
     return {
         "main_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + MAIN_HOOK_OFFSET, hook_targets["main_hook_target"]
+            rom_base + profile.hook_int("main_hook_offset"),
+            hook_targets["main_hook_target"],
         ),
         "boss_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + BOSS_COLLECT_SHARD_CALL_OFFSET,
+            rom_base + profile.hook_int("boss_collect_shard_call_offset"),
             hook_targets["boss_hook_target"],
         ),
         "minor_chest_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + MINOR_CHEST_COLLECT_CALL_OFFSET,
+            rom_base + profile.hook_int("minor_chest_collect_call_offset"),
             hook_targets["minor_chest_hook_target"],
         ),
         "minor_chest_reward_popup_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET,
+            rom_base + profile.hook_int("minor_chest_reward_popup_hook_offset"),
             hook_targets["minor_chest_reward_popup_hook_target"],
         ),
         "big_chest_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + BIG_CHEST_COLLECT_CALL_OFFSET,
+            rom_base + profile.hook_int("big_chest_collect_call_offset"),
             hook_targets["big_chest_hook_target"],
         ),
         "vitality_chest_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + VITALITY_CHEST_COLLECT_CALL_OFFSET,
+            rom_base + profile.hook_int("vitality_chest_collect_call_offset"),
             hook_targets["vitality_chest_hook_target"],
         ),
         "spray_paint_chest_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET,
+            rom_base + profile.hook_int("spray_paint_chest_collect_call_offset"),
             hook_targets["spray_paint_chest_hook_target"],
         ),
         "sound_player_chest_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET,
+            rom_base + profile.hook_int("sound_player_chest_collect_call_offset"),
             hook_targets["sound_player_chest_hook_target"],
         ),
         "hub_switch_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + BIG_SWITCH_UNLOCK_CALL_OFFSET,
+            rom_base + profile.hook_int("big_switch_unlock_call_offset"),
             hook_targets["hub_switch_hook_target"],
         ),
         "hub_switch_init_state_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET,
+            rom_base + profile.hook_int("big_switch_init_state_lookup_call_offset"),
             hook_targets["hub_switch_init_state_hook_target"],
         ),
         "small_switch_effect_hook_bl_bytes": thumb_bl_bytes(
-            rom_base + SMALL_SWITCH_EFFECT_CALL_OFFSET,
+            rom_base + profile.hook_int("small_switch_effect_call_offset"),
             hook_targets["small_switch_effect_hook_target"],
         ),
         "automatic_transition_guard_bytes": build_automatic_transition_guard_bytes(
             hook_targets["automatic_transition_guard_target"],
             rom_base=rom_base,
+            profile=profile,
         ),
     }
 
 
-def load_rom_and_validate(in_path: str) -> tuple[bytearray, bool]:
+def load_rom_and_validate(
+    in_path: str,
+    profile: Any = DEFAULT_PROFILE,
+) -> tuple[bytearray, bool]:
     try:
         with open(in_path, "rb") as f:
             rom = bytearray(f.read())
     except FileNotFoundError as e:
         raise SystemExit(f"Error: input ROM not found: {in_path}") from e
 
-    warning = get_rom_size_warning(len(rom))
+    warning = get_rom_size_warning(len(rom), expected_size=profile.provenance.expected_rom_size)
     if warning is not None:
         print(warning)
     return rom, warning is None
 
 
-def validate_hub_unlock_callback_table(rom: bytes | bytearray) -> None:
-    start = HUB_UNLOCK_CALLBACK_TABLE_OFFSET
-    expected = b"".join(value.to_bytes(4, "little") for value in HUB_UNLOCK_CALLBACKS)
+def validate_hub_unlock_callback_table(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
+    start = profile.table_offset("hub_unlock_callbacks")
+    expected = b"".join(value.to_bytes(4, "little") for value in profile.hub_unlock_callbacks())
     if bytes(rom[start:start + len(expected)]) != expected:
         raise SystemExit("Unexpected Hub unlock callback table; refusing to patch")
 
 
-def validate_candy_room_table(rom: bytes | bytearray) -> None:
-    expected = b"".join(room.to_bytes(2, "little") for room in
-                        (999, 324, 710, 417, 822, 219, 516, 738, 129))
-    if rom[0x35105C:0x35106E] != expected:
+def validate_candy_room_table(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
+    start = profile.table_offset("candy_exclusion_rooms")
+    room_ids = profile.rom_tables["candy_exclusion_room_ids"]
+    expected = b"".join(int(room).to_bytes(2, "little") for room in room_ids)
+    if rom[start:start + len(expected)] != expected:
         raise SystemExit("Error: unverified native Candy exclusion room table")
 
 
-def validate_receipt_sound_native_contract(rom: bytes | bytearray) -> None:
-    """Confirm the callable US Thumb entry and three retail mixer assignments."""
-    start = NATIVE_RECEIPT_START_OFFSET
-    signature = NATIVE_RECEIPT_START_SIGNATURE
+def validate_receipt_sound_native_contract(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
+    """Confirm the callable regional Thumb entry and three retail mixer assignments."""
+    start = profile.fn("m4a_song_num_start") - profile.linker.rom_base
+    signature = _parse_hex_bytes(
+        profile.rom_hooks["receipt_sound"]["start_signature_hex"],
+        field="rom_hooks.receipt_sound.start_signature_hex",
+    )
     if rom[start:start + len(signature)] != signature:
         raise SystemExit("Unexpected native m4aSongNumStart signature")
-    for song, player in NATIVE_RECEIPT_SONG_PLAYERS:
-        offset = NATIVE_RECEIPT_SONG_TABLE_OFFSET + song * 8 + 4
+    song_table_offset = profile.table_offset("song_table")
+    for song, player in _receipt_sound_song_players(profile):
+        offset = song_table_offset + song * 8 + 4
         if rom[offset:offset + 4] != struct.pack("<HH", player, player):
             raise SystemExit(f"Unexpected native receipt song player for {song:#x}")
 
 
-def validate_rom_callsite_instructions(rom: bytes | bytearray) -> dict[str, bytes]:
-    validate_hub_unlock_callback_table(rom)
-    original_boss_hook = validate_thumb_bl_callsite(
-        rom, BOSS_COLLECT_SHARD_CALL_OFFSET, "boss shard"
-    )
-    original_minor_chest_hook = validate_thumb_bl_callsite(
-        rom, MINOR_CHEST_COLLECT_CALL_OFFSET, "minor chest"
-    )
+def validate_rom_callsite_instructions(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[str, bytes]:
+    validate_hub_unlock_callback_table(rom, profile)
+    rom_base = profile.linker.rom_base
+    boss_offset = profile.hook_int("boss_collect_shard_call_offset")
+    minor_chest_offset = profile.hook_int("minor_chest_collect_call_offset")
+    minor_popup_offset = profile.hook_int("minor_chest_reward_popup_hook_offset")
+    minor_popup_expected = profile.hook_bytes("minor_chest_reward_popup_expected_hex")
+    big_chest_offset = profile.hook_int("big_chest_collect_call_offset")
+    vitality_offset = profile.hook_int("vitality_chest_collect_call_offset")
+    spray_paint_offset = profile.hook_int("spray_paint_chest_collect_call_offset")
+    sound_player_offset = profile.hook_int("sound_player_chest_collect_call_offset")
+    big_switch_unlock_offset = profile.hook_int("big_switch_unlock_call_offset")
+    big_switch_init_offset = profile.hook_int("big_switch_init_state_lookup_call_offset")
+    door_to_hub_init_offset = profile.hook_int("door_to_hub_init_state_lookup_call_offset")
+    world_props_fn = profile.fn("world_props_entry")
+    small_switch_offset = profile.hook_int("small_switch_effect_call_offset")
+    auto_guard_offset = profile.hook_int("automatic_transition_guard_offset")
+    auto_guard_expected = profile.hook_bytes("automatic_transition_guard_expected_hex")
+    start_game_fn = profile.fn("start_single_player_game")
+    start_game_offsets = _starting_color_call_offsets(profile)
+
+    original_boss_hook = validate_thumb_bl_callsite(rom, boss_offset, "boss shard")
+    original_minor_chest_hook = validate_thumb_bl_callsite(rom, minor_chest_offset, "minor chest")
     original_minor_chest_reward_popup_hook = validate_expected_instruction_sequence(
         rom,
-        MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET,
-        MINOR_CHEST_REWARD_POPUP_EXPECTED_BYTES,
+        minor_popup_offset,
+        minor_popup_expected,
         "minor chest reward popup",
+        region=profile.region,
     )
-    original_big_chest_hook = validate_thumb_bl_callsite(
-        rom, BIG_CHEST_COLLECT_CALL_OFFSET, "big chest"
-    )
-    original_vitality_hook = validate_thumb_bl_callsite(
-        rom, VITALITY_CHEST_COLLECT_CALL_OFFSET, "vitality chest"
-    )
-    original_spray_paint_hook = validate_thumb_bl_callsite(
-        rom, SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET, "spray paint chest"
-    )
+    original_big_chest_hook = validate_thumb_bl_callsite(rom, big_chest_offset, "big chest")
+    original_vitality_hook = validate_thumb_bl_callsite(rom, vitality_offset, "vitality chest")
+    original_spray_paint_hook = validate_thumb_bl_callsite(rom, spray_paint_offset, "spray paint chest")
     original_sound_player_hook = validate_thumb_bl_callsite(
         rom,
-        SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET,
+        sound_player_offset,
         "sound player/music-sheet chest",
     )
     original_hub_switch_hook = validate_thumb_bl_callsite(
-        rom, BIG_SWITCH_UNLOCK_CALL_OFFSET, "hub switch unlock"
+        rom, big_switch_unlock_offset, "hub switch unlock"
     )
     original_hub_switch_init_state_hook = validate_thumb_bl_callsite_target(
         rom,
-        BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET,
+        big_switch_init_offset,
         "hub switch initialization state lookup",
-        ORIGINAL_WORLD_PROPS_ENTRY_FN_ADDR,
+        world_props_fn,
+        rom_base=rom_base,
     )
     original_door_to_hub_init_state_lookup = validate_thumb_bl_callsite_target(
         rom,
-        DOOR_TO_HUB_INIT_STATE_LOOKUP_CALL_OFFSET,
+        door_to_hub_init_offset,
         "door-to-hub initialization state lookup",
-        ORIGINAL_WORLD_PROPS_ENTRY_FN_ADDR,
+        world_props_fn,
+        rom_base=rom_base,
     )
     original_small_switch_effect_hook = validate_thumb_bl_callsite(
-        rom, SMALL_SWITCH_EFFECT_CALL_OFFSET, "lever small-switch effect dispatch"
+        rom, small_switch_offset, "lever small-switch effect dispatch"
     )
     original_automatic_transition_guard = validate_exact_rom_bytes(
         rom,
-        AUTOMATIC_TRANSITION_GUARD_OFFSET,
-        AUTOMATIC_TRANSITION_GUARD_ORIGINAL,
+        auto_guard_offset,
+        auto_guard_expected,
         "Area Key automatic-transition guard",
     )
     original_starting_color_hooks = [
@@ -1492,45 +1853,46 @@ def validate_rom_callsite_instructions(rom: bytes | bytearray) -> dict[str, byte
             rom,
             offset,
             "single-player game start",
-            ORIGINAL_START_GAME_FN_ADDR,
+            start_game_fn,
+            rom_base=rom_base,
         )
-        for offset in STARTING_COLOR_START_GAME_CALL_OFFSETS
+        for offset in start_game_offsets
     ]
 
     print("Validated hook callsite instruction sequences:")
-    print(f"  boss shard @ {BOSS_COLLECT_SHARD_CALL_OFFSET:#x}: {original_boss_hook.hex(' ')}")
-    print(f"  minor chest @ {MINOR_CHEST_COLLECT_CALL_OFFSET:#x}: {original_minor_chest_hook.hex(' ')}")
+    print(f"  boss shard @ {boss_offset:#x}: {original_boss_hook.hex(' ')}")
+    print(f"  minor chest @ {minor_chest_offset:#x}: {original_minor_chest_hook.hex(' ')}")
     print(
-        f"  minor chest reward popup @ {MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET:#x}: "
+        f"  minor chest reward popup @ {minor_popup_offset:#x}: "
         f"{original_minor_chest_reward_popup_hook.hex(' ')}"
     )
-    print(f"  big chest @ {BIG_CHEST_COLLECT_CALL_OFFSET:#x}: {original_big_chest_hook.hex(' ')}")
-    print(f"  vitality chest @ {VITALITY_CHEST_COLLECT_CALL_OFFSET:#x}: {original_vitality_hook.hex(' ')}")
-    print(f"  spray paint chest @ {SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET:#x}: {original_spray_paint_hook.hex(' ')}")
+    print(f"  big chest @ {big_chest_offset:#x}: {original_big_chest_hook.hex(' ')}")
+    print(f"  vitality chest @ {vitality_offset:#x}: {original_vitality_hook.hex(' ')}")
+    print(f"  spray paint chest @ {spray_paint_offset:#x}: {original_spray_paint_hook.hex(' ')}")
     print(
-        f"  sound player/music-sheet chest @ {SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET:#x}: "
+        f"  sound player/music-sheet chest @ {sound_player_offset:#x}: "
         f"{original_sound_player_hook.hex(' ')}"
     )
-    print(f"  hub switch unlock @ {BIG_SWITCH_UNLOCK_CALL_OFFSET:#x}: {original_hub_switch_hook.hex(' ')}")
+    print(f"  hub switch unlock @ {big_switch_unlock_offset:#x}: {original_hub_switch_hook.hex(' ')}")
     print(
         "  hub switch initialization state lookup @ "
-        f"{BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET:#x}: "
+        f"{big_switch_init_offset:#x}: "
         f"{original_hub_switch_init_state_hook.hex(' ')}"
     )
     print(
         "  door-to-hub initialization state lookup (left native) @ "
-        f"{DOOR_TO_HUB_INIT_STATE_LOOKUP_CALL_OFFSET:#x}: "
+        f"{door_to_hub_init_offset:#x}: "
         f"{original_door_to_hub_init_state_lookup.hex(' ')}"
     )
     print(
-        f"  lever small-switch effect @ {SMALL_SWITCH_EFFECT_CALL_OFFSET:#x}: "
+        f"  lever small-switch effect @ {small_switch_offset:#x}: "
         f"{original_small_switch_effect_hook.hex(' ')}"
     )
     print(
-        f"  Area Key automatic-transition guard @ {AUTOMATIC_TRANSITION_GUARD_OFFSET:#x}: "
+        f"  Area Key automatic-transition guard @ {auto_guard_offset:#x}: "
         f"{original_automatic_transition_guard.hex(' ')}"
     )
-    for offset, opcode in zip(STARTING_COLOR_START_GAME_CALL_OFFSETS, original_starting_color_hooks):
+    for offset, opcode in zip(start_game_offsets, original_starting_color_hooks):
         print(f"  single-player game start @ {offset:#x}: {opcode.hex(' ')}")
 
     return {
@@ -1557,6 +1919,8 @@ def discover_required_callsites(
     target_addr: int,
     expected_count: int,
     label: str,
+    *,
+    profile: Any = DEFAULT_PROFILE,
 ) -> list[int]:
     """Discover one retail call family and fail closed on missing/extra hooks."""
     callsites = discover_thumb_bl_callsites_to_targets(
@@ -1564,7 +1928,7 @@ def discover_required_callsites(
         {target_addr, target_addr | 1},
         rom_base=rom_base,
         scan_start=0xC0,
-        scan_end=min(PAYLOAD_OFFSET, len(rom) - 3),
+        scan_end=min(profile.linker.payload_offset, len(rom) - 3),
     )
     if len(callsites) != expected_count:
         raise SystemExit(
@@ -1579,34 +1943,39 @@ def discover_required_callsites(
 def discover_area_key_callsites(
     rom: bytes | bytearray,
     rom_base: int,
+    profile: Any = DEFAULT_PROFILE,
 ) -> tuple[list[int], list[int], list[int], list[int]]:
     special_door_state_callsites = discover_required_callsites(
         rom,
         rom_base,
-        ORIGINAL_SPECIAL_DOOR_STATE_FN_ADDR,
-        EXPECTED_SPECIAL_DOOR_STATE_CALLSITES,
+        profile.fn("special_door_visited"),
+        int(profile.rom_hooks["expected_special_door_state_callsites"]),
         "special-door visual-state",
+        profile=profile,
     )
     button_transition_callsites = discover_required_callsites(
         rom,
         rom_base,
-        ORIGINAL_BUTTON_SPECIAL_TRANSITION_FN_ADDR,
-        EXPECTED_BUTTON_SPECIAL_TRANSITION_CALLSITES,
+        profile.fn("button_special_transition"),
+        int(profile.rom_hooks["expected_button_special_transition_callsites"]),
         "button special-transition",
+        profile=profile,
     )
     explicit_transition_callsites = discover_required_callsites(
         rom,
         rom_base,
-        ORIGINAL_EXPLICIT_ROOM_TRANSITION_FN_ADDR,
-        EXPECTED_EXPLICIT_ROOM_TRANSITION_CALLSITES,
+        profile.fn("explicit_room_transition"),
+        int(profile.rom_hooks["expected_explicit_room_transition_callsites"]),
         "explicit room-transition",
+        profile=profile,
     )
     warp_star_transition_callsites = discover_required_callsites(
         rom,
         rom_base,
-        ORIGINAL_WARP_STAR_TRANSITION_FN_ADDR,
-        EXPECTED_WARP_STAR_TRANSITION_CALLSITES,
+        profile.fn("warp_star_transition"),
+        int(profile.rom_hooks["expected_warp_star_transition_callsites"]),
         "warp-star transition",
+        profile=profile,
     )
     return (
         special_door_state_callsites,
@@ -1616,55 +1985,71 @@ def discover_area_key_callsites(
     )
 
 
-def discover_mirror_shard_callback_pointers(rom: bytes | bytearray) -> list[int]:
+def discover_mirror_shard_callback_pointers(
+    rom: bytes | bytearray,
+    profile: Any = DEFAULT_PROFILE,
+) -> list[int]:
     """Find all retail callback literals that route into the Mirror Shard gate."""
+    original = profile.thumb_fn("mirror_shard_update").to_bytes(4, "little")
+    expected = int(profile.rom_hooks["expected_mirror_shard_callback_pointers"])
     pointers = [
         offset for offset in range(0, len(rom) - 3, 4)
-        if bytes(rom[offset:offset + 4]) == MIRROR_SHARD_CALLBACK_POINTER_ORIGINAL
+        if bytes(rom[offset:offset + 4]) == original
     ]
-    if len(pointers) != EXPECTED_MIRROR_SHARD_CALLBACK_POINTERS:
+    if len(pointers) != expected:
         raise SystemExit(
             "Error: expected exactly "
-            f"{EXPECTED_MIRROR_SHARD_CALLBACK_POINTERS} Mirror Shard callback pointers, "
+            f"{expected} Mirror Shard callback pointers, "
             f"found {len(pointers)} at {', '.join(hex(offset) for offset in pointers) or '<none>'}. "
             "Refusing to patch an unknown ROM revision."
         )
     return pointers
 
 
-def discover_cannon_board_callsites(rom: bytes | bytearray, rom_base: int) -> list[int]:
-    """Discover the four pre-boarding eligibility calls inside the cannon task."""
+def discover_cannon_board_callsites(
+    rom: bytes | bytearray,
+    rom_base: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> list[int]:
+    """Discover the pre-boarding eligibility calls inside the cannon task."""
+    helper = profile.fn("cannon_board_helper")
+    routine_start = profile.hook_int("cannon_board_routine_start")
+    routine_end = profile.hook_int("cannon_board_routine_end")
+    expected = int(profile.rom_hooks["expected_cannon_board_callsites"])
     candidates = discover_thumb_bl_callsites_to_targets(
         rom,
-        {ORIGINAL_CANNON_BOARD_HELPER_ADDR, ORIGINAL_CANNON_BOARD_HELPER_ADDR | 1},
+        {helper, helper | 1},
         rom_base=rom_base,
         scan_start=0xC0,
-        scan_end=min(PAYLOAD_OFFSET, len(rom) - 3),
+        scan_end=min(profile.linker.payload_offset, len(rom) - 3),
     )
     callsites = [
         offset for offset in candidates
-        if CANNON_BOARD_ROUTINE_START <= rom_base + offset < CANNON_BOARD_ROUTINE_END
+        if routine_start <= rom_base + offset < routine_end
     ]
-    if len(callsites) != EXPECTED_CANNON_BOARD_CALLSITES:
+    if len(callsites) != expected:
         raise SystemExit(
             "Error: expected exactly "
-            f"{EXPECTED_CANNON_BOARD_CALLSITES} cannon pre-boarding callsites in "
-            f"0x{CANNON_BOARD_ROUTINE_START:08X}..0x{CANNON_BOARD_ROUTINE_END:08X}, "
+            f"{expected} cannon pre-boarding callsites in "
+            f"0x{routine_start:08X}..0x{routine_end:08X}, "
             f"found {len(callsites)} at {', '.join(hex(offset) for offset in callsites) or '<none>'}."
         )
     return callsites
 
 
 def discover_runtime_callsites(
-    rom: bytes | bytearray, rom_base: int, hook_targets: dict[str, int]
+    rom: bytes | bytearray,
+    rom_base: int,
+    hook_targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
 ) -> tuple[dict[int, bytes], list[int], list[int]]:
     _GBA_ROM_CODE_START = 0xC0
-    scan_end = min(PAYLOAD_OFFSET, len(rom) - 3)
+    payload_offset = profile.linker.payload_offset
+    scan_end = min(payload_offset, len(rom) - 3)
 
-    boss_already_owned_target_candidates = {
-        ORIGINAL_BOSS_ALREADY_OWNED_REWARD_FN_ADDR,
-        ORIGINAL_BOSS_ALREADY_OWNED_REWARD_FN_ADDR | 1,
-    }
+    boss_reward_fn = profile.fn("boss_already_owned_reward")
+    expected_boss_calls = int(profile.rom_hooks["expected_boss_already_owned_reward_callsites"])
+    boss_already_owned_target_candidates = {boss_reward_fn, boss_reward_fn | 1}
     boss_already_owned_callsites = discover_thumb_bl_callsites_to_targets(
         rom,
         boss_already_owned_target_candidates,
@@ -1672,20 +2057,20 @@ def discover_runtime_callsites(
         scan_start=_GBA_ROM_CODE_START,
         scan_end=scan_end,
     )
-    if len(boss_already_owned_callsites) != EXPECTED_BOSS_ALREADY_OWNED_REWARD_CALLSITES:
-        if scan_end == PAYLOAD_OFFSET:
+    if len(boss_already_owned_callsites) != expected_boss_calls:
+        if scan_end == payload_offset:
             raise SystemExit(
                 "Error: expected exactly "
-                f"{EXPECTED_BOSS_ALREADY_OWNED_REWARD_CALLSITES} callsites to "
-                f"0x{ORIGINAL_BOSS_ALREADY_OWNED_REWARD_FN_ADDR:08X}, "
+                f"{expected_boss_calls} callsites to "
+                f"0x{boss_reward_fn:08X}, "
                 f"found {len(boss_already_owned_callsites)} at "
                 f"{', '.join(hex(x) for x in boss_already_owned_callsites)}."
             )
 
         print(
             "Warning: expected exactly "
-            f"{EXPECTED_BOSS_ALREADY_OWNED_REWARD_CALLSITES} callsites to "
-            f"0x{ORIGINAL_BOSS_ALREADY_OWNED_REWARD_FN_ADDR:08X}, "
+            f"{expected_boss_calls} callsites to "
+            f"0x{boss_reward_fn:08X}, "
             f"found {len(boss_already_owned_callsites)} at "
             f"{', '.join(hex(x) for x in boss_already_owned_callsites) or '<none>'}. "
             "Continuing because ROM size is non-standard; already-owned reward hook patching may be incomplete."
@@ -1699,16 +2084,13 @@ def discover_runtime_callsites(
         for offset in boss_already_owned_callsites
     }
 
-    validate_minny_swallow_callsite(rom)
-    validate_mini_star_callsite(rom)
+    validate_minny_swallow_callsite(rom, profile)
+    validate_mini_star_callsite(rom, profile)
 
-    ability_transition_target_candidates = {
-        ORIGINAL_ABILITY_TRANSITION_FN_ADDR,
-        ORIGINAL_ABILITY_TRANSITION_FN_ADDR | 1,
-    }
+    ability_req_fn = profile.fn("request_ability_transition")
     ability_transition_callsites = discover_thumb_bl_callsites_to_targets(
         rom,
-        ability_transition_target_candidates,
+        {ability_req_fn, ability_req_fn | 1},
         rom_base=rom_base,
         scan_start=_GBA_ROM_CODE_START,
         scan_end=scan_end,
@@ -1716,17 +2098,14 @@ def discover_runtime_callsites(
     if not ability_transition_callsites:
         raise SystemExit(
             f"Error: no callsites found for ability transition function "
-            f"0x{ORIGINAL_ABILITY_TRANSITION_FN_ADDR:08X}. "
+            f"0x{ability_req_fn:08X}. "
             "Refusing to continue without a validated runtime reroll hook site."
         )
 
-    ability_transition_start_target_candidates = {
-        ORIGINAL_ABILITY_TRANSITION_START_FN_ADDR,
-        ORIGINAL_ABILITY_TRANSITION_START_FN_ADDR | 1,
-    }
+    ability_start_fn = profile.fn("start_ability_transition")
     ability_transition_start_callsites = discover_thumb_bl_callsites_to_targets(
         rom,
-        ability_transition_start_target_candidates,
+        {ability_start_fn, ability_start_fn | 1},
         rom_base=rom_base,
         scan_start=_GBA_ROM_CODE_START,
         scan_end=scan_end,
@@ -1734,7 +2113,7 @@ def discover_runtime_callsites(
     if not ability_transition_start_callsites:
         raise SystemExit(
             f"Error: no callsites found for ability transition starter "
-            f"0x{ORIGINAL_ABILITY_TRANSITION_START_FN_ADDR:08X}. "
+            f"0x{ability_start_fn:08X}. "
             "Without this hook, ability statues can bypass ability locking."
         )
 
@@ -1746,29 +2125,42 @@ def discover_runtime_callsites(
 
 
 def build_runtime_regression_writes(
-    rom: bytes | bytearray, hook_targets: dict[str, int], rom_base: int = 0x08000000
+    rom: bytes | bytearray,
+    hook_targets: dict[str, int],
+    rom_base: int | None = None,
+    profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
     """Validate lever/late-ability hooks before any output ROM is modified."""
-    initializer = BIG_CHEST_INITIALIZER_POINTER_OFFSET
+    base = profile.linker.rom_base if rom_base is None else rom_base
+    initializer = profile.hook_int("big_chest_initializer_pointer_offset")
     validate_expected_instruction_sequence(
-        rom, initializer, (ORIGINAL_CHEST_INITIALIZER_ADDR | 1).to_bytes(4, "little"),
+        rom,
+        initializer,
+        profile.thumb_fn("chest_init_callback").to_bytes(4, "little"),
         "big-chest initializer pointer",
+        region=profile.region,
     )
+    popup_range = _range_pair(profile, "chest_popup_function_range")
     counter_calls = discover_thumb_bl_callsites_to_targets(
-        rom, {ORIGINAL_CHEST_ROOM_COUNTER_ADDR}, rom_base=rom_base,
-        scan_start=CHEST_POPUP_FUNCTION_RANGE[0], scan_end=CHEST_POPUP_FUNCTION_RANGE[1],
+        rom,
+        {profile.fn("increment_room_counter")},
+        rom_base=base,
+        scan_start=popup_range[0],
+        scan_end=popup_range[1],
     )
     if not 1 <= len(counter_calls) <= 3:
         raise SystemExit(
             "Error: expected 1..3 native chest-popup room-counter calls, "
             f"found {len(counter_calls)}. Refusing an unverified lever hook."
         )
-    # Two stateFn assignments in sub_0805C11C and sub_0805C3B8 install the same
-    # final callback. Only aligned literal words within those functions qualify.
-    commit_pointer = (ORIGINAL_ABILITY_COMMIT_ADDR | 1).to_bytes(4, "little")
-    start, end = ABILITY_COMMIT_INSTALLER_RANGE
-    commit_refs = [offset for offset in range(start, min(end, len(rom) - 3), 4)
-                   if rom[offset:offset + 4] == commit_pointer]
+    # Two stateFn assignments install the same final callback. Only aligned
+    # literal words within those functions qualify.
+    commit_pointer = profile.thumb_fn("commit_ability_transition").to_bytes(4, "little")
+    start, end = _range_pair(profile, "ability_commit_installer_range")
+    commit_refs = [
+        offset for offset in range(start, min(end, len(rom) - 3), 4)
+        if rom[offset:offset + 4] == commit_pointer
+    ]
     if len(commit_refs) != 2:
         raise SystemExit(
             "Error: expected two final ability-state callback pointers, "
@@ -1776,7 +2168,7 @@ def build_runtime_regression_writes(
         )
     writes = {
         initializer: (hook_targets["chest_initializer_hook_target"] | 1).to_bytes(4, "little"),
-        **{offset: thumb_bl_bytes(rom_base + offset, hook_targets["chest_popup_room_counter_hook_target"])
+        **{offset: thumb_bl_bytes(base + offset, hook_targets["chest_popup_room_counter_hook_target"])
            for offset in counter_calls},
         **{offset: (hook_targets["ability_commit_hook_target"] | 1).to_bytes(4, "little")
            for offset in commit_refs},
@@ -1786,44 +2178,71 @@ def build_runtime_regression_writes(
     return writes
 
 
-HEALTH_HUD_CALLSITES = (0x339B2, 0x33BF2, 0x35A62)
+HEALTH_HUD_CALLSITES = _health_hud_callsites(DEFAULT_PROFILE)
 
 
-def build_health_hud_writes(rom: bytes | bytearray, target: int,
-                            rom_base: int = 0x08000000) -> dict[int, bytes]:
-    """All three USA native HUD callers; reject mismatched or already patched input."""
+def build_health_hud_writes(
+    rom: bytes | bytearray,
+    target: int,
+    rom_base: int | None = None,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """All three regional native HUD callers; reject mismatched or already patched input."""
+    base = profile.linker.rom_base if rom_base is None else rom_base
+    draw_hud_fn = profile.fn("draw_health_hud")
     writes = {}
-    for offset in HEALTH_HUD_CALLSITES:
+    for offset in _health_hud_callsites(profile):
         validate_expected_instruction_sequence(
-            rom, offset, thumb_bl_bytes(rom_base + offset, 0x0803518C),
+            rom,
+            offset,
+            thumb_bl_bytes(base + offset, draw_hud_fn),
             "native health HUD call",
+            region=profile.region,
         )
-        writes[offset] = thumb_bl_bytes(rom_base + offset, target)
+        writes[offset] = thumb_bl_bytes(base + offset, target)
     return writes
 
 
-TREASURE_PAINT_CALL_OFFSET = 0x14406C
+TREASURE_PAINT_CALL_OFFSET = DEFAULT_PROFILE.hook_int("treasure_paint_call_offset")
 
 
-def build_treasure_paint_writes(rom: bytes | bytearray, target: int,
-                                rom_base: int = 0x08000000) -> dict[int, bytes]:
-    """Only the USA treasure menu's owned-item A-button handler."""
-    offset = TREASURE_PAINT_CALL_OFFSET
+def build_treasure_paint_writes(
+    rom: bytes | bytearray,
+    target: int,
+    rom_base: int | None = None,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """Only the regional treasure menu's owned-item A-button handler."""
+    base = profile.linker.rom_base if rom_base is None else rom_base
+    offset = profile.hook_int("treasure_paint_call_offset")
     validate_expected_instruction_sequence(
-        rom, offset, thumb_bl_bytes(rom_base + offset, 0x081447E0),
-        "native treasure paint selection")
-    return {offset: thumb_bl_bytes(rom_base + offset, target)}
-
-
-def build_initial_health_writes(rom: bytes | bytearray, target: int,
-                                rom_base: int = 0x08000000) -> dict[int, bytes]:
-    """Replace only the USA initializer getter and its six-HP addition."""
-    offset = 0x3EB0E
-    validate_expected_instruction_sequence(
-        rom, offset, thumb_bl_bytes(rom_base + offset, 0x08019F0C) + b"\x06\x30",
-        "native initial health getter and base",
+        rom,
+        offset,
+        thumb_bl_bytes(base + offset, profile.fn("treasure_menu_select")),
+        "native treasure paint selection",
+        region=profile.region,
     )
-    return {offset: thumb_bl_bytes(rom_base + offset, target), offset + 4: b"\xc0\x46"}
+    return {offset: thumb_bl_bytes(base + offset, target)}
+
+
+def build_initial_health_writes(
+    rom: bytes | bytearray,
+    target: int,
+    rom_base: int | None = None,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """Replace only the regional initializer getter and its six-HP addition."""
+    base = profile.linker.rom_base if rom_base is None else rom_base
+    offset = profile.hook_int("initial_health_call_offset")
+    add_offset = profile.hook_int("initial_health_add_offset")
+    validate_expected_instruction_sequence(
+        rom,
+        offset,
+        thumb_bl_bytes(base + offset, profile.fn("get_vitality_count")) + b"\x06\x30",
+        "native initial health getter and base",
+        region=profile.region,
+    )
+    return {offset: thumb_bl_bytes(base + offset, target), add_offset: b"\xc0\x46"}
 
 
 def patch_rom_with_payload(
@@ -1841,74 +2260,81 @@ def patch_rom_with_payload(
     mirror_shard_callback_pointers: list[int],
     hook_targets: dict[str, int],
     rom_base: int,
+    profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    payload_offset = profile.linker.payload_offset
+    payload_legacy_offset = profile.linker.payload_legacy_offset
     validate_expected_instruction_sequence(
-        rom, PAYLOAD_OFFSET, bytes(PAYLOAD_LEGACY_OFFSET - PAYLOAD_OFFSET),
+        rom,
+        payload_offset,
+        bytes(payload_legacy_offset - payload_offset),
         "extended payload retail zero padding",
+        region=profile.region,
     )
-    regression_writes = build_hub_teleport_writes(rom, hook_targets["hub_trap_hook_target"])
-    regression_writes.update(build_battery_writes(rom, hook_targets))
-    regression_writes.update(build_copy_room_context_writes(rom, hook_targets))
-    regression_writes.update(build_goal_game_writes(rom, hook_targets))
-    regression_writes.update(build_copy_room_native_grant_writes(rom))
+    regression_writes = build_hub_teleport_writes(rom, hook_targets["hub_trap_hook_target"], profile)
+    regression_writes.update(build_battery_writes(rom, hook_targets, profile))
+    regression_writes.update(build_copy_room_context_writes(rom, hook_targets, profile))
+    regression_writes.update(build_goal_game_writes(rom, hook_targets, profile))
+    regression_writes.update(build_copy_room_native_grant_writes(rom, profile))
     regression_writes.update(build_phone_gate_writes(
-        rom, hook_targets["phone_call_extension_target"]))
-    regression_writes.update(build_runtime_regression_writes(rom, hook_targets, rom_base))
+        rom, hook_targets["phone_call_extension_target"], profile))
+    regression_writes.update(build_runtime_regression_writes(rom, hook_targets, rom_base, profile))
     regression_writes.update(build_health_hud_writes(
-        rom, hook_targets["health_hud_hook_target"], rom_base))
+        rom, hook_targets["health_hud_hook_target"], rom_base, profile))
     regression_writes.update(build_initial_health_writes(
-        rom, hook_targets["initial_health_hook_target"], rom_base))
+        rom, hook_targets["initial_health_hook_target"], rom_base, profile))
     regression_writes.update(build_treasure_paint_writes(
-        rom, hook_targets["treasure_paint_hook_target"], rom_base))
-    menu_offset = 0x14380A
+        rom, hook_targets["treasure_paint_hook_target"], rom_base, profile))
+    menu_offset = profile.hook_int("collection_menu_vitality_call_offset")
     validate_expected_instruction_sequence(
-        rom, menu_offset, thumb_bl_bytes(rom_base + menu_offset, 0x08019F0C),
-        "native collection-menu vitality getter")
+        rom,
+        menu_offset,
+        thumb_bl_bytes(rom_base + menu_offset, profile.fn("get_vitality_count")),
+        "native collection-menu vitality getter",
+        region=profile.region,
+    )
     regression_writes[menu_offset] = thumb_bl_bytes(
         rom_base + menu_offset, hook_targets["vitality_menu_hook_target"])
-    rom[PAYLOAD_OFFSET:PAYLOAD_OFFSET + len(payload)] = payload
-    rom[UNKNOWN83_CALLBACK_POINTER_OFFSET:UNKNOWN83_CALLBACK_POINTER_OFFSET + 4] = (
+    rom[payload_offset:payload_offset + len(payload)] = payload
+    unknown83_offset = profile.hook_int("unknown83_callback_pointer_offset")
+    rom[unknown83_offset:unknown83_offset + 4] = (
         (hook_targets["unknown83_transition_hook_target"] | 1).to_bytes(4, "little")
     )
+    mirror_shard_orig = profile.thumb_fn("mirror_shard_update").to_bytes(4, "little")
     for offset in mirror_shard_callback_pointers:
         validate_exact_rom_bytes(
-            rom, offset, MIRROR_SHARD_CALLBACK_POINTER_ORIGINAL, "Mirror Shard callback pointer"
+            rom, offset, mirror_shard_orig, "Mirror Shard callback pointer"
         )
         rom[offset:offset + 4] = (hook_targets["mirror_shard_transition_hook_target"] | 1).to_bytes(4, "little")
     for offset, replacement in regression_writes.items():
         rom[offset:offset + len(replacement)] = replacement
 
-    rom[MAIN_HOOK_OFFSET:MAIN_HOOK_OFFSET + 4] = hook_bl_bytes["main_hook_bl_bytes"]
-    rom[BOSS_COLLECT_SHARD_CALL_OFFSET:BOSS_COLLECT_SHARD_CALL_OFFSET + 4] = hook_bl_bytes["boss_hook_bl_bytes"]
-    rom[MINOR_CHEST_COLLECT_CALL_OFFSET:MINOR_CHEST_COLLECT_CALL_OFFSET + 4] = (
-        hook_bl_bytes["minor_chest_hook_bl_bytes"]
-    )
-    rom[
-        MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET:MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET + 4
-    ] = hook_bl_bytes["minor_chest_reward_popup_hook_bl_bytes"]
-    rom[BIG_CHEST_COLLECT_CALL_OFFSET:BIG_CHEST_COLLECT_CALL_OFFSET + 4] = (
-        hook_bl_bytes["big_chest_hook_bl_bytes"]
-    )
-    rom[VITALITY_CHEST_COLLECT_CALL_OFFSET:VITALITY_CHEST_COLLECT_CALL_OFFSET + 4] = (
-        hook_bl_bytes["vitality_chest_hook_bl_bytes"]
-    )
-    rom[SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET:SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET + 4] = (
-        hook_bl_bytes["spray_paint_chest_hook_bl_bytes"]
-    )
-    rom[SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET:SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET + 4] = (
-        hook_bl_bytes["sound_player_chest_hook_bl_bytes"]
-    )
-    rom[BIG_SWITCH_UNLOCK_CALL_OFFSET:BIG_SWITCH_UNLOCK_CALL_OFFSET + 4] = hook_bl_bytes["hub_switch_hook_bl_bytes"]
-    rom[BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET:BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET + 4] = (
-        hook_bl_bytes["hub_switch_init_state_hook_bl_bytes"]
-    )
-    rom[SMALL_SWITCH_EFFECT_CALL_OFFSET:SMALL_SWITCH_EFFECT_CALL_OFFSET + 4] = (
-        hook_bl_bytes["small_switch_effect_hook_bl_bytes"]
-    )
-    rom[
-        AUTOMATIC_TRANSITION_GUARD_OFFSET:
-        AUTOMATIC_TRANSITION_GUARD_OFFSET + len(AUTOMATIC_TRANSITION_GUARD_ORIGINAL)
-    ] = hook_bl_bytes["automatic_transition_guard_bytes"]
+    main_hook_offset = profile.hook_int("main_hook_offset")
+    boss_offset = profile.hook_int("boss_collect_shard_call_offset")
+    minor_chest_offset = profile.hook_int("minor_chest_collect_call_offset")
+    minor_popup_offset = profile.hook_int("minor_chest_reward_popup_hook_offset")
+    big_chest_offset = profile.hook_int("big_chest_collect_call_offset")
+    vitality_offset = profile.hook_int("vitality_chest_collect_call_offset")
+    spray_paint_offset = profile.hook_int("spray_paint_chest_collect_call_offset")
+    sound_player_offset = profile.hook_int("sound_player_chest_collect_call_offset")
+    big_switch_unlock_offset = profile.hook_int("big_switch_unlock_call_offset")
+    big_switch_init_offset = profile.hook_int("big_switch_init_state_lookup_call_offset")
+    small_switch_offset = profile.hook_int("small_switch_effect_call_offset")
+    auto_guard_offset = profile.hook_int("automatic_transition_guard_offset")
+    auto_guard_len = len(profile.hook_bytes("automatic_transition_guard_expected_hex"))
+
+    rom[main_hook_offset:main_hook_offset + 4] = hook_bl_bytes["main_hook_bl_bytes"]
+    rom[boss_offset:boss_offset + 4] = hook_bl_bytes["boss_hook_bl_bytes"]
+    rom[minor_chest_offset:minor_chest_offset + 4] = hook_bl_bytes["minor_chest_hook_bl_bytes"]
+    rom[minor_popup_offset:minor_popup_offset + 4] = hook_bl_bytes["minor_chest_reward_popup_hook_bl_bytes"]
+    rom[big_chest_offset:big_chest_offset + 4] = hook_bl_bytes["big_chest_hook_bl_bytes"]
+    rom[vitality_offset:vitality_offset + 4] = hook_bl_bytes["vitality_chest_hook_bl_bytes"]
+    rom[spray_paint_offset:spray_paint_offset + 4] = hook_bl_bytes["spray_paint_chest_hook_bl_bytes"]
+    rom[sound_player_offset:sound_player_offset + 4] = hook_bl_bytes["sound_player_chest_hook_bl_bytes"]
+    rom[big_switch_unlock_offset:big_switch_unlock_offset + 4] = hook_bl_bytes["hub_switch_hook_bl_bytes"]
+    rom[big_switch_init_offset:big_switch_init_offset + 4] = hook_bl_bytes["hub_switch_init_state_hook_bl_bytes"]
+    rom[small_switch_offset:small_switch_offset + 4] = hook_bl_bytes["small_switch_effect_hook_bl_bytes"]
+    rom[auto_guard_offset:auto_guard_offset + auto_guard_len] = hook_bl_bytes["automatic_transition_guard_bytes"]
 
     for offset, hook_bl in boss_already_owned_hook_bl_by_offset.items():
         rom[offset:offset + 4] = hook_bl
@@ -1940,7 +2366,7 @@ def patch_rom_with_payload(
         rom[offset:offset + 4] = thumb_bl_bytes(
             rom_base + offset, hook_targets["cannon_board_transition_hook_target"]
         )
-    for offset in STARTING_COLOR_START_GAME_CALL_OFFSETS:
+    for offset in _starting_color_call_offsets(profile):
         rom[offset:offset + 4] = thumb_bl_bytes(
             rom_base + offset, hook_targets["starting_color_start_game_hook_target"]
         )
@@ -1958,12 +2384,14 @@ def print_patch_summary(
     warp_star_transition_callsites: list[int],
     cannon_board_callsites: list[int],
     mirror_shard_callback_pointers: list[int],
+    profile: Any = DEFAULT_PROFILE,
 ) -> None:
     print("Intermediary patched ROM written:", INTERMEDIARY_ROM)
-    print("Payload inserted at file offset:", hex(PAYLOAD_OFFSET))
+    print("ROM profile region:", profile.region)
+    print("Payload inserted at file offset:", hex(profile.linker.payload_offset))
     print(
         "Main hook patched at file offset:",
-        hex(MAIN_HOOK_OFFSET),
+        hex(profile.hook_int("main_hook_offset")),
         "with bytes:",
         hook_bl_bytes["main_hook_bl_bytes"].hex(" "),
         "target=",
@@ -1971,7 +2399,7 @@ def print_patch_summary(
     )
     print(
         "Boss shard call patched at file offset:",
-        hex(BOSS_COLLECT_SHARD_CALL_OFFSET),
+        hex(profile.hook_int("boss_collect_shard_call_offset")),
         "with bytes:",
         hook_bl_bytes["boss_hook_bl_bytes"].hex(" "),
         "target=",
@@ -1985,7 +2413,7 @@ def print_patch_summary(
     )
     print(
         "Minor chest call patched at file offset:",
-        hex(MINOR_CHEST_COLLECT_CALL_OFFSET),
+        hex(profile.hook_int("minor_chest_collect_call_offset")),
         "with bytes:",
         hook_bl_bytes["minor_chest_hook_bl_bytes"].hex(" "),
         "target=",
@@ -1993,7 +2421,7 @@ def print_patch_summary(
     )
     print(
         "Minor chest reward popup patched at file offset:",
-        hex(MINOR_CHEST_REWARD_POPUP_HOOK_OFFSET),
+        hex(profile.hook_int("minor_chest_reward_popup_hook_offset")),
         "with bytes:",
         hook_bl_bytes["minor_chest_reward_popup_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2001,7 +2429,7 @@ def print_patch_summary(
     )
     print(
         "Big chest call patched at file offset:",
-        hex(BIG_CHEST_COLLECT_CALL_OFFSET),
+        hex(profile.hook_int("big_chest_collect_call_offset")),
         "with bytes:",
         hook_bl_bytes["big_chest_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2009,7 +2437,7 @@ def print_patch_summary(
     )
     print(
         "Vitality chest call patched at file offset:",
-        hex(VITALITY_CHEST_COLLECT_CALL_OFFSET),
+        hex(profile.hook_int("vitality_chest_collect_call_offset")),
         "with bytes:",
         hook_bl_bytes["vitality_chest_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2017,7 +2445,7 @@ def print_patch_summary(
     )
     print(
         "Spray Paint chest call patched at file offset:",
-        hex(SPRAY_PAINT_CHEST_COLLECT_CALL_OFFSET),
+        hex(profile.hook_int("spray_paint_chest_collect_call_offset")),
         "with bytes:",
         hook_bl_bytes["spray_paint_chest_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2025,7 +2453,7 @@ def print_patch_summary(
     )
     print(
         "Sound Player/Music Sheet chest call patched at file offset:",
-        hex(SOUND_PLAYER_CHEST_COLLECT_CALL_OFFSET),
+        hex(profile.hook_int("sound_player_chest_collect_call_offset")),
         "with bytes:",
         hook_bl_bytes["sound_player_chest_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2033,7 +2461,7 @@ def print_patch_summary(
     )
     print(
         "Hub switch unlock call patched at file offset:",
-        hex(BIG_SWITCH_UNLOCK_CALL_OFFSET),
+        hex(profile.hook_int("big_switch_unlock_call_offset")),
         "with bytes:",
         hook_bl_bytes["hub_switch_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2041,7 +2469,7 @@ def print_patch_summary(
     )
     print(
         "Hub switch initialization state lookup patched at file offset:",
-        hex(BIG_SWITCH_INIT_STATE_LOOKUP_CALL_OFFSET),
+        hex(profile.hook_int("big_switch_init_state_lookup_call_offset")),
         "with bytes:",
         hook_bl_bytes["hub_switch_init_state_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2049,7 +2477,7 @@ def print_patch_summary(
     )
     print(
         "Lever small-switch effect call patched at file offset:",
-        hex(SMALL_SWITCH_EFFECT_CALL_OFFSET),
+        hex(profile.hook_int("small_switch_effect_call_offset")),
         "with bytes:",
         hook_bl_bytes["small_switch_effect_hook_bl_bytes"].hex(" "),
         "target=",
@@ -2057,7 +2485,7 @@ def print_patch_summary(
     )
     print(
         "Area Key automatic-transition guard patched at file offset:",
-        hex(AUTOMATIC_TRANSITION_GUARD_OFFSET),
+        hex(profile.hook_int("automatic_transition_guard_offset")),
         "target=",
         hex(hook_targets["automatic_transition_guard_target"]),
     )
@@ -2093,7 +2521,7 @@ def print_patch_summary(
     )
     print(
         "Area Key Unknown 83 transport callback patched at:",
-        hex(UNKNOWN83_CALLBACK_POINTER_OFFSET),
+        hex(profile.hook_int("unknown83_callback_pointer_offset")),
         "target=",
         hex(hook_targets["unknown83_transition_hook_target"]),
     )
@@ -2117,124 +2545,181 @@ def print_patch_summary(
     )
     print(
         "Single-player game-start callsites patched:",
-        ", ".join(hex(offset) for offset in STARTING_COLOR_START_GAME_CALL_OFFSETS),
+        ", ".join(hex(offset) for offset in _starting_color_call_offsets(profile)),
         "target=",
         hex(hook_targets["starting_color_start_game_hook_target"]),
     )
 
 
-# USA animation 0x294/6: static frame 32 has four wood pieces, then two
-# mirror pieces. Copy metadata only; graphics/palette remain in the user's ROM.
+# Animation 0x294/6: static frame 32 has four wood pieces, then two mirror
+# pieces. Copy metadata only; graphics/palette remain in the user's ROM.
 HUB_BOARD_TABLE_SIZE = 776
 HUB_BOARD_MARKER = b"APBRD01\0"
-HUB_BOARD_ANIM_POINTER = 0x448FC4
-HUB_BOARD_ATTR_POINTER = 0x479414
-HUB_BOARD_NATIVE_VARIANTS = 0x41E494
-HUB_BOARD_NATIVE_ATTRS = 0x46A744
-HUB_BOARD_NATIVE_SCRIPT = 0x41E348
-HUB_BOARD_FRAME = 32
-HUB_BOARD_SCRIPT = struct.pack("<9I", 0xFFFFFFFE, 0xAF, 16,
-                               0xFFFFFFFF, 0xA8E2, 0x100, 1, 32, 0xFFFFFFFC)
-HUB_BOARD_FRAME_ATTRS = struct.pack("<6H", 137, 6, 0, 0, 0, 0)
-HUB_BOARD_OAM_OFFSET = 0x4A108C + 137 * 6
-HUB_BOARD_OAM = struct.pack("<18H",
+_USA_HUB_BOARD = _hub_board_cfg(DEFAULT_PROFILE)
+HUB_BOARD_ANIM_POINTER = _parse_hex_int(_USA_HUB_BOARD["anim_pointer_offset"], field="hub_board.anim_pointer_offset")
+HUB_BOARD_ATTR_POINTER = _parse_hex_int(_USA_HUB_BOARD["attr_pointer_offset"], field="hub_board.attr_pointer_offset")
+HUB_BOARD_NATIVE_VARIANTS = _parse_hex_int(
+    _USA_HUB_BOARD["native_variants_offset"], field="hub_board.native_variants_offset"
+)
+HUB_BOARD_NATIVE_ATTRS = _parse_hex_int(_USA_HUB_BOARD["native_attrs_offset"], field="hub_board.native_attrs_offset")
+HUB_BOARD_NATIVE_SCRIPT = _parse_hex_int(_USA_HUB_BOARD["native_script_offset"], field="hub_board.native_script_offset")
+HUB_BOARD_FRAME = int(_USA_HUB_BOARD["frame"])
+HUB_BOARD_SCRIPT = _hub_board_script(DEFAULT_PROFILE)
+HUB_BOARD_FRAME_ATTRS = _hub_board_frame_attrs(DEFAULT_PROFILE)
+HUB_BOARD_OAM_OFFSET = (
+    _parse_hex_int(_USA_HUB_BOARD["oam_base_offset"], field="hub_board.oam_base_offset")
+    + int(_USA_HUB_BOARD["oam_first_entry"]) * 6
+)
+HUB_BOARD_OAM = struct.pack(
+    "<18H",
     0x00F9, 0x0004, 0x003F, 0x80E9, 0x0004, 0x003D,
     0x40F9, 0x01F4, 0x003B, 0x00E9, 0x41F4, 0x0037,
-    0x00E8, 0x41F8, 0x00F0, 0x40F8, 0x01F8, 0x00F4)
+    0x00E8, 0x41F8, 0x00F0, 0x40F8, 0x01F8, 0x00F4,
+)
 
 
-def build_hub_board_sprite_writes(rom: bytes | bytearray, address: int,
-                                  reserved: bytes) -> dict[int, bytes]:
+def build_hub_board_sprite_writes(
+    rom: bytes | bytearray,
+    address: int,
+    reserved: bytes,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     """Add variant 11/frame 56 without changing any native frame or tile."""
-    if (address & 3 or not 0x09000008 <= address
-            or address + HUB_BOARD_TABLE_SIZE > 0x0900FFD4):
+    rom_base = profile.linker.rom_base
+    ext_start = profile.linker.extension_addr
+    ext_copy_room = profile.linker.extension_slots["copy_room_info"]
+    if (address & 3 or not ext_start + 8 <= address
+            or address + HUB_BOARD_TABLE_SIZE > ext_copy_room):
         raise SystemExit("Hub board metadata is outside the reserved extension")
     if reserved != HUB_BOARD_MARKER + bytes(HUB_BOARD_TABLE_SIZE - 8):
         raise SystemExit("Hub board metadata reservation mismatch")
+
+    cfg = _hub_board_cfg(profile)
+    anim_ptr = _parse_hex_int(cfg["anim_pointer_offset"], field="hub_board.anim_pointer_offset")
+    attr_ptr = _parse_hex_int(cfg["attr_pointer_offset"], field="hub_board.attr_pointer_offset")
+    native_variants = _parse_hex_int(cfg["native_variants_offset"], field="hub_board.native_variants_offset")
+    native_attrs = _parse_hex_int(cfg["native_attrs_offset"], field="hub_board.native_attrs_offset")
+    native_script = _parse_hex_int(cfg["native_script_offset"], field="hub_board.native_script_offset")
+    oam_offset = (
+        _parse_hex_int(cfg["oam_base_offset"], field="hub_board.oam_base_offset")
+        + int(cfg["oam_first_entry"]) * 6
+    )
+    frame = int(cfg["frame"])
+    expected_script = _hub_board_script(profile)
+    expected_attrs = _hub_board_frame_attrs(profile)
+
     contracts = {
-        HUB_BOARD_ANIM_POINTER: struct.pack("<I", 0x0841E494),
-        HUB_BOARD_ATTR_POINTER: struct.pack("<I", 0x0846A744),
-        HUB_BOARD_NATIVE_VARIANTS + 6 * 4: struct.pack("<I", 0x0841E348),
-        HUB_BOARD_NATIVE_SCRIPT: HUB_BOARD_SCRIPT,
-        HUB_BOARD_NATIVE_ATTRS + HUB_BOARD_FRAME * 12: HUB_BOARD_FRAME_ATTRS,
-        HUB_BOARD_OAM_OFFSET: HUB_BOARD_OAM,
+        anim_ptr: struct.pack("<I", rom_base + native_variants),
+        attr_ptr: struct.pack("<I", rom_base + native_attrs),
+        native_variants + 6 * 4: struct.pack("<I", rom_base + native_script),
+        native_script: expected_script,
+        native_attrs + frame * 12: expected_attrs,
+        oam_offset: HUB_BOARD_OAM,
     }
     for offset, expected in contracts.items():
         if rom[offset:offset + len(expected)] != expected:
             raise SystemExit(f"Unexpected native hub board sprite contract at {offset:#x}")
-    script = bytearray(HUB_BOARD_SCRIPT)
+    script = bytearray(expected_script)
     struct.pack_into("<I", script, 28, 56)
-    variants = bytes(rom[HUB_BOARD_NATIVE_VARIANTS:HUB_BOARD_NATIVE_VARIANTS + 44])
-    attrs = bytes(rom[HUB_BOARD_NATIVE_ATTRS:HUB_BOARD_NATIVE_ATTRS + 672])
-    wood = bytearray(HUB_BOARD_FRAME_ATTRS)
+    variants = bytes(rom[native_variants:native_variants + 44])
+    attrs = bytes(rom[native_attrs:native_attrs + 672])
+    wood = bytearray(expected_attrs)
     struct.pack_into("<H", wood, 2, 4)
     metadata = (HUB_BOARD_MARKER + script + variants + struct.pack("<I", address + 8)
                 + attrs + wood)
     assert len(metadata) == HUB_BOARD_TABLE_SIZE
-    return {address - 0x08000000: metadata,
-            HUB_BOARD_ANIM_POINTER: struct.pack("<I", address + 44),
-            HUB_BOARD_ATTR_POINTER: struct.pack("<I", address + 92)}
+    return {address - rom_base: metadata,
+            anim_ptr: struct.pack("<I", address + 44),
+            attr_ptr: struct.pack("<I", address + 92)}
 
 
-WORLD_STATUE_HOOK_GROUPS = (
-    ("ap_init_world_statue_sprite_entry", 0x0809F3E0, (0x0AA4B0,)),
-    ("ap_init_world_statue_grant_entry", 0x080AA4EC, (0x0AA4CE,)),
-    ("ap_reload_world_statue_sprite_entry", 0x0809A630, (0x099E42,)),
-    ("ap_update_reward_or_statue_sprite_entry", 0x08155128, (0x09A884, 0x09A8B0, 0x09D868)),
-    ("ap_draw_reward_or_statue_sprite_entry", 0x0815604C, (0x09A97E, 0x09D8B8)),
-)
+WORLD_STATUE_HOOK_GROUPS = _world_statue_hook_groups(DEFAULT_PROFILE)
 
 
-def build_world_statue_hooks(rom: bytes | bytearray, targets: dict[str, int]) -> dict[int, bytes]:
+def build_world_statue_hooks(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     # Cover construction, residency reload, and both ordinary and paused rendering.
+    rom_base = profile.linker.rom_base
     writes: dict[int, bytes] = {}
-    for name, original, offsets in WORLD_STATUE_HOOK_GROUPS:
+    for name, original, offsets in _world_statue_hook_groups(profile):
         for callsite in offsets:
-            address = 0x08000000 + callsite
+            address = rom_base + callsite
             if rom[callsite:callsite + 4] != thumb_bl_bytes(address, original):
                 raise SystemExit("Unexpected native world statue call; refusing to patch")
             writes[callsite] = thumb_bl_bytes(address, targets[name])
     return writes
 
 
-def build_chest_reward_art_hook(rom: bytes | bytearray, target: int) -> dict[int, bytes]:
+def build_chest_reward_art_hook(
+    rom: bytes | bytearray,
+    target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     """Reject other popup/graphics ABIs before changing the rendering call."""
+    rom_base = profile.linker.rom_base
+    callsite = profile.hook_int("chest_reward_art_callsite")
+    native_fn = profile.fn("chest_item_popup_create")
+    script_offset = _chest_reward_art_native_script_offset(profile)
+    script_data = _chest_reward_art_native_script_data(profile)
+    consumable_scripts = _chest_reward_art_consumable_scripts(profile)
+    palette_offset = _chest_reward_art_native_palette_offset(profile)
     for offset, expected, label in (
-        (CHEST_REWARD_ART_CALLSITE, thumb_bl_bytes(0x08000000 + CHEST_REWARD_ART_CALLSITE,
-                                                  CHEST_REWARD_ART_NATIVE_FUNCTION), "constructor"),
-        (CHEST_REWARD_ART_NATIVE_SCRIPT, CHEST_REWARD_ART_NATIVE_SCRIPT_DATA, "tile script"),
-        *((offset, script, "consumable tile script") for offset, script in CHEST_REWARD_ART_CONSUMABLE_SCRIPTS),
-        (CHEST_REWARD_ART_NATIVE_PALETTE, struct.pack("<16H", *CHEST_REWARD_ART_NATIVE_PALETTE_DATA), "palette"),
+        (callsite, thumb_bl_bytes(rom_base + callsite, native_fn), "constructor"),
+        (script_offset, script_data, "tile script"),
+        *((offset, script, "consumable tile script") for offset, script in consumable_scripts),
+        (palette_offset, struct.pack("<16H", *CHEST_REWARD_ART_NATIVE_PALETTE_DATA), "palette"),
     ):
         if rom[offset:offset + len(expected)] != expected:
             raise SystemExit(f"Unexpected native chest reward art {label}; refusing to patch")
-    return {CHEST_REWARD_ART_CALLSITE: thumb_bl_bytes(0x08000000 + CHEST_REWARD_ART_CALLSITE, target)}
+    return {callsite: thumb_bl_bytes(rom_base + callsite, target)}
 
 
-def build_big_switch_reward_art_hook(rom: bytes | bytearray, target: int) -> dict[int, bytes]:
-    callsite = BIG_SWITCH_REWARD_ART_CALLSITE
-    expected = thumb_bl_bytes(0x08000000 + callsite, BIG_SWITCH_REWARD_ART_NATIVE_FUNCTION)
+def build_big_switch_reward_art_hook(
+    rom: bytes | bytearray,
+    target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    rom_base = profile.linker.rom_base
+    callsite = profile.hook_int("big_switch_reward_art_callsite")
+    expected = thumb_bl_bytes(rom_base + callsite, profile.fn("small_switch_dispatch"))
     if rom[callsite:callsite + len(expected)] != expected:
         raise SystemExit("Unexpected native Big Switch reward art dispatch; refusing to patch")
-    return {callsite: thumb_bl_bytes(0x08000000 + callsite, target)}
+    return {callsite: thumb_bl_bytes(rom_base + callsite, target)}
 
 
-def build_room_visit_reward_art_hook(rom: bytes | bytearray, target: int) -> dict[int, bytes]:
-    callsite = ROOM_VISIT_REWARD_ART_CALLSITE
-    expected = thumb_bl_bytes(0x08000000 + callsite, ROOM_VISIT_REWARD_ART_NATIVE_FUNCTION)
+def build_room_visit_reward_art_hook(
+    rom: bytes | bytearray,
+    target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    rom_base = profile.linker.rom_base
+    callsite = profile.hook_int("room_visit_reward_art_callsite")
+    expected = thumb_bl_bytes(rom_base + callsite, profile.fn("record_room_visit"))
     if rom[callsite:callsite + len(expected)] != expected:
         raise SystemExit("Unexpected native room visit reward art dispatch; refusing to patch")
-    return {callsite: thumb_bl_bytes(0x08000000 + callsite, target)}
+    return {callsite: thumb_bl_bytes(rom_base + callsite, target)}
 
 
-def build_boss_shard_art_hooks(rom: bytes | bytearray, targets: dict[str, int]) -> dict[int, bytes]:
-    offset = BOSS_SHARD_NATIVE_SCRIPT_OFFSET
-    if rom[offset:offset + len(BOSS_SHARD_NATIVE_SCRIPT)] != BOSS_SHARD_NATIVE_SCRIPT:
+def build_boss_shard_art_hooks(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    rom_base = profile.linker.rom_base
+    offset = _parse_hex_int(
+        profile.rom_assets["boss_shard_script"]["offset"],
+        field="rom_assets.boss_shard_script.offset",
+    )
+    expected_script = _boss_shard_native_script(profile)
+    if rom[offset:offset + len(expected_script)] != expected_script:
         raise SystemExit("Unexpected native boss shard animation script; refusing to patch")
     writes: dict[int, bytes] = {}
-    for name, original, offsets in BOSS_SHARD_ART_HOOK_GROUPS:
+    for name, original, offsets in _boss_shard_art_hook_groups(profile):
         for callsite in offsets:
-            address = 0x08000000 + callsite
+            address = rom_base + callsite
             expected = thumb_bl_bytes(address, original)
             if rom[callsite:callsite + len(expected)] != expected:
                 raise SystemExit("Unexpected native boss shard render call; refusing to patch")
@@ -2242,112 +2727,168 @@ def build_boss_shard_art_hooks(rom: bytes | bytearray, targets: dict[str, int]) 
     return writes
 
 
-def build_collectible_art_extension(rom: bytes | bytearray, extension: bytes) -> dict[int, bytes]:
+def build_collectible_art_extension(
+    rom: bytes | bytearray,
+    extension: bytes,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     spec = importlib.util.spec_from_file_location(
         "kirby_collectible_art", Path(__file__).with_name("collectible_art.py"))
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return {module.OFFSET: module.build_collectible_art_table(rom, extension),
-            module.SHARD_ANIM_OFFSET: module.build_shard_animation(rom, extension),
-            module.AREA_KEY_ART_OFFSET: module.build_area_key_art_table(extension)}
+    rom_base = profile.linker.rom_base
+    collectible_off = profile.linker.extension_slots["collectible_art_table"] - rom_base
+    shard_anim_off = profile.linker.extension_slots["shard_anim_table"] - rom_base
+    area_key_off = profile.linker.extension_slots["area_key_art_table"] - rom_base
+    return {
+        collectible_off: module.build_collectible_art_table(rom, extension, profile=profile),
+        shard_anim_off: module.build_shard_animation(rom, extension, profile=profile),
+        area_key_off: module.build_area_key_art_table(extension, profile=profile),
+    }
 
 
-CUSTOM_STATUE_ART_OFFSET = 0x100C600
+CUSTOM_STATUE_ART_OFFSET = (
+    DEFAULT_PROFILE.linker.extension_slots["custom_statue_art_table"]
+    - DEFAULT_PROFILE.linker.rom_base
+)
 CUSTOM_STATUE_ART_MARKER = b"APSTA01\0"
 
 
-def build_custom_statue_art_extension(extension: bytes) -> dict[int, bytes]:
+def build_custom_statue_art_extension(
+    extension: bytes,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     table = Path(__file__).with_name("custom_statue_art.bin").read_bytes()
     if len(table) != len(CUSTOM_STATUE_ART_MARKER) + 7 * 128 or not table.startswith(CUSTOM_STATUE_ART_MARKER):
         raise SystemExit("Invalid custom statue sprite table")
-    offset = CUSTOM_STATUE_ART_OFFSET - 0x1000000
+    rom_base = profile.linker.rom_base
+    ext_addr = profile.linker.extension_addr
+    custom_slot_addr = profile.linker.extension_slots["custom_statue_art_table"]
+    collectible_slot_addr = profile.linker.extension_slots["collectible_art_table"]
+    offset = custom_slot_addr - ext_addr
+    limit = collectible_slot_addr - ext_addr
     end = offset + len(table)
-    if end > 0xD000 or len(extension) < end or any(extension[offset:end]):
+    if end > limit or len(extension) < end or any(extension[offset:end]):
         raise SystemExit("Missing empty custom statue art reservation")
-    return {CUSTOM_STATUE_ART_OFFSET: table}
+    return {custom_slot_addr - rom_base: table}
 
 
 STARTING_MIRROR_OBJECT_MARKER = b"APMIR01\0"
 STARTING_MIRROR_OBJECT_SIZE = 524
-CENTRAL_OBJECT_LIST_INFO = 0x8B4CC0
-CENTRAL_NATIVE_TEMPLATES = 0x8B4AD8
-CENTRAL_NATIVE_PRELOAD = 0x8B4CB8
-CENTRAL_TEMPLATE_SIZE = 0x24
-CENTRAL_NATIVE_TEMPLATE_COUNT = 13
+CENTRAL_OBJECT_LIST_INFO = DEFAULT_PROFILE.table_offset("central_object_list_info_offset")
+CENTRAL_NATIVE_TEMPLATES = DEFAULT_PROFILE.table_offset("central_native_templates_offset")
+CENTRAL_NATIVE_PRELOAD = DEFAULT_PROFILE.table_offset("central_native_preload_offset")
+CENTRAL_TEMPLATE_SIZE = DEFAULT_PROFILE.table_addr("central_template_size")
+CENTRAL_NATIVE_TEMPLATE_COUNT = int(DEFAULT_PROFILE.rom_tables["central_native_template_count"])
 
 
-def build_starting_mirror_object_writes(rom: bytes | bytearray, address: int,
-                                       reserved: bytes) -> dict[int, bytes]:
+def build_starting_mirror_object_writes(
+    rom: bytes | bytearray,
+    address: int,
+    reserved: bytes,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
     """Attach an AreaDoor decoration to the verified native Central warp tile."""
-    if (address & 3 or not 0x09000028 <= address
-            or address + STARTING_MIRROR_OBJECT_SIZE > 0x0900FFC0):
+    base = profile.linker.rom_base
+    min_addr = profile.linker.extension_slots["receipt_visual_info"]
+    max_addr = profile.linker.extension_slots["narcolepsy_info"]
+    if (address & 3 or not min_addr <= address
+            or address + STARTING_MIRROR_OBJECT_SIZE > max_addr):
         raise SystemExit("Starting Mirror object metadata is outside its reserved extension")
     if reserved != STARTING_MIRROR_OBJECT_MARKER + bytes(STARTING_MIRROR_OBJECT_SIZE - 8):
         raise SystemExit("Starting Mirror object reservation mismatch")
-    base = 0x08000000
-    if rom[CENTRAL_OBJECT_LIST_INFO:CENTRAL_OBJECT_LIST_INFO + 8] != struct.pack(
-        "<II", base + CENTRAL_NATIVE_TEMPLATES, base + CENTRAL_NATIVE_PRELOAD,
+    central_info = profile.table_offset("central_object_list_info_offset")
+    central_templates = profile.table_offset("central_native_templates_offset")
+    central_preload = profile.table_offset("central_native_preload_offset")
+    template_size = profile.table_addr("central_template_size")
+    template_count = int(profile.rom_tables["central_native_template_count"])
+    if rom[central_info:central_info + 8] != struct.pack(
+        "<II", base + central_templates, base + central_preload,
     ):
         raise SystemExit("Unexpected Central Circle object-list pointers")
-    if rom[CENTRAL_NATIVE_PRELOAD:CENTRAL_NATIVE_PRELOAD + 5] != bytes((0x65, 0x8C, 0x8E, 0x98, 0xFF)):
+    if rom[central_preload:central_preload + 5] != bytes((0x65, 0x8C, 0x8E, 0x98, 0xFF)):
         raise SystemExit("Unexpected Central Circle object sprite preload list")
-    length = CENTRAL_NATIVE_TEMPLATE_COUNT * CENTRAL_TEMPLATE_SIZE
-    templates = rom[CENTRAL_NATIVE_TEMPLATES:CENTRAL_NATIVE_TEMPLATES + length]
-    if (not all(record[0] == 1 and record[1] == CENTRAL_TEMPLATE_SIZE
+    length = template_count * template_size
+    templates = rom[central_templates:central_templates + length]
+    if (not all(record[0] == 1 and record[1] == template_size
                 and record[3] == i for i, record in enumerate(
-                    templates[j:j + CENTRAL_TEMPLATE_SIZE] for j in range(0, length, CENTRAL_TEMPLATE_SIZE)))
-            or rom[CENTRAL_NATIVE_TEMPLATES + length:CENTRAL_NATIVE_TEMPLATES + length + 2] != b"\0\0"):
+                    templates[j:j + template_size] for j in range(0, length, template_size)))
+            or rom[central_templates + length:central_templates + length + 2] != b"\0\0"):
         raise SystemExit("Unexpected Central Circle native object template list")
     # OBJ_AREA_DOOR at the center of tile X=19, with foot Y=15. Native
     # decoration reads (Y - 0xFFF) in tile units, selecting the 801->101
     # trigger at (19, 14), not any of the nine nearby Hub Mirror objects.
-    door = bytearray(CENTRAL_TEMPLATE_SIZE)
-    door[:6] = bytes((1, CENTRAL_TEMPLATE_SIZE, 0, CENTRAL_NATIVE_TEMPLATE_COUNT, 0, 1))
+    door = bytearray(template_size)
+    door[:6] = bytes((1, template_size, 0, template_count, 0, 1))
     struct.pack_into("<hh", door, 6, 312, 240)
     door[10:14] = bytes((0xFF, 0xFF, 0x99, 0xFF))
-    object_list = templates + door + rom[CENTRAL_NATIVE_TEMPLATES + length:CENTRAL_NATIVE_PRELOAD]
+    object_list = templates + door + rom[central_templates + length:central_preload]
     preload = bytes((0x65, 0x8C, 0x8E, 0x98, 0x99, 0xFF, 0, 0))
     assert len(object_list + preload) == STARTING_MIRROR_OBJECT_SIZE
     return {
-        address - base: object_list + preload,
-        CENTRAL_OBJECT_LIST_INFO: struct.pack("<II", address, address + len(object_list)),
+        int(address - base): bytes(object_list + preload),
+        int(central_info): struct.pack("<II", address, address + len(object_list)),
     }
 
 
-def apply_candy912_fuse_hook(rom: bytearray, target: int) -> None:
-    offset = BOMB_ATTACK_CHAIN_CALL_OFFSET
-    callsite = 0x08000000 + offset
+def apply_candy912_fuse_hook(
+    rom: bytearray,
+    target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
+    offset = profile.hook_int("bomb_attack_chain_call_offset")
+    callsite = profile.linker.rom_base + offset
     validate_expected_instruction_sequence(
-        rom, offset, thumb_bl_bytes(callsite, ORIGINAL_BOMB_CHAIN_ADDR), "Bomb Block attack chain",
+        rom,
+        offset,
+        thumb_bl_bytes(callsite, profile.fn("bomb_block_chain")),
+        "Bomb Block attack chain",
+        region=profile.region,
     )
     rom[offset:offset + 4] = thumb_bl_bytes(callsite, target)
 
 
-# Issue #1132 (Retain Ability on Hit): exact USA-ROM sites for the 7 inlined
+def _retain_ability_damage_sites(profile: Any) -> tuple[tuple[int, str, str, str], ...]:
+    return tuple(
+        (
+            _parse_hex_int(site["offset"], field="rom_hooks.retain_ability.damage_sites.offset"),
+            str(site["expected_hex"]),
+            str(site["mov_kirby_hex"]),
+            str(site["label"]),
+        )
+        for site in profile.rom_hooks["retain_ability"]["damage_sites"]
+    )
+
+
+def _retain_ability_prologue_hooks(profile: Any) -> tuple[tuple[int, str, str, str], ...]:
+    return tuple(
+        (
+            _parse_hex_int(hook["offset"], field="rom_hooks.retain_ability.prologue_hooks.offset"),
+            str(hook["expected_hex"]),
+            str(hook["symbol"]),
+            str(hook["label"]),
+        )
+        for hook in profile.rom_hooks["retain_ability"]["prologue_hooks"]
+    )
+
+
+def _retain_ability_hurt_anim_fixes(profile: Any) -> tuple[tuple[int, str], ...]:
+    return tuple(
+        (
+            _parse_hex_int(fix["offset"], field="rom_hooks.retain_ability.hurt_anim_fixes.offset"),
+            str(fix["label"]),
+        )
+        for fix in profile.rom_hooks["retain_ability"]["hurt_anim_fixes"]
+    )
+
+
+# Issue #1132 (Retain Ability on Hit): regional sites for the 7 inlined
 # damage/knockback ability-drop guards, 3 UFO recovery prologue guards, and
 # 3 missing hurt-body animation slots (Sword/Master, Hammer, Parasol).
-RETAIN_ABILITY_DAMAGE_SITES = (
-    (0x04A9C4, "3a 49 70 18 02 78", "30 1c", "standard/elemental damage ability drop"),
-    (0x04AFE0, "62 49 70 18 02 78", "30 1c", "banana-slip ability drop"),
-    (0x04D6E8, "5a 49 60 18 02 78", "20 1c", "water-geyser landing ability drop"),
-    (0x04DC98, "3c 49 70 18 02 78", "30 1c", "hazard-tile ability drop"),
-    (0x04EAA4, "56 49 60 18 02 78", "20 1c", "grab-throw ability drop"),
-    (0x04EE50, "56 49 60 18 02 78", "20 1c", "grab-splat ability drop"),
-    (0x04F528, "5e 49 60 18 02 78", "20 1c", "grab-slam tumble ability drop"),
-)
-
-RETAIN_ABILITY_PROLOGUE_HOOKS = (
-    (0x059810, "10 b5 81 b0 04 1c 62 30", "ap_retain_water_entry", "UFO water-entry guard"),
-    (0x04CE74, "30 b5 04 1c a0 6d 02 21", "ap_retain_recovery_hop_entry", "UFO recovery-hop guard"),
-    (0x06A798, "10 b5 81 b0 04 1c 00 22", "ap_retain_ufo_hover_entry", "UFO hover palette guard"),
-)
-
-RETAIN_ABILITY_HURT_ANIM_FIXES = (
-    (0x34CA48, "Sword/Master hurt body animation slot"),
-    (0x34CC30, "Hammer hurt body animation slot"),
-    (0x34CDE4, "Parasol hurt body animation slot"),
-)
+RETAIN_ABILITY_DAMAGE_SITES = _retain_ability_damage_sites(DEFAULT_PROFILE)
+RETAIN_ABILITY_PROLOGUE_HOOKS = _retain_ability_prologue_hooks(DEFAULT_PROFILE)
+RETAIN_ABILITY_HURT_ANIM_FIXES = _retain_ability_hurt_anim_fixes(DEFAULT_PROFILE)
 RETAIN_ABILITY_HURT_ANIM_ORIGINAL = bytes(4)
 RETAIN_ABILITY_HURT_ANIM_REPLACEMENT = bytes.fromhex("0a 00 01 00")
 
@@ -2356,27 +2897,41 @@ def build_retain_ability_writes(
     rom: bytes | bytearray,
     damage_target: int,
     prologue_targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
     """Validate and build all ROM writes for Retain Ability on Hit."""
     writes: dict[int, bytes] = {}
-    if not 0x0815DB00 <= (damage_target & ~1) < 0x0815F688:
+    rom_base = profile.linker.rom_base
+    payload_start = profile.linker.payload_rom_addr
+    config_start = profile.linker.ap_config_addr
+    ext_start = profile.linker.extension_addr
+    ext_code_end = profile.linker.extension_slots["boss_flag_config"]
+    if not payload_start <= (damage_target & ~1) < config_start:
         raise SystemExit("Retain Ability damage trampoline is outside the base payload window")
-    for offset, expected_hex, mov_kirby_hex, label in RETAIN_ABILITY_DAMAGE_SITES:
-        validate_expected_instruction_sequence(rom, offset, bytes.fromhex(expected_hex), label)
-        writes[offset] = bytes.fromhex(mov_kirby_hex) + thumb_bl_bytes(0x08000000 + offset + 2, damage_target)
-    for offset, expected_hex, symbol, label in RETAIN_ABILITY_PROLOGUE_HOOKS:
-        validate_expected_instruction_sequence(rom, offset, bytes.fromhex(expected_hex), label)
+    for offset, expected_hex, mov_kirby_hex, label in _retain_ability_damage_sites(profile):
+        validate_expected_instruction_sequence(
+            rom, offset, bytes.fromhex(expected_hex), label, region=profile.region
+        )
+        writes[offset] = bytes.fromhex(mov_kirby_hex) + thumb_bl_bytes(rom_base + offset + 2, damage_target)
+    for offset, expected_hex, symbol, label in _retain_ability_prologue_hooks(profile):
+        validate_expected_instruction_sequence(
+            rom, offset, bytes.fromhex(expected_hex), label, region=profile.region
+        )
         target = prologue_targets[symbol]
-        if not 0x09000000 <= (target & ~1) < 0x09006FF4:
+        if not ext_start <= (target & ~1) < ext_code_end:
             raise SystemExit(f"{symbol}: Retain Ability prologue handler outside extension code")
         writes[offset] = bytes.fromhex("00 4b 18 47") + (target | 1).to_bytes(4, "little")
-    for offset, label in RETAIN_ABILITY_HURT_ANIM_FIXES:
+    for offset, label in _retain_ability_hurt_anim_fixes(profile):
         validate_exact_rom_bytes(rom, offset, RETAIN_ABILITY_HURT_ANIM_ORIGINAL, label)
         writes[offset] = RETAIN_ABILITY_HURT_ANIM_REPLACEMENT
     return writes
 
 
-def apply_color_extension(rom: bytearray, elf_path: Path) -> None:
+def apply_color_extension(
+    rom: bytearray,
+    elf_path: Path,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
     # This module also supports callers that import patch_rom.py by filename.
     import importlib.util
     spec = importlib.util.spec_from_file_location(
@@ -2384,61 +2939,87 @@ def apply_color_extension(rom: bytearray, elf_path: Path) -> None:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    validate_candy_room_table(rom)
-    validate_receipt_sound_native_contract(rom)
+    validate_candy_room_table(rom, profile)
+    validate_receipt_sound_native_contract(rom, profile)
     extension = elf_path.with_name("color_payload.bin").read_bytes()
-    if (resolve_elf_symbol_address(elf_path, "gApReceiptCueInfo") != 0x09000020
-            or extension[0x20:0x28] != b"APCUE01\0"):
+    ext_addr = profile.linker.extension_addr
+    ext_limit = profile.linker.extension_limit
+    slots = profile.linker.extension_slots
+
+    cue_addr = slots["receipt_cue_info"]
+    cue_off = cue_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApReceiptCueInfo") != cue_addr
+            or extension[cue_off:cue_off + 8] != b"APCUE01\0"):
         raise SystemExit("Error: missing versioned receipt cue marker")
-    if (resolve_elf_symbol_address(elf_path, "gApVisitRoomArtConfig") != 0x0900FFBC
-            or extension[0xFFBC:0xFFC0] != b"APR0"):
+
+    visit_addr = slots["visit_room_art_config"]
+    visit_off = visit_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApVisitRoomArtConfig") != visit_addr
+            or extension[visit_off:visit_off + 4] != b"APR0"):
         raise SystemExit("Error: missing versioned RoomSanity reward sprite config")
+
     board_address = resolve_elf_symbol_address(elf_path, "gApHubBoardSpriteData")
-    board_offset = board_address - 0x09000000
+    board_offset = board_address - ext_addr
     board_writes = build_hub_board_sprite_writes(
-        rom, board_address, extension[board_offset:board_offset + HUB_BOARD_TABLE_SIZE])
+        rom, board_address, extension[board_offset:board_offset + HUB_BOARD_TABLE_SIZE], profile)
+
     start_address = resolve_elf_symbol_address(elf_path, "gApStartingMirrorObjectData")
-    start_offset = start_address - 0x09000000
+    start_offset = start_address - ext_addr
     starting_mirror_writes = build_starting_mirror_object_writes(
-        rom, start_address, extension[start_offset:start_offset + STARTING_MIRROR_OBJECT_SIZE])
-    if (resolve_elf_symbol_address(elf_path, "gApEnemySourceConfig") != 0x0900FFDC
-            or extension[0xFFDC:0x10000] != (0x41534500).to_bytes(4, "little") + bytes(32)):
+        rom, start_address, extension[start_offset:start_offset + STARTING_MIRROR_OBJECT_SIZE], profile)
+
+    enemy_addr = slots["enemy_source_config"]
+    enemy_off = enemy_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApEnemySourceConfig") != enemy_addr
+            or extension[enemy_off:ext_limit] != (0x41534500).to_bytes(4, "little") + bytes(32)):
         raise SystemExit("Error: missing versioned enemy source policy config")
-    if (resolve_elf_symbol_address(elf_path, "gApRetainAbilityConfig") != 0x09006FFC
-            or extension[0x6FFC:0x7000] != (0x52414800).to_bytes(4, "little")):
+    retain_addr = slots["retain_ability_config"]
+    retain_off = retain_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApRetainAbilityConfig") != retain_addr
+            or extension[retain_off:retain_off + 4] != (0x52414800).to_bytes(4, "little")):
         raise SystemExit("Error: missing versioned Retain Ability config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),
-        resolve_elf_symbol_address(elf_path, "ap_color_load_bg"))
-    if extension[0xEE00:0xEE1C] != b"APST01\0\0" + bytes(20):
+        resolve_elf_symbol_address(elf_path, "ap_color_load_bg"),
+        profile=profile)
+
+    statue_cfg_off = slots["world_statue_config"] - ext_addr
+    if extension[statue_cfg_off:statue_cfg_off + 28] != b"APST01\0\0" + bytes(20):
         raise SystemExit("Error: missing versioned world statue seed config")
+
     statue_writes = build_world_statue_hooks(
-        rom, {name: resolve_elf_symbol_address(elf_path, name) for name, _, _ in WORLD_STATUE_HOOK_GROUPS})
+        rom,
+        {name: resolve_elf_symbol_address(elf_path, name) for name, _, _ in _world_statue_hook_groups(profile)},
+        profile,
+    )
     spec = importlib.util.spec_from_file_location(
         "kirby_world_statue_assets", Path(__file__).with_name("world_statue_assets.py"))
     assert spec is not None and spec.loader is not None
     statue_assets = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(statue_assets)
     try:
-        asset_writes = statue_assets.build_statue_art_table(rom, extension)
+        asset_writes = statue_assets.build_statue_art_table(rom, extension, profile=profile)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     title_writes = build_title_badge_writes(rom, {
         symbol: resolve_elf_symbol_address(elf_path, symbol)
-        for _, _, symbol in TITLE_BADGE_CALLBACKS
-    })
+        for _, _, symbol in _title_badge_callbacks(profile)
+    }, profile)
     chest_writes = build_chest_reward_art_hook(
-        rom, resolve_elf_symbol_address(elf_path, "ap_chest_reward_art_entry"))
+        rom, resolve_elf_symbol_address(elf_path, "ap_chest_reward_art_entry"), profile)
     switch_writes = build_big_switch_reward_art_hook(
-        rom, resolve_elf_symbol_address(elf_path, "ap_big_switch_reward_art_entry"))
+        rom, resolve_elf_symbol_address(elf_path, "ap_big_switch_reward_art_entry"), profile)
     visit_writes = build_room_visit_reward_art_hook(
-        rom, resolve_elf_symbol_address(elf_path, "ap_room_visit_reward_art_entry"))
+        rom, resolve_elf_symbol_address(elf_path, "ap_room_visit_reward_art_entry"), profile)
     boss_writes = build_boss_shard_art_hooks(
-        rom, {name: resolve_elf_symbol_address(elf_path, name) for name, _, _ in BOSS_SHARD_ART_HOOK_GROUPS})
+        rom,
+        {name: resolve_elf_symbol_address(elf_path, name) for name, _, _ in _boss_shard_art_hook_groups(profile)},
+        profile,
+    )
     if any(boss_writes[offset] != statue_writes[offset] for offset in boss_writes.keys() & statue_writes.keys()):
         raise SystemExit("Native object reward and statue hooks disagree at a shared render call")
-    collectible_writes = build_collectible_art_extension(rom, extension)
+    collectible_writes = build_collectible_art_extension(rom, extension, profile)
     # Both sprite paths use the same remapped native frames. Guard that shared
     # ABI before writing exactly one copy of the larger collectible table.
     collectible_offset, collectible_table = next(iter(collectible_writes.items()))
@@ -2448,7 +3029,7 @@ def apply_color_extension(rom: bytearray, elf_path: Path) -> None:
         raise SystemExit("World statue art does not match the shared collectible tile table")
     for offset, replacement in {
         **writes, **board_writes, **chest_writes, **switch_writes, **visit_writes, **boss_writes,
-        **collectible_writes, **build_custom_statue_art_extension(extension),
+        **collectible_writes, **build_custom_statue_art_extension(extension, profile),
         **starting_mirror_writes, **statue_writes, **title_writes,
     }.items():
         rom[offset:offset + len(replacement)] = replacement
@@ -2459,6 +3040,8 @@ def main() -> None:
     print(f"Logging to: {log_path}")
 
     args = parse_args(sys.argv)
+    region = str(args["region"])
+    profile = load_rom_profile(region)
 
     in_path = args["in_path"]
     patch_path = args["patch_path"]
@@ -2476,6 +3059,7 @@ def main() -> None:
     else:
         print("Source type: arg")
 
+    print("ROM profile region:", profile.region)
     print("Base ROM path:", in_path)
 
     if hash_debug:
@@ -2487,37 +3071,37 @@ def main() -> None:
         print("      For consistency, consider using a file named 'kirby.gba' as the clean base.")
 
     try:
-        run_make()
+        run_make(profile.region)
 
-        payload, payload_elf_path = load_payload_and_validate()
-        hook_targets = resolve_payload_hook_targets(payload_elf_path)
+        payload, payload_elf_path = load_payload_and_validate(profile)
+        hook_targets = resolve_payload_hook_targets(payload_elf_path, profile)
 
-        rom_base = 0x08000000
-        payload_rom_start = rom_base + PAYLOAD_OFFSET
+        rom_base = profile.linker.rom_base
+        payload_rom_start = profile.linker.payload_rom_addr
         payload_rom_end = payload_rom_start + len(payload)
-        validate_payload_targets(hook_targets, payload_rom_start, payload_rom_end)
+        validate_payload_targets(hook_targets, payload_rom_start, payload_rom_end, profile)
         hook_targets["phone_call_extension_target"] = resolve_elf_symbol_address(
             payload_elf_path, "ap_phone_call_entry")
 
-        hook_bl_bytes = build_payload_hook_bl_bytes(hook_targets, rom_base)
+        hook_bl_bytes = build_payload_hook_bl_bytes(hook_targets, rom_base, profile)
 
-        rom, _ = load_rom_and_validate(in_path)
-        validate_rom_callsite_instructions(rom)
-        validate_area_key_native_area_contract(rom)
-        validate_wind_chute_routes(rom)
+        rom, _ = load_rom_and_validate(in_path, profile)
+        validate_rom_callsite_instructions(rom, profile)
+        validate_area_key_native_area_contract(rom, profile)
+        validate_wind_chute_routes(rom, profile)
 
         (
             special_door_state_callsites,
             button_transition_callsites,
             explicit_transition_callsites,
             warp_star_transition_callsites,
-        ) = discover_area_key_callsites(rom, rom_base)
-        mirror_shard_callback_pointers = discover_mirror_shard_callback_pointers(rom)
-        cannon_board_callsites = discover_cannon_board_callsites(rom, rom_base)
+        ) = discover_area_key_callsites(rom, rom_base, profile)
+        mirror_shard_callback_pointers = discover_mirror_shard_callback_pointers(rom, profile)
+        cannon_board_callsites = discover_cannon_board_callsites(rom, rom_base, profile)
         validate_exact_rom_bytes(
             rom,
-            UNKNOWN83_CALLBACK_POINTER_OFFSET,
-            UNKNOWN83_CALLBACK_POINTER_ORIGINAL,
+            profile.hook_int("unknown83_callback_pointer_offset"),
+            profile.thumb_fn("unknown83_transport_update").to_bytes(4, "little"),
             "Unknown 83 transport callback pointer",
         )
 
@@ -2529,16 +3113,17 @@ def main() -> None:
             rom,
             rom_base,
             hook_targets,
+            profile,
         )
 
         area_object_symbols = (
             "ap_area_spawn_level_entry", "ap_area_spawn_strip_entry", "ap_area_door_decoration_entry",
             "ap_area_warp_star_main", "ap_area_mirror_main", "ap_area_spawn_main", "ap_area_hub_mirror_main",
         )
-        selector_writes = build_file_selector_writes(rom, hook_targets["file_selector_draw_target"])
+        selector_writes = build_file_selector_writes(rom, hook_targets["file_selector_draw_target"], profile)
         area_object_writes = build_area_object_writes(rom, {
             name: resolve_elf_symbol_address(payload_elf_path, name) for name in area_object_symbols
-        })
+        }, profile)
 
         patch_rom_with_payload(
             rom,
@@ -2555,20 +3140,24 @@ def main() -> None:
             mirror_shard_callback_pointers,
             hook_targets,
             rom_base,
+            profile,
         )
 
         for offset, data in (area_object_writes | selector_writes).items():
             rom[offset:offset + len(data)] = data
-        apply_candy912_fuse_hook(rom, resolve_elf_symbol_address(payload_elf_path, "ap_candy912_bomb_chain"))
+        apply_candy912_fuse_hook(
+            rom, resolve_elf_symbol_address(payload_elf_path, "ap_candy912_bomb_chain"), profile
+        )
         retain_writes = build_retain_ability_writes(
             rom,
             resolve_elf_symbol_address(payload_elf_path, "ap_retain_ability_damage_entry"),
             {symbol: resolve_elf_symbol_address(payload_elf_path, symbol)
-             for _, _, symbol, _ in RETAIN_ABILITY_PROLOGUE_HOOKS},
+             for _, _, symbol, _ in _retain_ability_prologue_hooks(profile)},
+            profile,
         )
         for offset, data in retain_writes.items():
             rom[offset:offset + len(data)] = data
-        apply_color_extension(rom, payload_elf_path)
+        apply_color_extension(rom, payload_elf_path, profile)
 
         with open(INTERMEDIARY_ROM, "wb") as f:
             f.write(rom)
@@ -2598,6 +3187,7 @@ def main() -> None:
             warp_star_transition_callsites,
             cannon_board_callsites,
             mirror_shard_callback_pointers,
+            profile,
         )
 
         print("Starting bsdiff generation...")
