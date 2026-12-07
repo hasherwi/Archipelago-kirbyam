@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from .data import data
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 # Native receipt behavior is catalog metadata, independent of AP classification.
 TRANSIENT_ITEM_IDS = frozenset(item.item_id for item in data.items.values() if item.transient_receipt)
@@ -23,7 +24,7 @@ CANDY_EXCLUDED_ROOMS = frozenset((801, 324, 710, 417, 822, 219, 516, 738, 129))
 
 NARCOLEPSY_ITEM_ID = data.item_key_to_id["TRAP_NARCOLEPSY"]
 NARCOLEPSY_ITEM_NAME = data.items[NARCOLEPSY_ITEM_ID].label
-NARCOLEPSY_ROM_MARKER_OFFSET = 0x0100FFC0
+NARCOLEPSY_ROM_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("narcolepsy_info")
 NARCOLEPSY_ROM_MARKER = b"APN1"
 
 

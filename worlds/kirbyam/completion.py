@@ -9,13 +9,14 @@ from dataclasses import dataclass
 from typing import Any, Iterable
 
 from .data import LocationCategory, data, load_json_data
+from .rom_profile import DEFAULT_ROM_PROFILE
 from .starting_mirror import STARTING_MIRROR_ITEM_ID
 
 FULL_COMPLETION_VERSION = 1
-FULL_COMPLETION_MARKER_OFFSET = 0x1000018
+FULL_COMPLETION_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("full_completion_info")
 PHYSICAL_CHECK_SAVE_VERSION = 2
 FULL_COMPLETION_MARKER = b"APFULL02"
-PHYSICAL_SAVE_ADDRESS = 0x02028C7C
+PHYSICAL_SAVE_ADDRESS = DEFAULT_ROM_PROFILE.ewram_addr("world_props_saved_checks")
 PHYSICAL_SAVE_TAG = 0x48400000
 PHYSICAL_SAVE_MASK = 0x7FFFF
 PHYSICAL_SAVE_V3_TAG = 0x50000000

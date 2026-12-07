@@ -49,17 +49,21 @@ except ImportError:
     shared_thumb_bl_bytes = _thumb_module.thumb_bl_bytes
 
 try:
-    from . import rom_profile as _rom_profile_mod
+    from .. import rom_profile as _rom_profile_mod
 except ImportError:
-    _rp_spec = importlib.util.spec_from_file_location(
-        "kirbyam_rom_profile",
-        Path(__file__).resolve().with_name("rom_profile.py"),
-    )
-    if _rp_spec is None or _rp_spec.loader is None:
-        raise SystemExit("Error: unable to load rom_profile.py helper module")
-    _rom_profile_mod = importlib.util.module_from_spec(_rp_spec)
-    sys.modules[_rp_spec.name] = _rom_profile_mod
-    _rp_spec.loader.exec_module(_rom_profile_mod)
+    _cached_rp = sys.modules.get("kirbyam_rom_profile")
+    if _cached_rp is not None:
+        _rom_profile_mod = _cached_rp
+    else:
+        _rp_spec = importlib.util.spec_from_file_location(
+            "kirbyam_rom_profile",
+            Path(__file__).resolve().parents[1] / "rom_profile.py",
+        )
+        if _rp_spec is None or _rp_spec.loader is None:
+            raise SystemExit("Error: unable to load rom_profile.py helper module")
+        _rom_profile_mod = importlib.util.module_from_spec(_rp_spec)
+        sys.modules[_rp_spec.name] = _rom_profile_mod
+        _rp_spec.loader.exec_module(_rom_profile_mod)
 
 RomProfile = _rom_profile_mod.RomProfile
 DEFAULT_PROFILE: Any = _rom_profile_mod.DEFAULT_ROM_PROFILE
@@ -1130,10 +1134,15 @@ def load_expected_rom_md5_from_rom_py() -> str:
                 pass
 
 
-def hash_debug_report(in_path: str, source_type: str) -> None:
+def hash_debug_report(
+    in_path: str,
+    source_type: str,
+    profile: Any = DEFAULT_PROFILE,
+) -> None:
     print("")
     print("=== HASH DEBUG (BASE ROM) ===")
     print("Source type:", source_type)
+    print("ROM profile region:", profile.region)
     print("Base ROM path:", in_path)
 
     if source_type == "file":
@@ -1165,18 +1174,18 @@ def hash_debug_report(in_path: str, source_type: str) -> None:
     # Compute MD5 of base ROM
     actual = md5_file(in_path)
 
-    # Load expected MD5 from rom.py
-    expected = load_expected_rom_md5_from_rom_py()
+    # Load expected MD5 from the active regional profile
+    expected = str(profile.provenance.md5).strip().lower()
 
     # Adjacent lines, explicitly labeled
-    print(f"Expected MD5 (rom.py KirbyAmProcedurePatch.hash): {expected}")
-    print(f"Computed MD5 (selected base ROM):               {actual}")
+    print(f"Expected MD5 (profile '{profile.region}'): {expected}")
+    print(f"Computed MD5 (selected base ROM):  {actual}")
 
     if actual.lower() == expected.lower():
         print("Result: MATCH (base ROM MD5 matches expected).")
     else:
         print("Result: MISMATCH (base ROM MD5 does NOT match expected).")
-        print("Action: verify you're using the correct (clean, unmodified) USA ROM file.")
+        print(f"Action: verify you're using the clean, unmodified '{profile.region}' ROM file.")
 
     print("=== HASH DEBUG END ===")
     print("")
@@ -1199,7 +1208,7 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
         "--region",
         choices=available_regions,
         default="usa",
-        help="Regional ROM profile under kirby_ap_payload/rom_profiles/ (default: usa).",
+        help="Regional ROM profile under worlds/kirbyam/rom_profiles/ (default: usa).",
     )
     parser.add_argument(
         "--hash-debug",
@@ -3063,7 +3072,7 @@ def main() -> None:
     print("Base ROM path:", in_path)
 
     if hash_debug:
-        hash_debug_report(in_path, source_type)
+        hash_debug_report(in_path, source_type, profile)
 
     if os.path.basename(in_path).lower() != "kirby.gba":
         print(f"Note: You specified input ROM '{in_path}'.")
@@ -3167,7 +3176,8 @@ def main() -> None:
                 patched_md5 = md5_file(INTERMEDIARY_ROM)
                 print("")
                 print("=== HASH DEBUG (PATCHED ROM OUTPUT) ===")
-                print(f"Computed MD5 (expected base ROM):               {load_expected_rom_md5_from_rom_py()}")
+                expected_md5 = str(profile.provenance.md5).strip().lower()
+                print(f"Expected MD5 (profile '{profile.region}'):         {expected_md5}")
                 print(f"Computed MD5 (intermediary patched ROM output): {patched_md5}")
                 print("Note: These are expected to differ (patched ROM is modified).")
                 print("=== HASH DEBUG END ===")

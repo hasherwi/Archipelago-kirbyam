@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate C, GNU Assembler, and GNU Linker headers from a regional ROM profile.
 
-Reads ``rom_profiles/<region>.json`` via :mod:`rom_profile` and writes:
+Reads ``../rom_profiles/<region>.json`` via :mod:`worlds.kirbyam.rom_profile` and writes:
 - ``generated_rom_symbols.h``      (C macros for ROM/RAM symbols, hooks, and assets)
 - ``generated_rom_symbols.inc``    (GAS ``.equ`` symbols for ``ap_hook.s`` and ``battery_hook.s``)
 - ``generated_rom_layout.ld``      (GNU ld address assignments included by ``linker.ld``)
@@ -26,11 +26,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 
 def _load_rom_profile_module() -> Any:
     try:
-        from . import rom_profile as mod
+        from .. import rom_profile as mod
         return mod
     except ImportError:
+        cached = sys.modules.get("kirbyam_rom_profile")
+        if cached is not None:
+            return cached
         spec = importlib.util.spec_from_file_location(
-            "kirbyam_rom_profile", SCRIPT_DIR / "rom_profile.py"
+            "kirbyam_rom_profile", SCRIPT_DIR.parent / "rom_profile.py"
         )
         if spec is None or spec.loader is None:
             raise SystemExit("Error: unable to load rom_profile.py")

@@ -8,44 +8,56 @@ extension builders, and ROM patcher (`patch_rom.py`) that produce
 
 Every region-specific ROM/RAM address, native function symbol, hook callsite,
 retail byte/SHA-256 precondition, sprite/palette/script contract, and pointer
-table lives in a single JSON profile under `rom_profiles/<region>.json`.
+table lives in a single JSON profile under `worlds/kirbyam/rom_profiles/<region>.json`.
 
 ```text
-rom_profiles/<region>.json          (single source of truth)
+rom_profiles/<region>.json          (single source of truth, packaged in .apworld)
         │
         ▼
-  rom_profile.py                    (typed loader + alignment/bus/LR/overlap validator)
+  worlds/kirbyam/rom_profile.py     (typed loader + alignment/bus/LR/overlap validator)
         │
-        ├──► generate_rom_profile.py ──► generated_rom_symbols.h      (C headers & sources)
-        │                            ──► generated_rom_symbols.inc    (GAS .s hooks)
-        │                            ──► generated_rom_layout.ld      (linker.ld memory map)
-        │                            ──► generated_minor_chests.inc   (minor chest table)
-        │                            ──► generated_goal_game_doors.inc (Goal Game door table)
+        ├──► kirby_ap_payload/generate_rom_profile.py
+        │        ──► generated_rom_symbols.h      (C headers & sources)
+        │        ──► generated_rom_symbols.inc    (GAS .s hooks)
+        │        ──► generated_rom_layout.ld      (linker.ld memory map)
+        │        ──► generated_minor_chests.inc   (minor chest table)
+        │        ──► generated_goal_game_doors.inc (Goal Game door table)
         │
-        └──► Python patchers & art builders (profile: RomProfile = DEFAULT_PROFILE)
-               • patch_rom.py
-               • color_patch.py
-               • collectible_art.py
-               • world_statue_assets.py
-               • vitality_patch.py
+        ├──► Python patchers & art builders (profile: RomProfile = DEFAULT_PROFILE)
+        │        • patch_rom.py, color_patch.py, collectible_art.py,
+        │          world_statue_assets.py, vitality_patch.py, tools/create_dummy_rom.py
+        │
+        └──► Runtime world / protocol / patcher modules (DEFAULT_ROM_PROFILE)
+                 • client.py, rom.py, vitality.py, capture_the_flag.py,
+                   completion.py, conditional_routes.py, copy_room_protocol.py,
+                   goal_game_protocol.py, hub_protocol.py, phone_protocol.py,
+                   random_teleport.py, receipt_sounds.py, receipt_visuals.py,
+                   receipts.py, retain_ability.py, reward_art_config.py,
+                   reward_art_types.py, enemy_ability_data.py,
+                   enemy_ability_runtime_patch.py, traversal.py
 ```
+
+Note: `worlds/kirbyam/enemy_health_scaling.py` keeps its USA defaults inline
+because 14 immutable evidence tests pin its exact Git blob SHA-1; its six ROM
+table offsets are mirrored in `rom_profiles/usa.json` and cross-checked in
+`test/test_rom_profile.py`.
 
 ### Why Single-Source Profiles?
 
-- **Zero hardcoded regional addresses in C/ASM/LD/Python patchers:** All native
+- **Zero hardcoded regional addresses in C/ASM/LD/Python patchers and runtime modules:** All native
   symbols flow from `rom_profiles/<region>.json` so porting to another release
   (e.g., EU `AGB-B8KP`, JP `AGB-B8KJ`) requires adding a validated profile JSON
   rather than scattering `#ifdef` blocks across the payload.
 - **Deterministic codegen with CI drift checks:** `generate_rom_profile.py --check`
   verifies that the checked-in `generated_*` files exactly match
-  `rom_profiles/usa.json`.
+  `worlds/kirbyam/rom_profiles/usa.json`.
 - **Fail-closed retail patching:** `patch_rom.py` validates every native BL
   target, instruction prologue, table layout, and SHA-256 range from the active
   profile before modifying a single byte of the input ROM.
 
 ## Memory & ROM Layout (USA Baseline)
 
-All addresses below come from `rom_profiles/usa.json` (`linker`, `ram_transport`,
+All addresses below come from `worlds/kirbyam/rom_profiles/usa.json` (`linker`, `ram_transport`,
 `ram_native`) and are injected into `linker.ld` via `generated_rom_layout.ld`:
 
 | Region | USA Address / Offset | Purpose |
@@ -102,7 +114,7 @@ python patch_rom.py --source-type arg --region usa "/path/to/Kirby & The Amazing
 ### Verify Generated Files & Addresses
 
 ```bash
-# Confirm generated_* files match rom_profiles/usa.json
+# Confirm generated_* files match worlds/kirbyam/rom_profiles/usa.json
 python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region usa --check
 
 # Confirm Goal Game door table matches tools/generate_goal_game_doors.py
@@ -114,7 +126,7 @@ pytest worlds/kirbyam/test/test_rom_profile.py worlds/kirbyam/test/test_patch_ro
 
 ## Adding a New Regional Profile (e.g., EU / JP)
 
-1. Copy `rom_profiles/usa.json` to `rom_profiles/<region>.json` and update
+1. Copy `worlds/kirbyam/rom_profiles/usa.json` to `worlds/kirbyam/rom_profiles/<region>.json` and update
    `region`, `description`, and `provenance` (header game code, CRC32, MD5,
    SHA-1, SHA-256).
 2. Map all shifted symbols for the target release:
@@ -131,7 +143,7 @@ pytest worlds/kirbyam/test/test_rom_profile.py worlds/kirbyam/test/test_patch_ro
      window exists in the target ROM before committing an offset).
 3. Validate the profile and compile:
    ```bash
-   python -c "from worlds.kirbyam.kirby_ap_payload.rom_profile import load_rom_profile; print(load_rom_profile('<region>').provenance)"
+   python -c "from worlds.kirbyam.rom_profile import load_rom_profile; print(load_rom_profile('<region>').provenance)"
    make -C worlds/kirbyam/kirby_ap_payload REGION=<region> clean all
    ```
 4. Test patching against a clean retail ROM for that region:
@@ -147,7 +159,8 @@ pytest worlds/kirbyam/test/test_rom_profile.py worlds/kirbyam/test/test_patch_ro
 
 ## Packaging Boundary
 
-Only `kirby_ap_payload/__init__.py` and `kirby_ap_payload/thumb_branch.py` are
+`worlds/kirbyam/rom_profile.py`, `worlds/kirbyam/rom_profiles/usa.json`,
+`kirby_ap_payload/__init__.py`, and `kirby_ap_payload/thumb_branch.py` are
 packaged into the distributed `.apworld` (see `_REQUIRED_PACKAGE_PATHS` in
-`worlds/kirbyam/build.py`). All C/ASM sources, `rom_profiles/`, and patch
-generators remain build-time tooling in git.
+`worlds/kirbyam/build.py`). All C/ASM sources and patch generators remain
+build-time tooling in git.

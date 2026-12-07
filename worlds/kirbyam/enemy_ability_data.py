@@ -7,6 +7,10 @@ import pkgutil
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
+from .rom_profile import DEFAULT_ROM_PROFILE
+
+ENEMY_ABILITY_TABLE_BASE_OFFSET = DEFAULT_ROM_PROFILE.table_offset("enemy_ability_table_base_offset")
+
 
 @dataclass(frozen=True)
 class AbilitySource:
@@ -155,6 +159,7 @@ def resolve_slot_gateable_abilities(value: object) -> tuple[str, ...]:
 
 _ENEMY_DATA = _load_json_file("enemies.json")
 
+
 def _parse_parent_copy_audit(key: str, raw: Any) -> EncounterParentCopyAudit:
     fields = {"native_types", "swallow_status", "vanilla_copy", "when", "evidence"}
     if not isinstance(raw, dict) or raw.keys() != fields:
@@ -205,7 +210,7 @@ ENCOUNTER_OUTPUT_COPY_AUDITS: dict[int, tuple[str, EncounterOutputCopyAudit]] = 
 ENCOUNTER_PARENT_COPY_AUDITS: dict[str, EncounterParentCopyAudit] = {}
 NATIVE_PARENT_COPY_AUDIT_KEYS: dict[int, str] = {}
 _ability_sources: list[AbilitySource] = []
-for source_key, raw_entry in _ENEMY_DATA.items():
+for source_key, raw_entry in _ENEMY_DATA.items():  # noqa: C901
     if not isinstance(source_key, str) or not source_key:
         raise ValueError("enemy source keys in enemies.json must be non-empty strings")
     if not isinstance(raw_entry, dict):
@@ -234,7 +239,7 @@ for source_key, raw_entry in _ENEMY_DATA.items():
             if output.native_type in ENCOUNTER_OUTPUT_COPY_AUDITS:
                 raise ValueError(f"Duplicate native encounter output type: {output.native_type:#x}")
             if kind == "boss_spawned" and (
-                    0x35164E + 24 * output.native_type not in
+                    ENEMY_ABILITY_TABLE_BASE_OFFSET + 24 * output.native_type not in
                     {_parse_address(address) for address in raw_entry.get("addresses", ())}
                     or (output.copy_result == "fixed" and output.vanilla_copy != raw_entry.get("default_ability"))):
                 raise ValueError(f"Runtime source and encounter output audit disagree: {source_key}")
@@ -268,8 +273,8 @@ for source_key, raw_entry in _ENEMY_DATA.items():
             (audit.swallow_status == "swallowable") != can_be_swallowed
             or (can_be_swallowed and audit.vanilla_copy != default_ability_name)
             or {type_id for type_id, _ in audit.native_types}
-            != {(address - 0x35164E) // 24 for address in addresses}
-            or any((address - 0x35164E) % 24 for address in addresses)):
+            != {(address - ENEMY_ABILITY_TABLE_BASE_OFFSET) // 24 for address in addresses}
+            or any((address - ENEMY_ABILITY_TABLE_BASE_OFFSET) % 24 for address in addresses)):
         raise ValueError(f"Runtime source and parent copy audit disagree: {source_key}")
 
     _ability_sources.append(

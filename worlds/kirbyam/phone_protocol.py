@@ -9,20 +9,21 @@ from typing import Any, Callable
 from . import runtime_session as runtime
 from .data import data
 from .copy_room_protocol import (
-    COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
+    AUTH_TOKEN_OFFSET, COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
 )
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 PHONE_ITEM_ID = data.item_key_to_id["PHONE_A_FRIEND"]
 PHONE_ITEM_LABEL = data.items[PHONE_ITEM_ID].label
 PHONE_PROTOCOL_VERSION = 1
-PHONE_CONFIG_OFFSET = 0x100FFC8
-PHONE_CONFIG_BUS_ADDRESS = 0x08000000 + PHONE_CONFIG_OFFSET
+PHONE_CONFIG_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("phone_config")
+PHONE_CONFIG_BUS_ADDRESS = DEFAULT_ROM_PROFILE.extension_addr("phone_config")
 PHONE_MARKER = b"APPHN01\0"
 PHONE_ENABLED_CONFIG = PHONE_MARKER + b"\1\0\0\0"
 PHONE_DISABLED_CONFIG = PHONE_MARKER + bytes(4)
 PHONE_CONFIG_FILE = "phone_config.bin"
-PHONE_CONTEXT_ADDRESS = 0x0203B170
-PHONE_REQUEST_ADDRESS = 0x0203B180
+PHONE_CONTEXT_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("phone_context")
+PHONE_REQUEST_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("phone_request")
 PHONE_COOKIE = 0x50484E31
 
 
@@ -80,9 +81,10 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
         return False
     reads = [(COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
              (PHONE_CONTEXT_ADDRESS, 16, "System Bus"),
-             (0xF00000, 16, "ROM"), (PHONE_CONFIG_OFFSET, 12, "ROM")]
-    raw = await runtime.read(ctx.bizhawk_ctx, reads)
-    fence = await runtime.read(ctx.bizhawk_ctx, [(COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), *reads[1:]])
+             (AUTH_TOKEN_OFFSET, 16, "ROM"), (PHONE_CONFIG_OFFSET, 12, "ROM")]
+    raw = await runtime.read(ctx.bizhawk_ctx, reads)  # type: ignore[no-untyped-call]
+    fence = await runtime.read(  # type: ignore[no-untyped-call]
+        ctx.bizhawk_ctx, [(COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), *reads[1:]])
     if (session != _session(ctx) or ctx.slot_data is not slot or not history_ready(ctx)
             or any(type(slot.get(key, missing)) is not type(value) or slot.get(key, missing) != value
                    for key, value in grant_config.items())
@@ -98,11 +100,11 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
         return False
     if saved:
         return True
-    return await runtime.guarded_write(ctx.bizhawk_ctx, [
+    return bool(await runtime.guarded_write(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
         (PHONE_REQUEST_ADDRESS + 4, (1).to_bytes(4, "little"), "System Bus"),
         (PHONE_REQUEST_ADDRESS, epoch.to_bytes(4, "little"), "System Bus"),
     ], [
         (COPY_ROOM_CONTEXT_ADDRESS, bytes(fence[0]), "System Bus"),
         (PHONE_CONTEXT_ADDRESS, bytes(fence[1]), "System Bus"),
-        (0xF00000, auth, "ROM"), (PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, "ROM"),
-    ])
+        (AUTH_TOKEN_OFFSET, auth, "ROM"), (PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, "ROM"),
+    ]))

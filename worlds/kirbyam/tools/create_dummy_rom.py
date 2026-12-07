@@ -27,56 +27,143 @@ def _load_patch_rom_module() -> Any:
     return module
 
 
-def build_dummy_rom() -> bytearray:
-    """Build enough synthetic retail structure to exercise every strict guard."""
-    patch_rom = _load_patch_rom_module()
-    # Avoid pathological bsdiff behavior on a highly repetitive all-zero input.
-    rom = bytearray(random.Random(0xA11CE).randbytes(ROM_SIZE))
-
-    # Fixed retail callsites validated for Thumb-BL shape only.
-    placeholder_bl = bytes.fromhex("00 f0 00 f8")
-    for offset in (
-        0x001D952,
-        0x0000B144,
-        0x0000B0CC,
-        0x0000B1D0,
-        0x0000B264,
-        0x00039EEE,
-        0x0000AFEC,
-        0x00119B98,  # Small-switch effect dispatch used by lever-item decoupling.
-    ):
-        rom[offset:offset + 4] = placeholder_bl
-
-    def put_bl(offset: int, target: int) -> None:
-        rom[offset:offset + 4] = patch_rom.thumb_bl_bytes(ROM_BASE + offset, target)
-
-    # The Bomb Block chain hook validates the exact retail target.
-    put_bl(patch_rom.BOMB_ATTACK_CHAIN_CALL_OFFSET, patch_rom.ORIGINAL_BOMB_CHAIN_ADDR)
-
-    # Retain Ability on Hit validates all 7 damage drop guards, 3 UFO recovery
-    # prologues, and 3 missing hurt-body animation slots.
-    for offset, expected_hex, _, _ in patch_rom.RETAIN_ABILITY_DAMAGE_SITES:
-        expected = bytes.fromhex(expected_hex)
+def _write_retain_ability_fixtures(rom: bytearray, patch_rom: Any, profile: Any) -> None:
+    retain_cfg = profile.rom_hooks["retain_ability"]
+    for site in retain_cfg["damage_sites"]:
+        offset = int(str(site["offset"]), 16)
+        expected = bytes.fromhex(str(site["expected_hex"]))
         rom[offset:offset + len(expected)] = expected
-    for offset, expected_hex, _, _ in patch_rom.RETAIN_ABILITY_PROLOGUE_HOOKS:
-        expected = bytes.fromhex(expected_hex)
+    for hook in retain_cfg["prologue_hooks"]:
+        offset = int(str(hook["offset"]), 16)
+        expected = bytes.fromhex(str(hook["expected_hex"]))
         rom[offset:offset + len(expected)] = expected
-    for offset, _ in patch_rom.RETAIN_ABILITY_HURT_ANIM_FIXES:
+    for anim in retain_cfg["hurt_anim_fixes"]:
+        offset = int(str(anim["offset"]), 16)
         rom[offset:offset + 4] = patch_rom.RETAIN_ABILITY_HURT_ANIM_ORIGINAL
 
-    for offset, expected, _, _ in patch_rom.FILE_SELECTOR_EDITS:
+
+def _write_reward_art_fixtures(
+    rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
+) -> None:
+    palette_base = int(str(profile.rom_assets["palette_base_offset"]), 16)
+    put_bl(
+        profile.hook_int("chest_reward_art_callsite"),
+        profile.fn("chest_item_popup_create"),
+    )
+    put_bl(
+        profile.hook_int("big_switch_reward_art_callsite"),
+        profile.fn("small_switch_dispatch"),
+    )
+    put_bl(
+        profile.hook_int("room_visit_reward_art_callsite"),
+        profile.fn("record_room_visit"),
+    )
+    for _, target, offsets in patch_rom._boss_shard_art_hook_groups(profile):
+        for offset in offsets:
+            put_bl(offset, target)
+    offset = int(str(profile.rom_assets["boss_shard_script"]["offset"]), 16)
+    script = patch_rom._boss_shard_native_script(profile)
+    rom[offset:offset + len(script)] = script
+    offset = int(str(profile.rom_assets["chest_reward_art"]["native_script_offset"]), 16)
+    script = patch_rom._chest_reward_art_native_script_data(profile)
+    rom[offset:offset + len(script)] = script
+    for offset, script in patch_rom._chest_reward_art_consumable_scripts(profile):
+        rom[offset:offset + len(script)] = script
+    native_pal_idx = int(profile.rom_assets["chest_reward_art"]["native_palette_index"])
+    offset = palette_base + native_pal_idx * 32
+    rom[offset:offset + 32] = b"".join(
+        color.to_bytes(2, "little")
+        for color in patch_rom.CHEST_REWARD_ART_NATIVE_PALETTE_DATA
+    )
+
+
+def _write_central_and_area_fixtures(
+    rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
+) -> None:
+    rom_base = profile.linker.rom_base
+    templates = profile.table_offset("central_native_templates_offset")
+    preload = profile.table_offset("central_native_preload_offset")
+    central_info = profile.table_offset("central_object_list_info_offset")
+    template_size = int(str(profile.rom_tables["central_template_size"]), 16)
+    template_count = int(profile.rom_tables["central_native_template_count"])
+    struct.pack_into("<II", rom, central_info, rom_base + templates, rom_base + preload)
+    for index in range(template_count):
+        start = templates + index * template_size
+        rom[start:start + template_size] = bytes((
+            1, template_size, 0, index,
+        )) + bytes(template_size - 4)
+    terminator = templates + template_count * template_size
+    rom[terminator:preload] = bytes(preload - terminator)
+    rom[preload:preload + 5] = bytes((0x65, 0x8C, 0x8E, 0x98, 0xFF))
+
+    for site in profile.area_object_spawn_sites:
+        rom[site.offset - 6:site.offset + 8] = site.expected
+    for ptr in profile.area_object_task_pointers:
+        rom[ptr.offset:ptr.offset + 4] = profile.thumb_fn(ptr.native_function).to_bytes(4, "little")
+    door_deco_fn = profile.fn("area_door_decoration")
+    for off_str in profile.rom_hooks["area_door_decoration_sites"]:
+        put_bl(int(str(off_str), 16), door_deco_fn)
+
+
+def _write_hub_board_and_misc_fixtures(
+    rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
+) -> None:
+    rom_base = profile.linker.rom_base
+    hub_cfg = patch_rom._hub_board_cfg(profile)
+    anim_ptr = int(str(hub_cfg["anim_pointer_offset"]), 16)
+    attr_ptr = int(str(hub_cfg["attr_pointer_offset"]), 16)
+    native_variants = int(str(hub_cfg["native_variants_offset"]), 16)
+    native_attrs = int(str(hub_cfg["native_attrs_offset"]), 16)
+    native_script = int(str(hub_cfg["native_script_offset"]), 16)
+    oam_offset = int(str(hub_cfg["oam_base_offset"]), 16) + int(hub_cfg["oam_first_entry"]) * 6
+    frame = int(hub_cfg["frame"])
+    for offset, data in {
+        anim_ptr: (rom_base + native_variants).to_bytes(4, "little"),
+        attr_ptr: (rom_base + native_attrs).to_bytes(4, "little"),
+        native_variants + 24: (rom_base + native_script).to_bytes(4, "little"),
+        native_script: patch_rom._hub_board_script(profile),
+        native_attrs + frame * 12: patch_rom._hub_board_frame_attrs(profile),
+        oam_offset: patch_rom.HUB_BOARD_OAM,
+    }.items():
+        rom[offset:offset + len(data)] = data
+
+    _write_central_and_area_fixtures(rom, patch_rom, profile, put_bl)
+
+    req_ability_fn = profile.fn("request_ability_transition")
+    mini_off = profile.hook_int("mini_star_call_offset")
+    mini_prefix = profile.hook_bytes("mini_star_prefix_hex")
+    rom[mini_off - len(mini_prefix):mini_off] = mini_prefix
+    put_bl(mini_off, req_ability_fn)
+
+    minny_off = profile.hook_int("minny_swallow_call_offset")
+    minny_prefix = profile.hook_bytes("minny_swallow_prefix_hex")
+    rom[minny_off - len(minny_prefix):minny_off] = minny_prefix
+    put_bl(minny_off, req_ability_fn)
+    put_bl(profile.hook_int("treasure_paint_call_offset"), profile.fn("treasure_menu_select"))
+    disp_off = profile.table_offset("obj_palette_dispatch_offset")
+    rom[disp_off:disp_off + 4] = profile.thumb_fn("sprite_palette_cmd").to_bytes(4, "little")
+    color_cfg = profile.rom_hooks["color_extension"]
+    hud_off = int(str(color_cfg["hud_entry_offset"]), 16)
+    hud_exp = bytes.fromhex(str(color_cfg["hud_entry_expected_hex"]))
+    rom[hud_off:hud_off + len(hud_exp)] = hud_exp
+
+
+def _write_statue_and_selector_fixtures(
+    rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
+) -> None:
+    for offset, expected, _, _ in patch_rom._file_selector_edits(profile):
         rom[offset:offset + len(expected)] = expected
-    for offset, native, _ in patch_rom.TITLE_BADGE_CALLBACKS:
+    for offset, native, _ in patch_rom._title_badge_callbacks(profile):
         struct.pack_into("<I", rom, offset, native)
-    for offset in patch_rom.FILE_SELECTOR_DRAW_OFFSETS:
-        put_bl(offset, patch_rom.FILE_SELECTOR_DRAW_ADDR)
+    for offset in patch_rom._file_selector_draw_offsets(profile):
+        put_bl(offset, profile.fn("file_select_draw"))
 
-    # patch_rom.py requires exactly eight direct calls to the retail
-    # boss-already-owned reward function.
-    for index in range(patch_rom.EXPECTED_BOSS_ALREADY_OWNED_REWARD_CALLSITES):
-        put_bl(0x21000 + index * 4, patch_rom.ORIGINAL_BOSS_ALREADY_OWNED_REWARD_FN_ADDR)
+    expected_boss_calls = profile.hook_int("expected_boss_already_owned_reward_callsites")
+    boss_owned_fn = profile.fn("boss_already_owned_reward")
+    for index in range(expected_boss_calls):
+        put_bl(0x21000 + index * 4, boss_owned_fn)
 
-    for _, target, offsets in patch_rom.WORLD_STATUE_HOOK_GROUPS:
+    for _, target, offsets in patch_rom._world_statue_hook_groups(profile):
         for offset in offsets:
             put_bl(offset, target)
     spec = importlib.util.spec_from_file_location(
@@ -84,136 +171,147 @@ def build_dummy_rom() -> bytearray:
     assert spec is not None and spec.loader is not None
     statue_assets = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(statue_assets)
-    for offset, data in statue_assets.synthetic_statue_assets().items():
+    for offset, data in statue_assets.synthetic_statue_assets(profile=profile).items():
         rom[offset:offset + len(data)] = data
-    bank_f = statue_assets.PALETTE_BASE + 42 * 32
+    palette_base = int(str(profile.rom_assets["palette_base_offset"]), 16)
+    bank_f = palette_base + 42 * 32
     rom[bank_f:bank_f + 32] = struct.pack("<16H", *statue_assets.BANK_F)
 
-    # Ordinary enemy / ability-star request path.
-    put_bl(0x22000, patch_rom.ORIGINAL_ABILITY_TRANSITION_FN_ADDR)
-    # Direct statue / scripted transitioningAbility path.
-    put_bl(0x22004, patch_rom.ORIGINAL_ABILITY_TRANSITION_START_FN_ADDR)
 
-    # The starting-color fix validates two retail single-player calls.
-    for offset in patch_rom.STARTING_COLOR_START_GAME_CALL_OFFSETS:
-        put_bl(offset, patch_rom.ORIGINAL_START_GAME_FN_ADDR)
-
-    put_bl(0x55DF0, 0x080562D0)
-    rom[0xC5F0:0xC5F4] = (0x0800DCAD).to_bytes(4, "little")
-    rom[0xD2DC:0xD2E0] = (0x0800D2E1).to_bytes(4, "little")
-    for target, _key, offsets in patch_rom.COPY_ROOM_NATIVE_CALLS:
+def _write_goal_copy_and_sound_fixtures(
+    rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
+) -> None:
+    rom_base = profile.linker.rom_base
+    goal_cfg = profile.rom_hooks["goal_game"]
+    put_bl(
+        int(str(goal_cfg["doorway_transition_call_offset"]), 16),
+        profile.fn("goal_doorway_transition"),
+    )
+    goal_start_off = int(str(goal_cfg["start_callback_pointer_offset"]), 16)
+    goal_landed_off = int(str(goal_cfg["landed_callback_pointer_offset"]), 16)
+    rom[goal_start_off:goal_start_off + 4] = profile.thumb_fn("goal_start_callback").to_bytes(4, "little")
+    rom[goal_landed_off:goal_landed_off + 4] = profile.thumb_fn("goal_landed_callback").to_bytes(4, "little")
+    for target, _key, offsets in patch_rom._copy_room_native_calls(profile):
         for offset in offsets:
             put_bl(offset, target)
-    rom[0x12630A:0x12631C] = bytes.fromhex("0f 2d 46 d1 02 20 12 21 00 22 dc f6 b8 fa 01 21 01 60")
-    rom[0x12639C:0x1263A8] = bytes.fromhex("03 48 00 68 2c f0 4c fc 13 f7 64 f9")
+    grant_cfg = profile.rom_hooks["copy_room_native_grant"]
+    grant_off = int(str(grant_cfg["grant_offset"]), 16)
+    grant_exp = bytes.fromhex(str(grant_cfg["grant_expected_hex"]))
+    cleanup_off = int(str(grant_cfg["cleanup_offset"]), 16)
+    cleanup_exp = bytes.fromhex(str(grant_cfg["cleanup_expected_hex"]))
+    rom[grant_off:grant_off + len(grant_exp)] = grant_exp
+    rom[cleanup_off:cleanup_off + len(cleanup_exp)] = cleanup_exp
 
-    # Match the validated native receipt-audio ABI without including any
-    # retail audio or playable tracks. The production guard remains strict.
-    start = patch_rom.NATIVE_RECEIPT_START_OFFSET
-    signature = patch_rom.NATIVE_RECEIPT_START_SIGNATURE
+    start = profile.fn("m4a_song_num_start") - rom_base
+    signature = bytes.fromhex(str(profile.rom_hooks["receipt_sound"]["start_signature_hex"]))
     rom[start:start + len(signature)] = signature
-    for song, player in patch_rom.NATIVE_RECEIPT_SONG_PLAYERS:
-        offset = patch_rom.NATIVE_RECEIPT_SONG_TABLE_OFFSET + song * 8 + 4
+    song_table_offset = profile.table_offset("song_table")
+    for song, player in patch_rom._receipt_sound_song_players(profile):
+        offset = song_table_offset + song * 8 + 4
         rom[offset:offset + 4] = player.to_bytes(2, "little") * 2
 
-    # Minimal validated chest art ABI; no original tiles or images are needed.
-    put_bl(patch_rom.CHEST_REWARD_ART_CALLSITE, patch_rom.CHEST_REWARD_ART_NATIVE_FUNCTION)
-    put_bl(patch_rom.BIG_SWITCH_REWARD_ART_CALLSITE, patch_rom.BIG_SWITCH_REWARD_ART_NATIVE_FUNCTION)
-    put_bl(patch_rom.ROOM_VISIT_REWARD_ART_CALLSITE, patch_rom.ROOM_VISIT_REWARD_ART_NATIVE_FUNCTION)
-    for _, target, offsets in patch_rom.BOSS_SHARD_ART_HOOK_GROUPS:
-        for offset in offsets:
-            put_bl(offset, target)
-    offset = patch_rom.BOSS_SHARD_NATIVE_SCRIPT_OFFSET
-    script = patch_rom.BOSS_SHARD_NATIVE_SCRIPT
-    rom[offset:offset + len(script)] = script
-    offset = patch_rom.CHEST_REWARD_ART_NATIVE_SCRIPT
-    script = patch_rom.CHEST_REWARD_ART_NATIVE_SCRIPT_DATA
-    rom[offset:offset + len(script)] = script
-    for offset, script in patch_rom.CHEST_REWARD_ART_CONSUMABLE_SCRIPTS:
-        rom[offset:offset + len(script)] = script
-    offset = patch_rom.CHEST_REWARD_ART_NATIVE_PALETTE
-    rom[offset:offset + 32] = b"".join(color.to_bytes(2, "little")
-                                      for color in patch_rom.CHEST_REWARD_ART_NATIVE_PALETTE_DATA)
 
-    # Deterministic non-retail tiles; exact script/OAM shape exercises the real builder.
+def _write_vitality_and_battery_fixtures(
+    rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
+) -> None:
+    rom_base = profile.linker.rom_base
+    phone_cfg = profile.rom_hooks["phone_gate"]
+    phone_off = int(str(phone_cfg["entry_offset"]), 16)
+    phone_exp = bytes.fromhex(str(phone_cfg["expected_hex"]))
+    rom[phone_off:phone_off + len(phone_exp)] = phone_exp
+
+    for site in profile.battery_sites:
+        rom[site.offset:site.offset + len(site.expected)] = site.expected
+
+    popup_off = profile.hook_int("minor_chest_reward_popup_hook_offset")
+    popup_exp = profile.hook_bytes("minor_chest_reward_popup_expected_hex")
+    rom[popup_off:popup_off + len(popup_exp)] = popup_exp
+    initializer = profile.hook_int("big_chest_initializer_pointer_offset")
+    rom[initializer:initializer + 4] = profile.thumb_fn("chest_init_callback").to_bytes(4, "little")
+    popup_start, _ = patch_rom._range_pair(profile, "chest_popup_function_range")
+    put_bl(popup_start + 0x34, profile.fn("increment_room_counter"))
+    commit_start, _ = patch_rom._range_pair(profile, "ability_commit_installer_range")
+    commit_ptr = profile.thumb_fn("commit_ability_transition").to_bytes(4, "little")
+    for rel in (0xE4, 0x2E4):
+        offset = commit_start + rel
+        rom[offset:offset + 4] = commit_ptr
+    vitality_fn = profile.fn("get_vitality_count")
+    put_bl(profile.hook_int("collection_menu_vitality_call_offset"), vitality_fn)
+    init_hp_off = profile.hook_int("initial_health_call_offset")
+    rom[init_hp_off:init_hp_off + 6] = patch_rom.thumb_bl_bytes(rom_base + init_hp_off, vitality_fn) + b"\x06\x30"
+    health_hud_fn = profile.fn("draw_health_hud")
+    for offset_str in profile.rom_hooks["health_hud_callsites"]:
+        put_bl(int(str(offset_str), 16), health_hud_fn)
+
+
+def build_dummy_rom(profile: Any | None = None) -> bytearray:
+    """Build enough synthetic retail structure to exercise every strict guard."""
+    patch_rom = _load_patch_rom_module()
+    active_profile = patch_rom.DEFAULT_PROFILE if profile is None else profile
+    rom_base = active_profile.linker.rom_base
+    rom_size = active_profile.provenance.expected_rom_size
+    # Avoid pathological bsdiff behavior on a highly repetitive all-zero input.
+    rom = bytearray(random.Random(0xA11CE).randbytes(rom_size))
+
+    # Fixed retail callsites validated for Thumb-BL shape only.
+    placeholder_bl = bytes.fromhex("00 f0 00 f8")
+    for hook_key in (
+        "boss_collect_shard_call_offset",
+        "big_chest_collect_call_offset",
+        "vitality_chest_collect_call_offset",
+        "spray_paint_chest_collect_call_offset",
+        "sound_player_chest_collect_call_offset",
+        "big_switch_unlock_call_offset",
+        "minor_chest_collect_call_offset",
+        "small_switch_effect_call_offset",  # Small-switch effect dispatch used by lever-item decoupling.
+    ):
+        offset = active_profile.hook_int(hook_key)
+        rom[offset:offset + 4] = placeholder_bl
+
+    def put_bl(offset: int, target: int) -> None:
+        rom[offset:offset + 4] = patch_rom.thumb_bl_bytes(rom_base + offset, target)
+
+    # The Bomb Block chain hook validates the exact retail target.
+    put_bl(
+        active_profile.hook_int("bomb_attack_chain_call_offset"),
+        active_profile.fn("bomb_block_chain"),
+    )
+
+    _write_retain_ability_fixtures(rom, patch_rom, active_profile)
+    _write_statue_and_selector_fixtures(rom, patch_rom, active_profile, put_bl)
+
+    put_bl(0x22000, active_profile.fn("request_ability_transition"))
+    put_bl(0x22004, active_profile.fn("start_ability_transition"))
+
+    start_game_fn = active_profile.fn("start_single_player_game")
+    for offset in patch_rom._starting_color_call_offsets(active_profile):
+        put_bl(offset, start_game_fn)
+
+    _write_goal_copy_and_sound_fixtures(rom, patch_rom, active_profile, put_bl)
+    _write_reward_art_fixtures(rom, patch_rom, active_profile, put_bl)
+
     art = runpy.run_path(str(PATCH_ROM_PATH.with_name("collectible_art.py")))
-    for offset, asset in {**art["native_abi_fixtures"](), **art["synthetic_assets"](),
-                          **art["synthetic_animation_assets"](), **art["synthetic_access_assets"](),
-                          **art["synthetic_statue_assets"]()}.items():
+    for offset, asset in {
+        **art["native_abi_fixtures"](profile=active_profile),
+        **art["synthetic_assets"](profile=active_profile),
+        **art["synthetic_animation_assets"](profile=active_profile),
+        **art["synthetic_access_assets"](profile=active_profile),
+        **art["synthetic_statue_assets"](profile=active_profile),
+    }.items():
         rom[offset:offset + len(asset)] = asset
 
-    # The common R-call entry is validated before installing the Phone wrapper.
-    rom[0x56C2C:0x56C34] = bytes.fromhex("f0 b5 47 46 80 b4 81 b0")
+    _write_vitality_and_battery_fixtures(rom, patch_rom, active_profile, put_bl)
 
-    # All battery writer/HUD guards need verified instruction fixtures too.
-    # Share the closed site inventory; the patcher still validates every byte.
-    for offset, original in patch_rom.BATTERY_SITES.values():
-        rom[offset:offset + 4] = bytes.fromhex(original)
+    world_props_fn = active_profile.fn("world_props_entry")
+    put_bl(active_profile.hook_int("door_to_hub_init_state_lookup_call_offset"), world_props_fn)
+    put_bl(active_profile.hook_int("big_switch_init_state_lookup_call_offset"), world_props_fn)
+    hub_cb_table = active_profile.table_offset("hub_unlock_callbacks")
+    for index, cb_addr in enumerate(active_profile.hub_unlock_callbacks()):
+        offset = hub_cb_table + index * 4
+        rom[offset:offset + 4] = cb_addr.to_bytes(4, "little")
 
-    # Current main's delayed chest, lever, ability and health hooks.
-    rom[0xB9A4:0xB9A8] = bytes.fromhex("D4 6C 20 1C")
-    initializer = 0x351648 + 0x81 * 0x18 + 0x10
-    rom[initializer:initializer + 4] = (0x0800BD4D).to_bytes(4, "little")
-    put_bl(0xB9B0, 0x080029F4)
-    for offset in (0x5C200, 0x5C400):
-        rom[offset:offset + 4] = (0x0805C619).to_bytes(4, "little")
-    put_bl(0x14380A, 0x08019F0C)
-    rom[0x3EB0E:0x3EB14] = patch_rom.thumb_bl_bytes(0x0803EB0E, 0x08019F0C) + b"\x06\x30"
-    for offset in (0x339B2, 0x33BF2, 0x35A62):
-        put_bl(offset, 0x0803518C)
-    # Hub switch initialization and dispatcher contract from current main.
-    put_bl(0x2AD24, 0x08002888)
-    put_bl(0x1193C4, 0x08002888)
-    for index in range(15):
-        offset = 0x34BDBC + index * 4
-        rom[offset:offset + 4] = (0x08126405 + index * 12).to_bytes(4, "little")
+    _write_hub_board_and_misc_fixtures(rom, patch_rom, active_profile, put_bl)
 
-    # Synthetic native sprite metadata, no retail graphics/palette bytes.
-    for offset, data in {
-        patch_rom.HUB_BOARD_ANIM_POINTER: (0x0841E494).to_bytes(4, "little"),
-        patch_rom.HUB_BOARD_ATTR_POINTER: (0x0846A744).to_bytes(4, "little"),
-        patch_rom.HUB_BOARD_NATIVE_VARIANTS + 24: (0x0841E348).to_bytes(4, "little"),
-        patch_rom.HUB_BOARD_NATIVE_SCRIPT: patch_rom.HUB_BOARD_SCRIPT,
-        patch_rom.HUB_BOARD_NATIVE_ATTRS + 32 * 12: patch_rom.HUB_BOARD_FRAME_ATTRS,
-        patch_rom.HUB_BOARD_OAM_OFFSET: patch_rom.HUB_BOARD_OAM,
-    }.items():
-        rom[offset:offset + len(data)] = data
-
-    # Synthetic Central Circle object-list metadata, not retail assets.
-    templates = patch_rom.CENTRAL_NATIVE_TEMPLATES
-    preload = patch_rom.CENTRAL_NATIVE_PRELOAD
-    struct.pack_into("<II", rom, patch_rom.CENTRAL_OBJECT_LIST_INFO,
-                     ROM_BASE + templates, ROM_BASE + preload)
-    for index in range(patch_rom.CENTRAL_NATIVE_TEMPLATE_COUNT):
-        start = templates + index * patch_rom.CENTRAL_TEMPLATE_SIZE
-        rom[start:start + patch_rom.CENTRAL_TEMPLATE_SIZE] = bytes((
-            1, patch_rom.CENTRAL_TEMPLATE_SIZE, 0, index,
-        )) + bytes(patch_rom.CENTRAL_TEMPLATE_SIZE - 4)
-    terminator = templates + patch_rom.CENTRAL_NATIVE_TEMPLATE_COUNT * patch_rom.CENTRAL_TEMPLATE_SIZE
-    rom[terminator:preload] = bytes(preload - terminator)
-    rom[preload:preload + 5] = bytes((0x65, 0x8C, 0x8E, 0x98, 0xFF))
-
-    # Native Mini-star source load, flag, and request ABI.
-    rom[0x9C690:0x9C69C] = bytes.fromhex("2c 1c 84 34 20 78 80 21 01 43 30 1c")
-    put_bl(0x9C69C, patch_rom.ORIGINAL_ABILITY_TRANSITION_FN_ADDR)
-
-    # Minny enemy ABI and native treasure-menu paint selection.
-    rom[0x9C6A2:0x9C6AA] = bytes.fromhex("2c 1c 84 34 21 78 30 1c")
-    put_bl(0x9C6AA, patch_rom.ORIGINAL_ABILITY_TRANSITION_FN_ADDR)
-    put_bl(0x14406C, 0x081447E0)
-    rom[0xD60820:0xD60824] = (0x08155401).to_bytes(4, "little")
-    rom[0x3D21C:0x3D224] = bytes.fromhex("70 b5 04 1c 0d 1c 16 1c")
-
-    # Mirror decoration and Warp Star lifecycle hooks require the original
-    # native instruction/register contracts, just like the retail patch input.
-    for offset, (_, expected) in patch_rom.AREA_OBJECT_SPAWN_SITES.items():
-        rom[offset - 6:offset + 8] = expected
-    for offset, (native, _) in patch_rom.AREA_OBJECT_TASK_POINTERS.items():
-        rom[offset:offset + 4] = native.to_bytes(4, "little")
-    for offset in patch_rom.AREA_DOOR_DECORATION_SITES:
-        put_bl(offset, 0x0802B2F4)
-
-    # Exact checked native hub excerpts are shared with the regression fixtures.
     hub_fixture = runpy.run_path(str(ROOT / "worlds/kirbyam/test/native/hub_transition_fixture.py"))
     hub_fixture["populate_hub_transition_fixture"](rom)
     return rom

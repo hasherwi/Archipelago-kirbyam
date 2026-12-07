@@ -29,29 +29,34 @@ from .enemy_ability_data import (
     AbilitySource,
     ABILITY_NAME_TO_ID,
     ABILITY_SOURCES,
+    ENEMY_ABILITY_TABLE_BASE_OFFSET,
     VALID_ENEMY_COPY_ABILITIES,
     runtime_ability_mask,
 )
 from .options import AbilityRandomizationMode
+from .rom_profile import DEFAULT_ROM_PROFILE, parse_hex_int
 
 _MISSING_RUNTIME_ABILITY_NAMES = set(VALID_ENEMY_COPY_ABILITIES) - set(ABILITY_NAME_TO_ID)
 
 logger = logging.getLogger(__name__)
 
 
-# Ability statue tables from katam/src/ability_objects.c:
-# - gUnk_083538FC at ROM offset 0x3538FC (8 entries)
-# - gUnk_08353904 at ROM offset 0x353904 (7 entries)
-# - gUnk_0835390B at ROM offset 0x35390B (1 entry)
-# - gUnk_0835390C at ROM offset 0x35390C (3 entries)
-_STATUE_TABLES: tuple[tuple[int, tuple[str, ...]], ...] = (
-    (0x3538FC, ("Beam", "Burning", "Laser", "Fire", "Stone", "Fighter", "Bomb", "Tornado")),
-    (0x353904, ("Wheel", "Ice", "Spark", "Missile", "Smash", "Throw", "Hammer")),
-    (0x35390B, ("Parasol",)),
-    (0x35390C, ("Sword", "Cutter", "Cupid")),
+# Ability statue tables from katam/src/ability_objects.c (USA defaults from rom_profiles/usa.json):
+_STATUE_TABLE_ABILITY_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("Beam", "Burning", "Laser", "Fire", "Stone", "Fighter", "Bomb", "Tornado"),
+    ("Wheel", "Ice", "Spark", "Missile", "Smash", "Throw", "Hammer"),
+    ("Parasol",),
+    ("Sword", "Cutter", "Cupid"),
+)
+_STATUE_TABLE_OFFSETS = tuple(
+    parse_hex_int(raw_off, field=f"rom_tables.statue_ability_table_offsets[{idx}]")
+    for idx, raw_off in enumerate(DEFAULT_ROM_PROFILE.rom_tables["statue_ability_table_offsets"])
+)
+_STATUE_TABLES: tuple[tuple[int, tuple[str, ...]], ...] = tuple(
+    zip(_STATUE_TABLE_OFFSETS, _STATUE_TABLE_ABILITY_GROUPS, strict=True)
 )
 
-STATUE_CONFIG_ROM_OFFSET = 0x100EE00
+STATUE_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("world_statue_config")
 STATUE_CONFIG_MARKER = b"APST01\0\0"
 STATUE_SLOT_ADDRESSES = tuple(address + index for address, abilities in _STATUE_TABLES
                               for index in range(len(abilities)))
@@ -249,7 +254,7 @@ def shuffled_source_grants(policy: dict[str, Any], include_statues: bool) -> dic
 
 
 def _resolved_shuffle_grants(policy: dict[str, Any], enemies: list[AbilitySource],
-                              include_statues: bool) -> dict[str, str]:
+                             include_statues: bool) -> dict[str, str]:
     enemy_grants = _base_enemy_assignments(policy, enemies)
     statue_grants: dict[str, str] = {}
     if include_statues:
@@ -303,7 +308,7 @@ def room16_foley_swap_candidates(policy: dict[str, Any], abilities: frozenset[st
 
 
 # Versioned immutable extension config. Version zero preserves legacy seeds.
-ENEMY_SOURCE_CONFIG_ROM_OFFSET = 0x100FFDC
+ENEMY_SOURCE_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("enemy_source_config")
 ENEMY_SOURCE_CONFIG_MAGIC = 0x41534501
 ENEMY_SOURCE_CONFIG_LEGACY = 0x41534500
 
@@ -316,7 +321,7 @@ def build_enemy_source_runtime_config(policy: dict[str, Any]) -> bytes:
         sources = []
     for source in sources:
         for address in source.addresses:
-            index, remainder = divmod(address - 0x35164E, 24)
+            index, remainder = divmod(address - ENEMY_ABILITY_TABLE_BASE_OFFSET, 24)
             if remainder or not 0 <= index < 256:
                 raise ValueError(f"Unverified enemy source table address: {address:#x}")
             words[index >> 5] |= 1 << (index & 31)
@@ -354,7 +359,7 @@ def build_enemy_copy_spoiler_rows(
 
     if include_statues:
         statue_assignments = (shuffled_assignments if mode == AbilityRandomizationMode.option_shuffled
-                             else _build_statue_assignments(policy))
+                              else _build_statue_assignments(policy))
         for base_address, default_abilities in _STATUE_TABLES:
             for index, _ in enumerate(default_abilities):
                 slot_key = f"STATUE:{base_address + index:06X}"
@@ -426,7 +431,7 @@ def build_enemy_copy_runtime_patch_writes(
 
     if include_statues:
         statue_assignments = (shuffled_assignments if mode == AbilityRandomizationMode.option_shuffled
-                             else _build_statue_assignments(policy))
+                              else _build_statue_assignments(policy))
         for base_address, default_abilities in _STATUE_TABLES:
             for index, _ in enumerate(default_abilities):
                 slot_key = f"STATUE:{base_address + index:06X}"

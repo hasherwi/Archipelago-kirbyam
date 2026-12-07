@@ -18,8 +18,10 @@ Keeping all regional offsets in one validated profile allows:
 from __future__ import annotations
 
 import json
+import pkgutil
 import re
 from dataclasses import dataclass
+from importlib import resources
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -33,6 +35,10 @@ _IWRAM_END = 0x03008000
 _ROM_BUS_START = 0x08000000
 _ROM_BUS_END = 0x0A000000
 _REGION_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+_HEX32_RE = re.compile(r"^[0-9a-fA-F]{8}$")
+_HEX128_RE = re.compile(r"^[0-9a-fA-F]{32}$")
+_HEX160_RE = re.compile(r"^[0-9a-fA-F]{40}$")
+_HEX256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 def parse_hex_int(value: Any, *, field: str) -> int:
@@ -114,16 +120,48 @@ class LinkerLayout:
         return self.ap_config_addr - self.rom_base
 
     @property
+    def area_keys_config_offset(self) -> int:
+        return self.ap_config_offset
+
+    @property
+    def minny_config_offset(self) -> int:
+        return self.ap_config_offset + 0x04
+
+    @property
     def health_config_addr(self) -> int:
         return self.ap_config_addr + 0x08
+
+    @property
+    def health_config_offset(self) -> int:
+        return self.ap_config_offset + 0x08
 
     @property
     def starting_color_config_addr(self) -> int:
         return self.ap_config_addr + 0x0C
 
     @property
+    def starting_color_config_offset(self) -> int:
+        return self.ap_config_offset + 0x0C
+
+    @property
+    def ability_gate_mask_config_offset(self) -> int:
+        return self.ap_config_offset + 0x10
+
+    @property
+    def statue_allowed_mask_config_offset(self) -> int:
+        return self.ap_config_offset + 0x14
+
+    @property
     def auth_token_offset(self) -> int:
         return self.auth_token_addr - self.rom_base
+
+    def extension_slot_addr(self, name: str) -> int:
+        """Return the GBA ROM bus address of a named `.apcolors` extension slot."""
+        return self.extension_slots[name]
+
+    def extension_slot_offset(self, name: str) -> int:
+        """Return the zero-based ROM file offset of a named `.apcolors` extension slot."""
+        return self.extension_slots[name] - self.rom_base
 
 
 @dataclass(frozen=True)
@@ -280,6 +318,26 @@ class RomProfile:
         """Return an integer/offset from ``rom_assets``."""
         return parse_hex_int(self.rom_assets[name], field=f"rom_assets.{name}")
 
+    def extension_addr(self, name: str) -> int:
+        """Return the GBA ROM bus address of a named `.apcolors` extension slot."""
+        return self.linker.extension_slot_addr(name)
+
+    def extension_offset(self, name: str) -> int:
+        """Return the zero-based ROM file offset of a named `.apcolors` extension slot."""
+        return self.linker.extension_slot_offset(name)
+
+    def transport_addr(self, name: str) -> int:
+        """Return the EWRAM address of a named AP transport mailbox field."""
+        return self.ram_transport[name]
+
+    def ewram_addr(self, name: str) -> int:
+        """Return the EWRAM address of a named native global symbol."""
+        return self.ram_ewram[name]
+
+    def iwram_addr(self, name: str) -> int:
+        """Return the IWRAM address of a named native global symbol."""
+        return self.ram_iwram[name]
+
     def hub_unlock_callbacks(self) -> tuple[int, ...]:
         """Expand the expected native hub-unlock callback table addresses."""
         first = parse_hex_int(
@@ -293,9 +351,27 @@ class RomProfile:
 
 def available_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]:
     """Return sorted region keys for all JSON profiles under ``rom_profiles/``."""
-    if not profiles_dir.is_dir():
-        return ()
-    return tuple(sorted(p.stem for p in profiles_dir.glob("*.json") if p.is_file()))
+    effective_dir = (
+        Path(__file__).resolve().parent / "rom_profiles"
+        if profiles_dir == ROM_PROFILES_DIR
+        else profiles_dir
+    )
+    if effective_dir.is_dir():
+        return tuple(sorted(p.stem for p in effective_dir.glob("*.json") if p.is_file()))
+    if profiles_dir == ROM_PROFILES_DIR:
+        try:
+            base = resources.files(__package__ or "worlds.kirbyam").joinpath("rom_profiles")
+            if base.is_dir():
+                return tuple(
+                    sorted(
+                        Path(entry.name).stem
+                        for entry in base.iterdir()
+                        if entry.is_file() and entry.name.endswith(".json")
+                    )
+                )
+        except Exception:
+            return ()
+    return ()
 
 
 def load_rom_profile(
@@ -308,34 +384,71 @@ def load_rom_profile(
     if not _REGION_NAME_RE.fullmatch(normalized):
         raise ValueError(f"Invalid ROM profile region name: {region!r}")
 
-    profile_path = profiles_dir / f"{normalized}.json"
-    if not profile_path.is_file():
+    effective_dir = (
+        Path(__file__).resolve().parent / "rom_profiles"
+        if profiles_dir == ROM_PROFILES_DIR
+        else profiles_dir
+    )
+    profile_path = effective_dir / f"{normalized}.json"
+    raw_text: str | None = None
+    source = str(profile_path)
+    if profile_path.is_file():
+        raw_text = profile_path.read_text(encoding="utf-8")
+    elif profiles_dir == ROM_PROFILES_DIR:
+        resource_name = f"rom_profiles/{normalized}.json"
+        try:
+            package_bytes = pkgutil.get_data(__package__ or "worlds.kirbyam", resource_name)
+        except (FileNotFoundError, ModuleNotFoundError, OSError, ValueError):
+            package_bytes = None
+        if package_bytes is not None:
+            raw_text = package_bytes.decode("utf-8-sig")
+            source = f"worlds/kirbyam/{resource_name}"
+
+    if raw_text is None:
         available = ", ".join(available_rom_profiles(profiles_dir)) or "<none>"
         raise FileNotFoundError(
             f"Unknown ROM profile {region!r} (expected {profile_path}; available: {available})"
         )
 
-    raw = json.loads(profile_path.read_text(encoding="utf-8"))
+    raw = json.loads(raw_text)
     if not isinstance(raw, dict):
-        raise ValueError(f"{profile_path}: profile root must be a JSON object")
+        raise ValueError(f"{source}: profile root must be a JSON object")
 
-    return parse_rom_profile(raw, source=str(profile_path))
+    return parse_rom_profile(raw, source=source)
 
 
-def _parse_provenance(prov_raw: Mapping[str, Any]) -> RomProvenance:
+def _parse_provenance(prov_raw: Mapping[str, Any], *, source: str) -> RomProvenance:
+    game_code = str(prov_raw["game_code"])
+    maker_code = str(prov_raw["maker_code"])
+    crc32 = str(prov_raw["crc32"])
+    md5 = str(prov_raw["md5"])
+    sha1 = str(prov_raw["sha1"])
+    sha256 = str(prov_raw["sha256"])
+    if len(game_code) != 4 or not game_code.isascii():
+        raise ValueError(f"{source}: provenance.game_code must be 4 ASCII chars, got {game_code!r}")
+    if len(maker_code) != 2 or not maker_code.isascii():
+        raise ValueError(f"{source}: provenance.maker_code must be 2 ASCII chars, got {maker_code!r}")
+    if not _HEX32_RE.fullmatch(crc32):
+        raise ValueError(f"{source}: provenance.crc32 must be 8 hex chars, got {crc32!r}")
+    if not _HEX128_RE.fullmatch(md5):
+        raise ValueError(f"{source}: provenance.md5 must be 32 hex chars, got {md5!r}")
+    if not _HEX160_RE.fullmatch(sha1):
+        raise ValueError(f"{source}: provenance.sha1 must be 40 hex chars, got {sha1!r}")
+    if not _HEX256_RE.fullmatch(sha256):
+        raise ValueError(f"{source}: provenance.sha256 must be 64 hex chars, got {sha256!r}")
     return RomProvenance(
         decomp_repo=str(prov_raw["decomp_repo"]),
         rom_title=str(prov_raw["rom_title"]),
-        game_code=str(prov_raw["game_code"]),
-        maker_code=str(prov_raw["maker_code"]),
+        game_code=game_code,
+        maker_code=maker_code,
         software_version=int(prov_raw["software_version"]),
         expected_rom_size=parse_hex_int(
             prov_raw["expected_rom_size"], field="provenance.expected_rom_size"
         ),
-        crc32=str(prov_raw["crc32"]),
-        md5=str(prov_raw["md5"]),
-        sha1=str(prov_raw["sha1"]),
-        sha256=str(prov_raw["sha256"]),
+        crc32=crc32,
+        md5=md5,
+        sha1=sha1,
+        sha256=sha256,
     )
 
 
@@ -490,10 +603,49 @@ def _parse_battery_and_phone_hooks(
 
     retain_cfg = rom_hooks.get("retain_ability")
     if isinstance(retain_cfg, Mapping):
+        for i, site in enumerate(retain_cfg.get("damage_sites", ())):
+            off = parse_hex_int(
+                site["offset"], field=f"rom_hooks.retain_ability.damage_sites[{i}].offset"
+            )
+            _require_range(
+                linker.rom_base + off, _ROM_BUS_START, _ROM_BUS_END,
+                field=f"rom_hooks.retain_ability.damage_sites[{i}].offset", align=2,
+            )
+            expected = parse_hex_bytes(
+                site["expected_hex"],
+                field=f"rom_hooks.retain_ability.damage_sites[{i}].expected_hex",
+            )
+            mov_kirby = parse_hex_bytes(
+                site["mov_kirby_hex"],
+                field=f"rom_hooks.retain_ability.damage_sites[{i}].mov_kirby_hex",
+            )
+            if len(expected) != 6:
+                raise ValueError(
+                    f"{source}: retain_ability damage_sites[{i}] expected_hex must be 6 bytes, "
+                    f"got {len(expected)}"
+                )
+            if len(mov_kirby) != 2:
+                raise ValueError(
+                    f"{source}: retain_ability damage_sites[{i}] mov_kirby_hex must be 2 bytes, "
+                    f"got {len(mov_kirby)}"
+                )
         for i, hook in enumerate(retain_cfg.get("prologue_hooks", ())):
             off = parse_hex_int(
                 hook["offset"], field=f"rom_hooks.retain_ability.prologue_hooks[{i}].offset"
             )
+            _require_range(
+                linker.rom_base + off, _ROM_BUS_START, _ROM_BUS_END,
+                field=f"rom_hooks.retain_ability.prologue_hooks[{i}].offset", align=2,
+            )
+            expected = parse_hex_bytes(
+                hook["expected_hex"],
+                field=f"rom_hooks.retain_ability.prologue_hooks[{i}].expected_hex",
+            )
+            if len(expected) != 8:
+                raise ValueError(
+                    f"{source}: retain_ability prologue {hook['symbol']} expected_hex must be "
+                    f"8 bytes, got {len(expected)}"
+                )
             resume = parse_hex_int(
                 hook["resume_thumb_addr"],
                 field=f"rom_hooks.retain_ability.prologue_hooks[{i}].resume_thumb_addr",
@@ -578,13 +730,46 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
         raise ValueError(f"{source}: invalid region identifier {region!r}")
     description = str(raw.get("description", "")).strip()
 
-    provenance = _parse_provenance(raw["provenance"])
+    provenance = _parse_provenance(raw["provenance"], source=source)
     linker = _parse_linker_layout(raw["linker"], source=source)
     ram_transport, ram_ewram, ram_iwram, rom_functions = _parse_ram_and_functions(raw, source=source)
 
     rom_tables = dict(raw["rom_tables"])
     rom_hooks = dict(raw["rom_hooks"])
     rom_assets = dict(raw["rom_assets"])
+
+    obj2_meta_offset = parse_hex_int(
+        rom_tables["object2_metadata_table"], field="rom_tables.object2_metadata_table"
+    ) - linker.rom_base
+    enemy_ability_base = parse_hex_int(
+        rom_tables["enemy_ability_table_base_offset"],
+        field="rom_tables.enemy_ability_table_base_offset",
+    )
+    if enemy_ability_base != obj2_meta_offset + 6:
+        raise ValueError(
+            f"{source}: rom_tables.enemy_ability_table_base_offset (0x{enemy_ability_base:06X}) "
+            f"must equal object2_metadata_table offset + 6 (0x{obj2_meta_offset + 6:06X})"
+        )
+
+    statue_table_offsets = tuple(
+        parse_hex_int(entry, field=f"rom_tables.statue_ability_table_offsets[{i}]")
+        for i, entry in enumerate(rom_tables["statue_ability_table_offsets"])
+    )
+    if len(statue_table_offsets) != 4:
+        raise ValueError(
+            f"{source}: rom_tables.statue_ability_table_offsets must list 4 segments, "
+            f"got {len(statue_table_offsets)}"
+        )
+    statue_art_ability_offset = parse_hex_int(
+        rom_assets["statue_art"]["ability_table_offset"],
+        field="rom_assets.statue_art.ability_table_offset",
+    )
+    if statue_table_offsets[0] != statue_art_ability_offset:
+        raise ValueError(
+            f"{source}: rom_tables.statue_ability_table_offsets[0] "
+            f"(0x{statue_table_offsets[0]:06X}) must equal rom_assets.statue_art.ability_table_offset "
+            f"(0x{statue_art_ability_offset:06X})"
+        )
 
     boss_shard_art_hook_groups = _parse_hook_groups(
         rom_hooks, rom_functions, "boss_shard_art_hook_groups", source=source

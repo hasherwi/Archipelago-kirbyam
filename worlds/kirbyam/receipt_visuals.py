@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from struct import pack, unpack
 from time import monotonic
+from typing import Any
 
 from . import runtime_session as runtime
 
@@ -11,15 +12,16 @@ from .reward_art_types import (
     CUSTOM_STATUE_ART_MARKER, CUSTOM_STATUE_ART_ROM_OFFSET, CUSTOM_STATUE_REWARDS,
     KIRBY_NATIVE_ART_BY_ITEM_CODE, RewardArt,
 )
+from .rom_profile import DEFAULT_ROM_PROFILE
 
-VISUAL_ROM_OFFSET = 0x1000028
+VISUAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("receipt_visual_info")
 VISUAL_ROM_MARKER = b"APVIS05\0"
-VISUAL_MAILBOX = 0x0203B1E0
+VISUAL_MAILBOX = DEFAULT_ROM_PROFILE.transport_addr("visual_mailbox")
 VISUAL_GEM = RewardArt.GEM + 1
 VISUAL_TRAP = RewardArt.TRAP + 1
 VISUAL_ART_BITS = 7
 VISUAL_MAX_OPCODE = max(RewardArt) + 1
-AREA_KEY_ART_HEADER_OFFSET = 0x100C000
+AREA_KEY_ART_HEADER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("area_key_art_table")
 AREA_KEY_ART_MARKER = b"APKEY01\0"
 VISUAL_VALID_OPCODES = frozenset(art + 1 for art in RewardArt)
 VISUAL_REJECTED = 1 << 31
@@ -57,10 +59,13 @@ class ReceiptVisuals:
 
     def __init__(self, *, clock: Callable[[], float] = monotonic) -> None:
         self._clock = clock
+        self._reset_state()
+
+    def _reset_state(self) -> None:
         self.revision = 0
-        self.socket = None
-        self.session = None
-        self.history = None
+        self.socket: object = None
+        self.session: tuple[Any, ...] | None = None
+        self.history: list[Any] | None = None
         self.history_end: int | None = None
         self.live: dict[int, tuple[object, int]] = {}
         self.pending: deque[_PendingVisual] = deque()
@@ -71,18 +76,18 @@ class ReceiptVisuals:
         self._area_key_art_header: bytes | None = None
         self.custom_statue_art_supported: bool | None = None
 
-    def matches(self, socket: object, session: tuple) -> bool:
+    def matches(self, socket: object, session: tuple[Any, ...]) -> bool:
         return (socket is not None and self.socket is socket and self.session == session
                 and not getattr(socket, "closed", True))
 
-    def baseline(self, socket: object, session: tuple, history: list) -> None:
+    def baseline(self, socket: object, session: tuple[Any, ...], history: list[Any]) -> None:
         revision = self.revision + 1
-        self.__init__(clock=self._clock)
+        self._reset_state()
         self.revision = revision
         self.socket, self.session, self.history = socket, session, history
         self.history_end = len(history)
 
-    def packet(self, socket: object, session: tuple, history: list, start: int,
+    def packet(self, socket: object, session: tuple[Any, ...], history: list[Any], start: int,
                packet_length: int, cursor: int | None, local_slot: int) -> None:
         # Ignore initial history and index-zero rewrites from Sync. The first
         # append to an already established *empty* list may legitimately be zero.
@@ -129,11 +134,18 @@ class ReceiptVisuals:
         if len(self.pending) < VISUAL_LIMIT and self.supported is not False:
             self.pending.append(_PendingVisual(opcode, now + VISUAL_MAX_AGE_SECONDS))
 
-    async def pump(self, transport, *, auth_offset: int, auth: bytes, frame_addr: int,
-                   session_current) -> None:
+    async def pump(  # noqa: C901
+        self,
+        transport: Any,
+        *,
+        auth_offset: int,
+        auth: bytes,
+        frame_addr: int,
+        session_current: Callable[[], bool],
+    ) -> None:
         revision = self.revision
 
-        def current():
+        def current() -> bool:
             return self.revision == revision and session_current()
 
         if self.supported is False or not current():
@@ -142,7 +154,8 @@ class ReceiptVisuals:
         if not self.pending and not self.in_flight:
             return
         if self.supported is None:
-            marker, = await runtime.read(transport, [(VISUAL_ROM_OFFSET, len(VISUAL_ROM_MARKER), "ROM")])
+            marker, = await runtime.read(  # type: ignore[no-untyped-call]
+                transport, [(VISUAL_ROM_OFFSET, len(VISUAL_ROM_MARKER), "ROM")])
             if not current():
                 return
             self.supported = marker == VISUAL_ROM_MARKER
@@ -153,7 +166,7 @@ class ReceiptVisuals:
             if not self.pending and not self.in_flight:
                 return
 
-        mailbox, native_frame = await runtime.read(transport, [
+        mailbox, native_frame = await runtime.read(transport, [  # type: ignore[no-untyped-call]
             (VISUAL_MAILBOX, 16, BUS), (frame_addr, 4, BUS),
         ])
         if len(mailbox) != 16 or len(native_frame) != 4 or not current():
@@ -167,7 +180,7 @@ class ReceiptVisuals:
                     # exact unconsumed request in this ROM; never clear its
                     # result or associated active/ready state. If native already
                     # consumed it, this guard fails and the next poll drains it.
-                    await runtime.guarded_write(transport, [
+                    await runtime.guarded_write(transport, [  # type: ignore[no-untyped-call]
                         (VISUAL_MAILBOX, bytes(4), BUS),
                     ], [
                         (auth_offset, auth, "ROM"),
@@ -196,7 +209,8 @@ class ReceiptVisuals:
         area_key_guard = []
         if RewardArt.KEY_RAINBOW + 1 <= opcode <= RewardArt.KEY_COPY_ROOM + 1:
             if self._area_key_art_header is None:
-                header, = await runtime.read(transport, [(AREA_KEY_ART_HEADER_OFFSET, 12, "ROM")])
+                header, = await runtime.read(  # type: ignore[no-untyped-call]
+                    transport, [(AREA_KEY_ART_HEADER_OFFSET, 12, "ROM")])
                 if not current():
                     return
                 self._area_key_art_header = bytes(header)
@@ -216,7 +230,7 @@ class ReceiptVisuals:
                 area_key_guard = [(AREA_KEY_ART_HEADER_OFFSET, header, "ROM")]
         elif opcode - 1 in CUSTOM_STATUE_REWARDS:
             if self.custom_statue_art_supported is None:
-                marker, = await runtime.read(transport, [
+                marker, = await runtime.read(transport, [  # type: ignore[no-untyped-call]
                     (CUSTOM_STATUE_ART_ROM_OFFSET, len(CUSTOM_STATUE_ART_MARKER), "ROM"),
                 ])
                 if not current():
@@ -238,7 +252,7 @@ class ReceiptVisuals:
         self.in_flight = token
         self._in_flight_item = item
         old_token, self._last_token = self._last_token, token
-        written = await runtime.guarded_write(transport, [
+        written = await runtime.guarded_write(transport, [  # type: ignore[no-untyped-call]
             (VISUAL_MAILBOX + 4, bytes(4), BUS),
             (VISUAL_MAILBOX, pack("<I", token), BUS),
         ], [

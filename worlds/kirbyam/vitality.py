@@ -12,6 +12,7 @@ from .health import (
     HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT,
     VITALITY_COUNTER_COUNT,
 )
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 
 # Index order is the native bit ABI, not the order of entries in the catalog.
@@ -21,7 +22,7 @@ VITALITY_ITEM_BITS = {item: 1 << index for index, item in enumerate(VITALITY_ITE
 VITALITY_MASK = (1 << len(VITALITY_ITEM_IDS)) - 1
 HEALTH_PROTOCOL_VERSION = 2
 HEALTH_CONFIG_MAGIC = 0xA9020000
-HEALTH_CONFIG_OFFSET = 0x15F690
+HEALTH_CONFIG_OFFSET = DEFAULT_ROM_PROFILE.linker.health_config_offset
 HEALTH_ROM_TITLE = b"KIRBYAM APV2"
 
 
@@ -47,7 +48,7 @@ class VitalityPlan(HealthRange):
 
 
 def resolve_vitality_plan(minimum: int = MINIMUM_HEALTH_DEFAULT,
-                         maximum: int = MAXIMUM_HEALTH_DEFAULT) -> VitalityPlan:
+                          maximum: int = MAXIMUM_HEALTH_DEFAULT) -> VitalityPlan:
     return VitalityPlan(minimum, maximum)
 
 

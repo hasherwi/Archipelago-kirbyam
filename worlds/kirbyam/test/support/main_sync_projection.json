@@ -7902,6 +7902,98 @@
               "main": []
             }
           ]
+        },
+        {
+          "reason": "Parameterize USA ROM/RAM addresses in client.py via DEFAULT_ROM_PROFILE; no native gameplay or delivery behavior change.",
+          "previous_sha256": "59f3be6965dadde9605e7d984c79368c7df69b2f50a67a8b2953df33843cbbba",
+          "integrated_sha256": "d3bb816ce75077b0b20c1f6b11f790506b26ce055f7dbfcdbb010ad951b416c6",
+          "reverse_slices": [
+            {
+              "start": 34,
+              "stop": 35,
+              "current": [
+                "from .rom_profile import DEFAULT_ROM_PROFILE\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 85,
+              "stop": 87,
+              "current": [
+                "EXPECTED_ROM_GAME_CODE = DEFAULT_ROM_PROFILE.provenance.game_code.lower()\n",
+                "EXPECTED_ROM_MAKER_CODE = DEFAULT_ROM_PROFILE.provenance.maker_code\n"
+              ],
+              "main": [
+                "EXPECTED_ROM_GAME_CODE = \"b8ke\"\n",
+                "EXPECTED_ROM_MAKER_CODE = \"01\"\n"
+              ]
+            },
+            {
+              "start": 98,
+              "stop": 102,
+              "current": [
+                "_MAIN_HOOK_OFFSET = DEFAULT_ROM_PROFILE.hook_int(\"main_hook_offset\")\n",
+                "_PAYLOAD_OFFSET = DEFAULT_ROM_PROFILE.linker.payload_legacy_offset\n",
+                "_EXTENSION_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.extension_offset\n",
+                "_OWNERSHIP_ADDR = DEFAULT_ROM_PROFILE.ewram_addr(\"world_props_progress_word\")\n"
+              ],
+              "main": [
+                "_MAIN_HOOK_OFFSET = 0x00152696\n",
+                "_PAYLOAD_OFFSET = 0x0015E000\n"
+              ]
+            },
+            {
+              "start": 112,
+              "stop": 113,
+              "current": [
+                "_KIRBY_TASK_CALLBACK = DEFAULT_ROM_PROFILE.thumb_fn(\"kirby_task_main\")\n"
+              ],
+              "main": [
+                "_KIRBY_TASK_CALLBACK = 0x0803EE19\n"
+              ]
+            },
+            {
+              "start": 210,
+              "stop": 211,
+              "current": [
+                "_ROOM_PROPS_ROM_BASE = DEFAULT_ROM_PROFILE.table_offset(\"room_props_offset\")\n"
+              ],
+              "main": [
+                "_ROOM_PROPS_ROM_BASE = 0x009331AC  # gRoomProps[] \u2014 ROM domain offset (GBA ROM 0x089331AC)\n"
+              ]
+            },
+            {
+              "start": 1509,
+              "stop": 1510,
+              "current": [
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(_EXTENSION_ROM_OFFSET, 8, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "                marker = (await runtime.read(ctx.bizhawk_ctx, [(0x1000000, 8, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 3534,
+              "stop": 3536,
+              "current": [
+                "        record = await runtime.guarded_read(\n",
+                "            ctx.bizhawk_ctx,\n"
+              ],
+              "main": [
+                "        record = await runtime.guarded_read(ctx.bizhawk_ctx,\n"
+              ]
+            },
+            {
+              "start": 4774,
+              "stop": 4775,
+              "current": [
+                "        ownership_addr = _OWNERSHIP_ADDR\n"
+              ],
+              "main": [
+                "        ownership_addr = 0x02028C64\n"
+              ]
+            }
+          ]
         }
       ]
     },

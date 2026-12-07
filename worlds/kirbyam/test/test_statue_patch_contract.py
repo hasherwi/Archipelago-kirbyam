@@ -40,7 +40,6 @@ def test_statue_transition_hook_documents_exact_runtime_contract() -> None:
     assert "#define KIRBY_PC_STATUE_TOUCH_END 0x080AA618u" in symbols_source
 
     linker_source = (_PAYLOAD_DIR / "linker.ld").read_text(encoding="utf-8")
-    rom_source = (_WORLD_DIR / "rom.py").read_text(encoding="utf-8")
 
     # Issue #852 prepends a starting-color word without moving the already
     # shipped gate/statue token addresses. Verify the complete ordered ABI
@@ -55,8 +54,11 @@ def test_statue_transition_hook_documents_exact_runtime_contract() -> None:
     assert linker_source.index(".apconfig.color") < linker_source.index(".apconfig.gate")
     assert linker_source.index(".apconfig.gate") < linker_source.index(".apconfig.statue")
     assert "SIZEOF(.apconfig) == 24" in linker_source
-    assert "ABILITY_GATE_MASK_INITIAL_ROM_OFFSET = 0x0015F698" in rom_source
-    assert "ABILITY_RANDOMIZATION_STATUE_ALLOWED_MASK_ROM_OFFSET = 0x0015F69C" in rom_source
+
+    from .. import rom as kirby_rom
+
+    assert kirby_rom.ABILITY_GATE_MASK_INITIAL_ROM_OFFSET == 0x0015F698
+    assert kirby_rom.ABILITY_RANDOMIZATION_STATUE_ALLOWED_MASK_ROM_OFFSET == 0x0015F69C
 
 
 def test_transition_start_target_remains_discoverable() -> None:

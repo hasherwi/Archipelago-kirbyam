@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-RETAIN_ABILITY_CONFIG_ROM_OFFSET = 0x1006FFC
+from .rom_profile import DEFAULT_ROM_PROFILE
+
+RETAIN_ABILITY_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("retain_ability_config")
 RETAIN_ABILITY_CONFIG_OFF = (0x52414800).to_bytes(4, "little")
 RETAIN_ABILITY_CONFIG_ON = (0x52414801).to_bytes(4, "little")
 

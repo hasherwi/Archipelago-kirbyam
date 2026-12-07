@@ -16,11 +16,14 @@ from .thumb_branch import thumb_bl_bytes
 
 def _load_default_profile() -> Any:
     try:
-        from .rom_profile import DEFAULT_ROM_PROFILE
+        from ..rom_profile import DEFAULT_ROM_PROFILE
         return DEFAULT_ROM_PROFILE
     except ImportError:
+        cached = sys.modules.get("kirbyam_rom_profile")
+        if cached is not None:
+            return cached.DEFAULT_ROM_PROFILE
         spec = importlib.util.spec_from_file_location(
-            "kirbyam_rom_profile", Path(__file__).resolve().with_name("rom_profile.py")
+            "kirbyam_rom_profile", Path(__file__).resolve().parents[1] / "rom_profile.py"
         )
         if spec is None or spec.loader is None:
             raise ImportError("unable to load rom_profile.py")

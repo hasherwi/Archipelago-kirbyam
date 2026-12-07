@@ -8,10 +8,11 @@ from .data import LocationCategory, LocationData, data
 from .generated_hub_switch_contract import HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY
 from .locations import KirbyAmLocation
 from .reward_art_types import RewardArt, reward_art_for_item
+from .rom_profile import DEFAULT_ROM_PROFILE
 
 
 # Fixed append-only ROM window reserved by kirby_ap_payload/linker.ld.
-REWARD_ART_CONFIG_ROM_OFFSET = 0x100F000
+REWARD_ART_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("reward_art_config")
 REWARD_ART_CONFIG_SIZE = 0xA00
 REWARD_ART_CONFIG_MAGIC = b"ARV3"
 REWARD_ART_CONFIG_MAX_KEYS = 510
