@@ -599,8 +599,12 @@
         73
       ],
       "candidate_ap_room_keys": [
+        "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER"
+      ],
+      "room_sanity_ap_room_keys": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT"
-      ]
+      ],
+      "ap_room_mapping_evidence": "data/ability_source_inventory.json#room:709/template:0x088BD1B0"
     },
     {
       "entry_index": 14,

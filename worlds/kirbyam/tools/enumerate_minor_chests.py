@@ -185,33 +185,57 @@ def summarize_duplicate_room_sources(entries: list[dict[str, Any]]) -> list[dict
     ]
 
 
+_REVIEWED_CHEST_COMPARTMENTS: dict[str, dict[str, Any]] = {
+    "0x008BC114": {
+        "name": "Chalk",
+        "room": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2",
+        "compartment": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT",
+        "location_key": "MINOR_CHEST_SPRAY_PAINT_14",
+        "expected": {
+            "native_reward_id": 33,
+            "native_chest_flag_index": 13,
+            "candidate_native_room_ids": [148],
+            "candidate_doors_idx": [64],
+            "candidate_ap_room_keys": ["REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2"],
+        },
+        "evidence": "dev-docs/phone-heave-ho-acceptance.md#qualified-retry-crossings-and-physical-collection",
+    },
+    "0x008BD1B0": {
+        "name": "Moonlight 2-07 Spray Paint #11",
+        "room": "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT",
+        "compartment": "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER",
+        "location_key": "MINOR_CHEST_SPRAY_PAINT_11",
+        "expected": {
+            "native_reward_id": 30,
+            "native_chest_flag_index": 16,
+            "candidate_native_room_ids": [709],
+            "candidate_doors_idx": [73],
+            "candidate_ap_room_keys": ["REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT"],
+        },
+        "evidence": "data/ability_source_inventory.json#room:709/template:0x088BD1B0",
+    },
+}
+
+
 def apply_reviewed_chest_compartment(entry: dict[str, Any], rooms: dict[str, Any]) -> None:
-    """Refine only the independently reviewed Chalk source, never its native identity."""
-    if entry["rom_offset"] != "0x008BC114":
+    """Refine only independently reviewed split-room chest sources, never their native identity."""
+    spec = _REVIEWED_CHEST_COMPARTMENTS.get(entry["rom_offset"])
+    if spec is None:
         return
 
-    room = "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2"
-    compartment = room + "_UPPER_LEFT"
-    location_key = "MINOR_CHEST_SPRAY_PAINT_14"
-    expected = {
-        "native_reward_id": 33,
-        "native_chest_flag_index": 13,
-        "candidate_native_room_ids": [148],
-        "candidate_doors_idx": [64],
-        "candidate_ap_room_keys": [room],
-    }
-    for field, value in expected.items():
+    name = spec["name"]
+    compartment = spec["compartment"]
+    location_key = spec["location_key"]
+    for field, value in spec["expected"].items():
         if entry.get(field) != value:
-            raise ValueError(f"Reviewed Chalk compartment identity mismatch: {field}={entry.get(field)!r}")
+            raise ValueError(f"Reviewed {name} compartment identity mismatch: {field}={entry.get(field)!r}")
     owners = [key for key, definition in rooms.items() if location_key in (definition.get("locations") or {})]
     if owners != [compartment]:
-        raise ValueError(f"Reviewed Chalk compartment must uniquely own {location_key}: {owners}")
+        raise ValueError(f"Reviewed {name} compartment must uniquely own {location_key}: {owners}")
 
     entry["room_sanity_ap_room_keys"] = entry["candidate_ap_room_keys"]
     entry["candidate_ap_room_keys"] = [compartment]
-    entry["ap_room_mapping_evidence"] = (
-        "dev-docs/phone-heave-ho-acceptance.md#qualified-retry-crossings-and-physical-collection"
-    )
+    entry["ap_room_mapping_evidence"] = spec["evidence"]
 
 
 def metadata_path(path: Path, repo_root: Path) -> str:

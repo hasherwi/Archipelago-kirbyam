@@ -31,6 +31,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - mGBA notifications appear as text in the **Archipelago Connector** scripting panel. BizHawk supports in-game overlays.
 
 ### Bug Fixes
+- Moonlight Mansion Room 2-07’s Spray Paint #11 chest is now placed in `ROOM_2_07_LOWER` (reachable via Room 2-05) rather than `ROOM_2_07_UPPER_LEFT` and labeled `Moonlight Mansion 2-07-LOWER - Spray Paint #11 Chest`.
 - The eight hub landmarks still report with Room Sanity off. The Moonlight Mansion and Rainbow Route East Big Switches report their own checks and show the right rewards.
 - Area Keys and Hub Connections persist after a same-seed offline restart. Vitality also recovers when a reconnect confirms there were no received items.
 - DeathLink survives same-slot reconnects without echoing your own death or sending one from a menu or credits. The client stops using a replaced connection and retries temporary connector errors instead of shutting down.

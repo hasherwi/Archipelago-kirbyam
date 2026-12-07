@@ -7943,6 +7943,34 @@
             "    {\n"
           ]
         }
+      ],
+      "reviewed_successors": [
+        {
+          "integrated_sha256": "92cc17dfb26768ff2b9f9b33878a5c744f8a0bec58089fe5e203b9261826a75e",
+          "reverse_slices": [
+            {
+              "start": 601,
+              "stop": 604,
+              "current": [
+                "        \"REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER\"\n",
+                "      ],\n",
+                "      \"room_sanity_ap_room_keys\": [\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 605,
+              "stop": 607,
+              "current": [
+                "      ],\n",
+                "      \"ap_room_mapping_evidence\": \"data/ability_source_inventory.json#room:709/template:0x088BD1B0\"\n"
+              ],
+              "main": [
+                "      ]\n"
+              ]
+            }
+          ]
+        }
       ]
     }
   },
@@ -9101,6 +9129,28 @@
               "{\"kind\":\"exit\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_01__LOGIC__RIGHT_TOP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END\"}"
             ],
             "main": []
+          }
+        ]
+      },
+      {
+        "integrated_sha256": "fa5b976eebac768858968d26a5c1aecbe6a2878180bde52824873464da66877e",
+        "previous_sha256": "5f2c7070fc5a4eefb587c9d7c6a4a3803df26dea11f3a9d12f545364d834ea9a",
+        "reverse_slices": [
+          {
+            "start": 375,
+            "stop": 376,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINOR_CHEST_SPRAY_PAINT_11\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 378,
+            "stop": 378,
+            "current": [],
+            "main": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINOR_CHEST_SPRAY_PAINT_11\"}"
+            ]
           }
         ]
       }

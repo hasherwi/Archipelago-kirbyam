@@ -7680,8 +7680,7 @@
           "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT",
           "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER"
         ]
-      },
-      "MINOR_CHEST_SPRAY_PAINT_11": null
+      }
     },
     "exits": {
       "REGION_MOONLIGHT_MANSION/ROOM_2_04": null
@@ -7694,7 +7693,9 @@
     }
   },
   "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER": {
-    "locations": null,
+    "locations": {
+      "MINOR_CHEST_SPRAY_PAINT_11": null
+    },
     "exits": {
       "REGION_MOONLIGHT_MANSION/ROOM_2_05": null
     }
