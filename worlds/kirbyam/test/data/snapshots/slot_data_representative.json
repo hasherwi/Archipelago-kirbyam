@@ -6421,6 +6421,7 @@
       "no_extra_lives": 0,
       "random_starting_mirror": 1,
       "required_area_bosses": 3,
+      "retain_ability_on_hit": 0,
       "room_sanity": 0,
       "shards": 2,
       "start_with_all_maps": 0,

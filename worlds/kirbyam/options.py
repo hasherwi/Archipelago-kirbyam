@@ -385,6 +385,21 @@ class StartWithAllMaps(Toggle):
     default = 0
 
 
+class RetainAbilityOnHit(Toggle):
+    """
+    Keep your current Copy Ability when taking non-lethal damage, slipping, or
+    being grabbed and thrown instead of dropping an ability star.
+      Applies only to human players (CPU Kirbys still lose abilities normally).
+      Voluntary drops with Select, single-use abilities (Crash, Cook, Magic),
+      Sleep (including Narcolepsy), Droppy's ability steal, death, and native
+      room-transition strips (Mini on doors, UFO entering Central Circle) are
+      unchanged. Baked into the patched ROM so it works offline.
+      Off by default.
+    """
+    display_name = "Retain Ability on Hit"
+    default = 0
+
+
 def _build_starting_kirby_color_option() -> type[Choice]:
     doc = (
         """
@@ -503,6 +518,8 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     start_with_all_maps: StartWithAllMaps
 
+    retain_ability_on_hit: RetainAbilityOnHit
+
     area_keys: AreaKeys
 
     random_starting_mirror: RandomStartingMirror
@@ -581,6 +598,7 @@ OPTION_GROUPS = [
         StartWithAllMaps,
         RandomStartingAbilities,
         AreaKeys,
+        RetainAbilityOnHit,
     ]),
     OptionGroup("Kirby Health", [
         MinimumHealth,

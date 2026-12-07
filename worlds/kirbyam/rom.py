@@ -47,6 +47,9 @@ from .options import AbilityRandomizationMode
 from .phone_protocol import (
     PHONE_CONFIG_FILE, PHONE_CONFIG_OFFSET, PHONE_DISABLED_CONFIG, PHONE_ENABLED_CONFIG, validate_phone_patch_intent,
 )
+from .retain_ability import (
+    RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET, retain_ability_config_bytes,
+)
 from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
@@ -161,6 +164,14 @@ class KirbyAmPatchExtension(APPatchExtension):
         return rom
 
     @staticmethod
+    def validate_retain_ability_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Retain Ability on Hit ABI."""
+        offset = RETAIN_ABILITY_CONFIG_ROM_OFFSET
+        if rom[offset:offset + 4] != RETAIN_ABILITY_CONFIG_OFF:
+            raise ValueError("Retain Ability on Hit config marker missing from base patch; rebuild the base patch")
+        return rom
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         offset = REWARD_ART_CONFIG_ROM_OFFSET
@@ -254,6 +265,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_reward_art_base", []),
         ("validate_statue_seed_base", []),
         ("validate_candy912_fuse_base", []),
+        ("validate_retain_ability_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("finalize_health_header", []),
@@ -390,6 +402,11 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
 
     patch.write_token(APTokenTypes.WRITE, candy912_fuse.ROM_OFFSET,
                       candy912_fuse.config_bytes(getattr(world, "_candy912_linked_west_fuse", False)))
+
+    retain_option = getattr(world.options, "retain_ability_on_hit", False)
+    retain_enabled = bool(getattr(retain_option, "value", retain_option))
+    patch.write_token(APTokenTypes.WRITE, RETAIN_ABILITY_CONFIG_ROM_OFFSET,
+                      retain_ability_config_bytes(retain_enabled))
 
     from .conditional_routes import Room16TimerContract
     patch.write_token(APTokenTypes.WRITE, Room16TimerContract.ROM_OFFSET,

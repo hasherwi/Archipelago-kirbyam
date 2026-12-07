@@ -293,3 +293,99 @@ BOSS_SHARD_ART_ENTRY ap_draw_reward_or_statue_sprite_entry, ap_draw_reward_or_st
 AP_STATUE_ENTRY ap_init_world_statue_sprite_entry, ap_init_world_statue_sprite
 AP_STATUE_ENTRY ap_init_world_statue_grant_entry, ap_init_world_statue_grant
 AP_STATUE_ENTRY ap_reload_world_statue_sprite_entry, ap_reload_world_statue_sprite
+
+// Retain Ability on Hit (Issue #1132): return effective drop ability in r2
+// (0 skips native drop block; kirby->ability preserves native drop/Sleep wake).
+.section .text.ap_transition_entries,"ax",%progbits
+.balign 4
+.global ap_retain_ability_damage_entry
+.type ap_retain_ability_damage_entry, %function
+.thumb_func
+ap_retain_ability_damage_entry:
+    push {r0, r1, r3, lr}
+    ldr r3, 1f
+    bl 2f
+    movs r2, r0
+    pop {r0, r1, r3, pc}
+2:  bx r3
+.balign 4
+1:  .word ap_retain_ability_on_damage
+.size ap_retain_ability_damage_entry, .-ap_retain_ability_damage_entry
+
+// UFO water-entry guard: redirect human UFO Kirby from KirbyStartWaterMovement
+// back to UFO hover (sub_0806A798) instead of normal KirbySwim.
+.section .aphub,"ax",%progbits
+.balign 4
+.global ap_retain_water_entry
+.type ap_retain_water_entry, %function
+.thumb_func
+ap_retain_water_entry:
+    push {r0-r2, lr}
+    bl ap_retain_ability_redirect_ufo
+    cmp r0, #0
+    bne 2f
+    pop {r0-r2}
+    pop {r3}
+    mov lr, r3
+    // Replay the exact eight displaced bytes from USA 0x08059810.
+    push {r4, lr}
+    sub sp, #4
+    adds r4, r0, #0
+    adds r0, #98
+    ldr r3, 1f
+    bx r3
+.balign 4
+1:  .word 0x08059819
+2:  pop {r0-r2, pc}
+.size ap_retain_water_entry, .-ap_retain_water_entry
+
+// UFO elemental recovery-hop guard: redirect human UFO Kirby from sub_0804CE74
+// back to UFO hover so ladder/B-attack/puff-up-flight cancels cannot fire.
+.section .aphub,"ax",%progbits
+.balign 4
+.global ap_retain_recovery_hop_entry
+.type ap_retain_recovery_hop_entry, %function
+.thumb_func
+ap_retain_recovery_hop_entry:
+    push {r0-r2, lr}
+    bl ap_retain_ability_redirect_ufo
+    cmp r0, #0
+    bne 2f
+    pop {r0-r2}
+    pop {r3}
+    mov lr, r3
+    // Replay the exact eight displaced bytes from USA 0x0804CE74.
+    push {r4, r5, lr}
+    adds r4, r0, #0
+    ldr r0, [r4, #88]
+    movs r1, #2
+    ldr r3, 1f
+    bx r3
+.balign 4
+1:  .word 0x0804CE7D
+2:  pop {r0-r2, pc}
+.size ap_retain_recovery_hop_entry, .-ap_retain_recovery_hop_entry
+
+// UFO hover-entry palette restore: when resuming UFO hover after hurt/tumble/
+// elemental animations (animationIndex > 0x37), refresh UFO's full palette.
+.section .aphub,"ax",%progbits
+.balign 4
+.global ap_retain_ufo_hover_entry
+.type ap_retain_ufo_hover_entry, %function
+.thumb_func
+ap_retain_ufo_hover_entry:
+    push {r0-r2, lr}
+    bl ap_retain_ability_prepare_ufo_hover
+    pop {r0-r2}
+    pop {r3}
+    mov lr, r3
+    // Replay the exact eight displaced bytes from USA 0x0806A798.
+    push {r4, lr}
+    sub sp, #4
+    adds r4, r0, #0
+    movs r2, #0
+    ldr r3, 1f
+    bx r3
+.balign 4
+1:  .word 0x0806A7A1
+.size ap_retain_ufo_hover_entry, .-ap_retain_ufo_hover_entry

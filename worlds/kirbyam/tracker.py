@@ -49,6 +49,7 @@ SLOT_OPTION_NAMES = (
     "required_area_bosses",
     "shards",
     "start_with_all_maps",
+    "retain_ability_on_hit",
     "random_starting_mirror",
     "starting_kirby_color",
     "no_extra_lives",
@@ -69,7 +70,7 @@ TRACKER_SCHEMA_VERSION = 2
 TRACKER_TRAP_CATALOG_VERSION = 2
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
-_OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities"}
+_OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities", "retain_ability_on_hit"}
 # Only options that also appear as the same setting in the public slot. Resolved
 # runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
 _MIRRORED_GRAPH_OPTIONS = (
