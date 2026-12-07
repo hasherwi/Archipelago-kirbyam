@@ -141,7 +141,8 @@ A separate reviewer and prevented self-review are optional choices even in this 
 
 | Observed state | Supported next action |
 | --- | --- |
-| Tag run starts before draft exists | Confirm the exact draft. If staging failed before any upload, inspect the original event and rerun the entire eligible workflow. |
+| Tag run starts before release exists | Confirm the exact release exists. If staging failed before any upload, inspect the original event and rerun the entire eligible workflow. |
+| Release published directly on GitHub UI (creating tag simultaneously) | The tag-push workflow attaches the three verified assets additively to the empty mutable release. Run `release_readiness.py --public` afterward to verify public downloads and signatures. |
 | Draft exists, no tag/run | Push the exact tag using existing maintainer access; verify the actual event/run. Do not publish or dispatch to simulate it. |
 | Publisher skipped | Inspect the build and the workflow at the tagged commit. Old tags still run old workflow gates. A merged policy change does not rewrite them; select a fresh version/source when no eligible original event exists. |
 | Interrupted before any uploads | Inspect the original run and draft. A full-workflow rerun requires an eligible original tag push, unchanged source and current policy approval. |

@@ -25,10 +25,11 @@ persistent signing credential is added. Action pins and disabled checkout creden
 persistence remain unchanged. There is no pull-requests:write permission.
 
 The publisher verifies exact bytes and provenance, allows only the APWorld, receipt
-and attestation bundle, and adds missing assets only to an unpublished draft. It never
-clobbers, deletes or publishes. Per-tag concurrency serializes staging jobs; it is not
-a lock against manual publication or another API client. The owner must wait for staging
-and verification to finish, then separately approve publication of that exact draft.
+and attestation bundle, and adds missing assets to an existing mutable release (an
+unpublished draft or a release/prerelease created on tag publish) without clobbering,
+deleting, replacing, or editing it. Per-tag concurrency serializes staging jobs; it is not
+a lock against manual edits or another API client. Draft-first staging remains the
+recommended flow when you want to verify assets before publication.
 
 ## Trust and optional safeguards
 
