@@ -32,10 +32,17 @@ def test_native_phone_ownership_preserves_copy_room_and_file_isolation(tmp_path:
         pytest.skip("Linux mapped-memory host harness and C compiler required")
     assert cc is not None
     payload = Path(__file__).resolve().parents[1] / "kirby_ap_payload"
-    source = (payload / "copy_room.c").read_text() + "\n" + (payload / "battery.c").read_text() + '\n' + (payload / "phone.c").read_text()
-    for address, name in (("0x0800ACD5u", "fake_save"), ("0x0800A91Du", "fake_load"),
-                          ("0x0800AC01u", "fake_clear"), ("0x080332BDu", "fake_start")):
-        source = source.replace(address, "&" + name)
+    source = "\n".join(
+        (payload / filename).read_text() for filename in ("copy_room.c", "battery.c", "phone.c")
+    )
+    for symbol, name in (
+        ("KIRBY_FN_SAVE_WRITE_SECTION_THUMB", "fake_save"),
+        ("KIRBY_FN_SAVE_LOAD_SECTION_THUMB", "fake_load"),
+        ("KIRBY_FN_SAVE_CLEAR_SECTION_THUMB", "fake_clear"),
+        ("KIRBY_FN_START_SINGLE_PLAYER_GAME_THUMB", "fake_start"),
+    ):
+        assert symbol in source, f"expected {symbol} in concatenated payload sources"
+        source = source.replace(symbol, "&" + name)
     source = r'''
 #define _GNU_SOURCE
 #include <sys/mman.h>
@@ -82,7 +89,9 @@ int main(void) {
         for(unsigned i=0;i<3;i++)ap_phone_poll();
         CHECK(AP_BATTERY_CONTEXT->count==4); /* Reconnect polling never reinitializes. */
         if(slot&1) COPY();
-        fail_save=1;PHONE(1);ap_copy_room_poll();CHECK(ap_phone_owned() && CTX->dirty && AP_BATTERY_CONTEXT->count==4 && ap_battery_visible(KIRBY+0xDC)==4);
+        fail_save=1;PHONE(1);ap_copy_room_poll();
+        CHECK(ap_phone_owned() && CTX->dirty && AP_BATTERY_CONTEXT->count==4
+              && ap_battery_visible(KIRBY+0xDC)==4);
         fail_save=0;for(unsigned i=0;i<61;i++)ap_copy_room_poll();
         CHECK(!CTX->dirty && (files[slot][26]&AP_PHONE_OWNED));
         COPY();CHECK(ap_phone_owned() && ap_copy_room_owned() && files[slot][26]==(AP_COPY_TAG|3));

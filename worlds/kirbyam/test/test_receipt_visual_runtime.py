@@ -14,10 +14,14 @@ PAYLOAD = WORLD / "kirby_ap_payload"
 
 def test_native_receipt_visual_abi() -> None:
     header = (PAYLOAD / "receipt_visual_runtime.h").read_text()
+    symbols = (PAYLOAD / "generated_rom_symbols.h").read_text()
     linker = (PAYLOAD / "linker.ld").read_text()
+    layout = (PAYLOAD / "generated_rom_layout.ld").read_text()
     code = (PAYLOAD / "ap_payload.c").read_text()
-    assert f"#define AP_VISUAL_MAILBOX_ADDRESS 0x{VISUAL_MAILBOX:08X}u" in header
-    assert f"gApReceiptVisualInfo == 0x{0x08000000 + VISUAL_ROM_OFFSET:08X}" in linker
+    assert "#define AP_VISUAL_MAILBOX_ADDRESS KIRBY_TRANSPORT_VISUAL_MAILBOX" in header
+    assert f"#define KIRBY_TRANSPORT_VISUAL_MAILBOX 0x{VISUAL_MAILBOX:08X}u" in symbols
+    assert "gApReceiptVisualInfo == AP_EXT_RECEIPT_VISUAL_INFO_ADDR" in linker
+    assert f"AP_EXT_RECEIPT_VISUAL_INFO_ADDR = 0x{0x08000000 + VISUAL_ROM_OFFSET:08X};" in layout
     assert f'gApReceiptVisualInfo[8] = "{VISUAL_ROM_MARKER[:-1].decode()}"' in code
 
 

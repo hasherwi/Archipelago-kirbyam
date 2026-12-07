@@ -104,7 +104,9 @@ def test_unknown83_transport_guard_checks_before_pending_room_and_spawn_writes()
     spawn = guard.index("*(volatile int16_t*)(kirby_addr + 0x108u)", allowed)
     assert decision < allowed < pending_room < spawn
     assert "ap_log_transition_attempt(" not in guard
-    assert "#define KIRBY_NUM_KIRBYS_ADDR    0x0203AD44u" in payload
+    symbols = (WORLD_DIR / "kirby_ap_payload" / "generated_rom_symbols.h").read_text(encoding="utf-8")
+    assert "#define KIRBY_NUM_KIRBYS_ADDR    KIRBY_EWRAM_NUM_KIRBYS" in payload
+    assert "#define KIRBY_EWRAM_NUM_KIRBYS 0x0203AD44u" in symbols
 
 
 def test_button_transition_telemetry_matches_native_human_up_condition() -> None:
@@ -122,7 +124,9 @@ def test_button_transition_telemetry_matches_native_human_up_condition() -> None
     native_allowed = guard.index("return KIRBY_BUTTON_TRANSITION_FN(kirby);", native_passthrough + 1)
     assert attempt_predicate < native_passthrough < destination < telemetry < denial < denied_return < native_allowed
     assert "KIRBY_STRUCT_FLAGS2_OFFSET) |= 0x1000u" in guard
-    assert "#define KIRBY_NUM_HUMAN_PLAYERS_ADDR 0x0203AD30u" in payload
+    symbols = (WORLD_DIR / "kirby_ap_payload" / "generated_rom_symbols.h").read_text(encoding="utf-8")
+    assert "#define KIRBY_NUM_HUMAN_PLAYERS_ADDR KIRBY_EWRAM_NUM_HUMAN_PLAYERS" in payload
+    assert "#define KIRBY_EWRAM_NUM_HUMAN_PLAYERS 0x0203AD30u" in symbols
     assert "#define KIRBY_STRUCT_MOVEMENT_STATE_OFFSET 0x118u" in payload
     assert '"transition_runtime_logic.h"' in payload
 
@@ -202,8 +206,10 @@ def test_synthetic_rom_fixture_supplies_complete_patch_smoke_contract() -> None:
 def test_payload_uses_native_destination_area_and_new_item_range() -> None:
     payload = (WORLD_DIR / "kirby_ap_payload" / "ap_payload.c").read_text(encoding="utf-8")
 
+    symbols = (WORLD_DIR / "kirby_ap_payload" / "generated_rom_symbols.h").read_text(encoding="utf-8")
     assert "#define AP_AREA_KEY_BITFIELD_RUNTIME (*(volatile uint32_t*)(AP_BASE + 0xC0u))" in payload
-    assert "#define KIRBY_ROOM_AREA_INFO_TABLE_ADDR 0x08D6CD0Cu" in payload
+    assert "#define KIRBY_ROOM_AREA_INFO_TABLE_ADDR KIRBY_TBL_ROOM_AREA_INFO" in payload
+    assert "#define KIRBY_TBL_ROOM_AREA_INFO 0x08D6CD0Cu" in symbols
     assert "source_area != KIRBY_NATIVE_AREA_UNKNOWN" in payload
     assert "destination_area >= 1u" in payload
     assert "destination_area <= 8u" in payload
