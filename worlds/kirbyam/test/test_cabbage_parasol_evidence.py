@@ -113,27 +113,48 @@ def test_active_swing_contract_and_prior_graphs_are_unchanged():
     preserved = evidence['prior_graphs_sha256']
     assert set(preserved) == {'hub2_entry', 'hub2_smash_entry', 'hub2_fire_entry', 'hub2_missile_entry'}
     from .support.cabbage_statue_history import before_cabbage_statues_target
-    graphs = before_cabbage_statues_target(cabbage_row())['graphs']
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+    graphs = before_cabbage_statues_target(before_gsheet_playtest_target(cabbage_row()))['graphs']
     for name, digest in preserved.items():
         raw = json.dumps(graphs[name], sort_keys=True, separators=(',', ':')).encode()
         assert hashlib.sha256(raw).hexdigest() == digest
 
 
-
 # Reviewed JSON ownership migration, Beam gating, and later scoped permissions.
 _ABILITY_PROGRESSIONS = {
-    'Crash': ('mustard_advanced_crash',),
-    'Fighter': ('carrot_5_13_local_source', 'cabbage_chocolate_carry'),
-    'Ice': ('olive_goal_2_ice', 'cabbage_chocolate_carry', 'mustard_4_16_local_source'),
+    'Crash': (
+        'mustard_advanced_crash', 'olive_goal_2_crash',
+        'fuse_323_crash_cannon', 'fuse_502_crash_cannon', 'fuse_827_crash_cannon',
+    ),
+    'Fighter': (
+        'carrot_5_13_local_source', 'cabbage_chocolate_carry',
+        'mustard_map_fighter_1hp', 'olive_goal_2_fighter_1hp',
+    ),
+    'Ice': (
+        'olive_goal_2_ice', 'cabbage_chocolate_carry', 'mustard_4_16_local_source',
+        'mustard_map_ice', 'carrot_5_13_local_source',
+    ),
     'Magic': ('mustard_4_16_advanced_source',),
-    'Missile': ('cabbage_chocolate_carry', 'candy_9_12_local_source', 'rainbow_1_39_bombar_missile',
-                'rainbow_wheel_race_missile',
-                'moonlight_2_01_golem_missile', 'moonlight_2_01_frosty_missile',
-                'moonlight_2_04_doo_missile', 'peppermint_7_19_local_kibble'),
+    'Missile': (
+        'cabbage_chocolate_carry', 'candy_9_12_local_source', 'rainbow_1_39_bombar_missile',
+        'rainbow_wheel_race_missile',
+        'moonlight_2_01_golem_missile', 'moonlight_2_01_frosty_missile',
+        'moonlight_2_04_doo_missile', 'peppermint_7_19_local_kibble',
+        'rainbow_1_41_left_missile', 'rainbow_1_41_right_missile',
+        'moonlight_2_15_flamer_missile', 'rainbow_goal_1_missile',
+        'rainbow_goal_2_batafire_missile', 'peppermint_7_07_bonkers_missile',
+        'peppermint_7_09_bonkers_missile', 'peppermint_7_10_bonkers_missile',
+    ),
     'Parasol': ('cabbage_chocolate_carry',),
     'Spark': ('cabbage_chocolate_carry', 'candy_9_12_local_source'),
-    'Throw': ('rainbow_goal_2_giant_rocky_throw',),
-    'UFO': ('peppermint_7_19_east_statue_ufo', 'peppermint_7_07_bonkers_ufo'),
+    'Throw': ('rainbow_goal_2_giant_rocky_throw', 'rainbow_1_41_right_throw', 'rainbow_goal_1_throw'),
+    'UFO': (
+        'peppermint_7_19_east_statue_ufo', 'peppermint_7_07_bonkers_ufo',
+        'carrot_5_13_local_source', 'rainbow_1_41_left_ufo', 'rainbow_1_41_right_ufo',
+        'moonlight_2_04_doo_ufo', 'moonlight_2_15_flamer_ufo',
+        'rainbow_goal_1_ufo', 'rainbow_goal_2_batafire_ufo',
+        'peppermint_7_09_bonkers_ufo', 'peppermint_7_10_bonkers_ufo',
+    ),
 }
 
 
@@ -151,6 +172,7 @@ def _abilities_before_progression_migration(raw: bytes) -> bytes:
     assert rows['Beam']['safe_to_gate'] is True
     rows['Beam']['safe_to_gate'] = False
     return (json.dumps(rows, indent=2) + '\n').encode()
+
 
 def test_canonical_tracked_text_and_private_packet_hashes_stay_separate():
     evidence = json.loads(EVIDENCE.read_text(encoding='utf-8'))
@@ -175,8 +197,13 @@ def test_canonical_tracked_text_and_private_packet_hashes_stay_separate():
             rows = json.loads(raw)
             assert {key for key, row in rows.items() if 'parent_copy_audit' in row} == set(
                 ENCOUNTER_PARENT_COPY_AUDITS)
-            rows = {key: {prop: value for prop, value in row.items() if prop not in {'parent_copy_audit', 'encounter_copy_audit'}}
-                    for key, row in rows.items() if row['kind'] not in {'boss', 'encounter_output'}}
+            rows = {
+                key: {
+                    prop: value for prop, value in row.items()
+                    if prop not in {'parent_copy_audit', 'encounter_copy_audit'}
+                }
+                for key, row in rows.items() if row['kind'] not in {'boss', 'encounter_output'}
+            }
             raw = (json.dumps(rows, indent=2) + '\n').encode()
         if name == 'data/items.json':
             from .support.phone_activation_history import items_before_phone

@@ -26,10 +26,10 @@ def test_saved_audit_matches_normalized_surfaces_without_declaring_completion():
                          / 'dev-docs/legacy-ability-surface-audit.json').read_text())
     assert record == build_audit()
     assert not record['complete']
-    assert record['counts'] == {'installed_witness': 29, 'lever_item': 9, 'normal_movement': 224,
-                                'policy_scoped_witness': 2, 'declared_normal_alternative': 5,
+    assert record['counts'] == {'installed_witness': 31, 'lever_item': 9, 'normal_movement': 224,
+                                'declared_normal_alternative': 5,
                                 'unresolved_action_context': 145}
-    assert record['policy_fallback_targets'] == ['bomb_517_chocolate', 'bomb_733_yellow', 'switch_310_mustard_map']
+    assert record['policy_fallback_targets'] == ['bomb_733_yellow']
     assert 'switch_533_room16' not in record['policy_fallback_targets']
 
 
@@ -97,6 +97,7 @@ def test_declared_normal_alternative_does_not_replace_installed_target_classific
 ])
 def test_normal_movement_does_not_discharge_a_required_action(monkeypatch, requirement):
     calls = []
+
     def denied(*args):
         calls.append(args)
         return False
@@ -134,26 +135,15 @@ def test_obstacle_fallback_cli_distinguishes_catalog_mapping_from_approval(monke
     assert "single tile candidate; not a verified physical port" in pending
     assert "declared normal alternative" in report.lower() and "no physical proof claimed" in report
     policy = report.split("## Policy-scoped permissive fallbacks", 1)[1]
-    for target, label, address, room in (
-        ("bomb_517_chocolate", "Cabbage Cavern 3-06 - Spray Paint #12 Chest", 3960511, "n517"),
-        ("switch_310_mustard_map", "Mustard Mountain Map - Big Chest", 3960205, "n310"),
-        ("bomb_733_yellow", "Carrot Castle 5-16 - Spray Paint #2 Chest", 3960501, "n733"),
-    ):
-        line, = (row for row in policy.splitlines() if target in row and f"({address})" in row)
-        assert label in line and f"| {room} |" in line
-        assert "Retained when no reviewed scope applies" in line
-    assert "`hub4_crash_entry` (Advanced-only)" in policy
+    line, = (
+        row for row in policy.splitlines()
+        if "bomb_733_yellow" in row and "(3960501)" in row
+    )
+    assert "Carrot Castle 5-16 - Spray Paint #2 Chest" in line and "| n733 |" in line
+    assert "Retained when no reviewed scope applies" in line
+    for graduated in ("bomb_517_chocolate", "switch_310_mustard_map"):
+        assert graduated not in policy
     scopes = policy.split("### Admission scopes and evidence needed", 1)[1]
-    chocolate, = (row for row in scopes.splitlines() if row.startswith("| `bomb_517_chocolate`"))
-    assert all(term in chocolate for term in (
-        "`WADDLE_DOO`", "`STATUE:353906`", "Completely Random with enabled world-statue mask",
-        "`hub2_statues_entry`", "shielded Bomb Block", "repeatable legal acquisition",
-    ))
-    mustard, = (row for row in scopes.splitlines() if row.startswith("| `switch_310_mustard_map`"))
-    assert all(term in mustard for term in (
-        "`SIR_KIBBLE`: Cutter", "`mustard_map_hub4_live_cutter`", "0x088B6908",
-        "`ability_randomization_no_ability_weight=100`", "`minimum_health=6`", "before it closes",
-    ))
     yellow, = (row for row in scopes.splitlines() if row.startswith("| `bomb_733_yellow`"))
     assert all(term in yellow for term in (
         "`SPARKY`: UFO", "`carrot_yellow_cupid`", "guaranteed `SPARKY`: Cupid",
@@ -178,6 +168,7 @@ def test_pending_audit_has_explicit_missing_native_mapping(monkeypatch):
     })
     assert "n512 → unresolved" in tool.audit_pending_fallbacks()
 
+
 def test_obstacle_check_mapping_refuses_a_same_room_wrong_check_and_the_wrong_rom():
     from ..tools import audit_priority_obstacle_rules as tool
 
@@ -189,7 +180,6 @@ def test_obstacle_check_mapping_refuses_a_same_room_wrong_check_and_the_wrong_ro
     assert tool._physical_check_endpoint("MAJOR_CHEST_CABBAGE_CAVERN", 176, chests, goals)[0] == "No exact award record"
     with pytest.raises(ValueError, match="retail ROM"):
         tool._index_check_records("0" * 40)
-
 
 
 def test_generated_location_scope_skips_are_audited_without_claiming_normal(monkeypatch, tmp_path):
@@ -238,8 +228,8 @@ def test_generated_location_scope_skips_are_audited_without_claiming_normal(monk
     monkeypatch.setattr(logic_aware_shuffle, "constrain_shuffled_abilities", historical)
     profiles = (
         (1062, 0, 0, 55, 1, {3960501}),
-        (252, 2, 0, 100, 1, {3960205, 3960501}),
-        (1062, 1, 1, 80, 0, {3960205, 3960501, 3960511}),
+        (252, 2, 0, 100, 1, {3960501}),
+        (1062, 1, 1, 80, 0, {3960501}),
     )
     for seed, mode, statues, weight, rooms, expected_fallbacks in profiles:
         out = tmp_path / f"{seed}-{mode}"
@@ -258,16 +248,13 @@ def test_generated_location_scope_skips_are_audited_without_claiming_normal(monk
             assert set(k for k, (kind, _) in coverage.items() if kind == "unverified owner-only fallback") == (
                 expected_fallbacks
             )
-            assert coverage[3960511] == (
-                ("unverified owner-only fallback", True) if mode == 1 else ("installed witness", False)
-            )
+            assert coverage[3960511] == ("installed witness", False)
             # Candidate/replay uses a real persisted ROM fuse marker, not a
             # permissive owner-only fallback masquerading as Normal.
             if seed == 252:
                 assert getattr(mw.worlds[1], "_candy912_linked_west_fuse")
                 assert CANDY_FUSE.LOCATION in rows
                 assert coverage[3960575] == ("installed witness", True)
-
 
 
 def _historical_shuffle(select, *args, **kwargs):
@@ -296,7 +283,9 @@ def test_diagnostic_only_chocolate_closure_refuses_otherwise_beatable_archive(mo
     from functools import partial
 
     original_select = logic_aware_shuffle.constrain_shuffled_abilities
-    monkeypatch.setattr(logic_aware_shuffle, "constrain_shuffled_abilities", partial(_historical_shuffle, original_select))
+    monkeypatch.setattr(
+        logic_aware_shuffle, "constrain_shuffled_abilities", partial(_historical_shuffle, original_select),
+    )
     monkeypatch.setattr(traversal_rules, "install_extra_traversal_rules", omit_legacy_fallback)
     monkeypatch.setattr(check_accessibility, "validate_all_checks", observe_audit)
     options = dict(ability_randomization_mode=1, ability_randomization_statues=1,

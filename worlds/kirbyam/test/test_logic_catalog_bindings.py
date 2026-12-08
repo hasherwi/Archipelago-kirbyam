@@ -111,8 +111,21 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
     bonkers_ufo = "peppermint_7_07_bonkers_ufo"
     throw = "rainbow_goal_2_giant_rocky_throw"
     frosty = "moonlight_2_01_frosty_missile"
+    added_routes = {
+        "mustard_map_ice", "mustard_map_fighter_1hp", "olive_goal_2_fighter_1hp",
+        "olive_goal_2_crash",
+        "fuse_323_crash_cannon", "fuse_502_crash_cannon", "fuse_827_crash_cannon",
+        "rainbow_1_41_left_missile", "rainbow_1_41_left_ufo",
+        "rainbow_1_41_right_missile", "rainbow_1_41_right_ufo", "rainbow_1_41_right_throw",
+        "moonlight_2_04_doo_ufo", "moonlight_2_15_flamer_missile", "moonlight_2_15_flamer_ufo",
+        "rainbow_goal_1_missile", "rainbow_goal_1_ufo", "rainbow_goal_1_throw",
+        "rainbow_goal_2_batafire_missile", "rainbow_goal_2_batafire_ufo",
+        "peppermint_7_07_bonkers_missile",
+        "peppermint_7_09_bonkers_missile", "peppermint_7_09_bonkers_ufo",
+        "peppermint_7_10_bonkers_missile", "peppermint_7_10_bonkers_ufo",
+    }
     routes = {name: deepcopy(rule) for name, rule in routes.items()
-              if name not in {key, race, ufo, bonkers_ufo, throw, frosty}}
+              if name not in {key, race, ufo, bonkers_ufo, throw, frosty} | added_routes}
     chocolate, = (rule["reviewed_graph_sources"] for rule in
                   routes["cabbage_chocolate_carry"]["all_of"] if "reviewed_graph_sources" in rule)
     assert chocolate["target"] == "bomb_517_chocolate"
@@ -124,11 +137,21 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
     code = next(code for code, item in data.items.items() if item.label == "Missile Ability")
     items = dict(items)
     ufo_code = next(code for code, item in data.items.items() if item.label == "UFO Ability")
-    assert items.pop(ufo_code) == (ufo, bonkers_ufo)
+    added_ufo = added_routes | {"carrot_5_13_local_source"}
+    assert set(items[ufo_code]) - {ufo, bonkers_ufo} == (added_ufo & set(items[ufo_code]))
+    assert items.pop(ufo_code)[:2] == (ufo, bonkers_ufo)
     throw_code = next(code for code, item in data.items.items() if item.label == "Throw Ability")
-    assert items.pop(throw_code) == (throw,)
+    assert items.pop(throw_code) == (throw, "rainbow_1_41_right_throw", "rainbow_goal_1_throw")
+    crash_code = next(code for code, item in data.items.items() if item.label == "Crash Ability")
+    items[crash_code] = tuple(name for name in items[crash_code] if name not in added_routes)
+    fighter_code = next(code for code, item in data.items.items() if item.label == "Fighter Ability")
+    items[fighter_code] = tuple(name for name in items[fighter_code] if name not in added_routes)
+    ice_code = next(code for code, item in data.items.items() if item.label == "Ice Ability")
+    items[ice_code] = tuple(
+        name for name in items[ice_code] if name not in (added_routes | {"carrot_5_13_local_source"})
+    )
     assert {key, race, frosty} <= set(items[code])
-    items[code] = tuple(name for name in items[code] if name not in {key, race, frosty})
+    items[code] = tuple(name for name in items[code] if name not in ({key, race, frosty} | added_routes))
     # Canonical semantic projection of the deleted standalone catalog.
     normalized = json.dumps([routes, items], sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(normalized).hexdigest() == (
@@ -175,7 +198,6 @@ def test_invalid_permission_binding_fails_validation(replacement) -> None:
     abilities["Ice"]["progression_permission"] = replacement
     with pytest.raises(ValueError, match="Invalid Kirby permission promotion"):
         traversal_rules._compile_progression_permissions(rooms, abilities)
-
 
 
 def test_ability_unlock_manifest_preserves_public_item_ids_and_labels() -> None:

@@ -52,7 +52,7 @@ def test_conditional_policy_preserves_base_rule_and_independent_entry(
     resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = target_row()
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
-    assert rules.target_applies(row, resolver) is applies
+    assert rules.target_applies(row, resolver)
     assert rules.static_extra_witness(resolver, advanced=True)
 
     def original_rule(state):
@@ -72,19 +72,18 @@ def test_conditional_policy_preserves_base_rule_and_independent_entry(
         multiworld=SimpleNamespace(get_location=get_location),
     )
     rules.install_extra_traversal_rules(world)
-    assert looked_up == ([(data.locations[LOCATION].label, 1)] if applies else [])
-    if not applies:
-        assert target.access_rule is original_rule
+    assert looked_up == [(data.locations[LOCATION].label, 1)]
+    assert target.access_rule is not original_rule
     owned = set()
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned,
                             can_reach_region=lambda name, player: name in {OWNER, SOURCE_ROOM})
-    assert target.access_rule(state) is (not applies)
-    owned.add('Cutter Ability' if mode else 'Cutter Ability')
-    assert target.access_rule(state) is (not applies)
+    assert not target.access_rule(state)
+    owned.add('Cutter Ability')
+    assert not target.access_rule(state)
     state.can_reach_region = lambda name, player: name == UPSTREAM
-    assert target.access_rule(state)
+    assert target.access_rule(state) is applies
     owned.clear()
-    assert target.access_rule(state) is (not applies or not gating)
+    assert target.access_rule(state) is (applies and not gating)
     state.base_rule = False
     assert not target.access_rule(state)
 
@@ -106,21 +105,21 @@ def test_actual_world_only_map_and_unchanged_cutter_classification(
     assert incoming.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Mustard Mountain - Area Key'), prevent_sweep=True)
     assert incoming.access_rule(state)
-    assert target.access_rule(state) is (not applies or not gating)
-    item = world.create_item('Cutter Ability' if mode else 'Cutter Ability')
+    from ..conditional_routes import mustard_map_live_cutter_enabled
+    live_cutter = mustard_map_live_cutter_enabled(world, resolver)
+    assert target.access_rule(state) is ((applies and not gating) or live_cutter)
+    item = world.create_item('Cutter Ability')
     assert item.classification == ItemClassification.progression
     state.collect(item, prevent_sweep=True)
-    assert state.has(item.name, 1) and target.access_rule(state)
+    assert state.has(item.name, 1) and target.access_rule(state) is (applies or live_cutter)
     state.remove(item)
-    assert target.access_rule(state) is (not applies or not gating)
+    assert target.access_rule(state) is ((applies and not gating) or live_cutter)
     state.collect(item, prevent_sweep=True)
     # The scoped live statue requires independent Hub 4 reachability just
-    # like the finite route. Other nonmatching profiles keep their old rule.
-    live_cutter = (mode == 2 and weight == 100 and pool == ['Cutter']
-                   and statues == 1 and gating == area_keys == room_sanity == 0)
+    # like the finite route; without Hub 4 or Central access the target stays closed.
     for accessible in (OWNER, SOURCE_ROOM):
         state.can_reach_region = lambda name, player, accessible=accessible: name == accessible
-        assert target.access_rule(state) is (not (applies or live_cutter))
+        assert not target.access_rule(state)
         assert world.multiworld.get_entrance(f'{OWNER} -> {SOURCE_ROOM}', 1).access_rule(state)
         # The separate Normal entrance requires its independent Hub4 payload route.
         assert not incoming.access_rule(state)
@@ -204,11 +203,14 @@ def test_kernel_and_compiler_reject_widened_attack(mutation):
 
 
 def test_four_or_alternatives_exact_target_and_preserved_prior_graphs():
+    from ..traversal_data import room_traversal_graph
     row = target_row()
-    assert set(row['graphs']) == {'hub4_ufo_entry', 'hub4_crash_entry', 'hub4_cupid_entry', 'hub4_cutter_entry', 'hub4_kibble_cutter_entry'}
-    assert row['requires_any_guaranteed_source'] == [
-        {'source_key': 'TWISTER', 'abilities': ['UFO', 'Crash', 'Cupid', 'Cutter']},
-        {'source_key': 'SIR_KIBBLE', 'ability': 'Cutter'}]
+    assert set(row['graphs']) == {
+        'hub4_ufo_entry', 'hub4_crash_entry', 'hub4_cupid_entry', 'hub4_cutter_entry',
+        'hub4_kibble_cutter_entry', 'hub4_ice_entry', 'hub4_kibble_ice_entry',
+        'hub4_fighter_1hp_entry', 'hub4_kibble_fighter_1hp_entry', 'central_master',
+    }
+    assert 'requires_any_guaranteed_source' not in row
     expected = json.loads(EVIDENCE.read_text(encoding='utf-8'))['preserved_graph_sha256']
     assert set(expected) == {'hub4_ufo_entry', 'hub4_crash_entry', 'hub4_cupid_entry'}
     for key, digest in expected.items():
@@ -216,12 +218,28 @@ def test_four_or_alternatives_exact_target_and_preserved_prior_graphs():
     for ability in ('UFO', 'Crash', 'Cupid', 'Cutter'):
         resolver = policy(1, pool=[ability])
         assert rules.target_applies(row, resolver)
-        assert [rules.graph_succeeds(g, resolver, frozenset({f'{ability} Ability'}), True, retries=True)
-                for g in rules.target_graphs(row, False, advanced=True)] == [
-                    ability == 'UFO', ability == 'Crash', ability == 'Cupid', ability == 'Cutter', ability == 'Cutter']
+        by_name = {
+            name: rules.graph_succeeds(room_traversal_graph(TARGET, name, False), resolver,
+                                       frozenset({f'{ability} Ability'}), True, retries=True)
+            for name in row['graphs']
+        }
+        assert by_name == {
+            'hub4_ufo_entry': ability == 'UFO',
+            'hub4_crash_entry': ability == 'Crash',
+            'hub4_cupid_entry': ability == 'Cupid',
+            'hub4_cutter_entry': ability == 'Cutter',
+            'hub4_kibble_cutter_entry': ability == 'Cutter',
+            'hub4_ice_entry': False,
+            'hub4_kibble_ice_entry': False,
+            'hub4_fighter_1hp_entry': False,
+            'hub4_kibble_fighter_1hp_entry': False,
+            'central_master': False,
+        }
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+    historical_row = before_gsheet_playtest_target(row)
     for key, wrong in [('id', 'switch_other'), ('native_room', 533), ('kind', 'block'),
                        ('region', SOURCE_ROOM), ('location', 'MAJOR_CHEST_RAINBOW_ROUTE')]:
-        altered = deepcopy(row)
+        altered = deepcopy(historical_row)
         altered[key] = wrong
         with pytest.raises(ValueError, match='reviewed chest target'):
             _validate_target(altered)

@@ -37,7 +37,10 @@ def test_finite_cube_then_retained_ice_and_distinct_waddle(mode, gating):
         assert not g.evaluate(policy(mode, pool=['Ice']), frozenset(), True).reaches(END)
 
 
-@pytest.mark.parametrize('mode,pool,weight', [(0,None,0),(1,['Sword'],0),(2,['Ice','Sword'],0),(2,['Ice'],50),(2,['Ice'],100)])
+@pytest.mark.parametrize(
+    'mode,pool,weight',
+    [(0, None, 0), (1, ['Sword'], 0), (2, ['Ice', 'Sword'], 0), (2, ['Ice'], 50), (2, ['Ice'], 100)],
+)
 def test_native_wrong_possible_and_failed_grants_do_not_manufacture_ice(mode, pool, weight):
     assert not graph().evaluate(policy(mode, pool=pool, weight=weight), frozenset({'Ice Ability'}), False,
                                 allow_documented_retries=True).reaches(END)
@@ -56,7 +59,9 @@ def test_physical_lifetime_and_finite_resources_remain_required(mutation):
     elif mutation == 'spent_waddle':
         g = replace(g, starts=(Position('frozen_825_generated:arena', consumed=frozenset({'0x088CD318'})),))
     elif mutation == 'loss':
-        g = replace(g, routes=tuple(replace(r, loses_equipment=True) if r.target.endswith(':launch') else r for r in g.routes))
+        g = replace(
+            g, routes=tuple(replace(r, loses_equipment=True) if r.target.endswith(':launch') else r for r in g.routes),
+        )
     else:
         # Keep the lifetime declaration but put the source behind its own Ice barrier.
         g = replace(g, placements=tuple(replace(p, node=END) if p.lifetime else p for p in g.placements))
@@ -65,9 +70,9 @@ def test_physical_lifetime_and_finite_resources_remain_required(mutation):
 
 def test_standard_excludes_the_generated_graph():
     row = next(r for r in room_traversal_targets('block') if r['id'] == TARGET)
-    assert row['advanced_graphs'] == [WITNESS, 'fire_entry']
+    assert row['advanced_graphs'] == [WITNESS, 'fire_entry', 'crash_entry', 'fighter_1hp_entry']
     assert len(target_graphs(row, False)) == 4
-    assert len(target_graphs(row, False, advanced=True)) == 6
+    assert len(target_graphs(row, False, advanced=True)) == 8
     assert all(not any(p.lifetime == LIFE for p in g.placements) for g in target_graphs(row, False))
 
 
@@ -101,7 +106,8 @@ def test_actual_rule_requires_child_grant_and_independent_831_access(monkeypatch
 
 
 def test_fresh_prefix_preserves_original_ammunition_and_mechanisms():
-    record = json.loads((Path(__file__).resolve().parents[1] / 'dev-docs/frosty825-composition-prefix.json').read_text())
+    prefix_path = Path(__file__).resolve().parents[1] / 'dev-docs/frosty825-composition-prefix.json'
+    record = json.loads(prefix_path.read_text())
     assert record['inventory_id'] == 'room:825/template:0x088CD3F0/encounter:56/src/mr_frosty.c:762/type:166'
     assert record['suffix_addendum_sha256'] == 'a8407e9ce462385f260f5ef06b08cbcf0b719aae96b5d6527a8981e685840bd6'
     assert [c['health_percent'] for c in record['cases']] == [100, 500]

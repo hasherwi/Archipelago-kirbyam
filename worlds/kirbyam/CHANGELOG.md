@@ -8,6 +8,16 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Bug Fixes`
 - `### Internal Changes`
 
+## Unreleased
+
+### Improvements
+- **Expanded Ability & Playtest Traversal Logic:** Implemented all verified ability-check traversal routes from playtesting across Mustard Mountain Room 4-CHEST (`Ice` via Twister/Kibble and `MAJOR_CHEST_MUSTARD_MOUNTAIN` Phone helper alternative requiring a repeatable Goal Game), Cabbage Cavern Room 3-CHEST (`Master`), Carrot Castle Room 5-13 (`UFO`, `Ice`, `Smash`), Peppermint Palace Room 7-15 (`Crash`, `1-HP Fighter`), and all 12 metal block targets (`Hammer`, `Missile`, `Smash`, `UFO`, `Burning`, Snooter/Sparky `Throw` object routes, and Standard `<= 3` vs Advanced `> 3` post-clear Central Master stand carry tiers) (Issue #1058).
+- **Advanced Fuse Cannon & 1-HP Fighter Routes:** Added Advanced-only Crash fuse cannon routes for `fuse_323`, `fuse_502`, and `fuse_827` (Issue #1043), and Advanced-only 1-HP Fighter Giga Force Blast routes for `switch_310_mustard_map` and `frozen_825_sound_effects` (Issue #1112).
+
+### Internal Changes
+- Generalized post-clear Central Master stand (`CENTRAL_MASTER_STAND:088B4C88`) source validation across registered target profiles in `master_source.py`, `traversal.py`, `traversal_data.py`, and `traversal_source_scopes.json`.
+- Reduced `policy_fallback_targets` in `dev-docs/ranged-completion-scope.json` to `["bomb_733_yellow"]` and regenerated `dev-docs/legacy-ability-surface-audit.json`.
+
 ## v1.0.0
 
 ### New Features

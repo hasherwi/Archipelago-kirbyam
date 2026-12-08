@@ -135,7 +135,10 @@ def test_one_target_ors_reviewed_source_access_alternatives_and_preserves_base_r
     simulate_stone_gating(monkeypatch)
     row = metal_row()
     assert "requires_guaranteed_source" not in row
-    assert set(row["graphs"]) == set(WITNESSES) | {"bonkers_carry", "short_fixed_bonkers_ufo"}
+    assert set(row["graphs"]) == set(WITNESSES) | {
+        "bonkers_carry", "short_fixed_bonkers_ufo",
+        "short_fixed_bonkers_missile", "short_fixed_bonkers_smash", "central_master",
+    }
     assert len([r for r in room_traversal_targets("metal") if r.get("exit") == TOP]) == 1
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     target = SimpleNamespace(access_rule=lambda state: state.base)

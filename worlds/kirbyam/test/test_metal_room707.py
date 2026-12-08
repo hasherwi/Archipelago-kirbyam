@@ -79,8 +79,9 @@ def test_exact_statue_policy_and_documented_retouch_only(
         assert result.retry_assumptions
     # This target is unconditional: unsupported policies cannot fall back to a
     # legacy permission-only exit. Mode1 feasibility may resample whole policies.
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     assert rules.target_applies(target_row(), resolver)
-    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (before_gsheet_playtest_target(target_row()),))
     assert rules.static_extra_witness(resolver) is (finite or (mode == 1 and pool == ["Smash"]))
 
 
@@ -196,9 +197,10 @@ def test_shuffled_selection_resamples_whole_policy_without_rewriting_sources(
                                                    include_passive_enemies=True) for seed in (0, 1))
     assert {key: value for key, value in wrong.items() if key != "seed"} == {
         key: value for key, value in good.items() if key != "seed"}
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     monkeypatch.setattr(logic_aware_shuffle, "PEG_ROUTES", ())
     monkeypatch.setattr(wheel_traversal, "static_wheel_witness", lambda _: True)
-    row = next(row for row in room_traversal_targets("metal") if row["id"] == target)
+    row = before_gsheet_playtest_target(next(row for row in room_traversal_targets("metal") if row["id"] == target))
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     calls: list[int] = []
 
@@ -217,8 +219,9 @@ def test_unsupported_statue_policy_rejects_or_stays_closed_without_fallback(
     monkeypatch: pytest.MonkeyPatch, accessibility: str,
 ) -> None:
     from Options import Accessibility
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
 
-    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (before_gsheet_playtest_target(target_row()),))
     resolver = policy(1, statues=True, pool=["Sword"])  # type: ignore[no-untyped-call]
     target = SimpleNamespace(access_rule=lambda state: True)
     world = SimpleNamespace(
@@ -251,7 +254,6 @@ def test_local_shuffled_doo_missile_reaches_exact_712_with_permission() -> None:
     assert graph.evaluate(resolver, owned, True, advanced_logic=False).reaches(endpoint)
     assert not graph.evaluate(resolver, frozenset(), True, advanced_logic=False).reaches(endpoint)
     assert not graph.evaluate(SourcePolicy({"mode": 0}), owned, True, advanced_logic=False).reaches(endpoint)
-
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 0), (1, 1)])
@@ -306,7 +308,7 @@ def test_east_statue_hammer_exact_712_generator_and_tracker(monkeypatch, tmp_pat
 
 
 @pytest.mark.parametrize("mode,statues,pool", [(0, False, ["Hammer"]), (1, True, ["Sword"]),
-                                              (2, False, ["Hammer"]), (2, True, ["Hammer"])])
+                                               (2, False, ["Hammer"]), (2, True, ["Hammer"])])
 def test_east_statue_hammer_707_rejects_wrong_and_live_grants(mode, statues, pool):
     graph = room_traversal_graph(TARGET, "east_statue_hammer")
     resolver = policy(mode, statues=statues, pool=pool, weight=0)
@@ -314,7 +316,6 @@ def test_east_statue_hammer_707_rejects_wrong_and_live_grants(mode, statues, poo
     assert grant.randomized or grant.guaranteed != {"Hammer"}
     target, = graph.required_targets
     assert not graph.evaluate(resolver, graph_items(graph), False, allow_documented_retries=True).reaches(target)
-
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])

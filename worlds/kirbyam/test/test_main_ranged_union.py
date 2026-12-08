@@ -30,8 +30,8 @@ def test_one_installed_goal2_rule_ors_all_four_independent_sources(
 ) -> None:
     row, = [r for r in room_traversal_targets('block') if r['id'] == TARGET]
     assert 'requires_guaranteed_source' not in row
-    assert len(row['graphs']) == 6
-    assert row['advanced_graphs'] == ['generated_ice', 'fire_entry']
+    assert len(row['graphs']) == 8
+    assert row['advanced_graphs'] == ['generated_ice', 'fire_entry', 'crash_entry', 'fighter_1hp_entry']
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
     resolver = policy(1, pool=[grant])
     target = SimpleNamespace(access_rule=lambda state: state.base_rule)
@@ -138,7 +138,10 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
             if row['id'] == TARGET:
                 assert before_radish617_targets([{'owner': region, 'target': row}]) == []
                 continue
-            if row['id'] in {'mirra_117_carrot', 'mirra_811_olive', 'normal_534_mustard_entry', 'normal_534_room15_entry', 'normal_815_vitality'}:
+            if row['id'] in {
+                'mirra_117_carrot', 'mirra_811_olive',
+                'normal_534_mustard_entry', 'normal_534_room15_entry', 'normal_815_vitality',
+            }:
                 from .support.mirra141_history import before_mirra141_targets
                 assert before_mirra141_targets([{'owner': region, 'target': {'region': region, **row}}]) == []
                 continue
@@ -175,18 +178,21 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
 
 
 def test_master719_projection_is_reversible_and_current_union_remains_complete() -> None:
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     row = next(r for r in room_traversal_targets('block') if r['id'] == 'bomb_719_room13')
     original = deepcopy(row)
     conditions = {
         'room5_entry': 'Beam', 'room5_fighter_entry': 'Fighter',
         'room5_sword_entry': 'Sword', 'room5_fire_entry': 'Fire',
+        'room5_ufo_entry': 'UFO', 'room5_ice_entry': 'Ice', 'room5_smash_entry': 'Smash',
     }
     assert set(row['graphs']) == {*conditions, 'central_master'}
     assert 'requires_guaranteed_source' not in row and 'requires_any_guaranteed_source' not in row
     for witness, ability in conditions.items():
         assert row['graphs'][witness]['requires_guaranteed_source'] == {
             'source_key': 'WADDLE_DOO', 'ability': ability}
-    restored = before_master719(row)  # Includes the exact full Master graph hash assertion.
+    projected = before_gsheet_playtest_target(row)
+    restored = before_master719(projected)  # Includes the exact full Master graph hash assertion.
     assert restored.pop('requires_guaranteed_source') == {
         'source_key': 'WADDLE_DOO', 'abilities': ['Beam', 'Fighter', 'Sword', 'Fire']}
     for witness in ('room5_entry', 'room5_fighter_entry'):
@@ -194,6 +200,8 @@ def test_master719_projection_is_reversible_and_current_union_remains_complete()
         restored['graphs'][witness]['requires_guaranteed_source'] = {
             'source_key': 'WADDLE_DOO', 'ability': conditions[witness]}
     restored['graphs']['central_master'] = deepcopy(row['graphs']['central_master'])
+    for witness in ('room5_ufo_entry', 'room5_ice_entry', 'room5_smash_entry'):
+        restored['graphs'][witness] = deepcopy(row['graphs'][witness])
     assert restored == row == original
     # The independent current full-catalog pin in test_normal404_evidence and
     # Master source/closure tests still cover all five installed alternatives.

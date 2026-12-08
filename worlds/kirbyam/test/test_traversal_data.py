@@ -224,6 +224,16 @@ def test_target_catalog_counts_and_provider_separation():
         "switch_310_hub4_live_cutter_return": frozenset({"Cutter"}),
         "switch_825_ufo_top_charge": frozenset({"UFO"}),
         "switch_825_fire_breath": frozenset({"Fire"}),
+        "switch_825_crash_viewport": frozenset({"Crash"}),
+        "switch_825_fighter_1hp_force_blast": frozenset({"Fighter"}),
+        "switch_310_ice_breath": frozenset({"Ice"}),
+        "switch_310_master_beam": frozenset({"Master"}),
+        "switch_310_fighter_1hp_force_blast": frozenset({"Fighter"}),
+        "bomb_517_master_beam": frozenset({"Master"}),
+        "bomb_719_ufo_shot": frozenset({"UFO"}),
+        "bomb_719_ice_breath": frozenset({"Ice"}),
+        "bomb_719_smash_attack": frozenset({"Smash"}),
+        "metal_master_slash": frozenset({"Master"}),
         "bomb_708_right_c_burning": frozenset({"Burning"}),
         "frozen_enemy_hit": frozenset({"Ice"}),
         "heave_ho_pull": frozenset({"Normal"}),
@@ -545,7 +555,6 @@ def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
             assert peg.access_rule(state_at_peg) is expected
 
 
-
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
 def test_candy_east_fixed_hammer_reaches_sound_player_and_vitality_sides(tmp_path, monkeypatch, gating, keys):
     from .test_cutter_progression import _generate
@@ -621,7 +630,9 @@ def _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys):
 
         for wrong in (SourcePolicy(raw, include_statues=False), policy(1, statues=True, pool=["Smash"]),
                       policy(2, statues=True, pool=["Hammer"]), policy(2, statues=True, pool=["Hammer"], weight=100)):
-            assert not hammer.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(peg_press.target)
+            assert not hammer.evaluate(
+                wrong, owned, bool(gating), allow_documented_retries=True,
+            ).reaches(peg_press.target)
 
     smash_policy = policy(1, statues=True, pool=["Smash"])
     assert smash.evaluate(smash_policy, frozenset({"Smash Ability"}), bool(gating),
@@ -702,7 +713,9 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypat
             resolver, owned, bool(gating), advanced_logic=False).reaches(peg_press.target)
         for wrong in (policy(0), policy(1, pool=["Smash"]), policy(1, pool=["Hammer"], weight=100),
                       policy(2, pool=["Hammer"])):
-            assert not graph.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(peg_press.target)
+            assert not graph.evaluate(
+                wrong, owned, bool(gating), allow_documented_retries=True,
+            ).reaches(peg_press.target)
 
         with monkeypatch.context() as cut:
             cut.setattr(peg, "access_rule", lambda _: False)
@@ -744,10 +757,12 @@ def _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys):
         assert chest.parent_region.name == prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_09"
         assert peg.can_reach(state) and chest.can_reach(state)
         owned = items | {"Hammer Ability"}
-        reach = lambda items, room=central: SimpleNamespace(
-            has=lambda name, player: name in items,
-            can_reach_region=lambda name, player: name == room,
-        )
+
+        def reach(items, room=central):
+            return SimpleNamespace(
+                has=lambda name, player: name in items,
+                can_reach_region=lambda name, player: name == room,
+            )
         assert peg.access_rule(reach(owned))
         for missing in items:
             assert not peg.access_rule(reach(owned - {missing}))

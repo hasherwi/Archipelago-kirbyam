@@ -100,9 +100,9 @@ class TestRangedCompletionContract(unittest.TestCase):
 
     def test_chocolate_and_sound_effects_remain_separate_or_witnesses(self) -> None:
         rows = {row["id"]: row for row in REPORT["targets"]}
-        self.assertEqual(len(rows["bomb_517_chocolate"]["witnesses"]), 11)
+        self.assertEqual(len(rows["bomb_517_chocolate"]["witnesses"]), 12)
         sound = rows["frozen_825_sound_effects"]
-        self.assertEqual(len(sound["witnesses"]), 6)
+        self.assertEqual(len(sound["witnesses"]), 8)
         self.assertEqual(sound["target_source_conditions"], [])
         self.assertEqual(sound["public_fallback_profiles"], [])
         self.assertEqual(rows["bomb_538_beam_left_exit"]["public_fallback_profiles"], [])
@@ -115,12 +115,18 @@ class TestRangedCompletionContract(unittest.TestCase):
         self.assertEqual(row["public_fallback_profiles"], [])
         self.assertNotIn(target["id"], CONTRACT["policy_fallback_targets"])
         self.assertEqual(set(target["graphs"]), {
-            "room5_entry", "room5_fighter_entry", "room5_sword_entry", "room5_fire_entry", "central_master"})
+            "room5_entry", "room5_fighter_entry", "room5_sword_entry", "room5_fire_entry",
+            "room5_ufo_entry", "room5_ice_entry", "room5_smash_entry", "central_master",
+        })
         for keys in (False, True):
+            from worlds.kirbyam.traversal_data import room_traversal_graph
             graphs = traversal_rules.target_graphs(target, keys)
-            self.assertEqual([graph.required_guaranteed_source for graph in graphs], [
-                ("WADDLE_DOO", ability) for ability in ("Beam", "Fighter", "Sword", "Fire")] + [None])
-            master = graphs[-1]
+            self.assertEqual(
+                {g.required_guaranteed_source for g in graphs},
+                {("WADDLE_DOO", ability) for ability in ("Beam", "Fighter", "Sword", "Fire", "UFO", "Ice", "Smash")}
+                | {None},
+            )
+            master = room_traversal_graph(target["id"], "central_master", keys)
             owned = graph_items(master)
             self.assertIn(CENTRAL_RETURN_EVENT, owned)
             for policy in PUBLIC.values():
@@ -141,7 +147,7 @@ class TestRangedCompletionContract(unittest.TestCase):
         self.assertNotIn(target["id"], CONTRACT["policy_fallback_targets"])
         row = next(row for row in REPORT["targets"] if row["id"] == target["id"])
         self.assertEqual(row["witnesses"], ["upper_left_entry", "upper_left_normal_slide"])
-        self.assertEqual(len(CONTRACT["policy_fallback_targets"]), 3)
+        self.assertEqual(len(CONTRACT["policy_fallback_targets"]), 1)
         access = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT"})
         wrong = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_27",
                            "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT",

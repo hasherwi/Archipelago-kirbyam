@@ -23,5 +23,15 @@
       "check": "MINOR_CHEST_SPRAY_PAINT_14",
       "check_route": ["REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT"]
     }
+  ],
+  "phone_alternative_checks": [
+    {
+      "check": "MAJOR_CHEST_MUSTARD_MOUNTAIN",
+      "region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST",
+      "native_room": 310,
+      "traversal_target": "switch_310_mustard_map",
+      "requires_repeatable_goal_game": true,
+      "note": "Normal + R helper summon in Room 310 triggers the Mustard Mountain Map switch (#1058 Sheet row 3960205). Requires Phone a Friend and an independently reachable repeatable Goal Game refill."
+    }
   ]
 }

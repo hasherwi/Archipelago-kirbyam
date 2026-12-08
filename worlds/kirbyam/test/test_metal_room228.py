@@ -21,7 +21,11 @@ def joint_graph() -> TraversalGraph:
 
 def test_one_fail_closed_target_leaves_rope_check_and_ordinary_exits_unchanged() -> None:
     row, = (row for row in room_traversal_targets("metal") if row["id"] == "metal_228_chest")
-    assert set(row["graphs"]) == {"bonkers_joint", "copy_room_statues", "bonkers_stock_short"}
+    assert set(row["graphs"]) == {
+        "bonkers_joint", "copy_room_statues", "bonkers_stock_short",
+        "bonkers_short_burning", "bonkers_short_missile", "bonkers_short_smash", "bonkers_short_ufo",
+        "central_master",
+    }
     assert row["location"] == LOCATION and "requires_guaranteed_source" not in row
     assert LOCATION in data.regions[OWNER].locations
     assert "MINOR_CHEST_PEPPERMINT_PALACE_7_09_OBJECT_02" in data.regions[OWNER].locations

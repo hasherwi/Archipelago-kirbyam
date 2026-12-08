@@ -12,6 +12,10 @@ from ..traversal_data import _room_catalog, room_traversal_graph
 from .test_traversal import policy
 
 ADVANCED = {('fuse_126', 'lower_entry_crash'),
+            ('fuse_323', 'cannon_entry_crash'),
+            ('fuse_502', 'local_crash'),
+            ('fuse_827', 'upper_entry_crash'),
+            ('frozen_825_sound_effects', 'crash_entry'),
             ('switch_533_room16', 'hub4_crash_entry'),
             ('switch_310_mustard_map', 'hub4_crash_entry')}
 
@@ -82,9 +86,23 @@ def test_all_crash_capable_catalog_routes_explicitly_advanced(area_keys):
                 assert name in row.get('advanced_graphs', ())
                 assert graph not in rules.target_graphs(row, area_keys)
             if name in row.get('advanced_graphs', ()):
-                assert (row['id'], name) in ADVANCED | {('switch_533_room16', 'hub4_magic_entry'),
-                                                         ('frozen_825_sound_effects', 'generated_ice'),
-                                                         ('frozen_825_sound_effects', 'fire_entry')}
+                assert (row['id'], name) in ADVANCED | {
+                    ('switch_533_room16', 'hub4_magic_entry'),
+                    ('frozen_825_sound_effects', 'generated_ice'),
+                    ('frozen_825_sound_effects', 'fire_entry'),
+                    ('frozen_825_sound_effects', 'fighter_1hp_entry'),
+                    ('switch_310_mustard_map', 'hub4_fighter_1hp_entry'),
+                    ('switch_310_mustard_map', 'hub4_kibble_fighter_1hp_entry'),
+                    ('metal_557_goal1_tomato', 'central_master'),
+                    ('metal_176_goal2_drink', 'central_master'),
+                    ('metal_537_beginning_notes', 'central_master'),
+                    ('metal_742_sparerib', 'central_master'),
+                    ('metal_742_lower_to_warp', 'central_master'),
+                    ('metal_205_to_209_top', 'central_master'),
+                    ('metal_228_chest', 'central_master'),
+                    ('metal_229_left1up', 'central_master'),
+                    ('metal_216_chest', 'central_master'),
+                }
     assert found == ADVANCED
 
 
@@ -103,11 +121,15 @@ def test_static_and_installed_rules_agree_without_fallback_leak(monkeypatch, tar
     options = SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
                               advanced_logic=AdvancedLogic(int(advanced)),
                               accessibility=Accessibility(Accessibility.option_minimal))
-    world = SimpleNamespace(player=1, options=options, _enemy_copy_ability_policy=source.policy,
-                            _ability_gating_enabled=lambda: False, _area_keys_enabled=lambda: False,
-                            multiworld=SimpleNamespace(get_location=lambda *args: target,
-                              get_entrance=lambda *args: target, get_region=lambda *args: object(),
-                              register_indirect_condition=lambda *args: None))
+    world = SimpleNamespace(
+        player=1, options=options, _enemy_copy_ability_policy=source.policy,
+        _ability_gating_enabled=lambda: False, _area_keys_enabled=lambda: False,
+        multiworld=SimpleNamespace(
+            get_location=lambda *args: target,
+            get_entrance=lambda *args: target, get_region=lambda *args: object(),
+            register_indirect_condition=lambda *args: None,
+        ),
+    )
     rules.install_extra_traversal_rules(world)
     state = SimpleNamespace(has=lambda *args: True, can_reach_region=lambda *args: True)
     assert target.access_rule(state) is advanced
@@ -150,12 +172,14 @@ def test_assignment_resampling_uses_selected_logic(monkeypatch, advanced):
     monkeypatch.setattr(wheel_traversal, 'static_wheel_witness', lambda policy: True)
     monkeypatch.setattr(logic_aware_shuffle, 'assignment_has_peg_witness', lambda row, policy, **kwargs: True)
     seen = []
+
     def witness(policy, *, advanced=False):
         seen.append((policy.policy['seed'], advanced))
         return advanced or policy.policy['seed'] == 2
     monkeypatch.setattr(rules, 'static_extra_witness', witness)
-    chosen = logic_aware_shuffle.select_source_assignment(first, lambda: second, False,
-                                                  max_attempts=2, advanced=advanced)
+    chosen = logic_aware_shuffle.select_source_assignment(
+        first, lambda: second, False, max_attempts=2, advanced=advanced,
+    )
     assert chosen is (first if advanced else second)
     assert seen == ([(1, True)] if advanced else [(1, False), (2, False)])
 
@@ -188,16 +212,21 @@ def test_invalid_advanced_graph_marker_rejected():
 def test_historical_projection_only_removes_exact_logic_annotations():
     from copy import deepcopy
     from .support.advanced_crash_history import before_advanced_crash, MARKERS, ROOM16_POLICY_METADATA
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     for row in rules.extra_traversal_targets():
         original = deepcopy(row)
-        projected = before_advanced_crash(row)
+        gsheet_projected = before_gsheet_playtest_target(row)
+        projected = before_advanced_crash(gsheet_projected)
         if row['id'] in MARKERS:
             projected['advanced_graphs'] = MARKERS[row['id']]
         if row['id'] == 'switch_533_room16':
             projected.update(ROOM16_POLICY_METADATA)
             projected['graphs']['hub4_ice_entry'] = deepcopy(row['graphs']['hub4_ice_entry'])
             projected['requires_guaranteed_source']['abilities'].append('Ice')
-        assert projected == row == original
+        assert projected == gsheet_projected
+        if row is original:
+            pass
+        assert row == original
     for marker in ([], ['unknown'], ['hub4_crash_entry', 'hub4_crash_entry']):
         with pytest.raises(AssertionError):
             before_advanced_crash({'id': 'switch_533_room16', 'advanced_graphs': marker})

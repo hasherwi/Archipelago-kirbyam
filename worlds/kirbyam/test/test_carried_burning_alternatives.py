@@ -130,7 +130,14 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
 ) -> None:
     simulate_burning_gating(monkeypatch)
     row = row_for(target)
-    assert len(set(row["graphs"]) - {"west_statue_smash"}) == 3
+    expected_counts = {
+        "metal_141_left_forward": 7,
+        "metal_141_left_reverse": 3,
+        "metal_141_right_forward": 8,
+        "metal_742_sparerib": 8,
+        "metal_742_lower_to_warp": 8,
+    }
+    assert len(set(row["graphs"]) - {"west_statue_smash"}) == expected_counts[target]
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     resolver = policy(1, statues=False, pool=["Hammer"])  # type: ignore[no-untyped-call]
     # Local Flamer cannot supply Burning, while excluded statues retain native Burning.

@@ -84,15 +84,13 @@ def _expand_graph_parts(expanded: dict[str, Any], graph_parts: Mapping[str, Any]
             expanded.setdefault(field, []).extend(deepcopy(part.get(field, [])))
 
 
-def compile_room_graph(
-    payload: Mapping[str, Any], source_sets: Mapping[str, Any], *, area_keys: bool = False,
-    graph_parts: Mapping[str, Any] | None = None, advanced: bool = False, require_inventory: bool = False,
-) -> TraversalGraph:
-    """Expand physical placements without changing their identity or retry policy."""
-    expanded = deepcopy(dict(payload))
-    _expand_graph_parts(expanded, graph_parts)
-    sources = expanded.setdefault("sources", [])
-    nodes = {node["id"]: node["native_room"] for node in expanded["nodes"]}
+def _expand_room_source_sets(
+    expanded: dict[str, Any], source_sets: Mapping[str, Any], nodes: Mapping[str, Any],
+) -> list[Any]:
+    raw_sources = expanded.setdefault("sources", [])
+    if not isinstance(raw_sources, list):
+        raise ValueError("Traversal sources must be a list")
+    sources: list[Any] = raw_sources
     for reference in expanded.pop("source_sets", ()):
         key, node = reference["id"], reference["node"]
         if key not in source_sets:
@@ -111,40 +109,60 @@ def compile_room_graph(
             if "retry_evidence" in reference:
                 source["retry_evidence"] = reference["retry_evidence"]
             sources.append(source)
+    return sources
+
+
+def _bind_inventory_source_identities(sources: list[Any]) -> None:
     physical_identities: dict[str, str] = {}
     identity_placements: dict[str, str] = {}
     prototype_instance_modes: dict[str, bool] = {}
     for source in sources:
         alternative = inventory_alternative_group(source)
         inventory_id = source.get("inventory_id") if alternative is None else alternative["id"]
-        if inventory_id is not None:
-            suffix = generation_instance_suffix(source)
-            explicit = bool(suffix)
-            if inventory_id in prototype_instance_modes and prototype_instance_modes[inventory_id] != explicit:
-                raise ValueError("Generated prototype cannot mix implicit and explicit instances")
-            prototype_instance_modes[inventory_id] = explicit
-            physical_id = inventory_id + suffix
-            identity = source.get("id") or physical_id
-            if physical_id in physical_identities and physical_identities[physical_id] != identity:
-                raise ValueError("One physical source cannot have multiple consumption identities")
-            if identity in identity_placements and identity_placements[identity] != physical_id:
-                raise ValueError("Different physical sources cannot share one consumption identity")
-            identity_placements[identity] = physical_id
-            members = ([inventory_id] if alternative is None else
-                       alternative['exclusive_generation_group']['members'])
-            for member in members:
-                if member in prototype_instance_modes and prototype_instance_modes[member] != explicit:
-                    raise ValueError("Generated alternatives cannot mix implicit and explicit instances")
-                prototype_instance_modes[member] = explicit
-                member_id = member + suffix
-                if member_id in physical_identities and physical_identities[member_id] != identity:
-                    raise ValueError("Exclusive native alternatives cannot multiply physical supply")
-                physical_identities[member_id] = identity
-            physical_identities[physical_id] = identity
-            source["id"] = identity
-    expanded["sources"] = [resolve_inventory_source(source, nodes.get(source["node"]), advanced=advanced,
-                                                      require_inventory=require_inventory)
-                           for source in sources]
+        if inventory_id is None:
+            continue
+        suffix = generation_instance_suffix(source)
+        explicit = bool(suffix)
+        if inventory_id in prototype_instance_modes and prototype_instance_modes[inventory_id] != explicit:
+            raise ValueError("Generated prototype cannot mix implicit and explicit instances")
+        prototype_instance_modes[inventory_id] = explicit
+        physical_id = inventory_id + suffix
+        identity = source.get("id") or physical_id
+        if physical_id in physical_identities and physical_identities[physical_id] != identity:
+            raise ValueError("One physical source cannot have multiple consumption identities")
+        if identity in identity_placements and identity_placements[identity] != physical_id:
+            raise ValueError("Different physical sources cannot share one consumption identity")
+        identity_placements[identity] = physical_id
+        members = ([inventory_id] if alternative is None else
+                   alternative['exclusive_generation_group']['members'])
+        for member in members:
+            if member in prototype_instance_modes and prototype_instance_modes[member] != explicit:
+                raise ValueError("Generated alternatives cannot mix implicit and explicit instances")
+            prototype_instance_modes[member] = explicit
+            member_id = member + suffix
+            if member_id in physical_identities and physical_identities[member_id] != identity:
+                raise ValueError("Exclusive native alternatives cannot multiply physical supply")
+            physical_identities[member_id] = identity
+        physical_identities[physical_id] = identity
+        source["id"] = identity
+
+
+def compile_room_graph(
+    payload: Mapping[str, Any], source_sets: Mapping[str, Any], *, area_keys: bool = False,
+    graph_parts: Mapping[str, Any] | None = None, advanced: bool = False, require_inventory: bool = False,
+) -> TraversalGraph:
+    """Expand physical placements without changing their identity or retry policy."""
+    expanded = deepcopy(dict(payload))
+    _expand_graph_parts(expanded, graph_parts)
+    nodes = {node["id"]: node["native_room"] for node in expanded["nodes"]}
+    sources = _expand_room_source_sets(expanded, source_sets, nodes)
+    _bind_inventory_source_identities(sources)
+    expanded["sources"] = [
+        resolve_inventory_source(
+            source, nodes.get(source["node"], 0), advanced=advanced, require_inventory=require_inventory,
+        )
+        for source in sources
+    ]
     if not advanced:
         encounter_keys = {source.key for source in ABILITY_SOURCES if source.kind == "boss_spawned"}
         if any(source["source_key"] in encounter_keys for source in expanded["sources"]):
@@ -203,7 +221,8 @@ def _valid_live_statue_fixture(options: Any) -> bool:
     """Validate an exact option snapshot, not a predicate over wider profiles."""
     return (isinstance(options, dict)
             and set(options) == _LIVE_STATUE_TOGGLE_OPTIONS | {
-                "ability_randomization_mode", "ability_randomization_statues", "ability_randomization_no_ability_weight",
+                "ability_randomization_mode", "ability_randomization_statues",
+                "ability_randomization_no_ability_weight",
                 "enemy_health_multiplier", "minimum_health",
             }
             and all(type(value) is int for value in options.values())
@@ -265,6 +284,106 @@ def _validate_live_statue_carry(graph: TraversalGraph, ability: str, *, target: 
         raise ValueError(reject)
 
 
+def _conditional_activation_valid(
+    row: Mapping[str, Any], profile: Mapping[str, Any], condition: Mapping[str, Any], verify_grant: Any,
+) -> bool:
+    keys = set(condition)
+    if keys == {"physical_minor_check", "reviewed_source"}:
+        return (
+            condition["physical_minor_check"] is True and condition["reviewed_source"] == "missing"
+            and bool(row.get("location"))
+            and bool(row.get("requires_guaranteed_source") or row.get("requires_any_guaranteed_source"))
+        )
+    if keys == {"source_policy_mode", "source_policy_values"}:
+        values = condition["source_policy_values"]
+        return (type(condition["source_policy_mode"]) is int and condition["source_policy_mode"] in {0, 1, 2}
+                and isinstance(values, dict) and bool(values)
+                and all(isinstance(k, str) and k != "mode" and type(v) is int for k, v in values.items())
+                and ("room16_switch_timer_frames" not in values
+                     or 0 < values["room16_switch_timer_frames"] <= 0xFFFF))
+    if keys in ({"fixed_source_modes"}, {"fixed_source_modes", "requires_guaranteed_witness"}):
+        modes = condition["fixed_source_modes"]
+        return (isinstance(modes, list) and bool(modes)
+                and all(type(mode) is int and mode in {0, 1} for mode in modes)
+                and len(modes) == len(set(modes))
+                and (bool(row.get("exit")) if "requires_guaranteed_witness" not in condition else (
+                    bool(row.get("location")) and condition["requires_guaranteed_witness"] is True
+                )))
+    if keys == {"fixed_source_modes", "source_policy_values"}:
+        # A persisted literal zero opts new mode-2 worlds into the witnessed stock route.
+        # Old mode-2 data without a marker has no implied stock witness.
+        values = condition["source_policy_values"]
+        return (profile["contract"] == "mustard_room_4_16_stock_fire"
+                and row["id"] == "switch_533_room16" and bool(row.get("exit"))
+                and condition["fixed_source_modes"] == [2]
+                and isinstance(values, dict) and set(values) == {"room16_switch_timer_frames"}
+                and type(values["room16_switch_timer_frames"]) is int
+                and values["room16_switch_timer_frames"] == 0)
+    if keys == {"source_region", "live_statue", "fixture_options"}:
+        loc_key = row.get("location")
+        location = data.locations.get(loc_key) if isinstance(loc_key, str) else None
+        scoped_check = (row["kind"] == "switch" and not row.get("exit") and location is not None
+                        and location.category == LocationCategory.MAP_CHEST
+                        and location.parent_region == row["region"])
+        scoped_exit = row["kind"] == "wheel" and bool(row.get("exit")) and location is None
+        return (
+            (scoped_check or scoped_exit)
+            and type(row.get("native_room")) is int
+            and isinstance(condition["source_region"], str) and condition["source_region"] in data.regions
+            and _valid_live_statue_source(condition["live_statue"])
+            and _valid_live_statue_fixture(condition["fixture_options"])
+        )
+    if keys == {"source_region", "guaranteed_source", "policy_sha256", "fixture_options",
+                "fixture_only_options", "any_boolean_options", "physical_minor_check"}:
+        verify_grant(condition["guaranteed_source"])
+        checksum, options = condition["policy_sha256"], condition["fixture_options"]
+        return (condition["physical_minor_check"] is True and bool(row.get("location"))
+                and isinstance(condition["source_region"], str) and condition["source_region"] in data.regions
+                and isinstance(checksum, str) and len(checksum) == 64
+                and all(ch in "0123456789abcdef" for ch in checksum)
+                and isinstance(options, dict) and bool(options) and all(type(v) is int for v in options.values())
+                and all(isinstance(condition[field], list)
+                        and all(isinstance(k, str) and k in options for k in condition[field])
+                        and len(set(condition[field])) == len(condition[field])
+                        for field in ("fixture_only_options", "any_boolean_options"))
+                and not set(condition["fixture_only_options"]) & set(condition["any_boolean_options"]))
+    return False
+
+
+def _validate_conditional_witness(
+    row: Mapping[str, Any], condition: Mapping[str, Any], witness: Any,
+    verify_grant: Any, graph_parts: Mapping[str, Any] | None,
+) -> None:
+    if not isinstance(witness, dict) or "graph" not in witness or set(witness) - {"graph", "guaranteed_source"}:
+        raise ValueError(f"Invalid conditional route witness for {row['id']}")
+    if "guaranteed_source" in witness:
+        verify_grant(witness["guaranteed_source"])
+    raw_graph = witness["graph"]
+    if "live_statue" in condition:
+        placements = raw_graph.get("sources") if isinstance(raw_graph, dict) else None
+        if (not isinstance(placements, list) or len(placements) != 1 or not isinstance(placements[0], dict)
+                or placements[0].get("inventory_id") != condition["live_statue"]["inventory_id"]
+                or placements[0].get("source_key") != condition["live_statue"]["source_key"]
+                or placements[0].get("renewable") is not True
+                or not placements[0].get("retry_evidence")):
+            raise ValueError(f"Invalid conditional statue witness for {row['id']}")
+        graph = compile_room_graph(raw_graph, {}, require_inventory=True)
+    elif "fixed_source_modes" in condition:
+        graph = compile_room_graph(raw_graph, {}, graph_parts=graph_parts, require_inventory=True)
+        compile_room_graph(raw_graph, {}, area_keys=True, graph_parts=graph_parts, require_inventory=True)
+        if not graph.requires_fixed_grant or graph.access_region in {row["region"], row.get("exit")}:
+            raise ValueError(f"Mode-scoped route needs independent access and a fixed source for {row['id']}")
+    else:
+        graph = compile_traversal_graph(raw_graph)
+    node_rooms = {node.key: node.room for node in graph.nodes}
+    if "live_statue" in condition:
+        _validate_live_statue_carry(graph, condition["live_statue"]["ability"], target=row["id"])
+    if (graph.access_region not in data.regions or not graph.required_targets
+            or ("source_region" in condition and graph.access_region != condition["source_region"])
+            or any(node_rooms[target] != row["native_room"] for target in graph.required_targets)):
+        raise ValueError(f"Detached conditional witness for {row['id']}")
+
+
 def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
                                  graph_parts: Mapping[str, Any] | None = None) -> None:
     """Check profile syntax and the native endpoint before any slot uses it."""
@@ -285,99 +404,12 @@ def _validate_conditional_routes(row: Mapping[str, Any], seen: set[str], *,
             raise ValueError(f"Invalid or duplicate conditional route contract for {row['id']}")
         seen.add(profile["contract"])
         condition = profile["activation"]
-        if not isinstance(condition, dict):
-            raise ValueError(f"Invalid conditional route activation for {row['id']}")
-        if set(condition) == {"physical_minor_check", "reviewed_source"}:
-            valid = (condition["physical_minor_check"] is True and condition["reviewed_source"] == "missing"
-                     and bool(row.get("location")) and bool(row.get("requires_guaranteed_source")
-                                                          or row.get("requires_any_guaranteed_source")))
-        elif set(condition) == {"source_policy_mode", "source_policy_values"}:
-            values = condition["source_policy_values"]
-            valid = (type(condition["source_policy_mode"]) is int and condition["source_policy_mode"] in {0, 1, 2}
-                     and isinstance(values, dict) and bool(values)
-                     and all(isinstance(k, str) and k != "mode" and type(v) is int for k, v in values.items())
-                     and ("room16_switch_timer_frames" not in values
-                          or 0 < values["room16_switch_timer_frames"] <= 0xFFFF))
-        elif set(condition) in ({"fixed_source_modes"}, {"fixed_source_modes", "requires_guaranteed_witness"}):
-            modes = condition["fixed_source_modes"]
-            valid = (isinstance(modes, list) and bool(modes)
-                     and all(type(mode) is int and mode in {0, 1} for mode in modes)
-                     and len(modes) == len(set(modes))
-                     and (bool(row.get("exit")) if "requires_guaranteed_witness" not in condition else (
-                         bool(row.get("location")) and condition["requires_guaranteed_witness"] is True
-                     )))
-        elif set(condition) == {"fixed_source_modes", "source_policy_values"}:
-            # A persisted literal zero opts new mode-2 worlds into the witnessed stock route.
-            # Old mode-2 data without a marker has no implied stock witness.
-            values = condition["source_policy_values"]
-            valid = (profile["contract"] == "mustard_room_4_16_stock_fire"
-                     and row["id"] == "switch_533_room16" and bool(row.get("exit"))
-                     and condition["fixed_source_modes"] == [2]
-                     and isinstance(values, dict) and set(values) == {"room16_switch_timer_frames"}
-                     and type(values["room16_switch_timer_frames"]) is int
-                     and values["room16_switch_timer_frames"] == 0)
-        elif set(condition) == {"source_region", "live_statue", "fixture_options"}:
-            location = data.locations.get(row.get("location"))
-            scoped_check = (row["kind"] == "switch" and not row.get("exit") and location is not None
-                            and location.category == LocationCategory.MAP_CHEST
-                            and location.parent_region == row["region"])
-            scoped_exit = row["kind"] == "wheel" and bool(row.get("exit")) and location is None
-            valid = (
-                (scoped_check or scoped_exit)
-                and type(row.get("native_room")) is int
-                and isinstance(condition["source_region"], str) and condition["source_region"] in data.regions
-                and _valid_live_statue_source(condition["live_statue"])
-                and _valid_live_statue_fixture(condition["fixture_options"])
-            )
-        elif set(condition) == {"source_region", "guaranteed_source", "policy_sha256", "fixture_options",
-                                "fixture_only_options", "any_boolean_options", "physical_minor_check"}:
-            verify_grant(condition["guaranteed_source"])
-            checksum, options = condition["policy_sha256"], condition["fixture_options"]
-            valid = (condition["physical_minor_check"] is True and bool(row.get("location"))
-                     and isinstance(condition["source_region"], str) and condition["source_region"] in data.regions
-                     and isinstance(checksum, str) and len(checksum) == 64
-                     and all(ch in "0123456789abcdef" for ch in checksum)
-                     and isinstance(options, dict) and bool(options) and all(type(v) is int for v in options.values())
-                     and all(isinstance(condition[field], list)
-                             and all(isinstance(k, str) and k in options for k in condition[field])
-                             and len(set(condition[field])) == len(condition[field])
-                             for field in ("fixture_only_options", "any_boolean_options"))
-                     and not set(condition["fixture_only_options"]) & set(condition["any_boolean_options"]))
-        else:
-            valid = False
-        if not valid:
+        if not isinstance(condition, dict) or not _conditional_activation_valid(row, profile, condition, verify_grant):
             raise ValueError(f"Invalid conditional route activation for {row['id']}")
         if not isinstance(profile["witnesses"], list) or not profile["witnesses"]:
             raise ValueError(f"Missing conditional route witnesses for {row['id']}")
         for witness in profile["witnesses"]:
-            if not isinstance(witness, dict) or "graph" not in witness or set(witness) - {"graph", "guaranteed_source"}:
-                raise ValueError(f"Invalid conditional route witness for {row['id']}")
-            if "guaranteed_source" in witness:
-                verify_grant(witness["guaranteed_source"])
-            raw_graph = witness["graph"]
-            if "live_statue" in condition:
-                placements = raw_graph.get("sources") if isinstance(raw_graph, dict) else None
-                if (not isinstance(placements, list) or len(placements) != 1 or not isinstance(placements[0], dict)
-                        or placements[0].get("inventory_id") != condition["live_statue"]["inventory_id"]
-                        or placements[0].get("source_key") != condition["live_statue"]["source_key"]
-                        or placements[0].get("renewable") is not True
-                        or not placements[0].get("retry_evidence")):
-                    raise ValueError(f"Invalid conditional statue witness for {row['id']}")
-                graph = compile_room_graph(raw_graph, {}, require_inventory=True)
-            elif "fixed_source_modes" in condition:
-                graph = compile_room_graph(raw_graph, {}, graph_parts=graph_parts, require_inventory=True)
-                compile_room_graph(raw_graph, {}, area_keys=True, graph_parts=graph_parts, require_inventory=True)
-                if not graph.requires_fixed_grant or graph.access_region in {row["region"], row.get("exit")}:
-                    raise ValueError(f"Mode-scoped route needs independent access and a fixed source for {row['id']}")
-            else:
-                graph = compile_traversal_graph(raw_graph)
-            node_rooms = {node.key: node.room for node in graph.nodes}
-            if "live_statue" in condition:
-                _validate_live_statue_carry(graph, condition["live_statue"]["ability"], target=row["id"])
-            if (graph.access_region not in data.regions or not graph.required_targets
-                    or ("source_region" in condition and graph.access_region != condition["source_region"])
-                    or any(node_rooms[target] != row["native_room"] for target in graph.required_targets)):
-                raise ValueError(f"Detached conditional witness for {row['id']}")
+            _validate_conditional_witness(row, condition, witness, verify_grant, graph_parts)
 
 
 def _validate_graph_parts(graph_parts: Mapping[str, Any], source_sets: Mapping[str, Any],
@@ -416,14 +448,13 @@ def _validate_graphs(row: Mapping[str, Any], source_sets: Mapping[str, Any], gra
     for name, payload in graphs.items():
         graph = compile_room_graph(payload, source_sets, graph_parts=graph_parts, advanced=name in advanced,
                                    require_inventory=require_inventory)
-        from .master_source import CENTRAL_MASTER_SOURCE
-        if any(source.source_key == CENTRAL_MASTER_SOURCE for source in graph.placements) and (
-            row.get("id"), row.get("kind"), row.get("native_room"), row.get("region"), row.get("exit")
-        ) != (
-            "bomb_719_room13", "block", 719, "REGION_CARROT_CASTLE/ROOM_5_07",
-            "REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07",
-        ):
-            raise ValueError("Central Master witness belongs only to the lower719 entry")
+        from .master_source import CENTRAL_MASTER_PROFILES, CENTRAL_MASTER_SOURCE, central_master_profile_for_nodes
+        if any(source.source_key == CENTRAL_MASTER_SOURCE for source in graph.placements):
+            profile = central_master_profile_for_nodes(graph.nodes)
+            row_owner = (row.get("id"), row.get("kind"), row.get("native_room"),
+                         row.get("region"), row.get("exit"), row.get("location"))
+            if profile is None or row.get("id") not in CENTRAL_MASTER_PROFILES or row_owner != profile.owner_tuple():
+                raise ValueError("Central Master witness does not match a registered target owner")
         if name in renewable and (
             not graph.access_region or graph.access_region == row["region"]
             or not any(source.renewable and source.retry_evidence for source in graph.placements)
@@ -490,7 +521,7 @@ def _validate_source_condition(condition: Any) -> None:
         raise ValueError("Unsupported guaranteed-source applicability condition")
 
 
-def _validate_target(row: Mapping[str, Any]) -> None:
+def _validate_normal_target_invariants(row: Mapping[str, Any]) -> None:
     if row.get("id") == "normal_815_vitality":
         owner = "REGION_OLIVE_OCEAN/ROOM_6_CHEST_1"
         prefix = "normal_815_vitality:"
@@ -543,7 +574,11 @@ def _validate_target(row: Mapping[str, Any]) -> None:
                             (prefix + a, prefix + b, ["Normal"], True, "reset")
                             for a, b in (("hub4", "rainbow34"), ("lower_clear", arrival))]):
                 raise ValueError("Normal534 requires the reviewed finite-payload Hub4 prefix")
+
+
+def _validate_mirra_and_master_invariants(row: Mapping[str, Any]) -> None:
     from .master_source import MASTER719_CAPABILITY
+
     if any(route.get("capability") == MASTER719_CAPABILITY
            for graph in row.get("graphs", {}).values() for route in graph.get("routes", ())) and (
         row.get("id"), row.get("kind"), row.get("native_room"), row.get("region"), row.get("exit")
@@ -591,6 +626,11 @@ def _validate_target(row: Mapping[str, Any]) -> None:
             graph.get("access") != {"region": "REGION_OLIVE_OCEAN/ROOM_6_11"}
             or graph.get("sources") for graph in row.get("graphs", {}).values()):
         raise ValueError("Mirra811 requires independent native829 access without acquired equipment")
+
+
+def _validate_target(row: Mapping[str, Any]) -> None:
+    _validate_normal_target_invariants(row)
+    _validate_mirra_and_master_invariants(row)
     _validate_new_connection(row)
     if not isinstance(row.get("fail_closed", False), bool):
         raise ValueError("fail_closed must be a boolean")
@@ -655,6 +695,39 @@ def _bare_graph_reachable(graph: TraversalGraph, *, ignore_attacks: bool) -> set
         reached = expanded
 
 
+def _room16_witness_attacks(graph: TraversalGraph, source_key: str) -> set[str]:
+    if (not graph.placements or graph.unavailable_reason is not None
+            or graph.requires_fixed_grant or graph.requires_all_hub_switches
+            or any(start.equipped != "Normal" for start in graph.starts)
+            or any(source.source_key != source_key or source.source_choices
+                   or source.native_grants or source.renewable for source in graph.placements)):
+        raise ValueError("Room16 witness does not use the declared finite source")
+    attacks: set[str] = set()
+    equipment: set[str] = set()
+    for edge in graph.routes:
+        if edge.water_state != "dry" or edge.recover_dropped_ability or edge.opens:
+            raise ValueError(
+                "Room16 source proof does not support swimming, dropped equipment, or persistent gates"
+            )
+        if edge.capability is not None:
+            providers = (CAPABILITY_ABILITIES[edge.capability]
+                         if edge.allowed_abilities is None else edge.allowed_abilities)
+            if len(providers) != 1 or "Normal" in providers:
+                raise ValueError("Room16 attack must require one guaranteed source ability")
+            attacks.update(providers)
+        if edge.required_equipment is not None:
+            equipment.update(edge.required_equipment - {"Normal"})
+    if (not graph.required_targets <= _bare_graph_reachable(graph, ignore_attacks=False)
+            or graph.required_targets & _bare_graph_reachable(graph, ignore_attacks=True)):
+        raise ValueError("Room16 witness does not require an attack to reach its target")
+    if len(attacks) != 1 or not equipment <= attacks:
+        raise ValueError("Room16 witness must have a single consistent source ability")
+    if graph.required_guaranteed_source is not None and (
+            graph.required_guaranteed_source != (source_key, next(iter(attacks)))):
+        raise ValueError("Room16 witness source guard disagrees with its attack")
+    return attacks
+
+
 def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | None:
     """Explain only the exact Room 4-16 singleton-source diagnostic.
 
@@ -665,7 +738,8 @@ def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | No
         row = room_traversal_target("switch_533_room16")
     except KeyError as error:
         raise ValueError("Room16 catalog target changed") from error
-    if (row.get("kind") != "switch" or row.get("fail_closed") is not True or row.get("required_for_generation") is not False
+    if (row.get("kind") != "switch" or row.get("fail_closed") is not True
+            or row.get("required_for_generation") is not False
             or row.get("region") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
             or row.get("exit") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_16" or row.get("native_room") != 533
             or "requires_any_guaranteed_source" in row or row.get("enforce_standard_carry_limit")
@@ -684,33 +758,7 @@ def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | No
     all_abilities: set[str] = set()
     standard_abilities: set[str] = set()
     for name, graph in graphs.items():
-        if (not graph.placements or graph.unavailable_reason is not None
-                or graph.requires_fixed_grant or graph.requires_all_hub_switches
-                or any(start.equipped != "Normal" for start in graph.starts)
-                or any(source.source_key != source_key or source.source_choices
-                       or source.native_grants or source.renewable for source in graph.placements)):
-            raise ValueError("Room16 witness does not use the declared finite source")
-        attacks: set[str] = set()
-        equipment: set[str] = set()
-        for edge in graph.routes:
-            if edge.water_state != "dry" or edge.recover_dropped_ability or edge.opens:
-                raise ValueError("Room16 source proof does not support swimming, dropped equipment, or persistent gates")
-            if edge.capability is not None:
-                providers = (CAPABILITY_ABILITIES[edge.capability]
-                             if edge.allowed_abilities is None else edge.allowed_abilities)
-                if len(providers) != 1 or "Normal" in providers:
-                    raise ValueError("Room16 attack must require one guaranteed source ability")
-                attacks.update(providers)
-            if edge.required_equipment is not None:
-                equipment.update(edge.required_equipment - {"Normal"})
-        if (not graph.required_targets <= _bare_graph_reachable(graph, ignore_attacks=False)
-                or graph.required_targets & _bare_graph_reachable(graph, ignore_attacks=True)):
-            raise ValueError("Room16 witness does not require an attack to reach its target")
-        if len(attacks) != 1 or not equipment <= attacks:
-            raise ValueError("Room16 witness must have a single consistent source ability")
-        if graph.required_guaranteed_source is not None and (
-                graph.required_guaranteed_source != (source_key, next(iter(attacks)))):
-            raise ValueError("Room16 witness source guard disagrees with its attack")
+        attacks = _room16_witness_attacks(graph, source_key)
         all_abilities.update(attacks)
         if name not in advanced_graphs:
             standard_abilities.update(attacks)

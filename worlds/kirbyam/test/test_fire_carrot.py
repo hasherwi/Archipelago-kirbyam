@@ -212,18 +212,33 @@ def test_kernel_and_compiler_reject_widened_attack(mutation):
 def test_four_or_alternatives_exact_target_and_preserved_prior_graphs():
     row = target_row()
     assert set(row["graphs"]) == {
-        "room5_entry", "room5_fighter_entry", "room5_sword_entry", "room5_fire_entry", "central_master"}
+        "room5_entry", "room5_fighter_entry", "room5_sword_entry", "room5_fire_entry",
+        "room5_ufo_entry", "room5_ice_entry", "room5_smash_entry", "central_master",
+    }
     expected = json.loads(EVIDENCE.read_text())["preserved_graph_sha256"]
     assert set(expected) == {"room5_entry", "room5_fighter_entry", "room5_sword_entry"}
     for key, digest in expected.items():
         historical_graph = before_master719(row)["graphs"][key]
         assert hashlib.sha256(json.dumps(historical_graph, sort_keys=True).encode()).hexdigest() == digest
-    for ability in ("Beam", "Fighter", "Sword", "Fire"):
+    for ability in ("Beam", "Fighter", "Sword", "Fire", "UFO", "Ice", "Smash"):
         resolver = policy(1, pool=[ability])
         assert rules.target_applies(row, resolver)
-        outcomes = [rules.graph_succeeds(g, resolver, frozenset({f"{ability} Ability"}), True, retries=True)
-                    for g in rules.target_graphs(row, False)]
-        assert outcomes == [ability == "Beam", ability == "Fighter", ability == "Sword", ability == "Fire", False]
+        by_name = {
+            name: rules.graph_succeeds(room_traversal_graph(TARGET, name, False), resolver,
+                                       frozenset({f"{ability} Ability"}), True, retries=True)
+            for name in row["graphs"]
+        }
+        expected_outcomes = {
+            "room5_entry": ability == "Beam",
+            "room5_fighter_entry": ability == "Fighter",
+            "room5_sword_entry": ability == "Sword",
+            "room5_fire_entry": ability == "Fire",
+            "room5_ufo_entry": ability == "UFO",
+            "room5_ice_entry": ability == "Ice",
+            "room5_smash_entry": ability == "Smash",
+            "central_master": False,
+        }
+        assert by_name == expected_outcomes
     assert rules.target_applies(row, policy())  # Native Beam assignment is unchanged.
     for key, wrong in [("id", "bomb_other"), ("native_room", 517), ("kind", "switch"),
                        ("region", UPSTREAM), ("exit", "REGION_CARROT_CASTLE/ROOM_5_14")]:
@@ -338,7 +353,9 @@ def test_normal_full_pool_seed18_fill_start_inventory_and_accessibility(
 
 @pytest.mark.parametrize("mode,gating,categories,area_keys", [(1, 1, 0, 0), (1, 0, 0, 1), (2, 1, 0, 1)])
 @pytest.mark.parametrize("room_sanity", [0, 1])
-def test_fire_only_generated_source_policy_fill(tmp_path, monkeypatch, mode, gating, categories, area_keys, room_sanity):
+def test_fire_only_generated_source_policy_fill(
+    tmp_path, monkeypatch, mode, gating, categories, area_keys, room_sanity,
+):
     from .support.source_policy import keep_historical_room16_assignment
 
     keep_historical_room16_assignment(monkeypatch)

@@ -9,6 +9,7 @@ from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
 from .generation_logging import log_generation_diagnostic
 from .items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME, ABILITY_UNLOCK_NAME_BY_ITEM_ID
+from .phone_traversal import phone_alternative_rule
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
     graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
@@ -128,11 +129,7 @@ def _progression_permissions() -> tuple[dict[str, Any], dict[int, tuple[str, ...
                                             load_json_data("abilities.json"))
 
 
-def _compile_progression_permissions(
-    rooms: Any, abilities: Any,
-) -> tuple[dict[str, Any], dict[int, tuple[str, ...]]]:
-    if not isinstance(rooms, dict) or not isinstance(abilities, dict):
-        raise ValueError("Invalid Kirby permission catalogs")
+def _collect_permission_routes(rooms: Any) -> dict[str, Any]:
     routes: dict[str, Any] = {}
     for owner, room in rooms.items():
         if not isinstance(room, dict) or "permission_progression_routes" not in room:
@@ -144,51 +141,57 @@ def _compile_progression_permissions(
             if not isinstance(name, str) or not name.strip() or name in routes:
                 raise ValueError(f"Duplicate or invalid Kirby permission route: {name!r}")
             routes[name] = predicate
-    sources = {source.key for source in ABILITY_SOURCES}
+    return routes
 
-    def validate(clause: Any, active: frozenset[str]) -> None:
-        if clause == "advanced_logic":
-            return
-        if not isinstance(clause, dict) or len(clause) != 1:
-            raise ValueError(f"Invalid Kirby permission predicate: {clause!r}")
-        kind, value = next(iter(clause.items()))
-        if kind in ("all_of", "any_of") and isinstance(value, list) and value:
-            for child in value:
-                validate(child, active)
-            return
-        if kind == "route" and isinstance(value, str) and value in routes and value not in active:
-            validate(routes[value], active | {value})
-            return
-        if kind == "guaranteed_source" and isinstance(value, str) and value in sources:
-            return
-        if kind == "fixed_source_profile" and isinstance(value, str):
-            profile = SPECIAL_ROUTE_PROFILES.get(value, {})
-            if profile.get("fixed_source_modes") and type(profile.get("area_keys")) is bool:
-                return
-        if kind in ("check_exists", "physical_minor_check") and isinstance(value, str):
-            loc = data.locations.get(value)
-            if loc is not None and (kind == "check_exists" or loc.category == LocationCategory.MINOR_CHEST):
-                return
-        if kind == "entrance_exists" and isinstance(value, dict) and set(value) == {"from_region", "to_region"}:
-            source, destination = value["from_region"], value["to_region"]
-            region = data.regions.get(source) if isinstance(source, str) else None
-            if region is not None and isinstance(destination, str) and destination in region.exits:
-                return
-        if kind == "reviewed_graph_sources" and isinstance(value, dict) and set(value) == {"target", "witnesses"}:
-            target_id = value["target"]
-            try:
-                target = room_traversal_target(target_id) if isinstance(target_id, str) else None
-            except KeyError:
-                target = None
-            witnesses = value["witnesses"]
-            if target is not None and isinstance(witnesses, list) and witnesses and all(
-                isinstance(name, str) and name in target["graphs"] for name in witnesses
-            ):
-                return
+
+def _validate_permission_leaf(kind: str, value: Any, sources: set[str]) -> bool:
+    if kind == "guaranteed_source":
+        return isinstance(value, str) and value in sources
+    if kind == "fixed_source_profile" and isinstance(value, str):
+        profile = SPECIAL_ROUTE_PROFILES.get(value, {})
+        return bool(profile.get("fixed_source_modes")) and type(profile.get("area_keys")) is bool
+    if kind in ("check_exists", "physical_minor_check") and isinstance(value, str):
+        loc = data.locations.get(value)
+        return loc is not None and (kind == "check_exists" or loc.category == LocationCategory.MINOR_CHEST)
+    if kind == "entrance_exists" and isinstance(value, dict) and set(value) == {"from_region", "to_region"}:
+        source, destination = value["from_region"], value["to_region"]
+        region = data.regions.get(source) if isinstance(source, str) else None
+        return region is not None and isinstance(destination, str) and destination in region.exits
+    if kind == "reviewed_graph_sources" and isinstance(value, dict) and set(value) == {"target", "witnesses"}:
+        target_id = value["target"]
+        try:
+            target = room_traversal_target(target_id) if isinstance(target_id, str) else None
+        except KeyError:
+            target = None
+        witnesses = value["witnesses"]
+        return (
+            target is not None and isinstance(witnesses, list) and bool(witnesses)
+            and all(isinstance(name, str) and name in target["graphs"] for name in witnesses)
+        )
+    return False
+
+
+def _validate_permission_clause(
+    clause: Any, active: frozenset[str], routes: dict[str, Any], sources: set[str],
+) -> None:
+    if clause == "advanced_logic":
+        return
+    if not isinstance(clause, dict) or len(clause) != 1:
         raise ValueError(f"Invalid Kirby permission predicate: {clause!r}")
+    kind, value = next(iter(clause.items()))
+    if kind in ("all_of", "any_of") and isinstance(value, list) and value:
+        for child in value:
+            _validate_permission_clause(child, active, routes, sources)
+        return
+    if kind == "route" and isinstance(value, str) and value in routes and value not in active:
+        _validate_permission_clause(routes[value], active | {value}, routes, sources)
+        return
+    if _validate_permission_leaf(kind, value, sources):
+        return
+    raise ValueError(f"Invalid Kirby permission predicate: {clause!r}")
 
-    for route, clause in routes.items():
-        validate(clause, frozenset({route}))
+
+def _collect_permission_promotions(abilities: Any, routes: dict[str, Any]) -> dict[int, tuple[str, ...]]:
     by_code: dict[int, tuple[str, ...]] = {}
     for ability, row in abilities.items():
         if not isinstance(row, dict) or "progression_permission" not in row:
@@ -205,7 +208,53 @@ def _compile_progression_permissions(
                 or len(set(names)) != len(names)):
             raise ValueError(f"Invalid Kirby permission promotion: {ability!r}")
         by_code[code] = tuple(names)
-    return routes, by_code
+    return by_code
+
+
+def _compile_progression_permissions(
+    rooms: Any, abilities: Any,
+) -> tuple[dict[str, Any], dict[int, tuple[str, ...]]]:
+    if not isinstance(rooms, dict) or not isinstance(abilities, dict):
+        raise ValueError("Invalid Kirby permission catalogs")
+    routes = _collect_permission_routes(rooms)
+    sources = {source.key for source in ABILITY_SOURCES}
+    for route, clause in routes.items():
+        _validate_permission_clause(clause, frozenset({route}), routes, sources)
+    return routes, _collect_permission_promotions(abilities, routes)
+
+
+def _entity_exists_predicate(world: Any, kind: str, value: Any) -> bool:
+    multiworld = getattr(world, "multiworld", None)
+    lookup = getattr(multiworld, "get_location" if kind == "check_exists" else "get_entrance", None)
+    if lookup is None:
+        return False
+    try:
+        name = (data.locations[value].label if kind == "check_exists"
+                else f"{value['from_region']} -> {value['to_region']}")
+        lookup(name, world.player)
+    except KeyError:
+        return False
+    return True
+
+
+def _reviewed_graph_source_predicate(world: Any, raw: dict[str, Any], ability: str, value: dict[str, Any]) -> bool:
+    statues = getattr(getattr(world, "options", None), "ability_randomization_statues", None)
+    policy = SourcePolicy(raw, bool(getattr(statues, "value", 0)))
+    row = room_traversal_target(value["target"])
+    if not target_applies(row, policy):
+        return False
+    for name in value["witnesses"]:
+        graph = room_traversal_graph(row["id"], name)
+        if not graph.source_condition_met(policy):
+            continue
+        rooms = {node.key: node.room for node in graph.nodes}
+        for source in graph.placements:
+            grant = policy.grant(source.source_key, lambda _: True, native_room=rooms[source.node])
+            if ability in grant.guaranteed or (
+                source.renewable and source.retry_evidence and grant.randomized and ability in grant.abilities
+            ):
+                return True
+    return False
 
 
 def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[str, Any]) -> bool:
@@ -218,16 +267,10 @@ def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[st
     if kind == "route":
         return _permission_predicate(world, ability, routes[value], routes)
     if kind == "physical_minor_check":
-        return bool(getattr(world, "ENABLE_MINOR_CHESTS", False)) and data.locations[value].source_rom_offset is not None
+        return (bool(getattr(world, "ENABLE_MINOR_CHESTS", False))
+                and data.locations[value].source_rom_offset is not None)
     if kind in ("check_exists", "entrance_exists"):
-        try:
-            if kind == "check_exists":
-                world.multiworld.get_location(data.locations[value].label, world.player)
-            else:
-                world.multiworld.get_entrance(f"{value['from_region']} -> {value['to_region']}", world.player)
-        except KeyError:
-            return False
-        return True
+        return _entity_exists_predicate(world, kind, value)
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
         return False
@@ -236,23 +279,7 @@ def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[st
     if kind == "guaranteed_source":
         return SourcePolicy(raw).grant(value, lambda _: True).guaranteed == frozenset({ability})
     if kind == "reviewed_graph_sources":
-        statues = getattr(getattr(world, "options", None), "ability_randomization_statues", None)
-        policy = SourcePolicy(raw, bool(getattr(statues, "value", 0)))
-        row = room_traversal_target(value["target"])
-        if not target_applies(row, policy):
-            return False
-        for name in value["witnesses"]:
-            graph = room_traversal_graph(row["id"], name)
-            if not graph.source_condition_met(policy):
-                continue
-            rooms = {node.key: node.room for node in graph.nodes}
-            for source in graph.placements:
-                grant = policy.grant(source.source_key, lambda _: True, native_room=rooms[source.node])
-                if ability in grant.guaranteed or (
-                    source.renewable and source.retry_evidence and grant.randomized and ability in grant.abilities
-                ):
-                    return True
-        return False
+        return _reviewed_graph_source_predicate(world, raw, ability, value)
     raise ValueError(f"Unknown Kirby permission predicate: {kind!r}")
 
 
@@ -294,6 +321,41 @@ def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> boo
     )
 
 
+def _install_unbacked_extra_rules(world: Any, target_id: str, location_key: str) -> None:
+    from worlds.generic.Rules import add_rule
+
+    # Preserve legacy fallbacks except for new optional connections and
+    # existing exits explicitly migrated to fail-closed source-backed logic.
+    for row in extra_traversal_targets():
+        if (row.get("id"), row.get("location")) == (target_id, location_key):
+            # Missing policy data is not a source-independent solution.
+            # Real unsupported policies retain their documented fallback.
+            try:
+                yellow = world.multiworld.get_location(data.locations[row["location"]].label, world.player)
+            except KeyError:
+                pass  # Minor chests are disabled.
+            else:
+                add_rule(yellow, lambda state: False)
+        if row.get("new_connection") or row.get("fail_closed"):
+            target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
+            add_rule(target, lambda state: False)
+
+
+def _or_access_rule(primary: Callable[[Any], bool], secondary: Callable[[Any], bool]) -> Callable[[Any], bool]:
+    def rule(state: Any) -> bool:
+        return primary(state) or secondary(state)
+    return rule
+
+
+def _resolve_extra_target(world: Any, row: dict[str, Any]) -> Any:
+    if row.get("exit"):
+        return world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
+    try:
+        return world.multiworld.get_location(data.locations[row["location"]].label, world.player)
+    except KeyError:
+        return None  # This optional location category is disabled.
+
+
 def install_extra_traversal_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
     from . import conditional_routes
@@ -302,21 +364,7 @@ def install_extra_traversal_rules(world: Any) -> None:
     yellow_enabled = YellowCupidContract.validate_profile(world, install=True)
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
-        # Preserve legacy fallbacks except for new optional connections and
-        # existing exits explicitly migrated to fail-closed source-backed logic.
-        for row in extra_traversal_targets():
-            if (row.get("id"), row.get("location")) == (YellowCupidContract.TARGET, YellowCupidContract.LOCATION):
-                # Missing policy data is not a source-independent solution.
-                # Real unsupported policies retain their documented fallback.
-                try:
-                    yellow = world.multiworld.get_location(data.locations[row["location"]].label, world.player)
-                except KeyError:
-                    pass  # Minor chests are disabled.
-                else:
-                    add_rule(yellow, lambda state: False)
-            if row.get("new_connection") or row.get("fail_closed"):
-                target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
-                add_rule(target, lambda state: False)
+        _install_unbacked_extra_rules(world, YellowCupidContract.TARGET, YellowCupidContract.LOCATION)
         return
     policy = SourcePolicy.for_world(world, raw)
     gating = world._ability_gating_enabled()
@@ -337,20 +385,16 @@ def install_extra_traversal_rules(world: Any) -> None:
                 target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
                 add_rule(target, lambda state: False)
             continue
-        if row.get("exit"):
-            target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
-        else:
-            try:
-                target = world.multiworld.get_location(data.locations[row["location"]].label, world.player)
-            except KeyError:
-                continue  # This optional location category is disabled.
+        target = _resolve_extra_target(world, row)
+        if target is None:
+            continue
         graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
                    if applies else ()) + profile_graphs)
         unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
         required_items = witness_items(graphs)
-        if requires_all_traversal_witnesses(world) and row.get("required_for_generation", True) and not any(
-            graph_succeeds(graph, policy, required_items, gating, retries=True, advanced=unrestricted) for graph in graphs
-        ):
+        if (requires_all_traversal_witnesses(world) and row.get("required_for_generation", True)
+                and not any(graph_succeeds(graph, policy, required_items, gating, retries=True, advanced=unrestricted)
+                            for graph in graphs)):
             log_generation_diagnostic(
                 world, "required_source_witness_missing", stage="source_rule_installation",
                 target=row["id"], standard_carry_limit=not unrestricted,
@@ -360,7 +404,12 @@ def install_extra_traversal_rules(world: Any) -> None:
                 "unreviewed alternatives are not declared impossible. Try another seed."
             )
 
-        add_rule(target, witness_access_rule(world, policy, graphs, gating,
-                                            retries=True, advanced=unrestricted, shared_route_items=True))
+        graphs_rule = witness_access_rule(world, policy, graphs, gating,
+                                          retries=True, advanced=unrestricted, shared_route_items=True)
+        phone_alt = phone_alternative_rule(world, row["location"]) if row.get("location") else None
+        if phone_alt is not None:
+            add_rule(target, _or_access_rule(graphs_rule, phone_alt))
+        else:
+            add_rule(target, graphs_rule)
         if row.get("exit"):
             register_witness_dependencies(world, target, graphs)
