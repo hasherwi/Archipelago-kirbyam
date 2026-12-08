@@ -8394,6 +8394,807 @@
               ]
             }
           ]
+        },
+        {
+          "reason": "Speed up initial and backlog item delivery via RAM-verified precollect fast-advance, bounded in-tick mailbox burst drain, silent precollect HUD notices, and per-poll cursor-ready caching (Issue #1194); preserves all native gameplay gating, fencing, and receipt durability guarantees.",
+          "previous_sha256": "5c48f31af260f5f5bbaa5f0f43c7633c2c2b13986dc32a404decdf1e2414c8e5",
+          "integrated_sha256": "8fcfdc6228a57b0f90a27fde9fe30eca32cbc43263b246ef108e4e511ff2facb",
+          "reverse_slices": [
+            {
+              "start": 102,
+              "stop": 108,
+              "current": [
+                "_DELIVERY_BURST_MAX_ITEMS = 16\n",
+                "_DELIVERY_BURST_TIME_BUDGET_SECONDS = 0.15\n",
+                "_DELIVERY_BURST_MAX_STALL_FRAMES = 2\n",
+                "_DELIVERY_BURST_MAX_SUBFRAME_POLLS = 2\n",
+                "_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS = 0.017\n",
+                "_RAINBOW_ROUTE_AREA_KEY_ITEM_ID = data.item_key_to_id[\"AREA_KEY_1\"]\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 622,
+              "stop": 624,
+              "current": [
+                "        self._cursor_ready_poll: runtime.RuntimePoll | None = None\n",
+                "        self._delivery_burst_active: bool = False\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1791,
+              "stop": 1793,
+              "current": [
+                "        if self._is_precollected_item(item):\n",
+                "            return\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2440,
+              "stop": 2445,
+              "current": [
+                "                self._delivery_burst_active = True\n",
+                "                try:\n",
+                "                    await self._deliver_items(ctx)\n",
+                "                finally:\n",
+                "                    self._delivery_burst_active = False\n"
+              ],
+              "main": [
+                "                await self._deliver_items(ctx)\n"
+              ]
+            },
+            {
+              "start": 3813,
+              "stop": 3817,
+              "current": [
+                "                or not any(self._is_precollected_item(item) for item in ctx.items_received)):\n",
+                "            return True\n",
+                "        poll = runtime.active_poll.get()\n",
+                "        if poll is not None and poll is self._cursor_ready_poll and poll.current():\n"
+              ],
+              "main": [
+                "                or not any(getattr(item, \"location\", None) == -2\n",
+                "                           and getattr(item, \"player\", None) == 0 for item in ctx.items_received)):\n"
+              ]
+            },
+            {
+              "start": 3834,
+              "stop": 3835,
+              "current": [
+                "            self._cursor_ready_poll = poll\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3847,
+              "stop": 3848,
+              "current": [
+                "            self._cursor_ready_poll = poll\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 4802,
+              "stop": 4806,
+              "current": [
+                "\n",
+                "    @staticmethod\n",
+                "    def _is_precollected_item(item: object) -> bool:\n",
+                "        return getattr(item, \"location\", None) == -2 and getattr(item, \"player\", None) == 0\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 4897,
+              "stop": 5026,
+              "current": [
+                "    def _reconciled_precollect_requirement(\n",
+                "        self, ctx: KirbyAmBizHawkClientContext, item: object,\n",
+                "    ) -> tuple[str, int] | None:\n",
+                "        \"\"\"Return (register_spec, bit_mask) if this precollect is reconciled per tick in RAM.\"\"\"\n",
+                "        if not self._is_precollected_item(item):\n",
+                "            return None\n",
+                "        item_fields = self._extract_delivery_item_fields(item)\n",
+                "        if item_fields is None:\n",
+                "            return None\n",
+                "        item_id, _player_id = item_fields\n",
+                "        if item_id in TRANSIENT_ITEM_IDS:\n",
+                "            return None\n",
+                "        area_id = _MAP_ITEM_ID_TO_AREA_ID.get(item_id)\n",
+                "        if area_id is not None:\n",
+                "            if self._start_with_all_maps_enabled(ctx):\n",
+                "                return (\"native:big_chest_bitfield_native\", 1 << area_id)\n",
+                "            return None\n",
+                "        if item_id == _RAINBOW_ROUTE_AREA_KEY_ITEM_ID:\n",
+                "            if self._area_keys_enabled(ctx) and (self._starting_area_key_bits(ctx) & (1 << 1)):\n",
+                "                return (\"transport:area_key_bitfield_runtime\", 1 << 1)\n",
+                "            return None\n",
+                "        ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)\n",
+                "        if ability_name is not None:\n",
+                "            ability_id = ABILITY_NAME_TO_ID.get(ability_name)\n",
+                "            if ability_id is not None:\n",
+                "                return (\"transport:ability_unlock_mask_runtime\", 1 << ability_id)\n",
+                "            return None\n",
+                "        vitality_bit = VITALITY_ITEM_BITS.get(item_id, 0)\n",
+                "        if vitality_bit:\n",
+                "            return (\"transport:delivered_vitality_item_bits\", vitality_bit)\n",
+                "        return None\n",
+                "\n",
+                "    async def _fast_advance_reconciled_precollects(\n",
+                "        self,\n",
+                "        ctx: KirbyAmBizHawkClientContext,\n",
+                "        *,\n",
+                "        rom_received_count: int | None,\n",
+                "        receipt_session: tuple[object, ...],\n",
+                "        delivery_socket: object,\n",
+                "        delivery_streams: object,\n",
+                "    ) -> tuple[int, bool]:\n",
+                "        \"\"\"Advance past precollected items whose RAM state is already verified live.\"\"\"\n",
+                "        start = self._delivered_item_index\n",
+                "        items = ctx.items_received\n",
+                "        candidates: list[tuple[object, str, int]] = []\n",
+                "        reg_addrs: dict[str, int] = {}\n",
+                "\n",
+                "        for index in range(start, len(items)):\n",
+                "            itm = items[index]\n",
+                "            req = self._reconciled_precollect_requirement(ctx, itm)\n",
+                "            if req is None:\n",
+                "                break\n",
+                "            reg_spec, bit_mask = req\n",
+                "            if reg_spec not in reg_addrs:\n",
+                "                kind, key = reg_spec.split(\":\", 1)\n",
+                "                addr = self._native_addr(key) if kind == \"native\" else self._transport_addr(key)\n",
+                "                if addr is None:\n",
+                "                    break\n",
+                "                reg_addrs[reg_spec] = addr\n",
+                "            candidates.append((itm, reg_spec, bit_mask))\n",
+                "\n",
+                "        if not candidates:\n",
+                "            return 0, False\n",
+                "\n",
+                "        ordered_specs = list(reg_addrs.keys())\n",
+                "        raw_values = await runtime.read(\n",
+                "            ctx.bizhawk_ctx,\n",
+                "            [(reg_addrs[spec], 4, \"System Bus\") for spec in ordered_specs],\n",
+                "        )\n",
+                "\n",
+                "        end = start + len(candidates)\n",
+                "        if (len(raw_values) != len(ordered_specs)\n",
+                "                or any(len(raw) != 4 for raw in raw_values)\n",
+                "                or receipt_session != (self._authenticated_session_key(ctx), getattr(self, \"_health_rom_auth\", None))\n",
+                "                or delivery_socket is not getattr(getattr(ctx, \"server\", None), \"socket\", None)\n",
+                "                or delivery_streams is not getattr(ctx.bizhawk_ctx, \"streams\", None)\n",
+                "                or (self._receipt_journal is not None and not self._received_item_history_ready(ctx))\n",
+                "                or self._delivered_item_index != start\n",
+                "                or len(ctx.items_received) < end\n",
+                "                or any(ctx.items_received[start + offset] is not item for offset, (item, _, _) in enumerate(candidates))):\n",
+                "            return 0, False\n",
+                "\n",
+                "        observed = {spec: self._u32_le(raw) for spec, raw in zip(ordered_specs, raw_values)}\n",
+                "        count = 0\n",
+                "        for _itm, reg_spec, bit_mask in candidates:\n",
+                "            if (observed[reg_spec] & bit_mask) != bit_mask:\n",
+                "                break\n",
+                "            count += 1\n",
+                "\n",
+                "        if count == 0:\n",
+                "            return 0, False\n",
+                "\n",
+                "        if self._receipt_journal is not None:\n",
+                "            try:\n",
+                "                keys = [receipt_key(ctx.items_received, start + offset) for offset in range(count)]\n",
+                "                self._receipt_journal.acknowledge_silent_batch(keys)\n",
+                "            except (OSError, sqlite3.Error, ValueError) as exc:\n",
+                "                self._receipt_failure(f\"could not record reconciled starting items ({exc})\")\n",
+                "                return 0, True\n",
+                "\n",
+                "        self._notified_receive_indices.update(range(start, start + count))\n",
+                "        self._delivered_item_index = start + count\n",
+                "        if rom_received_count is not None:\n",
+                "            self._delivery_counter_offset = max(0, self._delivered_item_index - rom_received_count)\n",
+                "        self._max_delivered_item_index_seen = max(self._max_delivered_item_index_seen, self._delivered_item_index)\n",
+                "        self._delivery_pending = False\n",
+                "        self._delivery_pending_frame = None\n",
+                "        self._delivery_pending_time = None\n",
+                "        self._delivery_pending_item_index = None\n",
+                "        self._delivery_timeout_streak = 0\n",
+                "        self._delivery_retry_not_before = 0.0\n",
+                "        self._delivery_payload_stall_warned = False\n",
+                "        await self._persist_u32(ctx, \"delivered_item_index\", self._delivered_item_index)\n",
+                "        self._log_verbose(\n",
+                "            \"info\",\n",
+                "            \"KirbyAM: fast-advanced %s reconciled starting item(s) to history index %s\",\n",
+                "            count,\n",
+                "            self._delivered_item_index,\n",
+                "        )\n",
+                "        return count, False\n",
+                "\n",
+                "    async def _deliver_items(\n",
+                "        self,\n",
+                "        ctx: KirbyAmBizHawkClientContext,\n",
+                "        allow_new_writes: bool = True,\n",
+                "        *,\n",
+                "        allow_starting_abilities: bool = False,\n",
+                "        burst: bool | None = None,\n",
+                "    ) -> None:\n"
+              ],
+              "main": [
+                "    async def _deliver_items(self, ctx: KirbyAmBizHawkClientContext, allow_new_writes: bool = True,\n",
+                "                             *, allow_starting_abilities: bool = False) -> None:\n"
+              ]
+            },
+            {
+              "start": 5028,
+              "stop": 5119,
+              "current": [
+                "\n",
+                "        When ``burst`` is enabled (explicitly or during an active ``game_watcher``\n",
+                "        gameplay tick) and ``allow_new_writes=True``, drains ready items in a\n",
+                "        bounded in-tick burst while rechecking gameplay state, DeathLink, and\n",
+                "        deferral boundaries on every step.\n",
+                "        \"\"\"\n",
+                "        if burst is None:\n",
+                "            burst = getattr(self, \"_delivery_burst_active\", False)\n",
+                "        if not burst or not allow_new_writes:\n",
+                "            await self._deliver_items_step(\n",
+                "                ctx,\n",
+                "                allow_new_writes=allow_new_writes,\n",
+                "                allow_starting_abilities=allow_starting_abilities,\n",
+                "            )\n",
+                "            return\n",
+                "\n",
+                "        burst_start = time.monotonic()\n",
+                "        made_progress, current_frame, mailbox_acked = await self._deliver_items_step(ctx, allow_new_writes=True)\n",
+                "        mailbox_burst_items = 1 if mailbox_acked else 0\n",
+                "        any_progress = made_progress or mailbox_acked\n",
+                "        subframe_polls = 0\n",
+                "        hit_cap = False\n",
+                "\n",
+                "        def has_backlog() -> bool:\n",
+                "            return (self._delivered_item_index + (1 if self._delivery_pending else 0)) < len(ctx.items_received)\n",
+                "\n",
+                "        while has_backlog():\n",
+                "            if (mailbox_burst_items >= _DELIVERY_BURST_MAX_ITEMS\n",
+                "                    or (time.monotonic() - burst_start) >= _DELIVERY_BURST_TIME_BUDGET_SECONDS):\n",
+                "                hit_cap = any_progress\n",
+                "                break\n",
+                "            if not self._delivery_pending and not made_progress:\n",
+                "                break\n",
+                "            if self._receipt_blocked is not None or self._receipt_error is not None:\n",
+                "                break\n",
+                "            if self._delivery_retry_not_before > 0.0 and time.monotonic() < self._delivery_retry_not_before:\n",
+                "                break\n",
+                "            if self._death_link_enabled is True and self._incoming_death_link_pending:\n",
+                "                break\n",
+                "            runtime.check_poll()\n",
+                "            if not self._received_item_history_ready(ctx):\n",
+                "                break\n",
+                "\n",
+                "            gameplay_active, _reason, _ai_state = await self._runtime_gameplay_state(ctx)\n",
+                "            if not gameplay_active or (self._death_link_enabled is True and self._incoming_death_link_pending):\n",
+                "                if self._delivery_pending:\n",
+                "                    await self._deliver_items_step(ctx, allow_new_writes=False)\n",
+                "                break\n",
+                "\n",
+                "            if self._delivery_pending:\n",
+                "                offer_frame = self._delivery_pending_frame\n",
+                "                made_progress, current_frame, mailbox_acked = await self._deliver_items_step(\n",
+                "                    ctx, allow_new_writes=True,\n",
+                "                )\n",
+                "                any_progress = any_progress or made_progress or mailbox_acked\n",
+                "                if mailbox_acked:\n",
+                "                    mailbox_burst_items += 1\n",
+                "                    subframe_polls = 0\n",
+                "                    continue\n",
+                "                if made_progress:\n",
+                "                    subframe_polls = 0\n",
+                "                    continue\n",
+                "                if not self._delivery_pending or current_frame is None or offer_frame is None:\n",
+                "                    break\n",
+                "                elapsed_frames = (current_frame - offer_frame) & 0xFFFFFFFF\n",
+                "                if elapsed_frames >= _DELIVERY_BURST_MAX_STALL_FRAMES:\n",
+                "                    break\n",
+                "                if elapsed_frames == 0:\n",
+                "                    subframe_polls += 1\n",
+                "                    if subframe_polls > _DELIVERY_BURST_MAX_SUBFRAME_POLLS:\n",
+                "                        break\n",
+                "                    await asyncio.sleep(_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS)\n",
+                "            else:\n",
+                "                made_progress, current_frame, mailbox_acked = await self._deliver_items_step(\n",
+                "                    ctx, allow_new_writes=True,\n",
+                "                )\n",
+                "                any_progress = any_progress or made_progress or mailbox_acked\n",
+                "                if mailbox_acked:\n",
+                "                    mailbox_burst_items += 1\n",
+                "\n",
+                "        if (hit_cap and has_backlog()\n",
+                "                and self._receipt_blocked is None and self._receipt_error is None\n",
+                "                and not (self._death_link_enabled is True and self._incoming_death_link_pending)):\n",
+                "            watcher_event = getattr(ctx, \"watcher_event\", None)\n",
+                "            if isinstance(watcher_event, asyncio.Event):\n",
+                "                watcher_event.set()\n",
+                "\n",
+                "    async def _deliver_items_step(self, ctx: KirbyAmBizHawkClientContext, allow_new_writes: bool = True,\n",
+                "                                  *, allow_starting_abilities: bool = False) -> tuple[bool, int | None, bool]:\n",
+                "        \"\"\"\n",
+                "        Execute one poll/offer step of the mailbox delivery protocol.\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5133,
+              "stop": 5134,
+              "current": [
+                "            return False, None, False\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5136,
+              "stop": 5137,
+              "current": [
+                "            return False, None, False\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5147,
+              "stop": 5148,
+              "current": [
+                "            return False, None, False\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5161,
+              "stop": 5162,
+              "current": [
+                "            return False, None, False\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5183,
+              "stop": 5186,
+              "current": [
+                "        made_progress = False\n",
+                "        mailbox_acked = False\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5191,
+              "stop": 5192,
+              "current": [
+                "            return False, current_frame, False\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5246,
+              "stop": 5247,
+              "current": [
+                "                return False, current_frame, False\n"
+              ],
+              "main": [
+                "                return\n"
+              ]
+            },
+            {
+              "start": 5260,
+              "stop": 5261,
+              "current": [
+                "                        return False, current_frame, False\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5272,
+              "stop": 5273,
+              "current": [
+                "                    return False, current_frame, False\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5290,
+              "stop": 5292,
+              "current": [
+                "            made_progress = True\n",
+                "            mailbox_acked = True\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5293,
+              "stop": 5294,
+              "current": [
+                "                return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                return\n"
+              ]
+            },
+            {
+              "start": 5343,
+              "stop": 5344,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5350,
+              "stop": 5351,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5352,
+              "stop": 5353,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5362,
+              "stop": 5363,
+              "current": [
+                "                return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                return\n"
+              ]
+            },
+            {
+              "start": 5379,
+              "stop": 5380,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5385,
+              "stop": 5386,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5435,
+              "stop": 5436,
+              "current": [
+                "            return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5439,
+              "stop": 5440,
+              "current": [
+                "            return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5443,
+              "stop": 5444,
+              "current": [
+                "            return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5446,
+              "stop": 5447,
+              "current": [
+                "            return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5449,
+              "stop": 5450,
+              "current": [
+                "            return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5453,
+              "stop": 5469,
+              "current": [
+                "            return made_progress, current_frame, mailbox_acked\n",
+                "\n",
+                "        if allow_new_writes:\n",
+                "            fast_count, fast_failed = await self._fast_advance_reconciled_precollects(\n",
+                "                ctx,\n",
+                "                rom_received_count=rom_received_count,\n",
+                "                receipt_session=receipt_session,\n",
+                "                delivery_socket=delivery_socket,\n",
+                "                delivery_streams=delivery_streams,\n",
+                "            )\n",
+                "            if fast_failed:\n",
+                "                return made_progress, current_frame, mailbox_acked\n",
+                "            if fast_count > 0:\n",
+                "                made_progress = True\n",
+                "                if self._delivered_item_index >= len(ctx.items_received):\n",
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5474,
+              "stop": 5475,
+              "current": [
+                "                return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                return\n"
+              ]
+            },
+            {
+              "start": 5493,
+              "stop": 5494,
+              "current": [
+                "                made_progress = True\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5505,
+              "stop": 5506,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5547,
+              "stop": 5548,
+              "current": [
+                "                made_progress = True\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5577,
+              "stop": 5578,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked  # Keep history order; do not reserve or consume this receipt yet.\n"
+              ],
+              "main": [
+                "                        return  # Keep history order; do not reserve or consume this receipt yet.\n"
+              ]
+            },
+            {
+              "start": 5588,
+              "stop": 5589,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5591,
+              "stop": 5592,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5593,
+              "stop": 5594,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5600,
+              "stop": 5601,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked  # A teleport always requires authenticated, durable authority.\n"
+              ],
+              "main": [
+                "                        return  # A teleport always requires authenticated, durable authority.\n"
+              ]
+            },
+            {
+              "start": 5604,
+              "stop": 5605,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5612,
+              "stop": 5613,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5622,
+              "stop": 5623,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5646,
+              "stop": 5647,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked  # Another process/earlier attempt owns it; never double-send.\n"
+              ],
+              "main": [
+                "                        return  # Another process/earlier attempt owns it; never double-send.\n"
+              ]
+            },
+            {
+              "start": 5649,
+              "stop": 5650,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5676,
+              "stop": 5677,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5690,
+              "stop": 5691,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5700,
+              "stop": 5701,
+              "current": [
+                "                        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                        return\n"
+              ]
+            },
+            {
+              "start": 5703,
+              "stop": 5704,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5705,
+              "stop": 5706,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked  # An in-flight offer may have committed; reconcile by readback.\n"
+              ],
+              "main": [
+                "                    return  # An in-flight offer may have committed; reconcile by readback.\n"
+              ]
+            },
+            {
+              "start": 5715,
+              "stop": 5716,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5717,
+              "stop": 5718,
+              "current": [
+                "                    return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "                    return\n"
+              ]
+            },
+            {
+              "start": 5721,
+              "stop": 5722,
+              "current": [
+                "                return made_progress, current_frame, mailbox_acked  # An outstanding transient reservation remains explicitly unresolved.\n"
+              ],
+              "main": [
+                "                return  # An outstanding transient reservation remains explicitly unresolved.\n"
+              ]
+            },
+            {
+              "start": 5729,
+              "stop": 5731,
+              "current": [
+                "            return True, current_frame, mailbox_acked\n",
+                "        return made_progress, current_frame, mailbox_acked\n"
+              ],
+              "main": [
+                "            return\n"
+              ]
+            }
+          ]
         }
       ]
     },

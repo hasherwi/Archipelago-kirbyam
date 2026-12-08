@@ -103,6 +103,18 @@ class ReceiptJournal:
                                      (self.scope, receipt))
         return result.rowcount == 1
 
+    def acknowledge_silent_batch(self, receipts: Sequence[str]) -> None:
+        """Record verified non-transient receipts as acknowledged and notified in one commit."""
+        if not receipts:
+            return
+        with self.db:
+            self.db.executemany(
+                "INSERT INTO receipts VALUES (?, ?, 'acked', 1) "
+                "ON CONFLICT(scope, receipt) DO UPDATE SET state='acked', notified=1 "
+                "WHERE receipts.state != 'pending' AND (receipts.state != 'acked' OR receipts.notified = 0)",
+                [(self.scope, receipt) for receipt in receipts],
+            )
+
     def resolve(self, receipt: str, decision: str) -> None:
         with self.db:
             if decision == 'received':
