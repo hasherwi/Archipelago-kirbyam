@@ -151,14 +151,22 @@ _RESTORED_TARGET_FIELDS: dict[str, dict[str, Any]] = {
     },
 }
 
+_ADDED_ENFORCE_CARRY: frozenset[str] = frozenset({
+    "metal_141_left_forward",
+    "metal_141_right_forward",
+})
+
 
 def before_gsheet_playtest_target(row: dict[str, Any]) -> dict[str, Any]:
     target = row["id"]
-    if target not in _ADDED_GRAPHS and target not in _ADDED_ADVANCED and target not in _RESTORED_TARGET_FIELDS:
+    if (target not in _ADDED_GRAPHS and target not in _ADDED_ADVANCED
+            and target not in _RESTORED_TARGET_FIELDS and target not in _ADDED_ENFORCE_CARRY):
         return row
     result = deepcopy(row)
     for witness, expected in _ADDED_GRAPHS.get(target, {}).items():
         assert _digest(result["graphs"].pop(witness)) == expected, (target, witness)
+    if target in _ADDED_ENFORCE_CARRY:
+        assert result.pop("enforce_standard_carry_limit") is True, target
     if target in _ADDED_ADVANCED:
         adv = result.get("advanced_graphs", [])
         expected_adv = _ADDED_ADVANCED[target]

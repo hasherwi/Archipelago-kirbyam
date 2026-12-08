@@ -6105,6 +6105,7 @@
           "kind": "metal",
           "native_room": 141,
           "exit": "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER",
+          "enforce_standard_carry_limit": true,
           "graphs": {
             "west_statue_smash": {
               "version": 1,
@@ -6734,6 +6735,7 @@
           "kind": "metal",
           "native_room": 141,
           "exit": "REGION_RAINBOW_ROUTE/ROOM_1_41__LOGIC__EAST_MOONLIGHT",
+          "enforce_standard_carry_limit": true,
           "graphs": {
             "west_statue_smash": {
               "version": 1,
