@@ -42,6 +42,24 @@ def _write_retain_ability_fixtures(rom: bytearray, patch_rom: Any, profile: Any)
         rom[offset:offset + 4] = patch_rom.RETAIN_ABILITY_HURT_ANIM_ORIGINAL
 
 
+def _write_engine_optimization_fixtures(
+    rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
+) -> None:
+    opt_cfg = profile.rom_hooks.get("engine_optimizations")
+    if not isinstance(opt_cfg, dict):
+        return
+    cpuset_addr = int(str(opt_cfg["cpuset_fn_addr"]), 16)
+    cpuset_off = cpuset_addr - profile.linker.rom_base
+    cpuset_exp = bytes.fromhex(str(opt_cfg["cpuset_expected_hex"]))
+    rom[cpuset_off:cpuset_off + len(cpuset_exp)] = cpuset_exp
+    for idx in range(int(opt_cfg["cpuset_expected_callsites"])):
+        put_bl(0x22100 + idx * 4, cpuset_addr)
+    for key in ("obj_pal_transform", "bg_pal_transform"):
+        offset = int(str(opt_cfg[f"{key}_offset"]), 16)
+        expected = bytes.fromhex(str(opt_cfg[f"{key}_expected_hex"]))
+        rom[offset:offset + len(expected)] = expected
+
+
 def _write_reward_art_fixtures(
     rom: bytearray, patch_rom: Any, profile: Any, put_bl: Any
 ) -> None:
@@ -278,6 +296,7 @@ def build_dummy_rom(profile: Any | None = None) -> bytearray:
     )
 
     _write_retain_ability_fixtures(rom, patch_rom, active_profile)
+    _write_engine_optimization_fixtures(rom, patch_rom, active_profile, put_bl)
     _write_statue_and_selector_fixtures(rom, patch_rom, active_profile, put_bl)
 
     put_bl(0x22000, active_profile.fn("request_ability_transition"))

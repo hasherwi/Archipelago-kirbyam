@@ -73,24 +73,25 @@ ap_battery_dispatch_arm:
     str r3, [sp,#12]
     mrs r3, cpsr
     stmdb sp!, {r3}
-    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_INIT
-    cmp lr, r3
-    beq ap_battery_hud_init_arm
+    /* Order hottest per-frame HUD polling sites first to minimize dispatch branches. */
     ldr r3, =KIRBY_RET_AP_BATTERY_HUD_COMPARE
     cmp lr, r3
     beq ap_battery_hud_compare_arm
-    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_CACHE
-    cmp lr, r3
-    beq ap_battery_hud_cache_arm
     ldr r3, =KIRBY_RET_AP_BATTERY_HUD_ALT_COMPARE
     cmp lr, r3
     beq ap_battery_hud_alt_compare_arm
-    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_ALT_CACHE
-    cmp lr, r3
-    beq ap_battery_hud_alt_cache_arm
     ldr r3, =KIRBY_RET_AP_BATTERY_HUD_RENDER
     cmp lr, r3
     beq ap_battery_hud_render_arm
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_CACHE
+    cmp lr, r3
+    beq ap_battery_hud_cache_arm
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_ALT_CACHE
+    cmp lr, r3
+    beq ap_battery_hud_alt_cache_arm
+    ldr r3, =KIRBY_RET_AP_BATTERY_HUD_INIT
+    cmp lr, r3
+    beq ap_battery_hud_init_arm
     ldr r3, =KIRBY_RET_AP_BATTERY_REFILL_A
     cmp lr, r3
     beq ap_battery_refill_a_arm
@@ -111,13 +112,9 @@ ap_battery_dispatch_arm:
     beq ap_battery_pickup_arm
     ldr r3, =KIRBY_RET_AP_BATTERY_GOAL_PICKUP
     cmp lr, r3
-    beq ap_battery_goal_pickup_arm
+    beq ap_battery_pickup_arm
     /* Not an API: an unknown callsite performs no memory operation. */
-    ldmia sp!, {ip}
-    msr cpsr_f, ip
-    ldmia sp!, {r0-r12,lr}
-    add sp, sp, #4
-    bx lr
+    b .Lbat_return
     .ltorg
 .macro ENTRY name
 .arm
@@ -130,12 +127,7 @@ ap_battery_dispatch_arm:
     bx ip
 .endm
 .macro RETURN
-    ldmia sp!, {ip}
-    msr cpsr_f, ip
-    ldmia sp!, {r0-r12,lr}
-    add sp, sp, #4
-    bx lr
-    .ltorg
+    b .Lbat_return
 .endm
 
 ENTRY ap_battery_hud_init
@@ -196,18 +188,11 @@ ENTRY ap_battery_hud_render
 
 ENTRY ap_battery_refill_a
     ldr r0, [sp,#8]
-    mov r1, #0
-    CALL ap_battery_native
-    ldr r2, [sp]
-    msr cpsr_f, r2
-    movs r2, #3
-    mrs r2, cpsr
-    str r2, [sp]
-    str r0, [sp,#4]
-    RETURN
+    b .Lbat_refill_common
 
 ENTRY ap_battery_refill_b
     ldr r0, [sp,#20]
+.Lbat_refill_common:
     mov r1, #0
     CALL ap_battery_native
     ldr r2, [sp]
@@ -220,18 +205,11 @@ ENTRY ap_battery_refill_b
 
 ENTRY ap_battery_death_a
     ldr r0, [sp,#20]
-    mov r1, #1
-    CALL ap_battery_native
-    ldr r2, [sp]
-    msr cpsr_f, r2
-    movs r2, #1
-    mrs r2, cpsr
-    str r2, [sp]
-    str r0, [sp,#4]
-    RETURN
+    b .Lbat_death_common
 
 ENTRY ap_battery_death_b
     ldr r0, [sp,#8]
+.Lbat_death_common:
     mov r1, #1
     CALL ap_battery_native
     ldr r2, [sp]
@@ -262,15 +240,10 @@ ENTRY ap_battery_pickup
     mrs r2, cpsr
     str r2, [sp]
     str r0, [sp,#4]
-    RETURN
-
-ENTRY ap_battery_goal_pickup
-    ldr r0, [sp,#8]
-    mov r1, #3
-    CALL ap_battery_native
-    ldr r2, [sp,#4]
-    adds r2, r2, #1
-    mrs r2, cpsr
-    str r2, [sp]
-    str r0, [sp,#4]
-    RETURN
+.Lbat_return:
+    ldmia sp!, {ip}
+    msr cpsr_f, ip
+    ldmia sp!, {r0-r12,lr}
+    add sp, sp, #4
+    bx lr
+    .ltorg

@@ -2994,6 +2994,72 @@ def build_retain_ability_writes(
     return writes
 
 
+def build_engine_optimization_writes(
+    rom: bytes | bytearray,
+    targets: dict[str, int],
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """Validate and build retail engine optimization hooks when configured for the profile."""
+    opt_cfg = profile.rom_hooks.get("engine_optimizations")
+    if not isinstance(opt_cfg, dict):
+        return {}
+    rom_base = profile.linker.rom_base
+    payload_start = profile.linker.payload_rom_addr
+    config_start = profile.linker.ap_config_addr
+    cpuset_entry = targets["ap_fast_cpuset_entry"]
+    if not payload_start <= (cpuset_entry & ~1) < config_start:
+        raise SystemExit("Fast CpuSet entry is outside the base payload window")
+    cpuset_addr = _parse_hex_int(
+        opt_cfg["cpuset_fn_addr"], field="rom_hooks.engine_optimizations.cpuset_fn_addr"
+    )
+    cpuset_offset = cpuset_addr - rom_base
+    validate_expected_instruction_sequence(
+        rom,
+        cpuset_offset,
+        bytes.fromhex(str(opt_cfg["cpuset_expected_hex"])),
+        "native CpuSet SWI wrapper",
+        region=profile.region,
+    )
+    callsites = discover_thumb_bl_callsites_to_targets(
+        rom,
+        {cpuset_addr, cpuset_addr | 1},
+        rom_base=rom_base,
+        scan_start=0xC0,
+        scan_end=profile.linker.payload_offset,
+    )
+    expected_calls = int(opt_cfg["cpuset_expected_callsites"])
+    if len(callsites) != expected_calls:
+        raise SystemExit(
+            f"Error: expected {expected_calls} native CpuSet callsites for region "
+            f"'{profile.region}', found {len(callsites)}. Refusing to patch CpuSet."
+        )
+    writes: dict[int, bytes] = {
+        offset: thumb_bl_bytes(rom_base + offset, cpuset_entry)
+        for offset in callsites
+    }
+    for key, symbol in (
+        ("obj_pal_transform", "ap_fast_obj_pal_transform"),
+        ("bg_pal_transform", "ap_fast_bg_pal_transform"),
+    ):
+        offset = _parse_hex_int(
+            opt_cfg[f"{key}_offset"], field=f"rom_hooks.engine_optimizations.{key}_offset"
+        )
+        validate_expected_instruction_sequence(
+            rom,
+            offset,
+            bytes.fromhex(str(opt_cfg[f"{key}_expected_hex"])),
+            f"native {key} prologue",
+            region=profile.region,
+        )
+        handler = targets[symbol]
+        if handler & 3:
+            raise SystemExit(f"{symbol}: ARM palette transform handler must be 4-byte aligned")
+        if not payload_start <= handler < config_start:
+            raise SystemExit(f"{symbol}: ARM palette transform handler is outside base payload window")
+        writes[offset] = bytes.fromhex("00 4b 18 47") + handler.to_bytes(4, "little")
+    return writes
+
+
 def apply_color_extension(
     rom: bytearray,
     elf_path: Path,
@@ -3224,6 +3290,25 @@ def main() -> None:
         )
         for offset, data in retain_writes.items():
             rom[offset:offset + len(data)] = data
+        opt_cfg = profile.rom_hooks.get("engine_optimizations")
+        if isinstance(opt_cfg, dict):
+            opt_writes = build_engine_optimization_writes(
+                rom,
+                {
+                    "ap_fast_cpuset_entry": resolve_elf_symbol_address(
+                        payload_elf_path, "ap_fast_cpuset_entry"
+                    ),
+                    "ap_fast_obj_pal_transform": resolve_elf_symbol_address(
+                        payload_elf_path, "ap_fast_obj_pal_transform"
+                    ),
+                    "ap_fast_bg_pal_transform": resolve_elf_symbol_address(
+                        payload_elf_path, "ap_fast_bg_pal_transform"
+                    ),
+                },
+                profile,
+            )
+            for offset, data in opt_writes.items():
+                rom[offset:offset + len(data)] = data
         apply_color_extension(rom, payload_elf_path, profile)
 
         with open(INTERMEDIARY_ROM, "wb") as f:

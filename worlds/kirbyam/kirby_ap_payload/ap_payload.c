@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "generated_rom_symbols.h"
+#include "perf_cache.h"
 
 #include "hub_connection_runtime_logic.h"
 #define AP_PHYSICAL_SAVE_CODE __attribute__((noinline, long_call, section(".aphub")))
@@ -33,7 +34,7 @@ static AP_STATUE_FX uint8_t ap_world_statue_visual(const uint8_t *sprite) {
         sprite[0x1Au], &gApWorldStatueConfig);
 }
 
-static inline uint32_t ap_custom_statue_tiles(uint8_t index) {
+static AP_STATUE_FX uint32_t ap_custom_statue_tiles(uint8_t index) {
     const volatile uint32_t *header = (const volatile uint32_t*)AP_STATUE_CUSTOM_ROM_ADDRESS;
     if (header[0] != AP_STATUE_CUSTOM_MARKER_FIRST || header[1] != AP_STATUE_CUSTOM_MARKER_LAST) return 0u;
     return ap_statue_custom_address(index);
@@ -60,6 +61,7 @@ static AP_STATUE_FX uint32_t ap_world_statue_tiles(uint8_t art) {
 }
 
 static AP_STATUE_FX void ap_world_statue_redirect(const uint8_t *sprite, uint8_t before) {
+    if (*AP_STATUE_UPLOAD_HEAD == before) return;
     uint8_t art = ap_world_statue_visual(sprite);
     if (!art) return;
     ap_statue_replace_upload(AP_STATUE_UPLOAD_RING, before, *AP_STATUE_UPLOAD_HEAD,
@@ -86,6 +88,49 @@ AP_STATUE_FX __attribute__((used)) void ap_reload_world_statue_sprite(void *obj)
     ap_world_statue_redirect((const uint8_t*)obj + 0x10u, before);
 }
 
+static AP_STATUE_FX uint8_t ap_statue_tiles_confirmed_cached(
+    uint16_t room,
+    uint32_t destination,
+    uint32_t tiles
+) {
+    uint8_t head = *AP_STATUE_UPLOAD_HEAD;
+    uint8_t tail = AP_STATUE_UPLOAD_TAIL;
+    const volatile uint32_t *resident = (const volatile uint32_t *)(uintptr_t)destination;
+    const volatile uint32_t *expected = (const volatile uint32_t *)(uintptr_t)tiles;
+    volatile struct ApPerfCache *cache = 0;
+    uint32_t idx = (destination >> 7) & 3u;
+    if (head == tail && ((destination | tiles) & 3u) == 0u && ap_statue_vram_address_is_valid(destination)) {
+        cache = ap_perf_cache();
+        uint32_t epoch = AP_COPY_CONTEXT->epoch;
+        if (cache->statue_cache_epoch != epoch || cache->statue_cache_room != room) {
+            cache->statue_cache_epoch = epoch;
+            cache->statue_cache_room = room;
+            for (uint32_t i = 0u; i < 4u; ++i) {
+                cache->statue_slots[i].destination = 0u;
+            }
+        }
+        volatile struct ApStatueTileCacheSlot *slot = &cache->statue_slots[idx];
+        if (slot->destination == destination && slot->replacement == tiles
+            && resident[0] == slot->word_first
+            && resident[15] == slot->word_mid
+            && resident[31] == slot->word_last) {
+            return 1u;
+        }
+    }
+    if (!ap_statue_tiles_confirmed(AP_STATUE_UPLOAD_RING, head, tail, destination, tiles, resident, expected)) {
+        return 0u;
+    }
+    if (cache != 0) {
+        volatile struct ApStatueTileCacheSlot *slot = &cache->statue_slots[idx];
+        slot->destination = destination;
+        slot->replacement = tiles;
+        slot->word_first = expected[0];
+        slot->word_mid = expected[15];
+        slot->word_last = expected[31];
+    }
+    return 1u;
+}
+
 static AP_STATUE_FX void ap_draw_world_statue_sprite(void *sprite) {
     void (*native)(void*) = (void (*)(void*))KIRBY_FN_SPRITE_DISPLAY_THUMB;
     uint8_t *data = sprite;
@@ -96,9 +141,8 @@ static AP_STATUE_FX void ap_draw_world_statue_sprite(void *sprite) {
     }
     uint32_t destination = *(const volatile uint32_t*)data;
     uint32_t tiles = ap_world_statue_tiles(art);
-    if (!ap_statue_tiles_confirmed(AP_STATUE_UPLOAD_RING, *AP_STATUE_UPLOAD_HEAD,
-            AP_STATUE_UPLOAD_TAIL, destination, tiles, (const volatile uint32_t*)(uintptr_t)destination,
-            (const volatile uint32_t*)(uintptr_t)tiles)) {
+    uint16_t room = *(const volatile uint16_t*)(data - 0x10u + 0x60u);
+    if (!ap_statue_tiles_confirmed_cached(room, destination, tiles)) {
         native(sprite);
         return;
     }
@@ -549,7 +593,7 @@ ap_reward_key_for_chest(const void *chest) {
 #define AP_REWARD_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
 #define AP_REWARD_UPLOAD_TAIL (*(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_TAIL)
 #define AP_REWARD_UPLOAD_RING ((volatile struct ApChestTileUpload*)KIRBY_IWRAM_TILE_UPLOAD_RING)
-static inline uint16_t ap_reward_local_room(void);
+static AP_REWARD_FX uint16_t ap_reward_local_room(void);
 
 /* TitleStruct's previously unused word at +0x0C owns a native OBJ tile allocation.
  * The title constructor clears it; the title destructor returns the slots.
@@ -740,8 +784,9 @@ static __attribute__((noinline, long_call, section(".aphub")))
 void ap_restore_hub_switch_checks(void) {
     /* Assignment handles native file changes without leaking old RAM bits.
      * Client acknowledgement recovery updates this same seed-bound save buffer. */
-    AP_HUB_SWITCH_FLAGS = ap_hub_saved_checks(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH);
-    AP_LEVER_ACTIVATION_FLAGS = ap_lever_saved_checks(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH);
+    uint32_t bits = ap_physical_saved_checks(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH);
+    AP_HUB_SWITCH_FLAGS = bits & AP_HUB_SAVE_MASK;
+    AP_LEVER_ACTIVATION_FLAGS = bits >> AP_LEVER_SAVE_SHIFT;
 }
 
 typedef uint32_t *(*KirbyWorldPropsEntryFn)(uint32_t, uint8_t, uint8_t);
@@ -835,7 +880,7 @@ AP_REWARD_FX __attribute__((used)) void ap_record_room_visit_for_reward_art(uint
 
 /* The native palette manager can keep a room white even when hardware blend
  * shadows are zero. Inspect only its currently queued, bank-F effects. */
-static inline uint8_t ap_visit_palette_ready(void) {
+static __attribute__((always_inline)) inline uint8_t ap_visit_palette_ready(void) {
     const uintptr_t manager = KIRBY_EWRAM_ROOM_VISIT_MANAGER;
     for (uint32_t i = 0u; i < 8u; ++i) {
         uintptr_t effect = *(const volatile uint32_t*)(manager + 0x80u + i * 4u);
@@ -852,11 +897,11 @@ static inline uint8_t ap_visit_palette_ready(void) {
     return 1u;
 }
 
-static __attribute__((noinline, long_call, section(".aprewardfx"))) void ap_visit_reward_art_poll(void) {
+static __attribute__((noinline, long_call, section(".aprewardfx"))) void ap_visit_reward_art_poll_epoch(uint32_t current_epoch) {
     uint32_t epoch = AP_VISIT_PENDING->epoch;
     if (epoch == 0u) return;
     uint16_t room = AP_VISIT_PENDING->room;
-    if (epoch != ap_copy_room_epoch()
+    if (epoch != current_epoch
         || *(volatile uint16_t*)(KIRBY_STRUCTS_ADDR + KIRBY_STRUCT_ROOM_OFFSET) != room
         || AP_FRAME_COUNTER - AP_VISIT_PENDING->start > AP_VISIT_MAX_VISUAL_WAIT) {
         AP_VISIT_PENDING->epoch = 0u;
@@ -867,6 +912,10 @@ static __attribute__((noinline, long_call, section(".aprewardfx"))) void ap_visi
             *(volatile uint16_t*)KIRBY_IWRAM_BLD_Y) || !ap_visit_palette_ready()) return;
     AP_VISIT_PENDING->epoch = 0u;
     ap_show_player_reward_gem(room, AP_VISIT_PENDING->arts);
+}
+
+static inline void ap_visit_reward_art_poll(void) {
+    ap_visit_reward_art_poll_epoch(AP_VISIT_PENDING->epoch ? ap_copy_room_epoch() : 0u);
 }
 
 /* Parentless visual for AP checks that are not Chest objects. The native
@@ -887,7 +936,7 @@ static inline void ap_drop_invalid_reward_task(void *task) {
     ((void (*)(void*))KIRBY_FN_TASK_DESTROY_THUMB)(task);
 }
 
-static inline uint16_t ap_reward_local_room(void) {
+static AP_REWARD_FX uint16_t ap_reward_local_room(void) {
     uint8_t player = KIRBY_CURRENT_PLAYER;
     if (player >= KIRBY_PLAYER_COUNT) return 0xFFFFu;
     return *(volatile uint16_t*)(KIRBY_STRUCTS_ADDR
@@ -911,13 +960,14 @@ static __attribute__((noinline, section(".aprewardfx"))) uint8_t ap_is_boss_shar
         && template[0xCu] == 0x65u && template[0xEu] == subtype;
 }
 
-static inline uint8_t ap_displayed_boss_art(const uint8_t *object) {
+static AP_REWARD_FX uint8_t ap_displayed_boss_art(const uint8_t *object) {
     return AP_BOSS_ITEM_DRAW->object == (uint32_t)(uintptr_t)object
         && AP_BOSS_ITEM_DRAW->epoch != 0u && AP_BOSS_ITEM_DRAW->epoch == AP_COPY_CONTEXT->epoch
         ? AP_BOSS_ITEM_DRAW->art : AP_REWARD_GEM;
 }
 
-static inline void ap_replace_boss_shard_tiles(const uint8_t *object, const uint8_t *sprite, uint8_t before) {
+static AP_REWARD_FX void ap_replace_boss_shard_tiles(const uint8_t *object, const uint8_t *sprite, uint8_t before) {
+    if (*(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD == before) return;
     uint8_t art = ap_displayed_boss_art(object);
     /* A real Mirror Shard awarded at a native shard drop already has the
      * correct dynamic sprite; leave its full animation and palette alone. */
@@ -2438,7 +2488,7 @@ __attribute__((used)) void ap_on_start_single_player_game(
     AP_STARTING_KIRBY_COLOR_APPLIED = 0u;
 }
 
-static void ap_apply_starting_kirby_color_config(void) {
+static __attribute__((noinline, long_call, section(".aphub"))) void ap_apply_starting_kirby_color_config(void) {
     uint32_t desired_color;
     uint32_t kirby_addr;
     uint32_t hud = KIRBY_HUD_TASK;
@@ -2454,6 +2504,14 @@ static void ap_apply_starting_kirby_color_config(void) {
         || !ap_is_player_kirby_ready(KIRBY_STARTING_COLOR_PLAYER)) return;
     desired_color = ap_native_color(ap_get_effective_starting_kirby_color());
     kirby_addr = KIRBY_STRUCTS_ADDR;
+    {
+        uint16_t anim = *(const volatile uint16_t*)(kirby_addr + 0xD4u);
+        if ((*(const volatile uint32_t*)KIRBY_IWRAM_MAIN_FLAGS & 0x4C00u) != 0u
+            || (*(const volatile uint8_t*)(kirby_addr + KIRBY_STRUCT_TRANSITION_KIND_OFFSET) & 0x10u) != 0u
+            || anim == 90u || anim == 91u) {
+            return;
+        }
+    }
     KIRBY_SELECTED_COLOR = (int16_t)desired_color;
     KIRBY_PLAYER_COLOR_TABLE[KIRBY_STARTING_COLOR_PLAYER] = (uint8_t)desired_color;
     *(volatile uint8_t*)(kirby_addr + KIRBY_STRUCT_COLOR_OFFSET) = (uint8_t)desired_color;
@@ -2891,13 +2949,13 @@ static HUB_EXT uint8_t ap_trap_random_teleport(void) {
     return ap_on_explicit_room_transition((void *)kirby, target->room, target->x, target->y);
 }
 
-static HUB_EXT void ap_receipt_cue_poll(void) {
+static HUB_EXT void ap_receipt_cue_poll_ready(uint8_t gameplay_ready) {
     uint32_t ready = 0u, request, active;
     if (AP_MAILBOX_INIT_COOKIE != AP_MAILBOX_INIT_COOKIE_VALUE) return;
     request = AP_CUE_REQUEST;
     active = AP_CUE_ACTIVE;
     if (active && (active > 2u || !ap_cue_mplay_busy(active))) AP_CUE_ACTIVE = active = 0u;
-    if (ap_receipt_cue_gameplay_ready() && !active) {
+    if (gameplay_ready && !active) {
         if (!ap_cue_mplay_busy(1u)) ready |= (1u << 1);
         if (!ap_cue_mplay_busy(2u)) ready |= (1u << 2) | (1u << 3);
     }
@@ -2938,10 +2996,10 @@ static AP_REWARD_FX uint8_t ap_show_incoming_reward(uint8_t art, uint32_t active
     return ap_show_room_reward_gem(ap_reward_local_room(), x, y, active | AP_VISUAL_REJECTED, art);
 }
 
-static AP_REWARD_FX void ap_receipt_visual_poll(void) {
+static AP_REWARD_FX void ap_receipt_visual_poll_ready(uint8_t gameplay_ready) {
     volatile struct ApReceiptVisualMailbox *msg = AP_VISUAL_MAILBOX;
     uint32_t frame = AP_FRAME_COUNTER, request = msg->request, active = msg->active;
-    uint8_t game = ap_receipt_cue_gameplay_ready()
+    uint8_t game = gameplay_ready
         && ap_copy_room_epoch() && ap_visit_palette_ready();
     uint32_t duration = (active & AP_VISUAL_CODE_MASK) == AP_REWARD_MIRROR_SHARD + 1u
         ? AP_SHARD_AWARD_TICKS : AP_VISUAL_DURATION;
@@ -2986,8 +3044,9 @@ HUB_EXT void ap_hub_tasks(void) {
     ((void (*)(void))KIRBY_FN_TASKS_RUN_ALL_THUMB)();
     HUB_HELD_KEYS = held;
     /* Native TasksExec has already updated menu, transition and mixer state. */
-    ap_receipt_cue_poll();
-    ap_receipt_visual_poll();
+    uint8_t cue_gameplay = ap_receipt_cue_gameplay_ready();
+    ap_receipt_cue_poll_ready(cue_gameplay);
+    ap_receipt_visual_poll_ready(cue_gameplay);
     if (!ap_hub_pending_ready()) return;
     /* Accept only this frame's native charge -> takeoff transition. A receipt
      * arriving during an earlier takeoff must wait for safe arrival instead. */
@@ -3001,7 +3060,7 @@ HUB_EXT void ap_hub_tasks(void) {
 }
 
 // Returns 1 if item was successfully processed, 0 if unrecognized
-static uint8_t ap_apply_item(uint32_t ap_item_id) {
+static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
     /* Only authenticated complete history may grant this access item. */
     if (ap_item_id == AP_PHONE_ITEM) return (uint8_t)ap_phone_owned();
     if (ap_item_id == AP_COPY_ROOM_ITEM) return (uint8_t)ap_copy_room_owned();
@@ -3189,9 +3248,9 @@ static uint8_t ap_apply_item(uint32_t ap_item_id) {
 
 
 AP_COPY_EXT void ap_poll_mailbox_c(void) {
-    ap_copy_room_poll();
-    ap_goal_poll();
-    ap_phone_poll();
+    uint32_t epoch = ap_copy_room_poll_epoch();
+    ap_goal_poll_epoch(epoch);
+    ap_phone_poll_epoch(epoch);
 
     // Hook liveness diagnostic counter; increments on every AP hook entry.
     AP_HOOK_HEARTBEAT++;
@@ -3204,6 +3263,7 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
     // This avoids acting on stale/garbage transport values after soft reset.
     if (AP_MAILBOX_INIT_COOKIE != AP_MAILBOX_INIT_COOKIE_VALUE) {
         uint8_t native_shards_boot = KIRBY_SHARD_FLAGS;
+        ap_perf_cache_reset();
         AP_DELIVERED_SHARD_BITFIELD = (uint32_t)native_shards_boot;
         AP_SHARD_SCRUB_DELAY = 0u;
         AP_BOSS_DEFEAT_FLAGS = 0u;
@@ -3254,7 +3314,7 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
         AP_MAILBOX_INIT_COOKIE = AP_MAILBOX_INIT_COOKIE_VALUE;
     }
 
-    ap_visit_reward_art_poll();
+    ap_visit_reward_art_poll_epoch(epoch);
 
     // Native startup/receipt projects durable door ownership. Item history alone
     // is not authority for a native file, and cannot invent physical checks.

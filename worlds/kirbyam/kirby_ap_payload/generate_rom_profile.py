@@ -181,6 +181,10 @@ def render_asm_inc(profile: Any) -> str:
         "",
         "/* Native Thumb targets & displaced-prologue resume addresses (ap_hook.s) */",
         f".equ KIRBY_FN_CHECK_SPAWN_SLOT_THUMB, {_hex(profile.thumb_fn('check_spawn_slot'))}",
+        f".equ KIRBY_FN_SPRITE_UPDATE_THUMB, {_hex(profile.thumb_fn('sprite_update'))}",
+        f".equ KIRBY_FN_SPRITE_DISPLAY_THUMB, {_hex(profile.thumb_fn('sprite_display'))}",
+        f".equ KIRBY_FN_TRANSFORM_OBJ_PALETTE_THUMB, {_hex(profile.thumb_fn('transform_obj_palette'))}",
+        f".equ KIRBY_FN_TRANSFORM_BG_PALETTE_THUMB, {_hex(profile.thumb_fn('transform_bg_palette'))}",
         f".equ KIRBY_PHONE_GATE_RESUME_THUMB, {_hex(phone_resume)}",
         "",
         "/* Battery hook LR return literals (battery_hook.s) */",
@@ -193,6 +197,20 @@ def render_asm_inc(profile: Any) -> str:
         for hook in retain_cfg["prologue_hooks"]:
             resume_addr = int(str(hook["resume_thumb_addr"]), 16)
             lines.append(f".equ KIRBY_RESUME_{str(hook['symbol']).upper()}, {_hex(resume_addr)}")
+    opt_cfg = profile.rom_hooks.get("engine_optimizations")
+    if isinstance(opt_cfg, dict):
+        lines.extend([
+            "",
+            "/* Optional retail engine optimization hooks (ap_hook.s) */",
+            ".equ KIRBY_HAS_ENGINE_OPT, 1",
+            f".equ KIRBY_IWRAM_PALETTE_LUT, {_hex(profile.iwram_addr('palette_lut'))}",
+            f".equ KIRBY_IWRAM_PALETTE_POST_CALLBACK, {_hex(profile.iwram_addr('palette_post_callback'))}",
+            f".equ KIRBY_IWRAM_OBJ_PALETTE_BUFFER, {_hex(profile.iwram_addr('obj_palette_buffer'))}",
+            f".equ KIRBY_IWRAM_BG_PALETTE_WORK, {_hex(profile.iwram_addr('bg_palette_work'))}",
+            f".equ KIRBY_IWRAM_MAIN_FLAGS, {_hex(profile.iwram_addr('main_flags'))}",
+        ])
+    else:
+        lines.extend(["", ".equ KIRBY_HAS_ENGINE_OPT, 0"])
     lines.append("")
     return "\n".join(lines)
 

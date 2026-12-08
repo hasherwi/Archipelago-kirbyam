@@ -63,7 +63,8 @@
     "random_teleport_epoch": "0x0203B1C4",
     "visual_mailbox": "0x0203B1E0",
     "progress_restore": "0x0203B1F0",
-    "receipt_mailbox": "0x0203B200"
+    "receipt_mailbox": "0x0203B200",
+    "perf_cache": "0x0203B280"
   },
   "ram_native": {
     "ewram": {

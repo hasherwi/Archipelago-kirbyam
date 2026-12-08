@@ -14,8 +14,12 @@ _Static_assert((AP_COPY_TAG & (AP_GOAL_FLAGS | AP_ACCESS_MASK)) == 0u, "Record t
 __attribute__((used, section(".apgoalinfo")))
 const uint8_t gApGoalInfo[8] = {'A','P','G','O','A','L','3',0};
 
+AP_COPY_EXT void ap_goal_poll_epoch(uint32_t epoch) {
+    ap_goal_validate(RUN, epoch, U16(KIRBY + 0x60u), U8(KIRBY + 0x100u) != 0u);
+}
+
 AP_COPY_EXT void ap_goal_poll(void) {
-    ap_goal_validate(RUN, ap_copy_room_epoch(), U16(KIRBY + 0x60u), U8(KIRBY + 0x100u) != 0u);
+    ap_goal_poll_epoch(ap_copy_room_epoch());
 }
 
 /* Preserve the exact consumed door pointer before native transition clears it.
