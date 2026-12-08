@@ -1,6 +1,7 @@
 """
 Option definitions for Kirby & The Amazing Mirror
 """
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Self, cast
 
@@ -70,17 +71,20 @@ RANDOM_AREA_BOSS_SLOT_KEY = "goal_configured_area_boss_random"
 
 class ConfiguredAreaBoss(Choice):
     """
-    Selects which area boss is used when the goal is set to Defeat Area Boss.
+    Only applies when Goal is set to Defeat Area Boss (`defeat_area_boss`);
+    ignored by all other goals.
 
-    The default target is the Master Hand + Crazy Hand pair.
+    Selects which area boss must be defeated. The default target is the
+    Master Hand + Crazy Hand pair.
     Set the entire option to `random` to let Archipelago choose one of the eight
     area bosses during option parsing. In a YAML, the shorthand is:
+
       `configured_area_boss: random`
+
     If you start from the generated weighted template, replace the entire
-    `configured_area_boss` weight mapping with that one line. This option is
-    ignored unless `goal` is set to `defeat_area_boss`.
+    `configured_area_boss` weight mapping with that one line.
     """
-    display_name = "Configured Area Boss"
+    display_name = "Configured Area Boss (Defeat Area Boss only)"
     default = 7
     option_king_golem = 0
     option_moley = 1
@@ -103,13 +107,15 @@ class ConfiguredAreaBoss(Choice):
 
 
 class RequiredAreaBosses(Range):
-    """Number of distinct area bosses required by Defeat a Number of Area Bosses.
-
-    Ignored by every other goal. Repeat defeats count once; Master Hand and
-    Crazy Hand together count as one area boss. Mirror Shards do not count.
-    New count-goal seeds require an updated KirbyAM client.
     """
-    display_name = "Required Area Bosses"
+    Only applies when Goal is set to Defeat a Number of Area Bosses
+    (`defeat_area_boss_count`); ignored by all other goals.
+
+    Sets the number of distinct area bosses that must be defeated. Repeat defeats
+    count once; Master Hand and Crazy Hand together count as one area boss.
+    Mirror Shards do not count. New count-goal seeds require an updated KirbyAM client.
+    """
+    display_name = "Required Area Bosses (Defeat a Number of Area Bosses only)"
     range_start = 1
     range_end = 8
     default = 3
@@ -317,10 +323,12 @@ class ExcludeTrapTypes(OptionSet):
     display_name = "Exclude Trap Types"
     valid_keys = kirby_data.available_trap_item_labels
 
-    def __init__(self, value, random_str=None):
-        names = tuple(value)
-        if not all(isinstance(name, str) for name in names):
-            raise OptionError("Exclude Trap Types expects trap names as strings.")
+    def __init__(self, value: Iterable[object], random_str: str | None = None) -> None:
+        names: list[str] = []
+        for name in value:
+            if not isinstance(name, str):
+                raise OptionError("Exclude Trap Types expects trap names as strings.")
+            names.append(name)
         super().__init__(names, random_str)
 
 
@@ -530,7 +538,6 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     advanced_logic: AdvancedLogic
 
-
     ability_gating: AbilityGating
 
     random_starting_abilities: RandomStartingAbilities
@@ -546,7 +553,6 @@ class KirbyAmOptions(PerGameCommonOptions):
     minimum_health: MinimumHealth
 
     maximum_health: MaximumHealth
-
 
     ability_randomization_mode: AbilityRandomizationMode
 
@@ -567,7 +573,7 @@ class KirbyAmOptions(PerGameCommonOptions):
 
 def require_supported_goal(value: object) -> int:
     """Keep invalid or retired modes from reaching rule or slot generation."""
-    if type(value) is not int or value not in Goal.name_lookup:
+    if type(value) is not int or value not in Goal.options.values():
         raise OptionError(f"KirbyAM: unsupported goal value {value!r}; choose a current goal.")
     return value
 
@@ -589,7 +595,7 @@ def validate_generation_options(options: KirbyAmOptions, player_name: str) -> No
 
 
 OPTION_GROUPS = [
-    OptionGroup("Make the game shorter", [
+    OptionGroup("Goal Options", [
         Goal,
         ConfiguredAreaBoss,
         RequiredAreaBosses,
@@ -604,7 +610,7 @@ OPTION_GROUPS = [
         MinimumHealth,
         MaximumHealth,
     ]),
-    OptionGroup("Make the game last longer", [
+    OptionGroup("Make the game longer", [
         RoomSanity,
     ]),
     OptionGroup("Make the game harder", [
