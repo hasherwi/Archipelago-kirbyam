@@ -11,9 +11,9 @@ import json
 from pathlib import Path
 import struct
 
-import bsdiff4
-from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
-from unicorn.arm_const import (
+import bsdiff4  # type: ignore[import-untyped]
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE  # type: ignore[import-not-found]
+from unicorn.arm_const import (  # type: ignore[import-not-found]
     UC_ARM_REG_R0, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R12,
     UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
 )
@@ -24,6 +24,7 @@ assert spec is not None and spec.loader is not None
 scaling = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scaling)
 scale_enemy_health_tables = scaling.scale_enemy_health_tables
+
 
 def probe(rom: bytes, percent: int, kind: int) -> dict[str, int]:
     rom = scale_enemy_health_tables(rom, percent)
@@ -117,7 +118,7 @@ def main() -> None:
     clean = args.rom.read_bytes()
     if hashlib.sha1(clean).hexdigest() != "274b102b6d940f46861a92b4e65f89a51815c12c":
         raise SystemExit("Expected the verified clean USA ROM")
-    rom = bsdiff4.patch(clean, (WORLD / "data/base_patch.bsdiff4").read_bytes())
+    rom = bsdiff4.patch(clean, (WORLD / "data/base_patch_usa.bsdiff4").read_bytes())
     # These address-specific instruction slices must still be native code.
     for start, end in ((0x34F68, 0x34F92), (0x3533C, 0x353DA), (0x3557C, 0x356AC)):
         assert rom[start:end] == clean[start:end]
@@ -125,7 +126,12 @@ def main() -> None:
     results = [probe(rom, percent, kind) for percent in range(50, 501) for kind in (5, 36, 40)]
     assert all(r["initial_meter"] == 64 and r["sound_calls"] == 0 and r["final_meter"] == 0
                for r in results)
-    print(json.dumps({**table_results, "instruction_cases": len(results), "sound_requests": 0, "passed": True}, indent=2))
+    print(
+        json.dumps(
+            {**table_results, "instruction_cases": len(results), "sound_requests": 0, "passed": True},
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

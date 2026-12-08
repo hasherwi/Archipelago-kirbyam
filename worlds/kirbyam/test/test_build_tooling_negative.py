@@ -10,10 +10,10 @@ Covers the key failure modes required by issue #306:
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -56,7 +56,9 @@ def test_run_patch_rom_missing_patch_script(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("source", "rom"), [("file", None), ("arg", "clean USA.gba")])
-def test_run_patch_rom_passes_input_only(tmp_path, monkeypatch, source, rom):
+def test_run_patch_rom_passes_input_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, rom: str | None
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
     patch_script = payload_dir / "patch_rom.py"
@@ -64,10 +66,10 @@ def test_run_patch_rom_passes_input_only(tmp_path, monkeypatch, source, rom):
     data = tmp_path / "data"
     data.mkdir()
 
-    def run(argv, **kwargs):
+    def run(argv: list[str], **kwargs: Any) -> object:
         assert argv == [sys.executable, str(patch_script), "--source-type", source, *([rom] if rom else [])]
         assert Path(kwargs["cwd"]) == payload_dir
-        (data / "base_patch.bsdiff4").touch()
+        (data / "base_patch_usa.bsdiff4").touch()
         return build_mod.subprocess.CompletedProcess(argv, 0, stdout="")
 
     monkeypatch.setattr(build_mod.subprocess, "run", run)
@@ -130,7 +132,9 @@ def test_build_main_missing_manifest(tmp_path: Path) -> None:
         sys.argv = orig_argv
 
 
-def test_build_main_still_fails_when_make_missing_and_no_existing_patch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_build_main_still_fails_when_make_missing_and_no_existing_patch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Without an existing base patch, toolchain-missing patch build still fails fast."""
     world_root = tmp_path
     (world_root / "data").mkdir()
@@ -169,7 +173,9 @@ def test_build_main_still_fails_when_make_missing_and_no_existing_patch(tmp_path
 
 # ── interactive argument preparation ─────────────────────────────────────────
 
-def test_prepare_args_prompts_for_missing_rom_when_source_type_arg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_prompts_for_missing_rom_when_source_type_arg(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     rom_path = tmp_path / "base.gba"
     rom_path.write_bytes(b"rom")
 
@@ -231,7 +237,9 @@ def test_prepare_args_interactive_invalid_rom_repompts(tmp_path: Path, monkeypat
     assert prepared.rom == str(valid_rom)
 
 
-def test_prepare_args_file_source_missing_rom_path_tmp_fails_fast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_file_source_missing_rom_path_tmp_fails_fast(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
 
@@ -249,7 +257,9 @@ def test_prepare_args_file_source_missing_rom_path_tmp_fails_fast(tmp_path: Path
     assert "rom_path.tmp" in str(exc_info.value)
 
 
-def test_prepare_args_file_source_non_interactive_missing_rom_path_tmp_fails_fast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_file_source_non_interactive_missing_rom_path_tmp_fails_fast(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
 
@@ -279,7 +289,9 @@ def test_prepare_args_skip_patch_does_not_require_rom(tmp_path: Path) -> None:
     assert prepared.rom is None
 
 
-def test_prepare_args_file_source_accepts_relative_rom_path_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_file_source_accepts_relative_rom_path_tmp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
     rom_path = payload_dir / "base.gba"
@@ -302,13 +314,15 @@ def test_prepare_args_file_source_accepts_relative_rom_path_tmp(tmp_path: Path, 
 
 
 @pytest.mark.parametrize("skip_patch", [False, True])
-def test_main_only_reuses_existing_patch_when_explicit(tmp_path, monkeypatch, skip_patch):
+def test_main_only_reuses_existing_patch_when_explicit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skip_patch: bool
+) -> None:
     from types import SimpleNamespace
     from unittest.mock import Mock
 
     (tmp_path / "archipelago.json").write_text("{}")
     (tmp_path / "data").mkdir()
-    prior_patch = tmp_path / "data/base_patch.bsdiff4"
+    prior_patch = tmp_path / "data/base_patch_usa.bsdiff4"
     prior_patch.write_bytes(b"existing patch")
     args = SimpleNamespace(
         world="kirbyam", skip_patch=skip_patch, source_type="file", rom=None,

@@ -139,7 +139,7 @@ def setup_client(ctx: Any, physical_version: int = PHYSICAL_CHECK_SAVE_VERSION) 
     ctx.finished_game = False
     ctx.items_received = [SimpleNamespace(item=item, location=100, player=1) for item in REQUIRED_ITEM_IDS]
     client._health_rom_auth = AUTH
-    admit_test_slot(ctx)
+    admit_test_slot(ctx)  # type: ignore[no-untyped-call]
     client._mark_received_item_history_ready(ctx, ctx.server.socket)
     client._lever_checked_session = client._authenticated_session_key(ctx)
     client._post_clear_player_task_active = AsyncMock(return_value=True)
@@ -318,7 +318,6 @@ async def test_acknowledged_lever_restore_uses_guarded_native_record(
         assert (FULL_COMPLETION_MARKER_OFFSET, FULL_COMPLETION_MARKER, 'ROM') in guards
 
 
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize('version,rom_version,allowed', [
     (1, 1, False), (2, 2, True), (1, 2, False), (2, 1, False), (True, 1, False),
@@ -405,13 +404,13 @@ async def test_same_auth_rom_swap_cannot_overwrite_shared_physical_save(
     assert saved_physical_mask(post, AUTH) == (0x1234 if post == previous else 0x79234)
 
 
-def test_packaged_full_completion_and_goal_markers_do_not_overlap():
+def test_packaged_full_completion_and_goal_markers_do_not_overlap() -> None:
     """Inspect the appended extension, whose bytes do not depend on the clean ROM."""
     from pathlib import Path
-    import bsdiff4
+    import bsdiff4  # type: ignore[import-untyped]
     from ..goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET
 
-    patch_bytes = (Path(__file__).parents[1] / 'data/base_patch.bsdiff4').read_bytes()
+    patch_bytes = (Path(__file__).parents[1] / 'data/base_patch_usa.bsdiff4').read_bytes()
     image = bsdiff4.patch(bytes(0x1000000), patch_bytes)
     assert GOAL_MARKER_OFFSET == 0x1000010
     assert FULL_COMPLETION_MARKER_OFFSET == 0x1000018

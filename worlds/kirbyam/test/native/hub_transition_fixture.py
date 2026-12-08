@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import runpy
 from pathlib import Path
+from typing import Any
 
 CONTRACT_BYTES = {
     0x3F324: bytes.fromhex(
@@ -84,14 +85,48 @@ CONTRACT_BYTES = {
 }
 
 
-def populate_hub_transition_fixture(rom: bytearray) -> None:
+_EU_CONTRACT_DELTAS: dict[int, tuple[tuple[int, str], ...]] = {
+    1: (
+        (44, "63"), (186, "02"), (218, "c4"), (246, "b6"), (318, "1c"),
+        (418, "16fd"), (444, "65"), (460, "04b4"), (464, "3443b6"), (680, "c5"),
+        (732, "45"), (950, "f9"), (952, "0bfc"), (1008, "04b4"), (1012, "3443b6"),
+        (1058, "74"), (1196, "db"), (1222, "ce"), (1248, "1974"), (1328, "197b"),
+        (1336, "51"), (1408, "a1"), (1690, "04"), (1726, "ce"), (1734, "b0"),
+        (1884, "9f"), (2208, "bd"), (2320, "c5"), (2480, "36df"), (2634, "f9"),
+        (2636, "c1f8"), (2692, "fade"), (2704, "04b4"), (2708, "3443b6"),
+    ),
+    2: ((64, "2176"),),
+}
+
+
+def populate_hub_transition_fixture(rom: bytearray, *, profile: Any = None) -> None:
     if len(rom) != 0x1000000:
         raise ValueError('Expected a synthetic 16 MiB fixture')
-    # Native Candy exclusion table, also required by the appended payload guard.
-    rooms = (999, 324, 710, 417, 822, 219, 516, 738, 129)
-    rom[0x35105C:0x35106E] = b"".join(room.to_bytes(2, "little") for room in rooms)
-    rom[0x151CF4:0x151CF8] = bytes.fromhex('00 f0 fe ff')
-    for offset, data in CONTRACT_BYTES.items():
-        rom[offset:offset + len(data)] = data
     area_fixture = runpy.run_path(str(Path(__file__).with_name("area_key_transition_fixture.py")))
-    area_fixture["populate_area_key_transition_fixture"](rom)
+    if profile is None:
+        # Native Candy exclusion table, also required by the appended payload guard.
+        rooms = (999, 324, 710, 417, 822, 219, 516, 738, 129)
+        rom[0x35105C:0x35106E] = b"".join(room.to_bytes(2, "little") for room in rooms)
+        rom[0x151CF4:0x151CF8] = bytes.fromhex('00 f0 fe ff')
+        for offset, data in CONTRACT_BYTES.items():
+            rom[offset:offset + len(data)] = data
+        area_fixture["populate_area_key_transition_fixture"](rom)
+        return
+
+    region_rooms = tuple(int(room) for room in profile.rom_tables["candy_exclusion_room_ids"])
+    candy_offset = profile.table_offset("candy_exclusion_rooms")
+    rom[candy_offset:candy_offset + len(region_rooms) * 2] = b"".join(
+        room.to_bytes(2, "little") for room in region_rooms
+    )
+    scheduler_offset = int(str(profile.rom_hooks["hub_teleport"]["scheduler_call_offset"]), 16)
+    rom[scheduler_offset:scheduler_offset + 4] = bytes.fromhex('00 f0 fe ff')
+    usa_ordered = tuple(CONTRACT_BYTES.values())
+    contracts = profile.hub_teleport_contracts
+    for idx, (contract, base_data) in enumerate(zip(contracts, usa_ordered)):
+        buf = bytearray(base_data)
+        if profile.region == "eu":
+            for rel, patch_hex in _EU_CONTRACT_DELTAS.get(idx, ()):
+                patch = bytes.fromhex(patch_hex)
+                buf[rel:rel + len(patch)] = patch
+        rom[contract.start:contract.end] = buf
+    area_fixture["populate_area_key_transition_fixture"](rom, profile=profile)

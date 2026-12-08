@@ -313,11 +313,12 @@ def build_dummy_rom(profile: Any | None = None) -> bytearray:
     _write_hub_board_and_misc_fixtures(rom, patch_rom, active_profile, put_bl)
 
     hub_fixture = runpy.run_path(str(ROOT / "worlds/kirbyam/test/native/hub_transition_fixture.py"))
-    hub_fixture["populate_hub_transition_fixture"](rom)
+    hub_fixture["populate_hub_transition_fixture"](rom, profile=active_profile)
     return rom
 
 
 def main() -> None:
+    patch_rom = _load_patch_rom_module()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",
@@ -325,10 +326,16 @@ def main() -> None:
         default=ROOT / "worlds" / "kirbyam" / "kirby_ap_payload" / "kirby.gba",
         help="destination path (defaults to the build tool's canonical ROM path)",
     )
+    parser.add_argument(
+        "--region",
+        default="usa",
+        help="regional ROM profile under worlds/kirbyam/rom_profiles/ (default: usa)",
+    )
     args = parser.parse_args()
+    profile = patch_rom.load_rom_profile(args.region)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(build_dummy_rom())
-    print(f"Wrote deterministic synthetic ROM ({ROM_SIZE:#x} bytes) to {args.output}")
+    args.output.write_bytes(build_dummy_rom(profile))
+    print(f"Wrote deterministic synthetic {profile.region.upper()} ROM ({ROM_SIZE:#x} bytes) to {args.output}")
 
 
 if __name__ == "__main__":

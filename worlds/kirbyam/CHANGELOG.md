@@ -45,6 +45,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - The mGBA launcher preserves existing connector edits, can export an updated bundle, and keeps an explicitly configured server address if the patch has none. Headless mode never opens a file picker and reports startup failures.
 
 ### Internal Changes
+- Added the verified European (`AGB-B8KP`) ROM profile (`worlds/kirbyam/rom_profiles/eu.json`), generated `data/base_patch_eu.bsdiff4`, and renamed `data/base_patch.bsdiff4` to `data/base_patch_usa.bsdiff4` with no USA runtime behavior change (Issue #96).
 - Refactored the native ROM payload, linker layout, hooks, and Python patchers to parameterize all ROM/RAM memory addresses behind regional profiles in preparation for potential future support of other ROM versions (Issue #96; PR #1185).
 - Keep one current seed, ROM, and Tracker format. Use explicit minimum and maximum HP instead of One-Hit Mode; remove retired Minny settings, numeric goal checks, client and switch aliases, and ignored ROM-builder arguments.
 - Use shared catalog data for items, room visits, stakes, and Full Completion requirements. Reject invalid location or exit data instead of silently guessing. Keep Kirby-specific patching inside the APWorld (Issue #1171).

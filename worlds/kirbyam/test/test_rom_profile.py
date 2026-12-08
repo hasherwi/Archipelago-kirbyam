@@ -16,10 +16,12 @@ import pytest
 
 from worlds.kirbyam import rom_profile
 from worlds.kirbyam.kirby_ap_payload import (
+    collectible_art,
     color_patch,
     generate_rom_profile,
     patch_rom,
     vitality_patch,
+    world_statue_assets,
 )
 
 WORLD_DIR = Path(__file__).resolve().parents[1]
@@ -161,8 +163,38 @@ def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
 
 
 def test_patch_output_path_varies_by_region() -> None:
-    assert patch_rom.get_fixed_patch_out("usa").name == "base_patch.bsdiff4"
+    assert patch_rom.get_fixed_patch_out("usa").name == "base_patch_usa.bsdiff4"
     assert patch_rom.get_fixed_patch_out("eu").name == "base_patch_eu.bsdiff4"
+
+
+def test_eu_profile_loads_and_drives_codegen_and_dummy_patch() -> None:
+    eu = rom_profile.load_rom_profile("eu")
+    assert eu.region == "eu"
+    assert eu.provenance.game_code == "B8KP"
+    assert eu.provenance.maker_code == "01"
+    assert eu.provenance.md5 == "1C759EDF84A20174989588664BBBEC55"
+    assert eu.linker.payload_offset == 0x0015E000
+    assert eu.linker.ap_config_addr == 0x0815FB88
+    assert eu.linker.auth_token_addr == 0x08F50000
+
+    rendered = generate_rom_profile.render_all_files(eu)
+    assert "AP_PAYLOAD_ADDR = 0x0815E000;" in rendered["generated_rom_layout.ld"]
+    assert "AP_CONFIG_ADDR = 0x0815FB88;" in rendered["generated_rom_layout.ld"]
+    assert "#define KIRBY_AUTH_TOKEN_ADDR 0x08F50000u" in rendered["generated_rom_symbols.h"]
+    assert "#define KIRBY_FN_KIRBY_TASK_MAIN_THUMB 0x0803EE55u" in rendered["generated_rom_symbols.h"]
+    assert ".equ KIRBY_RET_AP_BATTERY_HUD_INIT, 0x08033A3F" in rendered["generated_rom_symbols.inc"]
+
+    dummy_eu = runpy.run_path(str(WORLD_DIR / "tools" / "create_dummy_rom.py"))["build_dummy_rom"](eu)
+    assert len(dummy_eu) == eu.provenance.expected_rom_size
+
+    # Exercise full EU Python contract validators against the synthetic EU ROM
+    blank_ext = bytes(eu.linker.extension_limit)
+    patch_rom.validate_rom_callsite_instructions(dummy_eu, eu)
+    patch_rom.validate_candy_room_table(dummy_eu, eu)
+    patch_rom.validate_receipt_sound_native_contract(dummy_eu, eu)
+    collectible_art.build_collectible_art_table(dummy_eu, blank_ext, profile=eu)
+    world_statue_assets.build_statue_art_table(dummy_eu, blank_ext, profile=eu)
+    patch_rom.build_hub_teleport_writes(dummy_eu, eu.linker.payload_rom_addr + 0x100, eu)
 
 
 def _build_synthetic_shifted_profile() -> Any:
@@ -529,7 +561,7 @@ def test_rom_profile_packaged_zip_fallback_uses_package_anchor(
 
     monkeypatch.setattr(rom_profile, "__file__", str(tmp_path / "kirbyam.apworld/kirbyam/rom_profile.py"))
     monkeypatch.setattr(resources, "files", package_only_files)
-    assert "usa" in rom_profile.available_rom_profiles()
+    assert {"usa", "eu"} <= set(rom_profile.available_rom_profiles())
     loaded = rom_profile.load_rom_profile("usa")
     assert loaded.provenance == rom_profile.DEFAULT_ROM_PROFILE.provenance
 

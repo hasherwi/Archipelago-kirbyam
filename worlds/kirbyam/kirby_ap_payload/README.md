@@ -2,7 +2,7 @@
 
 This directory contains the GBA Thumb/ARM native payload, linker layout, art
 extension builders, and ROM patcher (`patch_rom.py`) that produce
-`worlds/kirbyam/data/base_patch.bsdiff4` from a clean retail ROM.
+`worlds/kirbyam/data/base_patch_<region>.bsdiff4` from a clean retail ROM (`base_patch_usa.bsdiff4` / `base_patch_eu.bsdiff4`).
 
 ## Regional Profile Architecture
 
@@ -99,16 +99,17 @@ make -C worlds/kirbyam/kirby_ap_payload REGION=usa clean all
 `Makefile` automatically runs `generate_rom_profile.py --region $(REGION)` via
 the `profile-headers` target before compiling any `.c` or `.s` translation unit.
 
-### Build `base_patch.bsdiff4`
+### Build `base_patch_<region>.bsdiff4`
 
 ```bash
 cd worlds/kirbyam/kirby_ap_payload
 
-# Using rom_path.tmp (default USA profile -> worlds/kirbyam/data/base_patch.bsdiff4)
+# Using rom_path.tmp (default USA profile -> worlds/kirbyam/data/base_patch_usa.bsdiff4)
 python patch_rom.py --source-type file
 
-# Explicit ROM path and region (non-USA writes worlds/kirbyam/data/base_patch_<region>.bsdiff4)
+# Explicit ROM path and region (writes worlds/kirbyam/data/base_patch_<region>.bsdiff4)
 python patch_rom.py --source-type arg --region usa "/path/to/Kirby & The Amazing Mirror (USA).gba"
+python patch_rom.py --source-type arg --region eu "/path/to/Kirby & The Amazing Mirror (Europe) (En,Fr,De,Es,It).gba"
 ```
 
 ### Verify Generated Files & Addresses
@@ -160,7 +161,7 @@ pytest worlds/kirbyam/test/test_rom_profile.py worlds/kirbyam/test/test_patch_ro
 ## Packaging Boundary
 
 `worlds/kirbyam/rom_profile.py`, `worlds/kirbyam/rom_profiles/usa.json`,
-`kirby_ap_payload/__init__.py`, and `kirby_ap_payload/thumb_branch.py` are
-packaged into the distributed `.apworld` (see `_REQUIRED_PACKAGE_PATHS` in
+`worlds/kirbyam/rom_profiles/eu.json`, `kirby_ap_payload/__init__.py`, and
+`kirby_ap_payload/thumb_branch.py` are packaged into the distributed `.apworld` (see `_REQUIRED_PACKAGE_PATHS` in
 `worlds/kirbyam/build.py`). All C/ASM sources and patch generators remain
 build-time tooling in git.

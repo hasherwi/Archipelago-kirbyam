@@ -414,8 +414,7 @@ def get_fixed_patch_out(region: str = "usa") -> Path:
     # patch_rom.py is in .../worlds/kirbyam/kirby_ap_payload/
     # world root is .../worlds/kirbyam
     world_root = Path(__file__).resolve().parent.parent
-    filename = "base_patch.bsdiff4" if region == "usa" else f"base_patch_{region}.bsdiff4"
-    return world_root / "data" / filename
+    return world_root / "data" / f"base_patch_{region}.bsdiff4"
 
 
 def get_log_path() -> Path:
@@ -1196,7 +1195,7 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
     parser = argparse.ArgumentParser(
         prog=os.path.basename(argv[0]),
         description="Build payload, patch ROM, and generate a bsdiff4 patch.",
-        epilog="The patch is written to worlds/kirbyam/data/base_patch.bsdiff4 (or base_patch_<region>.bsdiff4).",
+        epilog="The patch is written to worlds/kirbyam/data/base_patch_<region>.bsdiff4.",
     )
     parser.add_argument(
         "--source-type",

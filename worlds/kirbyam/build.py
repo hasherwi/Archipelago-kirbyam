@@ -83,7 +83,7 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
     patch_rom.py input and output:
       - Default --source-type file: reads base ROM from rom_path.tmp
       - If --source-type arg: takes <in.gba> as a positional
-      - Writes to the fixed data/base_patch.bsdiff4 path
+      - Writes to worlds/kirbyam/data/base_patch_<region>.bsdiff4 (default region: usa)
       - Creates an intermediary .gba internally and deletes it after generating the patch.
     """
     payload_dir = world_root / "kirby_ap_payload"
@@ -93,7 +93,7 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
         raise SystemExit(f"patch_rom.py not found: {patch_script}")
 
     # IMPORTANT: This does not create folders; it expects data/ already exists.
-    patch_out = world_root / "data" / "base_patch.bsdiff4"
+    patch_out = world_root / "data" / "base_patch_usa.bsdiff4"
 
     if not patch_out.parent.exists():
         raise SystemExit(
@@ -140,7 +140,7 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
     if not patch_out.exists():
         raise SystemExit(
             f"patch_rom.py completed but patch file was not created:\n  {patch_out}\n"
-            "Confirm patch_rom.py is writing to the fixed data/base_patch.bsdiff4 path."
+            "Confirm patch_rom.py is writing to the fixed data/base_patch_usa.bsdiff4 path."
         )
 
 
@@ -210,7 +210,8 @@ _REQUIRED_PACKAGE_PATHS = (
     "LICENSE",
     "CHANGELOG.md",
     "AI_DISCLOSURE.md",
-    "data/base_patch.bsdiff4",
+    "data/base_patch_usa.bsdiff4",
+    "data/base_patch_eu.bsdiff4",
     "data/abilities.json",
     "data/ability_source_inventory.json",
     "data/addresses.json",
@@ -234,6 +235,7 @@ _REQUIRED_PACKAGE_PATHS = (
     "data/regions/areas.json",
     "data/regions/rooms.json",
     "rom_profiles/usa.json",
+    "rom_profiles/eu.json",
     "data/room_requirements.json",
     "data/traversal_capabilities.json",
     "data/traversal_source_scopes.json",
@@ -297,9 +299,10 @@ def _package_files(world_root: Path) -> list[Path]:
     if missing:
         raise SystemExit("Cannot build APWorld; required files are missing or linked:\n  "
                          + "\n  ".join(missing))
-    patch = world_root / "data/base_patch.bsdiff4"
-    if not patch.stat().st_size:
-        raise SystemExit("Cannot build APWorld; data/base_patch.bsdiff4 is empty.")
+    for patch_member in ("data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"):
+        patch = world_root / patch_member
+        if not patch.stat().st_size:
+            raise SystemExit(f"Cannot build APWorld; {patch_member} is empty.")
     gallery = world_root / "docs/color-palettes.md"
     try:
         image_names = _gallery_image_names(gallery.read_text(encoding="utf-8"))
@@ -341,7 +344,7 @@ def _bsdiff_offset(encoded: bytes) -> int:
     return -(value & ((1 << 63) - 1)) if value >> 63 else value
 
 
-def _validate_base_patch(patch: bytes) -> None:
+def _validate_base_patch(patch: bytes, *, member_name: str = "data/base_patch_usa.bsdiff4") -> None:
     """Check the BSDIFF40 structure without requiring a player's base ROM."""
     try:
         if len(patch) < 32 or patch[:8] != b"BSDIFF40":
@@ -380,7 +383,7 @@ def _validate_base_patch(patch: bytes) -> None:
                 or len(expand(after_diff, len(patch), extra_total)) != extra_total):
             raise ValueError("patch data does not match control records")
     except (OSError, ValueError) as exc:
-        raise ValueError(f"data/base_patch.bsdiff4: {exc}") from exc
+        raise ValueError(f"{member_name}: {exc}") from exc
 
 
 def _reject_non_json_constant(token: str) -> None:
@@ -455,7 +458,8 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:  
             if empty:
                 raise ValueError(f"empty required APWorld members: {', '.join(empty)}")
             _validate_runtime_members(archive, required - {prefix + "archipelago.json"})
-            _validate_base_patch(archive.read(prefix + "data/base_patch.bsdiff4"))
+            for patch_member in ("data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"):
+                _validate_base_patch(archive.read(prefix + patch_member), member_name=patch_member)
     except (zipfile.BadZipFile, ValueError) as exc:
         raise SystemExit(f"Cannot {operation} APWorld; staged ZIP failed validation: {exc}") from exc
 

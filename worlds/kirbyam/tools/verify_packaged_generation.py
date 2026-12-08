@@ -20,13 +20,14 @@ import shutil
 import sys
 import tempfile
 import time
+from typing import Any, Callable, Iterator
 import zipfile
 
 
 _ROOM16_ZERO_ABILITY = "room16_shuffled_no_ability"
 
 
-def matrix_cases():
+def matrix_cases() -> Iterator[tuple[int, dict[str, Any]]]:
     """Exhaust the six graph-affecting factors; cycle independent boundary profiles."""
     health = [(lo, hi) for lo in range(1, 11) for hi in range(lo, 11)]
     graph = itertools.product(range(3), range(8), range(2), (0, 2), range(2), range(2))
@@ -50,10 +51,10 @@ def matrix_cases():
         }
 
 
-def current_feature_cases():
+def current_feature_cases() -> list[tuple[int, dict[str, Any]]]:
     """Small package smoke set covering the current goals and option edges."""
     baseline = next(matrix_cases())[1]
-    cases = (
+    cases: tuple[dict[str, Any], ...] = (
         dict(goal=4, required_area_bosses=3, area_keys=0, advanced_logic=1,
              minimum_health=1, maximum_health=1, starting_kirby_color=64),
         dict(goal=5, area_keys=1, room_sanity=1, minimum_health=6, maximum_health=10),
@@ -64,15 +65,15 @@ def current_feature_cases():
     return [(index, {**baseline, **options}) for index, options in enumerate(cases, start=1000)]
 
 
-def player_profiles(options, players):
+def player_profiles(options: dict[str, Any], players: int) -> Iterator[dict[str, Any]]:
     """Yield the actual per-player options, including heterogeneous slots."""
     yield dict(options)
     if players == 2:
-        yield dict(options, room_sanity=1-options['room_sanity'], minimum_health=1,
+        yield dict(options, room_sanity=1 - int(options['room_sanity']), minimum_health=1,
                    maximum_health=10)
 
 
-def expected_rejection(profiles):
+def expected_rejection(profiles: Any) -> str | None:
     """The matrix's non-completion, standard-logic Room16 has no local carrier."""
     if any(profile['room_sanity'] and profile['ability_randomization_mode'] == 1
            and profile['ability_randomization_no_ability_weight'] == 100
@@ -81,7 +82,9 @@ def expected_rejection(profiles):
     return None
 
 
-def verify_generation(generate, rejection_type, expected):
+def verify_generation(
+    generate: Callable[[], Any], rejection_type: type[BaseException], expected: str | None
+) -> bool:
     """Only accept the exact documented source-planning rejection."""
     try:
         generate()
@@ -96,7 +99,7 @@ def verify_generation(generate, rejection_type, expected):
     return True
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apworld', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
@@ -110,8 +113,8 @@ def main():
     sys.path.insert(0, str(Path.cwd()))
     importlib.import_module('unittest')  # Enable AP_TEST_WORLDS in test runtimes.
     os.environ.setdefault('AP_TEST_WORLDS', 'kirbyam')
-    sys.modules['pyximport'] = None
-    import yaml
+    sys.modules['pyximport'] = None  # type: ignore[assignment]
+    yaml: Any = importlib.import_module('yaml')
     import Generate
     import Main
     import Utils
@@ -124,7 +127,7 @@ def main():
     assert str(package) in world_module.__file__, world_module.__file__
     assert '.apworld/' in world_module.__file__.replace('\\', '/')
     with zipfile.ZipFile(package) as z:
-        base_patch = z.read('kirbyam/data/base_patch.bsdiff4')
+        base_patch = z.read('kirbyam/data/base_patch_usa.bsdiff4')
     room_ids = {loc.location_id for loc in data.locations.values()
                 if loc.category == LocationCategory.ROOM_SANITY}
     assert len(room_ids) == 263
