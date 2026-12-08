@@ -74,7 +74,9 @@ def before_reviewed_fire719_addition(rooms):
     green.clear()
     green.update(projected)
     target, = [row for row in raw_targets(previous) if row['id'] == 'bomb_719_room13']
-    projected = before_master719(target)
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+    projected = before_master719(
+        before_gsheet_playtest_target(target) if 'room5_ufo_entry' in target['graphs'] else target)
     target.clear()
     target.update(projected)
     assert target['requires_guaranteed_source'] == {
@@ -86,7 +88,8 @@ def before_reviewed_fire719_addition(rooms):
     target['requires_guaranteed_source']['abilities'].remove('Fire')
     target, = [row for row in raw_targets(previous) if row['id'] == 'bomb_517_chocolate']
     from .support.cabbage_statue_history import before_cabbage_statues_target
-    projected = before_cabbage_statues_target(target)
+    projected = before_cabbage_statues_target(
+        before_gsheet_playtest_target(target) if 'central_master' in target['graphs'] else target)
     target.clear()
     target.update(projected)
     assert target['requires_guaranteed_source'] == {
@@ -142,19 +145,25 @@ def test_historical_projection_rejects_unreviewed_condition_changes(target, cont
 def test_exact_owner_native_rooms_and_unchanged_neighbor_contracts():
     # Compare physical neighbor records to their historical pins, not new logic metadata.
     from .support.advanced_crash_history import rooms_before_advanced_crash
-    e, rooms = evidence(), rooms_before_advanced_crash(load_json_data('regions/rooms.json'))
     from .support.stock_short_carrier_history import before_stock_short_part, before_stock_short_target
+    e, rooms = evidence(), json.loads(json.dumps(load_json_data('regions/rooms.json')))
 
     # Reverse only the exact new room witnesses before checking preserved native pins.
-    for region in rooms.values():
-        if "targets" in region.get("traversal", {}):
-            targets = [before_stock_short_target(row) for row in region["traversal"]["targets"]]
-            region["traversal"]["targets"] = [row for row in targets if row is not None]
-        if "graph_parts" in region.get("traversal", {}):
-            region["traversal"]["graph_parts"] = {
-                key: old for key, part in region["traversal"]["graph_parts"].items()
+    def _project_container(container: dict) -> None:
+        if "targets" in container:
+            targets = [before_stock_short_target(row) for row in container["targets"]]
+            container["targets"] = [row for row in targets if row is not None]
+        if "graph_parts" in container:
+            container["graph_parts"] = {
+                key: old for key, part in container["graph_parts"].items()
                 if (old := before_stock_short_part(key, part)) is not None
             }
+
+    for region in rooms.values():
+        _project_container(region.get("traversal", {}))
+        for sub in region.get("logical_subregions", {}).values():
+            _project_container(sub.get("traversal", {}))
+    rooms = rooms_before_advanced_crash(rooms)
 
     assert e['target'] == {
         'id': TARGET, 'owner': OWNER, 'exit': DESTINATION, 'native_room': 538,
@@ -164,7 +173,9 @@ def test_exact_owner_native_rooms_and_unchanged_neighbor_contracts():
     assert CAPABILITY_ABILITIES[CAPABILITY] == frozenset({'Beam'})
     assert ROOM_SCOPED_CAPABILITIES[CAPABILITY] == 538
     assert 'Beam' in GATEABLE_ENEMY_COPY_ABILITIES
-    assert load_json_data('abilities.json')['Beam'] == {'runtime_ability_id': 7, 'safe_to_gate': True, 'unlock_item': 'ABILITY_UNLOCK_BEAM'}
+    assert load_json_data('abilities.json')['Beam'] == {
+        'runtime_ability_id': 7, 'safe_to_gate': True, 'unlock_item': 'ABILITY_UNLOCK_BEAM',
+    }
     union = json.loads((ROOT / 'dev-docs/main-ranged-union-catalog.json').read_text())
     for name, sha256 in e['preserved_region_sha256'].items():
         expected = union['adopted_main_region_spaced_sha256'].get(name, sha256)
@@ -380,7 +391,7 @@ def test_historical_reconstruction_does_not_mask_cabbage_edits(ability, mutation
     elif mutation == 'route':
         graph['routes'][-1]['allowed_abilities'] = ['Beam']
     elif mutation == 'applicability':
-        target['requires_any_guaranteed_source'][0]['abilities'].remove(ability)
+        graph['requires_guaranteed_source']['ability'] = 'Beam' if ability != 'Beam' else 'Fire'
     else:
         target['graphs']['hub2_entry']['routes'][-1]['allowed_abilities'] = ['Ice']
         previous = before_reviewed_fire719_addition(rooms)

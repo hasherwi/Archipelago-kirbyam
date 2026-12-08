@@ -34,7 +34,7 @@ def row_for(identity: str) -> dict[str, Any]:
 
 @pytest.mark.parametrize("identity", TARGETS)
 @pytest.mark.parametrize("mode,pool,weight,applies", [
-    (0, None, 0, True), (1, ["Burning"], 0, True), (1, ["Hammer"], 0, False),
+    (0, None, 0, True), (1, ["Burning"], 0, True), (1, ["Bomb"], 0, False),
     (2, ["Burning"], 0, True), (2, ["Burning", "Hammer"], 0, False),
     (2, ["Burning"], 50, False), (2, ["Burning"], 100, False),
 ])
@@ -65,7 +65,7 @@ def test_local_source_permission_and_independent712_access(
         ),
     )
     rules.install_extra_traversal_rules(world)
-    owned = {"Hammer Ability"}  # Keep both live-pool outcomes permitted when testing a finite grant.
+    owned = {"Bomb Ability"}  # Keep live-pool non-Burning negative outcomes distinct.
     access = {ACCESS}
     state = SimpleNamespace(
         base_rule=True, has=lambda name, player: name in owned,

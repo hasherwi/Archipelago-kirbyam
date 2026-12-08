@@ -128,6 +128,10 @@ def test_accepted_coverage_links_to_the_exact_conditional_target() -> None:
                         assert not any(route.capability == "metal" for route in graph.routes)
                         assert any(route.capability == "ordinary_block_hit"
                                    and native_rooms[route.source] == 141 for route in graph.routes)
+                    elif witness == "central_master":
+                        assert any(route.capability == "metal_master_slash"
+                                   and native_rooms[route.source] == room["native_room"]
+                                   for route in graph.routes)
                     elif (cluster["id"], identity, witness) == (
                             "176:16,35", "metal_176_goal2_drink", "short_giant_rocky_throw"):
                         route, = (route for route in graph.routes if route.capability == "metal_throw")
@@ -135,6 +139,11 @@ def test_accepted_coverage_links_to_the_exact_conditional_target() -> None:
                         assert route.source == "metal_176_goal2_drink:throw_batafire_body"
                         assert route.target == "metal_176_goal2_drink:chest"
                         assert route.allowed_abilities == frozenset({"Throw"})
+                    elif any(route.capability == "metal_throw" for route in graph.routes):
+                        assert any(route.capability == "metal_throw"
+                                   and native_rooms[route.source] == room["native_room"]
+                                   and route.allowed_abilities == frozenset({"Throw"})
+                                   for route in graph.routes)
                     else:
                         assert any(route.capability == "metal"
                                    and native_rooms[route.source] == room["native_room"]

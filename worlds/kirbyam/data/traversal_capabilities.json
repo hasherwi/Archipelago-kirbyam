@@ -475,11 +475,92 @@
       "native_room": 825,
       "attack_medium": "dry"
     },
+    "metal_master_slash": {
+      "allowed_abilities": [
+        "Master"
+      ],
+      "note": "Master Sword slash/charged-wave breaking F5 metal block in a reviewed Central Master carrier graph."
+    },
     "wheel_race": {
       "allowed_abilities": [
         "Wheel"
       ],
       "note": "Only attach to a route whose timing is established."
+    },
+    "switch_310_ice_breath": {
+      "allowed_abilities": [
+        "Ice"
+      ],
+      "native_room": 310,
+      "attack_medium": "dry",
+      "note": "Ice breath/inhale through wall activates the Mustard Mountain Map switch."
+    },
+    "switch_310_master_beam": {
+      "allowed_abilities": [
+        "Master"
+      ],
+      "native_room": 310,
+      "attack_medium": "dry",
+      "note": "Master beam/slash activates the Mustard Mountain Map switch."
+    },
+    "switch_310_fighter_1hp_force_blast": {
+      "allowed_abilities": [
+        "Fighter"
+      ],
+      "native_room": 310,
+      "attack_medium": "dry",
+      "note": "1-HP Fighter Giga Force Blast activates the Mustard Mountain Map switch (#1112)."
+    },
+    "bomb_517_master_beam": {
+      "allowed_abilities": [
+        "Master"
+      ],
+      "native_room": 517,
+      "attack_medium": "dry",
+      "note": "Master charged wave breaks the Cabbage Cavern 3-06 Chocolate Paint bomb block."
+    },
+    "bomb_719_ufo_shot": {
+      "allowed_abilities": [
+        "UFO"
+      ],
+      "native_room": 719,
+      "attack_medium": "dry",
+      "note": "UFO beam/laser breaks the Carrot Castle 5-13 left bomb block."
+    },
+    "bomb_719_ice_breath": {
+      "allowed_abilities": [
+        "Ice"
+      ],
+      "native_room": 719,
+      "attack_medium": "dry",
+      "note": "Ice breath breaks the Carrot Castle 5-13 left bomb block."
+    },
+    "bomb_719_smash_attack": {
+      "allowed_abilities": [
+        "Smash"
+      ],
+      "native_room": 719,
+      "attack_medium": "dry",
+      "note": "Smash attack breaks the Carrot Castle 5-13 left bomb block."
+    },
+    "switch_825_crash_viewport": {
+      "allowed_abilities": [
+        "Crash"
+      ],
+      "native_room": 825,
+      "attack_medium": "dry",
+      "consumed_abilities": [
+        "Crash"
+      ],
+      "note": "Crash viewport clear activates the Olive Ocean 6-GOAL-2 Music Sheet #10 switch and consumes Crash."
+    },
+    "switch_825_fighter_1hp_force_blast": {
+      "allowed_abilities": [
+        "Fighter"
+      ],
+      "native_room": 825,
+      "attack_medium": "dry",
+      "note": "1-HP Fighter Giga Force Blast activates the Olive Ocean 6-GOAL-2 Music Sheet #10 switch (#1112)."
     }
   }
 }

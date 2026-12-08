@@ -32,14 +32,16 @@ def _source_trace(world, state, row, area_keys, monkeypatch):
     for name in row["graphs"]:
         graph = room_traversal_graph(TARGET, name, area_keys)
         assert not any(source.source_choices for source in graph.placements)
-        assert graph.required_targets == {END}
+        assert graph.required_targets == ({"metal_537_master:chest"} if name == "central_master" else {END})
         if not has_graph_access(kirby, state, graph):
             continue
         accepted.add(name)
         owned = frozenset(item for item in graph_items(graph)
                           | {f"{ability} Ability" for ability in resolver.gateable_abilities}
                           if state.has(item, 1))
-        permitted = lambda ability: ability_permission(ability, owned, gating, resolver.gateable_abilities)
+
+        def permitted(ability):
+            return ability_permission(ability, owned, gating, resolver.gateable_abilities)
         rooms = {node.key: node.room for node in graph.nodes}
         for source in graph.placements:
             grant = resolver.grant(source.source_key, permitted, source.native_grants,

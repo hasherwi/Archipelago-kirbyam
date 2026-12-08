@@ -33,7 +33,7 @@ def graph(keys=False):
 def test_actual_source_policy_and_permission(mode, pool, weight, guaranteed, gating, keys):
     resolver = policy(mode, pool=pool, weight=weight)
     g = graph(keys)
-    assert target_applies(row(), resolver) is guaranteed
+    assert target_applies(row(), resolver)
     assert graph_succeeds(g, resolver, OWNED, gating, retries=True) is guaranteed
     assert graph_succeeds(g, resolver, frozenset(), gating, retries=True) is (guaranteed and not gating)
     assert g.access_region == 'REGION_RAINBOW_ROUTE/ROOM_1_HUB_4'
@@ -49,18 +49,24 @@ def test_actual_source_policy_and_permission(mode, pool, weight, guaranteed, gat
 def test_permission_cannot_manufacture_source_or_bootstrap_barrier(gating, mutation):
     g = graph()
     source, = g.placements
-    if mutation == 'absent':g = replace(g, placements=())
-    elif mutation == 'wrong':g = replace(g, placements=(replace(source, source_key='WADDLE_DOO'),))
-    elif mutation == 'behind_barrier':g = replace(g, placements=(replace(source, node=PREFIX + 'crossed'),))
+    if mutation == 'absent':
+        g = replace(g, placements=())
+    elif mutation == 'wrong':
+        g = replace(g, placements=(replace(source, source_key='WADDLE_DOO'),))
+    elif mutation == 'behind_barrier':
+        g = replace(g, placements=(replace(source, node=PREFIX + 'crossed'),))
     elif mutation == 'self_gated':
-        g = replace(g, routes=tuple(replace(r, required_equipment=frozenset({'Cutter'}))
-                                   if r.target == source.node else r for r in g.routes))
+        g = replace(g, routes=tuple(
+            replace(r, required_equipment=frozenset({'Cutter'})) if r.target == source.node else r
+            for r in g.routes
+        ))
     elif mutation == 'consumed':
         # Begin before the source with its one physical instance already spent.
         g = replace(g, starts=(Position(PREFIX + 'arrival', consumed=frozenset({source.identity})),))
     else:
-        g = replace(g, routes=tuple(replace(r, loses_equipment=True) if r.target == PREFIX + 'roof' else r
-                                   for r in g.routes))
+        g = replace(g, routes=tuple(
+            replace(r, loses_equipment=True) if r.target == PREFIX + 'roof' else r for r in g.routes
+        ))
     assert not graph_succeeds(g, policy(0), OWNED, gating, retries=True)
 
 
@@ -68,8 +74,9 @@ def test_loss_and_reacquisition_need_a_live_unconsumed_source():
     g = graph()
     source, = g.placements
     # Loss before first acquisition is harmless; loss after it cannot recycle the instance.
-    g = replace(g, routes=tuple(replace(r, loses_equipment=True) if r.target == source.node else r
-                               for r in g.routes))
+    g = replace(g, routes=tuple(
+        replace(r, loses_equipment=True) if r.target == source.node else r for r in g.routes
+    ))
     assert graph_succeeds(g, policy(0), OWNED, True, retries=False)
     g = replace(g, routes=(*g.routes, Route(PREFIX + 'roof', source.node, loses_equipment=True)))
     result = g.evaluate(policy(0), OWNED, True)
@@ -86,18 +93,27 @@ def test_physical_binding_and_bounded_capability_cannot_widen(mutation):
     raw = historical_kibble_payload(row()['graphs'][WITNESS])
     if mutation == 'room':
         next(n for n in raw['nodes'] if n['id'] == PREFIX + 'source')['native_room'] = 533
-    elif mutation == 'grant':raw['sources'][0]['source_key'] = 'TWISTER'
-    elif mutation == 'inventory':raw['sources'][0]['inventory_id'] = 'missing'
-    elif mutation == 'persistent':raw['routes'][4]['opens'] = 'permanent'
-    else:raw['routes'][4]['water_state'] = 'swimming'
-    with pytest.raises(ValueError):compile_room_graph(raw, {}, require_inventory=True)
+    elif mutation == 'grant':
+        raw['sources'][0]['source_key'] = 'TWISTER'
+    elif mutation == 'inventory':
+        raw['sources'][0]['inventory_id'] = 'missing'
+    elif mutation == 'persistent':
+        raw['routes'][4]['opens'] = 'permanent'
+    else:
+        raw['routes'][4]['water_state'] = 'swimming'
+    with pytest.raises(ValueError):
+        compile_room_graph(raw, {}, require_inventory=True)
 
 
-@pytest.mark.parametrize('field,value', [('id', 'other'), ('native_room', 533),
-                                        ('location', 'MAJOR_CHEST_RAINBOW_ROUTE')])
+@pytest.mark.parametrize(
+    'field,value', [('id', 'other'), ('native_room', 533), ('location', 'MAJOR_CHEST_RAINBOW_ROUTE')],
+)
 def test_two_source_applicability_remains_scoped(field, value):
-    modified = deepcopy(row());modified[field] = value
-    with pytest.raises(ValueError, match='target'):_validate_target(modified)
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+    modified = deepcopy(before_gsheet_playtest_target(row()))
+    modified[field] = value
+    with pytest.raises(ValueError, match='target'):
+        _validate_target(modified)
 
 
 def test_native_evidence_matrix_and_controls():
@@ -137,13 +153,17 @@ def test_native_evidence_matrix_and_controls():
 
 @pytest.mark.parametrize('mutation', ['source', 'carry', 'condition'])
 def test_historical_projection_rejects_semantic_changes(mutation):
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     from .support.kibble310_history import before_kibble310
-    raw = deepcopy(row())
-    if mutation == 'source':raw['graphs'][WITNESS]['sources'][0]['renewable'] = True
-    elif mutation == 'carry':raw['graphs'][WITNESS]['routes'][0]['required_equipment'] = ['Normal', 'Cutter']
-    else:raw['requires_any_guaranteed_source'][1]['ability'] = 'Beam'
-    with pytest.raises(AssertionError):before_kibble310(raw)
-
+    raw = before_gsheet_playtest_target(deepcopy(row()))
+    if mutation == 'source':
+        raw['graphs'][WITNESS]['sources'][0]['renewable'] = True
+    elif mutation == 'carry':
+        raw['graphs'][WITNESS]['routes'][0]['required_equipment'] = ['Normal', 'Cutter']
+    else:
+        raw['requires_any_guaranteed_source'][1]['ability'] = 'Beam'
+    with pytest.raises(AssertionError):
+        before_kibble310(raw)
 
 
 FIRE_CONTRACT = "mustard_map_local_kibble_fire"

@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Resource-state evidence does not certify a conditional encounter branch."""
 import json
 from pathlib import Path
@@ -27,8 +29,10 @@ def test_prefix_matches_native_placement_spawn_predicate_and_runtime_grant():
         assert case['runtime_write_frames'] == [1085]
         assert SourcePolicy(case['policy']).grant('MR_FROSTY_ICE_CUBE', lambda _: True).guaranteed == {'Ice'}
     suffix = json.loads((ROOT / 'dev-docs/reconstructed-825-evidence-manifest.json').read_text())
-    assert record['suffix_addendum_sha256'] == next(r['sha256'] for r in suffix['records']
-        if r['identity'] == 'carried825/825-retained-ice-scope-addendum.json')
+    assert record['suffix_addendum_sha256'] == next(
+        r['sha256'] for r in suffix['records']
+        if r['identity'] == 'carried825/825-retained-ice-scope-addendum.json'
+    )
 
 
 def test_native_candidate_alone_does_not_publish_world_access():
@@ -36,8 +40,11 @@ def test_native_candidate_alone_does_not_publish_world_access():
     assert source['native_contract']['attack_entry_guaranteed'] is False
     assert source['access']['status'] == 'unresolved'
     row = next(r for r in room_traversal_targets('block') if r['id'] == 'frozen_825_sound_effects')
-    assert row['advanced_graphs'] == ['generated_ice', 'fire_entry']
-    assert set(row['graphs']) == {'local', 'central_statues', 'peppermint290_statues', 'ufo_entry', 'generated_ice', 'fire_entry'}
+    assert row['advanced_graphs'] == ['generated_ice', 'fire_entry', 'fighter_1hp_entry']
+    assert set(row['graphs']) == {
+        'local', 'central_statues', 'peppermint290_statues', 'ufo_entry', 'generated_ice', 'fire_entry',
+        'crash_entry', 'fighter_1hp_entry',
+    }
 
 
 def test_large_cube_controls_match_runtime_permission_and_preserve_ammunition():

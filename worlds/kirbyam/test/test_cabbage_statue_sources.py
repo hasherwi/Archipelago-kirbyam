@@ -58,8 +58,9 @@ def test_permission_without_physical_acquisition_or_carry_does_not_suffice(mutat
     elif mutation == 'behind_goal':
         g = replace(g, placements=tuple(replace(s, node=goal) for s in g.placements))
     else:
-        g = replace(g, routes=tuple(replace(r, loses_equipment=True) if r.room_transition else r
-                                   for r in g.routes))
+        g = replace(
+            g, routes=tuple(replace(r, loses_equipment=True) if r.room_transition else r for r in g.routes),
+        )
     assert not g.evaluate(policy(0), frozenset({'Spark Ability', 'Fighter Ability'}), True).reaches(goal)
 
 
@@ -67,8 +68,10 @@ def test_wrong_randomized_statues_do_not_manufacture_supported_equipment():
     p = SourcePolicy(policy(1, pool=['Sleep']).policy, include_statues=True)
     g = graph()
     goal, = g.required_targets
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     assert not g.evaluate(p, frozenset({'Spark Ability', 'Fighter Ability', 'Sleep Ability'}), False).reaches(goal)
-    assert not target_applies(row(), p)  # This unsupported policy remains explicitly unresolved.
+    assert target_applies(row(), p)  # Central Master makes bomb_517_chocolate unconditionally applicable.
+    assert not target_applies(before_gsheet_playtest_target(row()), p)
 
 
 @pytest.mark.parametrize('enabled', [False, True])
@@ -139,10 +142,11 @@ def test_installed_statue_route_requires_independent_access(monkeypatch, gating,
     (2, False, ['Sleep', 'Spark'], False),
 ])
 def test_chocolate_live_retry_applies_only_to_authored_physical_statue(mode, statues, pool, reviewed):
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     p = policy(mode, pool=pool, statues=statues, weight=100)
-    assert reviewed_renewable_witness(row(), p) is reviewed
+    assert reviewed_renewable_witness(before_gsheet_playtest_target(row()), p) is reviewed
     if reviewed:
-        assert target_applies(row(), p)
+        assert target_applies(before_gsheet_playtest_target(row()), p)
         assert not p.grant('STATUE:353906', lambda _: True).guaranteed
         assert not p.grant('WADDLE_DOO', lambda _: True).abilities
 
@@ -193,6 +197,7 @@ def test_generated_chocolate_has_a_real_archive_under_mixed_live_statues(tmp_pat
     archive = generate_archive_from_fixture(player, tmp_path / 'out', seed=517)
     multidata = load_multidata_from_archive(archive)
     p = SourcePolicy(multidata['slot_data'][1]['enemy_copy_ability_policy'], include_statues=True)
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     assert len(p.grant('STATUE:353906', lambda _: True).abilities) > 1
-    assert reviewed_renewable_witness(row(), p)
+    assert reviewed_renewable_witness(before_gsheet_playtest_target(row()), p)
     assert 3960511 in multidata['locations'][1]

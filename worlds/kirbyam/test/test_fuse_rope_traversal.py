@@ -69,7 +69,12 @@ def test_cannon_traversal_is_narrower_than_ignition_and_never_persistent() -> No
             for route in graph.routes:
                 if route.capability == 'fuse':
                     assert route.opens is None
-                    if (row['id'], witness) == ('fuse_126', 'lower_entry_crash'):
+                    if (row['id'], witness) in {
+                        ('fuse_126', 'lower_entry_crash'),
+                        ('fuse_323', 'cannon_entry_crash'),
+                        ('fuse_502', 'local_crash'),
+                        ('fuse_827', 'upper_entry_crash'),
+                    }:
                         assert route.allowed_abilities == frozenset({'Crash'})
                     else:
                         assert route.allowed_abilities and route.allowed_abilities <= CANNON_PROVIDERS
@@ -323,7 +328,7 @@ def test_joint_static_validation_rejects_bad_actual_assignment_without_rewriting
     # assignment still fails the subsequent fuse/rope witness.
     with pytest.raises(ValueError, match='Reviewed fuse/rope/block-source search budget exhausted'):
         select_source_assignment(raw, lambda: pytest.fail('One-attempt budget must not draw another assignment'),
-                                include_statues=True, max_attempts=1)
+                                 include_statues=True, max_attempts=1)
     assert raw == before
 
 

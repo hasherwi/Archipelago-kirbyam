@@ -79,6 +79,7 @@ def test_repair_preserves_each_pool_and_reconstructs_exact_outputs(weight, room1
 
 def test_no_policy_redraw_even_with_room16_and_whole_catalog():
     raw = base_policy()
+
     def draw():
         pytest.fail("logic-aware shuffle must not draw a replacement policy seed")
     selected = select_source_assignment(raw, draw, True, require_room16=True, logic_aware_shuffle=True)
@@ -124,6 +125,7 @@ def test_real_room16_archive_keeps_first_policy_seed(monkeypatch, tmp_path):
     def choose(initial, factory, include_statues, **options):
         assert options["logic_aware_shuffle"] and not options["advanced"]
         base.append(initial)
+
         def fail():
             pytest.fail("production attempted to redraw a whole source policy")
         return early(initial, fail, include_statues, **options)
@@ -184,8 +186,9 @@ def test_short_cabbage_sources_repair_earlier_hosted_peg_rosters(
 ) -> None:
     from ..logic_aware_shuffle import _constraints, proven_roster_shortage
 
-    raw = build_enemy_copy_ability_policy(random.Random(0), 1, False, False,
-                                         include_passive_enemies=passive, no_ability_weight=weight)
+    raw = build_enemy_copy_ability_policy(
+        random.Random(0), 1, False, False, include_passive_enemies=passive, no_ability_weight=weight,
+    )
     raw["seed"] = seed
     initial = SourcePolicy(raw, include_statues=True)
     settings = dict(include_statues=True, require_all=True, room16=True, area_keys=keys)
@@ -228,6 +231,54 @@ def test_capacity_certificate_needs_disjoint_families_and_no_alternative(
         assert got is None
 
 
+def _omit_gsheet_playtest_routes(monkeypatch):
+    """Replay historical fuzzer controls without the later #1058/#1043/#1112 playtest routes."""
+    from copy import deepcopy
+    from .support.gsheet_playtest_history import _ADDED_ADVANCED, _ADDED_GRAPHS, _RESTORED_TARGET_FIELDS
+    from .. import traversal_rules
+    from ..traversal_rules import extra_traversal_targets
+
+    added_permission_routes = {
+        "mustard_map_ice", "mustard_map_fighter_1hp", "olive_goal_2_fighter_1hp",
+        "olive_goal_2_crash",
+        "fuse_323_crash_cannon", "fuse_502_crash_cannon", "fuse_827_crash_cannon",
+        "rainbow_1_41_left_missile", "rainbow_1_41_left_ufo",
+        "rainbow_1_41_right_missile", "rainbow_1_41_right_ufo", "rainbow_1_41_right_throw",
+        "moonlight_2_04_doo_ufo", "moonlight_2_15_flamer_missile", "moonlight_2_15_flamer_ufo",
+        "rainbow_goal_1_missile", "rainbow_goal_1_ufo", "rainbow_goal_1_throw",
+        "rainbow_goal_2_batafire_missile", "rainbow_goal_2_batafire_ufo",
+        "peppermint_7_07_bonkers_missile",
+        "peppermint_7_09_bonkers_missile", "peppermint_7_09_bonkers_ufo",
+        "peppermint_7_10_bonkers_missile", "peppermint_7_10_bonkers_ufo",
+    }
+    orig_routes, orig_items = traversal_rules._progression_permissions()
+    filtered_routes = {k: v for k, v in orig_routes.items() if k not in added_permission_routes}
+    filtered_items = {
+        code: tuple(n for n in names if n not in added_permission_routes
+                    and not (code in {3860102, 3860114} and n == "carrot_5_13_local_source"))
+        for code, names in orig_items.items()
+    }
+    monkeypatch.setattr(traversal_rules, "_progression_permissions", lambda: (filtered_routes, filtered_items))
+
+    for row in extra_traversal_targets():
+        target = row["id"]
+        for witness in _ADDED_GRAPHS.get(target, ()):
+            if witness in row["graphs"]:
+                monkeypatch.delitem(row["graphs"], witness)
+        if target in _ADDED_ADVANCED:
+            adv = row.get("advanced_graphs", [])
+            expected_adv = _ADDED_ADVANCED[target]
+            if adv[-len(expected_adv):] == expected_adv:
+                remaining = adv[: len(adv) - len(expected_adv)]
+                if remaining:
+                    monkeypatch.setitem(row, "advanced_graphs", remaining)
+                else:
+                    monkeypatch.delitem(row, "advanced_graphs")
+        for field, value in _RESTORED_TARGET_FIELDS.get(target, {}).items():
+            if field not in row:
+                monkeypatch.setitem(row, field, deepcopy(value))
+
+
 def _omit_short_flamer_557(monkeypatch):
     """Replay older route discoveries without the later fixed Flamer alternative."""
     from ..traversal_data import room_traversal_targets
@@ -252,6 +303,7 @@ def _omit_short_rocky_557(monkeypatch):
 
 
 def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path, caplog, monkeypatch):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_short_flamer_557(monkeypatch)
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
     from ..traversal_data import room_traversal_targets
@@ -292,6 +344,7 @@ def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path,
     }
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=True, area_keys=False)
+
 
 def test_hosted_fuzz_210_recovers_from_independent_short_sparky(tmp_path, monkeypatch):
     _omit_short_flamer_557(monkeypatch)
@@ -367,6 +420,7 @@ def _omit_later_frosty_708(monkeypatch):
 
 
 def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog, monkeypatch):
+    _omit_gsheet_playtest_routes(monkeypatch)
     from .. import logic_aware_shuffle
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE, proven_roster_shortage
     _omit_east_hammer_707(monkeypatch)
@@ -377,7 +431,6 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     _omit_later_local_537(monkeypatch)
     _omit_later_frosty_708(monkeypatch)
     monkeypatch.setattr(logic_aware_shuffle, "_pool_exchange_candidates", lambda *_, **__: ())
-
 
     caplog.set_level("INFO", logger=KirbyAmWorld.game)
     fixture = Path(__file__).parent / "data" / "fuzz_shuffle_roster_63.yaml"
@@ -401,8 +454,10 @@ def test_hosted_fuzz_63_proves_four_independent_missile_demands(tmp_path, caplog
     assert proof["shortage"] == proven_roster_shortage(
         raw, include_statues=True, require_all=True, room16=False, area_keys=False)
 
+
 @pytest.mark.parametrize("enforce_carry_limit", (False, True))
 def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforce_carry_limit):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_east_hammer_707(monkeypatch)
     _omit_short_batty_707(monkeypatch)
     _omit_local_smash_216(monkeypatch)
@@ -470,6 +525,7 @@ def test_hosted_fuzz_63_repaired_with_one_exchange(tmp_path, monkeypatch, enforc
             with pytest.raises(ValueError, match="exchange"):
                 inspect(invalid, statues)
 
+
 def test_latest_catalog_archived_fuzz_63_preserves_complete_archive(tmp_path, monkeypatch):
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
@@ -489,6 +545,7 @@ def test_latest_catalog_archived_fuzz_63_preserves_complete_archive(tmp_path, mo
 
 
 def test_room16_shuffle_can_trade_unused_single_copy_enemy_grant(monkeypatch):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_local_smash_216(monkeypatch)
     # Seed 453082770, case 319 in the expanded 2,000-seed solo run.
     raw = {**base_policy(weight=34), "seed": 12982040749460247816}
@@ -535,6 +592,7 @@ def shuffle_roster_replay(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("case", (201, 319, 487, 493, 736, 832, 998, 1050, 1162, 1657, 1665))
 def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog, shuffle_roster_replay, case):
+    _omit_gsheet_playtest_routes(monkeypatch)
     import Main
 
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -587,6 +645,7 @@ def test_expanded_fuzz_repairs_archive_and_tracker(tmp_path, monkeypatch, caplog
 
 
 def test_expanded_fuzz_493_historical_east_hammer_707(tmp_path, monkeypatch, caplog, shuffle_roster_replay):
+    _omit_gsheet_playtest_routes(monkeypatch)
     import Main
 
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError, ROSTER_EVIDENCE
@@ -681,9 +740,9 @@ def test_expanded_fuzz_493_historical_east_hammer_707(tmp_path, monkeypatch, cap
             assert all(pre_target.has(item, 1) for item in owned)
 
 
-
-def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path, monkeypatch, caplog,
-                                                              shuffle_roster_replay):
+def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(
+    tmp_path, monkeypatch, caplog, shuffle_roster_replay,
+):
     from .. import logic_aware_shuffle
 
     # Force the preferred trade list and the extra search budget to miss the
@@ -710,8 +769,8 @@ def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(tmp_path
     assert audit["attempts"] == []
 
 
-
 def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatch, tmp_path, shuffle_roster_replay):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_short_flamer_557(monkeypatch)
     from .. import logic_aware_shuffle
 
@@ -734,9 +793,9 @@ def test_full_catalog_gets_first_pass_and_validates_a_fallback_repair(monkeypatc
     assert len(load_multidata_from_archive(archive)["locations"][1]) == 395
 
 
-
 def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_short_flamer_557(monkeypatch)
     from ..data import data
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
@@ -795,9 +854,9 @@ def test_expanded_fuzz_1418_recovers_with_short_throw_from_independent_175(
         assert not isinstance(refusal.value, KirbyAmShuffleRosterError)
 
 
-
 def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_short_flamer_557(monkeypatch)
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
@@ -831,8 +890,9 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
             patch.delitem(rows[target]["graphs"], graph)
 
     def generate(directory):
-        return generate_archive_from_fixture(player, tmp_path / directory, seed=replay["seed"],
-                                      player_filename=player.name)
+        return generate_archive_from_fixture(
+            player, tmp_path / directory, seed=replay["seed"], player_filename=player.name,
+        )
 
     with monkeypatch.context() as historical:
         historical.delitem(rows["peg_510_7_7"]["graphs"], "short_sparky_burning")
@@ -906,9 +966,6 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
                               advanced_logic=False).reaches("olive816:map")
 
 
-
-
-
 def _omit_ufo_witness(monkeypatch, target, graph, permission_name):
     _omit_permission_witness(monkeypatch, target, graph, permission_name, "ABILITY_UNLOCK_UFO")
 
@@ -944,6 +1001,7 @@ def _omit_fixed_foley_216(monkeypatch):
 
 def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
         tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_short_flamer_557(monkeypatch)
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import graph_items, has_graph_access, room_traversal_graph
@@ -1010,6 +1068,7 @@ def test_archived_fuzz_498_recovers_with_verified_east_statue_ufo(
 
 @pytest.mark.parametrize("case", [86, 1837])
 def test_short_rocky_hammer_recovers_archived_goal1_shortage(tmp_path, monkeypatch, shuffle_roster_replay, case):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_short_flamer_557(monkeypatch)
     from ..logic_aware_shuffle import KirbyAmShuffleRosterError
     from ..traversal_data import has_graph_access, room_traversal_graph
@@ -1124,6 +1183,7 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
 
 
 def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_gsheet_playtest_routes(monkeypatch)
     from .. import traversal_rules
     from ..check_accessibility import KirbyAmCheckAccessibilityError
     from ..data import data
@@ -1223,12 +1283,13 @@ def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monke
                        for p in result.positions)
 
 
-
 @pytest.mark.parametrize("seed,statues,weight,rooms", [
     (1062, 1, 80, 0), (340, 1, 0, 1), (252, 1, 0, 1),
 ])
-def test_post_selection_chocolate_repair_preserves_supported_raw_rosters(monkeypatch, tmp_path,
-                                                                       seed, statues, weight, rooms):
+def test_post_selection_chocolate_repair_preserves_supported_raw_rosters(
+    monkeypatch, tmp_path, seed, statues, weight, rooms,
+):
+    _omit_gsheet_playtest_routes(monkeypatch)
     from collections import Counter
 
     from BaseClasses import CollectionState
@@ -1276,8 +1337,8 @@ def test_post_selection_chocolate_repair_preserves_supported_raw_rosters(monkeyp
         assert not location.access_rule(empty)
 
 
-
 def test_post_selection_chocolate_reports_actual_finite_roster_cut(monkeypatch):
+    _omit_gsheet_playtest_routes(monkeypatch)
     from .. import logic_aware_shuffle, traversal_rules
     from .test_traversal import policy
 
@@ -1300,8 +1361,8 @@ def test_post_selection_chocolate_reports_actual_finite_roster_cut(monkeypatch):
     assert cut["target"] == row["id"] and {"Smash", "Fighter", "Fire"} <= set(cut["abilities"])
 
 
-
 def test_post_selection_chocolate_does_not_reset_exhausted_assignment_budget(monkeypatch):
+    _omit_gsheet_playtest_routes(monkeypatch)
     from .. import logic_aware_shuffle, traversal_rules
     from ..traversal import SourcePolicy
     from .test_traversal import policy
@@ -1381,3 +1442,64 @@ def test_close_repair_activates_chocolate_or_preserves_catalog_fallback(monkeypa
                                         area_keys=False, repair_chocolate=True)
     assert chocolate_applies(grants(plan, True))
     assert passes == ([False, True, False] if close_budget == 1 else [False])
+
+
+def test_chocolate_route_lookup_is_shared_between_rescue_and_post_selection(monkeypatch):
+    from .. import logic_aware_shuffle as solver, traversal_rules
+
+    traversal_accepts = []
+    other = solver.Constraint("other", frozenset("A"), frozenset("X"), lambda _p: True)
+    chocolate = solver.Constraint(
+        solver._CHOCOLATE_TARGET, frozenset("B"), frozenset("Y"),
+        lambda p: (traversal_accepts.append(p["B"]), p["B"] == "Y")[1],
+    )
+    lookups = []
+    row = {"id": solver._CHOCOLATE_TARGET, "graphs": {}}
+    monkeypatch.setattr(solver, "room_traversal_target", lambda name: (lookups.append(name), row)[1])
+    monkeypatch.setattr(traversal_rules, "target_applies", lambda target, policy: policy["C"] == "Z")
+    monkeypatch.setattr(traversal_rules, "target_graphs", lambda target, area_keys, advanced=False: ())
+
+    assert solver._resolve_chocolate_route((chocolate,), enabled=False) is None
+    assert solver._resolve_chocolate_route((other,), enabled=True) is None
+    assert lookups == []
+
+    route = solver._resolve_chocolate_route((other, chocolate), enabled=True)
+    assert route is not None
+    assert route.index == 1 and route.target is row
+    assert lookups == [solver._CHOCOLATE_TARGET]
+
+    # Activation predicate stays distinct from the traversal check until composed.
+    assert route.is_active({"B": "X", "C": "Z"}) is True
+    assert route.constraint.accepts({"B": "X", "C": "Z"}) is False
+    assert route.reviewed_constraint(False).accepts({"B": "Y", "C": "X"}) is False
+    assert route.reviewed_constraint(False).accepts({"B": "Y", "C": "Z"}) is True
+    assert traversal_accepts == ["X", "Y"]
+
+    lookups.clear()
+    raw = {"mode": 1, "seed": 0, "allowed_abilities": ["X", "Y", "Z", "W"]}
+
+    def grants(plan, _statues):
+        result = dict(zip("ABCD", "XYZW"))
+        for a, b in plan.get(SHUFFLE_SOURCE_SWAPS, ()):
+            result[a], result[b] = result[b], result[a]
+        return result
+
+    monkeypatch.setattr(solver, "_MAX_CANDIDATES", 1)
+    monkeypatch.setattr(solver, "_MAX_CLOSE_REPAIR_CANDIDATES", 640)
+    monkeypatch.setattr(solver, "SourcePolicy", grants)
+    monkeypatch.setattr(solver, "shuffled_source_grants", grants)
+    monkeypatch.setattr(solver, "proven_roster_shortage", lambda *a, **kw: None)
+    monkeypatch.setattr(
+        solver, "_constraints", lambda *_, **__: (
+            solver.Constraint("first", frozenset("B"), frozenset("Y"), lambda p: p["B"] == "Y"),
+            solver.Constraint(row["id"], frozenset("D"), frozenset("Z"), lambda p: p["D"] == "Z"),
+        ),
+    )
+    monkeypatch.setattr(traversal_rules, "target_applies", lambda _, p: p["D"] == "Z")
+    monkeypatch.setattr(solver, "room_traversal_target", lambda name: (lookups.append(name), row)[1])
+
+    plan = constrain_shuffled_abilities(
+        raw, include_statues=True, require_all=True, room16=False, area_keys=False, repair_chocolate=True,
+    )
+    assert grants(plan, True)["D"] == "Z"
+    assert lookups == [solver._CHOCOLATE_TARGET]

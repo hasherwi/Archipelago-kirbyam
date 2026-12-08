@@ -188,7 +188,10 @@ def test_master_does_not_enter_pool_permissions_or_other_targets() -> None:
     new_rows = [row['id'] for row in rows if any(
         source.source_key == CENTRAL_MASTER_SOURCE
         for graph in traversal_rules.target_graphs(row, True) for source in graph.placements)]
-    assert new_rows == [TARGET]
+    assert new_rows == [
+        'bomb_517_chocolate', 'bomb_719_room13', 'switch_310_mustard_map',
+        'metal_141_left_forward', 'metal_141_right_forward', 'metal_707_to_712',
+    ]
     assert CAPABILITY_ABILITIES['bomb_719_room13'] == {'Beam'}
     assert CAPABILITY_ABILITIES[MASTER719_CAPABILITY] == {'Master'}
     assert signature(validated_assignment).parameters['max_attempts'].default == 128

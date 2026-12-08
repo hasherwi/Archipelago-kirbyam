@@ -34,9 +34,11 @@ def simulate_burning_gating(monkeypatch: pytest.MonkeyPatch) -> None:
     (1, False, ["Smash"], 0, True),
     (2, False, ["Smash"], 100, True),
     (1, True, ["Burning"], 0, True),
-    (1, True, ["Smash"], 0, False),
+    (1, True, ["Smash"], 0, True),
+    (1, True, ["Bomb"], 0, False),
     (2, True, ["Burning"], 0, True),
     (2, True, ["Burning", "Smash"], 0, False),
+    (2, True, ["Burning", "Bomb"], 0, False),
     (2, True, ["Burning"], 50, False),
     (2, True, ["Burning"], 100, False),
 ])
@@ -69,7 +71,7 @@ def test_batafire_policy_and_permission_binding(
                             can_reach_region=lambda region, player: False)
     assert not target.access_rule(state)  # Burning permission is now gated in production.
     owned.add("Burning Ability")
-    assert target.access_rule(state) is applies  # Raw finite outcomes must also be guaranteed.
+    assert target.access_rule(state) is (applies and not (minibosses and pool == ["Smash"]))
     owned.add("Smash Ability")
     assert target.access_rule(state) is applies  # Mixed finite outcomes remain uncertain.
     state.base_rule = False
@@ -161,7 +163,6 @@ def test_acceptance_discloses_post_defeat_boundary_substitute() -> None:
     assert chest["event_ring_first"] == "0x088BAEE0"
 
 
-
 def test_actual_batafire_replay_binds_native_chest_not_randomized_grants() -> None:
     path = Path(__file__).parents[1] / "dev-docs/ordinary-176-burning-acceptance.json"
     replay = json.loads(path.read_text(encoding="utf-8"))["native_defeat_and_swallow_replay"]
@@ -178,7 +179,6 @@ def test_actual_batafire_replay_binds_native_chest_not_randomized_grants() -> No
         "omit_burning_attack": {"remaining_tiles": 6, "native_flag_set": False},
         "omit_chest_up": {"remaining_tiles": 0, "native_flag_set": False},
     }
-
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
@@ -232,7 +232,6 @@ def test_fixed_hammer_native_reward_and_omissions() -> None:
     }
 
 
-
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
 def test_giant_rocky_throw_needs_independent_175_and_defeated_batafire(tmp_path, monkeypatch, gating, keys):
     from types import SimpleNamespace
@@ -272,7 +271,7 @@ def test_giant_rocky_throw_needs_independent_175_and_defeated_batafire(tmp_path,
             with monkeypatch.context() as wrong:
                 wrong.setattr(world, "_enemy_copy_ability_policy", policy(0).policy)
                 assert not world.create_item(permission).advancement
-                wrong.setattr(world, "_enemy_copy_ability_policy", policy(2, pool=["Throw"]).policy)
+                wrong.setattr(world, "_enemy_copy_ability_policy", policy(2, pool=["Throw", "Beam"]).policy)
                 assert not world.create_item(permission).advancement
         state = SimpleNamespace(has=lambda name, player: name == permission,
                                 can_reach_region=lambda region, player: region == access)

@@ -1,7 +1,6 @@
 """Bounded Cabbage Smash carry, source policy, and actual-world chest binding."""
 
 import json
-from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -43,9 +42,12 @@ def cabbage_row():
 ])
 @pytest.mark.parametrize('statues', [False, True])
 def test_only_guaranteed_singleton_beam_or_smash_applies(mode, pool, weight, applies, statues):
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+
     resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = cabbage_row()
-    assert rules.target_applies(row, resolver) is chocolate_policy_applies(resolver)
+    assert rules.target_applies(row, resolver)
+    assert rules.target_applies(before_gsheet_playtest_target(row), resolver) is chocolate_policy_applies(resolver)
     # Existing Beam witness and new Smash witness are alternatives, not AND gates.
     if applies:
         ability, = resolver.grant('WADDLE_DOO', lambda _: True).guaranteed
@@ -58,11 +60,11 @@ def test_only_guaranteed_singleton_beam_or_smash_applies(mode, pool, weight, app
     assert rules.target_applies(carrot, resolver)
     beam_graphs = rules.target_graphs(carrot, False)
     assert not any(rules.graph_succeeds(graph, resolver, graph_items(graph) - {CENTRAL_RETURN_EVENT},
-                                       True, retries=False) for graph in beam_graphs)
+                                        True, retries=False) for graph in beam_graphs)
     results = [rules.graph_succeeds(graph, resolver, (graph_items(graph) - {CENTRAL_RETURN_EVENT})
                                     | {"Beam Ability"}, True, retries=False) for graph in beam_graphs]
     beam = resolver.grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({'Beam'})
-    assert results == [beam, False, False, False, False]
+    assert results == [beam] + [False] * 7
 
 
 @pytest.mark.parametrize('grant', [
@@ -71,7 +73,11 @@ def test_only_guaranteed_singleton_beam_or_smash_applies(mode, pool, weight, app
     Grant(frozenset({'Smash'}), randomized=True, can_fail=True),
 ])
 def test_unknown_or_uncertain_grants_do_not_install_gate(grant):
-    assert not rules.target_applies(cabbage_row(), SimpleNamespace(grant=lambda *args: grant))
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+
+    row = cabbage_row()
+    assert rules.target_applies(row, SimpleNamespace(grant=lambda *args: grant))
+    assert not rules.target_applies(before_gsheet_playtest_target(row), SimpleNamespace(grant=lambda *args: grant))
 
 
 @pytest.mark.parametrize('gating', [False, True])
@@ -153,7 +159,8 @@ def test_actual_world_only_chocolate_chest_uses_smash_permission(
         state.can_reach_region = lambda name, player: name == UPSTREAM
         assert target.access_rule(state) is (not gating or statue_alternative_available(world, state))
         state.collect(world.create_item('Beam Ability'), prevent_sweep=True)
-        assert target.access_rule(state) is (not gating or statue_alternative_available(world, state))  # Source grants Smash, not Beam.
+        # Source grants Smash, not Beam.
+        assert target.access_rule(state) is (not gating or statue_alternative_available(world, state))
         state.collect(world.create_item('Smash Ability'), prevent_sweep=True)
         assert target.access_rule(state)
         state.remove(world.create_item('Smash Ability'))

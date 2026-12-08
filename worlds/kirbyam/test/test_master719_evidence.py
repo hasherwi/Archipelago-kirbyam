@@ -201,7 +201,8 @@ def test_evidence_binds_current_graph_and_exact_owned_items(keys: bool) -> None:
     h = evidence()['host_contract']
     target = next(row for row in room_traversal_targets('block') if row['id'] == h['target'])
     assert target['region'] == h['owner'] and target['exit'] == h['destination']
-    assert set(target['graphs']) == set(h['graphs'])
+    assert set(h['graphs']).issubset(target['graphs'])
+    assert set(target['graphs']) - set(h['graphs']) == {'room5_ufo_entry', 'room5_ice_entry', 'room5_smash_entry'}
     assert 'requires_guaranteed_source' not in target and 'requires_any_guaranteed_source' not in target
     graph = room_traversal_graph(h['target'], h['graph'], keys)
     assert graph.access_region == CENTRAL_REGION and graph.starts[0].equipped == h['input_equipment']
@@ -227,19 +228,22 @@ def test_current_counts_and_historical_404_record_are_distinct() -> None:
     status = build_status()
     coverage = build_coverage()
     assert status['completion'] == 'partial' and not status['declaration_errors']
-    assert status['counts']['witnesses'] == 225 and h['witnesses'] == 145
+    assert status['counts']['witnesses'] == 284 and h['witnesses'] == 145
     assert len(coverage['installed_targets']) == 68 and h['targets'] == 57
     from .support.green138_history import before_green138
     from .support.advanced_crash_history import before_advanced_crash
     from .support.radish617_history import before_radish617_targets
     from .support.candy912_history import before_candy912_targets
     from .support.stock_short_carrier_history import before_stock_short_targets
-    historical = [{**row, 'target': before_green138(before_advanced_crash(row['target']))}
-                  for row in before_radish617_targets(before_candy912_targets(before_stock_short_targets(coverage['installed_targets'])))]
+    historical = [
+        {**row, 'target': before_green138(before_advanced_crash(row['target']))}
+        for row in before_radish617_targets(
+            before_candy912_targets(before_stock_short_targets(coverage['installed_targets']))
+        )
+    ]
     assert digest(historical) == '76c369a269387b9e3812400689c2da0e9ab02a68476624e71817e9a6b48c8933'
     scope = json.loads((ROOT / 'dev-docs/ranged-completion-scope.json').read_text(encoding='utf-8'))
-    assert set(scope['policy_fallback_targets']) == {
-        'bomb_517_chocolate', 'bomb_733_yellow', 'switch_310_mustard_map'}
+    assert set(scope['policy_fallback_targets']) == {'bomb_733_yellow'}
     assert h['conditional_policy_fallback_targets'] == 5  # frozen historical record
     old = json.loads((ROOT / 'dev-docs/candy-normal404-acceptance.json').read_text(encoding='utf-8'))
     assert old['host_contract']['counts']['witnesses'] == 144

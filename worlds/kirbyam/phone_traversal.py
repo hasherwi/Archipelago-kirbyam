@@ -10,6 +10,7 @@ rule.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 import json
@@ -34,6 +35,14 @@ class PhoneCooperationWitness:
 
 
 @dataclass(frozen=True)
+class PhoneAlternativeCheck:
+    check: str
+    region: str
+    native_room: int
+    traversal_target: str
+
+
+@dataclass(frozen=True)
 class PhoneChargeData:
     phone: str
     battery: str
@@ -41,6 +50,7 @@ class PhoneChargeData:
     pocket: str
     check: str
     witness: PhoneCooperationWitness
+    alternatives: tuple[PhoneAlternativeCheck, ...] = ()
 
 
 def _item_label(key: object, tag: str, classification: ItemClassification) -> str:
@@ -82,6 +92,35 @@ def _cooperation_witness(raw: object) -> PhoneCooperationWitness:
     )
 
 
+def _validate_phone_alternatives(raw: dict[str, Any]) -> tuple[PhoneAlternativeCheck, ...]:
+    alt_rows = raw.get("phone_alternative_checks", ())
+    if not isinstance(alt_rows, (list, tuple)):
+        raise ValueError("phone_alternative_checks must be a list")
+    alternatives: list[PhoneAlternativeCheck] = []
+    seen_checks: set[str] = set()
+    for alt in alt_rows:
+        if not isinstance(alt, dict) or alt.keys() != {
+            "check", "region", "native_room", "traversal_target", "requires_repeatable_goal_game", "note",
+        }:
+            raise ValueError("Invalid Phone alternative check declaration")
+        alt_check, alt_region = alt["check"], alt["region"]
+        alt_loc = data.locations.get(alt_check) if isinstance(alt_check, str) else None
+        if (alt_loc is None or not isinstance(alt_region, str) or alt_region not in data.regions
+                or alt_loc.parent_region != alt_region or alt_check not in data.regions[alt_region].locations
+                or alt_check in seen_checks):
+            raise ValueError("Phone alternative check must uniquely reference a known check and region")
+        if (type(alt["native_room"]) is not int or alt["native_room"] <= 0
+                or not isinstance(alt["traversal_target"], str) or not alt["traversal_target"].strip()
+                or alt["requires_repeatable_goal_game"] is not True
+                or not isinstance(alt["note"], str) or not alt["note"].strip()):
+            raise ValueError("Phone alternative check requires valid room, target, note, and Goal Game refill")
+        seen_checks.add(alt_check)
+        alternatives.append(PhoneAlternativeCheck(
+            alt_check, alt_region, alt["native_room"], alt["traversal_target"],
+        ))
+    return tuple(alternatives)
+
+
 @cache
 def _charge_data() -> PhoneChargeData:
     raw = load_json_data("phone_logic.json")
@@ -117,7 +156,7 @@ def _charge_data() -> PhoneChargeData:
     location = data.locations.get(check)
     if location is None or location.parent_region != owner or check not in data.regions[owner].locations:
         raise ValueError("Phone-required check must belong to the end of its declared route")
-    return PhoneChargeData(phone, battery, main, pocket, check, witness)
+    return PhoneChargeData(phone, battery, main, pocket, check, witness, _validate_phone_alternatives(raw))
 
 
 _PHONE_DATA = _charge_data()
@@ -128,6 +167,40 @@ EAST_HUB, MOONLIGHT_KEY = _WITNESS.hub_connection, _WITNESS.area_key
 SOURCE_REGION = _WITNESS.source_region
 _REFILL_CATEGORY = LocationCategory.GOAL_GAME
 ENTRANCE = f"{MAIN} -> {POCKET}"
+
+
+_ALTERNATIVES_BY_CHECK = {alt.check: alt for alt in _PHONE_DATA.alternatives}
+
+
+def _repeatable_goal_games(world: Any) -> tuple[Any, ...]:
+    locations = getattr(world.multiworld, "get_locations", None)
+    games: list[Any] = []
+    for location in (locations(world.player) if callable(locations) else ()):
+        key = getattr(location, "key", None)
+        if isinstance(key, str):
+            meta = data.locations.get(key)
+            if meta is not None and meta.category == _REFILL_CATEGORY:
+                games.append(location)
+    return tuple(games)
+
+
+def phone_alternative_rule(world: Any, check_key: str) -> Callable[[Any], bool] | None:
+    """Return an OR Phone-summon rule for reviewed switch alternatives, or None.
+
+    Kirby stays Normal and summons a helper with R after reaching the switch
+    compartment; Phone a Friend and an independently reachable repeatable Goal
+    Game charge source are required. One-time Battery items do not substitute.
+    """
+    alt = _ALTERNATIVES_BY_CHECK.get(check_key)
+    if alt is None:
+        return None
+    player = world.player
+    goal_games = _repeatable_goal_games(world)
+
+    def rule(state: Any) -> bool:
+        return state.has(PHONE, player) and any(game.can_reach(state) for game in goal_games)
+
+    return rule
 
 
 def _value(world: Any, name: str, default: Any = None) -> Any:
@@ -183,12 +256,7 @@ def install_phone_rules(world: Any) -> None:
     # Ask whether the actually instantiated Goal Game location is reachable,
     # not merely its room. The AP region search computes a least fixed point
     # and retries this gate when a relevant parent region becomes reachable.
-    locations = getattr(mw, "get_locations", None)
-    goal_games = tuple(
-        location for location in (locations(player) if callable(locations) else ())
-        if (meta := data.locations.get(getattr(location, "key", None))) is not None
-        and meta.category == _REFILL_CATEGORY
-    )
+    goal_games = _repeatable_goal_games(world)
 
     def rule(state: Any) -> bool:
         if not state.has(PHONE, player):

@@ -175,7 +175,8 @@ def test_prior_catalog_and_graphs_unchanged():
     doc = document()
     rooms = json.loads((ROOT / 'data/regions/rooms.json').read_text())
     from .support.cabbage_statue_history import before_cabbage_statues_target
-    row = before_cabbage_statues_target(rooms[OWNER]['traversal']['targets'][0])
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+    row = before_cabbage_statues_target(before_gsheet_playtest_target(rooms[OWNER]['traversal']['targets'][0]))
 
     def digest(value):
         return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -205,10 +206,8 @@ def test_raw_singleton_only_and_ten_separate_or_graphs(mode, pool, weight, accep
     resolver = policy(mode, pool=pool, weight=weight)
     row = cabbage_row()
     names = ('Beam', 'Smash', 'Fire', 'Missile', 'Parasol', 'Spark', 'Ice', 'Sword', 'Fighter', 'UFO')
-    assert row['requires_any_guaranteed_source'] == [
-        {'source_key': key, 'abilities': list(names)}
-        for key in ('WADDLE_DOO', 'STATUE:353906', 'STATUE:353901')]
-    assert len(row['graphs']) == 11
+    assert 'requires_any_guaranteed_source' not in row
+    assert len(row['graphs']) == 12
     owned = frozenset(f'{name} Ability' for name in names)
     graph = room_traversal_graph(TARGET, 'hub2_ufo_entry')
     chest, = graph.required_targets
@@ -216,13 +215,14 @@ def test_raw_singleton_only_and_ten_separate_or_graphs(mode, pool, weight, accep
     if accepted:
         results = [rules.graph_succeeds(g, resolver, owned, gating, retries=False)
                    for g in rules.target_graphs(row, False)]
-        assert results == [False] * 9 + [True, True]  # Native Spark/Fighter statues are independent.
+        assert results == [False] * 9 + [True, True, False]  # Native Spark/Fighter statues are independent.
         carrot = next(r for r in room_traversal_targets('block') if r['id'] == 'bomb_719_room13')
         assert rules.target_applies(carrot, resolver)
-        # No finite Carrot provider leaks from this assignment; late Master still needs its event.
+        # Late Master still needs CENTRAL_RETURN_EVENT; only Room 5's verified UFO entry accepts WADDLE_DOO -> UFO.
         for graph in rules.target_graphs(carrot, False):
             available = (graph_items(graph) | owned) - {CENTRAL_RETURN_EVENT}
-            assert not rules.graph_succeeds(graph, resolver, available, gating, retries=False)
+            expected = graph.required_guaranteed_source == ('WADDLE_DOO', 'UFO')
+            assert rules.graph_succeeds(graph, resolver, available, gating, retries=False) is expected
 
 
 @pytest.mark.parametrize('mutation', ['swimming', 'source_room', 'target_room'])
@@ -253,7 +253,8 @@ def test_compiler_and_kernel_preserve_scoped_dry_attack(mutation):
 ])
 def test_target_whitelist_cannot_leak_to_another_target_or_subset(update):
     from .support.cabbage_statue_history import before_cabbage_statues_target
-    row = before_cabbage_statues_target(cabbage_row())
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+    row = before_cabbage_statues_target(before_gsheet_playtest_target(cabbage_row()))
     row.update(update)
     with pytest.raises(ValueError, match='source applicability|applicability condition'):
         _validate_target(row)

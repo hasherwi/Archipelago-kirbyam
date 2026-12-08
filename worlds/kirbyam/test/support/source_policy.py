@@ -16,7 +16,7 @@ def keep_historical_room16_assignment(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Historical fixtures predate the explicit native-room timer patch.
     monkeypatch.setattr(Room16TimerContract, "configure_policy", lambda raw: raw)
-    validate = kirby.select_source_assignment
+    validate = kirby.select_source_assignment  # type: ignore[attr-defined]
 
     def validate_historical(*args: Any, **kwargs: Any) -> dict[str, Any]:
         kwargs.update(require_room16=False, room16_for_completion=False, logic_aware_shuffle=False)
@@ -93,7 +93,7 @@ def carrot_fighter_is_progression(world: Any) -> bool:
 
 
 def mustard_magic_is_progression(world: Any) -> bool:
-    return _route_is_progression(world, "Magic", "mustard_4_16_advanced_source")
+    return _route_is_progression(world, "Magic", "mustard_4_16_local_source")
 
 
 def mustard_ice_is_progression(world: Any) -> bool:

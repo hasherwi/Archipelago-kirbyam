@@ -79,7 +79,7 @@ def test_actual_policy_retains_statue_fairness_without_finite_enemy_retry(
     weight: int, finite: bool, retry: bool,
 ) -> None:
     graph = room_traversal_graph(target, witness)
-    resolver = policy(mode, statues=statues, pool=pool, weight=weight)  # type: ignore[no-untyped-call]
+    resolver = policy(mode, statues=statues, pool=pool, weight=weight)
     owned = graph_items(graph) | PERMISSION | {"Hammer Ability"}
     endpoint = TARGETS[target][2]
     assert graph.evaluate(resolver, owned, True).reaches(endpoint) is finite
@@ -130,9 +130,16 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
 ) -> None:
     simulate_burning_gating(monkeypatch)
     row = row_for(target)
-    assert len(set(row["graphs"]) - {"west_statue_smash"}) == 3
+    expected_counts = {
+        "metal_141_left_forward": 7,
+        "metal_141_left_reverse": 3,
+        "metal_141_right_forward": 8,
+        "metal_742_sparerib": 8,
+        "metal_742_lower_to_warp": 8,
+    }
+    assert len(set(row["graphs"]) - {"west_statue_smash"}) == expected_counts[target]
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
-    resolver = policy(1, statues=False, pool=["Hammer"])  # type: ignore[no-untyped-call]
+    resolver = policy(1, statues=False, pool=["Hammer"])
     # Local Flamer cannot supply Burning, while excluded statues retain native Burning.
     assert resolver.grant("FLAMER", lambda _: True).guaranteed == {"Hammer"}
     assert rules.static_extra_witness(resolver)
@@ -141,7 +148,8 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy=resolver.policy,
         _ability_gating_enabled=lambda: True, _area_keys_enabled=lambda: True,
-        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=1)),
         multiworld=SimpleNamespace(get_location=lambda *args: installed, get_entrance=lambda *args: installed,
                                    get_region=lambda name, player: name,
                                    register_indirect_condition=lambda name, entrance: indirect.append(name)),
@@ -166,6 +174,26 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
         assert {CENTRAL, TARGETS[target][1]} <= set(indirect)
     else:
         assert not indirect
+    if target in {"metal_141_left_forward", "metal_141_right_forward"}:
+        standard_installed = SimpleNamespace(access_rule=lambda s: s.base)
+        standard_world = SimpleNamespace(
+            player=1, _enemy_copy_ability_policy=resolver.policy,
+            _ability_gating_enabled=lambda: True, _area_keys_enabled=lambda: True,
+            options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                    advanced_logic=SimpleNamespace(value=0)),
+            multiworld=SimpleNamespace(
+                get_location=lambda *args: standard_installed,
+                get_entrance=lambda *args: standard_installed,
+                get_region=lambda name, player: name,
+                register_indirect_condition=lambda name, entrance: None,
+            ),
+        )
+        rules.install_extra_traversal_rules(standard_world)
+        state.base = True
+        for region in (CENTRAL, TARGETS[target][1]):
+            access.clear()
+            access.add(region)
+            assert not standard_installed.access_rule(state)
 
 
 def test_reverse_alternative_is_a_pre_bank_destination_bypass_not_a_reverse_attack() -> None:
@@ -222,7 +250,7 @@ def test_actual_ap_destination_cannot_bootstrap_its_own_source_path(
     # only to instantiate the destination check, not to generate a playable seed.
     keep_historical_room16_assignment(monkeypatch)
     world = make_world(2, 1, room_sanity=1, ability_randomization_statues=0,
-                       ability_randomization_no_ability_weight=100)  # type: ignore[no-untyped-call]
+                       ability_randomization_no_ability_weight=100)
     mw = world.multiworld
     row = row_for(target)
     if row.get("exit"):
@@ -237,6 +265,7 @@ def test_actual_ap_destination_cannot_bootstrap_its_own_source_path(
         region.exits.clear()
     menu = mw.get_region("Menu", 1)
     menu.connect(mw.get_region(row["region"], 1))
+    assert check.parent_region is not None
     if entrance is not None:
         mw.get_region(row["region"], 1).exits.append(entrance)
         mw.get_region(destination, 1).connect(check.parent_region)

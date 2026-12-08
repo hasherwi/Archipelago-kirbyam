@@ -22,6 +22,7 @@ def make_world(*args, **kwargs):
     """Historical Crash route fixtures explicitly select advanced traversal."""
     return _make_world(*args, advanced_logic=1, **kwargs)
 
+
 TARGET = 'switch_310_mustard_map'
 OWNER = 'REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST'
 UPSTREAM = 'REGION_RAINBOW_ROUTE/ROOM_1_HUB_4'
@@ -45,10 +46,12 @@ def target_row():
 @pytest.mark.parametrize('statues', [False, True])
 def test_map_conditional_policy_and_independent_entry_matrix(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues):
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = target_row()
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
-    assert rules.target_applies(row, resolver) is applies
+    assert rules.target_applies(row, resolver)
+    assert rules.target_applies(before_gsheet_playtest_target(row), resolver) is applies
     assert rules.static_extra_witness(resolver, advanced=True)
 
     def original_rule(state):
@@ -64,25 +67,26 @@ def test_map_conditional_policy_and_independent_entry_matrix(
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy=resolver.policy,
         _ability_gating_enabled=lambda: gating, _area_keys_enabled=lambda: area_keys,
-        options=SimpleNamespace(advanced_logic=SimpleNamespace(value=1), ability_randomization_statues=SimpleNamespace(value=statues),
-                                accessibility=Accessibility(Accessibility.option_full)),
+        options=SimpleNamespace(
+            advanced_logic=SimpleNamespace(value=1),
+            ability_randomization_statues=SimpleNamespace(value=statues),
+            accessibility=Accessibility(Accessibility.option_full),
+        ),
         multiworld=SimpleNamespace(get_location=get_location),
     )
     rules.install_extra_traversal_rules(world)
-    assert looked_up == ([(data.locations[LOCATION].label, 1)] if applies else [])
-    if not applies:
-        assert target.access_rule is original_rule
+    assert looked_up == [(data.locations[LOCATION].label, 1)]
     owned = set()
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned)
     # Reaching either the target room or the source room does not prove this approach.
     state.can_reach_region = lambda name, player: name in {OWNER, SOURCE_ROOM}
-    assert target.access_rule(state) is (not applies)
+    assert not target.access_rule(state)
     owned.add('Crash Ability' if mode else 'Cutter Ability')
-    assert target.access_rule(state) is (not applies)
+    assert not target.access_rule(state)
     state.can_reach_region = lambda name, player: name == UPSTREAM
-    assert target.access_rule(state)
+    assert target.access_rule(state) is applies
     owned.clear()
-    assert target.access_rule(state) is (not applies or not gating)
+    assert target.access_rule(state) is (applies and not gating)
     state.base_rule = False
     assert not target.access_rule(state)
 
@@ -107,20 +111,20 @@ def test_actual_world_wires_only_map_and_preserves_crash_progression(
     assert incoming.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Mustard Mountain - Area Key'), prevent_sweep=True)
     assert incoming.access_rule(state)
-    assert target.access_rule(state) is (not applies or not gating)
+    assert target.access_rule(state) is (applies and not gating)
     item = world.create_item('Crash Ability' if mode else 'Cutter Ability')
     assert item.classification == (ItemClassification.progression if not mode or (gating and applies)
                                    else ItemClassification.useful)
     state.collect(item, prevent_sweep=True)
     assert state.has(item.name, 1) is bool(not mode or (gating and applies))
-    assert target.access_rule(state)
+    assert target.access_rule(state) is applies
     if gating and applies:
         state.remove(item)
         assert not target.access_rule(state)
         state.collect(item, prevent_sweep=True)
     for accessible in (OWNER, SOURCE_ROOM):
         state.can_reach_region = lambda name, player, accessible=accessible: name == accessible
-        assert target.access_rule(state) is (not applies)
+        assert not target.access_rule(state)
         assert world.multiworld.get_entrance(f'{OWNER} -> {SOURCE_ROOM}', 1).access_rule(state)
         # The separate Normal entrance requires its independent Hub4 payload route.
         assert not world.multiworld.get_entrance(f'{SOURCE_ROOM} -> {OWNER}', 1).access_rule(state)
@@ -185,13 +189,21 @@ def test_preserves_ufo_graph_and_exact_target_scope():
     from copy import deepcopy
     from ..traversal_data import _validate_target
     row = target_row()
-    assert set(row['graphs']) == {'hub4_ufo_entry', 'hub4_crash_entry', 'hub4_cupid_entry', 'hub4_cutter_entry', 'hub4_kibble_cutter_entry'}
+    assert set(row['graphs']) == {
+        'hub4_ufo_entry', 'hub4_crash_entry', 'hub4_cupid_entry',
+        'hub4_cutter_entry', 'hub4_kibble_cutter_entry',
+        'hub4_ice_entry', 'hub4_kibble_ice_entry',
+        'hub4_fighter_1hp_entry', 'hub4_kibble_fighter_1hp_entry',
+        'central_master',
+    }
     assert hashlib.sha256(json.dumps(row['graphs']['hub4_ufo_entry'], sort_keys=True).encode()).hexdigest() == (
         '035e9268c78e83bbf68f546ee602d5e7fed5e936e782abe81eb9123c98919671')
     assert room_traversal_graph(TARGET, 'hub4_crash_entry').required_guaranteed_source == ('TWISTER', 'Crash')
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
+    historical_row = before_gsheet_playtest_target(row)
     for key, wrong in [('id', 'switch_other'), ('native_room', 533), ('kind', 'block'),
                        ('region', SOURCE_ROOM), ('location', 'MAJOR_CHEST_RAINBOW_ROUTE')]:
-        altered = deepcopy(row)
+        altered = deepcopy(historical_row)
         altered[key] = wrong
         with pytest.raises(ValueError, match='reviewed chest target'):
             _validate_target(altered)
@@ -237,8 +249,13 @@ def test_twister_promotion_requires_actual_location():
     assert resolver.grant('TWISTER', lambda _: True).guaranteed == frozenset({'Crash'})
     assert all(resolver.grant(s, lambda _: True).guaranteed != frozenset({'Crash'})
                for s in ('FOLEY', 'HOT_HEAD'))
-    world = SimpleNamespace(options=SimpleNamespace(advanced_logic=SimpleNamespace(value=1)), player=1, _enemy_copy_ability_policy=raw, _ability_gating_enabled=lambda: True,
-                            multiworld=SimpleNamespace(get_location=lambda *args: object()))
+    world = SimpleNamespace(
+        options=SimpleNamespace(advanced_logic=SimpleNamespace(value=1)),
+        player=1,
+        _enemy_copy_ability_policy=raw,
+        _ability_gating_enabled=lambda: True,
+        multiworld=SimpleNamespace(get_location=lambda *args: object()),
+    )
     assert permission_probe.mustard_crash_is_progression(world)
 
     def absent(*args):
@@ -253,10 +270,14 @@ def test_normal_full_pool_seed15_one_hp_fill(tmp_path, gating, area_keys, health
     from ..traversal import SourcePolicy
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
     player = tmp_path / 'player.yaml'
-    player.write_text('name: Crash310\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'
-                      '  advanced_logic: true\n  ability_randomization_mode: 1\n  minimum_health: 1\n  maximum_health: 1\n'
-                      f'  ability_gating: {gating}\n  area_keys: {area_keys}\n'
-                      f'  enemy_health_multiplier: {health}\n  start_with_all_maps: {maps}\n', encoding='utf-8')
+    player.write_text(
+        'name: Crash310\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'
+        '  advanced_logic: true\n  ability_randomization_mode: 1\n'
+        '  minimum_health: 1\n  maximum_health: 1\n'
+        f'  ability_gating: {gating}\n  area_keys: {area_keys}\n'
+        f'  enemy_health_multiplier: {health}\n  start_with_all_maps: {maps}\n',
+        encoding='utf-8',
+    )
     archive = generate_archive_from_fixture(player, tmp_path / 'out', seed=15)
     raw = load_multidata_from_archive(archive)['slot_data'][1]['enemy_copy_ability_policy']
     assert len(raw['allowed_abilities']) == 25

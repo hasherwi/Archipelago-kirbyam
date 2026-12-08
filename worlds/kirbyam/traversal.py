@@ -13,8 +13,9 @@ from typing import Any, Callable, Iterable, Mapping
 
 from .data import load_json_data
 from .master_source import (
-    CARROT_HUB, CARROT_KEY, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_SOURCE, CENTRAL_REGION,
-    CENTRAL_RETURN_EVENT, MASTER719_CAPABILITY, MASTER719_NODES, MASTER719_PREFIX, RAINBOW_WEST_HUB,
+    CENTRAL_MASTER_CAPABILITIES, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_PROFILES,
+    CENTRAL_MASTER_SOURCE, CENTRAL_REGION, CENTRAL_RETURN_EVENT, CentralMasterProfile,
+    central_master_profile_for_nodes,
 )
 from .enemy_ability_data import (
     ABILITY_NAME_TO_ID,
@@ -362,12 +363,16 @@ class TraversalResult:
 
 def _has_central_master(placements: Iterable[Placement], routes: Iterable[Route]) -> bool:
     return (any(source.source_key == CENTRAL_MASTER_SOURCE for source in placements)
-            or any(route.capability == MASTER719_CAPABILITY for route in routes))
+            or any(route.capability in CENTRAL_MASTER_CAPABILITIES for route in routes))
+
+
+def _resolve_central_master_profile(nodes: Iterable[Node]) -> CentralMasterProfile:
+    return central_master_profile_for_nodes(nodes) or CENTRAL_MASTER_PROFILES["bomb_719_room13"]
 
 
 def _validate_central_master_witness(nodes: list[Node], routes: list[Route],
                                      placements: list[Placement], starts: list[Position]) -> None:
-    """Allow only the first finite, single-acquisition719 witness.
+    """Allow only finite, single-acquisition Central Master witnesses.
 
     Exact forward topology prevents return/retouch and equipment-cache aliasing.
     This is a restriction on admitted evidence, not a native impossibility claim.
@@ -375,10 +380,13 @@ def _validate_central_master_witness(nodes: list[Node], routes: list[Route],
     """
     if not _has_central_master(placements, routes):
         return
-    expected_nodes = {MASTER719_PREFIX + key: room for key, room in MASTER719_NODES}
+    profile = _resolve_central_master_profile(nodes)
+    expected_nodes = profile.expected_nodes()
     keys = tuple(expected_nodes)
     if len(nodes) != len(keys) or {node.key: node.room for node in nodes} != expected_nodes:
-        raise ValueError("Central Master witness requires the exact801-to719 compartments")
+        if profile.target_id == "bomb_719_room13":
+            raise ValueError("Central Master witness requires the exact801-to719 compartments")
+        raise ValueError(f"Central Master witness requires the exact {profile.target_id} compartments")
     if starts != [Position(keys[0])]:
         raise ValueError("Central Master witness requires one fresh Normal Central entry")
     expected_source = Placement(keys[1], CENTRAL_MASTER_SOURCE,
@@ -390,12 +398,13 @@ def _validate_central_master_witness(nodes: list[Node], routes: list[Route],
         raise ValueError("Central Master witness must be forward-only without loops or reacquisition")
     for route in routes:
         index = pairs.index((route.source, route.target))
-        items = {RAINBOW_WEST_HUB} if index == 1 else {CARROT_HUB} if index == 2 else set()
-        if index == 2 and CARROT_KEY in route.items:
-            items.add(CARROT_KEY)
+        items = set(profile.step_items[index])
+        for area_key in profile.step_area_key_items[index]:
+            if area_key in route.items:
+                items.add(area_key)
         expected = Route(
             route.source, route.target,
-            capability=MASTER719_CAPABILITY if index == len(pairs) - 1 else None,
+            capability=profile.capability if index == profile.capability_step else None,
             items=frozenset(items),
             room_transition=expected_nodes[route.source] != expected_nodes[route.target],
             required_equipment=frozenset({"Normal" if index == 0 else "Master"}),
@@ -413,7 +422,7 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
     owned: frozenset[str] = frozenset(),
     gating: bool = True,
     allow_documented_retries: bool = False,
-    *, advanced_logic: bool = True,
+    *, advanced_logic: bool = True, enforce_carry_limit: bool | None = None,
 ) -> TraversalResult:
     """Compute a finite fixed point without consulting AP region reachability.
 
@@ -723,6 +732,7 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                         position.node, grant.abilities, position.opened, consumed, position.expired, position.active,
                     ))
         equipment = position.equipment_outcomes
+        carry_limited = (not advanced_logic) if enforce_carry_limit is None else enforce_carry_limit
         stale = position.carried_room_transitions > STANDARD_CARRY_LIMIT
         for route in outgoing[position.node]:
             if not route.items <= owned:
@@ -731,7 +741,8 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                 continue
             if route.required_equipment is not None and (
                 not equipment or not equipment <= route.required_equipment
-                or (not advanced_logic and (equipment & ADVANCED_ONLY_ABILITIES or (stale and equipment - {"Normal"})))
+                or (not advanced_logic and bool(equipment & ADVANCED_ONLY_ABILITIES))
+                or (carry_limited and stale and bool(equipment - {"Normal"}))
             ):
                 continue
             opened = position.opened
@@ -749,7 +760,9 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                                     for ability in position.equipment_outcomes)
                 if not attacks or not attacks <= abilities:
                     continue
-                if not advanced_logic and (attacks & ADVANCED_ONLY_ABILITIES or (stale and attacks - {"Normal"})):
+                if (not advanced_logic and attacks & ADVANCED_ONLY_ABILITIES) or (
+                    carry_limited and stale and attacks - {"Normal"}
+                ):
                     continue
             if not already_open and route.uses_object is not None:
                 if (route.uses_object in position.consumed
@@ -818,7 +831,7 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
             active = ((active - route.ends_lifetimes - route.revives_lifetimes)
                       | (route.activates_lifetimes - expired))
             carry = 0
-            if not advanced_logic and ability not in ("Normal", frozenset({"Normal"})):
+            if carry_limited and ability not in ("Normal", frozenset({"Normal"})):
                 # Cap at one past the limit so directed cycles stay finite.
                 # Same-room mirrors may reset room objects, but add no carry.
                 carry = min(STANDARD_CARRY_LIMIT + 1, position.carried_room_transitions
@@ -851,12 +864,16 @@ class TraversalGraph:
         return grant.guaranteed == frozenset({ability}) and not (self.requires_fixed_grant and grant.randomized)
 
     def evaluate(self, policy: SourcePolicy, owned: frozenset[str], gating: bool,
-                 allow_documented_retries: bool = False, *, advanced_logic: bool = True) -> TraversalResult:
+                 allow_documented_retries: bool = False, *, advanced_logic: bool = True,
+                 enforce_carry_limit: bool | None = None) -> TraversalResult:
         if _has_central_master(self.placements, self.routes):
+            profile = _resolve_central_master_profile(self.nodes)
             if (self.access_region != CENTRAL_REGION or self.requires_all_hub_switches
                     or self.unavailable_reason is not None or self.required_guaranteed_source is not None
-                    or self.required_targets != frozenset({MASTER719_PREFIX + "left_door"})):
-                raise ValueError("Central Master requires its independent Central access and exact lower719 target")
+                    or self.required_targets != frozenset({profile.target_key()})):
+                raise ValueError(
+                    f"Central Master requires its independent Central access and exact {profile.target_id} target"
+                )
             _validate_central_master_witness(list(self.nodes), list(self.routes),
                                              list(self.placements), list(self.starts))
         if self.unavailable_reason is not None or not self.source_condition_met(policy):
@@ -864,7 +881,46 @@ class TraversalGraph:
         return reachable_positions(
             self.nodes, self.routes, self.placements, self.starts, policy, owned, gating,
             allow_documented_retries, advanced_logic=advanced_logic,
+            enforce_carry_limit=enforce_carry_limit,
         )
+
+
+def _edge_requires_advanced_ability(edge: Route) -> bool:
+    if edge.required_equipment is not None and edge.required_equipment <= ADVANCED_ONLY_ABILITIES:
+        return True
+    if edge.capability is not None:
+        abilities = (
+            CAPABILITY_ABILITIES[edge.capability]
+            if edge.allowed_abilities is None else edge.allowed_abilities
+        )
+        if abilities and abilities <= ADVANCED_ONLY_ABILITIES:
+            return True
+    return False
+
+
+def graph_requires_advanced_ability(graph: TraversalGraph) -> bool:
+    """Return True when no path to required_targets exists without ADVANCED_ONLY_ABILITIES."""
+    if not graph.starts or not graph.required_targets:
+        return False
+    reached = {start.node for start in graph.starts}
+    while True:
+        expanded = reached | {
+            edge.target for edge in graph.routes
+            if edge.source in reached and not _edge_requires_advanced_ability(edge)
+        }
+        if expanded == reached:
+            break
+        reached = expanded
+    return not (graph.required_targets <= reached)
+
+
+def graph_is_advanced_only(graph: TraversalGraph, *, explicit_advanced: bool = False) -> bool:
+    """Single source of truth for whether a witness is excluded from Standard Logic."""
+    if explicit_advanced or graph_requires_advanced_ability(graph):
+        return True
+    if _has_central_master(graph.placements, graph.routes):
+        return _resolve_central_master_profile(graph.nodes).exceeds_carry_limit(STANDARD_CARRY_LIMIT)
+    return False
 
 
 def _validate_heave_ho_evidence(row: Mapping[str, Any]) -> None:
@@ -1032,6 +1088,7 @@ def _compile_placement(row: Mapping[str, Any]) -> Placement:
 
 def _validate_central_master_metadata(payload: Mapping[str, Any], graph: TraversalGraph) -> None:
     if _has_central_master(graph.placements, graph.routes):
+        profile = _resolve_central_master_profile(graph.nodes)
         if set(payload) - {"version", "status", "nodes", "routes", "sources", "starts",
                            "required_targets", "access"}:
             raise ValueError("Unknown Central Master graph field or effect")
@@ -1039,10 +1096,15 @@ def _validate_central_master_metadata(payload: Mapping[str, Any], graph: Travers
             raise ValueError("Unknown Central Master compartment field or effect")
         # Compilation and direct evaluation have the same exact access contract.
         graph.evaluate(SourcePolicy({"mode": 0}), frozenset(), True)
+        keys = tuple(profile.expected_nodes())
+        pairs = tuple(zip(keys, keys[1:]))
         for row in payload["routes"]:
-            expected_key = [CARROT_KEY] if row["from"] == MASTER719_PREFIX + "west_hub" else []
+            index = pairs.index((row["from"], row["to"]))
+            expected_key = list(profile.step_area_key_items[index])
             if row.get("area_key_items", []) != expected_key:
-                raise ValueError("Central Master requires the exact optional192-to193 Carrot Area Key")
+                if profile.target_id == "bomb_719_room13":
+                    raise ValueError("Central Master requires the exact optional192-to193 Carrot Area Key")
+                raise ValueError(f"Central Master requires the exact optional Area Key for {profile.target_id}")
 
 
 def compile_traversal_graph(payload: Mapping[str, Any], *, area_keys: bool = False) -> TraversalGraph:

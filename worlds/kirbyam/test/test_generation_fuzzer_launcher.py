@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Tests for the pinned KirbyAM generation-fuzzer launcher."""
 
 from __future__ import annotations
@@ -8,6 +10,7 @@ import importlib.util
 import json
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -183,7 +186,8 @@ def test_health_fuzz_triggers_select_only_supported_maximum_range(minimum: int) 
 
 def terminal_line(stage: str, kind: str, *, seed: int = 456, **evidence) -> str:
     return TERMINAL_REJECTION + json.dumps({
-        "schema": TERMINAL_REJECTION_SCHEMA, "stage": stage, "kind": kind, "player": 1, "seed": seed, "evidence": evidence,
+        "schema": TERMINAL_REJECTION_SCHEMA, "stage": stage, "kind": kind,
+        "player": 1, "seed": seed, "evidence": evidence,
     })
 
 
@@ -206,7 +210,9 @@ def rejection_artifact(launcher: ModuleType, root: Path) -> dict[str, object]:
     case = root / "error" / "kirbyam" / "1"
     case.mkdir(parents=True)
     (case / "1.log").write_text(log, encoding="utf-8")
-    (case / "1-0.yaml").write_text("game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n", encoding="utf-8")
+    (case / "1-0.yaml").write_text(
+        "game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n", encoding="utf-8",
+    )
     return {"stats": {"total": 4, "success": 3, "failure": 1, "timeout": 0, "ignored": 0},
             "errors": {"kirbyam": {message: [1]}}}
 
@@ -266,7 +272,11 @@ def test_classified_artifact_has_fixed_schema_and_reports_errors_once(monkeypatc
     ("game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\nname: Different\n", False),
     ("game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\nquantity: 2\n", False),
     ("game: Other\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n", False),
-    ("game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n---\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n", False),
+    (
+        "game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n"
+        "---\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n",
+        False,
+    ),
     ("game: Kirby & The Amazing Mirror\n", False),
     ("game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: []\n", False),
     ("game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: null\n", False),
@@ -489,8 +499,10 @@ def test_room16_proof_reconstructs_actual_source_and_advanced_exclusion(
     tmp_path: Path, ability: str | None, advanced: int, weight: int, accepted: bool, accessibility: int,
 ) -> None:
     launcher = load_launcher()
-    report, _ = room16_artifact(launcher, tmp_path, ability=ability, advanced=advanced,
-                               weight=weight, accessibility=accessibility)
+    report, _ = room16_artifact(
+        launcher, tmp_path, ability=ability, advanced=advanced,
+        weight=weight, accessibility=accessibility,
+    )
     outcomes = launcher.classify_minimal_rejections(report, tmp_path, minimal=False, room16=True)
     assert bool(outcomes['unsafe_rejected']) is accepted
     assert bool(outcomes['unclassified']) is not accepted
@@ -520,6 +532,61 @@ def test_room16_with_placement_failures_keeps_fuzz_run_red(
     }]
 
 
+def _mutate_room16_proof(change: str, proof: dict[str, Any], raw: dict[str, Any]) -> None:
+    proof_fields = {"schema", "player", "seed", "room_sanity", "advanced_logic"}
+    proof_overrides = {
+        "seed_bool": ("seed", True),
+        "advanced_bool": ("advanced_logic", False),
+        "no_policy": ("source_policy", None),
+    }
+    raw_overrides = {
+        "unknown_policy_field": ("unreviewed", True),
+        "mode": ("mode", 1),
+        "mode_bool": ("mode", True),
+        "seed_range": ("seed", -1),
+        "mapping": ("mapping_style", "wrong"),
+        "bad_pool": ("allowed_abilities", ["Invalid"]),
+        "narrow_pool": ("allowed_abilities", ["Beam"]),
+        "eligibility": ("ability_randomization_boss_spawns", False),
+        "eligibility_type": ("ability_randomization_boss_spawns", 1),
+        "weight": ("ability_randomization_no_ability_weight", 100),
+        "minny": ("ability_randomization_minny", True),
+    }
+    if change in proof_fields:
+        proof[change] = 9
+    elif change in proof_overrides:
+        key, value = proof_overrides[change]
+        proof[key] = value
+    elif change in raw_overrides:
+        key, value = raw_overrides[change]
+        raw[key] = value
+    elif change in ("missing_mode", "missing_seed"):
+        raw.pop(change.removeprefix("missing_"))
+    elif change == "duplicate_pool":
+        raw["allowed_abilities"].append(raw["allowed_abilities"][0])
+
+
+def _mutate_room16_log(log: str, current: str, change: str, path: Path) -> str:
+    if change == "no_proof":
+        return log.replace(current + "\n", "")
+    if change == "duplicate_proof":
+        return log.replace(current, current + "\n" + current)
+    if change == "after_traceback":
+        return log.replace(current + "\n", "").replace(
+            "Traceback (most recent call last):",
+            "Traceback (most recent call last):\n" + current,
+        )
+    if change == "trailing_error":
+        return log + "RuntimeError: extra\n"
+    if change == "missing_yaml":
+        (path.parent / "1-0.yaml").unlink()
+        return log
+    if change == "multiple_options":
+        line = next(line for line in log.splitlines() if line.startswith("P1 Rolled options"))
+        return line + "\n" + log
+    return log
+
+
 @pytest.mark.parametrize('change', [
     'no_proof', 'duplicate_proof', 'after_traceback', 'schema', 'player', 'seed', 'seed_bool',
     'room_sanity', 'advanced_logic', 'advanced_bool', 'no_policy', 'missing_mode', 'unknown_policy_field',
@@ -536,42 +603,14 @@ def test_room16_source_proof_fails_closed_on_incomplete_or_mismatched_evidence(t
     terminal = json.loads(old[len(TERMINAL_REJECTION):])
     raw = proof['source_policy']
     assert isinstance(raw, dict)
-    if change in ('schema', 'player', 'seed', 'room_sanity', 'advanced_logic'):
-        proof[change] = 9
-    elif change == 'seed_bool': proof['seed'] = True
-    elif change == 'advanced_bool': proof['advanced_logic'] = False
-    elif change == 'no_policy': proof['source_policy'] = None
-    elif change == 'missing_mode': raw.pop('mode')
-    elif change == 'unknown_policy_field': raw['unreviewed'] = True
-    elif change == 'mode': raw['mode'] = 1
-    elif change == 'mode_bool': raw['mode'] = True
-    elif change == 'missing_seed': raw.pop('seed')
-    elif change == 'seed_range': raw['seed'] = -1
-    elif change == 'mapping': raw['mapping_style'] = 'wrong'
-    elif change == 'bad_pool': raw['allowed_abilities'] = ['Invalid']
-    elif change == 'duplicate_pool': raw['allowed_abilities'].append(raw['allowed_abilities'][0])
-    elif change == 'narrow_pool': raw['allowed_abilities'] = ['Beam']
-    elif change == 'eligibility': raw['ability_randomization_boss_spawns'] = False
-    elif change == 'eligibility_type': raw['ability_randomization_boss_spawns'] = 1
-    elif change == 'weight': raw['ability_randomization_no_ability_weight'] = 100
-    elif change == 'minny': raw['ability_randomization_minny'] = True
+    _mutate_room16_proof(change, proof, raw)
     terminal["evidence"]["source_proof"] = proof
     if change == "extra_check":
         terminal["evidence"]["inventory_unreachable"].append("Another")
     if change == "unfilled":
         terminal["evidence"]["unfilled"].append("Room 4-16")
     current = TERMINAL_REJECTION + json.dumps(terminal)
-    log = log.replace(old, current)
-    if change == 'no_proof': log = log.replace(current + '\n', '')
-    elif change == 'duplicate_proof': log = log.replace(current, current + '\n' + current)
-    elif change == 'after_traceback':
-        log = log.replace(current + '\n', '').replace('Traceback (most recent call last):',
-                                                      'Traceback (most recent call last):\n' + current)
-    elif change == 'trailing_error': log += 'RuntimeError: extra\n'
-    elif change == 'missing_yaml': (path.parent / '1-0.yaml').unlink()
-    elif change == 'multiple_options':
-        line = next(line for line in log.splitlines() if line.startswith('P1 Rolled options'))
-        log = line + '\n' + log
+    log = _mutate_room16_log(log.replace(old, current), current, change, path)
     replacements = {
         'extra_check': ("inventory=['Room 4-16']", "inventory=['Room 4-16', 'Another']"),
         'unfilled': ('unfilled=[]', "unfilled=['Room 4-16']"),
@@ -632,16 +671,18 @@ def test_room16_classifier_rejects_witness_with_attack_free_bypass(
 def test_room16_catalog_tier_change_controls_fuzzer_and_validator(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, advanced: int,
 ) -> None:
-    from copy import deepcopy
-    from .. import traversal_data
+    from .. import traversal
     from ..check_accessibility import _room16_source_rejection_evidence
 
     launcher = load_launcher()
     report, proof = room16_artifact(launcher, tmp_path, ability='Crash', advanced=advanced)
     raw = proof['source_policy']
-    value = lambda n: SimpleNamespace(value=n)
-    options = SimpleNamespace(room_sanity=value(1), accessibility=value(0), advanced_logic=value(advanced),
-                              ability_randomization_mode=value(raw['mode']))
+
+    def opt_val(n: int) -> SimpleNamespace:
+        return SimpleNamespace(value=n)
+
+    options = SimpleNamespace(room_sanity=opt_val(1), accessibility=opt_val(0), advanced_logic=opt_val(advanced),
+                              ability_randomization_mode=opt_val(raw['mode']))
     mw = SimpleNamespace(players=1, seed=456,
                          worlds={1: SimpleNamespace(options=options, _enemy_copy_ability_policy=raw)})
     before = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
@@ -649,10 +690,7 @@ def test_room16_catalog_tier_change_controls_fuzzer_and_validator(
     assert bool(before['unsafe_rejected']) is expected
     assert bool(_room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], [])) is expected
 
-    rows = deepcopy(traversal_data.room_traversal_targets('switch'))
-    row = next(row for row in rows if row['id'] == 'switch_533_room16')
-    row['advanced_graphs'].remove('hub4_crash_entry')
-    monkeypatch.setattr(traversal_data, 'room_traversal_target', lambda target_id: row)
+    monkeypatch.setattr(traversal, 'ADVANCED_ONLY_ABILITIES', frozenset({'Magic'}))
 
     after = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
     assert not after['unsafe_rejected']
@@ -676,8 +714,9 @@ def test_room16_opt_in_is_separate_and_preserves_raw_report_and_success_floor(
     assert launcher.report_result(args, report, 1) == 0
     assert json.dumps(report) == before
     report['stats'].update(total=3, success=1, failure=2)
-    assert launcher.validate_report(report, expected_runs=3, allow_ignored=False,
-                                    unsafe_rejected=2) == ['fewer than 50% of attempts succeeded; safety rejections are not playable generations']
+    assert launcher.validate_report(
+        report, expected_runs=3, allow_ignored=False, unsafe_rejected=2,
+    ) == ['fewer than 50% of attempts succeeded; safety rejections are not playable generations']
 
 
 @pytest.mark.parametrize('accessibility', [0, 2])
@@ -686,17 +725,21 @@ def test_classifier_consumes_actual_validator_proof_schema(tmp_path: Path, acces
     launcher = load_launcher()
     report, expected = room16_artifact(launcher, tmp_path, accessibility=accessibility)
     raw = expected['source_policy']
-    value = lambda n: SimpleNamespace(value=n)
-    options = SimpleNamespace(room_sanity=value(1), accessibility=value(accessibility), advanced_logic=value(0),
-                              ability_randomization_mode=value(raw['mode']))
+
+    def opt_val(n: int) -> SimpleNamespace:
+        return SimpleNamespace(value=n)
+
+    options = SimpleNamespace(room_sanity=opt_val(1), accessibility=opt_val(accessibility), advanced_logic=opt_val(0),
+                              ability_randomization_mode=opt_val(raw['mode']))
     mw = SimpleNamespace(players=1, seed=456,
                          worlds={1: SimpleNamespace(options=options, _enemy_copy_ability_policy=raw)})
     actual = _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], [])
     assert actual == expected
     assert _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], ['A chest']) is None
     path = tmp_path / 'error/kirbyam/1/1.log'
-    path.write_text(path.read_text().replace(json.dumps(expected),
-                                            json.dumps(actual, sort_keys=True, separators=(',', ':'))))
+    path.write_text(path.read_text().replace(
+        json.dumps(expected), json.dumps(actual, sort_keys=True, separators=(',', ':')),
+    ))
     result = launcher.classify_minimal_rejections(report, tmp_path, minimal=False, room16=True)
     assert len(result['unsafe_rejected']) == 1 and not result['unclassified']
     assert result['unsafe_rejected'][0]['source_proof'] == actual
@@ -707,7 +750,6 @@ def test_room16_flag_alone_does_not_enable_minimal_placement_classification(tmp_
     report = rejection_artifact(launcher, tmp_path)
     result = launcher.classify_minimal_rejections(report, tmp_path, minimal=False, room16=True)
     assert not result['unsafe_rejected'] and len(result['unclassified']) == 1
-
 
 
 def test_room16_classifier_direct_script_import_path(tmp_path: Path) -> None:
@@ -739,8 +781,10 @@ def test_room16_classifier_direct_script_import_path(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("profile", ["live", "all_normal", "completion_live", "completion_all_normal"])
-@pytest.mark.parametrize("mutation", ["none", "autoworld_note", "other_note", "disabled", "wrong_mode", "wrong_weight",
-                                      "wrong_type", "wrong_stack", "budget", "missing_yaml", "duplicate_options", "other_goal"])
+@pytest.mark.parametrize("mutation", [
+    "none", "autoworld_note", "other_note", "disabled", "wrong_mode", "wrong_weight",
+    "wrong_type", "wrong_stack", "budget", "missing_yaml", "duplicate_options", "other_goal",
+])
 def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
     tmp_path: Path, profile: str, mutation: str,
 ) -> None:
@@ -882,8 +926,13 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         monkeypatch.delitem(goal1["graphs"], "short_sparky_burning")
         monkeypatch.delitem(goal1["graphs"], "short_first_rocky_hammer")
         monkeypatch.delitem(goal1["graphs"], "short_first_flamer_burning")
+        monkeypatch.delitem(goal1["graphs"], "local_missile")
+        monkeypatch.delitem(goal1["graphs"], "local_ufo")
+        monkeypatch.delitem(goal1["graphs"], "short_sparky_throw")
         top = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_205_to_209_top")
         monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_ufo")
+        monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_missile")
+        monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_smash")
         spray = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_221_41_12")
         monkeypatch.delitem(spray["graphs"], "short_ordinary_ufo_stone")
         candy = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_401_28_30")
@@ -894,8 +943,9 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         (61, 493, 361512893, 6511953855151131244) if old_missile else
         (18, 210, 591143686, 412849140287264548)
     )
-    raw = build_enemy_copy_ability_policy(random.Random(0), 1, True, not old_missile,
-                                         include_passive_enemies=old_missile, no_ability_weight=weight)
+    raw = build_enemy_copy_ability_policy(
+        random.Random(0), 1, True, not old_missile, include_passive_enemies=old_missile, no_ability_weight=weight,
+    )
     raw["seed"] = policy_seed
     goal = (Goal.option_dark_mind if old_burning else Goal.option_full_completion if old_missile else
             Goal.option_defeat_area_boss_count)
@@ -971,9 +1021,10 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
 
 def write_unsupported_mustard_map_case(tmp_path: Path, mutation: str, newline: str) -> bytes:
     from Options import OptionError
-    from ..options import AbilityRandomizationMode, AbilityRandomizationNoAbilityWeight, Goal, validate_generation_options
+    from ..options import (
+        AbilityRandomizationMode, AbilityRandomizationNoAbilityWeight, Goal, validate_generation_options,
+    )
 
-    launcher = load_launcher()
     player = "430-0"
     options = {
         "game": "Kirby & The Amazing Mirror", "accessibility": 2, "goal": Goal.option_full_completion,
@@ -1011,13 +1062,17 @@ def write_unsupported_mustard_map_case(tmp_path: Path, mutation: str, newline: s
     raw = log.replace("\n", newline).encode("utf-8")
     (case / "430.log").write_bytes(raw)
     if mutation != "missing_yaml":
-        (case / "430-0.yaml").write_text("game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n", encoding="utf-8")
+        (case / "430-0.yaml").write_text(
+            "game: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror: {}\n", encoding="utf-8",
+        )
     return raw
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
-@pytest.mark.parametrize("mutation", ["none", "wrong_weight", "wrong_goal", "other_guard", "foreign_source",
-                                     "mixed_traceback", "missing_yaml", "count_mismatch"])
+@pytest.mark.parametrize("mutation", [
+    "none", "wrong_weight", "wrong_goal", "other_guard", "foreign_source",
+    "mixed_traceback", "missing_yaml", "count_mismatch",
+])
 def test_only_exact_unsupported_mustard_map_option_is_classified(monkeypatch, tmp_path, mutation, newline):
     launcher = load_launcher()
     monkeypatch.setattr(launcher, "OUTPUT_DIR", tmp_path)

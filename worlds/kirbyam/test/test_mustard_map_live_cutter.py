@@ -63,8 +63,10 @@ def test_graph_uses_one_retouched_statue_two_doors_and_no_reset():
     nodes = {node.key: node.room for node in graph.nodes}
     assert [(nodes[r.source], nodes[r.target]) for r in graph.routes if r.room_transition] == [(590, 534), (534, 310)]
     assert all(not route.resets_room_instance and route.opens is None for route in graph.routes)
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     live = policy(2, statues=True, weight=100, pool=["Cutter", "Sword"])
-    assert not rules.target_applies(row, live)
+    assert rules.target_applies(row, live)
+    assert not rules.target_applies(before_gsheet_playtest_target(row), live)
     assert not rules.graph_succeeds(graph, live, frozenset(), False, retries=False)
     assert rules.graph_succeeds(graph, live, frozenset(), False, retries=True)
     assert not rules.graph_succeeds(graph, live, frozenset(), True, retries=True)
@@ -74,8 +76,11 @@ def test_graph_uses_one_retouched_statue_two_doors_and_no_reset():
         assert not rules.graph_succeeds(graph, resolver, frozenset(), False, retries=True)
 
 
-@pytest.mark.parametrize("mutate", ["western_statue", "reset_loop", "wrong_map", "loosened_profile", "boolean_is_not_int",
-                                    "unknown_grant", "unknown_source"])
+@pytest.mark.parametrize(
+    "mutate",
+    ["western_statue", "reset_loop", "wrong_map", "loosened_profile", "boolean_is_not_int",
+     "unknown_grant", "unknown_source"],
+)
 def test_authoring_rejects_unwitnessed_profile_or_physical_graph(mutate):
     row = deepcopy(profiles.contract(NAME)[0])
     profile, = (profile for profile in row["conditional_routes"] if profile["contract"] == NAME)
@@ -104,8 +109,10 @@ def test_real_seed_1259_installs_exact_route_and_generates_archive(monkeypatch, 
     world = mw.worlds[1]
     live = rules.SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
     row, _ = profiles.contract(NAME)
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     assert profiles.mustard_map_live_cutter_enabled(world, live)
-    assert not rules.target_applies(row, live)
+    assert rules.target_applies(row, live)
+    assert not rules.target_applies(before_gsheet_playtest_target(row), live)
     assert archive.is_file() and 3960205 in multidata["locations"][1]
     assert audit_local_checks(mw, 1) == LocalCheckAudit((), (), ())
     state = CollectionState(mw)

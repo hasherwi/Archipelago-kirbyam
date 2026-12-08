@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Bounded Foley acquisition, camera respawn and frozen-projectile timed exit."""
 from copy import deepcopy
 from dataclasses import replace
@@ -61,7 +63,9 @@ def test_finite_acquisition_then_distinct_respawn_projectile(gating, keys):
 ])
 @pytest.mark.parametrize('advanced', [0, 1])
 @pytest.mark.parametrize('gating', [0, 1])
-def test_source_permission_and_entry_required_at_both_logic_levels(monkeypatch, mode, pool, weight, qualifies, advanced, gating):
+def test_source_permission_and_entry_required_at_both_logic_levels(
+    monkeypatch, mode, pool, weight, qualifies, advanced, gating,
+):
     raw = policy(mode, pool=pool, weight=weight).policy
     set_rule_test_policy(monkeypatch, lambda: raw)
     world = make_world(mode, gating, advanced_logic=advanced)
@@ -87,11 +91,10 @@ def test_source_permission_and_entry_required_at_both_logic_levels(monkeypatch, 
 
 def test_ice_in_normal_graphs_and_other_ice_classification_retained():
     row = target_row()
-    assert row['advanced_graphs'] == ['hub4_crash_entry', 'hub4_magic_entry']
-    assert WITNESS not in row['advanced_graphs']
-    assert WITNESS in [g for g in row['graphs'] if g not in row['advanced_graphs']]
+    assert 'advanced_graphs' not in row
     assert len(rules.target_graphs(row, False, advanced=True)) == 5
     assert len(rules.target_graphs(row, False, advanced=False)) == 3
+    assert room_traversal_graph(TARGET, WITNESS) in rules.target_graphs(row, False, advanced=False)
     world = make_world(0, 1, advanced_logic=0)
     assert not permission_probe.mustard_ice_is_progression(world)
     assert permission_probe.goal2_ice_is_progression(world)
@@ -146,7 +149,11 @@ def test_native_acceptance_has_paired_complete_crossings_and_controls():
         if run['control'] == 'positive':
             assert run['final_room'] == 325
             assert events['switch_contact']['contact'] == events['first_frozen']['state']['address']
-            assert events['respawned_foley']['frame'] < events['first_frozen']['frame'] < events['switch_contact']['frame']
+            assert (
+                events['respawned_foley']['frame']
+                < events['first_frozen']['frame']
+                < events['switch_contact']['frame']
+            )
         else:
             assert run['final_room'] == 533
             assert 'first_frozen' not in events and 'switch_contact' not in events

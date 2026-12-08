@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Replay actual archived placements with one candidate carry cap at a time."""
 
 import json
@@ -114,6 +116,7 @@ def test_replay_stock_carry_candidates_on_filled_seed(monkeypatch, tmp_path, rec
         if id(graph) in capped:
             observed.add(id(graph))
             kwargs["advanced_logic"] = False
+            kwargs["enforce_carry_limit"] = True
         return evaluate(graph, *args, **kwargs)
 
     monkeypatch.setattr(TraversalGraph, "evaluate", evaluate_in_replay)

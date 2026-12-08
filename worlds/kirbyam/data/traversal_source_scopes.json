@@ -871,6 +871,330 @@
       "west_hub_item": "Rainbow Route West - Hub Connection",
       "carrot_hub_item": "Carrot Castle - Hub Connection",
       "carrot_area_key": "Carrot Castle - Area Key"
+    },
+    "central_master_routes": {
+      "switch_310_mustard_map": {
+        "kind": "switch",
+        "native_room": 310,
+        "region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST",
+        "exit": null,
+        "location": "MAJOR_CHEST_MUSTARD_MOUNTAIN",
+        "node_prefix": "switch_310_master:",
+        "capability": "switch_310_master_beam",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "north_hub", "native_room": 590},
+          {"name": "room34", "native_room": 534},
+          {"name": "arrival", "native_room": 310},
+          {"name": "switch_pose", "native_room": 310},
+          {"name": "chest", "native_room": 310}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Rainbow Route North - Hub Connection"]},
+          "3": {"area_key_items": ["Mustard Mountain - Area Key"]}
+        }
+      },
+      "bomb_517_chocolate": {
+        "kind": "block",
+        "native_room": 517,
+        "region": "REGION_CABBAGE_CAVERN/ROOM_3_06",
+        "exit": null,
+        "location": "MINOR_CHEST_SPRAY_PAINT_12",
+        "node_prefix": "bomb_517_master:",
+        "capability": "bomb_517_master_beam",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "south_hub", "native_room": 194},
+          {"name": "center_hub", "native_room": 591},
+          {"name": "arrival", "native_room": 517},
+          {"name": "attack_pose", "native_room": 517},
+          {"name": "chest", "native_room": 517}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Rainbow Route South - Hub Connection"]},
+          "2": {"items": ["Cabbage Cavern Center - Hub Connection"], "area_key_items": ["Cabbage Cavern - Area Key"]}
+        }
+      },
+      "metal_141_left_forward": {
+        "kind": "metal",
+        "native_room": 141,
+        "region": "REGION_RAINBOW_ROUTE/ROOM_1_41",
+        "exit": "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER",
+        "location": null,
+        "node_prefix": "metal_141_left_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 190},
+          {"name": "room42", "native_room": 143},
+          {"name": "arrival", "native_room": 141},
+          {"name": "left_pose", "native_room": 141},
+          {"name": "inner", "native_room": 141}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Rainbow Route East - Hub Connection"]}
+        }
+      },
+      "metal_141_right_forward": {
+        "kind": "metal",
+        "native_room": 141,
+        "region": "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER",
+        "exit": "REGION_RAINBOW_ROUTE/ROOM_1_41__LOGIC__EAST_MOONLIGHT",
+        "location": null,
+        "node_prefix": "metal_141_right_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 190},
+          {"name": "room42", "native_room": 143},
+          {"name": "arrival", "native_room": 141},
+          {"name": "right_pose", "native_room": 141},
+          {"name": "east", "native_room": 141}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Rainbow Route East - Hub Connection"]}
+        }
+      },
+      "metal_707_to_712": {
+        "kind": "metal",
+        "native_room": 707,
+        "region": "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
+        "exit": "REGION_MOONLIGHT_MANSION/ROOM_2_13",
+        "location": null,
+        "node_prefix": "metal_707_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "moonlight_hub", "native_room": 790},
+          {"name": "room03", "native_room": 706},
+          {"name": "arrival", "native_room": 707},
+          {"name": "pose", "native_room": 707},
+          {"name": "door712", "native_room": 707}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Moonlight Mansion - Hub Connection"], "area_key_items": ["Moonlight Mansion - Area Key"]}
+        }
+      },
+      "metal_742_sparerib": {
+        "kind": "metal",
+        "native_room": 742,
+        "region": "REGION_MOONLIGHT_MANSION/ROOM_2_15",
+        "exit": null,
+        "location": "MINOR_CHEST_MOONLIGHT_MANSION_2_15_OBJECT_01",
+        "node_prefix": "metal_742_chest_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "moonlight_hub", "native_room": 790},
+          {"name": "room03", "native_room": 706},
+          {"name": "room04", "native_room": 707},
+          {"name": "room13", "native_room": 712},
+          {"name": "room14", "native_room": 741},
+          {"name": "arrival", "native_room": 742},
+          {"name": "pose", "native_room": 742},
+          {"name": "chest", "native_room": 742}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Moonlight Mansion - Hub Connection"], "area_key_items": ["Moonlight Mansion - Area Key"]}
+        }
+      },
+      "metal_742_lower_to_warp": {
+        "kind": "metal",
+        "native_room": 742,
+        "region": "REGION_MOONLIGHT_MANSION/ROOM_2_15",
+        "exit": "REGION_MOONLIGHT_MANSION/ROOM_2_WARP",
+        "location": null,
+        "node_prefix": "metal_742_warp_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "moonlight_hub", "native_room": 790},
+          {"name": "room03", "native_room": 706},
+          {"name": "room04", "native_room": 707},
+          {"name": "room13", "native_room": 712},
+          {"name": "room14", "native_room": 741},
+          {"name": "arrival", "native_room": 742},
+          {"name": "pose", "native_room": 742},
+          {"name": "warp", "native_room": 742}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Moonlight Mansion - Hub Connection"], "area_key_items": ["Moonlight Mansion - Area Key"]}
+        }
+      },
+      "metal_557_goal1_tomato": {
+        "kind": "metal",
+        "native_room": 557,
+        "region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1",
+        "exit": null,
+        "location": "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_1_OBJECT_01",
+        "node_prefix": "metal_557_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 190},
+          {"name": "room07", "native_room": 140},
+          {"name": "room06", "native_room": 108},
+          {"name": "room08", "native_room": 110},
+          {"name": "room09", "native_room": 554},
+          {"name": "room10", "native_room": 555},
+          {"name": "room11", "native_room": 556},
+          {"name": "arrival", "native_room": 557},
+          {"name": "pose", "native_room": 557},
+          {"name": "chest", "native_room": 557}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Rainbow Route East - Hub Connection"]}
+        }
+      },
+      "metal_176_goal2_drink": {
+        "kind": "metal",
+        "native_room": 176,
+        "region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2",
+        "exit": null,
+        "location": "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01",
+        "node_prefix": "metal_176_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "south_hub", "native_room": 194},
+          {"name": "room15", "native_room": 127},
+          {"name": "room16", "native_room": 504},
+          {"name": "room16_mid", "native_room": 174},
+          {"name": "room17", "native_room": 173},
+          {"name": "room19", "native_room": 175},
+          {"name": "arrival", "native_room": 176},
+          {"name": "pose", "native_room": 176},
+          {"name": "chest", "native_room": 176}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Rainbow Route South - Hub Connection"]}
+        }
+      },
+      "metal_537_beginning_notes": {
+        "kind": "metal",
+        "native_room": 537,
+        "region": "REGION_RAINBOW_ROUTE/ROOM_1_39",
+        "exit": null,
+        "location": "MINOR_CHEST_MUSIC_NOTE_01",
+        "node_prefix": "metal_537_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 190},
+          {"name": "room42", "native_room": 143},
+          {"name": "room41", "native_room": 141},
+          {"name": "room36h", "native_room": 543},
+          {"name": "room37", "native_room": 542},
+          {"name": "room38", "native_room": 536},
+          {"name": "arrival", "native_room": 537},
+          {"name": "pose", "native_room": 537},
+          {"name": "chest", "native_room": 537}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Rainbow Route East - Hub Connection"]}
+        }
+      },
+      "metal_205_to_209_top": {
+        "kind": "metal",
+        "native_room": 209,
+        "region": "REGION_PEPPERMINT_PALACE/ROOM_7_07",
+        "exit": "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST",
+        "location": null,
+        "node_prefix": "metal_205_master:",
+        "capability": "metal_master_slash",
+        "capability_step": -2,
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 290},
+          {"name": "room05", "native_room": 210},
+          {"name": "launch", "native_room": 205},
+          {"name": "threshold", "native_room": 205},
+          {"name": "top", "native_room": 209}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Peppermint Palace East - Hub Connection"], "area_key_items": ["Peppermint Palace - Area Key"]}
+        }
+      },
+      "metal_228_chest": {
+        "kind": "metal",
+        "native_room": 228,
+        "region": "REGION_PEPPERMINT_PALACE/ROOM_7_09",
+        "exit": null,
+        "location": "MINOR_CHEST_PEPPERMINT_PALACE_7_09",
+        "node_prefix": "metal_228_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 290},
+          {"name": "room05", "native_room": 210},
+          {"name": "room07", "native_room": 205},
+          {"name": "arrival", "native_room": 228},
+          {"name": "pose", "native_room": 228},
+          {"name": "chest", "native_room": 228}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Peppermint Palace East - Hub Connection"], "area_key_items": ["Peppermint Palace - Area Key"]}
+        }
+      },
+      "metal_229_left1up": {
+        "kind": "metal",
+        "native_room": 229,
+        "region": "REGION_PEPPERMINT_PALACE/ROOM_7_10",
+        "exit": null,
+        "location": "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_02",
+        "node_prefix": "metal_229_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 290},
+          {"name": "room05", "native_room": 210},
+          {"name": "room07", "native_room": 205},
+          {"name": "room09", "native_room": 228},
+          {"name": "arrival", "native_room": 229},
+          {"name": "pose", "native_room": 229},
+          {"name": "left_chest", "native_room": 229}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Peppermint Palace East - Hub Connection"], "area_key_items": ["Peppermint Palace - Area Key"]}
+        }
+      },
+      "metal_216_chest": {
+        "kind": "metal",
+        "native_room": 216,
+        "region": "REGION_PEPPERMINT_PALACE/ROOM_7_19",
+        "exit": null,
+        "location": "MINOR_CHEST_PEPPERMINT_PALACE_7_19",
+        "node_prefix": "metal_216_master:",
+        "capability": "metal_master_slash",
+        "ordered_compartments": [
+          {"name": "central_entry", "native_room": 801},
+          {"name": "stand", "native_room": 801},
+          {"name": "east_hub", "native_room": 290},
+          {"name": "west_hub", "native_room": 291},
+          {"name": "room17", "native_room": 215},
+          {"name": "room18", "native_room": 212},
+          {"name": "arrival", "native_room": 216},
+          {"name": "pose", "native_room": 216},
+          {"name": "chest", "native_room": 216}
+        ],
+        "step_requirements": {
+          "1": {"items": ["Peppermint Palace East - Hub Connection"], "area_key_items": ["Peppermint Palace - Area Key"]},
+          "2": {"items": ["Peppermint Palace West - Hub Connection"]}
+        }
+      }
     }
   }
 }

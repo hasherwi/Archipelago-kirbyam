@@ -98,7 +98,10 @@ def test_actual_world_scope(monkeypatch, ability, gating, area_keys, statues, ro
     state = CollectionState(world.multiworld)
     item = world.create_item(f'{ability} Ability')
     assert ability in GATEABLE_ENEMY_COPY_ABILITIES
-    assert item.classification == (ItemClassification.progression if gating and minor_chests
+    # WADDLE_DOO -> Ice now also unlocks Carrot Room 5->13 (bomb_719_room13:room5_ice_entry),
+    # so Ice remains progression with gating=1 even when minor chests are disabled.
+    ice_carrot_route = ability == 'Ice'
+    assert item.classification == (ItemClassification.progression if gating and (minor_chests or ice_carrot_route)
                                    else ItemClassification.useful)
     assert permission_probe.cabbage_element_is_progression(world, ability) is bool(gating and minor_chests)
     if minor_chests:
@@ -214,11 +217,12 @@ def test_natural_full_pool_fill_and_main_start_order(tmp_path, monkeypatch, abil
     assert raw['seed'] == natural_policy(ability)['seed']
     assert SourcePolicy(raw).grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({ability})
     starting_count = count
-    expected = starting_count if gating and minor_chests else 0
+    ice_carrot_route = ability == 'Ice'
+    expected = starting_count if gating and (minor_chests or ice_carrot_route) else 0
     assert before == [expected] and after == [expected]
     starting = [item for item in multiworld.precollected_items[1] if item.name == name]
     assert len(starting) == starting_count
-    assert all(item.classification == (ItemClassification.progression if gating and minor_chests
+    assert all(item.classification == (ItemClassification.progression if gating and (minor_chests or ice_carrot_route)
                                        else ItemClassification.useful) for item in starting)
     state = CollectionState(multiworld)
     assert state.count(name, 1) == expected
@@ -228,7 +232,9 @@ def test_natural_full_pool_fill_and_main_start_order(tmp_path, monkeypatch, abil
         state.can_reach_region = lambda name, player: name == OWNER
         assert not chest.access_rule(state)
         state.can_reach_region = lambda name, player: name == UPSTREAM
-        assert chest.access_rule(state) is (bool(starting_count) or not gating or statue_alternative_available(multiworld.worlds[1], state))
+        assert chest.access_rule(state) is (
+            bool(starting_count) or not gating or statue_alternative_available(multiworld.worlds[1], state)
+        )
         for item in starting:
             state.remove(item)
         assert not state.has(name, 1)
@@ -238,7 +244,9 @@ def test_natural_full_pool_fill_and_main_start_order(tmp_path, monkeypatch, abil
 @pytest.mark.parametrize('ability', ['Spark', 'Ice'])
 @pytest.mark.parametrize('mode,gating,area_keys', [(1, 1, 0), (1, 0, 1), (2, 1, 1)])
 @pytest.mark.parametrize('room_sanity', [0, 1])
-def test_singleton_generated_policy_with_optional_sources_off(tmp_path, monkeypatch, ability, mode, gating, area_keys, room_sanity):
+def test_singleton_generated_policy_with_optional_sources_off(
+    tmp_path, monkeypatch, ability, mode, gating, area_keys, room_sanity,
+):
     from .support.source_policy import keep_historical_room16_assignment
 
     keep_historical_room16_assignment(monkeypatch)

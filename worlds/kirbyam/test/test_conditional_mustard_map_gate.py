@@ -37,10 +37,12 @@ def target_row():
 @pytest.mark.parametrize('statues', [False, True])
 def test_map_conditional_policy_and_independent_entry_matrix(
         monkeypatch, mode, pool, weight, applies, gating, area_keys, statues):
+    from .support.gsheet_playtest_history import before_gsheet_playtest_target
     resolver = policy(mode, pool=pool, weight=weight, statues=statues)
     row = target_row()
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
-    assert rules.target_applies(row, resolver) is applies
+    assert rules.target_applies(row, resolver)
+    assert rules.target_applies(before_gsheet_playtest_target(row), resolver) is applies
     assert rules.static_extra_witness(resolver)
 
     def original_rule(state):
@@ -61,20 +63,18 @@ def test_map_conditional_policy_and_independent_entry_matrix(
         multiworld=SimpleNamespace(get_location=get_location),
     )
     rules.install_extra_traversal_rules(world)
-    assert looked_up == ([(data.locations[LOCATION].label, 1)] if applies else [])
-    if not applies:
-        assert target.access_rule is original_rule
+    assert looked_up == [(data.locations[LOCATION].label, 1)]
     owned = set()
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned)
     # Reaching either the target room or the source room does not prove this approach.
     state.can_reach_region = lambda name, player: name in {OWNER, SOURCE_ROOM}
-    assert target.access_rule(state) is (not applies)
+    assert not target.access_rule(state)
     owned.add('UFO Ability' if mode else 'Cutter Ability')
-    assert target.access_rule(state) is (not applies)
+    assert not target.access_rule(state)
     state.can_reach_region = lambda name, player: name == UPSTREAM
-    assert target.access_rule(state)
+    assert target.access_rule(state) is applies
     owned.clear()
-    assert target.access_rule(state) is (not applies or not gating)
+    assert target.access_rule(state) is (applies and not gating)
     state.base_rule = False
     assert not target.access_rule(state)
 
@@ -99,15 +99,15 @@ def test_actual_world_wires_only_map_and_preserves_ufo_progression(
     assert incoming.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Mustard Mountain - Area Key'), prevent_sweep=True)
     assert incoming.access_rule(state)
-    assert target.access_rule(state) is (not applies or not gating)
+    assert target.access_rule(state) is (applies and not gating)
     item = world.create_item('UFO Ability' if mode else 'Cutter Ability')
     assert item.classification == ItemClassification.progression
     state.collect(item, prevent_sweep=True)
     assert state.has(item.name, 1)
-    assert target.access_rule(state)
+    assert target.access_rule(state) is applies
     for accessible in (OWNER, SOURCE_ROOM):
         state.can_reach_region = lambda name, player, accessible=accessible: name == accessible
-        assert target.access_rule(state) is (not applies)
+        assert not target.access_rule(state)
         assert world.multiworld.get_entrance(f'{OWNER} -> {SOURCE_ROOM}', 1).access_rule(state)
         # The separate Normal entrance requires its independent Hub4 payload route.
         assert not world.multiworld.get_entrance(f'{SOURCE_ROOM} -> {OWNER}', 1).access_rule(state)

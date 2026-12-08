@@ -26,7 +26,11 @@
     "progression_permission": {
       "item": "ABILITY_UNLOCK_CRASH",
       "routes": [
-        "mustard_advanced_crash"
+        "mustard_advanced_crash",
+        "olive_goal_2_crash",
+        "fuse_323_crash_cannon",
+        "fuse_502_crash_cannon",
+        "fuse_827_crash_cannon"
       ]
     }
   },
@@ -48,7 +52,9 @@
       "item": "ABILITY_UNLOCK_FIGHTER",
       "routes": [
         "carrot_5_13_local_source",
-        "cabbage_chocolate_carry"
+        "cabbage_chocolate_carry",
+        "mustard_map_fighter_1hp",
+        "olive_goal_2_fighter_1hp"
       ]
     }
   },
@@ -71,7 +77,9 @@
       "routes": [
         "olive_goal_2_ice",
         "cabbage_chocolate_carry",
-        "mustard_4_16_local_source"
+        "mustard_4_16_local_source",
+        "mustard_map_ice",
+        "carrot_5_13_local_source"
       ]
     }
   },
@@ -87,7 +95,7 @@
     "progression_permission": {
       "item": "ABILITY_UNLOCK_MAGIC",
       "routes": [
-        "mustard_4_16_advanced_source"
+        "mustard_4_16_local_source"
       ]
     }
   },
@@ -115,7 +123,15 @@
         "moonlight_2_01_golem_missile",
         "moonlight_2_01_frosty_missile",
         "moonlight_2_04_doo_missile",
-        "peppermint_7_19_local_kibble"
+        "peppermint_7_19_local_kibble",
+        "rainbow_1_41_left_missile",
+        "rainbow_1_41_right_missile",
+        "moonlight_2_15_flamer_missile",
+        "rainbow_goal_1_missile",
+        "rainbow_goal_2_batafire_missile",
+        "peppermint_7_07_bonkers_missile",
+        "peppermint_7_09_bonkers_missile",
+        "peppermint_7_10_bonkers_missile"
       ]
     }
   },
@@ -174,7 +190,9 @@
     "progression_permission": {
       "item": "ABILITY_UNLOCK_THROW",
       "routes": [
-        "rainbow_goal_2_giant_rocky_throw"
+        "rainbow_goal_2_giant_rocky_throw",
+        "rainbow_1_41_right_throw",
+        "rainbow_goal_1_throw"
       ]
     }
   },
@@ -191,7 +209,16 @@
       "item": "ABILITY_UNLOCK_UFO",
       "routes": [
         "peppermint_7_19_east_statue_ufo",
-        "peppermint_7_07_bonkers_ufo"
+        "peppermint_7_07_bonkers_ufo",
+        "carrot_5_13_local_source",
+        "rainbow_1_41_left_ufo",
+        "rainbow_1_41_right_ufo",
+        "moonlight_2_04_doo_ufo",
+        "moonlight_2_15_flamer_ufo",
+        "rainbow_goal_1_ufo",
+        "rainbow_goal_2_batafire_ufo",
+        "peppermint_7_09_bonkers_ufo",
+        "peppermint_7_10_bonkers_ufo"
       ]
     }
   },

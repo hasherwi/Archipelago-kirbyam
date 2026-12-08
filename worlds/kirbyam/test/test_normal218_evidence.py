@@ -172,8 +172,7 @@ def test_no_copy_source_field_distinction_and_current_counts() -> None:
     scope = json.loads((ROOT / 'dev-docs/ranged-completion-scope.json').read_text())
     # The frozen native record predates #1099's Room16 fail-closed rule.
     assert e['host']['policy_fallback_count'] == 4
-    assert set(scope['policy_fallback_targets']) == {
-        'bomb_517_chocolate', 'bomb_733_yellow', 'switch_310_mustard_map'}
+    assert set(scope['policy_fallback_targets']) == {'bomb_733_yellow'}
     assert (e['host']['target_count'], e['host']['witness_count']) == (57, 146)
     # The native packet's counts above are archival. Compare the live census
     # with the live compiled source catalog, not an old additive tally.

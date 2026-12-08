@@ -45,7 +45,8 @@ def warp_positive_control(monkeypatch, tmp_path, case, baseline_copy):
     after, capped_grant, capped = _pair_outcome(monkeypatch, tmp_path / "candidate", row, profile, True, 0)
     assert before == after and before.target
     assert original_grant.guaranteed == {baseline_copy}
-    assert capped_grant.guaranteed == {"Burning"}
+    assert capped_grant.guaranteed <= {"Burning", "UFO"}
+    assert capped_grant.guaranteed == ({"UFO"} if baseline_copy == "UFO" else {"Burning"})
     for key in ("slot_data", "locations", "precollected_items"):
         if profile.mode == 0:
             assert old[key] == capped[key]
@@ -60,6 +61,7 @@ def warp_shuffle_100_source_search(monkeypatch, tmp_path, case):
     with pytest.raises(ValueError, match=rf"Standard Shuffle sources .*{TARGET}"):
         _pair_outcome(monkeypatch, capped, row, profile, True, 0)
     assert not list(capped.glob("output/*.zip"))
+
 
 def warp_random_minimal_entrance_loss(
     monkeypatch, tmp_path, case, pool_size,
@@ -86,6 +88,7 @@ def warp_random_full_source_gap(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match=f"No reviewed source witness for {TARGET} in mode 2"):
         _pair_outcome(monkeypatch, capped, row, profile, True, 0)
     assert not list(capped.glob("output/*.zip"))
+
 
 def test_warp742_advanced_archive_is_unchanged(monkeypatch, tmp_path):
     row = row_for(TARGET)
