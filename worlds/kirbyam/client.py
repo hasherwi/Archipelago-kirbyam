@@ -100,6 +100,12 @@ _MAILBOX_ACK_TIMEOUT_FRAMES = 30
 _MAILBOX_ACK_TIMEOUT_SECONDS = 1.0  # Fallback when frame_counter is stuck
 _MAILBOX_ACK_RETRY_BACKOFF_SECONDS = 0.5
 _MAILBOX_TIMEOUT_SUMMARY_EVERY = 5
+_DELIVERY_BURST_MAX_ITEMS = 16
+_DELIVERY_BURST_TIME_BUDGET_SECONDS = 0.15
+_DELIVERY_BURST_MAX_STALL_FRAMES = 2
+_DELIVERY_BURST_MAX_SUBFRAME_POLLS = 2
+_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS = 0.017
+_RAINBOW_ROUTE_AREA_KEY_ITEM_ID = data.item_key_to_id["AREA_KEY_1"]
 _MAIN_HOOK_OFFSET = DEFAULT_ROM_PROFILE.hook_int("main_hook_offset")
 _PAYLOAD_OFFSET = DEFAULT_ROM_PROFILE.linker.payload_legacy_offset
 _EXTENSION_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.extension_offset
@@ -614,6 +620,8 @@ class KirbyAmClient(BizHawkClient):
         self._hook_heartbeat_stale_ticks: int = 0
         self._delivery_counter_ahead_fallback_active: bool = False
         self._delivery_counter_ahead_resume_logged: bool = False
+        self._cursor_ready_poll: runtime.RuntimePoll | None = None
+        self._delivery_burst_active: bool = False
         self._cached_delivered_map_bits: int = 0
         self._cached_map_bits_index: int = 0
         self._cached_map_bits_items_len: int = 0
@@ -1781,6 +1789,8 @@ class KirbyAmClient(BizHawkClient):
             return
 
         self._notified_receive_indices.add(delivered_index)
+        if self._is_precollected_item(item):
+            return
         item_id, player_id = item_fields
         receiver_slot = self._coerce_u32(getattr(ctx, "slot", None))
         lookup_slot = receiver_slot if receiver_slot is not None else player_id
@@ -2428,7 +2438,11 @@ class KirbyAmClient(BizHawkClient):
                 # the intervening location polls were awaiting bridge IO.
                 await self._deliver_items(ctx, allow_new_writes=False)
             else:
-                await self._deliver_items(ctx)
+                self._delivery_burst_active = True
+                try:
+                    await self._deliver_items(ctx)
+                finally:
+                    self._delivery_burst_active = False
 
             # Audio is best-effort and runs after delivery. A connector error
             # cannot change the receipt cursor or defer any gameplay work.
@@ -3797,8 +3811,10 @@ class KirbyAmClient(BizHawkClient):
         An unmarked live cursor is unsupported; never translate its indices.
         """
         if (not self._received_item_history_ready(ctx)
-                or not any(getattr(item, "location", None) == -2
-                           and getattr(item, "player", None) == 0 for item in ctx.items_received)):
+                or not any(self._is_precollected_item(item) for item in ctx.items_received)):
+            return True
+        poll = runtime.active_poll.get()
+        if poll is not None and poll is self._cursor_ready_poll and poll.current():
             return True
         session = self._authenticated_session_key(ctx)
         socket = ctx.server.socket
@@ -3816,6 +3832,7 @@ class KirbyAmClient(BizHawkClient):
         if cookie != 0x4B41504D:
             return False  # Wait for payload initialization before marking its format.
         if bits & _START_INVENTORY_HISTORY_BIT:
+            self._cursor_ready_poll = poll
             return True
         if received or delivered or flag:
             if not self._unsupported_start_cursor_warned:
@@ -3828,6 +3845,7 @@ class KirbyAmClient(BizHawkClient):
         ], [(address, value, "System Bus") for address, value in zip(addresses, raw)])
         if applied:
             self._reset_item_delivery_state()
+            self._cursor_ready_poll = poll
             self._ram_state_loaded = False
             self._unsupported_start_cursor_warned = False
         return applied
@@ -4783,6 +4801,10 @@ class KirbyAmClient(BizHawkClient):
         return (int.from_bytes(room, "little") in (803, 804, 805)
                 and self._u32_le(demo) == 0 and self._s8(hp) > 0)
 
+    @staticmethod
+    def _is_precollected_item(item: object) -> bool:
+        return getattr(item, "location", None) == -2 and getattr(item, "player", None) == 0
+
     @classmethod
     def _is_guaranteed_starting_ability_receipt(cls, item: object) -> bool:
         if getattr(item, "location", None) != -2 or getattr(item, "player", None) != 0:
@@ -4873,10 +4895,228 @@ class KirbyAmClient(BizHawkClient):
         ])
         return False
 
-    async def _deliver_items(self, ctx: KirbyAmBizHawkClientContext, allow_new_writes: bool = True,
-                             *, allow_starting_abilities: bool = False) -> None:
+    def _reconciled_precollect_requirement(
+        self, ctx: KirbyAmBizHawkClientContext, item: object,
+    ) -> tuple[str, int] | None:
+        """Return (register_spec, bit_mask) if this precollect is reconciled per tick in RAM."""
+        if not self._is_precollected_item(item):
+            return None
+        item_fields = self._extract_delivery_item_fields(item)
+        if item_fields is None:
+            return None
+        item_id, _player_id = item_fields
+        if item_id in TRANSIENT_ITEM_IDS:
+            return None
+        area_id = _MAP_ITEM_ID_TO_AREA_ID.get(item_id)
+        if area_id is not None:
+            if self._start_with_all_maps_enabled(ctx):
+                return ("native:big_chest_bitfield_native", 1 << area_id)
+            return None
+        if item_id == _RAINBOW_ROUTE_AREA_KEY_ITEM_ID:
+            if self._area_keys_enabled(ctx) and (self._starting_area_key_bits(ctx) & (1 << 1)):
+                return ("transport:area_key_bitfield_runtime", 1 << 1)
+            return None
+        ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)
+        if ability_name is not None:
+            ability_id = ABILITY_NAME_TO_ID.get(ability_name)
+            if ability_id is not None:
+                return ("transport:ability_unlock_mask_runtime", 1 << ability_id)
+            return None
+        vitality_bit = VITALITY_ITEM_BITS.get(item_id, 0)
+        if vitality_bit:
+            return ("transport:delivered_vitality_item_bits", vitality_bit)
+        return None
+
+    async def _fast_advance_reconciled_precollects(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        *,
+        rom_received_count: int | None,
+        receipt_session: tuple[object, ...],
+        delivery_socket: object,
+        delivery_streams: object,
+    ) -> tuple[int, bool]:
+        """Advance past precollected items whose RAM state is already verified live."""
+        start = self._delivered_item_index
+        items = ctx.items_received
+        candidates: list[tuple[object, str, int]] = []
+        reg_addrs: dict[str, int] = {}
+
+        for index in range(start, len(items)):
+            itm = items[index]
+            req = self._reconciled_precollect_requirement(ctx, itm)
+            if req is None:
+                break
+            reg_spec, bit_mask = req
+            if reg_spec not in reg_addrs:
+                kind, key = reg_spec.split(":", 1)
+                addr = self._native_addr(key) if kind == "native" else self._transport_addr(key)
+                if addr is None:
+                    break
+                reg_addrs[reg_spec] = addr
+            candidates.append((itm, reg_spec, bit_mask))
+
+        if not candidates:
+            return 0, False
+
+        ordered_specs = list(reg_addrs.keys())
+        raw_values = await runtime.read(
+            ctx.bizhawk_ctx,
+            [(reg_addrs[spec], 4, "System Bus") for spec in ordered_specs],
+        )
+
+        end = start + len(candidates)
+        if (len(raw_values) != len(ordered_specs)
+                or any(len(raw) != 4 for raw in raw_values)
+                or receipt_session != (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None))
+                or delivery_socket is not getattr(getattr(ctx, "server", None), "socket", None)
+                or delivery_streams is not getattr(ctx.bizhawk_ctx, "streams", None)
+                or (self._receipt_journal is not None and not self._received_item_history_ready(ctx))
+                or self._delivered_item_index != start
+                or len(ctx.items_received) < end
+                or any(ctx.items_received[start + offset] is not item for offset, (item, _, _) in enumerate(candidates))):
+            return 0, False
+
+        observed = {spec: self._u32_le(raw) for spec, raw in zip(ordered_specs, raw_values)}
+        count = 0
+        for _itm, reg_spec, bit_mask in candidates:
+            if (observed[reg_spec] & bit_mask) != bit_mask:
+                break
+            count += 1
+
+        if count == 0:
+            return 0, False
+
+        if self._receipt_journal is not None:
+            try:
+                keys = [receipt_key(ctx.items_received, start + offset) for offset in range(count)]
+                self._receipt_journal.acknowledge_silent_batch(keys)
+            except (OSError, sqlite3.Error, ValueError) as exc:
+                self._receipt_failure(f"could not record reconciled starting items ({exc})")
+                return 0, True
+
+        self._notified_receive_indices.update(range(start, start + count))
+        self._delivered_item_index = start + count
+        if rom_received_count is not None:
+            self._delivery_counter_offset = max(0, self._delivered_item_index - rom_received_count)
+        self._max_delivered_item_index_seen = max(self._max_delivered_item_index_seen, self._delivered_item_index)
+        self._delivery_pending = False
+        self._delivery_pending_frame = None
+        self._delivery_pending_time = None
+        self._delivery_pending_item_index = None
+        self._delivery_timeout_streak = 0
+        self._delivery_retry_not_before = 0.0
+        self._delivery_payload_stall_warned = False
+        await self._persist_u32(ctx, "delivered_item_index", self._delivered_item_index)
+        self._log_verbose(
+            "info",
+            "KirbyAM: fast-advanced %s reconciled starting item(s) to history index %s",
+            count,
+            self._delivered_item_index,
+        )
+        return count, False
+
+    async def _deliver_items(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        allow_new_writes: bool = True,
+        *,
+        allow_starting_abilities: bool = False,
+        burst: bool | None = None,
+    ) -> None:
         """
         Deliver items via mailbox protocol.
+
+        When ``burst`` is enabled (explicitly or during an active ``game_watcher``
+        gameplay tick) and ``allow_new_writes=True``, drains ready items in a
+        bounded in-tick burst while rechecking gameplay state, DeathLink, and
+        deferral boundaries on every step.
+        """
+        if burst is None:
+            burst = getattr(self, "_delivery_burst_active", False)
+        if not burst or not allow_new_writes:
+            await self._deliver_items_step(
+                ctx,
+                allow_new_writes=allow_new_writes,
+                allow_starting_abilities=allow_starting_abilities,
+            )
+            return
+
+        burst_start = time.monotonic()
+        made_progress, current_frame, mailbox_acked = await self._deliver_items_step(ctx, allow_new_writes=True)
+        mailbox_burst_items = 1 if mailbox_acked else 0
+        any_progress = made_progress or mailbox_acked
+        subframe_polls = 0
+        hit_cap = False
+
+        def has_backlog() -> bool:
+            return (self._delivered_item_index + (1 if self._delivery_pending else 0)) < len(ctx.items_received)
+
+        while has_backlog():
+            if (mailbox_burst_items >= _DELIVERY_BURST_MAX_ITEMS
+                    or (time.monotonic() - burst_start) >= _DELIVERY_BURST_TIME_BUDGET_SECONDS):
+                hit_cap = any_progress
+                break
+            if not self._delivery_pending and not made_progress:
+                break
+            if self._receipt_blocked is not None or self._receipt_error is not None:
+                break
+            if self._delivery_retry_not_before > 0.0 and time.monotonic() < self._delivery_retry_not_before:
+                break
+            if self._death_link_enabled is True and self._incoming_death_link_pending:
+                break
+            runtime.check_poll()
+            if not self._received_item_history_ready(ctx):
+                break
+
+            gameplay_active, _reason, _ai_state = await self._runtime_gameplay_state(ctx)
+            if not gameplay_active or (self._death_link_enabled is True and self._incoming_death_link_pending):
+                if self._delivery_pending:
+                    await self._deliver_items_step(ctx, allow_new_writes=False)
+                break
+
+            if self._delivery_pending:
+                offer_frame = self._delivery_pending_frame
+                made_progress, current_frame, mailbox_acked = await self._deliver_items_step(
+                    ctx, allow_new_writes=True,
+                )
+                any_progress = any_progress or made_progress or mailbox_acked
+                if mailbox_acked:
+                    mailbox_burst_items += 1
+                    subframe_polls = 0
+                    continue
+                if made_progress:
+                    subframe_polls = 0
+                    continue
+                if not self._delivery_pending or current_frame is None or offer_frame is None:
+                    break
+                elapsed_frames = (current_frame - offer_frame) & 0xFFFFFFFF
+                if elapsed_frames >= _DELIVERY_BURST_MAX_STALL_FRAMES:
+                    break
+                if elapsed_frames == 0:
+                    subframe_polls += 1
+                    if subframe_polls > _DELIVERY_BURST_MAX_SUBFRAME_POLLS:
+                        break
+                    await asyncio.sleep(_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS)
+            else:
+                made_progress, current_frame, mailbox_acked = await self._deliver_items_step(
+                    ctx, allow_new_writes=True,
+                )
+                any_progress = any_progress or made_progress or mailbox_acked
+                if mailbox_acked:
+                    mailbox_burst_items += 1
+
+        if (hit_cap and has_backlog()
+                and self._receipt_blocked is None and self._receipt_error is None
+                and not (self._death_link_enabled is True and self._incoming_death_link_pending)):
+            watcher_event = getattr(ctx, "watcher_event", None)
+            if isinstance(watcher_event, asyncio.Event):
+                watcher_event.set()
+
+    async def _deliver_items_step(self, ctx: KirbyAmBizHawkClientContext, allow_new_writes: bool = True,
+                                  *, allow_starting_abilities: bool = False) -> tuple[bool, int | None, bool]:
+        """
+        Execute one poll/offer step of the mailbox delivery protocol.
 
         Protocol:
         1. Client writes item_id + player to mailbox
@@ -4891,10 +5131,10 @@ class KirbyAmClient(BizHawkClient):
         """
 
         if not await self._start_inventory_cursor_ready(ctx):
-            return
+            return False, None, False
 
         if not self._prepare_receipts(ctx):
-            return
+            return False, None, False
 
         receipt_session = (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None))
         delivery_socket = getattr(getattr(ctx, "server", None), "socket", None)
@@ -4905,7 +5145,7 @@ class KirbyAmClient(BizHawkClient):
         id_addr = self._transport_addr("incoming_item_id")
         player_addr = self._transport_addr("incoming_item_player")
         if flag_addr is None or id_addr is None or player_addr is None:
-            return
+            return False, None, False
 
         frame_addr = self._transport_addr("frame_counter")
         heartbeat_addr = self._transport_addr("hook_heartbeat")
@@ -4919,7 +5159,7 @@ class KirbyAmClient(BizHawkClient):
         raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
 
         if receipt_session != (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None)):
-            return
+            return False, None, False
 
         flag = self._u32_le(raw_values[0])
         next_read_index = 1
@@ -4941,12 +5181,15 @@ class KirbyAmClient(BizHawkClient):
                 self._hook_heartbeat_stale_ticks += 1
             self._last_hook_heartbeat = hook_heartbeat
 
+        made_progress = False
+        mailbox_acked = False
+
         if not self._receipts_ready(flag):
             # Consuming another ordinary receipt is unsafe, but recovery of
             # already-ACKed, permanent progression uses a separate transaction.
             if allow_new_writes and flag == 0:
                 await self._restore_confirmed_file_progress(ctx, flag_addr)
-            return
+            return False, current_frame, False
 
         # The payload counts applied requests; the history index also includes
         # skipped receipts. Compare physical counts to previous physical counts,
@@ -5001,7 +5244,7 @@ class KirbyAmClient(BizHawkClient):
                 self._receipt_active = None
                 self._receipt_offer_count = None
                 self._receipts_ready(flag)
-                return
+                return False, current_frame, False
 
         # Consume a real pending ACK before any history rewind. Only that
         # request's history index is acknowledged; a raw count cannot fast-forward
@@ -5015,7 +5258,7 @@ class KirbyAmClient(BizHawkClient):
                     confirmed_receipt = receipt_key(ctx.items_received, delivered_index)
                     if confirmed_receipt != self._receipt_active:
                         self._receipt_failure("item history changed during an in-flight delivery; reconnect before continuing")
-                        return
+                        return False, current_frame, False
                     first_ack = self._receipt_journal.acknowledge(confirmed_receipt)
                     fresh = first_ack and delivered_index >= self._max_delivered_item_index_seen
                     item = ctx.items_received[delivered_index]
@@ -5027,7 +5270,7 @@ class KirbyAmClient(BizHawkClient):
                     self._receipt_active = None
                 except (OSError, sqlite3.Error, ValueError) as exc:
                     self._receipt_failure(f"could not record item acknowledgement ({exc})")
-                    return
+                    return False, current_frame, False
             self._delivered_item_index = delivered_index + 1
             if rom_received_count is not None:
                 self._delivery_counter_offset = max(0, self._delivered_item_index - rom_received_count)
@@ -5045,8 +5288,10 @@ class KirbyAmClient(BizHawkClient):
             await self._emit_receive_notification(ctx, delivered_index)
             self._log_verbose("info", "KirbyAM: Mailbox delivery confirmed at history index %s (ROM count=%s)",
                               delivered_index, rom_received_count)
+            made_progress = True
+            mailbox_acked = True
             if rom_received_count is None:
-                return
+                return made_progress, current_frame, mailbox_acked
 
         if rom_received_count is not None:
             history_position = rom_received_count + self._delivery_counter_offset
@@ -5096,16 +5341,16 @@ class KirbyAmClient(BizHawkClient):
                 index = self._delivery_pending_item_index
                 if (delivery_socket is not getattr(getattr(ctx, "server", None), "socket", None)
                         or delivery_streams is not getattr(ctx.bizhawk_ctx, "streams", None)):
-                    return
+                    return made_progress, current_frame, mailbox_acked
                 try:
                     if (index is None or index != self._delivered_item_index
                             or receipt_key(ctx.items_received, index) != self._receipt_active):
                         raise ValueError("in-flight item history changed")
                 except ValueError as exc:
                     self._receipt_failure(f"{exc}; reconnect before continuing")
-                    return
+                    return made_progress, current_frame, mailbox_acked
                 if ctx.items_received[index].item in TRANSIENT_ITEM_IDS:
-                    return
+                    return made_progress, current_frame, mailbox_acked
 
             # Hub teleport, Candy and Battery deliberately leave the mailbox pending
             # through scripts, room transitions or a full/invalid battery epoch.
@@ -5115,7 +5360,7 @@ class KirbyAmClient(BizHawkClient):
             if (timeout_triggered and flag == 1 and pending_index is not None
                     and 0 <= pending_index < len(ctx.items_received)
                     and getattr(ctx.items_received[pending_index], "item", None) in _MAILBOX_DEFERRAL_ITEM_IDS):
-                return
+                return made_progress, current_frame, mailbox_acked
 
             if timeout_triggered:
                 clear = [(flag_addr, bytes(4), "System Bus")]
@@ -5132,13 +5377,13 @@ class KirbyAmClient(BizHawkClient):
                     # so the next poll can account for the actual ACK or reset.
                     if (flag != 1 or counter_addr is None or rom_received_count is None
                             or rom_received_count != self._receipt_offer_count):
-                        return
+                        return made_progress, current_frame, mailbox_acked
                     if not await runtime.guarded_write(ctx.bizhawk_ctx, clear, [
                         (flag_addr, flag.to_bytes(4, "little"), "System Bus"),
                         (counter_addr, rom_received_count.to_bytes(4, "little"), "System Bus"),
                         *self._progress_receipt_fence,
                     ]):
-                        return
+                        return made_progress, current_frame, mailbox_acked
                 self._delivery_timeout_streak += 1
                 self._delivery_timeout_total += 1
                 self._delivery_timeout_last_reason = timeout_reason
@@ -5188,31 +5433,46 @@ class KirbyAmClient(BizHawkClient):
                 self._delivery_pending_time = None
                 self._delivery_pending_item_index = None
                 self._delivery_retry_not_before = time.monotonic() + _MAILBOX_ACK_RETRY_BACKOFF_SECONDS
-            return
+            return made_progress, current_frame, mailbox_acked
 
         # No pending item; mailbox must be empty to write
         if flag != 0:
-            return
+            return made_progress, current_frame, mailbox_acked
 
         # Gameplay-state gate can defer new writes while still allowing ACK/recovery handling.
         if not allow_new_writes and not allow_starting_abilities:
-            return
+            return made_progress, current_frame, mailbox_acked
 
         if self._delivery_retry_not_before > 0.0 and time.monotonic() < self._delivery_retry_not_before:
-            return
+            return made_progress, current_frame, mailbox_acked
 
         if allow_new_writes and not await self._restore_confirmed_file_progress(ctx, flag_addr):
-            return
+            return made_progress, current_frame, mailbox_acked
 
         # Nothing to deliver
         if self._delivered_item_index >= len(ctx.items_received):
-            return
+            return made_progress, current_frame, mailbox_acked
+
+        if allow_new_writes:
+            fast_count, fast_failed = await self._fast_advance_reconciled_precollects(
+                ctx,
+                rom_received_count=rom_received_count,
+                receipt_session=receipt_session,
+                delivery_socket=delivery_socket,
+                delivery_streams=delivery_streams,
+            )
+            if fast_failed:
+                return made_progress, current_frame, mailbox_acked
+            if fast_count > 0:
+                made_progress = True
+                if self._delivered_item_index >= len(ctx.items_received):
+                    return made_progress, current_frame, mailbox_acked
 
         while self._delivered_item_index < len(ctx.items_received):
             itm = ctx.items_received[self._delivered_item_index]
             if not allow_new_writes and not self._is_guaranteed_starting_ability_receipt(itm):
                 # Never jump past food/maps/other precollects or reorder history.
-                return
+                return made_progress, current_frame, mailbox_acked
             item_fields = self._extract_delivery_item_fields(itm)
             if item_fields is None:
                 self._log_client(
@@ -5231,6 +5491,7 @@ class KirbyAmClient(BizHawkClient):
                 self._delivery_retry_not_before = 0.0
                 self._delivery_payload_stall_warned = False
                 await self._persist_u32(ctx, "delivered_item_index", self._delivered_item_index)
+                made_progress = True
                 continue
 
             item_id, player_id = item_fields
@@ -5242,7 +5503,7 @@ class KirbyAmClient(BizHawkClient):
                         receipt_key(ctx.items_received, self._delivered_item_index))
                 except (OSError, sqlite3.Error, ValueError) as exc:
                     self._receipt_failure(f"could not read receipt ({exc})")
-                    return
+                    return made_progress, current_frame, mailbox_acked
             if durable_ack or (self._receipt_journal is None and
                                self._is_acknowledged_non_redeliverable_index(ctx, self._delivered_item_index)):
                 # Issue #753: non-redeliverable items (traps/filler) are one-time
@@ -5284,6 +5545,7 @@ class KirbyAmClient(BizHawkClient):
                 self._delivery_retry_not_before = 0.0
                 self._delivery_payload_stall_warned = False
                 await self._persist_u32(ctx, "delivered_item_index", self._delivered_item_index)
+                made_progress = True
                 continue
 
             if self._delivery_counter_ahead_fallback_active and not self._delivery_counter_ahead_resume_logged:
@@ -5313,7 +5575,7 @@ class KirbyAmClient(BizHawkClient):
 
                 if item_id == CANDY_ITEM_ID:
                     if not await self._invincibility_candy_ready(ctx):
-                        return  # Keep history order; do not reserve or consume this receipt yet.
+                        return made_progress, current_frame, mailbox_acked  # Keep history order; do not reserve or consume this receipt yet.
                 else:
                     marker_offset, expected_marker, name = (
                         (NARCOLEPSY_ROM_MARKER_OFFSET, NARCOLEPSY_ROM_MARKER, "Narcolepsy")
@@ -5324,23 +5586,23 @@ class KirbyAmClient(BizHawkClient):
                         (marker_offset, len(expected_marker), "ROM"),
                     ])
                     if not special_offer_current():
-                        return
+                        return made_progress, current_frame, mailbox_acked
                     if bytes(marker) != expected_marker:
                         self._receipt_failure(f"this ROM does not support {name}; patch your seed with the current APWorld")
-                        return
+                        return made_progress, current_frame, mailbox_acked
                 if not special_offer_current():
-                    return
+                    return made_progress, current_frame, mailbox_acked
 
                 if item_id == RANDOM_TELEPORT_ITEM_ID:
                     auth = self._health_rom_auth
                     auth_addr = self._auth_token_offset(ctx)
                     mask_addr = self._transport_addr("hub_connection_item_mask")
                     if self._receipt_journal is None or auth_addr is None or mask_addr is None:
-                        return  # A teleport always requires authenticated, durable authority.
+                        return made_progress, current_frame, mailbox_acked  # A teleport always requires authenticated, durable authority.
                     mask = await self._sync_hub_connection_item_ownership(ctx)
                     if (mask is None or not special_offer_current()
                             or not self._received_item_history_ready(ctx)):
-                        return
+                        return made_progress, current_frame, mailbox_acked
                     raw_file, file_fence = await runtime.read(ctx.bizhawk_ctx, [
                         (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
                         (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"),
@@ -5348,7 +5610,7 @@ class KirbyAmClient(BizHawkClient):
                     native_file = decode_copy_room_snapshot(bytes(raw_file), bytes(file_fence))
                     if (native_file is None or not special_offer_current()
                             or not self._received_item_history_ready(ctx)):
-                        return
+                        return made_progress, current_frame, mailbox_acked
                     prefix_mask = 0
                     for received in ctx.items_received[:delivery_index]:
                         fields = self._extract_delivery_item_fields(received)
@@ -5358,7 +5620,7 @@ class KirbyAmClient(BizHawkClient):
                         nonce = teleport_nonce(self._receipt_scope, receipt_key(ctx.items_received, delivery_index))
                     except ValueError as exc:
                         self._receipt_failure(f"could not identify Random Teleport receipt ({exc})")
-                        return
+                        return made_progress, current_frame, mailbox_acked
                     teleport_request = [
                         (RANDOM_TELEPORT_NONCE_ADDR, (nonce | prefix_mask).to_bytes(4, "little"), "System Bus"),
                         (RANDOM_TELEPORT_EPOCH_ADDR, native_file.epoch.to_bytes(4, "little"), "System Bus"),
@@ -5382,10 +5644,10 @@ class KirbyAmClient(BizHawkClient):
                 try:
                     pending_receipt = receipt_key(ctx.items_received, self._delivered_item_index)
                     if item_id in TRANSIENT_ITEM_IDS and not self._receipt_journal.reserve(pending_receipt):
-                        return  # Another process/earlier attempt owns it; never double-send.
+                        return made_progress, current_frame, mailbox_acked  # Another process/earlier attempt owns it; never double-send.
                 except (OSError, sqlite3.Error, ValueError) as exc:
                     self._receipt_failure(f"could not reserve receipt ({exc})")
-                    return
+                    return made_progress, current_frame, mailbox_acked
             offer = [
                 (id_addr, item_id.to_bytes(4, "little"), "System Bus"),
                 (player_addr, player_id.to_bytes(4, "little"), "System Bus"),
@@ -5412,7 +5674,7 @@ class KirbyAmClient(BizHawkClient):
 
                 guards = [(flag_addr, bytes(4), "System Bus")]
                 if item_id == STARTING_MIRROR_ITEM_ID and native_auth is None:
-                    return
+                    return made_progress, current_frame, mailbox_acked
                 if durable_progress or item_id == STARTING_MIRROR_ITEM_ID:
                     auth_addr = self._require_auth_token_offset(ctx)
                     read_size = 36 if item_id == STARTING_MIRROR_ITEM_ID else 12
@@ -5426,7 +5688,7 @@ class KirbyAmClient(BizHawkClient):
                                   len(fence) == 12 and self._u32_le(fence[:4])
                                   and self._u32_le(fence[8:12]) <= 2)
                     if not valid_file or bytes(auth) != native_auth or not progress_offer_current():
-                        return
+                        return made_progress, current_frame, mailbox_acked
                     guards += [(COPY_ROOM_CONTEXT_ADDRESS, fence, "System Bus"),
                                (auth_addr, bytes(auth), "ROM")]
                     progress_fence = guards[1:] + offer[:2]
@@ -5436,12 +5698,12 @@ class KirbyAmClient(BizHawkClient):
                     mask = await self._sync_hub_connection_item_ownership(ctx)
                     mask_addr = self._transport_addr("hub_connection_item_mask")
                     if mask is None or mask_addr is None or not mask & (1 << hub_door):
-                        return
+                        return made_progress, current_frame, mailbox_acked
                     guards.append((mask_addr, mask.to_bytes(4, "little"), "System Bus"))
                 if not progress_offer_current() or not await runtime.guarded_write(ctx.bizhawk_ctx, offer, guards):
-                    return
+                    return made_progress, current_frame, mailbox_acked
                 if not progress_offer_current():
-                    return  # An in-flight offer may have committed; reconcile by readback.
+                    return made_progress, current_frame, mailbox_acked  # An in-flight offer may have committed; reconcile by readback.
             elif teleport_guards is not None and teleport_request is not None:
                 if not await runtime.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):
                     # False means a guard rejected the complete write, not a
@@ -5451,13 +5713,13 @@ class KirbyAmClient(BizHawkClient):
                         self._receipt_journal.resolve(pending_receipt, "retry")
                     except (OSError, sqlite3.Error, ValueError) as exc:
                         self._receipt_failure(f"could not release rejected teleport offer ({exc})")
-                    return
+                    return made_progress, current_frame, mailbox_acked
                 if not special_offer_current():
-                    return
+                    return made_progress, current_frame, mailbox_acked
             else:
                 await runtime.write(ctx.bizhawk_ctx, offer)
             if receipt_session != (self._authenticated_session_key(ctx), getattr(self, "_health_rom_auth", None)):
-                return  # An outstanding transient reservation remains explicitly unresolved.
+                return made_progress, current_frame, mailbox_acked  # An outstanding transient reservation remains explicitly unresolved.
             self._receipt_active = pending_receipt
             self._receipt_offer_count = rom_received_count
             self._progress_receipt_fence = progress_fence
@@ -5465,7 +5727,8 @@ class KirbyAmClient(BizHawkClient):
             self._delivery_pending_frame = current_frame
             self._delivery_pending_time = time.monotonic()  # Record monotonic time for timeout fallback
             self._delivery_pending_item_index = self._delivered_item_index
-            return
+            return True, current_frame, mailbox_acked
+        return made_progress, current_frame, mailbox_acked
 
     # --------------------------
     # Goal completion condition

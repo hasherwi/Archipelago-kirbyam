@@ -857,6 +857,45 @@ normal receipt will supply that history. Empty-packet unit simulations describe
 packet handling only, not stock-server migration acceptance. Starting inventory
 alone is nonempty and does produce an index-zero history with the new flags.
 
+#### Fast-advance and burst-drain delivery (#1194)
+
+Before offering a precollected entry (`location == -2, player == 0`) through the
+single-slot mailbox during normal gameplay (`allow_new_writes=True`), the client
+may fast-advance a contiguous prefix of non-transient precollects whose state is
+continuously reconciled on every tick regardless of `delivered_item_index`, but
+only after reading the target RAM bitfield and verifying the bit is already set:
+
+- Area Maps (`MAP_*`), only when `start_with_all_maps` is enabled and native
+  `big_chest_bitfield_native` has the area's bit set;
+- `Rainbow Route - Area Key` (`3860056`), only when `area_keys` is enabled with
+  bit 1 in `starting_area_key_bitfield` and `area_key_bitfield_runtime` has
+  bit 1 set;
+- Ability Unlocks (`ABILITY_UNLOCK_*`) when `ability_unlock_mask_runtime` has
+  the ability's bit set;
+- Vitality Counters (`VITALITY_COUNTER_*`) when `delivered_vitality_item_bits`
+  has the item's unique identity bit set.
+
+All other items—including `AREA_KEY_2..9`, `HUB_CONNECTION_*`,
+`HUB_CONNECTION_STARTING_MIRROR`, `COPY_ABILITY_ROOM_ACCESS`, `PHONE_A_FRIEND`,
+`SHARD_1..8`, `LEVER_WALL_*`, `SOUND_PLAYER`, `SPRAY_PAINT_*`, `MUSIC_SHEET_*`,
+maps when `start_with_all_maps` is off, and all `TRANSIENT_ITEM_IDS`—always
+traverse the normal mailbox protocol with existing native-file fencing and
+write-ahead reservations. Fast-advanced entries are committed in one silent
+`ReceiptJournal` batch (`state='acked', notified=1`, never overwriting a
+`'pending'` row), advance `delivered_item_index` and `_delivery_counter_offset`
+together, and persist `delivered_item_index` once.
+
+For remaining items during active gameplay, the watcher drains ready mailbox
+items in a bounded burst (capped at 16 items and 0.15 s wall-clock per watcher
+tick). Each iteration rechecks session/ROM validity, DeathLink state, retry
+backoff, receipt journal errors, and live `_runtime_gameplay_state`, and exits
+immediately on deferred offers (`incoming_item_flag == 1` across `>= 2` frames
+or preflight deferral). When a burst exits at its item/time cap with remaining
+backlog, it signals `ctx.watcher_event` to resume without waiting out the
+idle watcher timeout. Precollected starting items (`location == -2, player == 0`)
+claim notice in the journal without emitting per-item HUD `display_message`
+popups, matching `ReceiptSounds` and `ReceiptVisuals`.
+
 ### Shard save integrity
 
 Shard delivery, boss collection and post-cutscene scrub update native EWRAM only.
