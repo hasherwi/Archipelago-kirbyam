@@ -8,16 +8,6 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Bug Fixes`
 - `### Internal Changes`
 
-## Unreleased
-
-### Improvements
-- **Expanded Ability & Playtest Traversal Logic:** Implemented all verified ability-check traversal routes from playtesting across Mustard Mountain Room 4-CHEST (`Ice` via Twister/Kibble and `MAJOR_CHEST_MUSTARD_MOUNTAIN` Phone helper alternative requiring a repeatable Goal Game), Cabbage Cavern Room 3-CHEST (`Master`), Carrot Castle Room 5-13 (`UFO`, `Ice`, `Smash`), Peppermint Palace Room 7-15 (`Crash`, `1-HP Fighter`), and all 12 metal block targets (`Hammer`, `Missile`, `Smash`, `UFO`, `Burning`, Snooter/Sparky `Throw` object routes, and Standard `<= 3` vs Advanced `> 3` post-clear Central Master stand carry tiers) (Issue #1058).
-- **Advanced Fuse Cannon & 1-HP Fighter Routes:** Added Advanced-only Crash fuse cannon routes for `fuse_323`, `fuse_502`, and `fuse_827` (Issue #1043), and Advanced-only 1-HP Fighter Giga Force Blast routes for `switch_310_mustard_map` and `frozen_825_sound_effects` (Issue #1112).
-
-### Internal Changes
-- Generalized post-clear Central Master stand (`CENTRAL_MASTER_STAND:088B4C88`) source validation across registered target profiles in `master_source.py`, `traversal.py`, `traversal_data.py`, and `traversal_source_scopes.json`.
-- Reduced `policy_fallback_targets` in `dev-docs/ranged-completion-scope.json` to `["bomb_733_yellow"]` and regenerated `dev-docs/legacy-ability-surface-audit.json`.
-
 ## v1.0.0
 
 ### New Features
@@ -30,6 +20,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - **More traps and trap control:** Exclude individual trap types. Narcolepsy replaces your current ability with Sleep; Random Teleport sends you to a safe room you can already reach in the seed's logic (Issues #696, #1040 and #1113).
 
 ### Improvements
+- **Expanded Ability & Playtest Traversal Logic:** Implemented all verified ability-check traversal routes from playtesting across Mustard Mountain Room 4-CHEST (`Ice` via Twister/Kibble and `MAJOR_CHEST_MUSTARD_MOUNTAIN` Phone helper alternative requiring a repeatable Goal Game), Cabbage Cavern Room 3-CHEST (`Master`), Carrot Castle Room 5-13 (`UFO`, `Ice`, `Smash`), Peppermint Palace Room 7-15 (`Crash`, `1-HP Fighter`), and all 12 metal block targets (`Hammer`, `Missile`, `Smash`, `UFO`, `Burning`, Snooter/Sparky `Throw` object routes, and Standard `<= 3` vs Advanced `> 3` post-clear Central Master stand carry tiers) (Issue #1058; PR #1188).
+- **Advanced Fuse Cannon & 1-HP Fighter Routes:** Added Advanced-only Crash fuse cannon routes for `fuse_323`, `fuse_502`, and `fuse_827` (Issue #1043), and Advanced-only 1-HP Fighter Giga Force Blast routes for `switch_310_mustard_map` and `frozen_825_sound_effects` (Issue #1112; PR #1188).
 - **See your goal progress:** `/goal` counts boss defeats for the boss-count goal and shows progress toward 100% completion, with an alphabetical hint or the full list at ten or fewer remaining. Random boss names stay hidden in the player-facing display unless you use `/goal reveal` (PRs #1133 and #1175; Issue #1174).
 - **Art and sound:** Incoming items play a distinct sound. Local rewards and incoming items use their own sprites when available, including the new Area Key and Copy Ability Room art; outgoing non-trap rewards and items without art use the AP gem. The title screen now displays Aarcayne Art’s Archipelago badge (PRs #1136, #1137 and #1164; Issues #1139 and #1140).
 - **See what statues grant:** Shuffled world statues show their ability; Completely Random statues show a question mark. Aarcayne Art added sprites for Sleep, Cook, UFO, Magic, Mini, and Crash. The Copy Ability Room always keeps its original abilities (PR #1141).
@@ -56,6 +48,8 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - The mGBA launcher preserves existing connector edits, can export an updated bundle, and keeps an explicitly configured server address if the patch has none. Headless mode never opens a file picker and reports startup failures.
 
 ### Internal Changes
+- Generalized post-clear Central Master stand (`CENTRAL_MASTER_STAND:088B4C88`) source validation across registered target profiles in `master_source.py`, `traversal.py`, `traversal_data.py`, and `traversal_source_scopes.json` (PR #1188).
+- Reduced `policy_fallback_targets` in `dev-docs/ranged-completion-scope.json` to `["bomb_733_yellow"]` and regenerated `dev-docs/legacy-ability-surface-audit.json` (PR #1188).
 - Added the verified European (`AGB-B8KP`) ROM profile (`worlds/kirbyam/rom_profiles/eu.json`), generated `data/base_patch_eu.bsdiff4`, renamed `data/base_patch.bsdiff4` to `data/base_patch_usa.bsdiff4` with no USA runtime behavior change, and updated `build.py` to automatically build `data/base_patch_<region>.bsdiff4` for every supported ROM region (Issue #96; PR #1186).
 - Refactored the native ROM payload, linker layout, hooks, and Python patchers to parameterize all ROM/RAM memory addresses behind regional profiles in preparation for potential future support of other ROM versions (Issue #96; PR #1185).
 - Keep one current seed, ROM, and Tracker format. Use explicit minimum and maximum HP instead of One-Hit Mode; remove retired Minny settings, numeric goal checks, client and switch aliases, and ignored ROM-builder arguments.
