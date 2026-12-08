@@ -27,48 +27,59 @@ class TestIssue1195Optimizations(unittest.TestCase):
     def setUp(self) -> None:
         self.usa = rom_profile.load_rom_profile("usa")
         self.eu = rom_profile.load_rom_profile("eu")
-        base = self.usa.linker.payload_rom_addr
-        self.usa_targets = {
-            "ap_fast_cpuset_entry": base + 0x100,
-            "ap_fast_obj_pal_transform": (base + 0x140) & ~3,
-            "ap_fast_bg_pal_transform": (base + 0x180) & ~3,
+        self.targets_by_region = {
+            region: {
+                "ap_fast_cpuset_entry": profile.linker.payload_rom_addr + 0x100,
+                "ap_fast_obj_pal_transform": (profile.linker.payload_rom_addr + 0x140) & ~3,
+                "ap_fast_bg_pal_transform": (profile.linker.payload_rom_addr + 0x180) & ~3,
+            }
+            for region, profile in (("usa", self.usa), ("eu", self.eu))
         }
+        self.usa_targets = self.targets_by_region["usa"]
 
-    def test_usa_engine_optimization_writes_from_dummy_rom(self) -> None:
-        rom = create_dummy_rom.build_dummy_rom(self.usa)
-        writes = patch_rom.build_engine_optimization_writes(rom, self.usa_targets, self.usa)
+    def test_regional_engine_optimization_writes_from_dummy_roms(self) -> None:
+        expected_counts = {"usa": 616, "eu": 618}
+        for region, profile in (("usa", self.usa), ("eu", self.eu)):
+            with self.subTest(region=region):
+                rom = create_dummy_rom.build_dummy_rom(profile)
+                targets = self.targets_by_region[region]
+                writes = patch_rom.build_engine_optimization_writes(rom, targets, profile)
 
-        opt_cfg = self.usa.rom_hooks["engine_optimizations"]
-        expected_calls = int(opt_cfg["cpuset_expected_callsites"])
-        obj_off = rom_profile.parse_hex_int(opt_cfg["obj_pal_transform_offset"], field="obj_off")
-        bg_off = rom_profile.parse_hex_int(opt_cfg["bg_pal_transform_offset"], field="bg_off")
+                opt_cfg = profile.rom_hooks["engine_optimizations"]
+                expected_calls = int(opt_cfg["cpuset_expected_callsites"])
+                self.assertEqual(expected_calls, expected_counts[region])
+                obj_off = rom_profile.parse_hex_int(opt_cfg["obj_pal_transform_offset"], field="obj_off")
+                bg_off = rom_profile.parse_hex_int(opt_cfg["bg_pal_transform_offset"], field="bg_off")
 
-        self.assertEqual(len(writes), expected_calls + 2)
-        self.assertIn(obj_off, writes)
-        self.assertIn(bg_off, writes)
+                self.assertEqual(len(writes), expected_calls + 2)
+                self.assertIn(obj_off, writes)
+                self.assertIn(bg_off, writes)
 
-        veneer_prefix = bytes.fromhex("00 4b 18 47")
-        self.assertEqual(
-            writes[obj_off],
-            veneer_prefix + self.usa_targets["ap_fast_obj_pal_transform"].to_bytes(4, "little"),
-        )
-        self.assertEqual(
-            writes[bg_off],
-            veneer_prefix + self.usa_targets["ap_fast_bg_pal_transform"].to_bytes(4, "little"),
-        )
+                veneer_prefix = bytes.fromhex("00 4b 18 47")
+                self.assertEqual(
+                    writes[obj_off],
+                    veneer_prefix + targets["ap_fast_obj_pal_transform"].to_bytes(4, "little"),
+                )
+                self.assertEqual(
+                    writes[bg_off],
+                    veneer_prefix + targets["ap_fast_bg_pal_transform"].to_bytes(4, "little"),
+                )
 
-        cpuset_target = self.usa_targets["ap_fast_cpuset_entry"]
-        for offset, patch_bytes in writes.items():
-            if offset in (obj_off, bg_off):
-                continue
-            self.assertEqual(len(patch_bytes), 4)
-            decoded = _decode_thumb_bl_target(self.usa.linker.rom_base + offset, patch_bytes)
-            self.assertEqual(decoded, cpuset_target)
+                cpuset_target = targets["ap_fast_cpuset_entry"]
+                for offset, patch_bytes in writes.items():
+                    if offset in (obj_off, bg_off):
+                        continue
+                    self.assertEqual(len(patch_bytes), 4)
+                    decoded = _decode_thumb_bl_target(profile.linker.rom_base + offset, patch_bytes)
+                    self.assertEqual(decoded, cpuset_target)
 
-    def test_eu_profile_omits_engine_optimizations_and_returns_empty(self) -> None:
-        self.assertNotIn("engine_optimizations", self.eu.rom_hooks)
-        rom = create_dummy_rom.build_dummy_rom(self.eu)
-        writes = patch_rom.build_engine_optimization_writes(rom, self.usa_targets, self.eu)
+    def test_profile_without_engine_optimizations_returns_empty(self) -> None:
+        raw = json.loads((Path(rom_profile.ROM_PROFILES_DIR) / "eu.json").read_text(encoding="utf-8"))
+        raw["rom_hooks"].pop("engine_optimizations", None)
+        stripped = rom_profile.parse_rom_profile(raw)
+        self.assertNotIn("engine_optimizations", stripped.rom_hooks)
+        rom = create_dummy_rom.build_dummy_rom(stripped)
+        writes = patch_rom.build_engine_optimization_writes(rom, self.targets_by_region["eu"], stripped)
         self.assertEqual(writes, {})
 
     def test_engine_optimization_fail_closed_guards(self) -> None:
@@ -146,3 +157,5 @@ class TestIssue1195Optimizations(unittest.TestCase):
             self.assertEqual(profile.ram_transport["perf_cache"] % 4, 0)
             header = generate_rom_profile.render_c_header(profile)
             self.assertIn("#define KIRBY_TRANSPORT_PERF_CACHE 0x0203B280u", header)
+            asm_inc = generate_rom_profile.render_asm_inc(profile)
+            self.assertIn(".equ KIRBY_HAS_ENGINE_OPT, 1", asm_inc)
