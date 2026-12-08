@@ -127,7 +127,13 @@ def main() -> None:
     assert str(package) in world_module.__file__, world_module.__file__
     assert '.apworld/' in world_module.__file__.replace('\\', '/')
     with zipfile.ZipFile(package) as z:
-        base_patch = z.read('kirbyam/data/base_patch_usa.bsdiff4')
+        base_patches = {
+            f"base_patch_{name[len('kirbyam/rom_profiles/'):-len('.json')]}.bsdiff4":
+            z.read(f"kirbyam/data/base_patch_{name[len('kirbyam/rom_profiles/'):-len('.json')]}.bsdiff4")
+            for name in z.namelist()
+            if name.startswith('kirbyam/rom_profiles/') and name.endswith('.json')
+        }
+    assert {'base_patch_usa.bsdiff4', 'base_patch_eu.bsdiff4'} <= base_patches.keys(), base_patches.keys()
     room_ids = {loc.location_id for loc in data.locations.values()
                 if loc.category == LocationCategory.ROOM_SANITY}
     assert len(room_ids) == 263
@@ -200,7 +206,8 @@ def main() -> None:
                         assert actual == (room_ids if enabled else core_ids)
                     for name in patches:
                         with zipfile.ZipFile(io.BytesIO(archive.read(name))) as patch:
-                            assert patch.read('base_patch.bsdiff4') == base_patch
+                            for member_name, expected_patch in base_patches.items():
+                                assert patch.read(member_name) == expected_patch
             except Exception:
                 print(f'FAIL case={index} seed={seed} players={players}; retained {case_root}', flush=True)
                 raise

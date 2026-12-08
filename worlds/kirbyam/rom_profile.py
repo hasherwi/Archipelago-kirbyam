@@ -21,6 +21,7 @@ import json
 import pkgutil
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 from typing import Any, Mapping
@@ -259,6 +260,18 @@ class GoalGameDoorSpec:
 
 
 @dataclass(frozen=True)
+class EnemyHealthTableOffsets:
+    """File offsets for the six regional enemy HP and meter coefficient tables."""
+
+    boss_health: int
+    dark_mind_form1_health: int
+    regular_enemy: int
+    regular_enemy_meter: int
+    boss_meter: int
+    dark_mind_form1_meter: int
+
+
+@dataclass(frozen=True)
 class RomProfile:
     """Complete, validated regional ROM profile for native payload & patcher builds."""
 
@@ -347,6 +360,43 @@ class RomProfile:
         stride = int(self.rom_tables["hub_unlock_callback_stride"])
         count = int(self.rom_tables["hub_unlock_callback_count"])
         return tuple(first + stride * idx for idx in range(count))
+
+    @property
+    def enemy_ability_table_base_offset(self) -> int:
+        return self.table_offset("enemy_ability_table_base_offset")
+
+    @property
+    def statue_ability_table_offsets(self) -> tuple[int, ...]:
+        return tuple(
+            parse_hex_int(entry, field=f"rom_tables.statue_ability_table_offsets[{idx}]")
+            for idx, entry in enumerate(self.rom_tables["statue_ability_table_offsets"])
+        )
+
+    @property
+    def room16_switch_timer_offset(self) -> int:
+        return self.table_offset("room16_switch_timer_offset")
+
+    @property
+    def room_props_offset(self) -> int:
+        return self.table_offset("room_props_offset")
+
+    @property
+    def main_hook_offset(self) -> int:
+        return self.hook_int("main_hook_offset")
+
+    @property
+    def kirby_task_callback(self) -> int:
+        return self.thumb_fn("kirby_task_main")
+
+    def enemy_health_table_offsets(self) -> EnemyHealthTableOffsets:
+        return EnemyHealthTableOffsets(
+            boss_health=self.table_offset("boss_health_table_offset"),
+            dark_mind_form1_health=self.table_offset("dark_mind_form1_health_table_offset"),
+            regular_enemy=self.table_offset("object2_metadata_table"),
+            regular_enemy_meter=self.table_offset("regular_enemy_meter_table_offset"),
+            boss_meter=self.table_offset("boss_meter_table_offset"),
+            dark_mind_form1_meter=self.table_offset("dark_mind_form1_meter_table_offset"),
+        )
 
 
 def available_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]:
@@ -887,3 +937,104 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
 
 
 DEFAULT_ROM_PROFILE = load_rom_profile("usa")
+
+
+def _load_all_profiles_uncached(profiles_dir: Path) -> tuple[RomProfile, ...]:
+    regions = sorted(
+        available_rom_profiles(profiles_dir),
+        key=lambda region: (region != DEFAULT_ROM_PROFILE.region, region),
+    )
+    return tuple(load_rom_profile(region, profiles_dir=profiles_dir) for region in regions)
+
+
+@lru_cache(maxsize=1)
+def _default_profiles_cache() -> tuple[RomProfile, ...]:
+    return _load_all_profiles_uncached(ROM_PROFILES_DIR)
+
+
+def all_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[RomProfile, ...]:
+    """Return all validated ROM profiles ordered with the default region (USA) first."""
+    if profiles_dir == ROM_PROFILES_DIR:
+        return _default_profiles_cache()
+    return _load_all_profiles_uncached(profiles_dir)
+
+
+def supported_rom_md5s(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]:
+    """Return uppercase MD5 hex digests for all supported regional ROM profiles."""
+    return tuple(profile.provenance.md5 for profile in all_rom_profiles(profiles_dir))
+
+
+def supported_game_codes(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]:
+    """Return lowercase 4-character GBA game codes for all supported regional profiles."""
+    return tuple(profile.provenance.game_code.lower() for profile in all_rom_profiles(profiles_dir))
+
+
+def load_rom_profile_by_md5(
+    md5_hex: str,
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> RomProfile | None:
+    """Return the regional ROM profile matching *md5_hex* (case-insensitive), or None."""
+    normalized = md5_hex.strip().lower()
+    if not _HEX128_RE.fullmatch(normalized):
+        return None
+    for profile in all_rom_profiles(profiles_dir):
+        if profile.provenance.md5.lower() == normalized:
+            return profile
+    return None
+
+
+def load_rom_profile_by_game_code(
+    game_code: str,
+    maker_code: str | None = None,
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> RomProfile | None:
+    """Return the regional ROM profile matching GBA *game_code* (and optional *maker_code*)."""
+    normalized_code = game_code.strip().lower()
+    if len(normalized_code) != 4 or not normalized_code.isascii():
+        return None
+    for profile in all_rom_profiles(profiles_dir):
+        if profile.provenance.game_code.lower() != normalized_code:
+            continue
+        if maker_code is not None and profile.provenance.maker_code != maker_code:
+            continue
+        return profile
+    return None
+
+
+def detect_rom_profile_from_bytes(
+    rom: bytes,
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> RomProfile | None:
+    """Detect a supported regional ROM profile from the cartridge header at 0xAC..0xB2."""
+    if len(rom) < 0xB2:
+        return None
+    try:
+        game_code = rom[0xAC:0xB0].decode("ascii")
+        maker_code = rom[0xB0:0xB2].decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    return load_rom_profile_by_game_code(game_code, maker_code, profiles_dir=profiles_dir)
+
+
+def active_rom_profile(ctx: Any = None) -> RomProfile:
+    """Return the active regional profile bound to *ctx*, falling back to USA."""
+    candidate = getattr(ctx, "kirbyam_rom_profile", None)
+    if isinstance(candidate, RomProfile):
+        return candidate
+    return DEFAULT_ROM_PROFILE
+
+
+def base_patch_member_name(region: str) -> str:
+    """Return the per-region bsdiff4 member name inside `.apkirbyam` archives."""
+    normalized = region.strip().lower()
+    if not _REGION_NAME_RE.fullmatch(normalized):
+        raise ValueError(f"Invalid ROM profile region name: {region!r}")
+    return f"base_patch_{normalized}.bsdiff4"
+
+
+def base_patch_resource_path(region: str) -> str:
+    """Return the package resource path for a regional base patch."""
+    return f"data/{base_patch_member_name(region)}"

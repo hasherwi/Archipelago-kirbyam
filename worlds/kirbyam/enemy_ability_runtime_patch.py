@@ -34,7 +34,7 @@ from .enemy_ability_data import (
     runtime_ability_mask,
 )
 from .options import AbilityRandomizationMode
-from .rom_profile import DEFAULT_ROM_PROFILE, parse_hex_int
+from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile, parse_hex_int
 
 _MISSING_RUNTIME_ABILITY_NAMES = set(VALID_ENEMY_COPY_ABILITIES) - set(ABILITY_NAME_TO_ID)
 
@@ -58,8 +58,22 @@ _STATUE_TABLES: tuple[tuple[int, tuple[str, ...]], ...] = tuple(
 
 STATUE_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("world_statue_config")
 STATUE_CONFIG_MARKER = b"APST01\0\0"
-STATUE_SLOT_ADDRESSES = tuple(address + index for address, abilities in _STATUE_TABLES
-                              for index in range(len(abilities)))
+
+
+def statue_slot_addresses(profile: RomProfile = DEFAULT_ROM_PROFILE) -> tuple[int, ...]:
+    """Return the 19 world-statue ROM ability-table offsets for *profile*."""
+    return tuple(
+        base_address + index
+        for base_address, abilities in zip(
+            profile.statue_ability_table_offsets,
+            _STATUE_TABLE_ABILITY_GROUPS,
+            strict=True,
+        )
+        for index in range(len(abilities))
+    )
+
+
+STATUE_SLOT_ADDRESSES = statue_slot_addresses(DEFAULT_ROM_PROFILE)
 STATUE_CONFIG_EMPTY = STATUE_CONFIG_MARKER + bytes(20)
 COPY_ABILITY_ROOM = 970
 

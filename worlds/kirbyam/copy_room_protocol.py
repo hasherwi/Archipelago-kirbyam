@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 from . import runtime_session as runtime
 from .data import data
-from .rom_profile import DEFAULT_ROM_PROFILE
+from .rom_profile import DEFAULT_ROM_PROFILE, active_rom_profile
 
 COPY_ROOM_ITEM_ID = data.item_key_to_id["COPY_ABILITY_ROOM_ACCESS"]
 COPY_ROOM_ITEM_LABEL = data.items[COPY_ROOM_ITEM_ID].label
@@ -16,6 +16,14 @@ COPY_ROOM_CONTEXT_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("copy_room_contex
 COPY_ROOM_REQUEST_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("copy_room_request")
 PROGRESS_RESTORE_ADDRESS = DEFAULT_ROM_PROFILE.transport_addr("progress_restore")
 AUTH_TOKEN_OFFSET = DEFAULT_ROM_PROFILE.linker.auth_token_offset
+
+
+def rom_auth_token_offset(ctx: Any = None) -> int:
+    """Return the 16-byte ROM auth token file offset for the session's ROM region."""
+    profile = active_rom_profile(ctx)
+    if profile.region == DEFAULT_ROM_PROFILE.region:
+        return AUTH_TOKEN_OFFSET
+    return profile.linker.auth_token_offset
 
 
 def copy_room_slot_version(slot: dict[str, Any]) -> int:
@@ -83,10 +91,11 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         return False
     if len(auth) != 16:
         return False
+    auth_offset = rom_auth_token_offset(ctx)
     raw = await runtime.read(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
-        (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"), (AUTH_TOKEN_OFFSET, 16, "ROM")])
+        (COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"), (auth_offset, 16, "ROM")])
     fence = await runtime.read(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
-        (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), (AUTH_TOKEN_OFFSET, 16, "ROM")])
+        (COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), (auth_offset, 16, "ROM")])
     if (session != _session(ctx) or ctx.slot_data is not slot or not history_ready(ctx)
             or any(type(slot.get(key, missing)) is not type(value) or slot.get(key, missing) != value
                    for key, value in grant_config.items())
@@ -105,5 +114,5 @@ async def sync_copy_room_ownership(ctx: Any, history_ready: Callable[[Any], bool
         (COPY_ROOM_REQUEST_ADDRESS, snapshot.epoch.to_bytes(4, "little"), "System Bus"),
     ], [
         (COPY_ROOM_CONTEXT_ADDRESS, bytes(fence[0]), "System Bus"),
-        (AUTH_TOKEN_OFFSET, auth, "ROM"),
+        (auth_offset, auth, "ROM"),
     ]))

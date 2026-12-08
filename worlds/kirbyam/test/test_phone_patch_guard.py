@@ -41,10 +41,14 @@ HISTORICAL_PROCEDURE = [
 ]
 
 
+_SYNTHETIC_USA_HEADER = b"\0" * 0xAC + b"B8KE01"
+
+
 @pytest.fixture(scope="module")
 def synthetic_post_base() -> bytes:
     """Enough synthetic bytes for all real procedure steps and their guards."""
     buffer = bytearray(max(ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36, 0x008C270A))
+    buffer[:len(_SYNTHETIC_USA_HEADER)] = _SYNTHETIC_USA_HEADER
     buffer[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12] = DISABLED_PHONE_CONFIG
     buffer[STATUE_CONFIG_ROM_OFFSET:STATUE_CONFIG_ROM_OFFSET + len(STATUE_CONFIG_EMPTY)] = STATUE_CONFIG_EMPTY
     buffer[candy912_fuse.ROM_OFFSET:candy912_fuse.ROM_OFFSET + 4] = candy912_fuse.STOCK_CONFIG
@@ -71,19 +75,21 @@ def synthetic_bsdiffs(synthetic_post_base: bytes) -> dict[str, bytes]:
         ("marker-free", bytes(12)),
     ):
         buffer[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12] = config
-        patches[name] = bsdiff4.diff(b"", bytes(buffer))
+        patches[name] = bsdiff4.diff(_SYNTHETIC_USA_HEADER, bytes(buffer))
     return patches
 
 
 @pytest.fixture
 def synthetic_source(monkeypatch: pytest.MonkeyPatch) -> None:
     # Do not read a configured user ROM or reuse any cached source bytes.
-    monkeypatch.setattr(KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(lambda cls: b""))
+    monkeypatch.setattr(
+        KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(lambda cls: _SYNTHETIC_USA_HEADER),
+    )
 
 
 def _synthetic_patch(base_diff: bytes) -> KirbyAmProcedurePatch:
     patch = KirbyAmProcedurePatch(player=1, player_name="ROM-free Phone guard")
-    patch.write_file("base_patch.bsdiff4", base_diff)
+    patch.write_file("base_patch_usa.bsdiff4", base_diff)
     patch.write_file(PHONE_CONFIG_FILE, PHONE_ENABLED_CONFIG)
     patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, PHONE_ENABLED_CONFIG[8:])
     patch.write_file(ENEMY_HEALTH_MULTIPLIER_FILE, (150).to_bytes(2, "little"))
@@ -95,26 +101,28 @@ def _synthetic_patch(base_diff: bytes) -> KirbyAmProcedurePatch:
 def test_room_visit_art_base_guard_rejects_stale_or_seed_written_config(
         synthetic_post_base: bytes) -> None:
     offset = ROOM_VISIT_ART_CONFIG_ROM_OFFSET
-    assert KirbyAmPatchExtension.validate_room_visit_art_base(None, synthetic_post_base) is synthetic_post_base
+    patch = KirbyAmProcedurePatch()
+    assert KirbyAmPatchExtension.validate_room_visit_art_base(patch, synthetic_post_base) is synthetic_post_base
     assert (KirbyAmProcedurePatch.procedure.index(("validate_room_visit_art_base", []))
             < KirbyAmProcedurePatch.procedure.index(("apply_tokens", ["token_data.bin"])))
     for version in (b"\0" * 4, b"APR1", b"APR9"):
         bad = bytearray(synthetic_post_base)
         bad[offset:offset + 4] = version
         with pytest.raises(ValueError, match="RoomSanity reward sprite config missing"):
-            KirbyAmPatchExtension.validate_room_visit_art_base(None, bytes(bad))
+            KirbyAmPatchExtension.validate_room_visit_art_base(patch, bytes(bad))
 
 
 def test_reward_art_base_guard_rejects_absent_and_prepopulated_table(synthetic_post_base: bytes) -> None:
     offset = REWARD_ART_CONFIG_ROM_OFFSET
-    assert KirbyAmPatchExtension.validate_reward_art_base(None, synthetic_post_base) is synthetic_post_base
+    patch = KirbyAmProcedurePatch()
+    assert KirbyAmPatchExtension.validate_reward_art_base(patch, synthetic_post_base) is synthetic_post_base
     steps = KirbyAmProcedurePatch.procedure
     assert steps.index(("validate_reward_art_base", [])) < steps.index(("apply_tokens", ["token_data.bin"]))
     for relative_offset in (0, 4, len(REWARD_ART_CONFIG_EMPTY) - 1):
         malformed = bytearray(synthetic_post_base)
         malformed[offset + relative_offset] ^= 1
         with pytest.raises(ValueError, match="Location reward art config missing"):
-            KirbyAmPatchExtension.validate_reward_art_base(None, bytes(malformed))
+            KirbyAmPatchExtension.validate_reward_art_base(patch, bytes(malformed))
 
 
 def _write_archive(patch: KirbyAmProcedurePatch, tmp_path: Path) -> Path:
@@ -151,7 +159,7 @@ def test_phone_validator_rejects_missing_or_truncated_buffers(length: int, synth
 
 
 def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsdiffs: dict[str, bytes]) -> None:
-    expected = [HISTORICAL_PROCEDURE[0], ("validate_production_phone_disabled", []),
+    expected = [("apply_regional_base_patch", []), ("validate_production_phone_disabled", []),
                 *HISTORICAL_PROCEDURE[1:3], ("validate_room16_timer_base", []),
                 ("validate_room_visit_art_base", []), ("validate_reward_art_base", []),
                 ("validate_statue_seed_base", []), ("validate_candy912_fuse_base", []),
@@ -217,7 +225,7 @@ def test_archive_rejects_invalid_phone_without_creating_or_overwriting_output(
 
 def test_historical_manifest_is_rejected_before_reading_source_or_overwriting_output(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, synthetic_bsdiffs: dict[str, bytes]) -> None:
-    def no_source(cls):
+    def no_source(cls: type[KirbyAmProcedurePatch]) -> bytes:
         pytest.fail("an obsolete archive should be rejected before reading the base ROM")
 
     monkeypatch.setattr(KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(no_source))

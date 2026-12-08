@@ -285,7 +285,7 @@ def test_enemy_health_option_contract_and_group() -> None:
 
 def test_enemy_health_scaling_procedure_runs_after_base_patch_before_tokens() -> None:
     steps = [step for step, _ in KirbyAmProcedurePatch.procedure]
-    assert steps.index("apply_bsdiff4") < steps.index("apply_enemy_health_scaling")
+    assert steps.index("apply_regional_base_patch") < steps.index("apply_enemy_health_scaling")
     assert steps.index("apply_enemy_health_scaling") < steps.index("apply_tokens")
 
     scaling_step = next(args for step, args in KirbyAmProcedurePatch.procedure if step == "apply_enemy_health_scaling")

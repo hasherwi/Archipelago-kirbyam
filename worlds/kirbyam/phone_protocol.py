@@ -9,7 +9,7 @@ from typing import Any, Callable
 from . import runtime_session as runtime
 from .data import data
 from .copy_room_protocol import (
-    AUTH_TOKEN_OFFSET, COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
+    COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot, rom_auth_token_offset,
 )
 from .rom_profile import DEFAULT_ROM_PROFILE
 
@@ -79,9 +79,10 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
         return False
     if len(auth) != 16:
         return False
+    auth_offset = rom_auth_token_offset(ctx)
     reads = [(COPY_ROOM_CONTEXT_ADDRESS, 36, "System Bus"),
              (PHONE_CONTEXT_ADDRESS, 16, "System Bus"),
-             (AUTH_TOKEN_OFFSET, 16, "ROM"), (PHONE_CONFIG_OFFSET, 12, "ROM")]
+             (auth_offset, 16, "ROM"), (PHONE_CONFIG_OFFSET, 12, "ROM")]
     raw = await runtime.read(ctx.bizhawk_ctx, reads)  # type: ignore[no-untyped-call]
     fence = await runtime.read(  # type: ignore[no-untyped-call]
         ctx.bizhawk_ctx, [(COPY_ROOM_CONTEXT_ADDRESS, 12, "System Bus"), *reads[1:]])
@@ -106,5 +107,5 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
     ], [
         (COPY_ROOM_CONTEXT_ADDRESS, bytes(fence[0]), "System Bus"),
         (PHONE_CONTEXT_ADDRESS, bytes(fence[1]), "System Bus"),
-        (AUTH_TOKEN_OFFSET, auth, "ROM"), (PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, "ROM"),
+        (auth_offset, auth, "ROM"), (PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, "ROM"),
     ]))

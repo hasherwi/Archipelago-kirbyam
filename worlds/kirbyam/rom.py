@@ -12,6 +12,7 @@ Issue #880 scales native enemy/miniboss/boss HP tables after the shared base
 patch is applied, so all native table consumers see the same per-seed values.
 """
 
+import hashlib
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -21,6 +22,7 @@ from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, Any
 from zipfile import ZipFile
 
+import bsdiff4  # type: ignore[import-untyped]
 from settings import get_settings
 from worlds.Files import APPatchExtension, APProcedurePatch, APTokenMixin, APTokenTypes
 
@@ -28,7 +30,9 @@ from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET, boss_flag_config
 from .colors import encode_color_config
 from .data import data
-from .enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES, runtime_ability_mask
+from .enemy_ability_data import (
+    ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES, runtime_ability_mask,
+)
 from .enemy_ability_runtime_patch import (
     STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET, STATUE_SLOT_ADDRESSES,
     build_statue_seed_config,
@@ -37,11 +41,26 @@ from .enemy_ability_runtime_patch import (
     ENEMY_SOURCE_CONFIG_ROM_OFFSET,
     ENEMY_SOURCE_CONFIG_LEGACY,
     build_statue_runtime_allowed_mask,
+    statue_slot_addresses,
 )
 from .enemy_health_scaling import (
+    BOSS_HEALTH_DIFFICULTY_COUNT,
+    BOSS_HEALTH_ROW_COUNT,
+    BOSS_METER_DIFFICULTY_COUNT,
+    BOSS_METER_ROW_COUNT,
+    DARK_MIND_FORM1_HEALTH_DIFFICULTY_COUNT,
+    DARK_MIND_FORM1_METER_DIFFICULTY_COUNT,
+    DARK_MIND_FORM1_METER_ROW_COUNT,
+    DARK_MIND_FORM1_ROW_COUNT,
+    ENEMY_HEALTH_MULTIPLIER_DEFAULT,
     ENEMY_HEALTH_MULTIPLIER_MAX,
     ENEMY_HEALTH_MULTIPLIER_MIN,
+    REGULAR_ENEMY_COUNT,
+    REGULAR_ENEMY_ENTRY_SIZE,
+    REGULAR_ENEMY_HP_OFFSET,
+    REGULAR_ENEMY_METER_ENTRY_COUNT,
     scale_enemy_health_tables,
+    scale_hp_value,
 )
 from .options import AbilityRandomizationMode
 from .phone_protocol import (
@@ -51,7 +70,14 @@ from .retain_ability import (
     RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET, retain_ability_config_bytes,
 )
 from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
-from .rom_profile import DEFAULT_ROM_PROFILE
+from .rom_profile import (
+    DEFAULT_ROM_PROFILE,
+    RomProfile,
+    base_patch_member_name,
+    detect_rom_profile_from_bytes,
+    load_rom_profile_by_md5,
+    supported_rom_md5s,
+)
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 if TYPE_CHECKING:
@@ -81,6 +107,207 @@ ROOM_VISIT_ART_CORE_ONLY = b"APR0"
 ROOM_VISIT_ART_ALL = b"APR1"
 
 
+_S16_SIZE = 2
+_MAX_UNSIGNED_16 = 0xFFFF
+_CANONICAL_ENEMY_ABILITY_OFFSETS: frozenset[int] = frozenset(
+    address for source in ABILITY_SOURCES for address in source.addresses
+)
+_CANONICAL_STATUE_INDEX_BY_OFFSET: dict[int, int] = {
+    offset: idx for idx, offset in enumerate(STATUE_SLOT_ADDRESSES)
+}
+
+
+def _detect_base_rom_profile(rom: bytes) -> RomProfile:
+    """Resolve the regional profile of a clean base ROM from MD5 or GBA header."""
+    profile = load_rom_profile_by_md5(hashlib.md5(rom).hexdigest())
+    if profile is None:
+        profile = detect_rom_profile_from_bytes(rom)
+    if profile is None:
+        raise ValueError(
+            "Unsupported KirbyAM base ROM; expected a supported North American (B8KE) or European (B8KP) ROM."
+        )
+    return profile
+
+
+def _resolve_rom_profile(rom: bytes) -> RomProfile:
+    """Resolve the active regional profile for an intermediate or patched ROM buffer.
+
+    Synthetic unit-test buffers without a recognized cartridge header fall back to
+    ``DEFAULT_ROM_PROFILE``, while ``_detect_base_rom_profile`` and
+    ``apply_regional_base_patch`` enforce strict base/post-base header checks.
+    """
+    detected = detect_rom_profile_from_bytes(rom)
+    return detected if detected is not None else DEFAULT_ROM_PROFILE
+
+
+def _scale_s16_table_at(rom: bytearray, offset: int, entry_count: int, percent: int) -> None:
+    for index in range(entry_count):
+        entry_offset = offset + index * _S16_SIZE
+        native_hp = int.from_bytes(rom[entry_offset:entry_offset + _S16_SIZE], "little", signed=True)
+        scaled_hp = scale_hp_value(native_hp, percent)
+        if scaled_hp != native_hp:
+            rom[entry_offset:entry_offset + _S16_SIZE] = scaled_hp.to_bytes(_S16_SIZE, "little", signed=True)
+
+
+def _scale_meter_coefficients_at(
+    rom: bytearray,
+    native_rom: bytes,
+    offset: int,
+    entry_count: int,
+    hp_offset: int,
+    hp_stride: int,
+) -> None:
+    for index in range(entry_count):
+        entry_offset = offset + index * _S16_SIZE
+        native_coefficient = int.from_bytes(native_rom[entry_offset:entry_offset + _S16_SIZE], "little")
+        health_offset = hp_offset + index * hp_stride
+        native_hp = int.from_bytes(native_rom[health_offset:health_offset + _S16_SIZE], "little", signed=True)
+        if native_coefficient == 0 or native_hp <= 0:
+            continue
+
+        scaled_hp = int.from_bytes(rom[health_offset:health_offset + _S16_SIZE], "little", signed=True)
+        native_product = native_coefficient * native_hp
+        scaled = (native_product + scaled_hp // 2) // scaled_hp
+        max_fill = min(127, (native_product + 255) // 256)
+        max_coefficient = min(_MAX_UNSIGNED_16, max_fill * 256 // scaled_hp)
+        scaled = min(max_coefficient, max(1, scaled))
+        if scaled != native_coefficient:
+            rom[entry_offset:entry_offset + _S16_SIZE] = scaled.to_bytes(_S16_SIZE, "little")
+
+
+def _scale_enemy_health_tables_for_profile(rom: bytes, percent: int, profile: RomProfile) -> bytes:
+    """Scale native enemy HP and meter tables at the offsets declared by *profile*."""
+    if profile.region == DEFAULT_ROM_PROFILE.region:
+        return scale_enemy_health_tables(rom, percent)
+
+    scale_hp_value(1, percent)
+    tables = profile.enemy_health_table_offsets()
+    required_size = max(
+        tables.boss_health + BOSS_HEALTH_ROW_COUNT * BOSS_HEALTH_DIFFICULTY_COUNT * _S16_SIZE,
+        tables.dark_mind_form1_health
+        + DARK_MIND_FORM1_ROW_COUNT * DARK_MIND_FORM1_HEALTH_DIFFICULTY_COUNT * _S16_SIZE,
+        tables.regular_enemy
+        + (REGULAR_ENEMY_COUNT - 1) * REGULAR_ENEMY_ENTRY_SIZE
+        + REGULAR_ENEMY_HP_OFFSET
+        + _S16_SIZE,
+        tables.regular_enemy_meter + REGULAR_ENEMY_METER_ENTRY_COUNT * _S16_SIZE,
+        tables.boss_meter + BOSS_METER_ROW_COUNT * BOSS_METER_DIFFICULTY_COUNT * _S16_SIZE,
+        tables.dark_mind_form1_meter
+        + DARK_MIND_FORM1_METER_ROW_COUNT * DARK_MIND_FORM1_METER_DIFFICULTY_COUNT * _S16_SIZE,
+    )
+    if len(rom) < required_size:
+        raise ValueError(
+            f"ROM is too small for KirbyAM enemy-health tables: "
+            f"{len(rom):#x} < {required_size:#x}"
+        )
+    if percent == ENEMY_HEALTH_MULTIPLIER_DEFAULT:
+        return rom
+
+    scaled_rom = bytearray(rom)
+    _scale_s16_table_at(
+        scaled_rom, tables.boss_health, BOSS_HEALTH_ROW_COUNT * BOSS_HEALTH_DIFFICULTY_COUNT, percent,
+    )
+    _scale_s16_table_at(
+        scaled_rom,
+        tables.dark_mind_form1_health,
+        DARK_MIND_FORM1_ROW_COUNT * DARK_MIND_FORM1_HEALTH_DIFFICULTY_COUNT,
+        percent,
+    )
+    for object_type in range(REGULAR_ENEMY_COUNT):
+        hp_offset = tables.regular_enemy + object_type * REGULAR_ENEMY_ENTRY_SIZE + REGULAR_ENEMY_HP_OFFSET
+        native_hp = int.from_bytes(scaled_rom[hp_offset:hp_offset + _S16_SIZE], "little", signed=True)
+        scaled_hp = scale_hp_value(native_hp, percent)
+        if scaled_hp != native_hp:
+            scaled_rom[hp_offset:hp_offset + _S16_SIZE] = scaled_hp.to_bytes(_S16_SIZE, "little", signed=True)
+
+    _scale_meter_coefficients_at(
+        scaled_rom, rom, tables.regular_enemy_meter, REGULAR_ENEMY_METER_ENTRY_COUNT,
+        tables.regular_enemy + REGULAR_ENEMY_HP_OFFSET, REGULAR_ENEMY_ENTRY_SIZE,
+    )
+    _scale_meter_coefficients_at(
+        scaled_rom, rom, tables.boss_meter, BOSS_METER_ROW_COUNT * BOSS_METER_DIFFICULTY_COUNT,
+        tables.boss_health, _S16_SIZE,
+    )
+    _scale_meter_coefficients_at(
+        scaled_rom,
+        rom,
+        tables.dark_mind_form1_meter,
+        DARK_MIND_FORM1_METER_ROW_COUNT * DARK_MIND_FORM1_METER_DIFFICULTY_COUNT,
+        tables.dark_mind_form1_health,
+        _S16_SIZE,
+    )
+    return bytes(scaled_rom)
+
+
+def _translate_canonical_offset(offset: int, length: int, profile: RomProfile) -> int:
+    """Relocate a canonical USA token span onto *profile*, failing closed on unmapped writes."""
+    if profile.region == DEFAULT_ROM_PROFILE.region:
+        return offset
+    if length <= 0:
+        raise ValueError(f"Token length must be positive when relocating 0x{offset:06X}")
+
+    default_ext = DEFAULT_ROM_PROFILE.linker.extension_offset
+    default_ext_end = default_ext + DEFAULT_ROM_PROFILE.linker.extension_limit
+    if default_ext <= offset and offset + length <= default_ext_end:
+        return profile.linker.extension_offset + (offset - default_ext)
+
+    default_auth = DEFAULT_ROM_PROFILE.linker.auth_token_offset
+    if default_auth <= offset and offset + length <= default_auth + 16:
+        return profile.linker.auth_token_offset + (offset - default_auth)
+
+    default_cfg = DEFAULT_ROM_PROFILE.linker.ap_config_offset
+    if default_cfg <= offset and offset + length <= default_cfg + 24:
+        return profile.linker.ap_config_offset + (offset - default_cfg)
+
+    default_r16 = DEFAULT_ROM_PROFILE.room16_switch_timer_offset
+    if default_r16 <= offset and offset + length <= default_r16 + 2:
+        return profile.room16_switch_timer_offset + (offset - default_r16)
+
+    if length == 1 and offset in _CANONICAL_ENEMY_ABILITY_OFFSETS:
+        return profile.enemy_ability_table_base_offset + (offset - DEFAULT_ROM_PROFILE.enemy_ability_table_base_offset)
+
+    if length == 1 and offset in _CANONICAL_STATUE_INDEX_BY_OFFSET:
+        return statue_slot_addresses(profile)[_CANONICAL_STATUE_INDEX_BY_OFFSET[offset]]
+
+    raise ValueError(
+        f"Cannot relocate unmapped token write at 0x{offset:06X} (len={length}) for region {profile.region!r}"
+    )
+
+
+def _apply_relocated_token(
+    rom_data: bytearray,
+    token_type: int,
+    offset: int,
+    data_bytes: bytes,
+    profile: RomProfile,
+) -> None:
+    if token_type in (APTokenTypes.AND_8, APTokenTypes.OR_8, APTokenTypes.XOR_8):
+        target = _translate_canonical_offset(offset, 1, profile)
+        arg = data_bytes[0]
+        if token_type == APTokenTypes.AND_8:
+            rom_data[target] &= arg
+        elif token_type == APTokenTypes.OR_8:
+            rom_data[target] |= arg
+        else:
+            rom_data[target] ^= arg
+        return
+    if token_type in (APTokenTypes.COPY, APTokenTypes.RLE):
+        length = int.from_bytes(data_bytes[:4], "little")
+        value = int.from_bytes(data_bytes[4:], "little")
+        dst = _translate_canonical_offset(offset, length, profile)
+        if token_type == APTokenTypes.COPY:
+            src = _translate_canonical_offset(value, length, profile)
+            rom_data[dst:dst + length] = rom_data[src:src + length]
+        else:
+            rom_data[dst:dst + length] = bytes([value] * length)
+        return
+    if token_type == APTokenTypes.WRITE:
+        dst = _translate_canonical_offset(offset, len(data_bytes), profile)
+        rom_data[dst:dst + len(data_bytes)] = data_bytes
+        return
+    raise ValueError(f"Unknown token type {token_type}")
+
+
 def _initial_ability_gate_mask(world: "KirbyAmWorld") -> int:
     """Return the seed's gateable ability-ID mask, or zero when gating is off."""
     if not bool(world.options.ability_gating.value):
@@ -95,10 +322,51 @@ class KirbyAmPatchExtension(APPatchExtension):
     game = "Kirby & The Amazing Mirror"
 
     @staticmethod
+    def apply_regional_base_patch(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Detect the base ROM region and apply the matching regional base patch."""
+        profile = _detect_base_rom_profile(rom)
+        member = base_patch_member_name(profile.region)
+        try:
+            patch_bytes = caller.get_file(member)
+        except (KeyError, FileNotFoundError) as exc:
+            raise ValueError(
+                f"Missing base patch '{member}' for ROM region '{profile.region}'; regenerate the seed."
+            ) from exc
+        patched = bytes(bsdiff4.patch(rom, patch_bytes))
+        post_profile = detect_rom_profile_from_bytes(patched)
+        if post_profile != profile:
+            raise ValueError(
+                f"Base patch '{member}' produced an incompatible ROM header for region '{profile.region}'."
+            )
+        return patched
+
+    @staticmethod
+    def apply_tokens(caller: APProcedurePatch, rom: bytes, token_file: str) -> bytes:
+        """Apply token writes, relocating canonical USA offsets when patching another region."""
+        profile = _resolve_rom_profile(rom)
+        if profile.region == DEFAULT_ROM_PROFILE.region:
+            return APPatchExtension.apply_tokens(caller, rom, token_file)
+
+        token_data = caller.get_file(token_file)
+        rom_data = bytearray(rom)
+        token_count = int.from_bytes(token_data[0:4], "little")
+        bpr = 4
+        for _ in range(token_count):
+            token_type = token_data[bpr]
+            offset = int.from_bytes(token_data[bpr + 1:bpr + 5], "little")
+            size = int.from_bytes(token_data[bpr + 5:bpr + 9], "little")
+            entry_data = token_data[bpr + 9:bpr + 9 + size]
+            _apply_relocated_token(rom_data, token_type, offset, entry_data, profile)
+            bpr += 9 + size
+        return bytes(rom_data)
+
+    @staticmethod
     def validate_production_phone_disabled(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject noncanonical Phone artifacts without repairing or enabling them."""
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("phone_config")
         expected = PHONE_DISABLED_CONFIG
-        if rom[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + len(expected)] != expected:
+        if rom[offset:offset + len(expected)] != expected:
             raise ValueError(
                 "KirbyAM production Phone must remain disabled with the exact APPHN01 marker and zero enable word; "
                 "rebuild the base patch and regenerate the seed"
@@ -111,33 +379,39 @@ class KirbyAmPatchExtension(APPatchExtension):
 
         Generation profile admission precedes writing this archive intent.
         """
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("phone_config")
         try:
             expected = validate_phone_patch_intent(caller.get_file(PHONE_CONFIG_FILE))
         except (KeyError, FileNotFoundError) as exc:
             raise ValueError("missing Phone patch intent; regenerate the seed") from exc
-        if rom[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + len(expected)] != expected:
+        if rom[offset:offset + len(expected)] != expected:
             raise ValueError("Phone ROM differs from seed intent; regenerate the seed")
         return rom
 
     @staticmethod
     def validate_area_keys_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject stale base patches before per-seed tokens conceal their ABI."""
+        profile = _resolve_rom_profile(rom)
+        offset = profile.linker.area_keys_config_offset
         expected = AREA_KEYS_CONFIG_ON.to_bytes(4, "little")
-        if rom[AREA_KEYS_CONFIG_ROM_OFFSET:AREA_KEYS_CONFIG_ROM_OFFSET + 4] != expected:
+        if rom[offset:offset + 4] != expected:
             raise ValueError("Area Keys config marker missing from base patch; rebuild the base patch")
         return rom
 
     @staticmethod
     def validate_room16_timer_base(caller: APProcedurePatch, rom: bytes) -> bytes:
-        from .conditional_routes import Room16TimerContract
-        if rom[Room16TimerContract.ROM_OFFSET:Room16TimerContract.ROM_OFFSET + 2] != bytes(2):
+        profile = _resolve_rom_profile(rom)
+        offset = profile.room16_switch_timer_offset
+        if rom[offset:offset + 2] != bytes(2):
             raise ValueError("Room16 native switch timer differs from the expected base")
         return rom
 
     @staticmethod
     def validate_enemy_source_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Require the native source-policy ABI before applying seed tokens."""
-        offset = ENEMY_SOURCE_CONFIG_ROM_OFFSET
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("enemy_source_config")
         expected = ENEMY_SOURCE_CONFIG_LEGACY.to_bytes(4, "little") + bytes(32)
         if rom[offset:offset + 36] != expected:
             raise ValueError("Enemy source config marker missing from base patch; rebuild the base patch")
@@ -145,7 +419,8 @@ class KirbyAmPatchExtension(APPatchExtension):
 
     @staticmethod
     def validate_statue_seed_base(caller: APProcedurePatch, rom: bytes) -> bytes:
-        offset = STATUE_CONFIG_ROM_OFFSET
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("world_statue_config")
         if rom[offset:offset + len(STATUE_CONFIG_EMPTY)] != STATUE_CONFIG_EMPTY:
             raise ValueError("Statue assignment marker missing from base patch; rebuild the base patch")
         return rom
@@ -153,14 +428,16 @@ class KirbyAmPatchExtension(APPatchExtension):
     @staticmethod
     def validate_room_visit_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """A new seed token must not conceal a base lacking the native art hook."""
-        offset = ROOM_VISIT_ART_CONFIG_ROM_OFFSET
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("visit_room_art_config")
         if rom[offset:offset + 4] != ROOM_VISIT_ART_CORE_ONLY:
             raise ValueError("RoomSanity reward sprite config missing from base patch; rebuild the base patch")
         return rom
 
     @staticmethod
     def validate_candy912_fuse_base(caller: APProcedurePatch, rom: bytes) -> bytes:
-        offset = candy912_fuse.ROM_OFFSET
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("candy912_config")
         if rom[offset:offset + 4] != candy912_fuse.STOCK_CONFIG:
             raise ValueError("Candy 9-12 fuse marker missing from base patch; rebuild the base patch")
         return rom
@@ -168,7 +445,8 @@ class KirbyAmPatchExtension(APPatchExtension):
     @staticmethod
     def validate_retain_ability_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject stale base patches lacking the Retain Ability on Hit ABI."""
-        offset = RETAIN_ABILITY_CONFIG_ROM_OFFSET
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("retain_ability_config")
         if rom[offset:offset + 4] != RETAIN_ABILITY_CONFIG_OFF:
             raise ValueError("Retain Ability on Hit config marker missing from base patch; rebuild the base patch")
         return rom
@@ -176,7 +454,8 @@ class KirbyAmPatchExtension(APPatchExtension):
     @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
-        offset = REWARD_ART_CONFIG_ROM_OFFSET
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("reward_art_config")
         if rom[offset:offset + len(REWARD_ART_CONFIG_EMPTY)] != REWARD_ART_CONFIG_EMPTY:
             raise ValueError("Location reward art config missing from base patch; rebuild the base patch")
         return rom
@@ -185,9 +464,9 @@ class KirbyAmPatchExtension(APPatchExtension):
     def finalize_health_header(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Version the ROM contract and recalculate the GBA header checksum."""
         from .vitality import decode_health_config
-        decode_health_config(int.from_bytes(
-            rom[HEALTH_INITIAL_ROM_OFFSET:HEALTH_INITIAL_ROM_OFFSET + 4], "little"
-        ))
+        profile = _resolve_rom_profile(rom)
+        offset = profile.linker.health_config_offset
+        decode_health_config(int.from_bytes(rom[offset:offset + 4], "little"))
         result = bytearray(rom)
         result[0xA0:0xAC] = HEALTH_ROM_TITLE.ljust(12, b"\0")
         result[0xBD] = (-sum(result[0xA0:0xBD]) - 0x19) & 0xFF
@@ -208,7 +487,8 @@ class KirbyAmPatchExtension(APPatchExtension):
             )
 
         percent = int.from_bytes(multiplier_data, "little")
-        return scale_enemy_health_tables(rom, percent)
+        profile = _resolve_rom_profile(rom)
+        return _scale_enemy_health_tables_for_profile(rom, percent, profile)
 
 
 _BASE_ROM_PROMPT: ContextVar[bool | None] = ContextVar("kirbyam_base_rom_prompt", default=None)
@@ -255,11 +535,12 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
     # Calculated with PowerShell Command:
     # Get-FileHash "D:\\...\\Kirby & The Amazing Mirror (USA).gba" -Algorithm MD5
     hash = DEFAULT_ROM_PROFILE.provenance.md5  # md5 hash of base USA rom
+    hashes: tuple[str, ...] = supported_rom_md5s()
     patch_file_ending = ".apkirbyam"
     result_file_ending = ".gba"
 
     procedure = [
-        ("apply_bsdiff4", ["base_patch.bsdiff4"]),
+        ("apply_regional_base_patch", []),
         # Reject the base before later tokens can conceal a bad Phone config.
         ("validate_production_phone_disabled", []),
         ("validate_area_keys_base", []),
