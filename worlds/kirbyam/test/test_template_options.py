@@ -1,6 +1,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import pytest
+
+from Options import Visibility
 from Utils import parse_yaml
 
 
@@ -91,6 +94,24 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "after the first room transition" not in content
             assert requires_game_version == KirbyAmWorld.world_version.as_simple_string()
 
+            assert "# Goal Options #" in content
+            assert "# Make the game longer #" in content
+            assert "# Make the game shorter #" not in content
+            assert "# Make the game last longer #" not in content
+            assert content.index("# Game Options #") < content.index("# Goal Options #")
+            assert content.index("# Goal Options #") < content.index("# Make the game easier #")
+
+            goal_section = content.split("# Goal Options #", 1)[1].split("# Make the game easier #", 1)[0]
+            assert "goal:" in goal_section
+            assert "configured_area_boss:" in goal_section
+            assert "required_area_bosses:" in goal_section
+            assert "shards:" not in goal_section
+            assert "Only applies when Goal is set to Defeat Area Boss" in goal_section
+            assert "Only applies when Goal is set to Defeat a Number of Area Bosses" in goal_section
+
+            longer_section = content.split("# Make the game longer #", 1)[1].split("# Make the game harder #", 1)[0]
+            assert "room_sanity:" in longer_section
+
             assert "local_items" in game_block
             assert "non_local_items" in game_block
             assert "start_inventory" in game_block
@@ -102,3 +123,34 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "plando_items" in game_block
     finally:
         worlds.AutoWorld.AutoWorldRegister.world_types = old_world_types
+
+
+@pytest.mark.parametrize("visibility", [Visibility.template, Visibility.simple_ui, Visibility.complex_ui])
+def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
+    from Options import get_option_groups
+    from worlds.kirbyam import KirbyAmWorld
+    from worlds.kirbyam.options import (
+        ConfiguredAreaBoss,
+        Goal,
+        OPTION_GROUPS,
+        RequiredAreaBosses,
+        RoomSanity,
+    )
+
+    assert OPTION_GROUPS[0].name == "Goal Options"
+    assert OPTION_GROUPS[0].options == [Goal, ConfiguredAreaBoss, RequiredAreaBosses]
+    assert all(group.name not in {"Make the game shorter", "Make the game last longer"} for group in OPTION_GROUPS)
+    assert ConfiguredAreaBoss.display_name == "Configured Area Boss (Defeat Area Boss only)"
+    assert RequiredAreaBosses.display_name == "Required Area Bosses (Defeat a Number of Area Bosses only)"
+
+    groups = get_option_groups(KirbyAmWorld, visibility)
+    assert "Make the game shorter" not in groups
+    assert "Make the game last longer" not in groups
+    assert list(groups)[:2] == ["Game Options", "Goal Options"]
+    assert list(groups["Goal Options"].items()) == [
+        ("goal", Goal),
+        ("configured_area_boss", ConfiguredAreaBoss),
+        ("required_area_bosses", RequiredAreaBosses),
+    ]
+    assert "shards" in groups["Game Options"]
+    assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity)]
