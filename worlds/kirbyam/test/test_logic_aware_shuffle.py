@@ -1442,3 +1442,64 @@ def test_close_repair_activates_chocolate_or_preserves_catalog_fallback(monkeypa
                                         area_keys=False, repair_chocolate=True)
     assert chocolate_applies(grants(plan, True))
     assert passes == ([False, True, False] if close_budget == 1 else [False])
+
+
+def test_chocolate_route_lookup_is_shared_between_rescue_and_post_selection(monkeypatch):
+    from .. import logic_aware_shuffle as solver, traversal_rules
+
+    traversal_accepts = []
+    other = solver.Constraint("other", frozenset("A"), frozenset("X"), lambda _p: True)
+    chocolate = solver.Constraint(
+        solver._CHOCOLATE_TARGET, frozenset("B"), frozenset("Y"),
+        lambda p: (traversal_accepts.append(p["B"]), p["B"] == "Y")[1],
+    )
+    lookups = []
+    row = {"id": solver._CHOCOLATE_TARGET, "graphs": {}}
+    monkeypatch.setattr(solver, "room_traversal_target", lambda name: (lookups.append(name), row)[1])
+    monkeypatch.setattr(traversal_rules, "target_applies", lambda target, policy: policy["C"] == "Z")
+    monkeypatch.setattr(traversal_rules, "target_graphs", lambda target, area_keys, advanced=False: ())
+
+    assert solver._resolve_chocolate_route((chocolate,), enabled=False) is None
+    assert solver._resolve_chocolate_route((other,), enabled=True) is None
+    assert lookups == []
+
+    route = solver._resolve_chocolate_route((other, chocolate), enabled=True)
+    assert route is not None
+    assert route.index == 1 and route.target is row
+    assert lookups == [solver._CHOCOLATE_TARGET]
+
+    # Activation predicate stays distinct from the traversal check until composed.
+    assert route.is_active({"B": "X", "C": "Z"}) is True
+    assert route.constraint.accepts({"B": "X", "C": "Z"}) is False
+    assert route.reviewed_constraint(False).accepts({"B": "Y", "C": "X"}) is False
+    assert route.reviewed_constraint(False).accepts({"B": "Y", "C": "Z"}) is True
+    assert traversal_accepts == ["X", "Y"]
+
+    lookups.clear()
+    raw = {"mode": 1, "seed": 0, "allowed_abilities": ["X", "Y", "Z", "W"]}
+
+    def grants(plan, _statues):
+        result = dict(zip("ABCD", "XYZW"))
+        for a, b in plan.get(SHUFFLE_SOURCE_SWAPS, ()):
+            result[a], result[b] = result[b], result[a]
+        return result
+
+    monkeypatch.setattr(solver, "_MAX_CANDIDATES", 1)
+    monkeypatch.setattr(solver, "_MAX_CLOSE_REPAIR_CANDIDATES", 640)
+    monkeypatch.setattr(solver, "SourcePolicy", grants)
+    monkeypatch.setattr(solver, "shuffled_source_grants", grants)
+    monkeypatch.setattr(solver, "proven_roster_shortage", lambda *a, **kw: None)
+    monkeypatch.setattr(
+        solver, "_constraints", lambda *_, **__: (
+            solver.Constraint("first", frozenset("B"), frozenset("Y"), lambda p: p["B"] == "Y"),
+            solver.Constraint(row["id"], frozenset("D"), frozenset("Z"), lambda p: p["D"] == "Z"),
+        ),
+    )
+    monkeypatch.setattr(traversal_rules, "target_applies", lambda _, p: p["D"] == "Z")
+    monkeypatch.setattr(solver, "room_traversal_target", lambda name: (lookups.append(name), row)[1])
+
+    plan = constrain_shuffled_abilities(
+        raw, include_statues=True, require_all=True, room16=False, area_keys=False, repair_chocolate=True,
+    )
+    assert grants(plan, True)["D"] == "Z"
+    assert lookups == [solver._CHOCOLATE_TARGET]

@@ -48,6 +48,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - The mGBA launcher preserves existing connector edits, can export an updated bundle, and keeps an explicitly configured server address if the patch has none. Headless mode never opens a file picker and reports startup failures.
 
 ### Internal Changes
+- Shared Cabbage Chocolate route lookup between bounded close-repair rescue and post-selection checks in Standard Shuffle (Issue #1179; PR #1188).
 - Generalized post-clear Central Master stand (`CENTRAL_MASTER_STAND:088B4C88`) source validation across registered target profiles in `master_source.py`, `traversal.py`, `traversal_data.py`, and `traversal_source_scopes.json` (PR #1188).
 - Reduced `policy_fallback_targets` in `dev-docs/ranged-completion-scope.json` to `["bomb_733_yellow"]` and regenerated `dev-docs/legacy-ability-surface-audit.json` (PR #1188).
 - Added the verified European (`AGB-B8KP`) ROM profile (`worlds/kirbyam/rom_profiles/eu.json`), generated `data/base_patch_eu.bsdiff4`, renamed `data/base_patch.bsdiff4` to `data/base_patch_usa.bsdiff4` with no USA runtime behavior change, and updated `build.py` to automatically build `data/base_patch_<region>.bsdiff4` for every supported ROM region (Issue #96; PR #1186).
