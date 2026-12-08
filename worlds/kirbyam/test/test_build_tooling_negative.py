@@ -10,10 +10,10 @@ Covers the key failure modes required by issue #306:
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -55,8 +55,11 @@ def test_run_patch_rom_missing_patch_script(tmp_path: Path) -> None:
     assert "patch_rom.py not found" in str(exc_info.value)
 
 
+@pytest.mark.parametrize("region", ["usa", "eu"])
 @pytest.mark.parametrize(("source", "rom"), [("file", None), ("arg", "clean USA.gba")])
-def test_run_patch_rom_passes_input_only(tmp_path, monkeypatch, source, rom):
+def test_run_patch_rom_passes_input_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, rom: str | None, region: str
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
     patch_script = payload_dir / "patch_rom.py"
@@ -64,14 +67,22 @@ def test_run_patch_rom_passes_input_only(tmp_path, monkeypatch, source, rom):
     data = tmp_path / "data"
     data.mkdir()
 
-    def run(argv, **kwargs):
-        assert argv == [sys.executable, str(patch_script), "--source-type", source, *([rom] if rom else [])]
+    def run(argv: list[str], **kwargs: Any) -> object:
+        assert argv == [
+            sys.executable,
+            str(patch_script),
+            "--region",
+            region,
+            "--source-type",
+            source,
+            *([rom] if rom else []),
+        ]
         assert Path(kwargs["cwd"]) == payload_dir
-        (data / "base_patch.bsdiff4").touch()
+        (data / f"base_patch_{region}.bsdiff4").touch()
         return build_mod.subprocess.CompletedProcess(argv, 0, stdout="")
 
     monkeypatch.setattr(build_mod.subprocess, "run", run)
-    build_mod.run_patch_rom(tmp_path, source, rom)
+    build_mod.run_patch_rom(tmp_path, source, rom, region=region)
 
 
 def test_run_patch_rom_missing_data_dir(tmp_path: Path) -> None:
@@ -130,7 +141,9 @@ def test_build_main_missing_manifest(tmp_path: Path) -> None:
         sys.argv = orig_argv
 
 
-def test_build_main_still_fails_when_make_missing_and_no_existing_patch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_build_main_still_fails_when_make_missing_and_no_existing_patch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Without an existing base patch, toolchain-missing patch build still fails fast."""
     world_root = tmp_path
     (world_root / "data").mkdir()
@@ -169,7 +182,9 @@ def test_build_main_still_fails_when_make_missing_and_no_existing_patch(tmp_path
 
 # ── interactive argument preparation ─────────────────────────────────────────
 
-def test_prepare_args_prompts_for_missing_rom_when_source_type_arg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_prompts_for_missing_rom_when_source_type_arg(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     rom_path = tmp_path / "base.gba"
     rom_path.write_bytes(b"rom")
 
@@ -231,7 +246,9 @@ def test_prepare_args_interactive_invalid_rom_repompts(tmp_path: Path, monkeypat
     assert prepared.rom == str(valid_rom)
 
 
-def test_prepare_args_file_source_missing_rom_path_tmp_fails_fast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_file_source_missing_rom_path_tmp_fails_fast(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
 
@@ -249,7 +266,9 @@ def test_prepare_args_file_source_missing_rom_path_tmp_fails_fast(tmp_path: Path
     assert "rom_path.tmp" in str(exc_info.value)
 
 
-def test_prepare_args_file_source_non_interactive_missing_rom_path_tmp_fails_fast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_file_source_non_interactive_missing_rom_path_tmp_fails_fast(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
 
@@ -279,7 +298,9 @@ def test_prepare_args_skip_patch_does_not_require_rom(tmp_path: Path) -> None:
     assert prepared.rom is None
 
 
-def test_prepare_args_file_source_accepts_relative_rom_path_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_args_file_source_accepts_relative_rom_path_tmp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
     rom_path = payload_dir / "base.gba"
@@ -302,13 +323,15 @@ def test_prepare_args_file_source_accepts_relative_rom_path_tmp(tmp_path: Path, 
 
 
 @pytest.mark.parametrize("skip_patch", [False, True])
-def test_main_only_reuses_existing_patch_when_explicit(tmp_path, monkeypatch, skip_patch):
+def test_main_only_reuses_existing_patch_when_explicit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skip_patch: bool
+) -> None:
     from types import SimpleNamespace
     from unittest.mock import Mock
 
     (tmp_path / "archipelago.json").write_text("{}")
     (tmp_path / "data").mkdir()
-    prior_patch = tmp_path / "data/base_patch.bsdiff4"
+    prior_patch = tmp_path / "data/base_patch_usa.bsdiff4"
     prior_patch.write_bytes(b"existing patch")
     args = SimpleNamespace(
         world="kirbyam", skip_patch=skip_patch, source_type="file", rom=None,
@@ -331,3 +354,189 @@ def test_main_only_reuses_existing_patch_when_explicit(tmp_path, monkeypatch, sk
         rebuild.assert_called_once()
         package.assert_not_called()
     assert prior_patch.read_bytes() == b"existing patch"
+
+
+# ── multi-region build discovery & resolution ─────────────────────────────────
+
+def _write_fake_profiles(world_root: Path, codes: dict[str, str] | None = None) -> None:
+    import json
+
+    profiles_dir = world_root / "rom_profiles"
+    profiles_dir.mkdir(exist_ok=True)
+    for region, code in (codes or {"usa": "B8KE", "eu": "B8KP"}).items():
+        (profiles_dir / f"{region}.json").write_text(
+            json.dumps({"provenance": {"game_code": code}}),
+            encoding="utf-8",
+        )
+
+
+def _write_fake_rom(path: Path, game_code: bytes) -> Path:
+    buf = bytearray(0xC0)
+    buf[0xAC:0xB0] = game_code
+    path.write_bytes(buf)
+    return path
+
+
+def test_discover_rom_regions_orders_usa_last_and_ignores_invalid(tmp_path: Path) -> None:
+    assert build_mod.discover_rom_regions(tmp_path) == ("usa",)
+    _write_fake_profiles(tmp_path, {"usa": "B8KE", "jp": "B8KJ", "eu": "B8KP"})
+    (tmp_path / "rom_profiles" / "BAD!.json").write_text("{}", encoding="utf-8")
+    assert build_mod.discover_rom_regions(tmp_path) == ("eu", "jp", "usa")
+
+
+def test_run_patch_roms_builds_each_region_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str, str, str | None]] = []
+
+    def fake_run_patch_rom(
+        world_root: Path, source_type: str, rom_arg: str | None, *, region: str = "usa"
+    ) -> None:
+        calls.append((region, source_type, rom_arg))
+
+    monkeypatch.setattr(build_mod, "run_patch_rom", fake_run_patch_rom)
+    build_mod.run_patch_roms(
+        tmp_path,
+        source_type="arg",
+        regions=("eu", "usa"),
+        rom_by_region={"eu": "/tmp/eu.gba", "usa": "/tmp/usa.gba"},
+    )
+    assert calls == [("eu", "arg", "/tmp/eu.gba"), ("usa", "arg", "/tmp/usa.gba")]
+
+
+def test_prepare_args_multi_region_arg_explicit_and_autodetect(tmp_path: Path) -> None:
+    _write_fake_profiles(tmp_path)
+    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    eu_rom = _write_fake_rom(tmp_path / "eu.gba", b"B8KP")
+
+    explicit_args = build_mod.argparse.Namespace(
+        source_type="arg",
+        rom=[f"usa={usa_rom}", f"eu={eu_rom}"],
+        region=None,
+        skip_patch=False,
+        non_interactive=True,
+    )
+    prepared_explicit = build_mod._prepare_args_for_patch(explicit_args, tmp_path)
+    assert prepared_explicit.regions == ("eu", "usa")
+    assert prepared_explicit.rom_by_region == {
+        "eu": str(eu_rom.resolve()),
+        "usa": str(usa_rom.resolve()),
+    }
+
+    auto_args = build_mod.argparse.Namespace(
+        source_type="arg",
+        rom=[str(usa_rom), str(eu_rom)],
+        region=None,
+        skip_patch=False,
+        non_interactive=True,
+    )
+    prepared_auto = build_mod._prepare_args_for_patch(auto_args, tmp_path)
+    assert prepared_auto.rom_by_region == {
+        "eu": str(eu_rom.resolve()),
+        "usa": str(usa_rom.resolve()),
+    }
+
+
+@pytest.mark.parametrize(
+    ("rom_specs", "regions", "match"),
+    [
+        (["usa=a.gba", "usa=b.gba"], None, "Duplicate --rom"),
+        (["jp=a.gba"], None, "Unsupported ROM region"),
+        (["eu=a.gba"], ["usa"], "excluded by --region"),
+        (["unknown_header"], None, "Could not determine ROM region"),
+        (["usa_one"], None, "did not provide --rom for region 'eu'"),
+    ],
+)
+def test_prepare_args_multi_region_arg_rejections(
+    tmp_path: Path, rom_specs: list[str], regions: list[str] | None, match: str
+) -> None:
+    _write_fake_profiles(tmp_path)
+    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    unknown_rom = _write_fake_rom(tmp_path / "other.gba", b"XXXX")
+    resolved_specs = [
+        str(unknown_rom) if spec == "unknown_header" else str(usa_rom) if spec == "usa_one" else spec
+        for spec in rom_specs
+    ]
+    args = build_mod.argparse.Namespace(
+        source_type="arg",
+        rom=resolved_specs,
+        region=regions,
+        skip_patch=False,
+        non_interactive=True,
+    )
+    with pytest.raises(SystemExit, match=match):
+        build_mod._prepare_args_for_patch(args, tmp_path)
+
+
+def test_prepare_args_multi_region_prompts_for_missing_region(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_fake_profiles(tmp_path)
+    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    eu_rom = _write_fake_rom(tmp_path / "eu.gba", b"B8KP")
+    args = build_mod.argparse.Namespace(
+        source_type="arg",
+        rom=[f"usa={usa_rom}"],
+        region=None,
+        skip_patch=False,
+        non_interactive=False,
+    )
+    monkeypatch.setattr(build_mod, "_can_prompt", lambda _ni: True)
+    prompts: list[str] = []
+
+    def fake_prompt(prompt: str) -> str:
+        prompts.append(prompt)
+        return str(eu_rom)
+
+    monkeypatch.setattr(build_mod, "_prompt_existing_file", fake_prompt)
+    prepared = build_mod._prepare_args_for_patch(args, tmp_path)
+    assert len(prompts) == 1
+    assert "EU" in prompts[0]
+    assert prepared.rom_by_region == {
+        "eu": str(eu_rom.resolve()),
+        "usa": str(usa_rom.resolve()),
+    }
+
+
+def test_prepare_args_multi_region_file_mode(tmp_path: Path) -> None:
+    _write_fake_profiles(tmp_path)
+    payload_dir = tmp_path / "kirby_ap_payload"
+    payload_dir.mkdir()
+    usa_rom = _write_fake_rom(payload_dir / "usa.gba", b"B8KE")
+    eu_rom = _write_fake_rom(payload_dir / "eu.gba", b"B8KP")
+
+    # Legacy single-line rom_path.tmp alone must fail fast in multi-region mode because eu is missing.
+    (payload_dir / "rom_path.tmp").write_text(f"{usa_rom}\n", encoding="utf-8")
+    args_missing_eu = build_mod.argparse.Namespace(
+        source_type="file", rom=None, region=None, skip_patch=False, non_interactive=True,
+    )
+    with pytest.raises(SystemExit, match="eu"):
+        build_mod._prepare_args_for_patch(args_missing_eu, tmp_path)
+
+    # Filtering to --region usa succeeds with legacy bare rom_path.tmp.
+    args_usa_only = build_mod.argparse.Namespace(
+        source_type="file", rom=None, region=["usa"], skip_patch=False, non_interactive=True,
+    )
+    assert build_mod._prepare_args_for_patch(args_usa_only, tmp_path).regions == ("usa",)
+
+    # Multi-region rom_path.tmp with <region>=<path> or rom_path_<region>.tmp satisfies all regions.
+    (payload_dir / "rom_path.tmp").write_text(
+        f"# regional roms\nusa='usa.gba'\neu=\"{eu_rom}\"\n",
+        encoding="utf-8",
+    )
+    args_all = build_mod.argparse.Namespace(
+        source_type="file", rom=None, region=None, skip_patch=False, non_interactive=True,
+    )
+    prepared = build_mod._prepare_args_for_patch(args_all, tmp_path)
+    assert prepared.regions == ("eu", "usa")
+
+    # Separate rom_path_eu.tmp overrides when rom_path.tmp has only usa.
+    (payload_dir / "rom_path.tmp").write_text("usa.gba\n", encoding="utf-8")
+    (payload_dir / "rom_path_eu.tmp").write_text("eu.gba\n", encoding="utf-8")
+    prepared_split = build_mod._prepare_args_for_patch(
+        build_mod.argparse.Namespace(
+            source_type="file", rom=None, region=None, skip_patch=False, non_interactive=True,
+        ),
+        tmp_path,
+    )
+    assert prepared_split.regions == ("eu", "usa")

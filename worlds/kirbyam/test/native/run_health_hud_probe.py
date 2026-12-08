@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-import bsdiff4
+import bsdiff4  # type: ignore[import-untyped]
 
 
 def main() -> None:
@@ -19,7 +19,7 @@ def main() -> None:
     parser.add_argument('--library-dir', required=True, type=Path,
                         help='Existing directory containing libmgba and its dependencies')
     parser.add_argument('--patch', type=Path,
-                        default=Path(__file__).resolve().parents[2] / 'data/base_patch.bsdiff4')
+                        default=Path(__file__).resolve().parents[2] / 'data/base_patch_usa.bsdiff4')
     parser.add_argument('--cc', default='cc')
     args = parser.parse_args()
     clean = args.rom.read_bytes()

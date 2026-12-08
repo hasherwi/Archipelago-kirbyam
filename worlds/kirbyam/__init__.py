@@ -203,13 +203,13 @@ class KirbyAmWorld(World):
         stone = "Stone Ability"
         stone_by_owner = {item.player: item for item in multiworld.itempool if item.name == stone and item.advancement}
         for player in multiworld.player_ids:
-            world = multiworld.worlds[player]
-            if (not isinstance(world, cls) or player not in stone_by_owner
-                    or world.options.accessibility != Accessibility.option_minimal
-                    or not world._ability_gating_enabled()
+            candidate_world = multiworld.worlds[player]
+            if (not isinstance(candidate_world, cls) or player not in stone_by_owner
+                    or candidate_world.options.accessibility != Accessibility.option_minimal
+                    or not candidate_world._ability_gating_enabled()
                     or not {ROOM16_FOLEY_SWAP, SHUFFLE_POOL_EXCHANGE,
                             SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS}.intersection(
-                        getattr(world, "_enemy_copy_ability_policy", {}))):
+                        getattr(candidate_world, "_enemy_copy_ability_policy", {}))):
                 continue
             if any(item.name == stone for item in multiworld.precollected_items[player]) or any(
                 location.item is not None and location.item.player == player and location.item.name == stone
@@ -260,12 +260,13 @@ class KirbyAmWorld(World):
         # Main calls this after all worlds finalize placements and after
         # progression balancing, including skip-output generation.
         from .check_accessibility import validate_all_checks
-        players = (player for player in multiworld.player_ids if isinstance(multiworld.worlds[player], cls))
+        player_ids = tuple(
+            player for player in multiworld.player_ids if isinstance(multiworld.worlds[player], cls)
+        )
         from .conditional_routes import YellowCupidContract
-        players = tuple(players)
-        for player in players:
+        for player in player_ids:
             YellowCupidContract.validate_profile(multiworld.worlds[player])
-        validate_all_checks(multiworld, players)
+        validate_all_checks(multiworld, player_ids)
 
     def _no_extra_lives_enabled(self) -> bool:
         option = getattr(getattr(self, "options", None), "no_extra_lives", None)
@@ -354,7 +355,7 @@ class KirbyAmWorld(World):
         """Return the native defeat key for the already-rolled AP boss choice."""
         resolved_key = getattr(self, "_resolved_configured_area_boss_goal_key", None)
         if resolved_key is not None:
-            return resolved_key
+            return str(resolved_key)
         value = self.options.configured_area_boss.value
         target = configured_area_boss_target(value)
         if target is None:
@@ -425,7 +426,8 @@ class KirbyAmWorld(World):
         if count > len(candidates):
             raise OptionError(
                 f"KirbyAM ({self.player_name}): random_starting_abilities requests {count}, "
-                f"but only {len(candidates)} distinct unlocks remain after explicit starting inventory (including pooled starts) and pool-backed plando."
+                f"but only {len(candidates)} distinct unlocks remain after explicit starting inventory "
+                "(including pooled starts) and pool-backed plando."
             )
         self._random_starting_ability_items = tuple(self.random.sample(candidates, count))
         for name in self._random_starting_ability_items:
@@ -555,7 +557,9 @@ class KirbyAmWorld(World):
                 if spoiler_rows:
                     spoiler_header = "Enemy copy-ability shuffled assignments"
                     if randomize_statues:
-                        spoiler_header = "Enemy and world statue copy-ability shuffled assignments (Copy Ability Room excluded)"
+                        spoiler_header = (
+                            "Enemy and world statue copy-ability shuffled assignments (Copy Ability Room excluded)"
+                        )
                     logger.info("[P%s] %s (kind | source -> ability):", self.player, spoiler_header)
                     for source_kind, source_key, ability_name in spoiler_rows:
                         logger.info(
@@ -749,7 +753,10 @@ class KirbyAmWorld(World):
         state = CollectionState(self.multiworld)
         if item is None or not chest.can_reach(state):
             raise ValueError("Random Starting Mirror tutorial reward is not reachable.")
-        edge = self.multiworld.get_entrance(starting_mirror_candidates(self._area_keys_enabled())[item.name], self.player)
+        edge = self.multiworld.get_entrance(
+            starting_mirror_candidates(self._area_keys_enabled())[item.name],
+            self.player,
+        )
         state.collect(item, True, chest)
         if not edge.can_reach(state):
             raise ValueError(f"Random Starting Mirror tutorial reward {item.name!r} does not open its entrance.")
@@ -757,7 +764,9 @@ class KirbyAmWorld(World):
             loc is not chest and loc.address is not None and (after_plando or loc.item is None)
             and loc.can_reach(state) for loc in self.multiworld.get_locations(self.player)
         ):
-            raise ValueError(f"Random Starting Mirror tutorial reward {item.name!r} leaves no reachable randomized check.")
+            raise ValueError(
+                f"Random Starting Mirror tutorial reward {item.name!r} leaves no reachable randomized check."
+            )
 
     def create_items(self) -> None:  # noqa: C901
         with generation_stage("create_items", self.player, self.player_name):
@@ -1185,11 +1194,11 @@ class KirbyAmWorld(World):
 
     def generate_output(self, output_directory: str) -> None:
         try:
-            # Load base patch data from package resources
-            patch_data = pkgutil.get_data(__name__, "data/base_patch.bsdiff4")
+            # Load USA base patch data from package resources
+            patch_data = pkgutil.get_data(__name__, "data/base_patch_usa.bsdiff4")
             if patch_data is None:
                 raise FileNotFoundError(
-                    "Missing resource 'data/base_patch.bsdiff4' in the kirbyam package/apworld. "
+                    "Missing resource 'data/base_patch_usa.bsdiff4' in the kirbyam package/apworld. "
                     "Ensure it is included when packaging."
                 )
 
@@ -1317,7 +1326,9 @@ class KirbyAmWorld(World):
         slot_data["stake_gated_transitions"] = list(get_stake_gated_transition_entrance_names())
 
         if ability_gating_enabled:
-            slot_data["ability_gateable_abilities"] = list(getattr(self, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
+            slot_data["ability_gateable_abilities"] = list(
+                getattr(self, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES)
+            )
         else:
             slot_data["ability_gateable_abilities"] = []
         # Ownership is represented even when gates are disabled; it never equips.
