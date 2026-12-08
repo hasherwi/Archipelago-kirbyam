@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from .ability_source_inventory import source_inventory
-from .rom_profile import DEFAULT_ROM_PROFILE
+from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile
 from .traversal import SourcePolicy, TraversalGraph, compile_traversal_graph
 from .traversal_data import _room_catalog, compile_room_graph, graph_items
 
@@ -206,6 +206,10 @@ class Room16TimerContract:
     TIMER_FRAMES: int = int(_AUTHORED["activation"]["source_policy_values"][POLICY_KEY])
     # native533 switch 0x088C26F0, template+0x18
     ROM_OFFSET = DEFAULT_ROM_PROFILE.table_offset("room16_switch_timer_offset")
+
+    @classmethod
+    def rom_offset(cls, profile: RomProfile = DEFAULT_ROM_PROFILE) -> int:
+        return profile.room16_switch_timer_offset
 
     @classmethod
     def configure_policy(cls, raw: dict[str, Any]) -> dict[str, Any]:

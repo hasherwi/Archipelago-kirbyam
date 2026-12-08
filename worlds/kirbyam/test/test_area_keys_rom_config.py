@@ -45,11 +45,15 @@ def test_base_guard_runs_before_tokens_and_accepts_default_marker() -> None:
     original = bytes(rom)
     assert KirbyAmPatchExtension.validate_area_keys_base(cast(Any, None), original) is original
     steps = [name for name, _ in KirbyAmProcedurePatch.procedure]
-    assert steps.index("apply_bsdiff4") < steps.index("validate_area_keys_base") < steps.index("apply_tokens")
+    assert (
+        steps.index("apply_regional_base_patch")
+        < steps.index("validate_area_keys_base")
+        < steps.index("apply_tokens")
+    )
 
 
 @pytest.mark.parametrize("keys", [0, 1])
-def test_starting_mirror_config_bit_is_independent(keys) -> None:
+def test_starting_mirror_config_bit_is_independent(keys: int) -> None:
     world = _make_world(0)
     world.options.area_keys = SimpleNamespace(value=keys)
     world.options.random_starting_mirror = SimpleNamespace(value=1)

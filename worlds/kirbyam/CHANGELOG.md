@@ -11,6 +11,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 ## v1.0.0
 
 ### New Features
+- **European ROM Support:** Both North American (`AGB-B8KE`) and European (`AGB-B8KP`) *Kirby & The Amazing Mirror* GBA ROMs are now supported. Patching and connecting automatically detect your ROM region (Issue #96; PR #1187).
 - **Retain Ability on Hit:** New default-off option under *Make the game easier*. Human players keep their current Copy Ability when taking non-lethal damage, slipping, or being grabbed instead of dropping an ability star. Voluntary Select drops, Sleep (including Narcolepsy), Droppy's ability steal, single-use abilities, death, and CPU Kirbys keep their normal behavior. Embedded in the ROM so it works offline (Issue #1132).
 - **Random Starting Abilities:** With Ability Gating on, you can choose to start with a chosen number of distinct random ability unlocks instead of finding them in the item pool. Zero by default. (Issue #915).
 - **Capture the Flag Goal:** Win by completing one hidden, randomly selected check. Use `/goal reveal` if you want to see its location. Defeating Dark Mind is still the default goal (Issue #1173).
@@ -26,7 +27,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - **Better route logic:** Candy Constellation 9-12’s Small Chest has more verified ability routes. If the seed can’t guarantee one, the western Bomb Block also opens the seal for Normal Kirby. Phone-dependent checks require a repeatable Goal Game before the gate; batteries remain Useful consumables (PRs #1141 and #1160; Issue #1161).
 
 ### Known Limitations
-- Archipelago **0.6.8** or later and the North American ROM are required.
+- Archipelago **0.6.8** or later is required.
 - Documentation and notifications are in English.
 - The Phone can hold more than three charges, but its display only shows three (PR #1086).
 - mGBA notifications appear as text in the **Archipelago Connector** scripting panel. BizHawk supports in-game overlays.

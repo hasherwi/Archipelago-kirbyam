@@ -479,6 +479,28 @@ def _validate_runtime_members(archive: zipfile.ZipFile, names: set[str]) -> None
             raise ValueError(f"{name}: {exc}") from exc
 
 
+def _validate_regional_patch_parity(available: set[str], prefix: str) -> None:
+    profile_prefix = f"{prefix}rom_profiles/"
+    patch_prefix = f"{prefix}data/base_patch_"
+    profile_regions = {
+        name[len(profile_prefix):-len(".json")]
+        for name in available
+        if name.startswith(profile_prefix) and name.endswith(".json")
+    }
+    patch_regions = {
+        name[len(patch_prefix):-len(".bsdiff4")]
+        for name in available
+        if name.startswith(patch_prefix) and name.endswith(".bsdiff4")
+    }
+    if profile_regions != patch_regions:
+        missing_patches = sorted(profile_regions - patch_regions)
+        extra_patches = sorted(patch_regions - profile_regions)
+        raise ValueError(
+            f"regional profile/patch mismatch (missing_patches={missing_patches}, "
+            f"extra_patches={extra_patches})"
+        )
+
+
 def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:  # noqa: C901
     """Verify the staged bundle's integrity, member set, and runtime source syntax."""
     try:
@@ -531,6 +553,7 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:  
             empty = sorted(name for name in nonempty if archive.getinfo(name).file_size == 0)
             if empty:
                 raise ValueError(f"empty required APWorld members: {', '.join(empty)}")
+            _validate_regional_patch_parity(available, prefix)
             _validate_runtime_members(archive, required - {prefix + "archipelago.json"})
             for patch_member in _REQUIRED_PATCH_PATHS:
                 _validate_base_patch(archive.read(prefix + patch_member), member_name=patch_member)

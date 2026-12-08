@@ -12,7 +12,7 @@ from .health import (
     HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT,
     VITALITY_COUNTER_COUNT,
 )
-from .rom_profile import DEFAULT_ROM_PROFILE
+from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile
 
 
 # Index order is the native bit ABI, not the order of entries in the catalog.
@@ -24,6 +24,11 @@ HEALTH_PROTOCOL_VERSION = 2
 HEALTH_CONFIG_MAGIC = 0xA9020000
 HEALTH_CONFIG_OFFSET = DEFAULT_ROM_PROFILE.linker.health_config_offset
 HEALTH_ROM_TITLE = b"KIRBYAM APV2"
+
+
+def health_config_offset(profile: RomProfile = DEFAULT_ROM_PROFILE) -> int:
+    """Return the Vitality config word ROM file offset for *profile*."""
+    return profile.linker.health_config_offset
 
 
 @dataclass(frozen=True)

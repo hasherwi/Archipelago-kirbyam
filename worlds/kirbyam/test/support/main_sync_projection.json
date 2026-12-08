@@ -7994,6 +7994,406 @@
               ]
             }
           ]
+        },
+        {
+          "reason": "Enable dynamic USA/EU ROM profile selection across client validation, auth, and runtime lookups (#96).",
+          "previous_sha256": "d3bb816ce75077b0b20c1f6b11f790506b26ce055f7dbfcdbb010ad951b416c6",
+          "integrated_sha256": "5c48f31af260f5f5bbaa5f0f43c7633c2c2b13986dc32a404decdf1e2414c8e5",
+          "reverse_slices": [
+            {
+              "start": 34,
+              "stop": 37,
+              "current": [
+                "from .rom_profile import (\n",
+                "    DEFAULT_ROM_PROFILE, RomProfile, load_rom_profile_by_game_code, supported_rom_md5s,\n",
+                ")\n"
+              ],
+              "main": [
+                "from .rom_profile import DEFAULT_ROM_PROFILE\n"
+              ]
+            },
+            {
+              "start": 53,
+              "stop": 54,
+              "current": [
+                "from .enemy_ability_data import ability_source_addr_to_key\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 90,
+              "stop": 91,
+              "current": [
+                "_SUPPORTED_ROM_MD5S_LOWER = frozenset(md5.lower() for md5 in supported_rom_md5s())\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 683,
+              "stop": 684,
+              "current": [
+                "        self._rom_profile: RomProfile = DEFAULT_ROM_PROFILE\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1679,
+              "stop": 1724,
+              "current": [
+                "    def _active_rom_profile(self, ctx: Any = None) -> RomProfile:\n",
+                "        candidate = getattr(ctx, \"kirbyam_rom_profile\", None)\n",
+                "        if isinstance(candidate, RomProfile):\n",
+                "            return candidate\n",
+                "        stored = getattr(self, \"_rom_profile\", None)\n",
+                "        if isinstance(stored, RomProfile):\n",
+                "            return stored\n",
+                "        return DEFAULT_ROM_PROFILE\n",
+                "\n",
+                "    def _auth_token_offset(self, ctx: Any = None, *, profile: RomProfile | None = None) -> int | None:\n",
+                "        active = profile if profile is not None else self._active_rom_profile(ctx)\n",
+                "        if active.region == DEFAULT_ROM_PROFILE.region:\n",
+                "            return data.rom_addresses.get(\"gArchipelagoInfo\")\n",
+                "        return active.linker.auth_token_offset\n",
+                "\n",
+                "    def _require_auth_token_offset(self, ctx: Any = None) -> int:\n",
+                "        auth_addr = self._auth_token_offset(ctx)\n",
+                "        if auth_addr is None:\n",
+                "            raise KeyError(\"gArchipelagoInfo\")\n",
+                "        return auth_addr\n",
+                "\n",
+                "    def _health_config_offset(self, ctx: Any = None) -> int:\n",
+                "        active = self._active_rom_profile(ctx)\n",
+                "        if active.region == DEFAULT_ROM_PROFILE.region:\n",
+                "            return HEALTH_CONFIG_OFFSET\n",
+                "        return active.linker.health_config_offset\n",
+                "\n",
+                "    def _room_props_rom_base(self, ctx: Any = None) -> int:\n",
+                "        active = self._active_rom_profile(ctx)\n",
+                "        if active.region == DEFAULT_ROM_PROFILE.region:\n",
+                "            return _ROOM_PROPS_ROM_BASE\n",
+                "        return active.room_props_offset\n",
+                "\n",
+                "    def _kirby_task_callback(self, ctx: Any = None) -> int:\n",
+                "        active = self._active_rom_profile(ctx)\n",
+                "        if active.region == DEFAULT_ROM_PROFILE.region:\n",
+                "            return _KIRBY_TASK_CALLBACK\n",
+                "        return active.kirby_task_callback\n",
+                "\n",
+                "    def _ability_source_addr_to_key(self, ctx: Any = None) -> dict[int, str]:\n",
+                "        active = self._active_rom_profile(ctx)\n",
+                "        if active.region == DEFAULT_ROM_PROFILE.region:\n",
+                "            return _ABILITY_SOURCE_ADDR_TO_KEY\n",
+                "        return ability_source_addr_to_key(active)\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1726,
+              "stop": 1727,
+              "current": [
+                "        auth_addr = self._auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses.get(\"gArchipelagoInfo\")\n"
+              ]
+            },
+            {
+              "start": 1741,
+              "stop": 1742,
+              "current": [
+                "        auth_addr = self._auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses.get(\"gArchipelagoInfo\")\n"
+              ]
+            },
+            {
+              "start": 1909,
+              "stop": 1911,
+              "current": [
+                "        auth_addr = self._auth_token_offset(ctx)\n",
+                "        guard = (auth_addr, auth, \"ROM\") if auth is not None and auth_addr is not None else None\n"
+              ],
+              "main": [
+                "        guard = (data.rom_addresses[\"gArchipelagoInfo\"], auth, \"ROM\") if auth is not None else None\n"
+              ]
+            },
+            {
+              "start": 1938,
+              "stop": 1938,
+              "current": [],
+              "main": [
+                "        from .rom import KirbyAmProcedurePatch\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 1945,
+              "stop": 1946,
+              "current": [
+                "        if isinstance(rom_hash, str) and rom_hash.lower() in _SUPPORTED_ROM_MD5S_LOWER:\n"
+              ],
+              "main": [
+                "        if isinstance(rom_hash, str) and rom_hash.lower() == KirbyAmProcedurePatch.hash.lower():\n"
+              ]
+            },
+            {
+              "start": 1968,
+              "stop": 1970,
+              "current": [
+                "            profile = load_rom_profile_by_game_code(game_code, maker_code)\n",
+                "            if profile is None:\n"
+              ],
+              "main": [
+                "            if (\n",
+                "                game_code != EXPECTED_ROM_GAME_CODE\n",
+                "                or maker_code != EXPECTED_ROM_MAKER_CODE\n",
+                "            ):\n"
+              ]
+            },
+            {
+              "start": 1988,
+              "stop": 1990,
+              "current": [
+                "            config_offset = profile.linker.health_config_offset\n",
+                "            config_raw = (await runtime.read(ctx.bizhawk_ctx, [(config_offset, 4, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "            config_raw = (await runtime.read(ctx.bizhawk_ctx, [(HEALTH_CONFIG_OFFSET, 4, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 1997,
+              "stop": 1998,
+              "current": [
+                "        auth_addr = self._auth_token_offset(ctx, profile=profile)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses.get(\"gArchipelagoInfo\")\n"
+              ]
+            },
+            {
+              "start": 1999,
+              "stop": 2003,
+              "current": [
+                "            self._log_client(\n",
+                "                \"error\",\n",
+                "                \"KirbyAM: missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json\",\n",
+                "            )\n"
+              ],
+              "main": [
+                "            self._log_client(\"error\", \"KirbyAM: missing rom address 'gArchipelagoInfo' in worlds/kirbyam/data/addresses.json\")\n"
+              ]
+            },
+            {
+              "start": 2030,
+              "stop": 2031,
+              "current": [
+                "        main_hook_offset = profile.main_hook_offset\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2032,
+              "stop": 2033,
+              "current": [
+                "            hook_bytes = (await runtime.read(ctx.bizhawk_ctx, [(main_hook_offset, 4, \"ROM\")]))[0]\n"
+              ],
+              "main": [
+                "            hook_bytes = (await runtime.read(ctx.bizhawk_ctx, [(_MAIN_HOOK_OFFSET, 4, \"ROM\")]))[0]\n"
+              ]
+            },
+            {
+              "start": 2036,
+              "stop": 2040,
+              "current": [
+                "                    \"KirbyAM: main hook callsite at 0x%06X is not patched with a Thumb BL (found=%s). \"\n",
+                "                    \"Refusing to claim this ROM.\",\n",
+                "                    main_hook_offset,\n",
+                "                    bytes(hook_bytes).hex(\" \"),\n"
+              ],
+              "main": [
+                "                    \"KirbyAM: main hook callsite at 0x%06X is not patched with a Thumb BL (found=%s). Refusing to claim this ROM.\",\n",
+                "                    _MAIN_HOOK_OFFSET,\n",
+                "                    bytes(hook_bytes).hex(\" \")\n"
+              ]
+            },
+            {
+              "start": 2073,
+              "stop": 2075,
+              "current": [
+                "        self._rom_profile = profile\n",
+                "        ctx.kirbyam_rom_profile = profile\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2076,
+              "stop": 2077,
+              "current": [
+                "        self._log_client(\"info\", \"KirbyAM: ROM validated (%s).\", profile.region.upper())\n"
+              ],
+              "main": [
+                "        self._log_client(\"info\", \"KirbyAM: ROM validated.\")\n"
+              ]
+            },
+            {
+              "start": 2087,
+              "stop": 2088,
+              "current": [
+                "        auth_addr = self._auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses.get(\"gArchipelagoInfo\")\n"
+              ]
+            },
+            {
+              "start": 2182,
+              "stop": 2184,
+              "current": [
+                "            auth_addr = self._require_auth_token_offset(ctx)\n",
+                "            identity_probes = [(0xA0, 12, \"ROM\"), (self._health_config_offset(ctx), 4, \"ROM\"),\n"
+              ],
+              "main": [
+                "            auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n",
+                "            identity_probes = [(0xA0, 12, \"ROM\"), (HEALTH_CONFIG_OFFSET, 4, \"ROM\"),\n"
+              ]
+            },
+            {
+              "start": 2658,
+              "stop": 2659,
+              "current": [
+                "                room_props_addr = self._room_props_rom_base(ctx) + destination_room * _ROOM_PROPS_STRIDE\n"
+              ],
+              "main": [
+                "                room_props_addr = _ROOM_PROPS_ROM_BASE + destination_room * _ROOM_PROPS_STRIDE\n"
+              ]
+            },
+            {
+              "start": 2744,
+              "stop": 2746,
+              "current": [
+                "        ability_map = self._ability_source_addr_to_key(ctx)\n",
+                "        enemy_name = ability_map.get(source_addr)\n"
+              ],
+              "main": [
+                "        enemy_name = _ABILITY_SOURCE_ADDR_TO_KEY.get(source_addr)\n"
+              ]
+            },
+            {
+              "start": 2747,
+              "stop": 2748,
+              "current": [
+                "            enemy_name = ability_map.get(normalized_source_addr)\n"
+              ],
+              "main": [
+                "            enemy_name = _ABILITY_SOURCE_ADDR_TO_KEY.get(normalized_source_addr)\n"
+              ]
+            },
+            {
+              "start": 3175,
+              "stop": 3176,
+              "current": [
+                "        if (int.from_bytes(header[8:12], \"little\") != self._kirby_task_callback(ctx)\n"
+              ],
+              "main": [
+                "        if (int.from_bytes(header[8:12], \"little\") != _KIRBY_TASK_CALLBACK\n"
+              ]
+            },
+            {
+              "start": 3589,
+              "stop": 3590,
+              "current": [
+                "        auth_addr = self._require_auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ]
+            },
+            {
+              "start": 4184,
+              "stop": 4185,
+              "current": [
+                "            auth_addr = self._require_auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "            auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ]
+            },
+            {
+              "start": 4219,
+              "stop": 4220,
+              "current": [
+                "        auth_addr = self._require_auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ]
+            },
+            {
+              "start": 4429,
+              "stop": 4432,
+              "current": [
+                "        rom_doors_idx_addr = (\n",
+                "            self._room_props_rom_base(ctx) + native_room_id * _ROOM_PROPS_STRIDE + _ROOM_PROPS_DOORS_IDX_OFFSET\n",
+                "        )\n"
+              ],
+              "main": [
+                "        rom_doors_idx_addr = _ROOM_PROPS_ROM_BASE + native_room_id * _ROOM_PROPS_STRIDE + _ROOM_PROPS_DOORS_IDX_OFFSET\n"
+              ]
+            },
+            {
+              "start": 4831,
+              "stop": 4832,
+              "current": [
+                "        auth_addr = self._require_auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ]
+            },
+            {
+              "start": 5335,
+              "stop": 5336,
+              "current": [
+                "                    auth_addr = self._auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "                    auth_addr = data.rom_addresses.get(\"gArchipelagoInfo\")\n"
+              ]
+            },
+            {
+              "start": 5416,
+              "stop": 5417,
+              "current": [
+                "                    auth_addr = self._require_auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "                    auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ]
+            },
+            {
+              "start": 5563,
+              "stop": 5564,
+              "current": [
+                "        auth_addr = self._require_auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ]
+            },
+            {
+              "start": 5661,
+              "stop": 5662,
+              "current": [
+                "        auth_addr = self._require_auth_token_offset(ctx)\n"
+              ],
+              "main": [
+                "        auth_addr = data.rom_addresses[\"gArchipelagoInfo\"]\n"
+              ]
+            }
+          ]
         }
       ]
     },

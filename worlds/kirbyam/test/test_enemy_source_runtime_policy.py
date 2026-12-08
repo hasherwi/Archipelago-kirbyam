@@ -7,6 +7,7 @@ import struct
 import subprocess
 from dataclasses import replace
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -17,7 +18,9 @@ from .. import enemy_ability_runtime_patch as runtime_patch
 
 @pytest.mark.parametrize("mode", [0, 1, 2])
 @pytest.mark.parametrize("bosses,minibosses,passive", tuple(itertools.product([False, True], repeat=3)))
-def test_source_bitmap_matches_option_exclusions(mode, bosses, minibosses, passive):
+def test_source_bitmap_matches_option_exclusions(
+    mode: int, bosses: bool, minibosses: bool, passive: bool,
+) -> None:
     policy = build_enemy_copy_ability_policy(
         random.Random(908), mode, bosses, minibosses,
         include_passive_enemies=passive,
@@ -27,7 +30,7 @@ def test_source_bitmap_matches_option_exclusions(mode, bosses, minibosses, passi
     magic, *words = struct.unpack("<9I", encoded)
     assert magic == 0x41534501
     actual = {i for i in range(256) if words[i // 32] & (1 << (i % 32))}
-    addresses = set()
+    addresses: set[int] = set()
     for source in ABILITY_SOURCES:
         enabled = mode != 0
         enabled &= source.kind != "enemy" or source.can_be_swallowed
@@ -42,7 +45,7 @@ def test_source_bitmap_matches_option_exclusions(mode, bosses, minibosses, passi
 
 
 @pytest.mark.parametrize("address", [0x35164D, 0x35164F, 0x35164E - 24, 0x35164E + 256 * 24])
-def test_source_bitmap_rejects_unverified_addresses(monkeypatch, address):
+def test_source_bitmap_rejects_unverified_addresses(monkeypatch: pytest.MonkeyPatch, address: int) -> None:
     source = replace(ABILITY_SOURCES[0], addresses=(address,))
     monkeypatch.setattr(runtime_patch, "ABILITY_SOURCES", (source,))
     policy = build_enemy_copy_ability_policy(
@@ -52,7 +55,7 @@ def test_source_bitmap_rejects_unverified_addresses(monkeypatch, address):
         runtime_patch.build_enemy_source_runtime_config(policy)
 
 
-def test_native_source_bitmap_boundaries_and_legacy_callers(tmp_path):
+def test_native_source_bitmap_boundaries_and_legacy_callers(tmp_path: Path) -> None:
     compiler = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
     if compiler is None:
         pytest.skip("no host C compiler available")
@@ -108,7 +111,7 @@ int main(void) {
 
 @pytest.mark.parametrize("flags", [None, (False, False, False), (True, True, True),
                                    (True, False, False)])
-def test_rom_tokens_embed_exact_source_policy(flags):
+def test_rom_tokens_embed_exact_source_policy(flags: tuple[bool, bool, bool] | None) -> None:
     from worlds.Files import APTokenTypes
     from ..rom import write_tokens
     from .test_rom_tokens import _DummyPatch, _make_world
@@ -124,7 +127,7 @@ def test_rom_tokens_embed_exact_source_policy(flags):
         )
         world._enemy_copy_ability_policy = policy
     patch = _DummyPatch()
-    write_tokens(world, patch)
+    write_tokens(cast(Any, world), cast(Any, patch))
     source_tokens = [token for token in patch.token_writes
                      if token[1] == runtime_patch.ENEMY_SOURCE_CONFIG_ROM_OFFSET]
     expected = runtime_patch.build_enemy_source_runtime_config(policy or {"mode": 0})
@@ -133,17 +136,17 @@ def test_rom_tokens_embed_exact_source_policy(flags):
         assert expected == (0x41534501).to_bytes(4, "little") + bytes(32)
 
 
-def test_rom_base_validation_precedes_seed_tokens():
+def test_rom_base_validation_precedes_seed_tokens() -> None:
     from ..rom import KirbyAmProcedurePatch
 
     steps = [name for name, _arguments in KirbyAmProcedurePatch.procedure]
-    assert steps.index("apply_bsdiff4") < steps.index("validate_enemy_source_base")
+    assert steps.index("apply_regional_base_patch") < steps.index("validate_enemy_source_base")
     assert steps.index("validate_enemy_source_base") < steps.index("apply_tokens")
 
 
 @pytest.mark.parametrize("mutation", ["none", "stale", "truncated", "version", "bitmap", "seeded"])
-def test_rom_base_marker_requires_exact_legacy_placeholder(mutation):
-    from ..rom import KirbyAmPatchExtension
+def test_rom_base_marker_requires_exact_legacy_placeholder(mutation: str) -> None:
+    from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch
 
     offset = runtime_patch.ENEMY_SOURCE_CONFIG_ROM_OFFSET
     rom = bytearray(offset + 36)
@@ -159,14 +162,15 @@ def test_rom_base_marker_requires_exact_legacy_placeholder(mutation):
     elif mutation == "seeded":
         rom[offset:offset + 4] = (0x41534501).to_bytes(4, "little")
     raw = bytes(rom)
+    patch = KirbyAmProcedurePatch()
     if mutation == "none":
-        assert KirbyAmPatchExtension.validate_enemy_source_base(None, raw) is raw
+        assert KirbyAmPatchExtension.validate_enemy_source_base(patch, raw) is raw
     else:
         with pytest.raises(ValueError, match="Enemy source config marker missing"):
-            KirbyAmPatchExtension.validate_enemy_source_base(None, raw)
+            KirbyAmPatchExtension.validate_enemy_source_base(patch, raw)
 
 
-def test_shuffled_native_overwrite_regression(tmp_path):
+def test_shuffled_native_overwrite_regression(tmp_path: Path) -> None:
     """Run production C resolver against state resets and excluded callers."""
     compiler = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
     if compiler is None:
@@ -184,7 +188,7 @@ def test_shuffled_native_overwrite_regression(tmp_path):
     assert executed.returncode == 0, f"native policy check line: {executed.returncode}"
 
 
-def test_shuffled_resolution_precedes_authoritative_gate():
+def test_shuffled_resolution_precedes_authoritative_gate() -> None:
     payload = (Path(__file__).resolve().parents[1] / "kirby_ap_payload" / "ap_payload.c").read_text()
     request = payload.split("void ap_on_request_copy_ability_transition_c(", 1)[1]
     request = request.split("KIRBY_REQUEST_ABILITY_TRANSITION_FN(kirby, rewritten_flags);", 1)[0]

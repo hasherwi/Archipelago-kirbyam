@@ -4,7 +4,7 @@ from typing import Any
 
 from . import runtime_session as runtime
 from .copy_room_protocol import (
-    AUTH_TOKEN_OFFSET, COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot,
+    COPY_ROOM_CONTEXT_ADDRESS, _session, copy_room_slot_version, decode_copy_room_snapshot, rom_auth_token_offset,
 )
 from .rom_profile import DEFAULT_ROM_PROFILE
 
@@ -39,13 +39,14 @@ async def poll_goal_games(ctx: Any) -> set[int] | None:
         return None
     if len(auth) != 16:
         return None
+    auth_offset = rom_auth_token_offset(ctx)
     raw = await runtime.read(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
         (COPY_ROOM_CONTEXT_ADDRESS, 36, 'System Bus'),
-        (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (AUTH_TOKEN_OFFSET, 16, 'ROM'),
+        (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (auth_offset, 16, 'ROM'),
     ])
     fence = await runtime.read(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
         (COPY_ROOM_CONTEXT_ADDRESS, 12, 'System Bus'),
-        (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (AUTH_TOKEN_OFFSET, 16, 'ROM'),
+        (GOAL_RECORD_ADDRESS, 20, 'System Bus'), (auth_offset, 16, 'ROM'),
     ])
     if (session != _session(ctx) or ctx.slot_data is not slot
             or getattr(ctx, "server", None) is not server

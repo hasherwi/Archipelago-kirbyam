@@ -73,6 +73,7 @@ from .options import (
     validate_generation_options,
 )
 from .rom import KirbyAmProcedurePatch, write_tokens
+from .rom_profile import all_rom_profiles, base_patch_member_name, base_patch_resource_path
 
 if TYPE_CHECKING:
     from NetUtils import MultiData
@@ -112,15 +113,14 @@ class KirbyAmWebWorld(WebWorld):
 
 class KirbyAmSettings(settings.Group):
     class KirbyAmRomFile(settings.UserFilePath):
-        """File name of your USA Kirby & The Amazing Mirror ROM"""
+        """File name of your USA or European Kirby & The Amazing Mirror ROM"""
         description = "Kirby & The Amazing Mirror ROM File"
-        copy_to = "Kirby & The Amazing Mirror (USA).gba"
+        copy_to = "Kirby & The Amazing Mirror.gba"
 
-        # Validate the ROM hash
-        hash_obj = KirbyAmProcedurePatch.hash
-        if hash_obj is None:
-            raise RuntimeError("KirbyAmProcedurePatch.hash is missing")
-        md5s = [hash_obj]
+        # Validate the ROM hash against all supported regional base ROMs
+        md5s = list(KirbyAmProcedurePatch.hashes)
+        if not md5s:
+            raise RuntimeError("KirbyAmProcedurePatch.hashes is missing")
 
     rom_file: KirbyAmRomFile = KirbyAmRomFile(KirbyAmRomFile.copy_to)
 
@@ -1194,17 +1194,17 @@ class KirbyAmWorld(World):
 
     def generate_output(self, output_directory: str) -> None:
         try:
-            # Load USA base patch data from package resources
-            patch_data = pkgutil.get_data(__name__, "data/base_patch_usa.bsdiff4")
-            if patch_data is None:
-                raise FileNotFoundError(
-                    "Missing resource 'data/base_patch_usa.bsdiff4' in the kirbyam package/apworld. "
-                    "Ensure it is included when packaging."
-                )
-
-            # Create procedure patch
+            # Create procedure patch bundling every supported regional base patch
             patch = KirbyAmProcedurePatch(player=self.player, player_name=self.player_name)
-            patch.write_file("base_patch.bsdiff4", patch_data)
+            for profile in all_rom_profiles():
+                resource_path = base_patch_resource_path(profile.region)
+                patch_data = pkgutil.get_data(__name__, resource_path)
+                if patch_data is None:
+                    raise FileNotFoundError(
+                        f"Missing resource '{resource_path}' in the kirbyam package/apworld. "
+                        "Ensure it is included when packaging."
+                    )
+                patch.write_file(base_patch_member_name(profile.region), patch_data)
             write_tokens(self, patch, filled_locations=self.multiworld.get_locations(self.player))
 
             # Write the patch file

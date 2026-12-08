@@ -5,11 +5,25 @@ from __future__ import annotations
 import json
 import pkgutil
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Iterable, Mapping
 
-from .rom_profile import DEFAULT_ROM_PROFILE
+from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile
 
 ENEMY_ABILITY_TABLE_BASE_OFFSET = DEFAULT_ROM_PROFILE.table_offset("enemy_ability_table_base_offset")
+
+
+def enemy_ability_table_base_offset(profile: RomProfile = DEFAULT_ROM_PROFILE) -> int:
+    """Return the Object2 enemy copy-ability table base ROM offset for *profile*."""
+    return profile.enemy_ability_table_base_offset
+
+
+def translate_enemy_ability_address(address: int, profile: RomProfile = DEFAULT_ROM_PROFILE) -> int:
+    """Translate a canonical USA enemy ability table offset to *profile*."""
+    index, remainder = divmod(address - ENEMY_ABILITY_TABLE_BASE_OFFSET, 24)
+    if remainder or not 0 <= index < 256:
+        raise ValueError(f"Unverified enemy source table address: {address:#x}")
+    return profile.enemy_ability_table_base_offset + index * 24
 
 
 @dataclass(frozen=True)
@@ -289,3 +303,17 @@ for source_key, raw_entry in _ENEMY_DATA.items():  # noqa: C901
     )
 
 ABILITY_SOURCES: tuple[AbilitySource, ...] = tuple(_ability_sources)
+
+
+@lru_cache(maxsize=8)
+def _ability_source_addr_to_key_for_base(base_offset: int) -> dict[int, str]:
+    return {
+        base_offset + (address - ENEMY_ABILITY_TABLE_BASE_OFFSET): source.key
+        for source in ABILITY_SOURCES
+        for address in source.addresses
+    }
+
+
+def ability_source_addr_to_key(profile: RomProfile = DEFAULT_ROM_PROFILE) -> dict[int, str]:
+    """Return the regional enemy ability source ROM offset -> source key map."""
+    return _ability_source_addr_to_key_for_base(profile.enemy_ability_table_base_offset)
