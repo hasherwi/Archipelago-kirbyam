@@ -37,6 +37,7 @@ def short_peg_graphs(target_id: str, area_keys: bool) -> tuple[TraversalGraph, .
     record = SPECIAL_ROUTE_PROFILES["short_peg_witnesses"].get(target_id)
     if record is None:
         return ()
+
     def apply_equipment_alternative(witness: dict[str, Any], alternative: dict[str, Any], *, fixed: bool) -> None:
         old, new = alternative["replaces"], alternative["ability"]
         changed = 0
@@ -99,9 +100,10 @@ def peg_witness_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalG
 def assignment_has_peg_witness(
     row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False, area_keys: bool = False,
 ) -> bool:
-    unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
+    carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
     graphs = peg_witness_graphs(row, area_keys)
-    return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False, advanced=unrestricted)
+    return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
+                              advanced=advanced, enforce_carry_limit=carry_limited)
                for graph in graphs)
 
 
@@ -115,11 +117,12 @@ def install_peg_rules(world: Any) -> None:
     gating = world._ability_gating_enabled()
     advanced = advanced_traversal_enabled(world)
     for row in PEG_ROUTES:
-        unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
+        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
         graphs = peg_witness_graphs(row, world._area_keys_enabled())
         all_items = witness_items(graphs)
         if requires_all_traversal_witnesses(world) and not any(
-            graph_succeeds(graph, policy, all_items, gating, retries=True, advanced=unrestricted)
+            graph_succeeds(graph, policy, all_items, gating, retries=True,
+                           advanced=advanced, enforce_carry_limit=carry_limited)
             for graph in graphs
         ):
             raise ValueError(
@@ -136,4 +139,5 @@ def install_peg_rules(world: Any) -> None:
                 target = world.multiworld.get_location(location_data.label, world.player)
             except KeyError:
                 continue
-        add_rule(target, witness_access_rule(world, policy, graphs, gating, retries=True, advanced=unrestricted))
+        add_rule(target, witness_access_rule(world, policy, graphs, gating, retries=True,
+                                             advanced=advanced, enforce_carry_limit=carry_limited))

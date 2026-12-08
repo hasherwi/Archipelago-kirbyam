@@ -18,7 +18,9 @@ from .data import SOURCE_SCOPE_CATALOG, LocationCategory, data
 from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
 from .enemy_health_scaling import ENEMY_HEALTH_MULTIPLIER_MAX, ENEMY_HEALTH_MULTIPLIER_MIN
 from .health import HEALTH_MAX, HEALTH_MIN
-from .traversal import CAPABILITY_ABILITIES, SourcePolicy, TraversalGraph, compile_traversal_graph
+from .traversal import (
+    CAPABILITY_ABILITIES, SourcePolicy, TraversalGraph, compile_traversal_graph, graph_is_advanced_only,
+)
 
 
 HUB_SWITCH_LABELS = tuple(row.label for row in data.locations.values()
@@ -684,6 +686,11 @@ def room_traversal_graph(target_id: str, witness: str, area_keys: bool = False) 
                               advanced=witness in row.get("advanced_graphs", ()), require_inventory=True)
 
 
+def is_advanced_witness(row: Mapping[str, Any], witness: str, graph: TraversalGraph) -> bool:
+    """Whether a witness requires Advanced Logic via explicit marker, ability tier, or Central Master carry."""
+    return graph_is_advanced_only(graph, explicit_advanced=witness in row.get("advanced_graphs", ()))
+
+
 def _bare_graph_reachable(graph: TraversalGraph, *, ignore_attacks: bool) -> set[str]:
     """Conservative topology check, ignoring items, equipment and object state."""
     reached = {start.node for start in graph.starts}
@@ -754,13 +761,12 @@ def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | No
     _, source_sets, graph_parts = _room_catalog()
     graphs = _validate_graphs(row, source_sets, graph_parts, require_inventory=True)
 
-    advanced_graphs = set(row.get("advanced_graphs", ()))
     all_abilities: set[str] = set()
     standard_abilities: set[str] = set()
     for name, graph in graphs.items():
         attacks = _room16_witness_attacks(graph, source_key)
         all_abilities.update(attacks)
-        if name not in advanced_graphs:
+        if not is_advanced_witness(row, name, graph):
             standard_abilities.update(attacks)
 
     if all_abilities != set(declared) or len(declared) != len(all_abilities) or not standard_abilities:

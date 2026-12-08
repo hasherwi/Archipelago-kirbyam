@@ -1571,10 +1571,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ],
       "graph_parts": {
@@ -2496,10 +2493,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ],
       "graph_parts": {
@@ -4641,10 +4635,7 @@
                 "ability": "Crash"
               }
             }
-          },
-          "advanced_graphs": [
-            "lower_entry_crash"
-          ]
+          }
         }
       ]
     }
@@ -5880,10 +5871,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ]
     }
@@ -10781,10 +10769,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         },
         {
           "id": "metal_742_lower_to_warp",
@@ -11382,10 +11367,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ]
     },
@@ -15467,25 +15449,20 @@
   "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST": {
     "permission_progression_routes": {
       "mustard_advanced_crash": {
-        "all_of": [
-          "advanced_logic",
+        "any_of": [
           {
-            "any_of": [
+            "guaranteed_source": "FOLEY"
+          },
+          {
+            "guaranteed_source": "HOT_HEAD"
+          },
+          {
+            "all_of": [
               {
-                "guaranteed_source": "FOLEY"
+                "guaranteed_source": "TWISTER"
               },
               {
-                "guaranteed_source": "HOT_HEAD"
-              },
-              {
-                "all_of": [
-                  {
-                    "guaranteed_source": "TWISTER"
-                  },
-                  {
-                    "check_exists": "MAJOR_CHEST_MUSTARD_MOUNTAIN"
-                  }
-                ]
+                "check_exists": "MAJOR_CHEST_MUSTARD_MOUNTAIN"
               }
             ]
           }
@@ -16638,7 +16615,6 @@
             }
           ],
           "advanced_graphs": [
-            "hub4_crash_entry",
             "hub4_fighter_1hp_entry",
             "hub4_kibble_fighter_1hp_entry"
           ]
@@ -17615,10 +17591,7 @@
                 }
               },
               "required_for_generation": false,
-              "optional_route_evidence": "The independently accessible Batafire/right approach reaches native300 right half, the same physical room check, and a separate ordinary door to boss324. No AP check is exclusive to the cannon-left half; never expose opposite-side statues.",
-              "advanced_graphs": [
-                "cannon_entry_crash"
-              ]
+              "optional_route_evidence": "The independently accessible Batafire/right approach reaches native300 right half, the same physical room check, and a separate ordinary door to boss324. No AP check is exclusive to the cannon-left half; never expose opposite-side statues."
             }
           ]
         }
@@ -17626,17 +17599,12 @@
     },
     "permission_progression_routes": {
       "fuse_323_crash_cannon": {
-        "all_of": [
-          "advanced_logic",
-          {
-            "reviewed_graph_sources": {
-              "target": "fuse_323",
-              "witnesses": [
-                "cannon_entry_crash"
-              ]
-            }
-          }
-        ]
+        "reviewed_graph_sources": {
+          "target": "fuse_323",
+          "witnesses": [
+            "cannon_entry_crash"
+          ]
+        }
       }
     }
   },
@@ -18198,10 +18166,6 @@
               ]
             }
           },
-          "advanced_graphs": [
-            "hub4_crash_entry",
-            "hub4_magic_entry"
-          ],
           "conditional_routes": [
             {
               "contract": "mustard_room_4_16_stock_statue_ufo",
@@ -18773,14 +18737,6 @@
               "from_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_15",
               "to_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_16"
             }
-          }
-        ]
-      },
-      "mustard_4_16_advanced_source": {
-        "all_of": [
-          "advanced_logic",
-          {
-            "route": "mustard_4_16_local_source"
           }
         ]
       }
@@ -20956,7 +20912,6 @@
       },
       "olive_goal_2_crash": {
         "all_of": [
-          "advanced_logic",
           {
             "physical_minor_check": "MINOR_CHEST_MUSIC_NOTE_10"
           },
@@ -21653,7 +21608,6 @@
           "advanced_graphs": [
             "generated_ice",
             "fire_entry",
-            "crash_entry",
             "fighter_1hp_entry"
           ]
         }
@@ -22380,26 +22334,18 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "upper_entry_crash"
-          ]
+          }
         }
       ]
     },
     "permission_progression_routes": {
       "fuse_827_crash_cannon": {
-        "all_of": [
-          "advanced_logic",
-          {
-            "reviewed_graph_sources": {
-              "target": "fuse_827",
-              "witnesses": [
-                "upper_entry_crash"
-              ]
-            }
-          }
-        ]
+        "reviewed_graph_sources": {
+          "target": "fuse_827",
+          "witnesses": [
+            "upper_entry_crash"
+          ]
+        }
       }
     }
   },
@@ -24439,10 +24385,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ],
       "source_sets": {
@@ -25361,10 +25304,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ],
       "graph_parts": {
@@ -26195,10 +26135,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ],
       "graph_parts": {
@@ -27320,10 +27257,7 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "central_master"
-          ]
+          }
         }
       ]
     }
@@ -29035,26 +28969,18 @@
                 }
               ]
             }
-          },
-          "advanced_graphs": [
-            "local_crash"
-          ]
+          }
         }
       ]
     },
     "permission_progression_routes": {
       "fuse_502_crash_cannon": {
-        "all_of": [
-          "advanced_logic",
-          {
-            "reviewed_graph_sources": {
-              "target": "fuse_502",
-              "witnesses": [
-                "local_crash"
-              ]
-            }
-          }
-        ]
+        "reviewed_graph_sources": {
+          "target": "fuse_502",
+          "witnesses": [
+            "local_crash"
+          ]
+        }
       }
     }
   },

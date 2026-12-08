@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Finite generated equipment joins the existing arena suffix only in Advanced."""
 from copy import deepcopy
 from dataclasses import replace
@@ -70,7 +72,7 @@ def test_physical_lifetime_and_finite_resources_remain_required(mutation):
 
 def test_standard_excludes_the_generated_graph():
     row = next(r for r in room_traversal_targets('block') if r['id'] == TARGET)
-    assert row['advanced_graphs'] == [WITNESS, 'fire_entry', 'crash_entry', 'fighter_1hp_entry']
+    assert row['advanced_graphs'] == [WITNESS, 'fire_entry', 'fighter_1hp_entry']
     assert len(target_graphs(row, False)) == 4
     assert len(target_graphs(row, False, advanced=True)) == 8
     assert all(not any(p.lifetime == LIFE for p in g.placements) for g in target_graphs(row, False))

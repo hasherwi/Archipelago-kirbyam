@@ -5,12 +5,13 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import Any
 
 from ..conditional_routes import CANDY_FUSE
 from ..data import data
 from ..rules import (_PENDING_ROOM_ABILITY_REQUIREMENTS, _ROOM_ABILITY_GATE_RULES,
                      normal_movement_satisfies_requirement)
-from ..traversal_data import _room_catalog
+from ..traversal_data import _room_catalog, is_advanced_witness, room_traversal_graph
 from .audit_legacy_ability_surfaces import classify, tokens
 from .audit_room_topology import DOOR_INVENTORY, build_inventory
 from .build_ranged_target_coverage import build_coverage
@@ -25,7 +26,7 @@ KINDS = {
 }
 
 
-def _target_identity(row: dict) -> tuple[str, str, str]:
+def _target_identity(row: dict[str, Any]) -> tuple[str, str, str]:
     kind = "exit" if row.get("exit") else "location"
     return row["region"], kind, row[kind]
 
@@ -37,10 +38,10 @@ def _target_name(identity: tuple[str, str, str]) -> str:
     return f"`{owner.removeprefix('REGION_')}` → {dest}"
 
 
-def audit() -> str:
+def _collect_audit_targets() -> tuple[dict[str, dict[tuple[str, str, str], str]], dict[str, list[dict[str, Any]]]]:
     all_targets, _, _ = _room_catalog()
-    compact = defaultdict(dict)
-    targets = defaultdict(list)
+    compact: dict[str, dict[tuple[str, str, str], str]] = defaultdict(dict)
+    targets: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in all_targets:
         family = "fuse" if row["id"] == CANDY_FUSE_FALLBACK else row["kind"]
         if family in KINDS:
@@ -49,10 +50,15 @@ def audit() -> str:
     for owner, region in data.regions.items():
         for kind, rules in (("exit", region.exit_requirements), ("location", region.location_requirements)):
             for destination, requirement in rules.items():
-                terms = set(tokens(requirement))
+                terms = set(tokens(requirement))  # type: ignore[no-untyped-call]
                 for family, aliases in KINDS.items():
                     if matched := terms & aliases:
                         compact[family][owner, kind, destination] = ", ".join(sorted(matched))
+    return compact, targets
+
+
+def audit() -> str:
+    compact, targets = _collect_audit_targets()
 
     output = [
         "# Metal, peg, fuse, and rope solver targets",
@@ -77,7 +83,7 @@ def audit() -> str:
             if identity in declared:
                 matched.add(identity)
             flags = []
-            if row.get("advanced_graphs"):
+            if any(is_advanced_witness(row, name, room_traversal_graph(row["id"], name)) for name in row["graphs"]):
                 flags.append("has Advanced-only variants")
             if row.get("requires_guaranteed_source") or row.get("requires_any_guaranteed_source"):
                 flags.append("conditional on source policy")
@@ -111,7 +117,7 @@ def audit_generic_blocks() -> str:
     overlay_by_target = defaultdict(list)
     for row in _room_catalog()[0]:
         overlay_by_target[_target_identity(row)].append(row["id"])
-    buckets = {
+    buckets: dict[str, list[Any]] = {
         "Exact catalog overlay": [],
         "Declared Normal alternative (not physical proof)": [],
         "No direct overlay or declared Normal alternative": [],
@@ -119,7 +125,7 @@ def audit_generic_blocks() -> str:
     for owner, region in data.regions.items():
         for kind, rules in (("exit", region.exit_requirements), ("location", region.location_requirements)):
             for destination, requirement in rules.items():
-                if not aliases.intersection(tokens(requirement)):
+                if not aliases.intersection(tokens(requirement)):  # type: ignore[no-untyped-call]
                     continue
                 identity = owner, kind, destination
                 overlays = overlay_by_target.get(identity, [])
@@ -157,7 +163,6 @@ def audit_generic_blocks() -> str:
     return "\n".join(output) + "\n"
 
 
-
 # Review instructions only. Locations, IDs, grants, profiles and graph names
 # come from the production catalogs; this does not install or qualify a rule.
 _FALLBACK_EVIDENCE_NEEDED = {
@@ -182,13 +187,13 @@ _FALLBACK_EVIDENCE_NEEDED = {
 }
 
 
-def _source_contract(source: dict) -> str:
+def _source_contract(source: dict[str, Any]) -> str:
     abilities = source["abilities"] if "abilities" in source else [source["ability"]]
     template = f" ({source['inventory_id']})" if "inventory_id" in source else ""
     return f"`{source['source_key']}`{template}: {', '.join(abilities)}"
 
 
-def _profile_scope(profile: dict) -> str:
+def _profile_scope(profile: dict[str, Any]) -> str:
     activation = profile["activation"]
     scope = []
     if "source_region" in activation:
@@ -213,18 +218,18 @@ def _profile_scope(profile: dict) -> str:
 DATA_ROOT = Path(__file__).resolve().parents[1] / "data"
 
 
-def _index_check_records(rom_sha1: str) -> tuple[dict, dict]:
+def _index_check_records(rom_sha1: str) -> tuple[dict[Any, list[dict[str, Any]]], dict[Any, dict[str, Any]]]:
     """Read native award/door identities from their existing canonical catalogs."""
     chest_data = json.loads((DATA_ROOT / "chest_recovery.json").read_text(encoding="utf-8"))
     goal_data = json.loads((DATA_ROOT / "goal_game_doors.json").read_text(encoding="utf-8"))
     if chest_data["rom_sha1"] != rom_sha1 or goal_data["usa_sha1"] != rom_sha1:
         raise ValueError("Native action endpoint catalogs must use the topology retail ROM")
-    chests = defaultdict(list)
+    chests: dict[Any, list[dict[str, Any]]] = defaultdict(list)
     for chest in chest_data["records"]:
         if location := chest.get("location_key"):
             for room in chest["rooms"]:
                 chests[location, room].append(chest)
-    goals = {}
+    goals: dict[Any, dict[str, Any]] = {}
     for goal in goal_data["goals"]:
         key = goal["location_key"], goal["source_room"]
         if key in goals or not goal["doors"]:
@@ -233,8 +238,12 @@ def _index_check_records(rom_sha1: str) -> tuple[dict, dict]:
     return chests, goals
 
 
-def _physical_check_endpoint(location: str, room: int | None,
-                             chests: dict, goals: dict) -> tuple[str, str]:
+def _physical_check_endpoint(
+    location: str,
+    room: int | None,
+    chests: dict[Any, list[dict[str, Any]]],
+    goals: dict[Any, dict[str, Any]],
+) -> tuple[str, str]:
     key = location, room
     matches = chests.get(key, ())
     goal = goals.get(key)
@@ -259,11 +268,49 @@ def _physical_check_endpoint(location: str, room: int | None,
     return "No exact award record", "No native check endpoint matched this exact key and room"
 
 
+def _native_edge_evidence(
+    edge: dict[str, Any] | None, owner: str, destination: str, native_rooms: dict[str, int | None],
+) -> tuple[str, str]:
+    if not edge or "door_reconciliation" not in edge:
+        if None in (native_rooms.get(owner), native_rooms.get(destination)):
+            status = "One or both endpoints have no native room"
+        elif native_rooms[owner] == native_rooms[destination]:
+            status = "Same native room; no directed port reviewed here"
+        else:
+            status = "No reconciled native port"
+        return status, "no physical port asserted"
+    review = edge["door_reconciliation"]
+    status = review["status"]
+    if status in {"pinned_tile_door", "pinned_tile_group"}:
+        selected = review.get("doors") or [review["door"]]
+        ports = "; ".join(f"{tuple(d['trigger_tile'])} → {tuple(d['arrival_tile'])}" for d in selected)
+        return "Pinned retail tile port", f"{ports}; {review['evidence']}"
+    slots = edge["retail_tile_door_candidates"]
+    candidates = "; ".join(
+        f"{tuple(door['trigger_tile'])} {chr(8594)} {tuple(door['arrival_tile'])}"
+        for door in slots
+    )
+    if "evidence" in review:
+        detail = f"{status.replace('_', ' ')}; {review['evidence']}"
+        if object_port := edge.get("configured_transition_object"):
+            detail += (f"; {object_port['mechanism']} template {object_port['template_address']}"
+                       f" at {tuple(object_port['position_pixels'])} px")
+        if candidates:
+            detail += f"; candidate tile records: {candidates}"
+        return "Reviewed non-tile/parallel record", detail
+    detail = f"{status.replace('_', ' ')}; not a verified physical port"
+    if candidates:
+        detail += f"; candidate tile records: {candidates}"
+    if status == "single_tile_candidate":
+        return "Single retail tile candidate", detail
+    return ("Multiple retail tile candidates" if slots else "No retail tile candidate"), detail
+
+
 def audit_pending_fallbacks() -> str:
     """Identify exact solver fallback surfaces without certifying their physical routes."""
     coverage = build_coverage()
     all_targets = _room_catalog()[0]
-    legacy = classify(coverage["surfaces"], all_targets)
+    legacy = classify(coverage["surfaces"], all_targets)  # type: ignore[no-untyped-call]
     native_rooms = {r["region"]: r["native_room"] for r in coverage["regions"]}
     topology = build_inventory()
     doors = {(edge["from_region"], edge["to_region"]): edge
@@ -282,40 +329,7 @@ def audit_pending_fallbacks() -> str:
         owner, kind, destination = identity
         if kind == "location":
             return _physical_check_endpoint(destination, native_rooms.get(owner), chests, goals)
-        edge = doors.get((owner, destination))
-        if not edge or "door_reconciliation" not in edge:
-            if None in (native_rooms.get(owner), native_rooms.get(destination)):
-                status = "One or both endpoints have no native room"
-            elif native_rooms[owner] == native_rooms[destination]:
-                status = "Same native room; no directed port reviewed here"
-            else:
-                status = "No reconciled native port"
-            return status, "no physical port asserted"
-        review = edge["door_reconciliation"]
-        status = review["status"]
-        if status in {"pinned_tile_door", "pinned_tile_group"}:
-            selected = review.get("doors") or [review["door"]]
-            ports = "; ".join(f"{tuple(d['trigger_tile'])} → {tuple(d['arrival_tile'])}" for d in selected)
-            return "Pinned retail tile port", f"{ports}; {review['evidence']}"
-        slots = edge["retail_tile_door_candidates"]
-        candidates = "; ".join(
-            f"{tuple(door['trigger_tile'])} {chr(8594)} {tuple(door['arrival_tile'])}"
-            for door in slots
-        )
-        if "evidence" in review:
-            detail = f"{status.replace('_', ' ')}; {review['evidence']}"
-            if object_port := edge.get("configured_transition_object"):
-                detail += (f"; {object_port['mechanism']} template {object_port['template_address']}"
-                           f" at {tuple(object_port['position_pixels'])} px")
-            if candidates:
-                detail += f"; candidate tile records: {candidates}"
-            return "Reviewed non-tile/parallel record", detail
-        detail = f"{status.replace('_', ' ')}; not a verified physical port"
-        if candidates:
-            detail += f"; candidate tile records: {candidates}"
-        if status == "single_tile_candidate":
-            return "Single retail tile candidate", detail
-        return ("Multiple retail tile candidates" if slots else "No retail tile candidate"), detail
+        return _native_edge_evidence(doors.get((owner, destination)), owner, destination, native_rooms)
 
     for surface in legacy["surfaces"]:
         has_pending = any(token["token"] in pending for token in surface["tokens"])
@@ -356,9 +370,11 @@ def audit_pending_fallbacks() -> str:
         "Exact overlay; policy conditions may still matter",
     ):
         rows = groups[label]
-        output.extend([f"## {label} ({len(rows)})", "",
-                       "| Door / check | AP-to-native room mapping | Compact expression | Exact overlays | Native port evidence |",
-                       "| --- | --- | --- | --- | --- |"])
+        output.extend([
+            f"## {label} ({len(rows)})", "",
+            "| Door / check | AP-to-native room mapping | Compact expression | Exact overlays | Native port evidence |",
+            "| --- | --- | --- | --- | --- |",
+        ])
         for identity, requirement, overlays in sorted(rows):
             expression = json.dumps(requirement, separators=(",", ": "))
             overlay = ", ".join(f"`{name}`" for name in overlays) or "—"
@@ -378,7 +394,8 @@ def audit_pending_fallbacks() -> str:
                      if row["id"] in fallback_ids]
     for row in fallback_rows:
         identity = _target_identity(row)
-        advanced = set(row.get("advanced_graphs", ()))
+        advanced = {name for name in row["graphs"]
+                    if is_advanced_witness(row, name, room_traversal_graph(row["id"], name))}
         graphs = ", ".join(f"`{name}`" + (" (Advanced-only)" if name in advanced else "")
                            for name in sorted(row["graphs"]))
         output.append(f"| {_target_name(identity)} | {native_label(identity)} | "

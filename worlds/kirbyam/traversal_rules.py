@@ -9,10 +9,11 @@ from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
 from .generation_logging import log_generation_diagnostic
 from .items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME, ABILITY_UNLOCK_NAME_BY_ITEM_ID
+from . import traversal
 from .phone_traversal import phone_alternative_rule
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
-    graph_access_regions, graph_items, has_graph_access, requires_all_traversal_witnesses,
+    graph_access_regions, graph_items, has_graph_access, is_advanced_witness, requires_all_traversal_witnesses,
     room_traversal_graph, room_traversal_target, room_traversal_targets,
 )
 
@@ -36,14 +37,23 @@ def fixed_source_profile_enabled(world: Any, profile_name: str, mode: int) -> bo
 
 
 def target_graphs(row: dict[str, Any], area_keys: bool, *, advanced: bool = False) -> tuple[TraversalGraph, ...]:
-    return tuple(room_traversal_graph(row["id"], witness, area_keys)
-                 for witness in row["graphs"]
-                 if advanced or witness not in row.get("advanced_graphs", ()))
+    explicit_advanced = row.get("advanced_graphs", ())
+    selected: list[TraversalGraph] = []
+    for witness in row["graphs"]:
+        if not advanced and witness in explicit_advanced:
+            continue
+        graph = room_traversal_graph(row["id"], witness, area_keys)
+        if not advanced and is_advanced_witness(row, witness, graph):
+            continue
+        selected.append(graph)
+    return tuple(selected)
 
 
 def graph_succeeds(graph: TraversalGraph, policy: SourcePolicy, owned: frozenset[str], gating: bool,
-                   *, retries: bool, advanced: bool = True) -> bool:
-    result = graph.evaluate(policy, owned, gating, allow_documented_retries=retries, advanced_logic=advanced)
+                   *, retries: bool, advanced: bool = True,
+                   enforce_carry_limit: bool | None = None) -> bool:
+    result = graph.evaluate(policy, owned, gating, allow_documented_retries=retries,
+                            advanced_logic=advanced, enforce_carry_limit=enforce_carry_limit)
     return bool(graph.required_targets) and all(result.reaches(target) for target in graph.required_targets)
 
 
@@ -57,7 +67,8 @@ def witness_items(graphs: tuple[TraversalGraph, ...]) -> frozenset[str]:
 
 def witness_access_rule(
     world: Any, policy: SourcePolicy, graphs: tuple[TraversalGraph, ...], gating: bool, *,
-    retries: bool, advanced: bool = True, shared_route_items: bool = False,
+    retries: bool, advanced: bool = True, enforce_carry_limit: bool | None = None,
+    shared_route_items: bool = False,
 ) -> Callable[[Any], bool]:
     """Compile an OR of independently reachable and satisfied JSON witnesses.
 
@@ -75,7 +86,8 @@ def witness_access_rule(
         owned = frozenset(item for item in all_items if state.has(item, world.player))
         return any(
             has_graph_access(world, state, graph)
-            and graph_succeeds(graph, policy, owned & relevant, gating, retries=retries, advanced=advanced)
+            and graph_succeeds(graph, policy, owned & relevant, gating, retries=retries,
+                               advanced=advanced, enforce_carry_limit=enforce_carry_limit)
             for graph, relevant in candidates
         )
 
@@ -117,8 +129,10 @@ def reviewed_renewable_witness(row: dict[str, Any], policy: SourcePolicy, *, adv
         return False
     for name in witnesses:
         graph = room_traversal_graph(row["id"], name)
-        if graph_succeeds(graph, policy, graph_items(graph), False, retries=True,
-                          advanced=not target_uses_standard_carry_limit(row, advanced=advanced)):
+        if graph_succeeds(
+            graph, policy, graph_items(graph), False, retries=True,
+            advanced=advanced, enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced),
+        ):
             return True
     return False
 
@@ -258,6 +272,8 @@ def _reviewed_graph_source_predicate(world: Any, raw: dict[str, Any], ability: s
 
 
 def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[str, Any]) -> bool:
+    if ability in traversal.ADVANCED_ONLY_ABILITIES and not advanced_traversal_enabled(world):
+        return False
     if clause == "advanced_logic":
         return advanced_traversal_enabled(world)
     kind, value = next(iter(clause.items()))
@@ -289,6 +305,8 @@ def permission_is_progression(world: Any, item_code: int) -> bool:
     if names is None or not world._ability_gating_enabled():
         return False
     ability = ABILITY_UNLOCK_NAME_BY_ITEM_ID[item_code]
+    if ability in traversal.ADVANCED_ONLY_ABILITIES and not advanced_traversal_enabled(world):
+        return False
     return any(_permission_predicate(world, ability, routes[name], routes) for name in names)
 
 
@@ -314,7 +332,8 @@ def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> boo
     return all(
         not target_applies(row, policy) or not row.get("required_for_generation", True)
         or any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
-                              advanced=not target_uses_standard_carry_limit(row, advanced=advanced))
+                              advanced=advanced,
+                              enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced))
                for graph in target_graphs(row, False, advanced=advanced))
         or reviewed_renewable_witness(row, policy, advanced=advanced)
         for row in extra_traversal_targets()
@@ -390,22 +409,24 @@ def install_extra_traversal_rules(world: Any) -> None:
             continue
         graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
                    if applies else ()) + profile_graphs)
-        unrestricted = not target_uses_standard_carry_limit(row, advanced=advanced)
+        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
         required_items = witness_items(graphs)
         if (requires_all_traversal_witnesses(world) and row.get("required_for_generation", True)
-                and not any(graph_succeeds(graph, policy, required_items, gating, retries=True, advanced=unrestricted)
+                and not any(graph_succeeds(graph, policy, required_items, gating, retries=True,
+                                           advanced=advanced, enforce_carry_limit=carry_limited)
                             for graph in graphs)):
             log_generation_diagnostic(
                 world, "required_source_witness_missing", stage="source_rule_installation",
-                target=row["id"], standard_carry_limit=not unrestricted,
+                target=row["id"], standard_carry_limit=carry_limited,
             )
             raise ValueError(
                 f"No reviewed source witness for {row['id']} in mode {policy.mode}; "
                 "unreviewed alternatives are not declared impossible. Try another seed."
             )
 
-        graphs_rule = witness_access_rule(world, policy, graphs, gating,
-                                          retries=True, advanced=unrestricted, shared_route_items=True)
+        graphs_rule = witness_access_rule(world, policy, graphs, gating, retries=True,
+                                          advanced=advanced, enforce_carry_limit=carry_limited,
+                                          shared_route_items=True)
         phone_alt = phone_alternative_rule(world, row["location"]) if row.get("location") else None
         if phone_alt is not None:
             add_rule(target, _or_access_rule(graphs_rule, phone_alt))

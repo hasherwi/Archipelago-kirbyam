@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Merged main/ranged behavior, without claiming new native gameplay evidence."""
 from copy import deepcopy
 from types import SimpleNamespace
@@ -31,7 +33,7 @@ def test_one_installed_goal2_rule_ors_all_four_independent_sources(
     row, = [r for r in room_traversal_targets('block') if r['id'] == TARGET]
     assert 'requires_guaranteed_source' not in row
     assert len(row['graphs']) == 8
-    assert row['advanced_graphs'] == ['generated_ice', 'fire_entry', 'crash_entry', 'fighter_1hp_entry']
+    assert row['advanced_graphs'] == ['generated_ice', 'fire_entry', 'fighter_1hp_entry']
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
     resolver = policy(1, pool=[grant])
     target = SimpleNamespace(access_rule=lambda state: state.base_rule)

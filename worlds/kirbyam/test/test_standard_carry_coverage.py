@@ -6,7 +6,9 @@ import pytest
 
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import ADVANCED_ONLY_ABILITIES, Node, Placement, Position, Route, SourcePolicy, TraversalGraph
-from ..traversal_data import _room_catalog, graph_items, room_traversal_graph, room_traversal_target
+from ..traversal_data import (
+    _room_catalog, graph_items, is_advanced_witness, room_traversal_graph, room_traversal_target,
+)
 from ..traversal_rules import target_applies, target_uses_standard_carry_limit
 
 
@@ -62,11 +64,9 @@ def _stock_carry_audit(area_keys: bool) -> tuple[set[tuple[str, str]], set[tuple
         if not target_applies(row, policy):
             continue
         for witness in row["graphs"]:
-            if witness in row.get("advanced_graphs", ()):
-                continue
             target = row["id"]
             graph = room_traversal_graph(target, witness, area_keys)
-            if not graph.required_targets:
+            if is_advanced_witness(row, witness, graph) or not graph.required_targets:
                 continue
             owned = (graph_items(graph) | permissions) - denied
             unlimited = graph.evaluate(policy, owned, True, advanced_logic=True)

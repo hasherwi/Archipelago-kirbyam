@@ -112,20 +112,8 @@ _ADDED_GRAPHS: dict[str, dict[str, str]] = {
 }
 
 _ADDED_ADVANCED: dict[str, list[str]] = {
-    "metal_557_goal1_tomato": ["central_master"],
-    "metal_176_goal2_drink": ["central_master"],
-    "metal_537_beginning_notes": ["central_master"],
-    "metal_742_sparerib": ["central_master"],
-    "metal_742_lower_to_warp": ["central_master"],
     "switch_310_mustard_map": ["hub4_fighter_1hp_entry", "hub4_kibble_fighter_1hp_entry"],
-    "fuse_323": ["cannon_entry_crash"],
-    "frozen_825_sound_effects": ["crash_entry", "fighter_1hp_entry"],
-    "fuse_827": ["upper_entry_crash"],
-    "metal_205_to_209_top": ["central_master"],
-    "metal_228_chest": ["central_master"],
-    "metal_229_left1up": ["central_master"],
-    "metal_216_chest": ["central_master"],
-    "fuse_502": ["local_crash"],
+    "frozen_825_sound_effects": ["fighter_1hp_entry"],
 }
 
 

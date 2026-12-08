@@ -95,7 +95,7 @@
     "progression_permission": {
       "item": "ABILITY_UNLOCK_MAGIC",
       "routes": [
-        "mustard_4_16_advanced_source"
+        "mustard_4_16_local_source"
       ]
     }
   },

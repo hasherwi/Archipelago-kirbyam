@@ -11,15 +11,18 @@ import hashlib
 import json
 from typing import Any
 
-MARKERS = {'fuse_126': ['lower_entry_crash'],
-           'switch_533_room16': ['hub4_crash_entry', 'hub4_magic_entry'],
-           'switch_310_mustard_map': ['hub4_crash_entry']}
+MARKERS: dict[str, list[str]] = {}
 
 
 ROOM16_POLICY_METADATA = {
     'required_for_generation': False,
     'fail_closed': True,
-    'optional_route_evidence': 'dev-docs/mustard-room15-source-witness.md#all-policy-access-rule-issue-1099; Room15 -> Room17 -> Room18 bypasses Room16 for ordinary progression. Room16 itself is not granted by that bypass; its optional RoomSanity check remains subject to fill/accessibility.',
+    'optional_route_evidence': (
+        'dev-docs/mustard-room15-source-witness.md#all-policy-access-rule-issue-1099; '
+        'Room15 -> Room17 -> Room18 bypasses Room16 for ordinary progression. '
+        'Room16 itself is not granted by that bypass; '
+        'its optional RoomSanity check remains subject to fill/accessibility.'
+    ),
 }
 
 
@@ -29,8 +32,11 @@ def before_advanced_crash(target: dict[str, Any]) -> dict[str, Any]:
         assert result.pop('advanced_graphs') == MARKERS[result['id']]
     elif result['id'] == 'frozen_825_sound_effects' and 'generated_ice' in result['graphs']:
         from .fire825_history import before_fire_target
-        before_fire_target(result)  # Validate the exact later Fire addition without projecting it twice.
-        assert hashlib.sha256(json.dumps(result['graphs']['generated_ice'], sort_keys=True, separators=(',', ':')).encode()).hexdigest() == '951c005dbcb4b76d6718ad4ce4d8847a20758ec485f3245f1e01ab0ccae29058'
+        # Validate the exact later Fire addition without projecting it twice.
+        before_fire_target(result)  # type: ignore[no-untyped-call]
+        expected_ice = '951c005dbcb4b76d6718ad4ce4d8847a20758ec485f3245f1e01ab0ccae29058'
+        encoded_ice = json.dumps(result['graphs']['generated_ice'], sort_keys=True, separators=(',', ':')).encode()
+        assert hashlib.sha256(encoded_ice).hexdigest() == expected_ice
     else:
         assert 'advanced_graphs' not in result
     if result['id'] == 'switch_533_room16':

@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Retained Parasol evidence contracts; these tests do not replay a ROM."""
 
 import hashlib
@@ -134,7 +136,7 @@ _ABILITY_PROGRESSIONS = {
         'olive_goal_2_ice', 'cabbage_chocolate_carry', 'mustard_4_16_local_source',
         'mustard_map_ice', 'carrot_5_13_local_source',
     ),
-    'Magic': ('mustard_4_16_advanced_source',),
+    'Magic': ('mustard_4_16_local_source',),
     'Missile': (
         'cabbage_chocolate_carry', 'candy_9_12_local_source', 'rainbow_1_39_bombar_missile',
         'rainbow_wheel_race_missile',

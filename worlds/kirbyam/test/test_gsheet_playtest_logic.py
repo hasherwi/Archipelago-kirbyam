@@ -14,7 +14,7 @@ from ..data import data, load_json_data
 from ..master_source import CENTRAL_MASTER_PROFILES, CENTRAL_MASTER_SOURCE, CENTRAL_REGION, CENTRAL_RETURN_EVENT
 from ..phone_traversal import BATTERY, PHONE, phone_alternative_rule
 from ..traversal import CAPABILITY_CONSUMED_ABILITIES, compile_traversal_graph
-from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
+from ..traversal_data import graph_items, is_advanced_witness, room_traversal_graph, room_traversal_targets
 from .test_traversal import policy
 
 STANDARD_CENTRAL_MASTER = (
@@ -387,8 +387,9 @@ def test_central_master_standard_tier_included_when_advanced_off(target_id: str)
 @pytest.mark.parametrize('target_id', ADVANCED_CENTRAL_MASTER)
 def test_central_master_advanced_tier_excluded_in_standard(target_id: str) -> None:
     row = _row('metal', target_id)
-    assert 'central_master' in row.get('advanced_graphs', ())
+    assert 'central_master' not in row.get('advanced_graphs', ())
     graph = room_traversal_graph(target_id, 'central_master', True)
+    assert is_advanced_witness(row, 'central_master', graph)
     assert graph not in rules.target_graphs(row, True, advanced=False)
     assert graph in rules.target_graphs(row, True, advanced=True)
     resolver = policy(2, pool=['Beam'], weight=100, statues=False)
@@ -421,8 +422,9 @@ def test_non_throw_metal_targets_exclude_throw(target_id: str) -> None:
 ])
 def test_issue1043_crash_fuse_cannons_are_advanced_only_and_consume_crash(target_id: str, graph_name: str) -> None:
     row = _row('fuse', target_id)
-    assert graph_name in row.get('advanced_graphs', ())
+    assert graph_name not in row.get('advanced_graphs', ())
     graph = room_traversal_graph(target_id, graph_name, True)
+    assert is_advanced_witness(row, graph_name, graph)
     assert graph not in rules.target_graphs(row, True, advanced=False)
     assert graph in rules.target_graphs(row, True, advanced=True)
     assert any(

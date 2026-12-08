@@ -39,6 +39,17 @@ class CentralMasterProfile:
     step_items: tuple[tuple[str, ...], ...]
     step_area_key_items: tuple[tuple[str, ...], ...]
     capability_step: int
+    enforce_carry_limit: bool = True
+
+    @property
+    def carry_transitions(self) -> int:
+        return sum(
+            prev_room != next_room
+            for (_, prev_room), (_, next_room) in zip(self.ordered_compartments, self.ordered_compartments[1:])
+        )
+
+    def exceeds_carry_limit(self, limit: int) -> bool:
+        return self.enforce_carry_limit and self.carry_transitions > limit
 
     def expected_nodes(self) -> dict[str, int]:
         return {self.node_prefix + name: room for name, room in self.ordered_compartments}
@@ -71,6 +82,7 @@ def _build_central_master_profiles() -> dict[str, CentralMasterProfile]:
                 (CARROT_KEY,) if i == 2 else () for i in range(step_count_719)
             ),
             capability_step=step_count_719 - 1,
+            enforce_carry_limit=False,
         )
     }
     for target_id, raw in SPECIAL_ROUTE_PROFILES.get("central_master_routes", {}).items():

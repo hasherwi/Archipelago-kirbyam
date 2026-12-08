@@ -23,8 +23,10 @@ from .enemy_ability_runtime_patch import (
 )
 from .generation_logging import source_planning_failure
 from .peg_traversal import PEG_ROUTES, assignment_has_peg_witness, short_peg_graphs
-from .traversal import CAPABILITY_ABILITIES, Route, SourcePolicy, TraversalGraph, attack_provider
-from .traversal_data import graph_items, room_traversal_target, room_traversal_targets
+from .traversal import (
+    ADVANCED_ONLY_ABILITIES, CAPABILITY_ABILITIES, Route, SourcePolicy, TraversalGraph, attack_provider,
+)
+from .traversal_data import graph_items, is_advanced_witness, room_traversal_target, room_traversal_targets
 from .traversal_rules import graph_succeeds
 
 # Search assignments, not world seeds. Keep work bounded even for custom pools.
@@ -88,7 +90,8 @@ def _graph_constraint(
         if applies is not None and not applies(policy):
             return not must_apply
         return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
-                                  advanced=not standard_carry_limit) for graph in graphs)
+                                  advanced=False, enforce_carry_limit=standard_carry_limit)
+                   for graph in graphs)
 
     return Constraint(name, frozenset(keys), frozenset(wanted), accepts, graphs if applies is None else ())
 
@@ -132,8 +135,11 @@ def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_ke
             alternatives = row.get("requires_any_guaranteed_source", (condition,) if condition else ())
             keys = frozenset(source["source_key"] for source in alternatives)
             if fallback and (excluded := row.get("repair_fallback_excludes")):
-                graphs = tuple(room_traversal_graph(row["id"], name, area_keys) for name in row["graphs"]
-                               if name not in excluded and name not in row.get("advanced_graphs", ()))
+                graphs = tuple(
+                    graph for name in row["graphs"]
+                    if name not in excluded and name not in row.get("advanced_graphs", ())
+                    and not is_advanced_witness(row, name, (graph := room_traversal_graph(row["id"], name, area_keys)))
+                )
             else:
                 graphs = target_graphs(row, area_keys, advanced=False)
             graphs += short_peg_graphs(row["id"], area_keys)
@@ -151,13 +157,15 @@ def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_ke
 
 def _optimistic_graph_reaches(graph: TraversalGraph, equipment: set[str]) -> bool:
     """Borrow every supported ability everywhere; ignore lifetime and carry limits."""
+    usable = equipment - ADVANCED_ONLY_ABILITIES
+
     def can_equip(route: Route) -> bool:
-        return route.required_equipment is None or bool(equipment & route.required_equipment)
+        return route.required_equipment is None or bool(usable & route.required_equipment)
 
     def can_act(route: Route) -> bool:
         if not route.capability:
             return True
-        attacks = {attack_provider(name, route.water_state) for name in equipment}
+        attacks = {attack_provider(name, route.water_state) for name in usable}
         allowed = (CAPABILITY_ABILITIES[route.capability]
                    if route.allowed_abilities is None else route.allowed_abilities)
         return bool(attacks & allowed)

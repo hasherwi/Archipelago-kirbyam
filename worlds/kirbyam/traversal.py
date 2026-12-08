@@ -422,7 +422,7 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
     owned: frozenset[str] = frozenset(),
     gating: bool = True,
     allow_documented_retries: bool = False,
-    *, advanced_logic: bool = True,
+    *, advanced_logic: bool = True, enforce_carry_limit: bool | None = None,
 ) -> TraversalResult:
     """Compute a finite fixed point without consulting AP region reachability.
 
@@ -732,6 +732,7 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                         position.node, grant.abilities, position.opened, consumed, position.expired, position.active,
                     ))
         equipment = position.equipment_outcomes
+        carry_limited = (not advanced_logic) if enforce_carry_limit is None else enforce_carry_limit
         stale = position.carried_room_transitions > STANDARD_CARRY_LIMIT
         for route in outgoing[position.node]:
             if not route.items <= owned:
@@ -740,7 +741,8 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                 continue
             if route.required_equipment is not None and (
                 not equipment or not equipment <= route.required_equipment
-                or (not advanced_logic and (equipment & ADVANCED_ONLY_ABILITIES or (stale and equipment - {"Normal"})))
+                or (not advanced_logic and bool(equipment & ADVANCED_ONLY_ABILITIES))
+                or (carry_limited and stale and bool(equipment - {"Normal"}))
             ):
                 continue
             opened = position.opened
@@ -758,7 +760,9 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
                                     for ability in position.equipment_outcomes)
                 if not attacks or not attacks <= abilities:
                     continue
-                if not advanced_logic and (attacks & ADVANCED_ONLY_ABILITIES or (stale and attacks - {"Normal"})):
+                if (not advanced_logic and attacks & ADVANCED_ONLY_ABILITIES) or (
+                    carry_limited and stale and attacks - {"Normal"}
+                ):
                     continue
             if not already_open and route.uses_object is not None:
                 if (route.uses_object in position.consumed
@@ -827,7 +831,7 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
             active = ((active - route.ends_lifetimes - route.revives_lifetimes)
                       | (route.activates_lifetimes - expired))
             carry = 0
-            if not advanced_logic and ability not in ("Normal", frozenset({"Normal"})):
+            if carry_limited and ability not in ("Normal", frozenset({"Normal"})):
                 # Cap at one past the limit so directed cycles stay finite.
                 # Same-room mirrors may reset room objects, but add no carry.
                 carry = min(STANDARD_CARRY_LIMIT + 1, position.carried_room_transitions
@@ -860,7 +864,8 @@ class TraversalGraph:
         return grant.guaranteed == frozenset({ability}) and not (self.requires_fixed_grant and grant.randomized)
 
     def evaluate(self, policy: SourcePolicy, owned: frozenset[str], gating: bool,
-                 allow_documented_retries: bool = False, *, advanced_logic: bool = True) -> TraversalResult:
+                 allow_documented_retries: bool = False, *, advanced_logic: bool = True,
+                 enforce_carry_limit: bool | None = None) -> TraversalResult:
         if _has_central_master(self.placements, self.routes):
             profile = _resolve_central_master_profile(self.nodes)
             if (self.access_region != CENTRAL_REGION or self.requires_all_hub_switches
@@ -876,7 +881,46 @@ class TraversalGraph:
         return reachable_positions(
             self.nodes, self.routes, self.placements, self.starts, policy, owned, gating,
             allow_documented_retries, advanced_logic=advanced_logic,
+            enforce_carry_limit=enforce_carry_limit,
         )
+
+
+def _edge_requires_advanced_ability(edge: Route) -> bool:
+    if edge.required_equipment is not None and edge.required_equipment <= ADVANCED_ONLY_ABILITIES:
+        return True
+    if edge.capability is not None:
+        abilities = (
+            CAPABILITY_ABILITIES[edge.capability]
+            if edge.allowed_abilities is None else edge.allowed_abilities
+        )
+        if abilities and abilities <= ADVANCED_ONLY_ABILITIES:
+            return True
+    return False
+
+
+def graph_requires_advanced_ability(graph: TraversalGraph) -> bool:
+    """Return True when no path to required_targets exists without ADVANCED_ONLY_ABILITIES."""
+    if not graph.starts or not graph.required_targets:
+        return False
+    reached = {start.node for start in graph.starts}
+    while True:
+        expanded = reached | {
+            edge.target for edge in graph.routes
+            if edge.source in reached and not _edge_requires_advanced_ability(edge)
+        }
+        if expanded == reached:
+            break
+        reached = expanded
+    return not (graph.required_targets <= reached)
+
+
+def graph_is_advanced_only(graph: TraversalGraph, *, explicit_advanced: bool = False) -> bool:
+    """Single source of truth for whether a witness is excluded from Standard Logic."""
+    if explicit_advanced or graph_requires_advanced_ability(graph):
+        return True
+    if _has_central_master(graph.placements, graph.routes):
+        return _resolve_central_master_profile(graph.nodes).exceeds_carry_limit(STANDARD_CARRY_LIMIT)
+    return False
 
 
 def _validate_heave_ho_evidence(row: Mapping[str, Any]) -> None:
