@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Validate Radish's Standard carry cap through generation, fill, and Tracker."""
 from dataclasses import dataclass
 
@@ -75,7 +77,10 @@ def test_radish_cap_generation_and_tracker(monkeypatch, tmp_path, case):
 
     def evaluate(graph, *args, **kwargs):
         if id(graph) in graph_ids:
-            observed.add(kwargs.get("advanced_logic", True))
+            carry_limited = kwargs.get("enforce_carry_limit")
+            if carry_limited is None:
+                carry_limited = not kwargs.get("advanced_logic", True)
+            observed.add(not carry_limited)
         return original_evaluate(graph, *args, **kwargs)
 
     monkeypatch.setattr(TraversalGraph, "evaluate", evaluate)

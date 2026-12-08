@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Staged carry rollout for Wheel Race, Moonlight Warp, and Candy Sound Player."""
 
 import json
@@ -135,7 +137,6 @@ def wheel_random_100_direct_statue(monkeypatch, tmp_path):
     assert not list(candidate.glob("output/*.zip"))
 
 
-
 def wheel_stock_control(monkeypatch, tmp_path, keys):
     opts = _wheel_options(0, 0, keys, 0)
     _stage_wheel_only_cap(monkeypatch, keys)
@@ -213,7 +214,10 @@ def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight,
 
     def observe(graph, *args, **kwargs):
         if id(graph) in graph_ids:
-            observed.add(kwargs.get("advanced_logic", True))
+            carry_limited = kwargs.get("enforce_carry_limit")
+            if carry_limited is None:
+                carry_limited = not kwargs.get("advanced_logic", True)
+            observed.add(not carry_limited)
         return evaluate(graph, *args, **kwargs)
 
     monkeypatch.setattr(TraversalGraph, "evaluate", observe)

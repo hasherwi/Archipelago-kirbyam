@@ -127,6 +127,7 @@ def test_cabbage_active_cap_probe(
         def only_cabbage(graph: TraversalGraph, *args: Any, **kwargs: Any) -> Any:
             if id(graph) in graph_ids:
                 kwargs["advanced_logic"] = False
+                kwargs["enforce_carry_limit"] = True
             return evaluate(graph, *args, **kwargs)
 
         with monkeypatch.context() as probe:

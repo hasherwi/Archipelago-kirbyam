@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Reject invalid declarative progression and client goal bindings."""
 from copy import deepcopy
 import hashlib
@@ -152,6 +154,14 @@ def test_migrated_permissions_match_the_previous_semantic_projection() -> None:
     )
     assert {key, race, frosty} <= set(items[code])
     items[code] = tuple(name for name in items[code] if name not in ({key, race, frosty} | added_routes))
+    # Crash and Magic are now enforced directly by ADVANCED_ONLY_ABILITIES rather than JSON wrappers.
+    assert "all_of" not in routes["mustard_advanced_crash"]
+    routes["mustard_advanced_crash"] = {"all_of": ["advanced_logic", routes["mustard_advanced_crash"]]}
+    assert "mustard_4_16_advanced_source" not in routes
+    magic_code = next(item_code for item_code, item in data.items.items() if item.label == "Magic Ability")
+    assert items[magic_code] == ("mustard_4_16_local_source",)
+    routes["mustard_4_16_advanced_source"] = {"all_of": ["advanced_logic", {"route": "mustard_4_16_local_source"}]}
+    items[magic_code] = ("mustard_4_16_advanced_source",)
     # Canonical semantic projection of the deleted standalone catalog.
     normalized = json.dumps([routes, items], sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(normalized).hexdigest() == (

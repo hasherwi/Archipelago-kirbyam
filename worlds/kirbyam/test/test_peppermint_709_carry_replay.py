@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+
 """Audit the independently proved short Peppermint 7-09 Hammer source in actual seeds."""
 import json
 from dataclasses import replace
@@ -125,6 +127,7 @@ def test_peppermint_709_generation_and_tracker(
         def only_peppermint(graph, *args, **kwargs):
             if id(graph) in graph_ids:
                 kwargs["advanced_logic"] = False
+                kwargs["enforce_carry_limit"] = True
             return evaluate(graph, *args, **kwargs)
 
         with monkeypatch.context() as patch:

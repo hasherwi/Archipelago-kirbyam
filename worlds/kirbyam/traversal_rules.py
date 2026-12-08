@@ -52,8 +52,12 @@ def target_graphs(row: dict[str, Any], area_keys: bool, *, advanced: bool = Fals
 def graph_succeeds(graph: TraversalGraph, policy: SourcePolicy, owned: frozenset[str], gating: bool,
                    *, retries: bool, advanced: bool = True,
                    enforce_carry_limit: bool | None = None) -> bool:
-    result = graph.evaluate(policy, owned, gating, allow_documented_retries=retries,
-                            advanced_logic=advanced, enforce_carry_limit=enforce_carry_limit)
+    if enforce_carry_limit is None:
+        result = graph.evaluate(policy, owned, gating, allow_documented_retries=retries,
+                                advanced_logic=advanced)
+    else:
+        result = graph.evaluate(policy, owned, gating, allow_documented_retries=retries,
+                                advanced_logic=advanced, enforce_carry_limit=enforce_carry_limit)
     return bool(graph.required_targets) and all(result.reaches(target) for target in graph.required_targets)
 
 
