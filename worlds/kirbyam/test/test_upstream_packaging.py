@@ -149,7 +149,8 @@ def test_package_includes_only_runtime_assets(package_source: Path) -> None:
         "build.py", "local_settings.py", "data/local_credentials.json",
         "save_states/room.State", "test/test_rules.py", "tools/audit.py",
         "dev-docs/playtest.json", "kirby_ap_payload/patch_rom.log",
-        "kirby_ap_payload/rom_path.tmp", "kirby_ap_payload/local.gba", "data/scratch.log",
+        "kirby_ap_payload/rom_path.tmp", "kirby_ap_payload/rom_path_eu.tmp",
+        "kirby_ap_payload/local.gba", "data/scratch.log",
         "data/.DS_Store", "__pycache__/rules.pyc", "docs/build-dependency-inventory.md", "docs/color-palette-local.png",
     }
     for name in excluded:

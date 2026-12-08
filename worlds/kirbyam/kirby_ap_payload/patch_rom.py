@@ -898,23 +898,81 @@ def require_bsdiff4() -> Any:
         ) from e
 
 
-def read_rom_path_from_tmp(tmp_path: str) -> str:
+_TMP_REGION_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def _strip_rom_quotes(value: str) -> str:
+    return value.strip().strip('"').strip("'").strip()
+
+
+def read_rom_path_from_tmp(tmp_path: str, region: str = "usa", *, allow_bare: bool | None = None) -> str:
+    """Read a clean ROM path for ``region`` from ``tmp_path``.
+
+    Supports both legacy single-line paths (used for ``usa`` when unkeyed, or
+    when ``allow_bare=True``) and multi-region ``<region>=<path>`` entries,
+    skipping blank and ``#`` comment lines.
+    """
+    norm_region = region.strip().lower() or "usa"
+    keyed: dict[str, str] = {}
+    bare_paths: list[str] = []
     try:
         with open(tmp_path, "r", encoding="utf-8") as f:
-            for line in f:
-                candidate = line.strip()
-                if candidate:
-                    candidate = candidate.strip('"').strip("'").strip()
-                    return candidate
+            for raw_line in f:
+                stripped = raw_line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                unquoted = _strip_rom_quotes(stripped)
+                if not unquoted:
+                    continue
+                if "=" in stripped and not Path(unquoted).is_file():
+                    key_raw, _, val_raw = stripped.partition("=")
+                    key_norm = key_raw.strip().lower()
+                    if _TMP_REGION_KEY_RE.fullmatch(key_norm):
+                        val_clean = _strip_rom_quotes(val_raw)
+                        if val_clean:
+                            keyed.setdefault(key_norm, val_clean)
+                        continue
+                bare_paths.append(unquoted)
     except FileNotFoundError as e:
         raise SystemExit(
             f"Error: '{tmp_path}' not found.\n"
-            f"Create '{tmp_path}' with a single line pointing to your clean base ROM."
+            f"Create '{tmp_path}' with '<region>=<path>' lines (or 'rom_path_<region>.tmp') "
+            "pointing to your clean base ROMs."
         ) from e
+
+    use_bare = (norm_region == "usa") if allow_bare is None else allow_bare
+    if norm_region in keyed:
+        return keyed[norm_region]
+    if use_bare and bare_paths:
+        return bare_paths[0]
+    if keyed or bare_paths:
+        raise SystemExit(
+            f"Error: '{tmp_path}' contains no usable ROM path for region '{norm_region}'.\n"
+            f"Add a '{norm_region}=<path>' line to '{tmp_path}' or create 'rom_path_{norm_region}.tmp'."
+        )
 
     raise SystemExit(
         f"Error: '{tmp_path}' exists but contains no usable ROM path.\n"
         "Put the full path to the ROM on the first line."
+    )
+
+
+def resolve_rom_path_from_file(payload_dir: Path, region: str = "usa") -> tuple[str, Path]:
+    """Resolve the file-mode ROM path and backing ``.tmp`` file for ``region``."""
+    norm_region = region.strip().lower() or "usa"
+    regional_tmp = payload_dir / f"rom_path_{norm_region}.tmp"
+    if regional_tmp.exists():
+        # Per-region files allow either a bare line or <region>=<path>.
+        return read_rom_path_from_tmp(str(regional_tmp), region=norm_region, allow_bare=True), regional_tmp
+    default_tmp = payload_dir / ROM_PATH_TMP
+    if norm_region == "usa":
+        return read_rom_path_from_tmp(ROM_PATH_TMP if payload_dir == Path.cwd() else str(default_tmp)), default_tmp
+    return (
+        read_rom_path_from_tmp(
+            ROM_PATH_TMP if payload_dir == Path.cwd() else str(default_tmp),
+            region=norm_region,
+        ),
+        default_tmp,
     )
 
 
@@ -1145,15 +1203,16 @@ def hash_debug_report(
     print("Base ROM path:", in_path)
 
     if source_type == "file":
-        tmp = Path(ROM_PATH_TMP).resolve()
-        print("rom_path.tmp:", str(tmp))
+        regional_tmp = Path(f"rom_path_{profile.region}.tmp").resolve()
+        tmp = regional_tmp if regional_tmp.exists() else Path(ROM_PATH_TMP).resolve()
+        print("rom path file:", str(tmp))
         if tmp.exists():
             try:
                 line0 = tmp.read_text(encoding="utf-8", errors="replace").splitlines()[:1]
                 if line0:
-                    print("rom_path.tmp first line:", line0[0])
+                    print("rom path file first line:", line0[0])
             except Exception as e:
-                print(f"Warning: could not read rom_path.tmp for display: {e}")
+                print(f"Warning: could not read {tmp.name} for display: {e}")
         else:
             print("rom_path.tmp exists: False")
 
@@ -1226,7 +1285,7 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
     else:
         if ns.in_rom is not None:
             parser.error("IN_ROM is only accepted with --source-type arg; file mode reads rom_path.tmp")
-        in_path = read_rom_path_from_tmp(ROM_PATH_TMP)
+        in_path, _ = resolve_rom_path_from_file(Path.cwd(), region=ns.region)
 
     return {
         "source_type": ns.source_type,

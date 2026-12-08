@@ -375,6 +375,27 @@ def test_read_rom_path_from_tmp_empty_file() -> None:
         assert "no usable ROM path" in str(exc_info.value)
 
 
+def test_read_rom_path_from_tmp_and_resolve_multi_region(tmp_path: Path) -> None:
+    """Multi-region <region>=<path> entries and rom_path_<region>.tmp resolve per region cleanly."""
+    default_tmp = tmp_path / "rom_path.tmp"
+    default_tmp.write_text("# comment\nusa='D:/ROMs/Kirby (USA).gba'\neu=\"D:/ROMs/Kirby (EU).gba\"\n", "utf-8")
+    assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "usa") == "D:/ROMs/Kirby (USA).gba"
+    assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "eu") == "D:/ROMs/Kirby (EU).gba"
+
+    # Legacy single-line path works for usa but fails fast when asking for eu without an eu entry.
+    default_tmp.write_text("legacy_usa.gba\n", "utf-8")
+    assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "usa") == "legacy_usa.gba"
+    with pytest.raises(SystemExit, match="region 'eu'"):
+        patch_rom.read_rom_path_from_tmp(str(default_tmp), "eu")
+
+    # Separate rom_path_<region>.tmp accepts either bare path or <region>=<path>.
+    eu_tmp = tmp_path / "rom_path_eu.tmp"
+    eu_tmp.write_text("custom_eu.gba\n", "utf-8")
+    resolved_path, source_file = patch_rom.resolve_rom_path_from_file(tmp_path, "eu")
+    assert resolved_path == "custom_eu.gba"
+    assert source_file == eu_tmp
+
+
 # ── Tests: decode_thumb_bl_target ─────────────────────────────────────────────
 
 def test_decode_thumb_bl_target_round_trips_forward_branch() -> None:

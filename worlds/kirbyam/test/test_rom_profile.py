@@ -571,6 +571,16 @@ def test_create_dummy_rom_uses_default_profile() -> None:
     assert len(dummy) == rom_profile.DEFAULT_ROM_PROFILE.provenance.expected_rom_size
 
 
+def test_build_packaging_includes_all_supported_regional_profiles_and_patches() -> None:
+    from worlds.kirbyam import build
+
+    regions = rom_profile.available_rom_profiles()
+    assert set(regions) == set(build.discover_rom_regions(WORLD_DIR))
+    for region in regions:
+        assert f"rom_profiles/{region}.json" in build._REQUIRED_PACKAGE_PATHS
+        assert f"data/base_patch_{region}.bsdiff4" in build._REQUIRED_PACKAGE_PATHS
+
+
 def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> None:
     """Ensure newly parameterized runtime modules keep regional addresses in rom_profiles/."""
     allowed_bus_bounds = {

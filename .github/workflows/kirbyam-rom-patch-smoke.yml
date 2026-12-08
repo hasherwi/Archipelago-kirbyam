@@ -52,11 +52,11 @@ jobs:
 
       - name: Build EU and USA payloads and generate ROM patches
         run: |
-          (cd worlds/kirbyam/kirby_ap_payload && python patch_rom.py --region eu --source-type arg "$PWD/kirby_eu.gba")
-          python worlds/kirbyam/build.py --source-type arg --rom "$PWD/worlds/kirbyam/kirby_ap_payload/kirby.gba" --skip-install --non-interactive
+          python worlds/kirbyam/build.py --source-type arg --rom "usa=$PWD/worlds/kirbyam/kirby_ap_payload/kirby.gba" --rom "eu=$PWD/worlds/kirbyam/kirby_ap_payload/kirby_eu.gba" --skip-install --non-interactive
 
       - name: Validate expected outputs exist
         run: |
+          python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region usa --check
           test -f worlds/kirbyam/data/base_patch_usa.bsdiff4
           test -f worlds/kirbyam/data/base_patch_eu.bsdiff4
           test -f worlds/kirbyam/kirbyam.apworld

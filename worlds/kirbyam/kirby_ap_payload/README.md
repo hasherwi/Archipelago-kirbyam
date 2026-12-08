@@ -92,20 +92,39 @@ All addresses below come from `worlds/kirbyam/rom_profiles/usa.json` (`linker`, 
 # Default region (usa)
 make -C worlds/kirbyam/kirby_ap_payload clean all
 
-# Explicit regional profile
+# Explicit regional profile / full APWorld build for all supported ROM regions
 make -C worlds/kirbyam/kirby_ap_payload REGION=usa clean all
 ```
 
 `Makefile` automatically runs `generate_rom_profile.py --region $(REGION)` via
 the `profile-headers` target before compiling any `.c` or `.s` translation unit.
 
-### Build `base_patch_<region>.bsdiff4`
+### Build All Regional Patches and `kirbyam.apworld` via `build.py`
+
+`worlds/kirbyam/build.py` automatically discovers every profile in
+`worlds/kirbyam/rom_profiles/*.json` (`eu`, then `usa` last so checked-in USA
+generated headers stay up to date) and generates `data/base_patch_<region>.bsdiff4`:
+
+```bash
+# Multi-region --source-type arg (explicit <region>=<path>, or bare paths auto-detected by header game code)
+python worlds/kirbyam/build.py --source-type arg --rom usa=/path/to/usa.gba --rom eu=/path/to/eu.gba
+
+# Multi-region --source-type file: place usa=<path> and eu=<path> in rom_path.tmp
+# (or create rom_path_usa.tmp and rom_path_eu.tmp)
+python worlds/kirbyam/build.py --source-type file
+
+# Build a single region only
+python worlds/kirbyam/build.py --region eu --source-type arg --rom /path/to/eu.gba
+```
+
+### Build Single `base_patch_<region>.bsdiff4`
 
 ```bash
 cd worlds/kirbyam/kirby_ap_payload
 
-# Using rom_path.tmp (default USA profile -> worlds/kirbyam/data/base_patch_usa.bsdiff4)
-python patch_rom.py --source-type file
+# Using rom_path.tmp / rom_path_<region>.tmp
+python patch_rom.py --region usa --source-type file
+python patch_rom.py --region eu --source-type file
 
 # Explicit ROM path and region (writes worlds/kirbyam/data/base_patch_<region>.bsdiff4)
 python patch_rom.py --source-type arg --region usa "/path/to/Kirby & The Amazing Mirror (USA).gba"

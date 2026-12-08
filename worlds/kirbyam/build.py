@@ -25,7 +25,7 @@ import subprocess
 import sys
 import uuid
 import zipfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
@@ -33,6 +33,8 @@ from typing import Any, cast
 DEFAULT_WORLD_NAME = "kirbyam"
 KIRBY_GAME_NAME = "Kirby & The Amazing Mirror"
 DEFAULT_APCONTAINER_VERSION = 7
+DEFAULT_ROM_REGION = "usa"
+_REGION_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
 def _augment_toolchain_path(base_env: Mapping[str, str]) -> dict[str, str]:
@@ -75,17 +77,68 @@ def load_json(path: Path) -> dict[str, Any]:
         raise SystemExit(f"Invalid JSON in manifest: {path}\n{e}") from e
 
 
-def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> None:
-    """
-    Calls patch_rom.py from kirby_ap_payload/ and runs it with cwd set to kirby_ap_payload/
-    so it can find Makefile/payload.bin as expected.
+def discover_rom_regions(world_root: Path) -> tuple[str, ...]:
+    """Return supported ROM regions ordered with ``DEFAULT_ROM_REGION`` last.
 
-    patch_rom.py input and output:
-      - Default --source-type file: reads base ROM from rom_path.tmp
-      - If --source-type arg: takes <in.gba> as a positional
-      - Writes to worlds/kirbyam/data/base_patch_<region>.bsdiff4 (default region: usa)
-      - Creates an intermediary .gba internally and deletes it after generating the patch.
+    Leaving ``usa`` last guarantees that rebuilding every region sequentially
+    via ``patch_rom.py`` restores the checked-in ``usa`` generated payload
+    headers at the end of the run.
     """
+    profiles_dir = world_root / "rom_profiles"
+    if not profiles_dir.is_dir():
+        return (DEFAULT_ROM_REGION,)
+    regions = [
+        path.stem
+        for path in sorted(profiles_dir.glob("*.json"))
+        if not path.is_symlink() and path.is_file() and _REGION_NAME_RE.fullmatch(path.stem)
+    ]
+    if not regions:
+        return (DEFAULT_ROM_REGION,)
+    regions.sort(key=lambda region: (region == DEFAULT_ROM_REGION, region))
+    return tuple(regions)
+
+
+def _region_game_codes(world_root: Path, regions: Sequence[str]) -> dict[str, str]:
+    profiles_dir = world_root / "rom_profiles"
+    mapping: dict[str, str] = {}
+    for region in regions:
+        profile_path = profiles_dir / f"{region}.json"
+        if not profile_path.is_file():
+            continue
+        try:
+            payload = json.loads(profile_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        provenance = payload.get("provenance") if isinstance(payload, dict) else None
+        code = provenance.get("game_code") if isinstance(provenance, dict) else None
+        if isinstance(code, str) and len(code) == 4:
+            mapping[code] = region
+    return mapping
+
+
+def _detect_rom_region(rom_path: Path, game_code_to_region: Mapping[str, str]) -> str | None:
+    try:
+        with rom_path.open("rb") as f:
+            header = f.read(0xB0)
+    except OSError:
+        return None
+    if len(header) < 0xB0:
+        return None
+    try:
+        code = header[0xAC:0xB0].decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    return game_code_to_region.get(code)
+
+
+def run_patch_rom(
+    world_root: Path,
+    source_type: str,
+    rom_arg: str | None,
+    *,
+    region: str = DEFAULT_ROM_REGION,
+) -> None:
+    """Invoke ``kirby_ap_payload/patch_rom.py`` for one ROM ``region``."""
     payload_dir = world_root / "kirby_ap_payload"
     patch_script = payload_dir / "patch_rom.py"
 
@@ -93,7 +146,7 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
         raise SystemExit(f"patch_rom.py not found: {patch_script}")
 
     # IMPORTANT: This does not create folders; it expects data/ already exists.
-    patch_out = world_root / "data" / "base_patch_usa.bsdiff4"
+    patch_out = world_root / "data" / f"base_patch_{region}.bsdiff4"
 
     if not patch_out.parent.exists():
         raise SystemExit(
@@ -101,17 +154,18 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
             "Create worlds/kirbyam/data/ (folder) manually; this build script will not create folders."
         )
 
-    print("Running patch_rom.py:")
+    print(f"Running patch_rom.py ({region}):")
     print(f"  CWD:        {payload_dir}")
+    print(f"  Region:     {region}")
     print(f"  Patch out:  {patch_out}")
     print(f"  Source:     {source_type}")
 
-    cmd: list[str] = [sys.executable, str(patch_script), "--source-type", source_type]
+    cmd: list[str] = [sys.executable, str(patch_script), "--region", region, "--source-type", source_type]
 
     if source_type == "arg":
         if not rom_arg:
             raise SystemExit(
-                "You selected --source-type arg but did not provide --rom <path>."
+                f"You selected --source-type arg for region '{region}' but did not provide --rom <path>."
             )
         print(f"  Input ROM:  {rom_arg}")
         cmd.append(rom_arg)
@@ -140,7 +194,24 @@ def run_patch_rom(world_root: Path, source_type: str, rom_arg: str | None) -> No
     if not patch_out.exists():
         raise SystemExit(
             f"patch_rom.py completed but patch file was not created:\n  {patch_out}\n"
-            "Confirm patch_rom.py is writing to the fixed data/base_patch_usa.bsdiff4 path."
+            f"Confirm patch_rom.py is writing to data/base_patch_{region}.bsdiff4."
+        )
+
+
+def run_patch_roms(
+    world_root: Path,
+    *,
+    source_type: str,
+    regions: Sequence[str],
+    rom_by_region: Mapping[str, str | None],
+) -> None:
+    """Rebuild base patches sequentially for every requested ROM ``region``."""
+    for region in regions:
+        run_patch_rom(
+            world_root,
+            source_type=source_type,
+            rom_arg=rom_by_region.get(region),
+            region=region,
         )
 
 
@@ -249,6 +320,9 @@ _REQUIRED_PACKAGE_PATHS = (
     "kirby_ap_payload/__init__.py",
     "kirby_ap_payload/thumb_branch.py",
 )
+_REQUIRED_PATCH_PATHS = tuple(
+    path for path in _REQUIRED_PACKAGE_PATHS if path.startswith("data/base_patch_") and path.endswith(".bsdiff4")
+)
 
 
 def _package_file_is_usable(world_root: Path, path: Path) -> bool:
@@ -299,7 +373,7 @@ def _package_files(world_root: Path) -> list[Path]:
     if missing:
         raise SystemExit("Cannot build APWorld; required files are missing or linked:\n  "
                          + "\n  ".join(missing))
-    for patch_member in ("data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"):
+    for patch_member in _REQUIRED_PATCH_PATHS:
         patch = world_root / patch_member
         if not patch.stat().st_size:
             raise SystemExit(f"Cannot build APWorld; {patch_member} is empty.")
@@ -458,7 +532,7 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:  
             if empty:
                 raise ValueError(f"empty required APWorld members: {', '.join(empty)}")
             _validate_runtime_members(archive, required - {prefix + "archipelago.json"})
-            for patch_member in ("data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"):
+            for patch_member in _REQUIRED_PATCH_PATHS:
                 _validate_base_patch(archive.read(prefix + patch_member), member_name=patch_member)
     except (zipfile.BadZipFile, ValueError) as exc:
         raise SystemExit(f"Cannot {operation} APWorld; staged ZIP failed validation: {exc}") from exc
@@ -520,18 +594,27 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--skip-patch",
         action="store_true",
-        help="Package the existing base ROM patch instead of rebuilding it.",
+        help="Package the existing regional base ROM patches instead of rebuilding them.",
+    )
+    p.add_argument(
+        "--region",
+        action="append",
+        default=None,
+        help="ROM region(s) to rebuild (repeatable, e.g. --region usa --region eu). "
+             "Defaults to all supported regions in rom_profiles/.",
     )
     p.add_argument(
         "--source-type",
         choices=("file", "arg"),
         default="file",
-        help="How to locate the base ROM for patch creation: file reads rom_path.tmp; arg uses --rom.",
+        help="How to locate base ROMs: file reads rom_path.tmp / rom_path_<region>.tmp; arg uses --rom.",
     )
     p.add_argument(
         "--rom",
+        action="append",
         default=None,
-        help="Path to base ROM when using --source-type arg. Ignored for --source-type file.",
+        help="Base ROM path(s) for --source-type arg (repeatable). Use <region>=<path> "
+             "(e.g. --rom usa=usa.gba --rom eu=eu.gba), or bare .gba paths (auto-detected via header game code).",
     )
     p.add_argument(
         "--install-path",
@@ -593,59 +676,205 @@ def _prompt_existing_file(prompt: str) -> str:
         print(f"File not found: {candidate}")
 
 
-def _file_source_rom_path_error() -> str:
+def _file_source_rom_path_error(missing_regions: Sequence[str]) -> str:
+    examples = "\n".join(f"  {region}=/path/to/clean_{region}.gba" for region in missing_regions)
+    args_hint = " ".join(f"--rom {region}=<path>" for region in missing_regions)
     return (
-        "--source-type file requires kirby_ap_payload/rom_path.tmp to contain a valid ROM path.\n"
-        "Create kirby_ap_payload/rom_path.tmp with a single line pointing to your clean base ROM, "
-        "or rerun with --source-type arg --rom <path>."
+        f"--source-type file is missing valid clean ROM paths for region(s): {', '.join(missing_regions)}.\n"
+        "Update kirby_ap_payload/rom_path.tmp with <region>=<path> lines (or create "
+        "kirby_ap_payload/rom_path_<region>.tmp):\n"
+        f"{examples}\n"
+        f"Or rerun with: --source-type arg {args_hint}"
     )
+
+
+def _resolve_target_regions(raw_regions: Any, supported: tuple[str, ...]) -> tuple[str, ...]:
+    if not raw_regions:
+        return supported
+    requested = [raw_regions] if isinstance(raw_regions, str) else list(raw_regions)
+    normalized: set[str] = set()
+    for entry in requested:
+        region = str(entry).strip().lower()
+        if region not in supported:
+            raise SystemExit(
+                f"Unsupported ROM region {entry!r}; supported regions: {', '.join(supported)}."
+            )
+        normalized.add(region)
+    return tuple(region for region in supported if region in normalized)
+
+
+def _read_rom_file_entry(tmp_path: Path, region: str, *, allow_bare: bool) -> str | None:
+    if not tmp_path.is_file():
+        return None
+    try:
+        lines = tmp_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    bare_candidate: str | None = None
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        unquoted = stripped.strip("'\"").strip()
+        if not unquoted:
+            continue
+        if "=" in stripped:
+            key_raw, _, val_raw = stripped.partition("=")
+            key_norm = key_raw.strip().lower()
+            if _REGION_NAME_RE.fullmatch(key_norm):
+                if key_norm == region:
+                    return val_raw.strip("'\"").strip() or None
+                continue
+        if bare_candidate is None:
+            bare_candidate = unquoted
+    return bare_candidate if allow_bare else None
+
+
+def _read_regional_rom_from_file(payload_dir: Path, region: str) -> Path | None:
+    sources = (
+        (payload_dir / f"rom_path_{region}.tmp", True),
+        (payload_dir / "rom_path.tmp", region == DEFAULT_ROM_REGION),
+    )
+    for tmp_path, allow_bare in sources:
+        rom_text = _read_rom_file_entry(tmp_path, region, allow_bare=allow_bare)
+        if not rom_text:
+            continue
+        candidate = Path(rom_text).expanduser()
+        if not candidate.is_absolute():
+            candidate = payload_dir / candidate
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _parse_rom_spec(entry: str, supported: tuple[str, ...]) -> tuple[str | None, str]:
+    raw = str(entry).strip()
+    if "=" in raw and not Path(raw).expanduser().is_file():
+        key_raw, _, val_raw = raw.partition("=")
+        key_norm = key_raw.strip().lower()
+        if _REGION_NAME_RE.fullmatch(key_norm) and val_raw.strip():
+            if key_norm not in supported:
+                raise SystemExit(
+                    f"Unsupported ROM region {key_norm!r} in --rom {entry!r}; "
+                    f"supported regions: {', '.join(supported)}."
+                )
+            return key_norm, val_raw.strip()
+    return None, raw
+
+
+def _assign_bare_roms(
+    bare: Sequence[str],
+    explicit: dict[str, str],
+    regions: tuple[str, ...],
+    supported: tuple[str, ...],
+    world_root: Path,
+) -> None:
+    game_codes = _region_game_codes(world_root, supported)
+    for raw_bare in bare:
+        candidate = Path(raw_bare).expanduser()
+        if len(regions) == 1 and len(bare) == 1 and regions[0] not in explicit:
+            explicit[regions[0]] = raw_bare
+            continue
+        if not candidate.is_file():
+            raise SystemExit(
+                f"--rom must point to an existing base ROM file when using --source-type arg: {candidate}"
+            )
+        detected = _detect_rom_region(candidate, game_codes)
+        if detected is None:
+            raise SystemExit(
+                f"Could not determine ROM region from GBA header for --rom {raw_bare!r}. "
+                "Specify it explicitly as --rom <region>=<path>."
+            )
+        if detected not in regions:
+            raise SystemExit(
+                f"Detected region '{detected}' for {raw_bare!r}, which is not in selected regions "
+                f"({', '.join(regions)})."
+            )
+        if detected in explicit:
+            raise SystemExit(f"Multiple ROM inputs resolved to region '{detected}'.")
+        explicit[detected] = raw_bare
+
+
+def _resolve_arg_mode_roms(
+    raw_roms: Any,
+    regions: tuple[str, ...],
+    supported: tuple[str, ...],
+    world_root: Path,
+    *,
+    can_prompt: bool,
+) -> dict[str, str]:
+    entries = (
+        [] if raw_roms is None
+        else [str(raw_roms)] if isinstance(raw_roms, str)
+        else [str(item) for item in raw_roms]
+    )
+    explicit: dict[str, str] = {}
+    bare: list[str] = []
+    for entry in entries:
+        region_key, rom_spec = _parse_rom_spec(entry, supported)
+        if region_key is None:
+            bare.append(rom_spec)
+            continue
+        if region_key in explicit:
+            raise SystemExit(f"Duplicate --rom specified for region '{region_key}'.")
+        if region_key not in regions:
+            raise SystemExit(
+                f"--rom specified for region '{region_key}', which is excluded by --region "
+                f"({', '.join(regions)})."
+            )
+        explicit[region_key] = rom_spec
+
+    _assign_bare_roms(bare, explicit, regions, supported, world_root)
+
+    resolved: dict[str, str] = {}
+    for region in regions:
+        spec = explicit.get(region)
+        if spec:
+            candidate = Path(spec).expanduser()
+            if candidate.is_file():
+                resolved[region] = str(candidate.resolve())
+                continue
+            if not can_prompt:
+                raise SystemExit(
+                    "--rom must point to an existing base ROM file when using --source-type arg."
+                )
+            print(f"Provided {region.upper()} ROM path does not exist: {candidate}")
+            resolved[region] = _prompt_existing_file(f"Enter path to the {region.upper()} base ROM (.gba): ")
+            continue
+        if not can_prompt:
+            raise SystemExit(
+                f"You selected --source-type arg but did not provide --rom for region '{region}'. "
+                f"Run interactively to be prompted, or pass --rom {region}=<path>."
+            )
+        print(f"--source-type arg requires a base ROM path for region '{region}'.")
+        resolved[region] = _prompt_existing_file(f"Enter path to the {region.upper()} base ROM (.gba): ")
+    return resolved
 
 
 def _prepare_args_for_patch(args: argparse.Namespace, world_root: Path) -> argparse.Namespace:
     if args.skip_patch:
         return args
 
+    supported = discover_rom_regions(world_root)
+    regions = _resolve_target_regions(getattr(args, "region", None), supported)
+    args.regions = regions
     can_prompt = _can_prompt(bool(args.non_interactive))
 
     if args.source_type == "arg":
-        if args.rom:
-            rom_candidate = Path(args.rom).expanduser()
-            if not rom_candidate.is_file():
-                if not can_prompt:
-                    raise SystemExit(
-                        "--rom must point to an existing base ROM file when using --source-type arg."
-                    )
-                print(f"Provided ROM path does not exist: {rom_candidate}")
-                args.rom = _prompt_existing_file("Enter path to the base ROM (.gba): ")
-            else:
-                args.rom = str(rom_candidate.resolve())
-        else:
-            if not can_prompt:
-                raise SystemExit(
-                    "You selected --source-type arg but did not provide --rom <path>. "
-                    "Run interactively to be prompted, or pass --rom explicitly."
-                )
-            print("--source-type arg requires a base ROM path.")
-            args.rom = _prompt_existing_file("Enter path to the base ROM (.gba): ")
-
+        resolved = _resolve_arg_mode_roms(
+            args.rom, regions, supported, world_root, can_prompt=can_prompt,
+        )
+        args.rom_by_region = resolved
+        if len(regions) == 1:
+            args.rom = resolved[regions[0]]
     elif args.source_type == "file":
-        rom_path_tmp = world_root / "kirby_ap_payload" / "rom_path.tmp"
-        rom_path_text = ""
-        if rom_path_tmp.exists():
-            try:
-                rom_path_text = rom_path_tmp.read_text(encoding="utf-8").strip().strip("'\"")
-            except OSError:
-                rom_path_text = ""
-
-        rom_path_ok = False
-        if rom_path_text:
-            rom_candidate = Path(rom_path_text).expanduser()
-            if not rom_candidate.is_absolute():
-                rom_candidate = rom_path_tmp.parent / rom_candidate
-            rom_path_ok = rom_candidate.is_file()
-
-        if not rom_path_ok:
-            raise SystemExit(_file_source_rom_path_error())
+        payload_dir = world_root / "kirby_ap_payload"
+        missing = [
+            region for region in regions if _read_regional_rom_from_file(payload_dir, region) is None
+        ]
+        if missing:
+            raise SystemExit(_file_source_rom_path_error(missing))
+        args.rom_by_region = {region: None for region in regions}
 
     return args
 
@@ -670,9 +899,17 @@ def main() -> None:
     if not manifest_path.exists():
         raise SystemExit(f"Missing manifest: {manifest_path}")
 
-    # 2) Run patch_rom.py (build payload + generate base_patch.bsdiff4)
+    # 2) Run patch_rom.py for each selected region (build payload + generate base_patch_<region>.bsdiff4)
     if not args.skip_patch:
-        run_patch_rom(world_root, source_type=args.source_type, rom_arg=args.rom)
+        regions = getattr(args, "regions", discover_rom_regions(world_root))
+        default_rom = args.rom if isinstance(args.rom, str) else None
+        rom_by_region = getattr(args, "rom_by_region", {DEFAULT_ROM_REGION: default_rom})
+        run_patch_roms(
+            world_root,
+            source_type=args.source_type,
+            regions=regions,
+            rom_by_region=rom_by_region,
+        )
     else:
         print("Skipping patch_rom.py (--skip-patch)")
 
