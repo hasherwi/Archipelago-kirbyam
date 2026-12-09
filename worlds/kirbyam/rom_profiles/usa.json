@@ -63,7 +63,8 @@
     "random_teleport_epoch": "0x0203B1C4",
     "visual_mailbox": "0x0203B1E0",
     "progress_restore": "0x0203B1F0",
-    "receipt_mailbox": "0x0203B200"
+    "receipt_mailbox": "0x0203B200",
+    "perf_cache": "0x0203B280"
   },
   "ram_native": {
     "ewram": {
@@ -118,6 +119,8 @@
       "tile_upload_ring": "0x03002EC0",
       "current_task": "0x030035D0",
       "sprite_anim_ctx": "0x03003674",
+      "palette_post_callback": "0x03003678",
+      "palette_lut": "0x030036D0",
       "bg_palette_work": "0x030037A0",
       "tile_upload_head": "0x030039A4",
       "pressed_keys": "0x030039FC",
@@ -497,6 +500,15 @@
         {"offset": "0x0034CC30", "label": "Hammer hurt body animation slot"},
         {"offset": "0x0034CDE4", "label": "Parasol hurt body animation slot"}
       ]
+    },
+    "engine_optimizations": {
+      "cpuset_fn_addr": "0x081592F4",
+      "cpuset_expected_hex": "0B DF 70 47",
+      "cpuset_expected_callsites": 616,
+      "obj_pal_transform_offset": "0x0015828C",
+      "obj_pal_transform_expected_hex": "F0 B5 57 46 4E 46 45 46",
+      "bg_pal_transform_offset": "0x00158334",
+      "bg_pal_transform_expected_hex": "F0 B5 57 46 4E 46 45 46"
     }
   },
   "rom_assets": {

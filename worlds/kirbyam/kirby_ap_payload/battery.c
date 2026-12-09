@@ -19,9 +19,11 @@ AP_COPY_EXT void ap_battery_start(void) {
 static AP_COPY_EXT uint32_t active(uintptr_t address) {
     uint32_t epoch;
     if (address!=LOCAL_BYTE || AP_PHONE_CONFIG_ENABLED!=1u) return 0u;
+    if (BATCTX->cookie!=AP_BATTERY_COOKIE || BATCTX->active!=1u) {
+        ap_battery_deactivate(); return 0u;
+    }
     epoch=ap_copy_room_epoch();
-    if (!epoch || BATCTX->cookie!=AP_BATTERY_COOKIE || BATCTX->active!=1u
-        || BATCTX->epoch!=epoch || BATCTX->task!=AP_COPY_CONTEXT->task) {
+    if (!epoch || BATCTX->epoch!=epoch || BATCTX->task!=AP_COPY_CONTEXT->task) {
         ap_battery_deactivate(); return 0u;
     }
     return 1u;
@@ -46,6 +48,9 @@ AP_COPY_EXT uint32_t ap_battery_grant(uintptr_t kirby) {
     return 1u;
 }
 AP_COPY_EXT uint32_t ap_battery_visible(uintptr_t address) {
+    if (AP_PHONE_CONFIG_ENABLED != 1u || address != LOCAL_BYTE || BATCTX->active != 1u) {
+        return *(volatile uint8_t *)address;
+    }
     if (active(address) && !ap_phone_owned()) return 0u;
     return *(volatile uint8_t *)address;
 }

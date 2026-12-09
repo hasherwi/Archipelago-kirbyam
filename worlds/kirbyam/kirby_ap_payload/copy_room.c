@@ -1,5 +1,6 @@
 #include "copy_room.h"
 #include "battery.h"
+#include "perf_cache.h"
 #define U32(a) (*(volatile uint32_t *)(a))
 #define U16(a) (*(volatile uint16_t *)(a))
 #define U8(a) (*(volatile uint8_t *)(a))
@@ -36,6 +37,7 @@ static AP_COPY_EXT uint8_t record_valid(void) {
 }
 static AP_COPY_EXT void deactivate(void) {
     ap_battery_deactivate();
+    ap_perf_cache_reset();
     CTX->epoch=0u; CTX->owned=0u; CTX->slot=AP_COPY_INVALID_SLOT;
     CTX->task=0u; CTX->dirty=0u; CTX->retry=0u;
     REQUEST[0]=0u; REQUEST[2]=0u; REQUEST[3]=0u;
@@ -180,7 +182,7 @@ AP_COPY_EXT void ap_copy_room_start(uint8_t humans, uint8_t local, const uint16_
     CTX->epoch=CTX->serial;
     ap_battery_start();
 }
-AP_COPY_EXT void ap_copy_room_poll(void) {
+AP_COPY_EXT uint32_t ap_copy_room_poll_epoch(void) {
     uint32_t epoch=ap_copy_room_epoch(), request=REQUEST[0];
     if (request) {
         if (epoch && request==epoch && REQUEST[1]==1u) {
@@ -194,8 +196,8 @@ AP_COPY_EXT void ap_copy_room_poll(void) {
         REQUEST[0]=0u;
     }
     /* Never modify preview buffers or save outside the active native file. */
-    if (!epoch) return;
-    WORD18=ap_copy_room_owned();
+    if (!epoch) return 0u;
+    WORD18=(RECORD[4] & AP_COPY_OWNED);
     /* Restore saved-evidence bits without touching the ordinary receipt mailbox
      * or its physical count. Re-read native ownership on the next client tick. */
     uint32_t restore_epoch=PROGRESS_RESTORE[1];
@@ -203,13 +205,17 @@ AP_COPY_EXT void ap_copy_room_poll(void) {
         uint32_t mask=PROGRESS_RESTORE[0];
         PROGRESS_RESTORE[1]=0u;
         if (restore_epoch==epoch && !INCOMING_FLAG && mask && !(mask & ~PROGRESS_BITS)
-            && progress_apply(mask)) ap_project_hub_doors(ap_progress_owned());
+            && progress_apply(mask)) ap_project_hub_doors(progress_for_slot((uint16_t)CTX->slot));
     }
     if (CTX->dirty) {
         if (CTX->retry) --CTX->retry;
         else if (NATIVE_SAVE(1u,(uint16_t)CTX->slot)==0) CTX->dirty=0u;
         else CTX->retry=60u;
     }
+    return epoch;
+}
+AP_COPY_EXT void ap_copy_room_poll(void) {
+    (void)ap_copy_room_poll_epoch();
 }
 /* SpecialHubMirrorInit calls before changing collision. Other native lookups
  * and Boss Endurance's separate statue room keep their original behavior. */

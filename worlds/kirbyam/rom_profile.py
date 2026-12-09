@@ -706,7 +706,54 @@ def _parse_battery_and_phone_hooks(
                     f"{source}: retain_ability prologue {hook['symbol']} resume_thumb_addr "
                     f"0x{resume:08X} != expected 0x{expected_resume:08X}"
                 )
+
+    _validate_engine_optimizations(rom_hooks, linker, source=source)
     return battery_sites
+
+
+def _validate_engine_optimizations(
+    rom_hooks: Mapping[str, Any],
+    linker: LinkerLayout,
+    *,
+    source: str,
+) -> None:
+    """Validate optional native engine-optimization callsite and prologue entries."""
+    opt_cfg = rom_hooks.get("engine_optimizations")
+    if not isinstance(opt_cfg, Mapping):
+        return
+    cpuset_addr = parse_hex_int(
+        opt_cfg["cpuset_fn_addr"], field="rom_hooks.engine_optimizations.cpuset_fn_addr"
+    )
+    _require_range(
+        cpuset_addr, _ROM_BUS_START, _ROM_BUS_END,
+        field="rom_hooks.engine_optimizations.cpuset_fn_addr", align=2,
+    )
+    cpuset_exp = parse_hex_bytes(
+        opt_cfg["cpuset_expected_hex"],
+        field="rom_hooks.engine_optimizations.cpuset_expected_hex",
+    )
+    if len(cpuset_exp) != 4:
+        raise ValueError(
+            f"{source}: engine_optimizations.cpuset_expected_hex must be 4 bytes, got {len(cpuset_exp)}"
+        )
+    if int(opt_cfg["cpuset_expected_callsites"]) <= 0:
+        raise ValueError(f"{source}: engine_optimizations.cpuset_expected_callsites must be > 0")
+    for key in ("obj_pal_transform", "bg_pal_transform"):
+        off = parse_hex_int(
+            opt_cfg[f"{key}_offset"], field=f"rom_hooks.engine_optimizations.{key}_offset"
+        )
+        _require_range(
+            linker.rom_base + off, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_hooks.engine_optimizations.{key}_offset", align=4,
+        )
+        expected = parse_hex_bytes(
+            opt_cfg[f"{key}_expected_hex"],
+            field=f"rom_hooks.engine_optimizations.{key}_expected_hex",
+        )
+        if len(expected) != 8:
+            raise ValueError(
+                f"{source}: engine_optimizations.{key}_expected_hex must be 8 bytes, got {len(expected)}"
+            )
 
 
 def _parse_pointer_tables(
