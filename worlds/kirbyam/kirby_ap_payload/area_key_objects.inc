@@ -211,7 +211,7 @@ AREA_OBJECT_EXT void ap_area_mirror_main(void) {
         uint16_t dest = ap_transition_route_destination(source, OBJ_U16(tile, 8u), OBJ_U8(tile, 0xAu), OBJ_U8(tile, 0xBu));
         if (effect && (ap_is_starting_mirror(source, dest) || ap_is_keyed_inter_area_edge(source, dest))) {
             uint8_t open = ap_transition_allowed(source, dest);
-            uint8_t variant = open ? ((OBJ_U16(OBJ_U32(obj, 0xB0u), 0x22u) & 0x100u) ? 9u : 2u) : 6u;
+            uint8_t variant = open ? ((OBJ_U16(OBJ_U32(obj, 0xB0u), 0x22u) & 0x100u) ? 9u : 2u) : AP_HUB_BOARD_VARIANT;
             if (OBJ_U16(effect, 0x18u) != 0x294u || OBJ_U8(effect, 0x26u) != variant) {
                 OBJ_U16(effect, 0x18u) = 0x294u;
                 OBJ_U8(effect, 0x26u) = variant;
@@ -243,8 +243,6 @@ AREA_OBJECT_EXT void ap_area_door_decoration(void *door) {
     uint16_t source = OBJ_U16(obj, 0x60u);
     uint16_t dest = ap_transition_route_destination(source, OBJ_U16(tile, 8u), OBJ_U8(tile, 0xAu), OBJ_U8(tile, 0xBu));
     uint8_t starting_mirror = OBJ_U32(obj, 0xB0u) == AP_STARTING_MIRROR_TEMPLATE;
-    /* #1101's boards-only overlay leaves Central Circle's native frame/glass intact. */
-    uint8_t board_variant = starting_mirror ? AP_HUB_BOARD_VARIANT : 6u;
     /* Our object only draws the board. Restoring access removes it and
      * leaves the original native background doorway exactly as it was. */
     if (starting_mirror) {
@@ -259,10 +257,10 @@ AREA_OBJECT_EXT void ap_area_door_decoration(void *door) {
         }
     }
     if (ap_transition_allowed(source, dest)) {
-        /* Variant 6 is the full boarded frame, not the native interior A.
-         * Restore the native decoration anchor before its updater reuses it. */
+        /* AP_HUB_BOARD_VARIANT is anchored at the door foot, not the native
+         * interior/indicator offset. Restore the native anchor before reuse. */
         uint32_t effect = OBJ_U32(obj, 0xB4u);
-        if (effect && OBJ_U16(effect, 0x18u) == 0x294u && OBJ_U8(effect, 0x26u) == 6u) {
+        if (effect && OBJ_U16(effect, 0x18u) == 0x294u && OBJ_U8(effect, 0x26u) == AP_HUB_BOARD_VARIANT) {
             uint8_t decorated = (OBJ_U16(OBJ_U32(obj, 0xB0u), 0x22u) & 0x100u) != 0u;
             OBJ_U16(effect, 0x18u) = decorated ? 0x294u : 0x2CFu;
             OBJ_U8(effect, 0x26u) = decorated ? 0xAu : 0u;
@@ -274,12 +272,12 @@ AREA_OBJECT_EXT void ap_area_door_decoration(void *door) {
     } else {
         uint32_t effect = OBJ_U32(obj, 0xB4u);
         if (!effect) {
-            effect = (uint32_t)((void* (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t))KIRBY_FN_CREATE_EFFECT_OBJECT_THUMB)(door, 0, 0x294, board_variant, 0);
+            effect = (uint32_t)((void* (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t))KIRBY_FN_CREATE_EFFECT_OBJECT_THUMB)(door, 0, 0x294, AP_HUB_BOARD_VARIANT, 0);
             OBJ_U32(obj, 0xB4u) = effect;
         }
-        if (OBJ_U16(effect, 0x18u) != 0x294u || OBJ_U8(effect, 0x26u) != board_variant) {
+        if (OBJ_U16(effect, 0x18u) != 0x294u || OBJ_U8(effect, 0x26u) != AP_HUB_BOARD_VARIANT) {
             OBJ_U16(effect, 0x18u) = 0x294u;
-            OBJ_U8(effect, 0x26u) = board_variant;
+            OBJ_U8(effect, 0x26u) = AP_HUB_BOARD_VARIANT;
             OBJ_U8(effect, 0x27u) = 0xFFu;
         }
         ap_area_board_update(effect, obj, OBJ_S32(obj, 0x44u));

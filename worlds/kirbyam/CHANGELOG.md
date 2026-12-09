@@ -20,6 +20,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - **More traps and trap control:** Exclude individual trap types. Narcolepsy replaces your current ability with Sleep; Random Teleport sends you to a safe room you can already reach in the seed's logic (Issues #696, #1040 and #1113).
 
 ### Improvements
+- **Boards-only locked mirror overlay:** Locked inter-area mirrors now draw only the wooden boards overlay on top of the existing mirror frame instead of drawing a second overlapping frame (Issue #1196).
 - **Reduced in-game frame lag:** Cached AP overlay item, statue, mirror, key-object, palette, and save-state checks in EWRAM, added fast-path guards on per-frame native hooks, and upgraded eligible GBA `CpuSet` and palette transforms in the USA and EU base patches to lower missed-VBlank frame drops across rooms and connected play (Issue #1195).
 - **Faster starting and backlog item delivery:** Precollected items whose state is already reconciled in RAM (such as maps from `start_with_all_maps`, starting abilities, the Rainbow Route Area Key, and starting Vitality) advance without redundant per-item mailbox round-trips, and remaining delivery backlogs drain in bounded bursts instead of waiting a full watcher cycle per item (Issue #1194).
 - **Clearer YAML options:** Reword YAML option groups and goal sub-options for more clarity (Issue #1192).
