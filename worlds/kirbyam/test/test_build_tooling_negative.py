@@ -55,7 +55,7 @@ def test_run_patch_rom_missing_patch_script(tmp_path: Path) -> None:
     assert "patch_rom.py not found" in str(exc_info.value)
 
 
-@pytest.mark.parametrize("region", ["usa", "eu"])
+@pytest.mark.parametrize("region", ["us", "eu"])
 @pytest.mark.parametrize(("source", "rom"), [("file", None), ("arg", "clean USA.gba")])
 def test_run_patch_rom_passes_input_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, rom: str | None, region: str
@@ -331,7 +331,7 @@ def test_main_only_reuses_existing_patch_when_explicit(
 
     (tmp_path / "archipelago.json").write_text("{}")
     (tmp_path / "data").mkdir()
-    prior_patch = tmp_path / "data/base_patch_usa.bsdiff4"
+    prior_patch = tmp_path / "data/base_patch_us.bsdiff4"
     prior_patch.write_bytes(b"existing patch")
     args = SimpleNamespace(
         world="kirbyam", skip_patch=skip_patch, source_type="file", rom=None,
@@ -363,7 +363,7 @@ def _write_fake_profiles(world_root: Path, codes: dict[str, str] | None = None) 
 
     profiles_dir = world_root / "rom_profiles"
     profiles_dir.mkdir(exist_ok=True)
-    for region, code in (codes or {"usa": "B8KE", "eu": "B8KP"}).items():
+    for region, code in (codes or {"us": "B8KE", "eu": "B8KP"}).items():
         (profiles_dir / f"{region}.json").write_text(
             json.dumps({"provenance": {"game_code": code}}),
             encoding="utf-8",
@@ -377,11 +377,11 @@ def _write_fake_rom(path: Path, game_code: bytes) -> Path:
     return path
 
 
-def test_discover_rom_regions_orders_usa_last_and_ignores_invalid(tmp_path: Path) -> None:
-    assert build_mod.discover_rom_regions(tmp_path) == ("usa",)
-    _write_fake_profiles(tmp_path, {"usa": "B8KE", "jp": "B8KJ", "eu": "B8KP"})
+def test_discover_rom_regions_orders_us_last_and_ignores_invalid(tmp_path: Path) -> None:
+    assert build_mod.discover_rom_regions(tmp_path) == ("us",)
+    _write_fake_profiles(tmp_path, {"us": "B8KE", "jp": "B8KJ", "eu": "B8KP"})
     (tmp_path / "rom_profiles" / "BAD!.json").write_text("{}", encoding="utf-8")
-    assert build_mod.discover_rom_regions(tmp_path) == ("eu", "jp", "usa")
+    assert build_mod.discover_rom_regions(tmp_path) == ("eu", "jp", "us")
 
 
 def test_run_patch_roms_builds_each_region_in_order(
@@ -390,7 +390,7 @@ def test_run_patch_roms_builds_each_region_in_order(
     calls: list[tuple[str, str, str | None]] = []
 
     def fake_run_patch_rom(
-        world_root: Path, source_type: str, rom_arg: str | None, *, region: str = "usa"
+        world_root: Path, source_type: str, rom_arg: str | None, *, region: str = "us"
     ) -> None:
         calls.append((region, source_type, rom_arg))
 
@@ -398,34 +398,34 @@ def test_run_patch_roms_builds_each_region_in_order(
     build_mod.run_patch_roms(
         tmp_path,
         source_type="arg",
-        regions=("eu", "usa"),
-        rom_by_region={"eu": "/tmp/eu.gba", "usa": "/tmp/usa.gba"},
+        regions=("eu", "us"),
+        rom_by_region={"eu": "/tmp/eu.gba", "us": "/tmp/us.gba"},
     )
-    assert calls == [("eu", "arg", "/tmp/eu.gba"), ("usa", "arg", "/tmp/usa.gba")]
+    assert calls == [("eu", "arg", "/tmp/eu.gba"), ("us", "arg", "/tmp/us.gba")]
 
 
 def test_prepare_args_multi_region_arg_explicit_and_autodetect(tmp_path: Path) -> None:
     _write_fake_profiles(tmp_path)
-    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    us_rom = _write_fake_rom(tmp_path / "us.gba", b"B8KE")
     eu_rom = _write_fake_rom(tmp_path / "eu.gba", b"B8KP")
 
     explicit_args = build_mod.argparse.Namespace(
         source_type="arg",
-        rom=[f"usa={usa_rom}", f"eu={eu_rom}"],
+        rom=[f"us={us_rom}", f"eu={eu_rom}"],
         region=None,
         skip_patch=False,
         non_interactive=True,
     )
     prepared_explicit = build_mod._prepare_args_for_patch(explicit_args, tmp_path)
-    assert prepared_explicit.regions == ("eu", "usa")
+    assert prepared_explicit.regions == ("eu", "us")
     assert prepared_explicit.rom_by_region == {
         "eu": str(eu_rom.resolve()),
-        "usa": str(usa_rom.resolve()),
+        "us": str(us_rom.resolve()),
     }
 
     auto_args = build_mod.argparse.Namespace(
         source_type="arg",
-        rom=[str(usa_rom), str(eu_rom)],
+        rom=[str(us_rom), str(eu_rom)],
         region=None,
         skip_patch=False,
         non_interactive=True,
@@ -433,28 +433,28 @@ def test_prepare_args_multi_region_arg_explicit_and_autodetect(tmp_path: Path) -
     prepared_auto = build_mod._prepare_args_for_patch(auto_args, tmp_path)
     assert prepared_auto.rom_by_region == {
         "eu": str(eu_rom.resolve()),
-        "usa": str(usa_rom.resolve()),
+        "us": str(us_rom.resolve()),
     }
 
 
 @pytest.mark.parametrize(
     ("rom_specs", "regions", "match"),
     [
-        (["usa=a.gba", "usa=b.gba"], None, "Duplicate --rom"),
+        (["us=a.gba", "us=b.gba"], None, "Duplicate --rom"),
         (["jp=a.gba"], None, "Unsupported ROM region"),
-        (["eu=a.gba"], ["usa"], "excluded by --region"),
+        (["eu=a.gba"], ["us"], "excluded by --region"),
         (["unknown_header"], None, "Could not determine ROM region"),
-        (["usa_one"], None, "did not provide --rom for region 'eu'"),
+        (["us_one"], None, "did not provide --rom for region 'eu'"),
     ],
 )
 def test_prepare_args_multi_region_arg_rejections(
     tmp_path: Path, rom_specs: list[str], regions: list[str] | None, match: str
 ) -> None:
     _write_fake_profiles(tmp_path)
-    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    us_rom = _write_fake_rom(tmp_path / "us.gba", b"B8KE")
     unknown_rom = _write_fake_rom(tmp_path / "other.gba", b"XXXX")
     resolved_specs = [
-        str(unknown_rom) if spec == "unknown_header" else str(usa_rom) if spec == "usa_one" else spec
+        str(unknown_rom) if spec == "unknown_header" else str(us_rom) if spec == "us_one" else spec
         for spec in rom_specs
     ]
     args = build_mod.argparse.Namespace(
@@ -472,11 +472,11 @@ def test_prepare_args_multi_region_prompts_for_missing_region(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _write_fake_profiles(tmp_path)
-    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    us_rom = _write_fake_rom(tmp_path / "us.gba", b"B8KE")
     eu_rom = _write_fake_rom(tmp_path / "eu.gba", b"B8KP")
     args = build_mod.argparse.Namespace(
         source_type="arg",
-        rom=[f"usa={usa_rom}"],
+        rom=[f"us={us_rom}"],
         region=None,
         skip_patch=False,
         non_interactive=False,
@@ -494,7 +494,7 @@ def test_prepare_args_multi_region_prompts_for_missing_region(
     assert "EU" in prompts[0]
     assert prepared.rom_by_region == {
         "eu": str(eu_rom.resolve()),
-        "usa": str(usa_rom.resolve()),
+        "us": str(us_rom.resolve()),
     }
 
 
@@ -502,36 +502,36 @@ def test_prepare_args_multi_region_file_mode(tmp_path: Path) -> None:
     _write_fake_profiles(tmp_path)
     payload_dir = tmp_path / "kirby_ap_payload"
     payload_dir.mkdir()
-    usa_rom = _write_fake_rom(payload_dir / "usa.gba", b"B8KE")
+    us_rom = _write_fake_rom(payload_dir / "us.gba", b"B8KE")
     eu_rom = _write_fake_rom(payload_dir / "eu.gba", b"B8KP")
 
     # Legacy single-line rom_path.tmp alone must fail fast in multi-region mode because eu is missing.
-    (payload_dir / "rom_path.tmp").write_text(f"{usa_rom}\n", encoding="utf-8")
+    (payload_dir / "rom_path.tmp").write_text(f"{us_rom}\n", encoding="utf-8")
     args_missing_eu = build_mod.argparse.Namespace(
         source_type="file", rom=None, region=None, skip_patch=False, non_interactive=True,
     )
     with pytest.raises(SystemExit, match="eu"):
         build_mod._prepare_args_for_patch(args_missing_eu, tmp_path)
 
-    # Filtering to --region usa succeeds with legacy bare rom_path.tmp.
-    args_usa_only = build_mod.argparse.Namespace(
-        source_type="file", rom=None, region=["usa"], skip_patch=False, non_interactive=True,
+    # Filtering to --region us succeeds with legacy bare rom_path.tmp.
+    args_us_only = build_mod.argparse.Namespace(
+        source_type="file", rom=None, region=["us"], skip_patch=False, non_interactive=True,
     )
-    assert build_mod._prepare_args_for_patch(args_usa_only, tmp_path).regions == ("usa",)
+    assert build_mod._prepare_args_for_patch(args_us_only, tmp_path).regions == ("us",)
 
     # Multi-region rom_path.tmp with <region>=<path> or rom_path_<region>.tmp satisfies all regions.
     (payload_dir / "rom_path.tmp").write_text(
-        f"# regional roms\nusa='usa.gba'\neu=\"{eu_rom}\"\n",
+        f"# regional roms\nus='us.gba'\neu=\"{eu_rom}\"\n",
         encoding="utf-8",
     )
     args_all = build_mod.argparse.Namespace(
         source_type="file", rom=None, region=None, skip_patch=False, non_interactive=True,
     )
     prepared = build_mod._prepare_args_for_patch(args_all, tmp_path)
-    assert prepared.regions == ("eu", "usa")
+    assert prepared.regions == ("eu", "us")
 
-    # Separate rom_path_eu.tmp overrides when rom_path.tmp has only usa.
-    (payload_dir / "rom_path.tmp").write_text("usa.gba\n", encoding="utf-8")
+    # Separate rom_path_eu.tmp overrides when rom_path.tmp has only us.
+    (payload_dir / "rom_path.tmp").write_text("us.gba\n", encoding="utf-8")
     (payload_dir / "rom_path_eu.tmp").write_text("eu.gba\n", encoding="utf-8")
     prepared_split = build_mod._prepare_args_for_patch(
         build_mod.argparse.Namespace(
@@ -539,7 +539,7 @@ def test_prepare_args_multi_region_file_mode(tmp_path: Path) -> None:
         ),
         tmp_path,
     )
-    assert prepared_split.regions == ("eu", "usa")
+    assert prepared_split.regions == ("eu", "us")
 
 
 def test_prepare_args_disambiguates_vc_variants_by_md5_and_rejects_ambiguous_header(
@@ -550,7 +550,7 @@ def test_prepare_args_disambiguates_vc_variants_by_md5_and_rejects_ambiguous_hea
 
     profiles_dir = tmp_path / "rom_profiles"
     profiles_dir.mkdir()
-    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    us_rom = _write_fake_rom(tmp_path / "us.gba", b"B8KE")
     us_vc_rom = _write_fake_rom(tmp_path / "us_vc.gba", b"B8KE")
     Path(us_vc_rom).write_bytes(us_vc_rom.read_bytes() + b"vc-us")
     eu_rom = _write_fake_rom(tmp_path / "eu.gba", b"B8KP")
@@ -560,14 +560,14 @@ def test_prepare_args_disambiguates_vc_variants_by_md5_and_rejects_ambiguous_hea
     def md5_of(path: Path) -> str:
         return hashlib.md5(path.read_bytes()).hexdigest().upper()
 
-    (profiles_dir / "usa.json").write_text(
-        json.dumps({"provenance": {"game_code": "B8KE", "md5": md5_of(usa_rom)}}), encoding="utf-8",
+    (profiles_dir / "us.json").write_text(
+        json.dumps({"provenance": {"game_code": "B8KE", "md5": md5_of(us_rom)}}), encoding="utf-8",
     )
     (profiles_dir / "eu.json").write_text(
         json.dumps({"provenance": {"game_code": "B8KP", "md5": md5_of(eu_rom)}}), encoding="utf-8",
     )
     (profiles_dir / "us-vc.json").write_text(
-        json.dumps({"inherits": "usa", "provenance": {"md5": md5_of(us_vc_rom)}}), encoding="utf-8",
+        json.dumps({"inherits": "us", "provenance": {"md5": md5_of(us_vc_rom)}}), encoding="utf-8",
     )
     (profiles_dir / "eu-vc.json").write_text(
         json.dumps({"inherits": "eu", "provenance": {"md5": md5_of(eu_vc_rom)}}), encoding="utf-8",
@@ -575,18 +575,18 @@ def test_prepare_args_disambiguates_vc_variants_by_md5_and_rejects_ambiguous_hea
 
     auto_args = build_mod.argparse.Namespace(
         source_type="arg",
-        rom=[str(us_vc_rom), str(eu_rom), str(usa_rom), str(eu_vc_rom)],
+        rom=[str(us_vc_rom), str(eu_rom), str(us_rom), str(eu_vc_rom)],
         region=None,
         skip_patch=False,
         non_interactive=True,
     )
     prepared = build_mod._prepare_args_for_patch(auto_args, tmp_path)
-    assert prepared.regions == ("eu", "eu-vc", "us-vc", "usa")
+    assert prepared.regions == ("eu", "eu-vc", "us-vc", "us")
     assert prepared.rom_by_region == {
         "eu": str(eu_rom.resolve()),
         "eu-vc": str(eu_vc_rom.resolve()),
         "us-vc": str(us_vc_rom.resolve()),
-        "usa": str(usa_rom.resolve()),
+        "us": str(us_rom.resolve()),
     }
 
     ambiguous_rom = _write_fake_rom(tmp_path / "unknown_b8ke.gba", b"B8KE")
@@ -594,9 +594,40 @@ def test_prepare_args_disambiguates_vc_variants_by_md5_and_rejects_ambiguous_hea
     ambiguous_args = build_mod.argparse.Namespace(
         source_type="arg",
         rom=[str(ambiguous_rom), str(us_vc_rom)],
-        region=["usa", "us-vc"],
+        region=["us", "us-vc"],
         skip_patch=False,
         non_interactive=True,
     )
     with pytest.raises(SystemExit, match="Could not determine ROM region"):
         build_mod._prepare_args_for_patch(ambiguous_args, tmp_path)
+
+
+def test_prepare_args_rejects_jp_rev0_when_only_jp_rev1_is_supported(tmp_path: Path) -> None:
+    import json
+
+    profiles_dir = tmp_path / "rom_profiles"
+    profiles_dir.mkdir()
+    (profiles_dir / "us.json").write_text(
+        json.dumps({"provenance": {"game_code": "B8KE", "software_version": 0}}), encoding="utf-8",
+    )
+    (profiles_dir / "jp-rev1.json").write_text(
+        json.dumps({"provenance": {"game_code": "B8KJ", "software_version": 1}}), encoding="utf-8",
+    )
+    jp_v0_rom = _write_fake_rom(tmp_path / "jp_v0.gba", b"B8KJ")
+    jp_v1_buf = bytearray(0xC0)
+    jp_v1_buf[0xAC:0xB0] = b"B8KJ"
+    jp_v1_buf[0xBC] = 1
+    jp_v1_rom = tmp_path / "jp_v1.gba"
+    jp_v1_rom.write_bytes(jp_v1_buf)
+    us_rom = _write_fake_rom(tmp_path / "us.gba", b"B8KE")
+
+    ok_args = build_mod.argparse.Namespace(
+        source_type="arg", rom=[str(us_rom), str(jp_v1_rom)], region=None, skip_patch=False, non_interactive=True,
+    )
+    assert build_mod._prepare_args_for_patch(ok_args, tmp_path).rom_by_region["jp-rev1"] == str(jp_v1_rom.resolve())
+
+    bad_args = build_mod.argparse.Namespace(
+        source_type="arg", rom=[str(us_rom), str(jp_v0_rom)], region=None, skip_patch=False, non_interactive=True,
+    )
+    with pytest.raises(SystemExit, match="Could not determine ROM region"):
+        build_mod._prepare_args_for_patch(bad_args, tmp_path)

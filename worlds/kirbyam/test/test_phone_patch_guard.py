@@ -89,7 +89,7 @@ def synthetic_source(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _synthetic_patch(base_diff: bytes) -> KirbyAmProcedurePatch:
     patch = KirbyAmProcedurePatch(player=1, player_name="ROM-free Phone guard")
-    patch.write_file("base_patch_usa.bsdiff4", base_diff)
+    patch.write_file("base_patch_us.bsdiff4", base_diff)
     patch.write_file(PHONE_CONFIG_FILE, PHONE_ENABLED_CONFIG)
     patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, PHONE_ENABLED_CONFIG[8:])
     patch.write_file(ENEMY_HEALTH_MULTIPLIER_FILE, (150).to_bytes(2, "little"))

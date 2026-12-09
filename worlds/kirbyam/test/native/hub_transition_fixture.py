@@ -99,6 +99,21 @@ _EU_CONTRACT_DELTAS: dict[int, tuple[tuple[int, str], ...]] = {
 }
 
 
+_JP_REV1_CONTRACT_DELTAS: dict[int, tuple[tuple[int, str], ...]] = {
+    0: ((34, "30"),),
+    1: (
+        (44, "8f"), (218, "d6"), (246, "c8"), (318, "2e"), (418, "c0"),
+        (444, "956f"), (460, "3cc4d2"), (464, "e053b2"), (680, "d7"),
+        (732, "71"), (952, "b5"), (1008, "3cc4d2"), (1012, "e053b2"),
+        (1058, "86"), (1196, "ed"), (1222, "e0"), (1248, "49"), (1328, "49"),
+        (1336, "817d"), (1408, "d180"), (1884, "f5"), (2208, "ed76"),
+        (2318, "ac"), (2320, "1bf8"), (2480, "2a0c33"), (2636, "6b"),
+        (2692, "ee0b33"), (2704, "3cc4d2"), (2708, "e053b2"),
+    ),
+    2: ((64, "51"),),
+}
+
+
 def populate_hub_transition_fixture(rom: bytearray, *, profile: Any = None) -> None:
     if len(rom) != 0x1000000:
         raise ValueError('Expected a synthetic 16 MiB fixture')
@@ -126,6 +141,10 @@ def populate_hub_transition_fixture(rom: bytearray, *, profile: Any = None) -> N
         buf = bytearray(base_data)
         if profile.base_region == "eu":
             for rel, patch_hex in _EU_CONTRACT_DELTAS.get(idx, ()):
+                patch = bytes.fromhex(patch_hex)
+                buf[rel:rel + len(patch)] = patch
+        elif profile.base_region == "jp-rev1":
+            for rel, patch_hex in _JP_REV1_CONTRACT_DELTAS.get(idx, ()):
                 patch = bytes.fromhex(patch_hex)
                 buf[rel:rel + len(patch)] = patch
         rom[contract.start:contract.end] = buf

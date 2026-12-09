@@ -19,7 +19,7 @@ def main() -> None:
     parser.add_argument('--library-dir', required=True, type=Path,
                         help='Existing directory containing libmgba and its dependencies')
     parser.add_argument('--patch', type=Path,
-                        default=Path(__file__).resolve().parents[2] / 'data/base_patch_usa.bsdiff4')
+                        default=Path(__file__).resolve().parents[2] / 'data/base_patch_us.bsdiff4')
     parser.add_argument('--cc', default='cc')
     parser.add_argument('--elf', type=Path, required=True, help='Matching rebuilt payload.elf')
     args = parser.parse_args()

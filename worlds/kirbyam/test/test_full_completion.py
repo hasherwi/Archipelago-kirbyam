@@ -410,7 +410,7 @@ def test_packaged_full_completion_and_goal_markers_do_not_overlap() -> None:
     import bsdiff4  # type: ignore[import-untyped]
     from ..goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET
 
-    patch_bytes = (Path(__file__).parents[1] / 'data/base_patch_usa.bsdiff4').read_bytes()
+    patch_bytes = (Path(__file__).parents[1] / 'data/base_patch_us.bsdiff4').read_bytes()
     image = bsdiff4.patch(bytes(0x1000000), patch_bytes)
     assert GOAL_MARKER_OFFSET == 0x1000010
     assert FULL_COMPLETION_MARKER_OFFSET == 0x1000018

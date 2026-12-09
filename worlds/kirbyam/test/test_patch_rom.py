@@ -113,7 +113,7 @@ def test_minor_chest_reward_popup_hook_matches_verified_thumb_sequence() -> None
     ) == patch_rom.MINOR_CHEST_REWARD_POPUP_EXPECTED_BYTES
 
     rom[start] ^= 0xFF
-    with pytest.raises(SystemExit, match="verified USA-ROM bytes"):
+    with pytest.raises(SystemExit, match="verified US-ROM bytes"):
         patch_rom.validate_expected_instruction_sequence(
             rom,
             start,
@@ -339,7 +339,7 @@ def test_parse_args_rejects_wrong_positionals(
 @pytest.mark.parametrize(("argv", "source", "path"), [
     ([], "file", "file.gba"),
     (["--source-type", "file"], "file", "file.gba"),
-    (["--source-type", "file", "--region", "usa"], "file", "file.gba"),
+    (["--source-type", "file", "--region", "us"], "file", "file.gba"),
     (["--source-type", "arg", "a.gba", "--hash-debug"], "arg", "a.gba"),
 ])
 def test_parse_args_accepts_current_inputs(
@@ -347,8 +347,8 @@ def test_parse_args_accepts_current_inputs(
 ) -> None:
     monkeypatch.setattr(patch_rom, "read_rom_path_from_tmp", lambda _: "file.gba")
     assert patch_rom.parse_args(["patch_rom.py", *argv]) == {
-        "source_type": source, "region": "usa", "in_path": path,
-        "patch_path": str(patch_rom.get_fixed_patch_out("usa")),
+        "source_type": source, "region": "us", "in_path": path,
+        "patch_path": str(patch_rom.get_fixed_patch_out("us")),
         "hash_debug": "--hash-debug" in argv,
     }
 
@@ -378,13 +378,13 @@ def test_read_rom_path_from_tmp_empty_file() -> None:
 def test_read_rom_path_from_tmp_and_resolve_multi_region(tmp_path: Path) -> None:
     """Multi-region <region>=<path> entries and rom_path_<region>.tmp resolve per region cleanly."""
     default_tmp = tmp_path / "rom_path.tmp"
-    default_tmp.write_text("# comment\nusa='D:/ROMs/Kirby (USA).gba'\neu=\"D:/ROMs/Kirby (EU).gba\"\n", "utf-8")
-    assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "usa") == "D:/ROMs/Kirby (USA).gba"
+    default_tmp.write_text("# comment\nus='D:/ROMs/Kirby (USA).gba'\neu=\"D:/ROMs/Kirby (EU).gba\"\n", "utf-8")
+    assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "us") == "D:/ROMs/Kirby (USA).gba"
     assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "eu") == "D:/ROMs/Kirby (EU).gba"
 
-    # Legacy single-line path works for usa but fails fast when asking for eu without an eu entry.
-    default_tmp.write_text("legacy_usa.gba\n", "utf-8")
-    assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "usa") == "legacy_usa.gba"
+    # Legacy single-line path works for us but fails fast when asking for eu without an eu entry.
+    default_tmp.write_text("legacy_us.gba\n", "utf-8")
+    assert patch_rom.read_rom_path_from_tmp(str(default_tmp), "us") == "legacy_us.gba"
     with pytest.raises(SystemExit, match="region 'eu'"):
         patch_rom.read_rom_path_from_tmp(str(default_tmp), "eu")
 

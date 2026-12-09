@@ -45,29 +45,32 @@ jobs:
           python -m pip check
           python -m unittest discover -s worlds/kirbyam/tools/tests -p test_wheelhouse.py -v
 
-      - name: Create deterministic dummy EU, EU VC, US VC & USA base ROMs for CI smoke
+      - name: Create deterministic dummy EU, EU VC, JP Rev 1, US VC & US base ROMs for CI smoke
         run: |
           python worlds/kirbyam/tools/create_dummy_rom.py --region eu --output "$PWD/worlds/kirbyam/kirby_ap_payload/kirby_eu.gba"
           python worlds/kirbyam/tools/create_dummy_rom.py --region eu-vc --output "$PWD/worlds/kirbyam/kirby_ap_payload/kirby_eu_vc.gba"
+          python worlds/kirbyam/tools/create_dummy_rom.py --region jp-rev1 --output "$PWD/worlds/kirbyam/kirby_ap_payload/kirby_jp_rev1.gba"
           python worlds/kirbyam/tools/create_dummy_rom.py --region us-vc --output "$PWD/worlds/kirbyam/kirby_ap_payload/kirby_us_vc.gba"
-          python worlds/kirbyam/tools/create_dummy_rom.py --region usa --output "$PWD/worlds/kirbyam/kirby_ap_payload/kirby.gba"
+          python worlds/kirbyam/tools/create_dummy_rom.py --region us --output "$PWD/worlds/kirbyam/kirby_ap_payload/kirby.gba"
 
       - name: Build regional payloads and generate ROM patches
         run: |
           python worlds/kirbyam/build.py --source-type arg \
-            --rom "usa=$PWD/worlds/kirbyam/kirby_ap_payload/kirby.gba" \
+            --rom "us=$PWD/worlds/kirbyam/kirby_ap_payload/kirby.gba" \
             --rom "eu=$PWD/worlds/kirbyam/kirby_ap_payload/kirby_eu.gba" \
             --rom "us-vc=$PWD/worlds/kirbyam/kirby_ap_payload/kirby_us_vc.gba" \
             --rom "eu-vc=$PWD/worlds/kirbyam/kirby_ap_payload/kirby_eu_vc.gba" \
+            --rom "jp-rev1=$PWD/worlds/kirbyam/kirby_ap_payload/kirby_jp_rev1.gba" \
             --skip-install --non-interactive
 
       - name: Validate expected outputs exist
         run: |
-          python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region usa --check
-          test -f worlds/kirbyam/data/base_patch_usa.bsdiff4
+          python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region us --check
+          test -f worlds/kirbyam/data/base_patch_us.bsdiff4
           test -f worlds/kirbyam/data/base_patch_eu.bsdiff4
           test -f worlds/kirbyam/data/base_patch_us-vc.bsdiff4
           test -f worlds/kirbyam/data/base_patch_eu-vc.bsdiff4
+          test -f worlds/kirbyam/data/base_patch_jp-rev1.bsdiff4
           test -f worlds/kirbyam/kirbyam.apworld
           test -f worlds/kirbyam/kirby_ap_payload/payload.bin
           test -f worlds/kirbyam/kirby_ap_payload/color_payload.bin
@@ -77,10 +80,11 @@ jobs:
         with:
           name: kirbyam-rom-patch-smoke-artifacts
           path: |
-            worlds/kirbyam/data/base_patch_usa.bsdiff4
+            worlds/kirbyam/data/base_patch_us.bsdiff4
             worlds/kirbyam/data/base_patch_eu.bsdiff4
             worlds/kirbyam/data/base_patch_us-vc.bsdiff4
             worlds/kirbyam/data/base_patch_eu-vc.bsdiff4
+            worlds/kirbyam/data/base_patch_jp-rev1.bsdiff4
             worlds/kirbyam/kirbyam.apworld
             worlds/kirbyam/kirby_ap_payload/payload.bin
             worlds/kirbyam/kirby_ap_payload/patch_rom.log

@@ -1,18 +1,19 @@
 # KirbyAM native GBA payload Makefile.
 #
-# Select a regional ROM profile via REGION=<name> (defaults to `usa`, backed by
-# ../rom_profiles/usa.json). Running `make` automatically regenerates the C, GAS,
+# Select a regional ROM profile via REGION=<name> (defaults to `us`, backed by
+# ../rom_profiles/us.json). Running `make` automatically regenerates the C, GAS,
 # and GNU ld symbol headers for the selected region before compiling objects.
 #
 # Examples:
 #   make                   # build USA payload.bin + color_payload.bin
-#   make REGION=usa clean all
-#   make REGION=eu all     # once ../rom_profiles/eu.json is added
+#   make REGION=us clean all
+#   make REGION=eu all     # build European payload.bin + color_payload.bin
+#   make REGION=jp-rev1 all
 
 PREFIX  :=
 CC      := arm-none-eabi-gcc
 OBJCOPY := arm-none-eabi-objcopy
-REGION  ?= usa
+REGION  ?= us
 
 # GNU make defaults RM to `rm -f`; on native Windows hosts, prefer cmd's `del`
 # and `python` (avoiding the Windows Store `python3` alias).

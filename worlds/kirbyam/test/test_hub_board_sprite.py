@@ -64,7 +64,7 @@ def test_existing_nonempty_reservation_is_not_overwritten() -> None:
         patch.build_hub_board_sprite_writes(rom, address, reserved[:-1] + b'X')
 
 
-@pytest.mark.parametrize('region', ['usa', 'eu'])
+@pytest.mark.parametrize('region', ['us', 'eu', 'jp-rev1'])
 def test_boards_only_variant_preserves_retail_variant6_across_regions(region: str) -> None:
     import runpy
 

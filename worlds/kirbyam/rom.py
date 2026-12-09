@@ -124,8 +124,8 @@ def _detect_base_rom_profile(rom: bytes) -> RomProfile:
         profile = detect_rom_profile_from_bytes(rom)
     if profile is None:
         raise ValueError(
-            "Unsupported KirbyAM base ROM; expected a supported North American (B8KE) "
-            "or European (B8KP) retail or Virtual Console ROM."
+            "Unsupported KirbyAM base ROM; expected a supported North American (B8KE) retail/VC, "
+            "European (B8KP) retail/VC, or Japanese Rev 1 (B8KJ v1) ROM."
         )
     return profile
 
@@ -340,6 +340,7 @@ class KirbyAmPatchExtension(APPatchExtension):
             or post_profile.base_region != profile.base_region
             or post_profile.provenance.game_code != profile.provenance.game_code
             or post_profile.provenance.maker_code != profile.provenance.maker_code
+            or post_profile.provenance.software_version != profile.provenance.software_version
         ):
             raise ValueError(
                 f"Base patch '{member}' produced an incompatible ROM header for region '{profile.region}'."

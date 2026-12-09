@@ -9,8 +9,8 @@ Reads ``../rom_profiles/<region>.json`` via :mod:`worlds.kirbyam.rom_profile` an
 - ``generated_goal_game_doors.inc`` (``ap_goal_doors[]`` table for Goal Game tracking)
 
 Usage:
-    python3 generate_rom_profile.py --region usa
-    python3 generate_rom_profile.py --region usa --check
+    python3 generate_rom_profile.py --region us
+    python3 generate_rom_profile.py --region us --check
 """
 
 from __future__ import annotations
@@ -307,8 +307,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--region",
-        default="usa",
-        help="Target ROM profile name under rom_profiles/<region>.json (default: usa).",
+        default="us",
+        help="Target ROM profile name under rom_profiles/<region>.json (default: us).",
     )
     parser.add_argument(
         "--check",

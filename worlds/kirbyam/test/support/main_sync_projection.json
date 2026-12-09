@@ -9195,6 +9195,65 @@
               ]
             }
           ]
+        },
+        {
+          "reason": "Check 0xBC cartridge revision for multi-revision ROMs such as B8KJ jp-rev1 in client validate_rom (#93).",
+          "previous_sha256": "8fcfdc6228a57b0f90a27fde9fe30eca32cbc43263b246ef108e4e511ff2facb",
+          "integrated_sha256": "3af67047879c37e36e5b7560e133460c3fc34cd46cabf1063e7b5d7b8760fe83",
+          "reverse_slices": [
+            {
+              "start": 35,
+              "stop": 40,
+              "current": [
+                "    DEFAULT_ROM_PROFILE,\n",
+                "    RomProfile,\n",
+                "    game_code_requires_software_version_check,\n",
+                "    load_rom_profile_by_game_code,\n",
+                "    supported_rom_md5s,\n"
+              ],
+              "main": [
+                "    DEFAULT_ROM_PROFILE, RomProfile, load_rom_profile_by_game_code, supported_rom_md5s,\n"
+              ]
+            },
+            {
+              "start": 1982,
+              "stop": 1993,
+              "current": [
+                "            software_version: int | None = None\n",
+                "            if game_code_requires_software_version_check(game_code):\n",
+                "                ver_bytes = (await runtime.read(ctx.bizhawk_ctx, [(0xBC, 1, \"ROM\")]))[0]\n",
+                "                if not ver_bytes:\n",
+                "                    return await _fail(\"header_read_failed\")\n",
+                "                software_version = int(ver_bytes[0])\n",
+                "            profile = load_rom_profile_by_game_code(\n",
+                "                game_code,\n",
+                "                maker_code,\n",
+                "                software_version=software_version,\n",
+                "            )\n"
+              ],
+              "main": [
+                "            profile = load_rom_profile_by_game_code(game_code, maker_code)\n"
+              ]
+            },
+            {
+              "start": 1996,
+              "stop": 1997,
+              "current": [
+                "                    \"KirbyAM: ROM validation failed (title=%r, game_code=%r, maker=%r, ver=%r)\",\n"
+              ],
+              "main": [
+                "                    \"KirbyAM: ROM validation failed (title=%r, game_code=%r, maker=%r)\",\n"
+              ]
+            },
+            {
+              "start": 2000,
+              "stop": 2001,
+              "current": [
+                "                    software_version,\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },
