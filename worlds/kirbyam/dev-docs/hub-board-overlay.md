@@ -7,11 +7,14 @@ reference context. No extracted tile sheet or replacement art asset is shipped.
 
 ## Runtime and patch contract
 
-Only `ap_area_hub_mirror_main` uses new animation `0x294`, variant 11, frame 56.
+All AP locked mirror overlays (`ap_area_hub_mirror_main`, `ap_area_mirror_main`,
+and `ap_area_door_decoration`) use animation `0x294`, variant 11, frame 56 so
+only the four wooden board pieces are drawn over the underlying mirror frame.
 `SpecialHubMirror` (`0x8C`) retains its existing anchor `(x, y + 16)`;
-`DoorToHub` (`0x97`) retains `(x, y)` and its separate native base effect.
+`DoorToHub` (`0x97`) retains `(x, y)` and its separate native base effect;
+`MirrorDoor` (`0x6F`) and `AreaDoor` (`0x99`) retain their own native frames.
 The gate, collision, initialization, destructor and Warp Star code are unchanged.
-Ordinary mirror/AreaDoor boards retain retail variant 6, including its full frame.
+Retail switch- and session-closed mirrors keep native variant 6, including its full frame.
 
 USA animation 0x294's native variant table is at `0x0841E494` (11 pointers),
 frame attributes at `0x0846A744` (56 twelve-byte records), and variant 6's script
