@@ -540,3 +540,63 @@ def test_prepare_args_multi_region_file_mode(tmp_path: Path) -> None:
         tmp_path,
     )
     assert prepared_split.regions == ("eu", "usa")
+
+
+def test_prepare_args_disambiguates_vc_variants_by_md5_and_rejects_ambiguous_header(
+    tmp_path: Path,
+) -> None:
+    import hashlib
+    import json
+
+    profiles_dir = tmp_path / "rom_profiles"
+    profiles_dir.mkdir()
+    usa_rom = _write_fake_rom(tmp_path / "usa.gba", b"B8KE")
+    us_vc_rom = _write_fake_rom(tmp_path / "us_vc.gba", b"B8KE")
+    Path(us_vc_rom).write_bytes(us_vc_rom.read_bytes() + b"vc-us")
+    eu_rom = _write_fake_rom(tmp_path / "eu.gba", b"B8KP")
+    eu_vc_rom = _write_fake_rom(tmp_path / "eu_vc.gba", b"B8KP")
+    Path(eu_vc_rom).write_bytes(eu_vc_rom.read_bytes() + b"vc-eu")
+
+    def md5_of(path: Path) -> str:
+        return hashlib.md5(path.read_bytes()).hexdigest().upper()
+
+    (profiles_dir / "usa.json").write_text(
+        json.dumps({"provenance": {"game_code": "B8KE", "md5": md5_of(usa_rom)}}), encoding="utf-8",
+    )
+    (profiles_dir / "eu.json").write_text(
+        json.dumps({"provenance": {"game_code": "B8KP", "md5": md5_of(eu_rom)}}), encoding="utf-8",
+    )
+    (profiles_dir / "us-vc.json").write_text(
+        json.dumps({"inherits": "usa", "provenance": {"md5": md5_of(us_vc_rom)}}), encoding="utf-8",
+    )
+    (profiles_dir / "eu-vc.json").write_text(
+        json.dumps({"inherits": "eu", "provenance": {"md5": md5_of(eu_vc_rom)}}), encoding="utf-8",
+    )
+
+    auto_args = build_mod.argparse.Namespace(
+        source_type="arg",
+        rom=[str(us_vc_rom), str(eu_rom), str(usa_rom), str(eu_vc_rom)],
+        region=None,
+        skip_patch=False,
+        non_interactive=True,
+    )
+    prepared = build_mod._prepare_args_for_patch(auto_args, tmp_path)
+    assert prepared.regions == ("eu", "eu-vc", "us-vc", "usa")
+    assert prepared.rom_by_region == {
+        "eu": str(eu_rom.resolve()),
+        "eu-vc": str(eu_vc_rom.resolve()),
+        "us-vc": str(us_vc_rom.resolve()),
+        "usa": str(usa_rom.resolve()),
+    }
+
+    ambiguous_rom = _write_fake_rom(tmp_path / "unknown_b8ke.gba", b"B8KE")
+    Path(ambiguous_rom).write_bytes(ambiguous_rom.read_bytes() + b"custom")
+    ambiguous_args = build_mod.argparse.Namespace(
+        source_type="arg",
+        rom=[str(ambiguous_rom), str(us_vc_rom)],
+        region=["usa", "us-vc"],
+        skip_patch=False,
+        non_interactive=True,
+    )
+    with pytest.raises(SystemExit, match="Could not determine ROM region"):
+        build_mod._prepare_args_for_patch(ambiguous_args, tmp_path)

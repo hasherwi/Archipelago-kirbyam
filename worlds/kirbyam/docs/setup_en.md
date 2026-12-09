@@ -3,7 +3,7 @@
 ## Required Software
 
 - [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases). KirbyAM requires Archipelago 0.6.8 or later. This source fork bundles Archipelago 0.6.8.
-- A USA (`AGB-B8KE`) or European (`AGB-B8KP`) Kirby & The Amazing Mirror ROM. The Archipelago community cannot provide this.
+- A USA (`AGB-B8KE`) or European (`AGB-B8KP`) *Kirby & The Amazing Mirror* retail or Virtual Console ROM. The Archipelago community cannot provide this.
 - [BizHawk](https://tasvideos.org/BizHawk/ReleaseHistory) 2.7 or later
 - Alternatively, standalone [mGBA](https://mgba.io/downloads.html) with scripting support; see the setup below.
 
@@ -117,7 +117,7 @@ Healthy startup indicators:
 - BizHawk Client recognizes Kirby & The Amazing Mirror without repeated disconnect spam.
 
 First troubleshooting checks:
-- Confirm BizHawk is running a Kirby & The Amazing Mirror USA (`AGB-B8KE`) or European (`AGB-B8KP`) GBA ROM before launching the connector.
+- Confirm BizHawk is running a Kirby & The Amazing Mirror USA (`AGB-B8KE`) or European (`AGB-B8KP`) retail or Virtual Console GBA ROM before launching the connector.
 - If the BizHawk Client says no handler was found, make sure you opened the patched KirbyAM ROM rather than the clean base ROM.
 - If the Lua Console reports the wrong ROM/system, reload the correct ROM and rerun `connector_bizhawk_generic.lua`
 - If the connector starts but the BizHawk Client does not attach, verify the Lua Console window remains open.

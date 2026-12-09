@@ -41,6 +41,8 @@ def package_source(tmp_path: Path) -> Path:
         path.write_text("{}")
     (root / "data/base_patch_usa.bsdiff4").write_bytes(_minimal_patch())
     (root / "data/base_patch_eu.bsdiff4").write_bytes(_minimal_patch())
+    (root / "data/base_patch_us-vc.bsdiff4").write_bytes(_minimal_patch())
+    (root / "data/base_patch_eu-vc.bsdiff4").write_bytes(_minimal_patch())
     (root / "archipelago.json").write_text(json.dumps({"game": build.KIRBY_GAME_NAME}))
     (root / "docs/color-palettes.md").write_text("![Palette](color-palettes-custom-1.png)\n")
     (root / "docs/color-palettes-custom-1.png").write_bytes(b"image")
@@ -179,8 +181,16 @@ def test_package_rejects_linked_required_resource_directories(package_source: Pa
 
 
 @pytest.mark.parametrize("name", [
-    "archipelago.json", "client.py", "data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4",
-    "rom_profiles/usa.json", "rom_profiles/eu.json",
+    "archipelago.json",
+    "client.py",
+    "data/base_patch_usa.bsdiff4",
+    "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
+    "rom_profiles/usa.json",
+    "rom_profiles/eu.json",
+    "rom_profiles/us-vc.json",
+    "rom_profiles/eu-vc.json",
     "mgba/connector_bizhawkclient_mgba.lua",
 ])
 def test_package_rejects_missing_required_member(package_source: Path, name: str) -> None:
@@ -270,10 +280,15 @@ def test_build_and_install_honor_umask_and_preserve_existing_modes(
         os.umask(previous_umask)
 
 
-@pytest.mark.parametrize("patch_member", ["data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"])
+@pytest.mark.parametrize("patch_member", [
+    "data/base_patch_usa.bsdiff4",
+    "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
+])
 def test_package_rejects_empty_base_patch(package_source: Path, patch_member: str) -> None:
     (package_source / patch_member).write_bytes(b"")
-    with pytest.raises(SystemExit, match=r"base_patch_(?:usa|eu)[.]bsdiff4 is empty"):
+    with pytest.raises(SystemExit, match=r"base_patch_(?:usa|eu|us-vc|eu-vc)[.]bsdiff4 is empty"):
         build_apworld_in_place(package_source, "kirbyam")
     assert not (package_source / "kirbyam.apworld").exists()
 
@@ -605,7 +620,12 @@ def test_packaged_verifier_only_accepts_expected_room16_rejection(
         assert verify_generation(generate, KirbyAmRoom16SourceError, expected) is (expected is None)
 
 
-@pytest.mark.parametrize("patch_member", ["data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"])
+@pytest.mark.parametrize("patch_member", [
+    "data/base_patch_usa.bsdiff4",
+    "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
+])
 @pytest.mark.parametrize("broken_patch", [
     b"not a bsdiff patch",
     _minimal_patch()[:-1],

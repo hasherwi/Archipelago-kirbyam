@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "region": "us-vc",
+  "inherits": "usa",
+  "description": "Kirby & The Amazing Mirror (USA, Virtual Console, AGB-B8KE) ROM profile inheriting USA layout.",
+  "provenance": {
+    "crc32": "F70EBB99",
+    "md5": "941590A0D3E5DE3E46CD2E9242349F56",
+    "sha1": "a7b758c2abf4f0ef722922eab4d394a1579b52e8",
+    "sha256": "0f3603575e7dec2646db01cacf3b4c90e66b7ae6f159081b0e24ee1e6ba2eec8"
+  }
+}

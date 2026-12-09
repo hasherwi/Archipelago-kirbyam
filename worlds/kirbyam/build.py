@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import bz2
+import hashlib
 import json
 import os
 import re
@@ -98,37 +99,113 @@ def discover_rom_regions(world_root: Path) -> tuple[str, ...]:
     return tuple(regions)
 
 
+def _read_profile_json(profiles_dir: Path, region: str) -> dict[str, Any] | None:
+    profile_path = profiles_dir / f"{region}.json"
+    if not profile_path.is_file():
+        return None
+    try:
+        payload = json.loads(profile_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _resolve_profile_game_code(profiles_dir: Path, region: str) -> str | None:
+    current: str | None = region
+    seen: set[str] = set()
+    while current is not None and current not in seen:
+        seen.add(current)
+        payload = _read_profile_json(profiles_dir, current)
+        if payload is None:
+            return None
+        provenance = payload.get("provenance")
+        code = provenance.get("game_code") if isinstance(provenance, dict) else None
+        if isinstance(code, str) and len(code) == 4:
+            return code
+        parent = payload.get("inherits")
+        current = parent.strip().lower() if isinstance(parent, str) and parent.strip() else None
+    return None
+
+
 def _region_game_codes(world_root: Path, regions: Sequence[str]) -> dict[str, str]:
     profiles_dir = world_root / "rom_profiles"
     mapping: dict[str, str] = {}
     for region in regions:
-        profile_path = profiles_dir / f"{region}.json"
-        if not profile_path.is_file():
-            continue
-        try:
-            payload = json.loads(profile_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        provenance = payload.get("provenance") if isinstance(payload, dict) else None
-        code = provenance.get("game_code") if isinstance(provenance, dict) else None
-        if isinstance(code, str) and len(code) == 4:
+        code = _resolve_profile_game_code(profiles_dir, region)
+        if code is not None and code not in mapping:
             mapping[code] = region
     return mapping
 
 
-def _detect_rom_region(rom_path: Path, game_code_to_region: Mapping[str, str]) -> str | None:
+def _region_identities(
+    world_root: Path, regions: Sequence[str]
+) -> tuple[dict[str, str], dict[str, list[str]]]:
+    profiles_dir = world_root / "rom_profiles"
+    md5_to_region: dict[str, str] = {}
+    code_to_regions: dict[str, list[str]] = {}
+    for region in regions:
+        payload = _read_profile_json(profiles_dir, region)
+        if payload is None:
+            continue
+        provenance = payload.get("provenance")
+        if isinstance(provenance, dict):
+            md5 = provenance.get("md5")
+            if isinstance(md5, str) and md5.strip():
+                md5_to_region[md5.strip().lower()] = region
+        code = _resolve_profile_game_code(profiles_dir, region)
+        if code is not None:
+            code_to_regions.setdefault(code, []).append(region)
+    return md5_to_region, code_to_regions
+
+
+def _detect_rom_region(
+    rom_path: Path,
+    game_code_to_region: Mapping[str, str],
+    md5_to_region: Mapping[str, str] | None = None,
+) -> str | None:
     try:
-        with rom_path.open("rb") as f:
-            header = f.read(0xB0)
+        data = rom_path.read_bytes()
     except OSError:
         return None
-    if len(header) < 0xB0:
+    if md5_to_region:
+        matched = md5_to_region.get(hashlib.md5(data).hexdigest().lower())
+        if matched is not None:
+            return matched
+    if len(data) < 0xB0:
         return None
     try:
-        code = header[0xAC:0xB0].decode("ascii")
+        code = data[0xAC:0xB0].decode("ascii")
     except UnicodeDecodeError:
         return None
     return game_code_to_region.get(code)
+
+
+def _detect_rom_region_for_targets(
+    rom_path: Path,
+    md5_to_region: Mapping[str, str],
+    code_to_regions: Mapping[str, Sequence[str]],
+    target_regions: Sequence[str],
+) -> str | None:
+    try:
+        data = rom_path.read_bytes()
+    except OSError:
+        return None
+    matched = md5_to_region.get(hashlib.md5(data).hexdigest().lower())
+    if matched is not None:
+        return matched
+    if len(data) < 0xB0:
+        return None
+    try:
+        code = data[0xAC:0xB0].decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    candidates = code_to_regions.get(code, ())
+    in_target = [region for region in candidates if region in target_regions]
+    if len(in_target) == 1:
+        return in_target[0]
+    if not in_target and len(candidates) == 1:
+        return candidates[0]
+    return None
 
 
 def run_patch_rom(
@@ -283,6 +360,8 @@ _REQUIRED_PACKAGE_PATHS = (
     "AI_DISCLOSURE.md",
     "data/base_patch_usa.bsdiff4",
     "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
     "data/abilities.json",
     "data/ability_source_inventory.json",
     "data/addresses.json",
@@ -307,6 +386,8 @@ _REQUIRED_PACKAGE_PATHS = (
     "data/regions/rooms.json",
     "rom_profiles/usa.json",
     "rom_profiles/eu.json",
+    "rom_profiles/us-vc.json",
+    "rom_profiles/eu-vc.json",
     "data/room_requirements.json",
     "data/traversal_capabilities.json",
     "data/traversal_source_scopes.json",
@@ -792,7 +873,7 @@ def _assign_bare_roms(
     supported: tuple[str, ...],
     world_root: Path,
 ) -> None:
-    game_codes = _region_game_codes(world_root, supported)
+    md5_to_region, code_to_regions = _region_identities(world_root, supported)
     for raw_bare in bare:
         candidate = Path(raw_bare).expanduser()
         if len(regions) == 1 and len(bare) == 1 and regions[0] not in explicit:
@@ -802,7 +883,9 @@ def _assign_bare_roms(
             raise SystemExit(
                 f"--rom must point to an existing base ROM file when using --source-type arg: {candidate}"
             )
-        detected = _detect_rom_region(candidate, game_codes)
+        detected = _detect_rom_region_for_targets(
+            candidate, md5_to_region, code_to_regions, regions,
+        )
         if detected is None:
             raise SystemExit(
                 f"Could not determine ROM region from GBA header for --rom {raw_bare!r}. "

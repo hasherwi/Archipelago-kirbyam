@@ -30,7 +30,7 @@ OBJCOPY := C:/devkitPro/devkitARM/bin/arm-none-eabi-objcopy.exe
 endif
 
 PROFILE_JSON := ../rom_profiles/$(REGION).json
-PROFILE_GEN_DEPS := $(PROFILE_JSON) ../rom_profile.py generate_rom_profile.py
+PROFILE_GEN_DEPS := $(PROFILE_JSON) $(wildcard ../rom_profiles/*.json) ../rom_profile.py generate_rom_profile.py
 GENERATED_PROFILE_FILES := \
 	generated_rom_symbols.h \
 	generated_rom_symbols.inc \

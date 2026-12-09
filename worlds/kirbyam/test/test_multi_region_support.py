@@ -141,16 +141,26 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> byte
 def test_rom_profile_multi_region_lookup_helpers() -> None:
     usa = load_rom_profile("usa")
     eu = load_rom_profile("eu")
+    us_vc = load_rom_profile("us-vc")
+    eu_vc = load_rom_profile("eu-vc")
 
-    assert [p.region for p in all_rom_profiles()] == ["usa", "eu"]
-    assert supported_rom_md5s() == (usa.provenance.md5, eu.provenance.md5)
+    assert [p.region for p in all_rom_profiles()] == ["usa", "eu", "eu-vc", "us-vc"]
+    assert supported_rom_md5s() == (
+        usa.provenance.md5,
+        eu.provenance.md5,
+        eu_vc.provenance.md5,
+        us_vc.provenance.md5,
+    )
     assert supported_game_codes() == ("b8ke", "b8kp")
 
     assert load_rom_profile_by_md5(eu.provenance.md5.lower()) == eu
     assert load_rom_profile_by_md5(usa.provenance.md5.upper()) == usa
+    assert load_rom_profile_by_md5(us_vc.provenance.md5.lower()) == us_vc
+    assert load_rom_profile_by_md5(eu_vc.provenance.md5.upper()) == eu_vc
     assert load_rom_profile_by_md5("0" * 32) is None
     assert load_rom_profile_by_md5("not-an-md5") is None
 
+    # Header-only lookups continue to prefer the root retail profiles over derived VC variants.
     assert load_rom_profile_by_game_code("B8KP", "01") == eu
     assert load_rom_profile_by_game_code("b8ke") == usa
     assert load_rom_profile_by_game_code("B8KP", "99") is None
@@ -175,13 +185,21 @@ def test_rom_profile_multi_region_lookup_helpers() -> None:
     assert eu.linker.health_config_offset == health_config_offset(eu)
 
 
-def test_kirby_rom_settings_accepts_both_usa_and_eu_md5s() -> None:
+def test_kirby_rom_settings_accepts_all_supported_md5s() -> None:
     usa = load_rom_profile("usa")
     eu = load_rom_profile("eu")
+    us_vc = load_rom_profile("us-vc")
+    eu_vc = load_rom_profile("eu-vc")
     rom_type = KirbyAmSettings.KirbyAmRomFile
 
-    assert set(rom_type.md5s) >= {usa.provenance.md5, eu.provenance.md5}
-    for md5_hex in (usa.provenance.md5, eu.provenance.md5):
+    expected_md5s = {
+        usa.provenance.md5,
+        eu.provenance.md5,
+        us_vc.provenance.md5,
+        eu_vc.provenance.md5,
+    }
+    assert set(rom_type.md5s) >= expected_md5s
+    for md5_hex in expected_md5s:
         with patch("hashlib.md5") as mock_md5:
             mock_md5.return_value.hexdigest.return_value = md5_hex.lower()
             mock_md5.return_value.digest.return_value = bytes.fromhex(md5_hex)
@@ -597,10 +615,104 @@ async def test_protocol_helpers_read_eu_auth_offset() -> None:
 
 
 def test_build_regional_patch_parity_validator_rejects_mismatch() -> None:
-    balanced = {"kirbyam/rom_profiles/usa.json", "kirbyam/rom_profiles/eu.json",
-                "kirbyam/data/base_patch_usa.bsdiff4", "kirbyam/data/base_patch_eu.bsdiff4"}
+    balanced = {
+        "kirbyam/rom_profiles/usa.json",
+        "kirbyam/rom_profiles/eu.json",
+        "kirbyam/rom_profiles/us-vc.json",
+        "kirbyam/rom_profiles/eu-vc.json",
+        "kirbyam/data/base_patch_usa.bsdiff4",
+        "kirbyam/data/base_patch_eu.bsdiff4",
+        "kirbyam/data/base_patch_us-vc.bsdiff4",
+        "kirbyam/data/base_patch_eu-vc.bsdiff4",
+    }
     _validate_regional_patch_parity(balanced, "kirbyam/")
 
-    missing_eu_patch = balanced - {"kirbyam/data/base_patch_eu.bsdiff4"}
-    with pytest.raises(ValueError, match="regional profile/patch mismatch"):
-        _validate_regional_patch_parity(missing_eu_patch, "kirbyam/")
+    for missing in ("kirbyam/data/base_patch_eu.bsdiff4", "kirbyam/data/base_patch_us-vc.bsdiff4"):
+        with pytest.raises(ValueError, match="regional profile/patch mismatch"):
+            _validate_regional_patch_parity(balanced - {missing}, "kirbyam/")
+
+
+def test_single_archive_selects_dedicated_vc_patches_and_preserves_vc_bytes(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usa = load_rom_profile("usa")
+    eu = load_rom_profile("eu")
+    us_vc = load_rom_profile("us-vc")
+    eu_vc = load_rom_profile("eu-vc")
+
+    vc_marker_offset = 0x02252C
+    us_vc_clean = bytearray(_synthetic_clean_rom(us_vc))
+    us_vc_clean[vc_marker_offset] = 0x05
+    us_vc_post = bytearray(_synthetic_post_base_rom(us_vc))
+    us_vc_post[vc_marker_offset] = 0x05
+
+    eu_vc_clean = bytearray(_synthetic_clean_rom(eu_vc))
+    eu_vc_clean[vc_marker_offset] = 0x05
+    eu_vc_post = bytearray(_synthetic_post_base_rom(eu_vc))
+    eu_vc_post[vc_marker_offset] = 0x05
+
+    world = _make_world(
+        AbilityRandomizationMode.option_shuffled,
+        randomize_statues=True,
+        starting_color_id=4,
+        enemy_health_multiplier=150,
+    )
+    world.options.retain_ability_on_hit = SimpleNamespace(value=1)
+    world._enemy_copy_ability_policy = build_enemy_copy_ability_policy(
+        random.Random(88), AbilityRandomizationMode.option_shuffled, True, True,
+    )
+
+    patch_obj = KirbyAmProcedurePatch(player=1, player_name="VCSupport")
+    patch_obj.write_file("base_patch_us-vc.bsdiff4", bsdiff4.diff(bytes(us_vc_clean), bytes(us_vc_post)))
+    patch_obj.write_file("base_patch_eu-vc.bsdiff4", bsdiff4.diff(bytes(eu_vc_clean), bytes(eu_vc_post)))
+    # Intentionally omit retail base patches so any fallback to retail would fail fast.
+    write_tokens(cast(Any, world), patch_obj)
+    archive = tmp_path / "vc_seed.apkirbyam"
+    patch_obj.write(str(archive))
+
+    md5_by_payload = {
+        bytes(us_vc_clean): us_vc.provenance.md5.lower(),
+        bytes(eu_vc_clean): eu_vc.provenance.md5.lower(),
+    }
+
+    class _FakeMd5:
+        def __init__(self, payload: bytes) -> None:
+            self._digest_hex = md5_by_payload.get(payload, "0" * 32)
+
+        def hexdigest(self) -> str:
+            return self._digest_hex
+
+    monkeypatch.setattr("worlds.kirbyam.rom.hashlib.md5", lambda data: _FakeMd5(data))
+
+    outputs: dict[str, bytes] = {}
+    for region, clean_bytes in (("us-vc", bytes(us_vc_clean)), ("eu-vc", bytes(eu_vc_clean))):
+        monkeypatch.setattr(
+            KirbyAmProcedurePatch,
+            "get_source_data_with_cache",
+            classmethod(lambda cls, data_bytes=clean_bytes: data_bytes),
+        )
+        out_path = tmp_path / f"out_{region}.gba"
+        KirbyAmProcedurePatch(str(archive)).patch(str(out_path))
+        outputs[region] = out_path.read_bytes()
+
+    us_vc_out, eu_vc_out = outputs["us-vc"], outputs["eu-vc"]
+    assert us_vc_out[0xA0:0xB2] == HEALTH_ROM_TITLE.ljust(12, b"\0") + b"B8KE01"
+    assert eu_vc_out[0xA0:0xB2] == HEALTH_ROM_TITLE.ljust(12, b"\0") + b"B8KP01"
+    assert us_vc_out[vc_marker_offset] == 0x05
+    assert eu_vc_out[vc_marker_offset] == 0x05
+    assert us_vc_out[usa.linker.auth_token_offset:usa.linker.auth_token_offset + 16] == world.auth
+    assert eu_vc_out[eu.linker.auth_token_offset:eu.linker.auth_token_offset + 16] == world.auth
+    assert int.from_bytes(us_vc_out[usa.table_offset("boss_health_table_offset"):][0:2], "little", signed=True) == 15
+    assert int.from_bytes(eu_vc_out[eu.table_offset("boss_health_table_offset"):][0:2], "little", signed=True) == 15
+
+
+@pytest.mark.asyncio
+async def test_client_rejects_unpatched_vc_roms() -> None:
+    client = KirbyAmClient()
+    for region in ("us-vc", "eu-vc"):
+        profile = load_rom_profile(region)
+        unpatched_ctx: Any = SimpleNamespace(bizhawk_ctx=SimpleNamespace(), rom_hash=profile.provenance.md5.lower())
+        with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
+             patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock):
+            assert await client.validate_rom(unpatched_ctx) is False
+        mock_read.assert_not_awaited()
