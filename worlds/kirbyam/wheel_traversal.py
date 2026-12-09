@@ -68,15 +68,29 @@ def install_wheel_rules(world: Any) -> None:
     if not isinstance(raw, dict):
         return
     policy = SourcePolicy.for_world(world, raw)
-    graphs = tuple(room_traversal_graph(RACE["id"], witness, world._area_keys_enabled()) for witness in RACE["graphs"])
-    if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
-        graphs += active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy)
-    if missile_allowed(world, policy):
-        graphs += (missile_graph(),)
+    bundle = getattr(world, "_dynamic_traversal_bundle", None)
+    if bundle is not None:
+        from .traversal_rules import _graph_still_live
+
+        graphs = bundle.graphs_for_target(RACE["id"], policy=policy)
+        if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
+            graphs += tuple(g for g in active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy) if _graph_still_live(world, g))
+        if missile_allowed(world, policy):
+            mg = missile_graph()
+            if _graph_still_live(world, mg):
+                graphs += (mg,)
+    else:
+        graphs = tuple(room_traversal_graph(RACE["id"], witness, world._area_keys_enabled()) for witness in RACE["graphs"])
+        if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
+            graphs += active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy)
+        if missile_allowed(world, policy):
+            graphs += (missile_graph(),)
     gating = world._ability_gating_enabled()
     all_items = witness_items(graphs)
+    enforce_lim: bool | None = False if bundle is not None else None
     if requires_all_traversal_witnesses(world) and not any(
-        graph_succeeds(graph, policy, all_items, gating, retries=True) for graph in graphs
+        graph_succeeds(graph, policy, all_items, gating, retries=True, enforce_carry_limit=enforce_lim)
+        for graph in graphs
     ):
         raise ValueError(
             "No reviewed Wheel source witness for these options; "
@@ -84,5 +98,6 @@ def install_wheel_rules(world: Any) -> None:
         )
 
     entrance = world.multiworld.get_entrance(RACE_ENTRANCE, world.player)
-    add_rule(entrance, witness_access_rule(world, policy, graphs, gating, retries=True))
+    add_rule(entrance, witness_access_rule(world, policy, graphs, gating, retries=True,
+                                           enforce_carry_limit=enforce_lim))
     register_witness_dependencies(world, entrance, graphs)

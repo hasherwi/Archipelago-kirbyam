@@ -75,6 +75,10 @@ SECTIONS
     KEEP(*(.apstatueconfig))
     . = AP_EXT_REWARD_ART_CONFIG_OFF;
     KEEP(*(.aprewardconfig))
+    . = AP_EXT_ROOM_RANDO_CONFIG_OFF;
+    KEEP(*(.aproomrando))
+    KEEP(*(.aproomrandocode))
+    ap_room_rando_code_end = .;
     . = AP_EXT_VISIT_ROOM_ART_CONFIG_OFF;
     KEEP(*(.aproomvisitconfig))
     . = AP_EXT_NARCOLEPSY_INFO_OFF;
@@ -99,6 +103,8 @@ ASSERT(gApCandy912Fuse == AP_EXT_CANDY912_CONFIG_ADDR, "Candy 9-12 fuse config a
 ASSERT(gApRetainAbilityConfig == AP_EXT_RETAIN_ABILITY_CONFIG_ADDR, "Retain Ability config address changed")
 ASSERT(gApBossFlagConfig == AP_EXT_BOSS_FLAG_CONFIG_ADDR, "Capture the Flag boss config address changed")
 ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
+ASSERT(gApRoomRandoConfig == AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Room rando config address changed")
+ASSERT(ap_room_rando_code_end <= AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room rando code overlaps room visit art config")
 ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
 ASSERT(gApNarcolepsyInfo == AP_EXT_NARCOLEPSY_INFO_ADDR, "Narcolepsy marker address changed")
 ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")

@@ -293,7 +293,45 @@ def _compile_goal_requirements(world: KirbyAmWorld, goal_value: int):
     return lambda state: all(pred(state) for pred in compiled)
 
 
-def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
+def apply_area_key_rules(world: KirbyAmWorld) -> None:
+    """Install directional destination Area Key gates (vanilla or post-ER live)."""
+    from .area_keys import AREA_KEY_LABEL_BY_AREA_ID, area_key_entrance_area_ids_for_world
+
+    area_keys_option = getattr(world.options, "area_keys", None)
+    area_keys_value = getattr(area_keys_option, "value", area_keys_option)
+    if area_keys_value is not None and not bool(area_keys_value):
+        return
+
+    area_key_gates = area_key_entrance_area_ids_for_world(world)
+    if not area_key_gates:
+        raise ValueError("Area Key entrance contract is empty; refusing to generate an ungated world")
+
+    applied_area_key_gates = 0
+    for entrance_name, destination_area_id in area_key_gates.items():
+        try:
+            entrance = world.multiworld.get_entrance(entrance_name, world.player)
+        except KeyError as exc:
+            raise ValueError(
+                f"[P{world.player}] Canonical Area Key entrance {entrance_name!r} "
+                "was not created; refusing to generate a partially gated world"
+            ) from exc
+
+        area_key_label = AREA_KEY_LABEL_BY_AREA_ID[destination_area_id]
+        add_rule(
+            entrance,
+            lambda state, required_key=area_key_label: state.has(required_key, world.player),
+        )
+        applied_area_key_gates += 1
+
+    logger.debug(
+        "[P%s] Applied %s directed Area-Key entrance rule(s)",
+        world.player,
+        applied_area_key_gates,
+    )
+
+
+def set_base_rules(world: KirbyAmWorld) -> None:  # noqa: C901
+    """Install static base rules before entrance randomization."""
     def shard_gate_rule(state):
         return _has_all_shards(state, world.player)
 
@@ -330,38 +368,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
         entrance = world.multiworld.get_entrance(STARTING_MIRROR_ENTRANCE, world.player)
         add_rule(entrance, lambda state: state.has(STARTING_MIRROR_ITEM, world.player))
 
-    # Area Keys are directional destination gates.  Use add_rule so an entrance
-    # can simultaneously require its destination key and another traversal rule.
-    area_keys_option = getattr(world.options, "area_keys", None)
-    area_keys_value = getattr(area_keys_option, "value", area_keys_option)
-    if area_keys_value is None or bool(area_keys_value):
-        area_key_gates = area_key_entrance_area_ids()
-        if not area_key_gates:
-            raise ValueError("Area Key entrance contract is empty; refusing to generate an ungated world")
-
-        applied_area_key_gates = 0
-        for entrance_name, destination_area_id in area_key_gates.items():
-            try:
-                entrance = world.multiworld.get_entrance(entrance_name, world.player)
-            except KeyError as exc:
-                raise ValueError(
-                    f"[P{world.player}] Canonical Area Key entrance {entrance_name!r} "
-                    "was not created; refusing to generate a partially gated world"
-                ) from exc
-
-            area_key_label = AREA_KEY_LABEL_BY_AREA_ID[destination_area_id]
-            add_rule(
-                entrance,
-                lambda state, required_key=area_key_label: state.has(required_key, world.player),
-            )
-            applied_area_key_gates += 1
-
-        logger.debug(
-            "[P%s] Applied %s directed Area-Key entrance rule(s)",
-            world.player,
-            applied_area_key_gates,
-        )
-
     # Preserve the shard requirement on every graph ingress into the Dimension
     # Mirror, not just the coarse Rainbow Route /MAIN edge.
     dimension_mirror_gates = dimension_mirror_entrance_names()
@@ -389,24 +395,24 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
     )
 
     # Apply compact room-edge and location requirements after region creation.
+    from .traversal_rules import matching_entrances
+
     applied_room_requirements = 0
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
             requirement_entrance_name = f"{source_name} -> {destination_name}"
             try:
-                requirement_entrance = world.multiworld.get_entrance(
-                    requirement_entrance_name,
-                    world.player,
-                )
-                add_rule(
-                    requirement_entrance,
-                    lambda state, required=requirement: evaluate_room_logic_requirement(
-                        required,
-                        state,
-                        world.player,
-                    ),
-                )
-                applied_room_requirements += 1
+                entrances = matching_entrances(world, source_name, destination_name)
+                for requirement_entrance in entrances:
+                    add_rule(
+                        requirement_entrance,
+                        lambda state, required=requirement: evaluate_room_logic_requirement(
+                            required,
+                            state,
+                            world.player,
+                        ),
+                    )
+                    applied_room_requirements += 1
             except KeyError:
                 logger.debug(
                     "[P%s] Required room entrance %r not found; skipping",
@@ -442,17 +448,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
 
     install_central_return_rule(world)
 
-    from .mini_traversal import install_mini_rules
-    install_mini_rules(world)
-    from .peg_traversal import install_peg_rules
-    install_peg_rules(world)
-    from .wheel_traversal import install_wheel_rules
-    install_wheel_rules(world)
-    from .traversal_rules import install_extra_traversal_rules
-    install_extra_traversal_rules(world)
-    from .phone_traversal import install_phone_rules
-    install_phone_rules(world)
-
     for goal_location_name in _GOAL_LOCATION_LABELS.values():
         if goal_location_name == FLAG_GOAL_EVENT:  # Installed separately; no static ROM check.
             continue
@@ -472,3 +467,27 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 world.player,
                 goal_location_name,
             )
+
+
+def set_post_er_rules(world: KirbyAmWorld) -> None:
+    """Install destination-dependent Area Keys and traversal/phone witness rules."""
+    apply_area_key_rules(world)
+    install_central_return_rule(world)
+
+    from .mini_traversal import install_mini_rules
+    install_mini_rules(world)
+    from .peg_traversal import install_peg_rules
+    install_peg_rules(world)
+    from .wheel_traversal import install_wheel_rules
+    install_wheel_rules(world)
+    from .traversal_rules import install_extra_traversal_rules
+    install_extra_traversal_rules(world)
+    from .phone_traversal import install_phone_rules
+    install_phone_rules(world)
+
+
+def set_rules(world: KirbyAmWorld) -> None:
+    set_base_rules(world)
+    opt = getattr(getattr(world, "options", None), "room_transition_randomization", None)
+    if getattr(opt, "value", 0) == 0:
+        set_post_er_rules(world)

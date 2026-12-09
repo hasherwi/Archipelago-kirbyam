@@ -1019,6 +1019,7 @@ def select_source_assignment(
     max_attempts: int = 8192, *, require_all_witnesses: bool = True, advanced: bool = False,
     require_room16: bool = False, room16_for_completion: bool = False,
     allow_room16_shuffle_repair: bool = False, logic_aware_shuffle: bool = False, area_keys: bool = False,
+    dynamic_witnesses: Any = None,
 ) -> dict[str, Any]:
     """Select a valid deterministic assignment without rerolling generation.
 
@@ -1037,6 +1038,43 @@ def select_source_assignment(
     validate_static = require_all_witnesses and static_source_assignment(initial)
     if not validate_static and not require_room16:
         return initial
+    if dynamic_witnesses is not None:
+        if require_room16 and not static_source_assignment(initial):
+            if not dynamic_witnesses.room16_witness_valid(SourcePolicy(initial, include_statues)):
+                raise source_planning_failure(KirbyAmRoom16SourceError(
+                    ROOM16_COMPLETION_LIVE_REJECTION if room16_for_completion else ROOM16_LIVE_REJECTION
+                ), "room16_live_random_unsupported", full_completion=room16_for_completion)
+            return initial
+        if (require_room16 and initial.get("mode") == 1
+                and initial.get("ability_randomization_no_ability_weight") == 100
+                and not dynamic_witnesses.room16_witness_valid(SourcePolicy(initial, include_statues))):
+            raise source_planning_failure(KirbyAmRoom16SourceError(
+                ROOM16_COMPLETION_WEIGHT_REJECTION if room16_for_completion else ROOM16_WEIGHT_REJECTION
+            ), "room16_shuffled_no_ability", full_completion=room16_for_completion)
+        if dynamic_witnesses.has_empty_unconditional_target(
+            require_room16=require_room16, validate_static=validate_static
+        ):
+            raise _assignment_search_failure(
+                initial, 1, False, False, False, room16_for_completion,
+                room16_required=require_room16,
+            )
+        candidate = initial
+        attempt = 0
+        for attempt in range(max_attempts):
+            policy = SourcePolicy(candidate, include_statues)
+            if dynamic_witnesses.all_witnesses_valid(
+                policy, require_room16=require_room16, validate_static=validate_static
+            ):
+                return candidate
+            if policy.mode != 1:
+                break
+            if attempt + 1 < max_attempts:
+                candidate = factory()
+        raise _assignment_search_failure(
+            initial, attempt + 1, False, False, False, room16_for_completion,
+            room16_required=require_room16,
+        )
+
     if _validate_room16_assignment_prerequisites(
         initial, include_statues, require_room16=require_room16,
         room16_for_completion=room16_for_completion, advanced=advanced,

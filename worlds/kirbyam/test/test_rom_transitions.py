@@ -1,0 +1,305 @@
+"""Unit tests for binary room-transition ROM patching and client transition tracking."""
+from __future__ import annotations
+
+import asyncio
+import json
+import struct
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+from worlds.Files import APTokenTypes
+from ..client import KirbyAmClient, _build_kirbyam_command_processor
+from ..conditional_routes import CANDY_FUSE as candy912_fuse
+from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_LEGACY, ENEMY_SOURCE_CONFIG_ROM_OFFSET, STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET
+from ..enemy_health_scaling import BOSS_HEALTH_TABLE_OFFSET
+from ..phone_protocol import PHONE_CONFIG_FILE, PHONE_ENABLED_CONFIG
+from ..retain_ability import RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET
+from ..reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET
+from ..rom import (
+    AREA_KEYS_CONFIG_ON,
+    AREA_KEYS_CONFIG_ROM_OFFSET,
+    ENEMY_HEALTH_MULTIPLIER_FILE,
+    HEALTH_INITIAL_ROM_OFFSET,
+    KirbyAmPatchExtension,
+    KirbyAmProcedurePatch,
+    ROOM_VISIT_ART_CONFIG_ROM_OFFSET,
+    ROOM_VISIT_ART_CORE_ONLY,
+)
+from ..rom_profile import DEFAULT_ROM_PROFILE, load_rom_profile
+from ..room_randomizer import portals_by_id
+from ..room_transition_rom import (
+    AP_ROOM_RANDO_MAGIC,
+    AP_ROOM_RANDO_VERSION,
+    ROOM_TRANSITIONS_FILE,
+    apply_room_transitions_to_rom,
+    decode_gba_rl,
+    encode_gba_rl,
+    pack_room_rando_config,
+)
+from ..vitality import HEALTH_CONFIG_MAGIC
+
+
+def test_gba_rl_round_trip() -> None:
+    samples = [
+        bytes(64),
+        bytes(range(256)),
+        b"\x00\x01\x02" + b"\xAA" * 135 + b"\x03\x04\x05\x05\x05\xFF" * 10,
+        bytes([0x12] * 3 + [0x34] * 2 + [0x56] * 3 + [0x78] * 4 + [0x9A] * 1 + [0xBC] * 3),
+    ]
+    for raw in samples:
+        encoded = encode_gba_rl(raw)
+        decoded, consumed = decode_gba_rl(encoded, 0)
+        assert decoded == raw
+        assert consumed == len(encoded)
+
+
+def test_pack_room_rando_config_layout() -> None:
+    packed = pack_room_rando_config(
+        True,
+        [(105, 315, 7, 12, 0), (528, 709, 250, 9, 1)],
+    )
+    assert len(packed) == 40
+    magic, version, enabled, count = struct.unpack_from("<IHBB", packed, 0)
+    assert magic == AP_ROOM_RANDO_MAGIC
+    assert version == AP_ROOM_RANDO_VERSION
+    assert enabled == 1
+    assert count == 2
+    assert struct.unpack_from("<HHBBH", packed, 8) == (105, 315, 7, 12, 0)
+    assert struct.unpack_from("<HHBBH", packed, 16) == (528, 709, 250, 9, 1)
+    assert struct.unpack_from("<HHBBH", packed, 24) == (0, 0, 0, 0, 0)
+
+
+def _write_ptr(buf: bytearray, offset: int, target_offset: int, rom_base: int) -> None:
+    struct.pack_into("<I", buf, offset, rom_base + target_offset)
+
+
+@pytest.mark.parametrize("region", ("usa", "eu"))
+def test_apply_room_transitions_synthetic_rom(region: str) -> None:
+    profile = load_rom_profile(region)
+    rom_base = profile.linker.rom_base
+    room_props_off = profile.room_props_offset
+    stride = profile.table_offset("room_props_stride")
+    sol_tbl = profile.table_offset("solidity_table")
+    obj_tbl = profile.table_offset("object_table")
+    comp_tbl = profile.table_offset("completion_table")
+    map_offs_tbl = profile.table_offset("area_map_tilemap_offsets")
+    map_base = profile.table_offset("area_map_tilemaps")
+    room_rando_off = profile.extension_offset("room_rando_config")
+
+    needed_end = max(
+        room_props_off + 983 * stride,
+        sol_tbl + 300 * 4,
+        obj_tbl + 300 * 4,
+        comp_tbl + 300 * 4,
+        map_offs_tbl + 11 * 4,
+        map_base + 0x2000,
+        room_rando_off + 64,
+    )
+    buf = bytearray(needed_end)
+    if region == "usa":
+        buf[0xAC:0xB2] = b"B8KE01"
+    else:
+        buf[0xAC:0xB2] = b"B8KP01"
+
+    pby_id = portals_by_id()
+    sp_src = next(p for p in pby_id.values() if p.kind == "special_tile" and p.mechanism == "two_way_mirror")
+    sp_dst = next(
+        p for p in pby_id.values()
+        if p.kind == "special_tile" and p.vanilla_dest_native_room != sp_src.vanilla_dest_native_room
+    )
+    ws_src = next(p for p in pby_id.values() if p.kind == "warp_star" and p.source_native_room != sp_src.source_native_room)
+    cn_src = next(
+        p for p in pby_id.values()
+        if p.kind == "fuse_cannon" and p.source_native_room not in {sp_src.source_native_room, ws_src.source_native_room}
+    )
+
+    cursor = map_base + 0x200
+    # Area map tilemaps (all 11 areas; 1..9 contain connecting tiles >= 0xA0)
+    offsets = []
+    for aid in range(11):
+        raw = bytes([0x10, 0x22, 0xA1, 0xFB, 0x00, 0x00, 0x00, 0xA5] * 4)
+        enc = encode_gba_rl(raw)
+        offsets.append(cursor - map_base)
+        buf[cursor:cursor + len(enc)] = enc
+        cursor += len(enc) + 4
+    struct.pack_into("<11I", buf, map_offs_tbl, *offsets)
+
+    def _alloc(size: int) -> int:
+        nonlocal cursor
+        off = cursor
+        cursor += size
+        if cursor > len(buf):
+            buf.extend(bytes(cursor - len(buf) + 1024))
+        return off
+
+    # Populate special_tile source room (sol_idx=1, doors_idx=1)
+    sp_room = sp_src.source_native_room
+    struct.pack_into("<20H", buf, room_props_off + sp_room * stride, *([0] * 13 + [1, 0, 0, 1, 0, 1, 0]))
+    sol_hdr = _alloc(8)
+    sol_rec = _alloc(16)
+    _write_ptr(buf, sol_tbl + 4, sol_hdr, rom_base)
+    _write_ptr(buf, sol_hdr + 4, sol_rec, rom_base)
+    tx, ty = sp_src.trigger_tiles[0]
+    struct.pack_into("<4BH", buf, sol_rec, 3, sp_src.collision_attribute or 255, tx, ty, 14)
+    struct.pack_into("<HBBB", buf, sol_rec + 8, sp_src.vanilla_dest_native_room, *sp_src.vanilla_spawn_tiles, 0x77)
+
+    comp_hdr = _alloc(8)
+    comp_rec = _alloc(8)
+    _write_ptr(buf, comp_tbl + 4, comp_hdr, rom_base)
+    _write_ptr(buf, comp_hdr, comp_rec, rom_base)
+    buf[comp_hdr + 4] = 1
+    struct.pack_into("<BB", buf, comp_rec, 2, 8)
+    if sp_src.completion_entries:
+        cdest, csx, csy = sp_src.completion_entries[0]
+    else:
+        cdest, csx, csy = sp_src.vanilla_dest_native_room, *sp_src.vanilla_spawn_tiles
+    struct.pack_into("<HBB", buf, comp_rec + 4, cdest, csx, csy)
+
+    # Populate Warp Star source room (obj_idx=2, slot 0..object_slot_index)
+    ws_room = ws_src.source_native_room
+    struct.pack_into("<20H", buf, room_props_off + ws_room * stride, *([0] * 16 + [2, 0, 2, 0]))
+    ws_oh = _alloc(4)
+    ws_slots = _alloc((ws_src.object_slot_index + 2) * 0x24)
+    _write_ptr(buf, obj_tbl + 2 * 4, ws_oh, rom_base)
+    _write_ptr(buf, ws_oh, ws_slots, rom_base)
+    for i in range(ws_src.object_slot_index + 1):
+        rec = ws_slots + i * 0x24
+        if i == ws_src.object_slot_index:
+            buf[rec] = 1
+            buf[rec + 1] = 0x24
+            buf[rec + 0xC] = 0x84
+            struct.pack_into("<hhH", buf, rec + 0x1A, *ws_src.vanilla_spawn_tiles, ws_src.vanilla_dest_native_room)
+        else:
+            buf[rec] = 1
+            buf[rec + 1] = 0x24
+            buf[rec + 0xC] = 0x01
+    _write_ptr(buf, comp_tbl + 2 * 4, _alloc(8), rom_base)
+
+    # Populate Fuse Cannon source room (obj_idx=3)
+    cn_room = cn_src.source_native_room
+    struct.pack_into("<20H", buf, room_props_off + cn_room * stride, *([0] * 16 + [3, 0, 3, 0]))
+    cn_oh = _alloc(4)
+    cn_slots = _alloc((cn_src.object_slot_index + 2) * 0x24)
+    _write_ptr(buf, obj_tbl + 3 * 4, cn_oh, rom_base)
+    _write_ptr(buf, cn_oh, cn_slots, rom_base)
+    for i in range(cn_src.object_slot_index + 1):
+        rec = cn_slots + i * 0x24
+        if i == cn_src.object_slot_index:
+            buf[rec] = 1
+            buf[rec + 1] = 0x24
+            buf[rec + 0xC] = 0x8A
+            struct.pack_into("<H", buf, rec + 0x12, cn_src.vanilla_dest_native_room)
+        else:
+            buf[rec] = 1
+            buf[rec + 1] = 0x24
+            buf[rec + 0xC] = 0x01
+    _write_ptr(buf, comp_tbl + 3 * 4, _alloc(8), rom_base)
+
+    clean_bytes = bytes(buf)
+
+    # Disabled mode must be strict byte-for-byte no-op.
+    assert apply_room_transitions_to_rom(clean_bytes, {"enabled": False}, profile) == clean_bytes
+
+    payload = {
+        "enabled": True,
+        "portal_assignments": {
+            sp_src.portal_id: sp_dst.portal_id,
+            ws_src.portal_id: sp_dst.portal_id,
+            cn_src.portal_id: sp_dst.portal_id,
+        },
+    }
+    mutated = apply_room_transitions_to_rom(clean_bytes, payload, profile)
+    expected_sx, expected_sy = sp_dst.safe_landing_tiles or sp_dst.vanilla_spawn_tiles
+    expected_dest = sp_dst.vanilla_dest_native_room
+
+    # Verify SpecialTile + attribute/flags preservation
+    assert struct.unpack_from("<HBBB", mutated, sol_rec + 8) == (expected_dest, expected_sx, expected_sy, 0x77)
+    # Verify COMPLETION_TABLE sync
+    assert struct.unpack_from("<HBB", mutated, comp_rec + 4) == (expected_dest, expected_sx, expected_sy)
+    # Verify Warp Star ObjectTemplate
+    ws_target_rec = ws_slots + ws_src.object_slot_index * 0x24
+    assert struct.unpack_from("<hhH", mutated, ws_target_rec + 0x1A) == (expected_sx, expected_sy, expected_dest)
+    # Verify Fuse Cannon ObjectTemplate + ApRoomRandoConfig
+    cn_target_rec = cn_slots + cn_src.object_slot_index * 0x24
+    assert struct.unpack_from("<H", mutated, cn_target_rec + 0x12)[0] == expected_dest
+    magic, version, enabled, count = struct.unpack_from("<IHBB", mutated, room_rando_off)
+    assert (magic, version, enabled, count) == (AP_ROOM_RANDO_MAGIC, AP_ROOM_RANDO_VERSION, 1, 1)
+    assert struct.unpack_from("<HHBBH", mutated, room_rando_off + 8) == (
+        cn_room, expected_dest, expected_sx, expected_sy, 0
+    )
+
+    # Verify Pause Area Maps 1..9 had >=0xA0 blanked and <0xA0 preserved, while Map 0 stayed untouched.
+    m0, _ = decode_gba_rl(mutated, map_base + offsets[0])
+    assert any(b >= 0xA0 for b in m0)
+    for aid in range(1, 10):
+        dec, _ = decode_gba_rl(mutated, map_base + offsets[aid])
+        orig, _ = decode_gba_rl(clean_bytes, map_base + offsets[aid])
+        assert all(b < 0xA0 for b in dec)
+        assert [b for b in dec if b != 0] == [b for b in orig if 0 < b < 0xA0]
+
+
+def test_patch_extension_no_op_when_disabled() -> None:
+    patch = KirbyAmProcedurePatch()
+    buf = bytes(0x200)
+    # Missing file -> no-op
+    assert KirbyAmPatchExtension.apply_room_transitions(patch, buf, ROOM_TRANSITIONS_FILE) == buf
+    # Explicitly disabled -> no-op
+    patch.write_file(ROOM_TRANSITIONS_FILE, json.dumps({"enabled": False}).encode("utf-8"))
+    assert KirbyAmPatchExtension.apply_room_transitions(patch, buf, ROOM_TRANSITIONS_FILE) == buf
+
+
+def test_client_discovered_transitions_datastorage_and_cmd_entrances() -> None:
+    client = KirbyAmClient()
+    client.initialize_client()
+    stored: dict[str, object] = {}
+    sent: list[dict] = []
+
+    class DummyProcessor:
+        def __init__(self, ctx) -> None:
+            self.ctx = ctx
+            self.lines: list[str] = []
+
+        def output(self, text: str) -> None:
+            self.lines.append(text)
+
+    ctx = SimpleNamespace(
+        game=KirbyAmClient.game,
+        team=0,
+        slot=2,
+        stored_data=stored,
+        client_handler=client,
+        slot_data={"room_transition_randomization": 1},
+        set_notify=lambda key: stored.setdefault(key, []),
+    )
+
+    async def _fake_send(_ctx, msgs):
+        sent.extend(msgs)
+
+    with patch("worlds.kirbyam.runtime_session.send_msgs", side_effect=_fake_send):
+        asyncio.run(client._maybe_record_discovered_transition(ctx, 101, 210))
+        # Duplicate edge does not emit a redundant Set update
+        asyncio.run(client._maybe_record_discovered_transition(ctx, 101, 210))
+        # Unsentinel/internal rooms ignored
+        asyncio.run(client._maybe_record_discovered_transition(ctx, 101, 0xFFFF))
+
+    assert client._discovered_transitions == {(101, 210)}
+    assert len(sent) == 1
+    assert sent[0]["cmd"] == "Set"
+    assert sent[0]["key"] == "kirbyam_discovered_transitions_0_2"
+    assert sent[0]["operations"] == [{"operation": "replace", "value": [[101, 210]]}]
+
+    proc_cls = _build_kirbyam_command_processor(DummyProcessor)
+    proc = proc_cls(ctx)
+    assert proc._cmd_entrances() is True
+    assert any("Rainbow Route - Room 1 (101) ->" in line and "(210)" in line for line in proc.lines)
+
+    proc.lines.clear()
+    assert proc._cmd_entrances("peppermint") is True
+    assert any("Peppermint Palace" in line for line in proc.lines)
+
+    ctx.slot_data = {"room_transition_randomization": 0}
+    proc.lines.clear()
+    assert proc._cmd_entrances() is True
+    assert proc.lines == ["Room Transition Randomization is not enabled for this slot."]

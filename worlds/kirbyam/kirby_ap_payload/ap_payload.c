@@ -13,6 +13,7 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "statue_runtime_logic.h"
 #include "statue_art_runtime.h"
 #include "statue_logo.h"
+#include "room_rando_runtime_logic.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
 #define AP_STATUE_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
@@ -512,6 +513,9 @@ uint8_t ap_reward_native_vram_available(void) {
 
 __attribute__((used, section(".aprewardconfig")))
 const volatile struct ApRewardArtConfig gApRewardArtConfig = {.marker = AP_REWARD_ART_MAGIC};
+
+__attribute__((used, section(".aproomrando")))
+const volatile ApRoomRandoConfig gApRoomRandoConfig = {0};
 
 static inline uint8_t ap_collectible_palette_tiles_available(void) {
     const volatile uint32_t *header = (const volatile uint32_t*)AP_COLLECTIBLE_ART_ROM_ADDRESS;
@@ -1285,6 +1289,8 @@ typedef void (*KirbyMirrorShardUpdateFn)(void *);
 #define KIRBY_MIRROR_SHARD_UPDATE_FN ((KirbyMirrorShardUpdateFn)KIRBY_FN_MIRROR_SHARD_UPDATE_THUMB)
 typedef uint8_t (*KirbyCannonBoardFn)(void *);
 #define KIRBY_CANNON_BOARD_FN ((KirbyCannonBoardFn)KIRBY_FN_CANNON_BOARD_HELPER_THUMB)
+typedef void (*KirbyCannonLaunchFn)(void *, uint16_t, int8_t, int8_t, uint8_t);
+#define KIRBY_CANNON_LAUNCH_FN ((KirbyCannonLaunchFn)KIRBY_FN_CANNON_LAUNCH_THUMB)
 
 static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_native_area_for_room(uint16_t room_id) {
     uint32_t info_addr;
@@ -1648,6 +1654,30 @@ __attribute__((used)) uint8_t ap_on_cannon_board_transition(void *kirby) {
                               ap_transition_reason(source_room, destination_room, allowed));
     if (allowed == 0u) return 0u;
     return KIRBY_CANNON_BOARD_FN(kirby);
+}
+
+/* Intercept Fuse Cannon room launch after boarding so shuffled cannons can
+ * route to any destination room and validated safe landing tile. */
+__attribute__((used, noinline, long_call, section(".aproomrandocode"))) void ap_on_cannon_launch(
+    void *kirby,
+    uint16_t dest_room,
+    int8_t spawn_x,
+    int8_t spawn_y,
+    uint8_t launch_mode
+) {
+    uint16_t source_room = *(volatile uint16_t *)((uint32_t)kirby + KIRBY_STRUCT_ROOM_OFFSET);
+    const ApCannonOverride *override = ap_room_rando_find_cannon_override(&gApRoomRandoConfig, source_room);
+    if (override != 0) {
+        KIRBY_CANNON_LAUNCH_FN(
+            kirby,
+            override->dest_room,
+            (int8_t)override->spawn_x,
+            (int8_t)override->spawn_y,
+            launch_mode
+        );
+        return;
+    }
+    KIRBY_CANNON_LAUNCH_FN(kirby, dest_room, spawn_x, spawn_y, launch_mode);
 }
 
 /* Unknown 83 refreshes pending room/spawn state for every matching Kirby on

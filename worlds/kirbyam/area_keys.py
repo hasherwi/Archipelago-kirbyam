@@ -75,6 +75,47 @@ def area_key_entrance_area_ids() -> dict[str, int]:
     return gated
 
 
+def area_key_entrance_area_ids_for_world(world) -> dict[str, int]:
+    """Map keyed directed cross-area entrances using live destinations when randomized."""
+    opt = getattr(getattr(world, "options", None), "room_transition_randomization", None)
+    if getattr(opt, "value", 0) == 0:
+        return area_key_entrance_area_ids()
+
+    gated: dict[str, int] = {}
+    excluded_markers = AREA_KEY_CONFIG["rainbow_return_excluded_source_markers"]
+    for region in world.multiworld.get_regions(world.player):
+        source_region = region.name
+        source_area_id = area_id_from_region_key(source_region)
+        for entrance in region.exits:
+            if entrance.connected_region is None:
+                continue
+            destination_region = entrance.connected_region.name
+            if "/ROOM_" not in destination_region:
+                continue
+            destination_area_id = area_id_from_region_key(destination_region)
+            if destination_area_id not in AREA_KEY_LABEL_BY_AREA_ID:
+                continue
+            if source_area_id == destination_area_id:
+                continue
+            if destination_area_id == RAINBOW_ROUTE_AREA_ID:
+                source_room = source_region.split("/", 1)[-1]
+                if source_area_id not in AREA_KEY_ITEMS or any(
+                    marker in source_room for marker in excluded_markers
+                ):
+                    continue
+            gated[entrance.name] = destination_area_id
+    # Only retain FORCED_ROUTE_KEYS entries that exist in this world's graph
+    existing_entrances = {
+        entrance.name
+        for region in world.multiworld.get_regions(world.player)
+        for entrance in region.exits
+    }
+    for forced_name, forced_area in FORCED_ROUTE_KEYS.items():
+        if forced_name in existing_entrances:
+            gated[forced_name] = forced_area
+    return gated
+
+
 @lru_cache(maxsize=1)
 def dimension_mirror_entrance_names() -> tuple[str, ...]:
     """Return every directed entrance into Dimension Mirror from another area."""

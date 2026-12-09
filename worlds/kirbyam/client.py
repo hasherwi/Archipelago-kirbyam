@@ -163,6 +163,41 @@ _OPTIONAL_UNSAFE_DELIVERY_COUNTERS = (
 _SEND_NOTIFY_WINDOW_SECONDS = 2.0
 _SEND_NOTIFY_MAX_PER_WINDOW = 5
 _TRACKER_ROOM_KEY_PREFIX = "KirbyAM"
+_DISCOVERED_TRANSITIONS_KEY_PREFIX = "kirbyam_discovered_transitions_"
+_NATIVE_ROOM_LABEL_CACHE: dict[int, str] | None = None
+
+
+def _native_room_labels() -> dict[int, str]:
+    """Lazily build native room ID -> human-readable room name map."""
+    global _NATIVE_ROOM_LABEL_CACHE
+    if _NATIVE_ROOM_LABEL_CACHE is None:
+        from .room_randomizer import load_transition_portals
+
+        labels: dict[int, str] = {
+            801: "Central Circle",
+            803: "Tutorial Room 1",
+            804: "Tutorial Room 2",
+            805: "Tutorial Room 3",
+            909: "Dimension Mirror",
+            970: "Copy Ability Room",
+        }
+        for portal in load_transition_portals():
+            parts = portal.human_label.split(" -> ", 1)
+            src_label = parts[0].strip()
+            dst_label = parts[1].split(" @[", 1)[0].strip() if len(parts) == 2 else ""
+            if src_label and portal.source_native_room not in labels:
+                labels[portal.source_native_room] = src_label
+            if dst_label and portal.vanilla_dest_native_room not in labels:
+                labels[portal.vanilla_dest_native_room] = dst_label
+        _NATIVE_ROOM_LABEL_CACHE = labels
+    return _NATIVE_ROOM_LABEL_CACHE
+
+
+def _format_native_room_name(native_room_id: int) -> str:
+    label = _native_room_labels().get(native_room_id)
+    if label:
+        return f"{label} ({native_room_id})"
+    return f"Room {native_room_id}"
 _LOCATION_ID_TO_LABEL: dict[int, str] = {
     loc.location_id: loc.label
     for loc in data.locations.values()
@@ -556,6 +591,56 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
         self.output("Receipt decision queued; delivery resumes only with an empty mailbox.")
         return True
 
+    def _cmd_entrances(self, *filter_words: str) -> bool:
+        """List discovered randomized room transitions, optionally filtered by name."""
+        if getattr(self.ctx, "game", None) != KirbyAmClient.game:
+            return False
+
+        slot_data = getattr(self.ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            self.output("Entrances unavailable: waiting for KirbyAM slot data from the server.")
+            return True
+        if not slot_data.get("room_transition_randomization", 0):
+            self.output("Room Transition Randomization is not enabled for this slot.")
+            return True
+
+        pairs: set[tuple[int, int]] = set()
+        client = getattr(self.ctx, "client_handler", None)
+        if isinstance(client, KirbyAmClient):
+            pairs.update(getattr(client, "_discovered_transitions", ()))
+            discovered_key = client._get_discovered_transitions_key(self.ctx)
+        else:
+            team = getattr(self.ctx, "team", None)
+            slot = getattr(self.ctx, "slot", None)
+            discovered_key = (
+                f"{_DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}"
+                if team is not None and slot is not None
+                else ""
+            )
+        stored_data = getattr(self.ctx, "stored_data", None)
+        if discovered_key and isinstance(stored_data, dict):
+            raw_list = stored_data.get(discovered_key)
+            if isinstance(raw_list, list):
+                for entry in raw_list:
+                    if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                        pairs.add((int(entry[0]), int(entry[1])))
+
+        needle = " ".join(filter_words).strip().lower()
+        lines = sorted(
+            f"{_format_native_room_name(src)} -> {_format_native_room_name(dst)}"
+            for src, dst in pairs
+        )
+        if needle:
+            lines = [line for line in lines if needle in line.lower()]
+
+        self.output(f"Discovered Room Transitions ({len(lines)})")
+        if not lines:
+            self.output("None discovered yet." if not needle else f"No discovered transitions match '{needle}'.")
+            return True
+        for line in lines:
+            self.output(line)
+        return True
+
     return type(
         "KirbyAmCommandProcessor",
         (base_command_processor,),
@@ -564,6 +649,7 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             "_cmd_goal": _cmd_goal,
             "_cmd_abilities": _cmd_abilities,
             "_cmd_receipt": _cmd_receipt,
+            "_cmd_entrances": _cmd_entrances,
             "_cmd_toggle_text": _cmd_toggle_text,
             "_cmd_missing": _cmd_missing,
             "_kirbyam_original__cmd_missing": _base_missing,
@@ -776,6 +862,8 @@ class KirbyAmClient(BizHawkClient):
         self._room_transition_color_last_native_room_id: int | None = None
         self._room_transition_color_rng = random.Random()
         self._current_room_key: str = ""
+        self._discovered_transitions_key: str = ""
+        self._discovered_transitions: set[tuple[int, int]] = set()
         self._last_room_region_key: str = ""
         room_label_lookup, room_region_key_lookup, room_area_lookup, boss_room_lookup = self._build_room_metadata_maps()
         self._room_label_by_doors_idx: dict[int, str] = room_label_lookup
@@ -978,6 +1066,7 @@ class KirbyAmClient(BizHawkClient):
         self._last_sent_room_update_native_room_id = None
         self._room_transition_color_last_native_room_id = None
         self._current_room_key = ""
+        self._discovered_transitions_key = ""
         self._last_minor_chest_event_counter = None
         self._logged_unknown_minor_chest_source_ptrs.clear()
         self._last_shard_poll_log = None
@@ -4467,6 +4556,7 @@ class KirbyAmClient(BizHawkClient):
         self._last_room_region_key = room_region_key
 
         if room_changed:
+            prev_native_room_id = self._last_native_room_id
             self._last_native_room_id = native_room_id
             self._log_verbose(
                 "info",
@@ -4475,6 +4565,7 @@ class KirbyAmClient(BizHawkClient):
                 native_room_id,
                 doors_idx,
             )
+            await self._maybe_record_discovered_transition(ctx, prev_native_room_id, native_room_id)
 
         if ctx.slot is not None and send_pending:
             try:
@@ -4535,6 +4626,75 @@ class KirbyAmClient(BizHawkClient):
             if callable(set_notify):
                 set_notify(room_key)
         return room_key
+
+    def _get_discovered_transitions_key(self, ctx: KirbyAmBizHawkClientContext) -> str:
+        if not hasattr(self, "_discovered_transitions_key"):
+            self._discovered_transitions_key = ""
+        if not hasattr(self, "_discovered_transitions"):
+            self._discovered_transitions = set()
+        team = getattr(ctx, "team", None)
+        slot = getattr(ctx, "slot", None)
+        if team is None or slot is None:
+            return ""
+
+        key = f"{_DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}"
+        if key != self._discovered_transitions_key:
+            if self._discovered_transitions_key:
+                self._discovered_transitions.clear()
+            self._discovered_transitions_key = key
+            set_notify = getattr(ctx, "set_notify", None)
+            if callable(set_notify):
+                set_notify(key)
+        stored_data = getattr(ctx, "stored_data", None)
+        if isinstance(stored_data, dict) and isinstance(stored_data.get(key), list):
+            for entry in stored_data[key]:
+                if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                    self._discovered_transitions.add((int(entry[0]), int(entry[1])))
+        return key
+
+    async def _maybe_record_discovered_transition(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        prev_native_room_id: int | None,
+        native_room_id: int,
+    ) -> None:
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict) or not slot_data.get("room_transition_randomization", 0):
+            return
+        if prev_native_room_id is None or prev_native_room_id == 0xFFFF or native_room_id == 0xFFFF:
+            return
+        if prev_native_room_id == native_room_id:
+            return
+        if prev_native_room_id >= 980 or native_room_id >= 980:
+            return
+
+        discovered_key = self._get_discovered_transitions_key(ctx)
+        pair = (int(prev_native_room_id), int(native_room_id))
+        if pair in self._discovered_transitions:
+            return
+        self._discovered_transitions.add(pair)
+        if not discovered_key:
+            return
+        try:
+            await runtime.send_msgs(ctx, [{
+                "cmd": "Set",
+                "key": discovered_key,
+                "default": [],
+                "want_reply": False,
+                "operations": [
+                    {
+                        "operation": "replace",
+                        "value": [[src, dst] for src, dst in sorted(self._discovered_transitions)],
+                    },
+                ],
+            }])
+        except Exception as exc:
+            self._log_verbose(
+                "warning",
+                "KirbyAM: failed to send discovered transitions update (%s): %s",
+                discovered_key,
+                exc,
+            )
 
     @staticmethod
     def _is_tracker_room_update_pending(

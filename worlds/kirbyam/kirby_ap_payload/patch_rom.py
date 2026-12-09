@@ -1387,6 +1387,8 @@ def resolve_payload_hook_targets(
             payload_elf_path, "ap_on_warp_star_transition_entry"),
         "cannon_board_transition_hook_target": resolve_elf_symbol_address(
             payload_elf_path, "ap_on_cannon_board_transition"),
+        "cannon_launch_hook_target": resolve_elf_symbol_address(
+            payload_elf_path, "ap_on_cannon_launch_entry"),
         "unknown83_transition_hook_target": resolve_elf_symbol_address(
             payload_elf_path, "ap_on_unknown83_transport_update"),
         "mirror_shard_transition_hook_target": resolve_elf_symbol_address(
@@ -1442,6 +1444,7 @@ _PAYLOAD_TARGET_LABELS = {
     "explicit_room_transition_hook_target": "Area Key explicit-room-transition hook",
     "warp_star_transition_hook_target": "Area Key warp-star transition hook",
     "cannon_board_transition_hook_target": "Area Key cannon pre-boarding hook",
+    "cannon_launch_hook_target": "Room Rando cannon launch override hook",
     "unknown83_transition_hook_target": "Area Key Unknown 83 transport hook",
     "mirror_shard_transition_hook_target": "Area Key Mirror Shard transition hook",
     "ability_transition_hook_target": "ability transition hook",
@@ -2104,6 +2107,22 @@ def discover_cannon_board_callsites(
     return callsites
 
 
+def discover_cannon_launch_callsites(
+    rom: bytes | bytearray,
+    rom_base: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> list[int]:
+    """Discover all native calls to the cannon room-launch helper."""
+    return discover_required_callsites(
+        rom,
+        rom_base,
+        profile.fn("cannon_launch"),
+        int(profile.rom_hooks["expected_cannon_launch_callsites"]),
+        "cannon launch",
+        profile=profile,
+    )
+
+
 def discover_runtime_callsites(
     rom: bytes | bytearray,
     rom_base: int,
@@ -2324,6 +2343,7 @@ def patch_rom_with_payload(
     explicit_transition_callsites: list[int],
     warp_star_transition_callsites: list[int],
     cannon_board_callsites: list[int],
+    cannon_launch_callsites: list[int],
     mirror_shard_callback_pointers: list[int],
     hook_targets: dict[str, int],
     rom_base: int,
@@ -2433,6 +2453,10 @@ def patch_rom_with_payload(
         rom[offset:offset + 4] = thumb_bl_bytes(
             rom_base + offset, hook_targets["cannon_board_transition_hook_target"]
         )
+    for offset in cannon_launch_callsites:
+        rom[offset:offset + 4] = thumb_bl_bytes(
+            rom_base + offset, hook_targets["cannon_launch_hook_target"]
+        )
     for offset in _starting_color_call_offsets(profile):
         rom[offset:offset + 4] = thumb_bl_bytes(
             rom_base + offset, hook_targets["starting_color_start_game_hook_target"]
@@ -2450,6 +2474,7 @@ def print_patch_summary(
     explicit_transition_callsites: list[int],
     warp_star_transition_callsites: list[int],
     cannon_board_callsites: list[int],
+    cannon_launch_callsites: list[int],
     mirror_shard_callback_pointers: list[int],
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
@@ -2585,6 +2610,12 @@ def print_patch_summary(
         len(cannon_board_callsites),
         "target=",
         hex(hook_targets["cannon_board_transition_hook_target"]),
+    )
+    print(
+        "Room Rando cannon launch callsites patched:",
+        len(cannon_launch_callsites),
+        "target=",
+        hex(hook_targets["cannon_launch_hook_target"]),
     )
     print(
         "Area Key Unknown 83 transport callback patched at:",
@@ -3231,6 +3262,7 @@ def main() -> None:
         ) = discover_area_key_callsites(rom, rom_base, profile)
         mirror_shard_callback_pointers = discover_mirror_shard_callback_pointers(rom, profile)
         cannon_board_callsites = discover_cannon_board_callsites(rom, rom_base, profile)
+        cannon_launch_callsites = discover_cannon_launch_callsites(rom, rom_base, profile)
         validate_exact_rom_bytes(
             rom,
             profile.hook_int("unknown83_callback_pointer_offset"),
@@ -3270,6 +3302,7 @@ def main() -> None:
             explicit_transition_callsites,
             warp_star_transition_callsites,
             cannon_board_callsites,
+            cannon_launch_callsites,
             mirror_shard_callback_pointers,
             hook_targets,
             rom_base,
@@ -3339,6 +3372,7 @@ def main() -> None:
             explicit_transition_callsites,
             warp_star_transition_callsites,
             cannon_board_callsites,
+            cannon_launch_callsites,
             mirror_shard_callback_pointers,
             profile,
         )

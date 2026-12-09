@@ -37,9 +37,11 @@ def install_mini_rules(world: Any) -> None:
         rule = witness_access_rule(world, policy, (graph,), gating, retries=False)
 
         if row["exit"]:
-            entrance = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
-            add_rule(entrance, rule)
-            register_witness_dependencies(world, entrance, (graph,))
+            from .traversal_rules import matching_entrances
+
+            for entrance in matching_entrances(world, row["region"], row["exit"]):
+                add_rule(entrance, rule)
+                register_witness_dependencies(world, entrance, (graph,))
         elif row["location"]:
             location_data = data.locations[row["location"]]
             # A disabled optional check does not need an AP access rule.

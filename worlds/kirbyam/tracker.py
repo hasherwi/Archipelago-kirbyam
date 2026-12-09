@@ -64,13 +64,30 @@ SLOT_OPTION_NAMES = (
     *ENEMY_SOURCE_OPTION_NAMES,
     "ability_randomization_statues",
     "room_sanity",
+    "room_transition_randomization",
+    "room_transition_hub_mirrors",
+    "room_transition_bosses",
+    "room_transition_warp_stars",
+    "room_transition_cannons",
 )
 
 TRACKER_SCHEMA_VERSION = 2
 TRACKER_TRAP_CATALOG_VERSION = 2
 
+_ROOM_TRANSITION_OPTION_NAMES = (
+    "room_transition_randomization",
+    "room_transition_hub_mirrors",
+    "room_transition_bosses",
+    "room_transition_warp_stars",
+    "room_transition_cannons",
+)
+
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
-_OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities", "retain_ability_on_hit"}
+_OPTIONAL_TRACKER_OPTIONS = {
+    "random_starting_abilities",
+    "retain_ability_on_hit",
+    *_ROOM_TRANSITION_OPTION_NAMES,
+}
 # Only options that also appear as the same setting in the public slot. Resolved
 # runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
 _MIRRORED_GRAPH_OPTIONS = (
@@ -110,6 +127,13 @@ def validate_tracker_option_binding(
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
 
     validate_flag_target(slot_data, options, active_ids=active_ids)
+    if "room_transition_randomization" in slot_data:
+        for name in _ROOM_TRANSITION_OPTION_NAMES:
+            if name in slot_data or name in options:
+                if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
+                    raise ValueError(
+                        f"Invalid Kirby tracker {name}: it must match the generated slot option."
+                    )
 
 
 def validate_seed_enemy_source_policy(slot_data: Mapping[str, object]) -> None:
@@ -184,8 +208,20 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         if (not options["ability_gating"] or not set(selected) <= gateable_items
                 or any(type(inventory.get(name)) is not int or inventory[name] != 1 for name in selected)):
             raise ValueError("Kirby tracker random starting unlocks do not match the seed's starting inventory.")
-    if options["random_starting_mirror"] and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(bool(options["area_keys"])):
+    if options["random_starting_mirror"] and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(
+        bool(options["area_keys"]),
+        hub_mirrors_shuffled=(
+            bool(options.get("room_transition_randomization", 0))
+            and bool(options.get("room_transition_hub_mirrors", False))
+        ),
+    ):
         raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
+    if options.get("room_transition_randomization", 0):
+        raw_plan = tracker.get("room_transitions") or slot_data.get("room_transitions")
+        if not isinstance(raw_plan, dict):
+            raise ValueError("Missing Kirby tracker room_transitions plan.")
+        from .room_randomizer import RoomTransitionPlan
+        RoomTransitionPlan.from_dict(raw_plan)
     return tracker
 
 
@@ -198,11 +234,13 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
         if name == "random_starting_abilities" and value == RandomStartingAbilities.default:
             continue
         options[name] = sorted(value) if isinstance(value, (set, frozenset)) else deepcopy(value)
+    plan = getattr(world, "room_transition_plan", None)
     return {
         "version": TRACKER_SCHEMA_VERSION,
         "trap_catalog_version": TRACKER_TRAP_CATALOG_VERSION,
         # Keep original options separate from resolved client fields.
         "options": options,
+        **({"room_transitions": plan.to_dict()} if plan is not None else {}),
         **({"starting_mirror_tutorial_item": reward}
            if (reward := getattr(world, "_starting_mirror_tutorial_item", None)) else {}),
         **({"random_starting_ability_items": list(selected)}
@@ -220,6 +258,12 @@ def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> No
             # which permits random choice strings to consume fresh randomness.
             value = deepcopy(tracker["options"].get(name, option_type.default))
             setattr(world.options, name, option_type(set(value) if name in {"exclude_locations", "exclude_trap_types"} else value))
+    raw_plan = tracker.get("room_transitions") or slot_data.get("room_transitions")
+    if isinstance(raw_plan, dict):
+        from .room_randomizer import RoomTransitionPlan
+        world._restored_room_transition_plan = RoomTransitionPlan.from_dict(raw_plan)
+    else:
+        world._restored_room_transition_plan = None
     world._starting_mirror_tutorial_item = tracker.get("starting_mirror_tutorial_item")
     world._enemy_copy_ability_policy = deepcopy(slot_data["enemy_copy_ability_policy"])
     world._seed_gateable_abilities = resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))

@@ -13,6 +13,7 @@ patch is applied, so all native table consumers see the same per-seed values.
 """
 
 import hashlib
+import json
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -70,6 +71,7 @@ from .retain_ability import (
     RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET, retain_ability_config_bytes,
 )
 from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
+from .room_transition_rom import ROOM_TRANSITIONS_FILE, apply_room_transitions_to_rom
 from .rom_profile import (
     DEFAULT_ROM_PROFILE,
     RomProfile,
@@ -490,6 +492,23 @@ class KirbyAmPatchExtension(APPatchExtension):
         profile = _resolve_rom_profile(rom)
         return _scale_enemy_health_tables_for_profile(rom, percent, profile)
 
+    @staticmethod
+    def apply_room_transitions(
+        caller: APProcedurePatch,
+        rom: bytes,
+        transitions_file: str,
+    ) -> bytes:
+        """Apply randomized room transitions and clear pause-map arrows when enabled."""
+        try:
+            raw = caller.get_file(transitions_file)
+        except (KeyError, FileNotFoundError):
+            return rom
+        payload = json.loads(raw.decode("utf-8"))
+        if not payload.get("enabled"):
+            return rom
+        profile = _resolve_rom_profile(rom)
+        return apply_room_transitions_to_rom(rom, payload, profile)
+
 
 _BASE_ROM_PROMPT: ContextVar[bool | None] = ContextVar("kirbyam_base_rom_prompt", default=None)
 
@@ -553,6 +572,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_retain_ability_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
+        ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
         ("finalize_health_header", []),
         # Keep this last: no later mutation may bypass artifact rejection.
         ("validate_phone_seed_config", []),
@@ -743,5 +763,16 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     for rom_offset, ability_id in sorted(ability_writes.items()):
         if rom_offset not in STATUE_SLOT_ADDRESSES:
             patch.write_token(APTokenTypes.WRITE, rom_offset, bytes([ability_id]))
+
+    room_plan = getattr(world, "room_transition_plan", None)
+    room_payload = (
+        {"enabled": True, **room_plan.to_dict()}
+        if room_plan is not None
+        else {"enabled": False}
+    )
+    patch.write_file(
+        ROOM_TRANSITIONS_FILE,
+        json.dumps(room_payload, separators=(",", ":")).encode("utf-8"),
+    )
 
     patch.write_file("token_data.bin", patch.get_token_binary())

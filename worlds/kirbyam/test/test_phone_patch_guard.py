@@ -20,7 +20,7 @@ from ..reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_O
 from ..rom import (
     AREA_KEYS_CONFIG_ON, AREA_KEYS_CONFIG_ROM_OFFSET, ENEMY_HEALTH_MULTIPLIER_FILE,
     HEALTH_INITIAL_ROM_OFFSET, KirbyAmPatchExtension, KirbyAmProcedurePatch,
-    ROOM_VISIT_ART_CONFIG_ROM_OFFSET, ROOM_VISIT_ART_CORE_ONLY,
+    ROOM_TRANSITIONS_FILE, ROOM_VISIT_ART_CONFIG_ROM_OFFSET, ROOM_VISIT_ART_CORE_ONLY,
 )
 from ..conditional_routes import CANDY_FUSE as candy912_fuse
 from ..retain_ability import RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET
@@ -95,6 +95,7 @@ def _synthetic_patch(base_diff: bytes) -> KirbyAmProcedurePatch:
     patch.write_file(ENEMY_HEALTH_MULTIPLIER_FILE, (150).to_bytes(2, "little"))
     patch.write_token(APTokenTypes.WRITE, HEALTH_INITIAL_ROM_OFFSET, HEALTH_CONFIG)
     patch.write_token(APTokenTypes.WRITE, 0x100, b"synthetic token")
+    patch.write_file(ROOM_TRANSITIONS_FILE, b'{"enabled":false}')
     return patch
 
 
@@ -164,7 +165,10 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_room_visit_art_base", []), ("validate_reward_art_base", []),
                 ("validate_statue_seed_base", []), ("validate_candy912_fuse_base", []),
                 ("validate_retain_ability_base", []),
-                *HISTORICAL_PROCEDURE[3:], ("validate_phone_seed_config", [])]
+                *HISTORICAL_PROCEDURE[3:5],
+                ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
+                *HISTORICAL_PROCEDURE[5:],
+                ("validate_phone_seed_config", [])]
     assert KirbyAmProcedurePatch.procedure == expected
     archive = _write_archive(_synthetic_patch(synthetic_bsdiffs["disabled"]), tmp_path)
     with ZipFile(archive) as opened:

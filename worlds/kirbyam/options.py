@@ -514,6 +514,55 @@ class RandomStartingMirror(DefaultOnToggle):
     display_name = "Random Starting Mirror"
 
 
+class RoomTransitionRandomization(Choice):
+    """Randomize where room transitions lead once you leave the Central Circle.
+
+    - off: Vanilla room transitions.
+    - coupled: Two-way mirrors remain paired so stepping back through returns where you entered;
+      one-way mirrors, warp stars, boss doors, and cannons remain one-way.
+    - uncoupled: Two-way mirrors are randomized independently as separate transitions in and out,
+      in addition to one-way transitions.
+    """
+    display_name = "Room Transition Randomization"
+    option_off = 0
+    option_coupled = 1
+    option_uncoupled = 2
+    default = 0
+
+
+class RoomTransitionHubMirrors(Toggle):
+    """Include Central Circle <-> Hub and Hub <-> Hub mirrors in the two-way shuffle pool.
+
+    When off (default), hub warp mirrors stay fixed while exits from Hub rooms into each area
+    still randomize when Room Transition Randomization is enabled.
+    """
+    display_name = "Shuffle Hub Mirrors"
+
+
+class RoomTransitionBosses(Choice):
+    """Control how Boss Arena doors are handled by Room Transition Randomization.
+
+    - keep_with_lobby: Boss doors remain fixed to their boss lobbies (default).
+    - shuffle_bosses: Boss doors shuffle only among the 8 boss arenas.
+    - mix_one_way: Boss doors enter the general one-way transition pool.
+    """
+    display_name = "Shuffle Boss Doors"
+    option_keep_with_lobby = 0
+    option_shuffle_bosses = 1
+    option_mix_one_way = 2
+    default = 0
+
+
+class RoomTransitionWarpStars(DefaultOnToggle):
+    """Include one-way Warp Stars in Room Transition Randomization."""
+    display_name = "Shuffle Warp Stars"
+
+
+class RoomTransitionCannons(Toggle):
+    """Include Fuse Cannons in Room Transition Randomization."""
+    display_name = "Shuffle Fuse Cannons"
+
+
 @dataclass
 class KirbyAmOptions(PerGameCommonOptions):
     goal: Goal
@@ -567,6 +616,16 @@ class KirbyAmOptions(PerGameCommonOptions):
     ability_randomization_statues: AbilityRandomizationStatues
 
     room_sanity: RoomSanity
+
+    room_transition_randomization: RoomTransitionRandomization
+
+    room_transition_hub_mirrors: RoomTransitionHubMirrors
+
+    room_transition_bosses: RoomTransitionBosses
+
+    room_transition_warp_stars: RoomTransitionWarpStars
+
+    room_transition_cannons: RoomTransitionCannons
 
     death_link: KirbyAmDeathLink
 
@@ -631,6 +690,13 @@ OPTION_GROUPS = [
         AbilityRandomizationNoAbilityWeight,
         AbilityRandomizationBossSpawns,
         AbilityRandomizationMinibosses,
+    ]),
+    OptionGroup("Room Transition Randomization", [
+        RoomTransitionRandomization,
+        RoomTransitionHubMirrors,
+        RoomTransitionBosses,
+        RoomTransitionWarpStars,
+        RoomTransitionCannons,
     ]),
     OptionGroup("Cosmetics", [
         StartingKirbyColor,

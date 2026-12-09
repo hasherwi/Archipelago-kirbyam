@@ -113,12 +113,18 @@ def install_peg_rules(world: Any) -> None:
     raw_policy = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw_policy, dict):
         return
+    from .traversal_rules import matching_entrances
+
     policy = SourcePolicy.for_world(world, raw_policy)
     gating = world._ability_gating_enabled()
     advanced = advanced_traversal_enabled(world)
+    bundle = getattr(world, "_dynamic_traversal_bundle", None)
     for row in PEG_ROUTES:
-        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
-        graphs = peg_witness_graphs(row, world._area_keys_enabled())
+        carry_limited = False if bundle is not None else target_uses_standard_carry_limit(row, advanced=advanced)
+        if bundle is not None:
+            graphs = bundle.graphs_for_target(row["id"], policy=policy)
+        else:
+            graphs = peg_witness_graphs(row, world._area_keys_enabled())
         all_items = witness_items(graphs)
         if requires_all_traversal_witnesses(world) and not any(
             graph_succeeds(graph, policy, all_items, gating, retries=True,
@@ -130,14 +136,16 @@ def install_peg_rules(world: Any) -> None:
                 "unreviewed alternatives are not declared impossible. Try another seed."
             )
 
+        rule = witness_access_rule(world, policy, graphs, gating, retries=True,
+                                   advanced=advanced, enforce_carry_limit=carry_limited)
         if row["exit"]:
-            target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
-            register_witness_dependencies(world, target, graphs)
+            for target in matching_entrances(world, row["region"], row["exit"]):
+                add_rule(target, rule)
+                register_witness_dependencies(world, target, graphs)
         else:
             location_data = data.locations[row["location"]]
             try:
                 target = world.multiworld.get_location(location_data.label, world.player)
             except KeyError:
                 continue
-        add_rule(target, witness_access_rule(world, policy, graphs, gating, retries=True,
-                                             advanced=advanced, enforce_carry_limit=carry_limited))
+            add_rule(target, rule)
