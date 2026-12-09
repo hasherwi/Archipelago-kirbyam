@@ -33,7 +33,11 @@ from .receipts import (
 from .receipt_sounds import ReceiptSounds
 from .receipt_visuals import ReceiptVisuals
 from .rom_profile import (
-    DEFAULT_ROM_PROFILE, RomProfile, load_rom_profile_by_game_code, supported_rom_md5s,
+    DEFAULT_ROM_PROFILE,
+    RomProfile,
+    game_code_requires_software_version_check,
+    load_rom_profile_by_game_code,
+    supported_rom_md5s,
 )
 from .colors import (
     COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER, choose_different_kirby_color, kirby_color_name_by_id,
@@ -1976,14 +1980,25 @@ class KirbyAmClient(BizHawkClient):
             rom_title = bytes(title_bytes).decode("ascii", errors="ignore").rstrip("\0").lower()
             game_code = bytes(game_code_bytes).decode("ascii", errors="ignore").rstrip("\0").lower()
             maker_code = bytes(maker_code_bytes).decode("ascii", errors="ignore").rstrip("\0")
-            profile = load_rom_profile_by_game_code(game_code, maker_code)
+            software_version: int | None = None
+            if game_code_requires_software_version_check(game_code):
+                ver_bytes = (await runtime.read(ctx.bizhawk_ctx, [(0xBC, 1, "ROM")]))[0]
+                if not ver_bytes:
+                    return await _fail("header_read_failed")
+                software_version = int(ver_bytes[0])
+            profile = load_rom_profile_by_game_code(
+                game_code,
+                maker_code,
+                software_version=software_version,
+            )
             if profile is None:
                 self._log_verbose(
                     "info",
-                    "KirbyAM: ROM validation failed (title=%r, game_code=%r, maker=%r)",
+                    "KirbyAM: ROM validation failed (title=%r, game_code=%r, maker=%r, ver=%r)",
                     rom_title,
                     game_code,
                     maker_code,
+                    software_version,
                 )
                 return await _fail("header_mismatch")
         except bizhawk.RequestFailedError as exc:

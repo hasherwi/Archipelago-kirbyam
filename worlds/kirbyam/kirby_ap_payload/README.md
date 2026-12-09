@@ -2,7 +2,7 @@
 
 This directory contains the GBA Thumb/ARM native payload, linker layout, art
 extension builders, and ROM patcher (`patch_rom.py`) that produce
-`worlds/kirbyam/data/base_patch_<region>.bsdiff4` from a clean retail ROM (`base_patch_usa.bsdiff4` / `base_patch_eu.bsdiff4`).
+`worlds/kirbyam/data/base_patch_<region>.bsdiff4` from a clean retail ROM (`base_patch_us.bsdiff4` / `base_patch_eu.bsdiff4` / `base_patch_jp-rev1.bsdiff4`).
 
 ## Regional Profile Architecture
 
@@ -39,7 +39,7 @@ rom_profiles/<region>.json          (single source of truth, packaged in .apworl
 
 Note: `worlds/kirbyam/enemy_health_scaling.py` keeps its USA defaults inline
 because 14 immutable evidence tests pin its exact Git blob SHA-1; its six ROM
-table offsets are mirrored in `rom_profiles/usa.json` and cross-checked in
+table offsets are mirrored in `rom_profiles/us.json` and cross-checked in
 `test/test_rom_profile.py`.
 
 ### Why Single-Source Profiles?
@@ -50,14 +50,14 @@ table offsets are mirrored in `rom_profiles/usa.json` and cross-checked in
   rather than scattering `#ifdef` blocks across the payload.
 - **Deterministic codegen with CI drift checks:** `generate_rom_profile.py --check`
   verifies that the checked-in `generated_*` files exactly match
-  `worlds/kirbyam/rom_profiles/usa.json`.
+  `worlds/kirbyam/rom_profiles/us.json`.
 - **Fail-closed retail patching:** `patch_rom.py` validates every native BL
   target, instruction prologue, table layout, and SHA-256 range from the active
   profile before modifying a single byte of the input ROM.
 
 ## Memory & ROM Layout (USA Baseline)
 
-All addresses below come from `worlds/kirbyam/rom_profiles/usa.json` (`linker`, `ram_transport`,
+All addresses below come from `worlds/kirbyam/rom_profiles/us.json` (`linker`, `ram_transport`,
 `ram_native`) and are injected into `linker.ld` via `generated_rom_layout.ld`:
 
 | Region | USA Address / Offset | Purpose |
@@ -89,11 +89,11 @@ All addresses below come from `worlds/kirbyam/rom_profiles/usa.json` (`linker`, 
 ### Build Payload Binaries Only
 
 ```bash
-# Default region (usa)
+# Default region (us)
 make -C worlds/kirbyam/kirby_ap_payload clean all
 
 # Explicit regional profile / full APWorld build for all supported ROM regions
-make -C worlds/kirbyam/kirby_ap_payload REGION=usa clean all
+make -C worlds/kirbyam/kirby_ap_payload REGION=us clean all
 ```
 
 `Makefile` automatically runs `generate_rom_profile.py --region $(REGION)` via
@@ -102,15 +102,16 @@ the `profile-headers` target before compiling any `.c` or `.s` translation unit.
 ### Build All Regional Patches and `kirbyam.apworld` via `build.py`
 
 `worlds/kirbyam/build.py` automatically discovers every profile in
-`worlds/kirbyam/rom_profiles/*.json` (`eu`, then `usa` last so checked-in USA
-generated headers stay up to date) and generates `data/base_patch_<region>.bsdiff4`:
+`worlds/kirbyam/rom_profiles/*.json` (`eu`, `eu-vc`, `jp-rev1`, `us-vc`, then
+`us` last so checked-in USA generated headers stay up to date) and generates
+`data/base_patch_<region>.bsdiff4`:
 
 ```bash
 # Multi-region --source-type arg (explicit <region>=<path>, or bare paths auto-detected by header game code)
-python worlds/kirbyam/build.py --source-type arg --rom usa=/path/to/usa.gba --rom eu=/path/to/eu.gba
+python worlds/kirbyam/build.py --source-type arg --rom us=/path/to/us.gba --rom eu=/path/to/eu.gba
 
-# Multi-region --source-type file: place usa=<path> and eu=<path> in rom_path.tmp
-# (or create rom_path_usa.tmp and rom_path_eu.tmp)
+# Multi-region --source-type file: place us=<path> and eu=<path> in rom_path.tmp
+# (or create rom_path_us.tmp and rom_path_eu.tmp)
 python worlds/kirbyam/build.py --source-type file
 
 # Build a single region only
@@ -123,19 +124,19 @@ python worlds/kirbyam/build.py --region eu --source-type arg --rom /path/to/eu.g
 cd worlds/kirbyam/kirby_ap_payload
 
 # Using rom_path.tmp / rom_path_<region>.tmp
-python patch_rom.py --region usa --source-type file
+python patch_rom.py --region us --source-type file
 python patch_rom.py --region eu --source-type file
 
 # Explicit ROM path and region (writes worlds/kirbyam/data/base_patch_<region>.bsdiff4)
-python patch_rom.py --source-type arg --region usa "/path/to/Kirby & The Amazing Mirror (USA).gba"
+python patch_rom.py --source-type arg --region us "/path/to/Kirby & The Amazing Mirror (USA).gba"
 python patch_rom.py --source-type arg --region eu "/path/to/Kirby & The Amazing Mirror (Europe) (En,Fr,De,Es,It).gba"
 ```
 
 ### Verify Generated Files & Addresses
 
 ```bash
-# Confirm generated_* files match worlds/kirbyam/rom_profiles/usa.json
-python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region usa --check
+# Confirm generated_* files match worlds/kirbyam/rom_profiles/us.json
+python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region us --check
 
 # Confirm Goal Game door table matches tools/generate_goal_game_doors.py
 python worlds/kirbyam/tools/generate_goal_game_doors.py --check
@@ -146,7 +147,7 @@ pytest worlds/kirbyam/test/test_rom_profile.py worlds/kirbyam/test/test_patch_ro
 
 ## Adding a New Regional Profile (e.g., EU / JP)
 
-1. Copy `worlds/kirbyam/rom_profiles/usa.json` to `worlds/kirbyam/rom_profiles/<region>.json` and update
+1. Copy `worlds/kirbyam/rom_profiles/us.json` to `worlds/kirbyam/rom_profiles/<region>.json` and update
    `region`, `description`, and `provenance` (header game code, CRC32, MD5,
    SHA-1, SHA-256).
 2. Map all shifted symbols for the target release:
@@ -171,16 +172,18 @@ pytest worlds/kirbyam/test/test_rom_profile.py worlds/kirbyam/test/test_patch_ro
    cd worlds/kirbyam/kirby_ap_payload
    python patch_rom.py --source-type arg --region <region> "/path/to/clean_<region>.gba"
    ```
-5. Restore checked-in USA generated headers before committing if you built a
-   non-USA profile locally:
+5. Restore checked-in US generated headers before committing if you built a
+   non-US profile locally:
    ```bash
-   python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region usa
+   python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region us
    ```
 
 ## Packaging Boundary
 
-`worlds/kirbyam/rom_profile.py`, `worlds/kirbyam/rom_profiles/usa.json`,
-`worlds/kirbyam/rom_profiles/eu.json`, `kirby_ap_payload/__init__.py`, and
-`kirby_ap_payload/thumb_branch.py` are packaged into the distributed `.apworld` (see `_REQUIRED_PACKAGE_PATHS` in
+`worlds/kirbyam/rom_profile.py`, `worlds/kirbyam/rom_profiles/us.json`,
+`worlds/kirbyam/rom_profiles/eu.json`, `worlds/kirbyam/rom_profiles/us-vc.json`,
+`worlds/kirbyam/rom_profiles/eu-vc.json`, `worlds/kirbyam/rom_profiles/jp-rev1.json`,
+`worlds/kirbyam/kirby_ap_payload/__init__.py`, and `worlds/kirbyam/kirby_ap_payload/thumb_branch.py` are
+packaged into the distributed `.apworld` (see `_REQUIRED_PACKAGE_PATHS` in
 `worlds/kirbyam/build.py`). All C/ASM sources and patch generators remain
 build-time tooling in git.

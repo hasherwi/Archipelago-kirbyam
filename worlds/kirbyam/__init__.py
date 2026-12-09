@@ -113,7 +113,7 @@ class KirbyAmWebWorld(WebWorld):
 
 class KirbyAmSettings(settings.Group):
     class KirbyAmRomFile(settings.UserFilePath):
-        """File name of your USA or European Kirby & The Amazing Mirror retail/VC ROM"""
+        """File name of your USA, European, or Japanese Rev 1 Kirby & The Amazing Mirror ROM"""
         description = "Kirby & The Amazing Mirror ROM File"
         copy_to = "Kirby & The Amazing Mirror.gba"
 

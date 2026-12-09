@@ -532,7 +532,7 @@ def _resolve_raw_profile(
 
 
 def load_rom_profile(
-    region: str = "usa",
+    region: str = "us",
     *,
     profiles_dir: Path = ROM_PROFILES_DIR,
 ) -> RomProfile:
@@ -1070,7 +1070,7 @@ def parse_rom_profile(
     )
 
 
-DEFAULT_ROM_PROFILE = load_rom_profile("usa")
+DEFAULT_ROM_PROFILE = load_rom_profile("us")
 
 
 def _load_all_profiles_uncached(profiles_dir: Path) -> tuple[RomProfile, ...]:
@@ -1094,7 +1094,7 @@ def _default_profiles_cache() -> tuple[RomProfile, ...]:
 
 
 def all_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[RomProfile, ...]:
-    """Return all validated ROM profiles ordered with the default region (USA) first."""
+    """Return all validated ROM profiles ordered with the default region (us) first."""
     if profiles_dir == ROM_PROFILES_DIR:
         return _default_profiles_cache()
     return _load_all_profiles_uncached(profiles_dir)
@@ -1129,13 +1129,31 @@ def load_rom_profile_by_md5(
     return None
 
 
+def game_code_requires_software_version_check(
+    game_code: str,
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> bool:
+    """Return True when matching *game_code* requires a cartridge revision byte check at 0xBC."""
+    normalized_code = game_code.strip().lower()
+    if len(normalized_code) != 4 or not normalized_code.isascii():
+        return False
+    versions = {
+        profile.provenance.software_version
+        for profile in all_rom_profiles(profiles_dir)
+        if profile.provenance.game_code.lower() == normalized_code
+    }
+    return any(version != 0 for version in versions) or len(versions) > 1
+
+
 def load_rom_profile_by_game_code(
     game_code: str,
     maker_code: str | None = None,
     *,
+    software_version: int | None = None,
     profiles_dir: Path = ROM_PROFILES_DIR,
 ) -> RomProfile | None:
-    """Return the regional ROM profile matching GBA *game_code* (and optional *maker_code*)."""
+    """Return the regional ROM profile matching GBA *game_code* (maker and revision if given)."""
     normalized_code = game_code.strip().lower()
     if len(normalized_code) != 4 or not normalized_code.isascii():
         return None
@@ -1143,6 +1161,11 @@ def load_rom_profile_by_game_code(
         if profile.provenance.game_code.lower() != normalized_code:
             continue
         if maker_code is not None and profile.provenance.maker_code != maker_code:
+            continue
+        if (
+            software_version is not None
+            and profile.provenance.software_version != software_version
+        ):
             continue
         return profile
     return None
@@ -1153,7 +1176,7 @@ def detect_rom_profile_from_bytes(
     *,
     profiles_dir: Path = ROM_PROFILES_DIR,
 ) -> RomProfile | None:
-    """Detect a supported regional ROM profile from the cartridge header at 0xAC..0xB2."""
+    """Detect a supported regional ROM profile from the cartridge header (0xAC..0xB2, 0xBC)."""
     if len(rom) < 0xB2:
         return None
     try:
@@ -1161,11 +1184,17 @@ def detect_rom_profile_from_bytes(
         maker_code = rom[0xB0:0xB2].decode("ascii")
     except UnicodeDecodeError:
         return None
-    return load_rom_profile_by_game_code(game_code, maker_code, profiles_dir=profiles_dir)
+    software_version = rom[0xBC] if len(rom) > 0xBC else None
+    return load_rom_profile_by_game_code(
+        game_code,
+        maker_code,
+        software_version=software_version,
+        profiles_dir=profiles_dir,
+    )
 
 
 def active_rom_profile(ctx: Any = None) -> RomProfile:
-    """Return the active regional profile bound to *ctx*, falling back to USA."""
+    """Return the active regional profile bound to *ctx*, falling back to us."""
     candidate = getattr(ctx, "kirbyam_rom_profile", None)
     if isinstance(candidate, RomProfile):
         return candidate

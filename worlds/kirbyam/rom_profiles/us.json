@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "region": "usa",
+  "region": "us",
   "description": "Kirby & The Amazing Mirror (USA, Rev 0, AGB-B8KE) baseline ROM profile for native payload compilation and patching.",
   "provenance": {
     "decomp_repo": "katam",

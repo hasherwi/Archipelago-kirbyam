@@ -100,6 +100,7 @@ def _synthetic_clean_rom(profile: RomProfile, size: int = 0x1010000) -> bytes:
     buf[0xA0:0xAC] = profile.provenance.rom_title.encode("ascii").ljust(12, b"\0")
     buf[0xAC:0xB0] = profile.provenance.game_code.encode("ascii")
     buf[0xB0:0xB2] = profile.provenance.maker_code.encode("ascii")
+    buf[0xBC] = profile.provenance.software_version
     tables = profile.enemy_health_table_offsets()
     for index in range(4):
         hp = 10 + index * 3
@@ -139,22 +140,25 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> byte
 
 
 def test_rom_profile_multi_region_lookup_helpers() -> None:
-    usa = load_rom_profile("usa")
+    us = load_rom_profile("us")
     eu = load_rom_profile("eu")
+    jp = load_rom_profile("jp-rev1")
     us_vc = load_rom_profile("us-vc")
     eu_vc = load_rom_profile("eu-vc")
 
-    assert [p.region for p in all_rom_profiles()] == ["usa", "eu", "eu-vc", "us-vc"]
+    assert [p.region for p in all_rom_profiles()] == ["us", "eu", "jp-rev1", "eu-vc", "us-vc"]
     assert supported_rom_md5s() == (
-        usa.provenance.md5,
+        us.provenance.md5,
         eu.provenance.md5,
+        jp.provenance.md5,
         eu_vc.provenance.md5,
         us_vc.provenance.md5,
     )
-    assert supported_game_codes() == ("b8ke", "b8kp")
+    assert supported_game_codes() == ("b8ke", "b8kp", "b8kj")
 
     assert load_rom_profile_by_md5(eu.provenance.md5.lower()) == eu
-    assert load_rom_profile_by_md5(usa.provenance.md5.upper()) == usa
+    assert load_rom_profile_by_md5(jp.provenance.md5.lower()) == jp
+    assert load_rom_profile_by_md5(us.provenance.md5.upper()) == us
     assert load_rom_profile_by_md5(us_vc.provenance.md5.lower()) == us_vc
     assert load_rom_profile_by_md5(eu_vc.provenance.md5.upper()) == eu_vc
     assert load_rom_profile_by_md5("0" * 32) is None
@@ -162,39 +166,49 @@ def test_rom_profile_multi_region_lookup_helpers() -> None:
 
     # Header-only lookups continue to prefer the root retail profiles over derived VC variants.
     assert load_rom_profile_by_game_code("B8KP", "01") == eu
-    assert load_rom_profile_by_game_code("b8ke") == usa
+    assert load_rom_profile_by_game_code("b8ke") == us
+    assert load_rom_profile_by_game_code("B8KJ", "01", software_version=1) == jp
+    assert load_rom_profile_by_game_code("B8KJ", "01", software_version=0) is None
     assert load_rom_profile_by_game_code("B8KP", "99") is None
-    assert load_rom_profile_by_game_code("B8KJ", "01") is None
 
-    eu_header = bytearray(0xB2)
+    eu_header = bytearray(0xC0)
     eu_header[0xAC:0xB0] = b"B8KP"
     eu_header[0xB0:0xB2] = b"01"
     assert detect_rom_profile_from_bytes(bytes(eu_header)) == eu
+    jp_v1_header = bytearray(0xC0)
+    jp_v1_header[0xAC:0xB0] = b"B8KJ"
+    jp_v1_header[0xB0:0xB2] = b"01"
+    jp_v1_header[0xBC] = 1
+    assert detect_rom_profile_from_bytes(bytes(jp_v1_header)) == jp
+    jp_v0_header = bytearray(jp_v1_header)
+    jp_v0_header[0xBC] = 0
+    assert detect_rom_profile_from_bytes(bytes(jp_v0_header)) is None
     assert detect_rom_profile_from_bytes(b"short") is None
     bad_ascii = bytearray(eu_header)
     bad_ascii[0xAC] = 0xFF
     assert detect_rom_profile_from_bytes(bytes(bad_ascii)) is None
 
-    assert active_rom_profile(None) == usa
+    assert active_rom_profile(None) == us
     assert active_rom_profile(SimpleNamespace(kirbyam_rom_profile=eu)) == eu
-    assert active_rom_profile(SimpleNamespace(kirbyam_rom_profile="eu")) == usa
+    assert active_rom_profile(SimpleNamespace(kirbyam_rom_profile="eu")) == us
 
     assert base_patch_member_name(" EU ") == "base_patch_eu.bsdiff4"
-    assert base_patch_resource_path("usa") == "data/base_patch_usa.bsdiff4"
+    assert base_patch_resource_path("us") == "data/base_patch_us.bsdiff4"
     assert eu.room16_switch_timer_offset == Room16TimerContract.rom_offset(eu)
     assert eu.linker.health_config_offset == health_config_offset(eu)
 
 
 def test_kirby_rom_settings_accepts_all_supported_md5s() -> None:
-    usa = load_rom_profile("usa")
+    us = load_rom_profile("us")
     eu = load_rom_profile("eu")
     us_vc = load_rom_profile("us-vc")
     eu_vc = load_rom_profile("eu-vc")
     rom_type = KirbyAmSettings.KirbyAmRomFile
 
     expected_md5s = {
-        usa.provenance.md5,
+        us.provenance.md5,
         eu.provenance.md5,
+        load_rom_profile("jp-rev1").provenance.md5,
         us_vc.provenance.md5,
         eu_vc.provenance.md5,
     }
@@ -211,7 +225,7 @@ def test_kirby_rom_settings_accepts_all_supported_md5s() -> None:
 
 @pytest.mark.parametrize("percent", [50, 100, 175, 500])
 def test_regional_enemy_health_scaling_matches_usa_and_shifts_eu(percent: int) -> None:
-    usa = load_rom_profile("usa")
+    usa = load_rom_profile("us")
     eu = load_rom_profile("eu")
     usa_rom = _synthetic_clean_rom(usa, size=0x400000)
     eu_rom = _synthetic_clean_rom(eu, size=0x400000)
@@ -246,7 +260,7 @@ def test_regional_enemy_health_scaling_matches_usa_and_shifts_eu(percent: int) -
 
 
 def test_single_archive_patches_both_usa_and_eu_roms(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    usa = load_rom_profile("usa")
+    usa = load_rom_profile("us")
     eu = load_rom_profile("eu")
 
     usa_clean = _synthetic_clean_rom(usa)
@@ -266,15 +280,15 @@ def test_single_archive_patches_both_usa_and_eu_roms(tmp_path: Any, monkeypatch:
     )
 
     patch_obj = KirbyAmProcedurePatch(player=1, player_name="MultiRegion")
-    patch_obj.write_file("base_patch_usa.bsdiff4", bsdiff4.diff(usa_clean, usa_post))
+    patch_obj.write_file("base_patch_us.bsdiff4", bsdiff4.diff(usa_clean, usa_post))
     patch_obj.write_file("base_patch_eu.bsdiff4", bsdiff4.diff(eu_clean, eu_post))
     write_tokens(cast(Any, world), patch_obj)
     archive = tmp_path / "seed.apkirbyam"
     patch_obj.write(str(archive))
 
-    source_by_region = {"usa": usa_clean, "eu": eu_clean}
+    source_by_region = {"us": usa_clean, "eu": eu_clean}
     outputs: dict[str, bytes] = {}
-    for region in ("usa", "eu"):
+    for region in ("us", "eu"):
         monkeypatch.setattr(
             KirbyAmProcedurePatch,
             "get_source_data_with_cache",
@@ -284,7 +298,7 @@ def test_single_archive_patches_both_usa_and_eu_roms(tmp_path: Any, monkeypatch:
         KirbyAmProcedurePatch(str(archive)).patch(str(out_path))
         outputs[region] = out_path.read_bytes()
 
-    usa_out, eu_out = outputs["usa"], outputs["eu"]
+    usa_out, eu_out = outputs["us"], outputs["eu"]
 
     # Cartridge titles upgraded, region game codes preserved, header checksums valid.
     assert usa_out[0xA0:0xB2] == HEALTH_ROM_TITLE.ljust(12, b"\0") + b"B8KE01"
@@ -616,12 +630,14 @@ async def test_protocol_helpers_read_eu_auth_offset() -> None:
 
 def test_build_regional_patch_parity_validator_rejects_mismatch() -> None:
     balanced = {
-        "kirbyam/rom_profiles/usa.json",
+        "kirbyam/rom_profiles/us.json",
         "kirbyam/rom_profiles/eu.json",
+        "kirbyam/rom_profiles/jp-rev1.json",
         "kirbyam/rom_profiles/us-vc.json",
         "kirbyam/rom_profiles/eu-vc.json",
-        "kirbyam/data/base_patch_usa.bsdiff4",
+        "kirbyam/data/base_patch_us.bsdiff4",
         "kirbyam/data/base_patch_eu.bsdiff4",
+        "kirbyam/data/base_patch_jp-rev1.bsdiff4",
         "kirbyam/data/base_patch_us-vc.bsdiff4",
         "kirbyam/data/base_patch_eu-vc.bsdiff4",
     }
@@ -635,7 +651,7 @@ def test_build_regional_patch_parity_validator_rejects_mismatch() -> None:
 def test_single_archive_selects_dedicated_vc_patches_and_preserves_vc_bytes(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    usa = load_rom_profile("usa")
+    usa = load_rom_profile("us")
     eu = load_rom_profile("eu")
     us_vc = load_rom_profile("us-vc")
     eu_vc = load_rom_profile("eu-vc")
@@ -709,10 +725,66 @@ def test_single_archive_selects_dedicated_vc_patches_and_preserves_vc_bytes(
 @pytest.mark.asyncio
 async def test_client_rejects_unpatched_vc_roms() -> None:
     client = KirbyAmClient()
-    for region in ("us-vc", "eu-vc"):
+    for region in ("us-vc", "eu-vc", "jp-rev1"):
         profile = load_rom_profile(region)
         unpatched_ctx: Any = SimpleNamespace(bizhawk_ctx=SimpleNamespace(), rom_hash=profile.provenance.md5.lower())
         with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
              patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock):
             assert await client.validate_rom(unpatched_ctx) is False
         mock_read.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_client_enforces_b8kj_software_version_guard() -> None:
+    jp = load_rom_profile("jp-rev1")
+    health_word = (HEALTH_CONFIG_MAGIC | (10 << 8) | 6).to_bytes(4, "little")
+
+    client = KirbyAmClient()
+    ctx_v0: Any = SimpleNamespace(bizhawk_ctx=SimpleNamespace(), rom_hash="0" * 32)
+    with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
+         patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock):
+        mock_read.side_effect = [[HEALTH_ROM_TITLE, b"B8KJ", b"01"], [b"\x00"]]
+        assert await client.validate_rom(ctx_v0) is False
+
+    ctx_v1: Any = SimpleNamespace(bizhawk_ctx=SimpleNamespace(), rom_hash="1" * 32)
+    with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
+         patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock):
+        mock_read.side_effect = [
+            [HEALTH_ROM_TITLE, b"B8KJ", b"01"],
+            [b"\x01"],
+            [health_word],
+            [b"A" * 16],
+            [b"\x00\xf0\x00\xf8"],
+        ]
+        assert await client.validate_rom(ctx_v1) is True
+        assert ctx_v1.kirbyam_rom_profile == jp
+
+
+def test_single_archive_patches_jp_rev1_and_rejects_v0(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    jp = load_rom_profile("jp-rev1")
+    jp_clean = _synthetic_clean_rom(jp)
+    jp_post = _synthetic_post_base_rom(jp)
+    world = _make_world(AbilityRandomizationMode.option_shuffled, starting_color_id=5, enemy_health_multiplier=150)
+    patch_obj = KirbyAmProcedurePatch(player=1, player_name="JPR1")
+    patch_obj.write_file("base_patch_jp-rev1.bsdiff4", bsdiff4.diff(jp_clean, jp_post))
+    write_tokens(cast(Any, world), patch_obj)
+    archive = tmp_path / "jp.apkirbyam"
+    patch_obj.write(str(archive))
+
+    monkeypatch.setattr(KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(lambda cls: jp_clean))
+    out_path = tmp_path / "out_jp.gba"
+    KirbyAmProcedurePatch(str(archive)).patch(str(out_path))
+    jp_out = out_path.read_bytes()
+    assert jp_out[0xA0:0xB2] == HEALTH_ROM_TITLE.ljust(12, b"\0") + b"B8KJ01"
+    assert jp_out[0xBC] == 1
+    assert jp_out[jp.linker.auth_token_offset:jp.linker.auth_token_offset + 16] == world.auth
+    assert jp_out[jp.linker.starting_color_config_offset] == 5
+    assert int.from_bytes(jp_out[jp.table_offset("boss_health_table_offset"):][0:2], "little", signed=True) == 15
+
+    jp_v0 = bytearray(jp_clean)
+    jp_v0[0xBC] = 0
+    monkeypatch.setattr(KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(lambda cls: bytes(jp_v0)))
+    with pytest.raises(ValueError, match="Unsupported KirbyAM base ROM"):
+        KirbyAmProcedurePatch(str(archive)).patch(str(tmp_path / "out_v0.gba"))

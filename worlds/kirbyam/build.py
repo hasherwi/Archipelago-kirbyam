@@ -34,7 +34,7 @@ from typing import Any, cast
 DEFAULT_WORLD_NAME = "kirbyam"
 KIRBY_GAME_NAME = "Kirby & The Amazing Mirror"
 DEFAULT_APCONTAINER_VERSION = 7
-DEFAULT_ROM_REGION = "usa"
+DEFAULT_ROM_REGION = "us"
 _REGION_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
@@ -81,8 +81,8 @@ def load_json(path: Path) -> dict[str, Any]:
 def discover_rom_regions(world_root: Path) -> tuple[str, ...]:
     """Return supported ROM regions ordered with ``DEFAULT_ROM_REGION`` last.
 
-    Leaving ``usa`` last guarantees that rebuilding every region sequentially
-    via ``patch_rom.py`` restores the checked-in ``usa`` generated payload
+    Leaving ``us`` last guarantees that rebuilding every region sequentially
+    via ``patch_rom.py`` restores the checked-in ``us`` generated payload
     headers at the end of the run.
     """
     profiles_dir = world_root / "rom_profiles"
@@ -137,6 +137,35 @@ def _region_game_codes(world_root: Path, regions: Sequence[str]) -> dict[str, st
     return mapping
 
 
+def _resolve_profile_software_version(profiles_dir: Path, region: str) -> int | None:
+    current: str | None = region
+    seen: set[str] = set()
+    while current is not None and current not in seen:
+        seen.add(current)
+        payload = _read_profile_json(profiles_dir, current)
+        if payload is None:
+            return None
+        provenance = payload.get("provenance")
+        version = provenance.get("software_version") if isinstance(provenance, dict) else None
+        if isinstance(version, int) and not isinstance(version, bool):
+            return version
+        parent = payload.get("inherits")
+        current = parent.strip().lower() if isinstance(parent, str) and parent.strip() else None
+    return None
+
+
+def _region_software_versions(
+    world_root: Path, regions: Sequence[str]
+) -> dict[str, int]:
+    profiles_dir = world_root / "rom_profiles"
+    versions: dict[str, int] = {}
+    for region in regions:
+        version = _resolve_profile_software_version(profiles_dir, region)
+        if version is not None:
+            versions[region] = version
+    return versions
+
+
 def _region_identities(
     world_root: Path, regions: Sequence[str]
 ) -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -185,6 +214,7 @@ def _detect_rom_region_for_targets(
     md5_to_region: Mapping[str, str],
     code_to_regions: Mapping[str, Sequence[str]],
     target_regions: Sequence[str],
+    software_versions: Mapping[str, int] | None = None,
 ) -> str | None:
     try:
         data = rom_path.read_bytes()
@@ -199,7 +229,13 @@ def _detect_rom_region_for_targets(
         code = data[0xAC:0xB0].decode("ascii")
     except UnicodeDecodeError:
         return None
-    candidates = code_to_regions.get(code, ())
+    candidates = list(code_to_regions.get(code, ()))
+    if software_versions and len(data) > 0xBC:
+        header_version = data[0xBC]
+        candidates = [
+            region for region in candidates
+            if region not in software_versions or software_versions[region] == header_version
+        ]
     in_target = [region for region in candidates if region in target_regions]
     if len(in_target) == 1:
         return in_target[0]
@@ -358,10 +394,11 @@ _REQUIRED_PACKAGE_PATHS = (
     "LICENSE",
     "CHANGELOG.md",
     "AI_DISCLOSURE.md",
-    "data/base_patch_usa.bsdiff4",
+    "data/base_patch_us.bsdiff4",
     "data/base_patch_eu.bsdiff4",
     "data/base_patch_us-vc.bsdiff4",
     "data/base_patch_eu-vc.bsdiff4",
+    "data/base_patch_jp-rev1.bsdiff4",
     "data/abilities.json",
     "data/ability_source_inventory.json",
     "data/addresses.json",
@@ -384,10 +421,11 @@ _REQUIRED_PACKAGE_PATHS = (
     "data/phone_return.json",
     "data/regions/areas.json",
     "data/regions/rooms.json",
-    "rom_profiles/usa.json",
+    "rom_profiles/us.json",
     "rom_profiles/eu.json",
     "rom_profiles/us-vc.json",
     "rom_profiles/eu-vc.json",
+    "rom_profiles/jp-rev1.json",
     "data/room_requirements.json",
     "data/traversal_capabilities.json",
     "data/traversal_source_scopes.json",
@@ -499,7 +537,7 @@ def _bsdiff_offset(encoded: bytes) -> int:
     return -(value & ((1 << 63) - 1)) if value >> 63 else value
 
 
-def _validate_base_patch(patch: bytes, *, member_name: str = "data/base_patch_usa.bsdiff4") -> None:
+def _validate_base_patch(patch: bytes, *, member_name: str = "data/base_patch_us.bsdiff4") -> None:
     """Check the BSDIFF40 structure without requiring a player's base ROM."""
     try:
         if len(patch) < 32 or patch[:8] != b"BSDIFF40":
@@ -704,7 +742,7 @@ def parse_args() -> argparse.Namespace:
         "--region",
         action="append",
         default=None,
-        help="ROM region(s) to rebuild (repeatable, e.g. --region usa --region eu). "
+        help="ROM region(s) to rebuild (repeatable, e.g. --region us --region eu). "
              "Defaults to all supported regions in rom_profiles/.",
     )
     p.add_argument(
@@ -718,7 +756,7 @@ def parse_args() -> argparse.Namespace:
         action="append",
         default=None,
         help="Base ROM path(s) for --source-type arg (repeatable). Use <region>=<path> "
-             "(e.g. --rom usa=usa.gba --rom eu=eu.gba), or bare .gba paths (auto-detected via header game code).",
+             "(e.g. --rom us=us.gba --rom eu=eu.gba), or bare .gba paths (auto-detected via header game code).",
     )
     p.add_argument(
         "--install-path",
@@ -874,6 +912,7 @@ def _assign_bare_roms(
     world_root: Path,
 ) -> None:
     md5_to_region, code_to_regions = _region_identities(world_root, supported)
+    software_versions = _region_software_versions(world_root, supported)
     for raw_bare in bare:
         candidate = Path(raw_bare).expanduser()
         if len(regions) == 1 and len(bare) == 1 and regions[0] not in explicit:
@@ -884,7 +923,7 @@ def _assign_bare_roms(
                 f"--rom must point to an existing base ROM file when using --source-type arg: {candidate}"
             )
         detected = _detect_rom_region_for_targets(
-            candidate, md5_to_region, code_to_regions, regions,
+            candidate, md5_to_region, code_to_regions, regions, software_versions,
         )
         if detected is None:
             raise SystemExit(

@@ -69,7 +69,7 @@ jobs:
             echo "kirbyam.apworld was not created" >&2
             exit 1
           fi
-          for patch_path in worlds/kirbyam/data/base_patch_usa.bsdiff4 worlds/kirbyam/data/base_patch_eu.bsdiff4 worlds/kirbyam/data/base_patch_us-vc.bsdiff4 worlds/kirbyam/data/base_patch_eu-vc.bsdiff4; do
+          for patch_path in worlds/kirbyam/data/base_patch_us.bsdiff4 worlds/kirbyam/data/base_patch_eu.bsdiff4 worlds/kirbyam/data/base_patch_us-vc.bsdiff4 worlds/kirbyam/data/base_patch_eu-vc.bsdiff4 worlds/kirbyam/data/base_patch_jp-rev1.bsdiff4; do
             if [ ! -s "${patch_path}" ]; then
               echo "Committed ${patch_path} is missing or empty" >&2
               exit 1
