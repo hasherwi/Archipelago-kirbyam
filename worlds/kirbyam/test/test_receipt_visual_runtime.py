@@ -30,7 +30,7 @@ def test_actual_native_visual_poll_accepts_only_one_fresh_ready_command(tmp_path
     if not cc:
         pytest.skip("requires a native C compiler")
     code = (PAYLOAD / "ap_payload.c").read_text()
-    start = code.index("void ap_receipt_visual_poll(")
+    start = code.index("static AP_REWARD_FX void ap_receipt_visual_poll_ready(")
     stop = code.index("\n}", start) + 2
     source = tmp_path / "visual.c"
     source.write_text(r'''
@@ -53,7 +53,11 @@ static uint8_t ap_show_incoming_reward(uint8_t art, uint32_t token) {
     draws += create;
     return create;
 }
+#define AP_REWARD_FX
 ''' + code[start:stop] + r'''
+static void ap_receipt_visual_poll(void) {
+    ap_receipt_visual_poll_ready(ap_receipt_cue_gameplay_ready());
+}
 static void rejected(uint32_t request) {
     unsigned before = draws;
     fixture.request = request;

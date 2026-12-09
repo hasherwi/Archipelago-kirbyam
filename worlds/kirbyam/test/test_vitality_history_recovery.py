@@ -1,5 +1,7 @@
 """Health ownership is reconstructed only from full authenticated AP history."""
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 import pytest
 from ..client import KirbyAmClient
@@ -10,8 +12,10 @@ RANGES = [(low, high) for low in range(1, 11) for high in range(low, min(10, low
 @pytest.mark.asyncio
 @pytest.mark.parametrize('minimum,maximum', RANGES)
 @pytest.mark.parametrize('hp', [0, 2])
-async def test_history_repairs_inflated_save_without_replay_heal(mock_bizhawk_context, minimum, maximum, hp):
-    client = KirbyAmClient()
+async def test_history_repairs_inflated_save_without_replay_heal(
+    mock_bizhawk_context: Any, minimum: int, maximum: int, hp: int
+) -> None:
+    client: Any = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context
     ctx.slot_data.update(minimum_health=minimum, maximum_health=maximum)
@@ -23,10 +27,12 @@ async def test_history_repairs_inflated_save_without_replay_heal(mock_bizhawk_co
     ]
     memory = dict(zip(addresses, [bytes(4), (4).to_bytes(2, 'little'), bytes([hp]), bytes([10])]))
 
-    async def read(_ctx, reads):
+    async def read(_ctx: Any, reads: list[tuple[int, int, str]]) -> list[bytes]:
         return [memory[a] for a, _, _ in reads]
 
-    async def write(_ctx, writes, guards):
+    async def write(
+        _ctx: Any, writes: list[tuple[int, bytes, str]], guards: list[tuple[int, bytes, str]]
+    ) -> bool:
         assert all(memory[a] == v for a, v, _ in guards)
         for a, v, _ in writes:
             memory[a] = v
@@ -48,8 +54,10 @@ async def test_history_repairs_inflated_save_without_replay_heal(mock_bizhawk_co
 
 
 @pytest.mark.asyncio
-async def test_history_waits_for_complete_packet_and_reauth(synthetic_slot_admission, mock_bizhawk_context):
-    client = KirbyAmClient()
+async def test_history_waits_for_complete_packet_and_reauth(
+    synthetic_slot_admission: Any, mock_bizhawk_context: Any
+) -> None:
+    client: Any = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context
     with patch('worlds.kirbyam.client.bizhawk.read', new_callable=AsyncMock) as read:
@@ -62,7 +70,7 @@ async def test_history_waits_for_complete_packet_and_reauth(synthetic_slot_admis
         read.assert_not_awaited()
 
 
-def test_actual_payload_replay_preserves_saved_counts_and_dead_state(tmp_path):
+def test_actual_payload_replay_preserves_saved_counts_and_dead_state(tmp_path: Path) -> None:
     import re
     import shutil
     import subprocess
@@ -96,6 +104,7 @@ def test_actual_payload_replay_preserves_saved_counts_and_dead_state(tmp_path):
 #include <sys/mman.h>
 #include "minor_chest_runtime_logic.h"
 #include "vitality_runtime_logic.h"
+#define HUB_EXT
 #define AP_COPY_ROOM_ITEM 3860500u
 #define AP_PHONE_ITEM 3860501u
 static uint32_t ap_phone_owned(void) { return 0; }
@@ -261,8 +270,10 @@ int main(void) {
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('guard_succeeds', [False, True])
-async def test_new_vitality_heals_once_with_atomic_death_guard(mock_bizhawk_context, guard_succeeds):
-    client = KirbyAmClient()
+async def test_new_vitality_heals_once_with_atomic_death_guard(
+    mock_bizhawk_context: Any, guard_succeeds: bool
+) -> None:
+    client: Any = KirbyAmClient()
     client.initialize_client()
     ctx = mock_bizhawk_context
     ctx.slot_data.update(minimum_health=6, maximum_health=10)
