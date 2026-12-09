@@ -133,7 +133,12 @@ def main() -> None:
             for name in z.namelist()
             if name.startswith('kirbyam/rom_profiles/') and name.endswith('.json')
         }
-    assert {'base_patch_usa.bsdiff4', 'base_patch_eu.bsdiff4'} <= base_patches.keys(), base_patches.keys()
+    assert {
+        'base_patch_usa.bsdiff4',
+        'base_patch_eu.bsdiff4',
+        'base_patch_us-vc.bsdiff4',
+        'base_patch_eu-vc.bsdiff4',
+    } <= base_patches.keys(), base_patches.keys()
     room_ids = {loc.location_id for loc in data.locations.values()
                 if loc.category == LocationCategory.ROOM_SANITY}
     assert len(room_ids) == 263

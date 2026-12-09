@@ -789,7 +789,7 @@ def validate_wind_chute_routes(
                 "Area Key wind chute " + str(entry["purpose"]),
             )
         return
-    if profile.region != "usa":
+    if profile.base_region != "usa":
         return
     evidence_path = Path(__file__).resolve().parent.parent / "test/data/area_key_transports.json"
     evidence = json.loads(evidence_path.read_text(encoding="utf-8"))

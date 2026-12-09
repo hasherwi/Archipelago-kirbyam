@@ -124,7 +124,8 @@ def _detect_base_rom_profile(rom: bytes) -> RomProfile:
         profile = detect_rom_profile_from_bytes(rom)
     if profile is None:
         raise ValueError(
-            "Unsupported KirbyAM base ROM; expected a supported North American (B8KE) or European (B8KP) ROM."
+            "Unsupported KirbyAM base ROM; expected a supported North American (B8KE) "
+            "or European (B8KP) retail or Virtual Console ROM."
         )
     return profile
 
@@ -177,7 +178,7 @@ def _scale_meter_coefficients_at(
 
 def _scale_enemy_health_tables_for_profile(rom: bytes, percent: int, profile: RomProfile) -> bytes:
     """Scale native enemy HP and meter tables at the offsets declared by *profile*."""
-    if profile.region == DEFAULT_ROM_PROFILE.region:
+    if profile.base_region == DEFAULT_ROM_PROFILE.region:
         return scale_enemy_health_tables(rom, percent)
 
     scale_hp_value(1, percent)
@@ -241,7 +242,7 @@ def _scale_enemy_health_tables_for_profile(rom: bytes, percent: int, profile: Ro
 
 def _translate_canonical_offset(offset: int, length: int, profile: RomProfile) -> int:
     """Relocate a canonical USA token span onto *profile*, failing closed on unmapped writes."""
-    if profile.region == DEFAULT_ROM_PROFILE.region:
+    if profile.base_region == DEFAULT_ROM_PROFILE.region:
         return offset
     if length <= 0:
         raise ValueError(f"Token length must be positive when relocating 0x{offset:06X}")
@@ -334,7 +335,12 @@ class KirbyAmPatchExtension(APPatchExtension):
             ) from exc
         patched = bytes(bsdiff4.patch(rom, patch_bytes))
         post_profile = detect_rom_profile_from_bytes(patched)
-        if post_profile != profile:
+        if (
+            post_profile is None
+            or post_profile.base_region != profile.base_region
+            or post_profile.provenance.game_code != profile.provenance.game_code
+            or post_profile.provenance.maker_code != profile.provenance.maker_code
+        ):
             raise ValueError(
                 f"Base patch '{member}' produced an incompatible ROM header for region '{profile.region}'."
             )
@@ -344,7 +350,7 @@ class KirbyAmPatchExtension(APPatchExtension):
     def apply_tokens(caller: APProcedurePatch, rom: bytes, token_file: str) -> bytes:
         """Apply token writes, relocating canonical USA offsets when patching another region."""
         profile = _resolve_rom_profile(rom)
-        if profile.region == DEFAULT_ROM_PROFILE.region:
+        if profile.base_region == DEFAULT_ROM_PROFILE.region:
             return APPatchExtension.apply_tokens(caller, rom, token_file)
 
         token_data = caller.get_file(token_file)

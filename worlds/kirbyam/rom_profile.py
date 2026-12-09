@@ -17,6 +17,7 @@ Keeping all regional offsets in one validated profile allows:
 
 from __future__ import annotations
 
+import copy
 import json
 import pkgutil
 import re
@@ -301,6 +302,8 @@ class RomProfile:
     area_object_spawn_sites: tuple[AreaObjectSpawnSpec, ...]
     area_object_task_pointers: tuple[AreaObjectTaskPointerSpec, ...]
     hub_teleport_contracts: tuple[HubTeleportContractSpec, ...]
+    inherits: str | None = None
+    base_region: str = ""
 
     def fn(self, name: str) -> int:
         """Return the even (2-byte aligned) GBA bus address of a native function."""
@@ -424,12 +427,11 @@ def available_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, 
     return ()
 
 
-def load_rom_profile(
-    region: str = "usa",
+def _read_raw_profile_dict(
+    region: str,
     *,
     profiles_dir: Path = ROM_PROFILES_DIR,
-) -> RomProfile:
-    """Load and validate ``rom_profiles/<region>.json``."""
+) -> tuple[dict[str, Any], str]:
     normalized = region.strip().lower()
     if not _REGION_NAME_RE.fullmatch(normalized):
         raise ValueError(f"Invalid ROM profile region name: {region!r}")
@@ -463,8 +465,80 @@ def load_rom_profile(
     raw = json.loads(raw_text)
     if not isinstance(raw, dict):
         raise ValueError(f"{source}: profile root must be a JSON object")
+    return raw, source
 
-    return parse_rom_profile(raw, source=source)
+
+def _deep_merge_dicts(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+    """Recursively merge *override* onto *base* (mappings merge; scalars/lists replace)."""
+    merged: dict[str, Any] = {str(k): copy.deepcopy(v) for k, v in base.items()}
+    for key, val in override.items():
+        key_str = str(key)
+        existing = merged.get(key_str)
+        if isinstance(existing, Mapping) and isinstance(val, Mapping):
+            merged[key_str] = _deep_merge_dicts(existing, val)
+        else:
+            merged[key_str] = copy.deepcopy(val)
+    return merged
+
+
+def _parse_inherits_field(raw: Mapping[str, Any], *, source: str) -> str | None:
+    parent = raw.get("inherits")
+    if parent is None:
+        return None
+    if not isinstance(parent, str):
+        raise ValueError(f"{source}: inherits must be a region string, got {type(parent).__name__}")
+    normalized = parent.strip().lower()
+    if not _REGION_NAME_RE.fullmatch(normalized):
+        raise ValueError(f"{source}: invalid inherits region identifier {parent!r}")
+    return normalized
+
+
+def _resolve_raw_profile(
+    region: str,
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+    seen: tuple[str, ...] = (),
+) -> tuple[dict[str, Any], str, str]:
+    normalized = region.strip().lower()
+    if not _REGION_NAME_RE.fullmatch(normalized):
+        raise ValueError(f"Invalid ROM profile region name: {region!r}")
+    if normalized in seen:
+        chain = " -> ".join((*seen, normalized))
+        raise ValueError(f"Circular ROM profile inheritance detected: {chain}")
+
+    raw, source = _read_raw_profile_dict(normalized, profiles_dir=profiles_dir)
+    schema_version = raw.get("schema_version")
+    if schema_version != SUPPORTED_SCHEMA_VERSION:
+        raise ValueError(
+            f"{source}: unsupported schema_version {schema_version!r} "
+            f"(expected {SUPPORTED_SCHEMA_VERSION})"
+        )
+    declared_region = str(raw.get("region", "")).strip().lower()
+    if declared_region != normalized:
+        raise ValueError(
+            f"{source}: profile region {declared_region!r} does not match requested region {normalized!r}"
+        )
+    parent = _parse_inherits_field(raw, source=source)
+    if parent is None:
+        return raw, source, normalized
+
+    parent_raw, _, root_region = _resolve_raw_profile(
+        parent,
+        profiles_dir=profiles_dir,
+        seen=(*seen, normalized),
+    )
+    merged = _deep_merge_dicts(parent_raw, raw)
+    return merged, source, root_region
+
+
+def load_rom_profile(
+    region: str = "usa",
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> RomProfile:
+    """Load and validate ``rom_profiles/<region>.json`` (resolving ``inherits``)."""
+    raw, source, root_region = _resolve_raw_profile(region, profiles_dir=profiles_dir)
+    return parse_rom_profile(raw, source=source, base_region=root_region)
 
 
 def _parse_provenance(prov_raw: Mapping[str, Any], *, source: str) -> RomProvenance:
@@ -813,7 +887,12 @@ def _require_known_functions(
             raise ValueError(f"{source}: unknown {label} function {fn_name!r}")
 
 
-def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomProfile:
+def parse_rom_profile(
+    raw: Mapping[str, Any],
+    *,
+    source: str = "<dict>",
+    base_region: str | None = None,
+) -> RomProfile:
     """Parse and validate an in-memory ROM profile dictionary."""
     schema_version = raw.get("schema_version")
     if schema_version != SUPPORTED_SCHEMA_VERSION:
@@ -825,6 +904,12 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
     region = str(raw["region"]).strip().lower()
     if not _REGION_NAME_RE.fullmatch(region):
         raise ValueError(f"{source}: invalid region identifier {region!r}")
+    inherits = _parse_inherits_field(raw, source=source)
+    resolved_base = (
+        base_region
+        if base_region is not None
+        else (inherits if inherits is not None else region)
+    )
     description = str(raw.get("description", "")).strip()
 
     provenance = _parse_provenance(raw["provenance"], source=source)
@@ -980,6 +1065,8 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
         area_object_spawn_sites=area_object_spawn_sites,
         area_object_task_pointers=area_object_task_pointers,
         hub_teleport_contracts=hub_teleport_contracts,
+        inherits=inherits,
+        base_region=resolved_base,
     )
 
 
@@ -987,11 +1074,18 @@ DEFAULT_ROM_PROFILE = load_rom_profile("usa")
 
 
 def _load_all_profiles_uncached(profiles_dir: Path) -> tuple[RomProfile, ...]:
-    regions = sorted(
-        available_rom_profiles(profiles_dir),
-        key=lambda region: (region != DEFAULT_ROM_PROFILE.region, region),
+    profiles = [
+        load_rom_profile(region, profiles_dir=profiles_dir)
+        for region in available_rom_profiles(profiles_dir)
+    ]
+    profiles.sort(
+        key=lambda profile: (
+            profile.region != DEFAULT_ROM_PROFILE.region,
+            profile.inherits is not None,
+            profile.region,
+        )
     )
-    return tuple(load_rom_profile(region, profiles_dir=profiles_dir) for region in regions)
+    return tuple(profiles)
 
 
 @lru_cache(maxsize=1)
@@ -1012,8 +1106,12 @@ def supported_rom_md5s(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]
 
 
 def supported_game_codes(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]:
-    """Return lowercase 4-character GBA game codes for all supported regional profiles."""
-    return tuple(profile.provenance.game_code.lower() for profile in all_rom_profiles(profiles_dir))
+    """Return unique lowercase 4-character GBA game codes for all supported regional profiles."""
+    return tuple(
+        dict.fromkeys(
+            profile.provenance.game_code.lower() for profile in all_rom_profiles(profiles_dir)
+        )
+    )
 
 
 def load_rom_profile_by_md5(

@@ -21,7 +21,7 @@ AUTH_TOKEN_OFFSET = DEFAULT_ROM_PROFILE.linker.auth_token_offset
 def rom_auth_token_offset(ctx: Any = None) -> int:
     """Return the 16-byte ROM auth token file offset for the session's ROM region."""
     profile = active_rom_profile(ctx)
-    if profile.region == DEFAULT_ROM_PROFILE.region:
+    if profile.base_region == DEFAULT_ROM_PROFILE.region:
         return AUTH_TOKEN_OFFSET
     return profile.linker.auth_token_offset
 

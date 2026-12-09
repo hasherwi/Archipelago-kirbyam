@@ -124,7 +124,7 @@ def populate_hub_transition_fixture(rom: bytearray, *, profile: Any = None) -> N
     contracts = profile.hub_teleport_contracts
     for idx, (contract, base_data) in enumerate(zip(contracts, usa_ordered)):
         buf = bytearray(base_data)
-        if profile.region == "eu":
+        if profile.base_region == "eu":
             for rel, patch_hex in _EU_CONTRACT_DELTAS.get(idx, ()):
                 patch = bytes.fromhex(patch_hex)
                 buf[rel:rel + len(patch)] = patch

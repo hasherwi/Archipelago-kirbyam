@@ -165,6 +165,124 @@ def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
 def test_patch_output_path_varies_by_region() -> None:
     assert patch_rom.get_fixed_patch_out("usa").name == "base_patch_usa.bsdiff4"
     assert patch_rom.get_fixed_patch_out("eu").name == "base_patch_eu.bsdiff4"
+    assert patch_rom.get_fixed_patch_out("us-vc").name == "base_patch_us-vc.bsdiff4"
+    assert patch_rom.get_fixed_patch_out("eu-vc").name == "base_patch_eu-vc.bsdiff4"
+
+
+def test_vc_profiles_inherit_retail_layout_and_drive_dummy_validators() -> None:
+    usa = rom_profile.load_rom_profile("usa")
+    eu = rom_profile.load_rom_profile("eu")
+    us_vc = rom_profile.load_rom_profile("us-vc")
+    eu_vc = rom_profile.load_rom_profile("eu-vc")
+
+    assert usa.inherits is None
+    assert usa.base_region == "usa"
+    assert eu.inherits is None
+    assert eu.base_region == "eu"
+
+    create_dummy = runpy.run_path(str(WORLD_DIR / "tools" / "create_dummy_rom.py"))["build_dummy_rom"]
+    for vc, parent in ((us_vc, usa), (eu_vc, eu)):
+        assert vc.inherits == parent.region
+        assert vc.base_region == parent.region
+        assert vc.linker == parent.linker
+        assert vc.rom_functions == parent.rom_functions
+        assert vc.rom_tables == parent.rom_tables
+        assert vc.rom_hooks == parent.rom_hooks
+        assert vc.rom_assets == parent.rom_assets
+        assert vc.minor_chest_source_ptrs == parent.minor_chest_source_ptrs
+        assert vc.levers == parent.levers
+        assert vc.goal_game_doors == parent.goal_game_doors
+        assert vc.provenance.game_code == parent.provenance.game_code
+        assert vc.provenance.maker_code == parent.provenance.maker_code
+        assert vc.provenance.md5 != parent.provenance.md5
+
+        dummy_vc = create_dummy(vc)
+        blank_ext = bytes(vc.linker.extension_limit)
+        patch_rom.validate_rom_callsite_instructions(dummy_vc, vc)
+        patch_rom.validate_candy_room_table(dummy_vc, vc)
+        patch_rom.validate_receipt_sound_native_contract(dummy_vc, vc)
+        patch_rom.validate_wind_chute_routes(dummy_vc, vc)
+        collectible_art.build_collectible_art_table(dummy_vc, blank_ext, profile=vc)
+        world_statue_assets.build_statue_art_table(dummy_vc, blank_ext, profile=vc)
+        patch_rom.build_hub_teleport_writes(dummy_vc, vc.linker.payload_rom_addr + 0x100, vc)
+
+
+def test_profile_inheritance_rejects_cycles_invalid_parents_and_mismatched_region(
+    tmp_path: Path,
+) -> None:
+    profiles_dir = tmp_path / "rom_profiles"
+    profiles_dir.mkdir()
+    usa_raw = _load_usa_raw()
+    (profiles_dir / "usa.json").write_text(json.dumps(usa_raw), encoding="utf-8")
+
+    (profiles_dir / "self-cycle.json").write_text(
+        json.dumps({"schema_version": 1, "region": "self-cycle", "inherits": "self-cycle"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Circular ROM profile inheritance"):
+        rom_profile.load_rom_profile("self-cycle", profiles_dir=profiles_dir)
+
+    (profiles_dir / "loop-a.json").write_text(
+        json.dumps({"schema_version": 1, "region": "loop-a", "inherits": "loop-b"}),
+        encoding="utf-8",
+    )
+    (profiles_dir / "loop-b.json").write_text(
+        json.dumps({"schema_version": 1, "region": "loop-b", "inherits": "loop-a"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Circular ROM profile inheritance"):
+        rom_profile.load_rom_profile("loop-a", profiles_dir=profiles_dir)
+
+    (profiles_dir / "bad-parent.json").write_text(
+        json.dumps({"schema_version": 1, "region": "bad-parent", "inherits": "../usa"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="invalid inherits region identifier"):
+        rom_profile.load_rom_profile("bad-parent", profiles_dir=profiles_dir)
+
+    (profiles_dir / "missing-parent.json").write_text(
+        json.dumps({"schema_version": 1, "region": "missing-parent", "inherits": "jp"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError, match="Unknown ROM profile 'jp'"):
+        rom_profile.load_rom_profile("missing-parent", profiles_dir=profiles_dir)
+
+    (profiles_dir / "wrong-region.json").write_text(
+        json.dumps({"schema_version": 1, "region": "other", "inherits": "usa"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="does not match requested region"):
+        rom_profile.load_rom_profile("wrong-region", profiles_dir=profiles_dir)
+
+    (profiles_dir / "bad-child-schema.json").write_text(
+        json.dumps({"schema_version": 999, "region": "bad-child-schema", "inherits": "usa"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="unsupported schema_version"):
+        rom_profile.load_rom_profile("bad-child-schema", profiles_dir=profiles_dir)
+
+    # Multi-hop inheritance resolves root base_region cleanly.
+    (profiles_dir / "us-vc.json").write_text(
+        (PROFILES_DIR / "us-vc.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    (profiles_dir / "us-vc-alt.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "region": "us-vc-alt",
+                "inherits": "us-vc",
+                "description": "Two-hop inherited variant.",
+                "provenance": {"md5": "0123456789ABCDEF0123456789ABCDEF"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    multi_hop = rom_profile.load_rom_profile("us-vc-alt", profiles_dir=profiles_dir)
+    assert multi_hop.inherits == "us-vc"
+    assert multi_hop.base_region == "usa"
+    assert multi_hop.linker == rom_profile.load_rom_profile("usa").linker
+    assert multi_hop.provenance.md5 == "0123456789ABCDEF0123456789ABCDEF"
 
 
 def test_eu_profile_loads_and_drives_codegen_and_dummy_patch() -> None:
@@ -561,9 +679,15 @@ def test_rom_profile_packaged_zip_fallback_uses_package_anchor(
 
     monkeypatch.setattr(rom_profile, "__file__", str(tmp_path / "kirbyam.apworld/kirbyam/rom_profile.py"))
     monkeypatch.setattr(resources, "files", package_only_files)
-    assert {"usa", "eu"} <= set(rom_profile.available_rom_profiles())
+    assert {"usa", "eu", "us-vc", "eu-vc"} <= set(rom_profile.available_rom_profiles())
     loaded = rom_profile.load_rom_profile("usa")
     assert loaded.provenance == rom_profile.DEFAULT_ROM_PROFILE.provenance
+    loaded_us_vc = rom_profile.load_rom_profile("us-vc")
+    assert loaded_us_vc.inherits == "usa"
+    assert loaded_us_vc.linker == loaded.linker
+    loaded_eu_vc = rom_profile.load_rom_profile("eu-vc")
+    assert loaded_eu_vc.inherits == "eu"
+    assert loaded_eu_vc.base_region == "eu"
 
 
 def test_create_dummy_rom_uses_default_profile() -> None:
