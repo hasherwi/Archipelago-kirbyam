@@ -26,8 +26,12 @@ import bsdiff4  # type: ignore[import-untyped]
 from settings import get_settings
 from worlds.Files import APPatchExtension, APProcedurePatch, APTokenMixin, APTokenTypes
 
+from .area_boss_goal import (
+    AREA_BOSS_GOAL_CONFIG_OFF,
+    AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,
+    encode_area_boss_goal_config,
+)
 from .conditional_routes import CANDY_FUSE as candy912_fuse
-from .capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET, boss_flag_config
 from .colors import encode_color_config
 from .data import data
 from .enemy_ability_data import (
@@ -459,6 +463,15 @@ class KirbyAmPatchExtension(APPatchExtension):
         return rom
 
     @staticmethod
+    def validate_area_boss_goal_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Area Boss Goal ABI."""
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("area_boss_goal_config")
+        if rom[offset:offset + 4] != AREA_BOSS_GOAL_CONFIG_OFF:
+            raise ValueError("Area Boss goal config marker missing from base patch; rebuild the base patch")
+        return rom
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         profile = _resolve_rom_profile(rom)
@@ -558,6 +571,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_statue_seed_base", []),
         ("validate_candy912_fuse_base", []),
         ("validate_retain_ability_base", []),
+        ("validate_area_boss_goal_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("finalize_health_header", []),
@@ -645,9 +659,25 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
         health_multiplier.to_bytes(2, "little"),
     )
 
-    flag_config = boss_flag_config(getattr(world, "_flag_location_id", None))
-    if flag_config is not None:
-        patch.write_token(APTokenTypes.WRITE, BOSS_FLAG_CONFIG_ROM_OFFSET, flag_config)
+    goal_option = getattr(world.options, "goal", 0)
+    goal_value = int(getattr(goal_option, "value", goal_option))
+    require_dark_mind_opt = getattr(world.options, "require_dark_mind", True)
+    require_dark_mind = bool(getattr(require_dark_mind_opt, "value", require_dark_mind_opt))
+    req_bosses_opt = getattr(world.options, "required_area_bosses", 3)
+    req_bosses = int(getattr(req_bosses_opt, "value", req_bosses_opt))
+    configured_key = getattr(world, "_resolved_configured_area_boss_goal_key", None)
+    if configured_key is None and hasattr(world, "_get_resolved_configured_area_boss_goal_key"):
+        configured_key = world._get_resolved_configured_area_boss_goal_key()
+    patch.write_token(
+        APTokenTypes.WRITE,
+        AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,
+        encode_area_boss_goal_config(
+            goal_value,
+            require_dark_mind=require_dark_mind,
+            configured_boss_key=configured_key,
+            required_area_bosses=req_bosses,
+        ),
+    )
 
     # Only write the auth token if a ROM address has been configured.
     # The injected base patch is expected to reserve 16 bytes for this.

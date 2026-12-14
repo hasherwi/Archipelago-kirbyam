@@ -28,7 +28,7 @@ rom_profiles/<region>.json          (single source of truth, packaged in .apworl
         │          world_statue_assets.py, vitality_patch.py, tools/create_dummy_rom.py
         │
         └──► Runtime world / protocol / patcher modules (DEFAULT_ROM_PROFILE)
-                 • client.py, rom.py, vitality.py, capture_the_flag.py,
+                 • client.py, rom.py, vitality.py, area_boss_goal.py,
                    completion.py, conditional_routes.py, copy_room_protocol.py,
                    goal_game_protocol.py, hub_protocol.py, phone_protocol.py,
                    random_teleport.py, receipt_sounds.py, receipt_visuals.py,

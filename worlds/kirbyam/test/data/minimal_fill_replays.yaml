@@ -14,6 +14,7 @@
       accessibility: minimal
       shards: completely_random
       goal: defeat_any_area_boss
+      require_dark_mind: 'false'
       configured_area_boss: dark_meta_knight
       required_area_bosses: 8
       start_with_all_maps: 'false'
@@ -82,6 +83,7 @@
       accessibility: minimal
       shards: vanilla
       goal: defeat_area_boss
+      require_dark_mind: 'false'
       configured_area_boss: wiz
       required_area_bosses: 3
       start_with_all_maps: 'false'
@@ -139,6 +141,7 @@
       accessibility: minimal
       shards: completely_random
       goal: defeat_area_boss_count
+      require_dark_mind: 'false'
       configured_area_boss: wiz
       required_area_bosses: 7
       start_with_all_maps: 'false'

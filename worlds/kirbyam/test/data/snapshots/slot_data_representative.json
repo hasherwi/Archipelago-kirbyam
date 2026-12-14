@@ -425,6 +425,15 @@
         "MAP_CANDY_CONSTELLATION"
       ]
     },
+    "GOAL_GOAL_ROOM_COUNT": {
+      "category": "GOAL",
+      "label": "Clear a Number of Goal Rooms",
+      "location_id": 3960014,
+      "tags": [
+        "Goal",
+        "MAP_RAINBOW_ROUTE"
+      ]
+    },
     "HUB_SWITCH_CABBAGE_CAVERN_CENTER": {
       "category": "HUB_SWITCH",
       "label": "Cabbage Cavern Center - Big Switch",
@@ -6420,7 +6429,9 @@
       "minimum_health": 6,
       "no_extra_lives": 0,
       "random_starting_mirror": 1,
+      "require_dark_mind": 1,
       "required_area_bosses": 3,
+      "required_goal_rooms": 8,
       "retain_ability_on_hit": 0,
       "room_sanity": 0,
       "shards": 2,

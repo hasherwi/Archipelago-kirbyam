@@ -17,6 +17,7 @@
       accessibility: minimal
       shards: vanilla
       goal: defeat_area_boss_count
+      require_dark_mind: 'false'
       configured_area_boss: moley
       required_area_bosses: 4
       start_with_all_maps: 'false'
@@ -340,7 +341,7 @@
       progression_balancing: 76
       accessibility: minimal
       shards: vanilla
-      goal: capture_the_flag
+      goal: clear_goal_rooms
       configured_area_boss: moley
       required_area_bosses: 5
       start_with_all_maps: 'true'
@@ -480,6 +481,7 @@
       accessibility: full
       shards: completely_random
       goal: defeat_area_boss_count
+      require_dark_mind: 'false'
       configured_area_boss: gobbler
       required_area_bosses: 5
       start_with_all_maps: 'false'
@@ -673,7 +675,7 @@
       progression_balancing: 35
       accessibility: full
       shards: vanilla
-      goal: capture_the_flag
+      goal: clear_goal_rooms
       configured_area_boss: mega_titan
       required_area_bosses: 8
       start_with_all_maps: 'false'
@@ -742,6 +744,7 @@
       accessibility: full
       shards: completely_random
       goal: defeat_any_area_boss
+      require_dark_mind: 'false'
       configured_area_boss: wiz
       required_area_bosses: 4
       start_with_all_maps: 'true'
@@ -855,6 +858,7 @@
       accessibility: minimal
       shards: completely_random
       goal: defeat_any_area_boss
+      require_dark_mind: 'false'
       configured_area_boss: mega_titan
       required_area_bosses: 5
       start_with_all_maps: 'true'
@@ -973,6 +977,7 @@
       accessibility: full
       shards: vanilla
       goal: defeat_any_area_boss
+      require_dark_mind: 'false'
       configured_area_boss: master_hand_crazy_hand_pair
       required_area_bosses: 5
       start_with_all_maps: 'false'
@@ -1327,6 +1332,7 @@
       accessibility: full
       shards: completely_random
       goal: defeat_area_boss_count
+      require_dark_mind: 'false'
       configured_area_boss: master_hand_crazy_hand_pair
       required_area_bosses: 1
       start_with_all_maps: 'false'
@@ -1374,7 +1380,7 @@
       progression_balancing: 44
       accessibility: full
       shards: vanilla
-      goal: capture_the_flag
+      goal: clear_goal_rooms
       configured_area_boss: kracko
       required_area_bosses: 7
       start_with_all_maps: 'true'
@@ -1616,6 +1622,7 @@
       accessibility: minimal
       shards: vanilla
       goal: defeat_area_boss
+      require_dark_mind: 'false'
       configured_area_boss: mega_titan
       required_area_bosses: 8
       start_with_all_maps: 'false'

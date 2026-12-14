@@ -53,6 +53,7 @@ from ..goal_game_protocol import (
     GOAL_RECORD_ADDRESS,
     poll_goal_games,
 )
+from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF
 from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, HUB_PROTOCOL_VERSION
 from ..options import AbilityRandomizationMode
 from ..phone_protocol import (
@@ -128,6 +129,8 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> byte
     buf[candy_off:candy_off + 4] = CANDY_FUSE.STOCK_CONFIG
     retain_off = profile.extension_offset("retain_ability_config")
     buf[retain_off:retain_off + 4] = RETAIN_ABILITY_CONFIG_OFF
+    ab_off = profile.extension_offset("area_boss_goal_config")
+    buf[ab_off:ab_off + 4] = AREA_BOSS_GOAL_CONFIG_OFF
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")

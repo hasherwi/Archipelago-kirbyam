@@ -7,6 +7,7 @@ Kirby & The Amazing Mirror:
   accessibility: minimal
   shards: vanilla
   goal: defeat_area_boss
+  require_dark_mind: 'false'
   configured_area_boss: wiz
   required_area_bosses: 4
   start_with_all_maps: 'true'

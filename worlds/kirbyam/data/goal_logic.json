@@ -13,8 +13,9 @@
     "master_hand_crazy_hand_pair": {"location": "BOSS_DEFEAT_3", "name": "Master Hand + Crazy Hand (Candy Constellation)"}
   },
   "goals": {
-    "capture_the_flag": {
-      "goal_event": "Capture the Flag"
+    "clear_goal_rooms": {
+      "goal_location": "GOAL_GOAL_ROOM_COUNT",
+      "all_of": [{"reachable_goal_games": {"option": "required_goal_rooms"}}]
     },
     "dark_mind": {
       "goal_location": "GOAL_DARK_MIND",

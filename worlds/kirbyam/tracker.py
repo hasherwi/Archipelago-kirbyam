@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, Iterable, Mapping
 from BaseClasses import Item
 from Options import Choice, Range, Toggle
 from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, area_key_bitfield_from_labels
-from .capture_the_flag import flag_location_id, validate_flag_target
 from .completion import PHYSICAL_CHECK_SAVE_VERSION
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .copy_room_protocol import COPY_ROOM_PROTOCOL_VERSION
@@ -18,7 +17,7 @@ from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal
 from .hub_protocol import HUB_PROTOCOL_VERSION
 from .items import ABILITY_UNLOCK_ITEM_LABEL_BY_NAME
 from .options import (
-    ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
+    ExcludeTrapTypes, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
 from .phone_protocol import PHONE_PROTOCOL_VERSION
 from .starting_mirror import starting_mirror_candidates
@@ -45,8 +44,10 @@ ENEMY_SOURCE_OPTION_NAMES = (
 )
 SLOT_OPTION_NAMES = (
     "goal",
+    "require_dark_mind",
     "configured_area_boss",
     "required_area_bosses",
+    "required_goal_rooms",
     "shards",
     "start_with_all_maps",
     "retain_ability_on_hit",
@@ -74,6 +75,7 @@ _OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities", "retain_ability_on_hit
 # Only options that also appear as the same setting in the public slot. Resolved
 # runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
 _MIRRORED_GRAPH_OPTIONS = (
+    "require_dark_mind",
     "room_sanity", "area_keys", "ability_gating", "advanced_logic",
     "random_starting_mirror", "start_with_all_maps", "shards",
     *ENEMY_SOURCE_OPTION_NAMES, "ability_randomization_statues",
@@ -108,8 +110,6 @@ def validate_tracker_option_binding(
         if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
             raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
-
-    validate_flag_target(slot_data, options, active_ids=active_ids)
 
 
 def validate_seed_enemy_source_policy(slot_data: Mapping[str, object]) -> None:
@@ -184,8 +184,10 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         if (not options["ability_gating"] or not set(selected) <= gateable_items
                 or any(type(inventory.get(name)) is not int or inventory[name] != 1 for name in selected)):
             raise ValueError("Kirby tracker random starting unlocks do not match the seed's starting inventory.")
-    if options["random_starting_mirror"] and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(bool(options["area_keys"])):
-        raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
+    if options["random_starting_mirror"]:
+        tutorial_item = tracker.get("starting_mirror_tutorial_item")
+        if tutorial_item not in starting_mirror_candidates(bool(options["area_keys"])):
+            raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
     return tracker
 
 
@@ -219,17 +221,14 @@ def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> No
             # Values were already rolled by generation. Do not call from_any,
             # which permits random choice strings to consume fresh randomness.
             value = deepcopy(tracker["options"].get(name, option_type.default))
-            setattr(world.options, name, option_type(set(value) if name in {"exclude_locations", "exclude_trap_types"} else value))
+            raw_value = set(value) if name in {"exclude_locations", "exclude_trap_types"} else value
+            setattr(world.options, name, option_type(raw_value))
     world._starting_mirror_tutorial_item = tracker.get("starting_mirror_tutorial_item")
     world._enemy_copy_ability_policy = deepcopy(slot_data["enemy_copy_ability_policy"])
     world._seed_gateable_abilities = resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
     world._candy912_linked_west_fuse = candy912_fuse.enabled(slot_data)
     world._resolved_configured_area_boss_goal_key = slot_data[CONFIGURED_AREA_BOSS_KEY]
     world.options.configured_area_boss.was_random = slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True
-    if world.options.goal.value == Goal.option_capture_the_flag:
-        target = flag_location_id(slot_data)
-        assert target is not None  # validate_tracker_data checked this field above.
-        world._flag_location_id = target
     world._resolved_starting_kirby_color_id = slot_data["starting_kirby_color"]
     world._resolved_starting_kirby_color_name = slot_data["starting_kirby_color_name"]
     # Needed while building conditional permission rules. UT removes coded

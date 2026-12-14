@@ -59,7 +59,8 @@
       "GOAL_DARK_MIND",
       "GOAL_ANY_AREA_BOSS",
       "GOAL_CONFIGURED_AREA_BOSS",
-      "GOAL_AREA_BOSS_COUNT"
+      "GOAL_AREA_BOSS_COUNT",
+      "GOAL_GOAL_ROOM_COUNT"
     ],
     "legacy_reporting_only": [
       "GOAL_HIDDEN_AREA_BOSS"

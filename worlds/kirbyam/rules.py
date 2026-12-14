@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING
 from BaseClasses import CollectionState
 from worlds.generic.Rules import add_rule, forbid_items_for_player, set_rule
 
+from .area_boss_goal import area_boss_dark_mind_mode
 from .area_keys import (
     AREA_KEY_LABEL_BY_AREA_ID,
     area_key_entrance_area_ids,
@@ -45,10 +46,10 @@ from .generation_logging import logger
 from .goal_reporting_data import (
     BOSS_DEFEAT_LOCATION_LABELS as _BOSS_DEFEAT_LOCATION_LABELS,
     GOAL_CATALOG,
+    GOAL_GAME_LOCATION_LABELS as _GOAL_GAME_LOCATION_LABELS,
 )
 from .groups import resolve_item_group
 from .options import Goal, require_supported_goal
-from .capture_the_flag import GOAL_EVENT as FLAG_GOAL_EVENT, install_goal_event
 from .completion import PHYSICAL_KEYS, REQUIRED_ITEMS, ROOM_REGIONS
 from .traversal import CAPABILITY_ABILITIES
 
@@ -65,6 +66,7 @@ _DMK_EVENT_REGION = GOAL_CATALOG.dark_mind_event_region
 _GOAL_LOCATION_LABELS = {value: label for value, (label, _) in _GOAL_LOGIC.items()}
 
 _ABILITY_GATE_STATUS_VALUES = frozenset({"confirmed", "semantic_candidate", "unconfirmed"})
+
 
 def _read_room_requirement_catalog():
     payload = load_json_data("room_requirements.json")
@@ -132,17 +134,66 @@ _ROOM_REQUIREMENT_CATALOG = _read_room_requirement_catalog()
 _ROOM_LEVER_WALL_ITEMS = _load_lever_wall_items(_ROOM_REQUIREMENT_CATALOG)
 
 
+_BOSS_PARENT_REGIONS = tuple(
+    sorted({loc.parent_region for loc in data.locations.values() if loc.category == LocationCategory.BOSS_DEFEAT})
+)
+
+
 def _has_all_shards(state: CollectionState, player: int) -> bool:
     return state.has_from_list_unique(_SHARD_ITEM_LABELS, player, len(_SHARD_ITEM_LABELS))
 
 
-def can_complete_dark_mind_sequence(state: CollectionState, player: int) -> bool:
+def _require_dark_mind_option(world: KirbyAmWorld) -> bool:
+    option = getattr(getattr(world, "options", None), "require_dark_mind", None)
+    value = getattr(option, "value", option)
+    return True if value is None else bool(value)
+
+
+def _boss_reachable(state: CollectionState, boss_label: str, player: int) -> bool:
+    return state.has(boss_label, player) or state.can_reach_location(boss_label, player)
+
+
+def _area_boss_objective_rule(world: KirbyAmWorld, goal_value: int):
+    player = world.player
+    if goal_value == Goal.option_defeat_any_area_boss:
+        return lambda state: any(_boss_reachable(state, boss, player) for boss in _BOSS_DEFEAT_LOCATION_LABELS)
+    if goal_value == Goal.option_defeat_area_boss:
+        key = getattr(world, "_resolved_configured_area_boss_goal_key", None)
+        target = data.locations.get(key) if isinstance(key, str) else None
+        if target is None or target.category != LocationCategory.BOSS_DEFEAT:
+            raise ValueError(
+                f"[P{player}] Configured area-boss goal target was not resolved "
+                f"for goal location {_GOAL_LOCATION_LABELS[goal_value]!r}"
+            )
+        return lambda state, boss=target.label: _boss_reachable(state, boss, player)
+    if goal_value == Goal.option_defeat_area_boss_count:
+        count = getattr(world.options, "required_area_bosses").value
+        return lambda state, required=count: (
+            sum(_boss_reachable(state, boss, player) for boss in _BOSS_DEFEAT_LOCATION_LABELS) >= required
+        )
+    raise ValueError(f"Unsupported Area Boss goal value {goal_value!r}")
+
+
+def _dimension_mirror_gate_rule(world: KirbyAmWorld, goal_value: int):
+    if area_boss_dark_mind_mode(goal_value, _require_dark_mind_option(world)):
+        return _area_boss_objective_rule(world, goal_value)
+    return lambda state: _has_all_shards(state, world.player)
+
+
+def can_complete_dark_mind_sequence(
+    state: CollectionState, player: int, *, world: KirbyAmWorld | None = None
+) -> bool:
     """Existing reached-boss model, never selected/unselected-goal shortcuts.
 
     Actual native victory and ordinary Continue are still needed in game. This
     predicate models the opportunity, not a client receipt or equipped Master.
     """
-    return (_has_all_shards(state, player)
+    if world is not None:
+        goal_value = getattr(getattr(world.options, "goal", None), "value", Goal.option_dark_mind)
+        dm_gate = _dimension_mirror_gate_rule(world, goal_value)(state)
+    else:
+        dm_gate = _has_all_shards(state, player)
+    return (dm_gate
             and state.can_reach_region(_DMK_EVENT_REGION, player)
             and state.has(_DMK_DIMENSION_MIRROR_EVENT, player))
 
@@ -152,7 +203,7 @@ def install_central_return_rule(world: KirbyAmWorld) -> None:
 
     # Missing declared event is a schema defect, not an optional goal.
     event = world.multiworld.get_location(CENTRAL_RETURN_EVENT, world.player)
-    set_rule(event, lambda state: can_complete_dark_mind_sequence(state, world.player))
+    set_rule(event, lambda state: can_complete_dark_mind_sequence(state, world.player, world=world))
 
 
 def _allow_pending_ability_gate(_state: CollectionState, _player: int, _gate_name: str) -> bool:
@@ -168,7 +219,7 @@ def _legacy_gate_rule(state: CollectionState, player: int, *, name: str) -> bool
 ABILITY_GATE_RULES = {name: partial(_legacy_gate_rule, name=name)
                       for name in _ABILITY_GATE_PLACEHOLDER_SOURCES}
 _ROOM_ABILITY_GATE_RULES = {alias: ABILITY_GATE_RULES[canonical]
-                           for alias, canonical in _ROOM_ABILITY_GATE_ALIASES.items()}
+                            for alias, canonical in _ROOM_ABILITY_GATE_ALIASES.items()}
 
 
 def normal_movement_satisfies_requirement(requirement) -> bool:
@@ -275,33 +326,46 @@ def _compile_goal_requirements(world: KirbyAmWorld, goal_value: int):
         elif kind == "reachable_bosses":
             count = getattr(world.options, argument).value if isinstance(argument, str) else argument
             if count == 1:
-                compiled.append(lambda state: any(state.can_reach_location(boss, player)
+                compiled.append(lambda state: any(_boss_reachable(state, boss, player)
                                                   for boss in _BOSS_DEFEAT_LOCATION_LABELS))
             else:
-                compiled.append(lambda state, required=count: sum(state.can_reach_location(boss, player)
-                                                                 for boss in _BOSS_DEFEAT_LOCATION_LABELS)
+                compiled.append(lambda state, required=count: sum(_boss_reachable(state, boss, player)
+                                                                  for boss in _BOSS_DEFEAT_LOCATION_LABELS)
                                 >= required)
+        elif kind == "reachable_goal_games":
+            count = getattr(world.options, argument).value if isinstance(argument, str) else argument
+            compiled.append(lambda state, required=count: sum(state.can_reach_location(game, player)
+                                                              for game in _GOAL_GAME_LOCATION_LABELS)
+                            >= required)
         elif kind == "configured_boss":
             key = getattr(world, "_resolved_configured_area_boss_goal_key", None)
             target = data.locations.get(key) if isinstance(key, str) else None
             if target is None or target.category != LocationCategory.BOSS_DEFEAT:
                 raise ValueError(f"[P{player}] Configured area-boss goal target was not resolved "
                                  f"for goal location {label!r}")
-            compiled.append(lambda state, boss=target.label: state.can_reach_location(boss, player))
+            compiled.append(lambda state, boss=target.label: _boss_reachable(state, boss, player))
         else:
             raise ValueError(f"Uncompiled Kirby goal requirement: {kind!r}")
+    if area_boss_dark_mind_mode(goal_value, _require_dark_mind_option(world)):
+        compiled.append(lambda state: state.has(_DMK_DIMENSION_MIRROR_EVENT, player))
     return lambda state: all(pred(state) for pred in compiled)
 
 
 def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
-    def shard_gate_rule(state):
-        return _has_all_shards(state, world.player)
+    # Completion condition
+    selected_goal = require_supported_goal(world.options.goal.value)
+    goal_label = _GOAL_LOCATION_LABELS[selected_goal]
+    logger.debug("[P%s] Goal mode %s: require %s", world.player, selected_goal, goal_label)
+    bosses_are_events = area_boss_dark_mind_mode(selected_goal, _require_dark_mind_option(world))
+    shard_gate_rule = _dimension_mirror_gate_rule(world, selected_goal)
 
     item_name_groups = getattr(world, "item_name_groups", {})
     shard_items = resolve_item_group(item_name_groups, "Shards", default=_SHARD_ITEM_LABELS)
     get_locations = getattr(world.multiworld, "get_locations", None)
     if callable(get_locations):
         for location in get_locations(world.player):
+            if getattr(location, "address", None) is None:
+                continue
             key = getattr(location, "key", None)
             if key is None:
                 continue
@@ -310,20 +374,12 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 continue
             forbid_items_for_player(location, shard_items, world.player)
 
-    # Completion condition
-    selected_goal = require_supported_goal(world.options.goal.value)
-    goal_label = _GOAL_LOCATION_LABELS[selected_goal]
-    logger.debug("[P%s] Goal mode %s: require %s", world.player, selected_goal, goal_label)
-
     # Every current goal is represented by a locked event location. The access
     # rule below determines when that event can be collected; completion itself
     # consistently requires the selected goal event item.
     world.multiworld.completion_condition[world.player] = (
         lambda state, required_goal=goal_label: state.has(required_goal, world.player)
     )
-
-    if selected_goal == Goal.option_capture_the_flag:
-        install_goal_event(world)
 
     from .starting_mirror import STARTING_MIRROR_ENTRANCE, STARTING_MIRROR_ITEM, random_starting_mirror_enabled
     if random_starting_mirror_enabled(world):
@@ -380,6 +436,12 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 "was not created; refusing to generate without every shard gate"
             ) from exc
         add_rule(entrance, shard_gate_rule)
+        if bosses_are_events:
+            for boss_region_name in _BOSS_PARENT_REGIONS:
+                world.multiworld.register_indirect_condition(
+                    world.multiworld.get_region(boss_region_name, world.player),
+                    entrance,
+                )
         applied_dimension_mirror_gates += 1
 
     logger.debug(
@@ -454,8 +516,6 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
     install_phone_rules(world)
 
     for goal_location_name in _GOAL_LOCATION_LABELS.values():
-        if goal_location_name == FLAG_GOAL_EVENT:  # Installed separately; no static ROM check.
-            continue
         try:
             goal_location = world.multiworld.get_location(goal_location_name, world.player)
 

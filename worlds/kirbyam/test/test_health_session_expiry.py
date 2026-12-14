@@ -281,7 +281,9 @@ def stock_admission(monkeypatch):
     async def connected(ctx, *, slot=1, missing=(), send=None, socket=None):
         if send is None:
             send = AsyncMock()
-        ctx.server = SimpleNamespace(socket=socket or SimpleNamespace(open=True, closed=False, send=send, close=AsyncMock()))
+        ctx.server = SimpleNamespace(
+            socket=socket or SimpleNamespace(open=True, closed=False, send=send, close=AsyncMock())
+        )
         ctx.game = KirbyAmClient.game
         ctx.server_seed_name = 'runtime-test-seed'
         await process_server_cmd(ctx, {
@@ -292,7 +294,8 @@ def stock_admission(monkeypatch):
                 physical_check_save_version=PHYSICAL_CHECK_SAVE_VERSION,
                 goal_game_protocol_version=3, hub_connection_protocol_version=2,
                 copy_ability_room_protocol_version=2, phone_protocol_version=1,
-                goal=Goal.option_full_completion, area_keys=False, starting_area_key_bitfield=0,
+                goal=Goal.option_full_completion, require_dark_mind=True, required_goal_rooms=8,
+                area_keys=False, starting_area_key_bitfield=0,
                 ability_gating=False, ability_gateable_abilities=[], minimum_health=6, maximum_health=10,
                 **_native_enemy_source_slot_fields(),
             ),
@@ -390,7 +393,10 @@ async def test_closing_websocket_cannot_admit_or_send_for_existing_poll(stock_ad
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('phase', ['chest', 'death', 'challenge', 'persistent', 'hud'])
-@pytest.mark.parametrize('gap', ['same_slot', 'different_slot', 'emulator_stream', 'same_stream_wrong_rom', 'closing_socket'])
+@pytest.mark.parametrize(
+    'gap',
+    ['same_slot', 'different_slot', 'emulator_stream', 'same_stream_wrong_rom', 'closing_socket'],
+)
 async def test_runtime_poll_cannot_commit_stale_observations(stock_admission, monkeypatch, phase, gap):
     import base64
     from worlds._bizhawk.context import BizHawkClientContext

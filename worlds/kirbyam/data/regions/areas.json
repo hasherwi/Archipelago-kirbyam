@@ -60,7 +60,8 @@
       "GOAL_ANY_AREA_BOSS",
       "GOAL_CONFIGURED_AREA_BOSS",
       "GOAL_AREA_BOSS_COUNT",
-      "GOAL_100_PERCENT"
+      "GOAL_100_PERCENT",
+      "GOAL_GOAL_ROOM_COUNT"
     ],
     "exits": []
   },

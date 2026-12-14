@@ -69,11 +69,20 @@ from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET, 
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
 from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
 from .options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
+from .area_boss_goal import (
+    AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,
+    area_boss_dark_mind_mode,
+    area_boss_goal_satisfied,
+    encode_area_boss_goal_config,
+    is_area_boss_goal,
+)
 from .goal_reporting_data import (
     AREA_BOSS_NAMES,
     BOSS_DEFEAT_LOCATION_IDS,
+    GOAL_GAME_LOCATION_IDS,
     configured_area_boss_key,
     required_area_boss_count,
+    required_goal_room_count,
     LEGACY_HIDDEN_BOSS_GOAL_OPTION as _LEGACY_GOAL_DEFEAT_RANDOM_HIDDEN_AREA_BOSS,
 )
 from .client_types import KirbyAmBizHawkClientContext
@@ -251,6 +260,8 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "goal",
     "configured_area_boss",
     "required_area_bosses",
+    "require_dark_mind",
+    "required_goal_rooms",
     "shards",
     "start_with_all_maps",
     "retain_ability_on_hit",
@@ -297,6 +308,9 @@ def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> b
             or any(type(slot.get(key)) is not int or slot[key] != version for key, version in SEED_PROTOCOL_VERSIONS.items())):
         return False
     if (type(slot.get("goal")) is not int or slot["goal"] not in Goal.name_lookup
+            or type(slot.get("require_dark_mind")) is not bool
+            or type(slot.get("required_goal_rooms")) is not int
+            or not 1 <= slot["required_goal_rooms"] <= 16
             or type(slot.get("area_keys")) is not bool
             or type(slot.get("starting_area_key_bitfield")) is not int
             or not 0 <= slot["starting_area_key_bitfield"] <= _MANAGED_AREA_KEY_BITMASK
@@ -311,9 +325,6 @@ def _current_seed_slot(slot: object, *, active_ids: set[int] | None = None) -> b
             if not isinstance(options, dict):
                 return False
             validate_tracker_option_binding(slot, options, active_ids=active_ids)
-        elif slot["goal"] == Goal.option_capture_the_flag:
-            # Exclusions are part of Tracker's export, not the server check list.
-            return False
         validate_seed_enemy_source_policy(slot)
         validate_seed_start_contract(slot, tracker)
     except ValueError:
@@ -327,6 +338,14 @@ def _acknowledged_area_boss_count(ctx: KirbyAmBizHawkClientContext) -> int:
     if not isinstance(checked_locations, set):
         return 0
     return len(BOSS_DEFEAT_LOCATION_IDS & checked_locations)
+
+
+def _acknowledged_goal_game_count(ctx: KirbyAmBizHawkClientContext) -> int:
+    """Count distinct Goal Game clears acknowledged for this slot."""
+    checked_locations = getattr(ctx, "checked_locations", None)
+    if not isinstance(checked_locations, set):
+        return 0
+    return len(GOAL_GAME_LOCATION_IDS & checked_locations)
 
 
 def _build_kirbyam_command_processor(base_command_processor: type) -> type:
@@ -383,37 +402,28 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             return False
         hidden_boss = (goal == Goal.option_defeat_area_boss
                        and slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True)
-        flag_goal = goal == Goal.option_capture_the_flag
+        dark_mind_followup = area_boss_dark_mind_mode(goal, slot_data.get("require_dark_mind"))
         if arguments:
-            if arguments != ("reveal",) or not (flag_goal or hidden_boss):
+            if arguments != ("reveal",) or not hidden_boss:
                 self.output("Usage: /goal (use /goal reveal only for a hidden target).")
                 return False
             if not KirbyAmClient._server_session_ready(self.ctx):
                 self.output("Spoiler unavailable: waiting for the current KirbyAM slot to connect.")
                 return False
-            if flag_goal:
-                from .capture_the_flag import LOCATION_NAMES, flag_location_id
-                target = flag_location_id(slot_data)
-                checked = KirbyAmClient._synced_server_checks(self.ctx)
-                if target is None or checked is None or target not in self.ctx.server_locations:
-                    self.output("Flag location unavailable: waiting for valid Capture the Flag data from the server.")
-                    return False
-                self.output(f"Capture the Flag location: {LOCATION_NAMES[target]}")
-                return True
             key = configured_area_boss_key(slot_data)
             boss = AREA_BOSS_NAMES[key] if key is not None else None
             if boss is None:
                 self.output("Boss target unavailable: missing or unsupported in slot data.")
                 return False
-            self.output(f"Goal: Defeat {boss}.")
-            return True
-        if flag_goal:
-            self.output("Goal: Capture the Flag. Complete one hidden check in your world. "
-                        "Use /goal reveal to see the exact location (spoiler).")
+            suffix = ", then defeat Dark Mind." if dark_mind_followup else "."
+            self.output(f"Goal: Defeat {boss}{suffix}")
             return True
         if hidden_boss:
-            self.output("Goal: Defeat the randomly selected hidden area boss. "
-                        "Use /goal reveal to see which boss (spoiler).")
+            suffix = ", then defeat Dark Mind" if dark_mind_followup else ""
+            self.output(
+                f"Goal: Defeat the randomly selected hidden area boss{suffix}. "
+                "Use /goal reveal to see which boss (spoiler)."
+            )
             return True
         if goal == Goal.option_dark_mind:
             description = "Defeat Dark Mind."
@@ -435,7 +445,8 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
                            "activate all levers and Big Switches, obtain all shards and native unlocks, "
                            "and finish Dark Mind. Vitality ownership and Goal Games are not required.")
         elif goal == Goal.option_defeat_any_area_boss:
-            description = "Defeat any one area boss."
+            description = ("Defeat any one area boss, then defeat Dark Mind."
+                           if dark_mind_followup else "Defeat any one area boss.")
         elif goal == Goal.option_defeat_area_boss:
             # This resolved key is also used by goal reporting, including random choices.
             key = configured_area_boss_key(slot_data)
@@ -443,15 +454,31 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             if boss is None:
                 self.output("Goal: Defeat the configured area boss; target missing or unsupported in slot data.")
                 return False
-            description = f"Defeat {boss}."
+            description = f"Defeat {boss}, then defeat Dark Mind." if dark_mind_followup else f"Defeat {boss}."
         elif goal == Goal.option_defeat_area_boss_count:
             count = required_area_boss_count(slot_data)
             if count is None:
                 self.output("Goal unavailable: required_area_bosses must be an integer from 1 to 8 in slot data.")
                 return False
             noun = "boss" if count == 1 else "bosses"
-            defeated = _acknowledged_area_boss_count(self.ctx)
-            description = f"Defeat any {count} distinct area {noun}. Bosses defeated: {defeated}/{count}."
+            if dark_mind_followup:
+                handler = getattr(self.ctx, "client_handler", None)
+                defeated = bin(getattr(handler, "_observed_area_boss_defeats", 0)).count("1")
+                description = (
+                    f"Defeat any {count} distinct area {noun}, then defeat Dark Mind. "
+                    f"Bosses defeated: {defeated}/{count}."
+                )
+            else:
+                defeated = _acknowledged_area_boss_count(self.ctx)
+                description = f"Defeat any {count} distinct area {noun}. Bosses defeated: {defeated}/{count}."
+        elif goal == Goal.option_clear_goal_rooms:
+            count = required_goal_room_count(slot_data)
+            if count is None:
+                self.output("Goal unavailable: required_goal_rooms must be an integer from 1 to 16 in slot data.")
+                return False
+            noun = "room" if count == 1 else "rooms"
+            cleared = _acknowledged_goal_game_count(self.ctx)
+            description = f"Clear any {count} distinct goal {noun}. Goal rooms cleared: {cleared}/{count}."
         else:
             self.output("Goal unavailable: unsupported or malformed KirbyAM goal data.")
             return False
@@ -638,8 +665,8 @@ class KirbyAmClient(BizHawkClient):
 
     def initialize_client(self) -> None:
         self._full_completion_reported_scope = None
-        self._captured_flag_key = None
-        self._loaded_flag_key = None
+        self._observed_area_boss_defeats: int = 0
+        self._dark_mind_ready_notified_scope: tuple[object, ...] | None = None
         self._curated_color_rom_confirmed: bool | None = None
         old_journal = getattr(self, "_receipt_journal", None)
         if old_journal is not None:
@@ -1017,6 +1044,7 @@ class KirbyAmClient(BizHawkClient):
         self._last_challenge_runtime_config_signature = None
         self._challenge_runtime_config_revalidate_counter = 0
         self._goal_target_trace_logged = False
+        self._observed_area_boss_defeats = 0
         self._delivery_timeout_total = 0
         self._delivery_timeout_last_reason = ""
         self._cached_delivered_map_bits = 0
@@ -2414,10 +2442,7 @@ class KirbyAmClient(BizHawkClient):
             await self._poll_hub_switch_locations(ctx)
 
             await self._reconcile_lever_activations(ctx)
-            flag_session = self._flag_observation_session(ctx)
-            goal_game_checks = await poll_goal_games(ctx)
-            if goal_game_checks:
-                await self._observe_capture_flag(ctx, goal_game_checks, flag_session)
+            await poll_goal_games(ctx)
             # Physical lever checks remain independent of native wall ownership.
             await self._poll_lever_locations(ctx)
 
@@ -3601,41 +3626,72 @@ class KirbyAmClient(BizHawkClient):
         """Mirror shard bits are progression state only; they no longer emit AP location checks."""
         return
 
-    async def _recover_saved_boss_flag(self, ctx, flag_session) -> int | None:
-        from .capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET, boss_flag_config
-        from .completion import PHYSICAL_SAVE_ADDRESS, SAVE_ID_ADDRESS, saved_boss_flag
+    async def _read_authenticated_area_boss_defeats(self, ctx) -> tuple[int, int] | None:
+        """Read seed-authenticated area-boss defeats saved in physical native storage."""
+        import base64
+        from .completion import PHYSICAL_SAVE_ADDRESS, SAVE_ID_ADDRESS, saved_area_boss_defeats
 
-        if flag_session is None:
+        slot_data = getattr(ctx, "slot_data", None)
+        if (not isinstance(slot_data, dict)
+                or not area_boss_dark_mind_mode(slot_data.get("goal"), slot_data.get("require_dark_mind"))
+                or not self._server_session_ready(ctx)):
             return None
-        proof = self._capture_flag_key(ctx)
-        if proof is None or self._captured_flag_key == proof:
-            return None
-        target = proof[1]
-        config = boss_flag_config(target)
-        cookie = self._transport_addr("mailbox_init_cookie")
         auth = self._health_rom_auth
-        if config is None or cookie is None:
+        cookie = self._transport_addr("mailbox_init_cookie")
+        if (not isinstance(auth, bytes) or len(auth) != _AUTH_TOKEN_SIZE
+                or base64.b64encode(auth).decode() != ctx.auth or cookie is None):
+            return None
+        try:
+            config = encode_area_boss_goal_config(
+                slot_data["goal"],
+                require_dark_mind=True,
+                configured_boss_key=configured_area_boss_key(slot_data),
+                required_area_bosses=(
+                    required_area_boss_count(slot_data)
+                    if required_area_boss_count(slot_data) is not None
+                    else 1
+                ),
+            )
+        except ValueError:
             return None
         auth_addr = self._require_auth_token_offset(ctx)
+        session = self._authenticated_session_key(ctx)
+        connector, server, socket = ctx.bizhawk_ctx, ctx.server, ctx.server.socket
         record = await runtime.guarded_read(
-            ctx.bizhawk_ctx,
+            connector,
             [(PHYSICAL_SAVE_ADDRESS, 20, "System Bus"), (SAVE_ID_ADDRESS, 2, "System Bus")],
-            [(auth_addr, auth, "ROM"), (BOSS_FLAG_CONFIG_ROM_OFFSET, config, "ROM"),
-             (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus")])
-        if (flag_session != self._flag_observation_session(ctx) or record is None or len(record) != 2
-                or len(record[1]) != 2 or int.from_bytes(record[1], "little") > 2
-                or not saved_boss_flag(record[0], auth)):
+            [
+                (auth_addr, auth, "ROM"),
+                (AREA_BOSS_GOAL_CONFIG_ROM_OFFSET, config, "ROM"),
+                (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus"),
+            ],
+        )
+        if (not self._server_session_ready(ctx) or ctx.server is not server
+                or server.socket is not socket or ctx.bizhawk_ctx is not connector
+                or ctx.slot_data is not slot_data or self._authenticated_session_key(ctx) != session
+                or record is None or len(record) != 2 or len(record[1]) != 2):
             return None
-        return target
+        save_id = int.from_bytes(record[1], "little")
+        defeats = saved_area_boss_defeats(record[0], auth)
+        if save_id > 2 or defeats is None:
+            return None
+        self._observed_area_boss_defeats = defeats
+        return defeats, save_id
 
     async def _poll_boss_defeat_locations(self, ctx: KirbyAmBizHawkClientContext) -> None:
         """
         Read boss_defeat_flags transport bitfield and map set bits to boss-defeat locations.
 
-        This mirrors shard polling semantics: RAM-derived checks are resent until the
-        server acknowledges them in ctx.checked_locations.
+        When require_dark_mind is active on an Area Boss goal, boss defeats are no longer
+        AP check locations (they retain native Mirror Shards), so this skips LocationChecks
+        and keeps authenticated save state refreshed for /goal and goal reporting.
         """
-        flag_session = self._flag_observation_session(ctx)
+        slot_data = getattr(ctx, "slot_data", None)
+        if (isinstance(slot_data, dict)
+                and area_boss_dark_mind_mode(slot_data.get("goal"), slot_data.get("require_dark_mind"))):
+            await self._read_authenticated_area_boss_defeats(ctx)
+            return
+
         boss_addr = data.transport_ram_addresses.get("boss_defeat_flags")
         if boss_addr is None:
             return
@@ -3648,9 +3704,6 @@ class KirbyAmClient(BizHawkClient):
             if (boss_bits >> bit) & 1:
                 mapped_checked_locations.update(self._boss_location_ids_by_bit.get(bit, []))
 
-        if (saved := await self._recover_saved_boss_flag(ctx, flag_session)) is not None:
-            mapped_checked_locations.add(saved)
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -3697,7 +3750,6 @@ class KirbyAmClient(BizHawkClient):
         Native gTreasures.bigChestField still reflects in-game map ownership and is no
         longer used as the AP check signal.
         """
-        flag_session = self._flag_observation_session(ctx)
         chest_addr = self._transport_addr("major_chest_flags")
         if chest_addr is None:
             return
@@ -3711,7 +3763,6 @@ class KirbyAmClient(BizHawkClient):
             if (chest_bits >> bit) & 1:
                 mapped_checked_locations.update(self._major_chest_location_ids_by_bit.get(bit, []))
 
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -3747,7 +3798,6 @@ class KirbyAmClient(BizHawkClient):
         room ID (not area ID). Mirrors shard/boss/major polling semantics: resend
         RAM-derived checks until the server acknowledges them in ctx.checked_locations.
         """
-        flag_session = self._flag_observation_session(ctx)
         chest_addr = self._transport_addr("vitality_chest_flags")
         if chest_addr is None:
             return
@@ -3760,7 +3810,6 @@ class KirbyAmClient(BizHawkClient):
             if (chest_bits >> bit) & 1:
                 mapped_checked_locations.update(self._vitality_chest_location_ids_by_bit.get(bit, []))
 
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -3799,7 +3848,6 @@ class KirbyAmClient(BizHawkClient):
         seeds or vanilla is unsupported because the native save has no seed ID.
         No client-side pending state is carried across authenticated sessions.
         """
-        flag_session = self._flag_observation_session(ctx)
         active = self._active_location_id_set(ctx)
         address = self._native_addr("other_chest_flags_native")
         if not self._server_session_ready(ctx) or not active or address is None:
@@ -3814,7 +3862,6 @@ class KirbyAmClient(BizHawkClient):
                   if bits & (1 << flag)} & active
         if tutorial_world_map_only:
             checks.intersection_update(self._major_chest_location_ids_by_bit.get(0, []))
-        await self._observe_capture_flag(ctx, checks, flag_session)
         missing = sorted(checks - ctx.checked_locations)
         if missing:
             await runtime.send_msgs(ctx, [{"cmd": "LocationChecks", "locations": missing}])
@@ -3936,7 +3983,6 @@ class KirbyAmClient(BizHawkClient):
         client can match only a verified physical location. Nearby pointer aliases
         are deliberately not accepted.
         """
-        flag_session = self._flag_observation_session(ctx)
         if not self._minor_chest_location_id_by_source_ptr:
             return
 
@@ -4032,7 +4078,6 @@ class KirbyAmClient(BizHawkClient):
         # AP server. Retain every observed check before sending: send_msgs can
         # raise, or silently return when its socket disconnected between polls.
         self._last_minor_chest_event_counter = event_counter
-        await self._observe_capture_flag(ctx, exact_checked_locations, flag_session)
         self._pending_minor_chest_locations.update(exact_checked_locations)
         active_location_ids = self._active_location_id_set(ctx)
         if active_location_ids is not None:
@@ -4050,7 +4095,6 @@ class KirbyAmClient(BizHawkClient):
         This register is written by the ROM payload's Sound Player chest hook and mirrors
         the same resend/dedupe semantics used by boss, major, and vitality polling.
         """
-        flag_session = self._flag_observation_session(ctx)
         chest_addr = self._transport_addr("sound_player_chest_flags")
         if chest_addr is None:
             return
@@ -4063,7 +4107,6 @@ class KirbyAmClient(BizHawkClient):
             if (chest_bits >> bit) & 1:
                 mapped_checked_locations.update(self._sound_player_chest_location_ids_by_bit.get(bit, []))
 
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -4099,7 +4142,6 @@ class KirbyAmClient(BizHawkClient):
         trigger a hub-door unlock callback. Polling mirrors existing resend/dedupe
         semantics used by other transport-backed location families.
         """
-        flag_session = self._flag_observation_session(ctx)
         switch_addr = self._transport_addr("hub_switch_flags")
         if switch_addr is None:
             return
@@ -4143,7 +4185,6 @@ class KirbyAmClient(BizHawkClient):
             if (effective_switch_bits >> bit) & 1:
                 mapped_checked_locations.update(self._hub_switch_location_ids_by_bit.get(bit, []))
 
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -4189,14 +4230,8 @@ class KirbyAmClient(BizHawkClient):
                 or len(auth) != _AUTH_TOKEN_SIZE
                 or base64.b64encode(auth).decode() != ctx.auth):
             return
-        from .capture_the_flag import active_flag_location_id
-        flag = active_flag_location_id(ctx.slot_data)
         mask = 0
         for bit, locations in self._lever_location_ids_by_bit.items():
-            # Server acknowledgements can come from !collect / !release. Never
-            # synthesize the native signal for the selected flag from an AP ACK.
-            if flag in locations:
-                continue
             if any(location in checked and location in active for location in locations):
                 mask |= 1 << bit
         lever_addr = self._transport_addr(_LEVER_ACTIVATION_FLAGS_ADDR_KEY)
@@ -4264,7 +4299,6 @@ class KirbyAmClient(BizHawkClient):
         lever_activation_flags and suppresses the native wall effect; AP Lever
         Wall item delivery may therefore set native wall state independently.
         """
-        flag_session = self._flag_observation_session(ctx)
         lever_addr = self._transport_addr(_LEVER_ACTIVATION_FLAGS_ADDR_KEY)
         if lever_addr is None or not self._lever_location_ids_by_bit:
             return
@@ -4283,7 +4317,6 @@ class KirbyAmClient(BizHawkClient):
                 if active_location_ids is None or location_id in active_location_ids:
                     mapped_checked_locations.add(location_id)
 
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -4572,7 +4605,6 @@ class KirbyAmClient(BizHawkClient):
         Polling is level-based and reconnect-safe: checks are resent until the server
         acknowledges them in ctx.checked_locations.
         """
-        flag_session = self._flag_observation_session(ctx)
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
             return
@@ -4601,7 +4633,6 @@ class KirbyAmClient(BizHawkClient):
         if active_location_ids is not None:
             mapped_checked_locations &= active_location_ids
 
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -4636,7 +4667,6 @@ class KirbyAmClient(BizHawkClient):
         built from rooms.json. Polling is level-based and reconnect-safe: checks are
         resent until server acknowledgement is present in ctx.checked_locations.
         """
-        flag_session = self._flag_observation_session(ctx)
         if not self._area_visit_location_ids_by_area_id or not self._room_area_id_by_doors_idx:
             return
 
@@ -4657,7 +4687,6 @@ class KirbyAmClient(BizHawkClient):
             if area_id in visited_area_ids:
                 mapped_checked_locations.update(self._area_visit_location_ids_by_area_id.get(area_id, []))
 
-        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)
         missing_on_server = sorted(mapped_checked_locations - ctx.checked_locations)
         already_acknowledged = sorted(mapped_checked_locations & ctx.checked_locations)
         if missing_on_server:
@@ -5879,105 +5908,6 @@ class KirbyAmClient(BizHawkClient):
         self._full_completion_reported_scope = scope
         await self._display_client_message(ctx, "Goal complete")
 
-    def _capture_flag_key(self, ctx):
-        import base64
-        from .capture_the_flag import active_flag_location_id
-
-        if not self._server_session_ready(ctx):
-            return None
-        target = active_flag_location_id(ctx.slot_data)
-        auth = self._health_rom_auth
-        if target is None or not isinstance(auth, bytes) or len(auth) != _AUTH_TOKEN_SIZE:
-            return None
-        if base64.b64encode(auth).decode() != ctx.auth:
-            return None
-        return scope_key(ctx.server_seed_name, auth, ctx.team, ctx.slot), target
-
-    def _capture_flag_journal(self, key):
-        scope, _target = key
-        return ReceiptJournal(Utils.user_path("kirbyam", "flag_proofs.sqlite3"), scope)
-
-    def _restore_capture_flag_proof(self, key) -> None:
-        if self._loaded_flag_key == key or self._captured_flag_key == key:
-            return
-        self._loaded_flag_key = key
-        try:
-            journal = self._capture_flag_journal(key)
-            try:
-                if journal.acknowledged(str(key[1])):
-                    self._captured_flag_key = key
-            finally:
-                journal.close()
-        except (OSError, sqlite3.Error):
-            self._log_verbose("warning", "KirbyAM: Could not read saved Capture the Flag proof.")
-
-    def _flag_observation_session(self, ctx):
-        from .capture_the_flag import active_flag_location_id
-        if active_flag_location_id(getattr(ctx, "slot_data", None)) is None or not self._server_session_ready(ctx):
-            return None
-        return (self._authenticated_session_key(ctx), id(ctx.server.socket), id(ctx.bizhawk_ctx), id(ctx.slot_data))
-
-    async def _observe_capture_flag(self, ctx, observed: set[int], flag_session) -> None:
-        # Most observations need no host or emulator I/O. For the selected
-        # flag, verify the current ROM and its initialized connector before
-        # saving a local observation, independently of the server check state.
-        if not observed or flag_session is None or flag_session != self._flag_observation_session(ctx):
-            return
-        from .capture_the_flag import active_flag_location_id
-        target = active_flag_location_id(getattr(ctx, "slot_data", None))
-        if target not in observed:
-            return
-        key = self._capture_flag_key(ctx)
-        if key is None:
-            return
-        self._restore_capture_flag_proof(key)
-        if self._captured_flag_key == key:
-            return
-
-        cookie = self._transport_addr("mailbox_init_cookie")
-        if cookie is None:
-            return
-        auth_addr = self._require_auth_token_offset(ctx)
-        server, socket, connector, slot_data = ctx.server, ctx.server.socket, ctx.bizhawk_ctx, ctx.slot_data
-        valid = await runtime.guarded_read(connector, [], [
-            (auth_addr, self._health_rom_auth, "ROM"),
-            (cookie, (0x4B41504D).to_bytes(4, "little"), "System Bus"),
-        ])
-        if (valid is None or self._capture_flag_key(ctx) != key or ctx.server is not server
-                or server.socket is not socket or ctx.bizhawk_ctx is not connector or ctx.slot_data is not slot_data):
-            return
-
-        self._captured_flag_key = key
-        try:
-            journal = self._capture_flag_journal(key)
-            try:
-                journal.acknowledge(str(target))
-            finally:
-                journal.close()
-        except (OSError, sqlite3.Error):
-            self._log_client("warning", "KirbyAM: Capture the Flag proof could not be saved; "
-                             "keep this client open until the goal is reported.")
-
-    async def _maybe_report_capture_the_flag(self, ctx: KirbyAmBizHawkClientContext) -> None:
-        from NetUtils import ClientStatus
-
-        key = self._capture_flag_key(ctx)
-        checked = self._synced_server_checks(ctx)
-        if key is None or checked is None or key[1] not in checked or ctx.finished_game:
-            return
-
-        # Archipelago can register a location through a collect or release.
-        # Only combine its ACK with physical proof from this authenticated game.
-        self._restore_capture_flag_proof(key)
-        if self._captured_flag_key != key:
-            return
-        server, socket, slot_data = ctx.server, ctx.server.socket, ctx.slot_data
-        await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
-        if (self._capture_flag_key(ctx) == key and ctx.server is server and server.socket is socket
-                and ctx.slot_data is slot_data):
-            ctx.finished_game = True
-            await self._display_client_message(ctx, "Goal complete")
-
     async def _maybe_report_goal(
         self,
         ctx: KirbyAmBizHawkClientContext,
@@ -5989,10 +5919,6 @@ class KirbyAmClient(BizHawkClient):
             await self._maybe_report_full_completion(ctx)
             return
         self._full_completion_reported_scope = None
-        if (isinstance(slot_data, dict) and type(slot_data.get("goal")) is int
-                and slot_data["goal"] == Goal.option_capture_the_flag):
-            await self._maybe_report_capture_the_flag(ctx)
-            return
         if self._goal_reported:
             return
 
@@ -6006,6 +5932,7 @@ class KirbyAmClient(BizHawkClient):
             Goal.option_defeat_any_area_boss,
             Goal.option_defeat_area_boss,
             Goal.option_defeat_area_boss_count,
+            Goal.option_clear_goal_rooms,
         ):
             self._log_client("warning", "KirbyAM: missing or unsupported goal data; goal reporting disabled.")
             return
@@ -6015,6 +5942,14 @@ class KirbyAmClient(BizHawkClient):
             required_bosses = required_area_boss_count(slot_data)
             if required_bosses is None:
                 self._log_client("warning", "KirbyAM: required_area_bosses must be an integer from 1 to 8; "
+                                 "goal reporting disabled.")
+                return
+
+        required_goal_rooms = None
+        if slot_goal == Goal.option_clear_goal_rooms:
+            required_goal_rooms = required_goal_room_count(slot_data)
+            if required_goal_rooms is None:
+                self._log_client("warning", "KirbyAM: required_goal_rooms must be an integer from 1 to 16; "
                                  "goal reporting disabled.")
                 return
 
@@ -6036,14 +5971,50 @@ class KirbyAmClient(BizHawkClient):
             )
             self._goal_target_trace_logged = True
 
+        dark_mind_followup = area_boss_dark_mind_mode(slot_goal, slot_data.get("require_dark_mind"))
         if not self._native_goal_signal_seen:
-            if slot_goal == Goal.option_defeat_any_area_boss:
+            if dark_mind_followup:
+                saved = await self._read_authenticated_area_boss_defeats(ctx)
+                if saved is None:
+                    return
+                defeats_mask, save_id = saved
+                if not area_boss_goal_satisfied(
+                    slot_goal,
+                    defeats_mask,
+                    configured_boss_key=configured_goal_key,
+                    required_area_bosses=required_bosses,
+                ):
+                    return
+                dark_mind_done = await self._native_goal_signal_active(
+                    ctx,
+                    Goal.option_dark_mind,
+                    ai_state_override=ai_state_override,
+                )
+                if not dark_mind_done:
+                    socket_id = id(ctx.server.socket) if getattr(ctx, "server", None) is not None else None
+                    scope = (self._authenticated_session_key(ctx), socket_id, id(ctx.bizhawk_ctx), save_id)
+                    if self._dark_mind_ready_notified_scope != scope:
+                        self._dark_mind_ready_notified_scope = scope
+                        self._log_client(
+                            "info",
+                            "KirbyAM: Area boss goal satisfied! All Mirror Shards granted — "
+                            "head to the Dimension Mirror and defeat Dark Mind!",
+                        )
+                        await self._display_client_message(ctx, "All Mirror Shards granted! Defeat Dark Mind!")
+                    return
+                self._native_goal_signal_seen = True
+            elif slot_goal == Goal.option_defeat_any_area_boss:
                 self._native_goal_signal_seen = self._any_area_boss_goal_signal_active(ctx)
             elif slot_goal == Goal.option_defeat_area_boss_count:
                 self._native_goal_signal_seen = self._area_boss_count_goal_signal_active(ctx, required_bosses)
             elif slot_goal == Goal.option_defeat_area_boss:
                 self._native_goal_signal_seen = (configured_goal_key is not None
                                                  and self._area_boss_goal_signal_active(ctx, configured_goal_key))
+            elif slot_goal == Goal.option_clear_goal_rooms:
+                self._native_goal_signal_seen = (
+                    required_goal_rooms is not None
+                    and _acknowledged_goal_game_count(ctx) >= required_goal_rooms
+                )
             else:
                 self._native_goal_signal_seen = await self._native_goal_signal_active(
                     ctx,

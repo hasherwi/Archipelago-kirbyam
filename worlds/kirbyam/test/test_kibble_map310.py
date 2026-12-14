@@ -177,7 +177,7 @@ def test_native_local_fire_archive_and_exact_permissions(monkeypatch, tmp_path, 
     from .test_cutter_progression import _generate
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
-    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, area_keys=keys,
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, require_dark_mind=0, area_keys=keys,
                    ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
                    ability_randomization_statues=0, ability_randomization_passive_enemies=0,
                    ability_randomization_minibosses=1, room_sanity=1,

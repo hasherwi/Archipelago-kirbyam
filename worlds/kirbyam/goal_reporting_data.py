@@ -5,9 +5,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
 
-from .capture_the_flag import GOAL_EVENT as FLAG_GOAL_EVENT
 from .data import LocationCategory, data, load_json_data
-from .options import ConfiguredAreaBoss, Goal, RequiredAreaBosses
+from .options import ConfiguredAreaBoss, Goal, RequiredAreaBosses, RequiredGoalRooms
 
 GoalClause = tuple[str, int | str | None]
 
@@ -18,6 +17,13 @@ BOSS_DEFEAT_LOCATION_LABELS = tuple(
     loc.label for loc in sorted(_AREA_BOSS_LOCATIONS.values(), key=lambda loc: loc.location_id)
 )
 BOSS_DEFEAT_LOCATION_IDS = frozenset(loc.location_id for loc in _AREA_BOSS_LOCATIONS.values())
+_GOAL_GAME_LOCATIONS = {
+    key: loc for key, loc in data.locations.items() if loc.category == LocationCategory.GOAL_GAME
+}
+GOAL_GAME_LOCATION_LABELS = tuple(
+    loc.label for loc in sorted(_GOAL_GAME_LOCATIONS.values(), key=lambda loc: loc.location_id)
+)
+GOAL_GAME_LOCATION_IDS = frozenset(loc.location_id for loc in _GOAL_GAME_LOCATIONS.values())
 _SIMPLE_REQUIREMENTS = frozenset({
     "all_shards", "dark_mind_prerequisite_event", "configured_boss",
     "completion_items", "completion_rooms", "completion_checks",
@@ -28,7 +34,7 @@ _SIMPLE_REQUIREMENTS = frozenset({
 class GoalDefinition:
     label: str
     clauses: tuple[GoalClause, ...]
-    location_id: int | None  # Capture the Flag selects its check per seed.
+    location_id: int
 
 
 @dataclass(frozen=True)
@@ -49,6 +55,47 @@ class GoalCatalog:
         return {mode: goal.location_id for mode, goal in self.modes.items() if goal.location_id is not None}
 
 
+def _parse_goal_clauses(name: str, requirements: object) -> tuple[GoalClause, ...]:
+    if not isinstance(requirements, list) or not requirements:
+        raise ValueError(f"Kirby goal must declare requirements: {name}")
+    clauses: list[GoalClause] = []
+    for requirement in requirements:
+        if isinstance(requirement, str) and requirement in _SIMPLE_REQUIREMENTS:
+            clauses.append((requirement, None))
+            continue
+        if isinstance(requirement, dict) and len(requirement) == 1:
+            field, count = next(iter(requirement.items()))
+            max_by_field = {
+                "reachable_bosses": (len(BOSS_DEFEAT_LOCATION_LABELS), "required_area_bosses"),
+                "reachable_goal_games": (len(GOAL_GAME_LOCATION_LABELS), "required_goal_rooms"),
+            }
+            if field in max_by_field:
+                max_count, option_name = max_by_field[field]
+                if (type(count) is int and 1 <= count <= max_count) or count == {"option": option_name}:
+                    clauses.append((field, option_name if isinstance(count, dict) else count))
+                    continue
+        raise ValueError(f"Unknown or invalid Kirby goal requirement: {requirement!r}")
+    return tuple(clauses)
+
+
+def _parse_area_boss_targets(targets: object) -> dict[int, AreaBossTarget]:
+    if not isinstance(targets, dict) or targets.keys() != set(ConfiguredAreaBoss.name_lookup.values()):
+        raise ValueError("Kirby goal logic must declare every configured area boss")
+    area_bosses: dict[int, AreaBossTarget] = {}
+    for value, option_name in ConfiguredAreaBoss.name_lookup.items():
+        row = targets[option_name]
+        if not isinstance(row, dict) or row.keys() != {"location", "name"}:
+            raise ValueError(f"Invalid Kirby area boss declaration: {option_name}")
+        key, name = row["location"], row["name"]
+        if not isinstance(key, str) or key not in _AREA_BOSS_LOCATIONS or not isinstance(name, str) or not name.strip():
+            raise ValueError(f"Invalid Kirby area boss target: {option_name}")
+        area_bosses[value] = AreaBossTarget(key, name)
+    if ({boss.location_key for boss in area_bosses.values()} != _AREA_BOSS_LOCATIONS.keys()
+            or len({boss.name for boss in area_bosses.values()}) != len(area_bosses)):
+        raise ValueError("Kirby area boss targets must uniquely cover the area boss locations")
+    return area_bosses
+
+
 def parse_goal_catalog(payload: object) -> GoalCatalog:
     if not isinstance(payload, dict) or type(payload.get("schema")) is not int or payload["schema"] != 1:
         raise ValueError("Unsupported Kirby goal logic schema")
@@ -65,58 +112,21 @@ def parse_goal_catalog(payload: object) -> GoalCatalog:
     if not isinstance(event, str) or len(event_regions) != 1:
         raise ValueError("Dark Mind prerequisite must name a unique region event")
 
-    targets = payload["area_boss_targets"]
-    if not isinstance(targets, dict) or targets.keys() != set(ConfiguredAreaBoss.name_lookup.values()):
-        raise ValueError("Kirby goal logic must declare every configured area boss")
-    area_bosses: dict[int, AreaBossTarget] = {}
-    for value, option_name in ConfiguredAreaBoss.name_lookup.items():
-        row = targets[option_name]
-        if not isinstance(row, dict) or row.keys() != {"location", "name"}:
-            raise ValueError(f"Invalid Kirby area boss declaration: {option_name}")
-        key, name = row["location"], row["name"]
-        if (not isinstance(key, str) or key not in _AREA_BOSS_LOCATIONS
-                or not isinstance(name, str) or not name.strip()):
-            raise ValueError(f"Invalid Kirby area boss target: {option_name}")
-        area_bosses[value] = AreaBossTarget(key, name)
-    if ({boss.location_key for boss in area_bosses.values()} != _AREA_BOSS_LOCATIONS.keys()
-            or len({boss.name for boss in area_bosses.values()}) != len(area_bosses)):
-        raise ValueError("Kirby area boss targets must uniquely cover the area boss locations")
+    area_bosses = _parse_area_boss_targets(payload["area_boss_targets"])
 
     modes: dict[int, GoalDefinition] = {}
     for mode, name in Goal.name_lookup.items():
         row = goals[name]
-        if mode == Goal.option_capture_the_flag:
-            if row != {"goal_event": FLAG_GOAL_EVENT}:
-                raise ValueError("Invalid Kirby Capture the Flag goal event")
-            modes[mode] = GoalDefinition(FLAG_GOAL_EVENT, (), None)
-            continue
         if not isinstance(row, dict) or set(row) != {"goal_location", "all_of"}:
             raise ValueError(f"Invalid Kirby goal declaration: {name}")
         key = row["goal_location"]
         loc = data.locations.get(key) if isinstance(key, str) else None
         if loc is None or loc.category != LocationCategory.GOAL or type(loc.location_id) is not int:
             raise ValueError(f"Kirby goal declaration must name a goal location: {name}")
-        requirements = row["all_of"]
-        if not isinstance(requirements, list) or not requirements:
-            raise ValueError(f"Kirby goal must declare requirements: {name}")
-        clauses: list[GoalClause] = []
-        for requirement in requirements:
-            if isinstance(requirement, str) and requirement in _SIMPLE_REQUIREMENTS:
-                clauses.append((requirement, None))
-                continue
-            if isinstance(requirement, dict) and set(requirement) == {"reachable_bosses"}:
-                count = requirement["reachable_bosses"]
-                if type(count) is int and 1 <= count <= len(BOSS_DEFEAT_LOCATION_LABELS):
-                    clauses.append(("reachable_bosses", count))
-                    continue
-                if count == {"option": "required_area_bosses"}:
-                    clauses.append(("reachable_bosses", "required_area_bosses"))
-                    continue
-            raise ValueError(f"Unknown or invalid Kirby goal requirement: {requirement!r}")
-        modes[mode] = GoalDefinition(loc.label, tuple(clauses), loc.location_id)
+        modes[mode] = GoalDefinition(loc.label, _parse_goal_clauses(name, row["all_of"]), loc.location_id)
 
     labels = {goal.label for goal in modes.values()}
-    ids = [goal.location_id for goal in modes.values() if goal.location_id is not None]
+    ids = [goal.location_id for goal in modes.values()]
     if len(labels) != len(modes) or len(set(ids)) != len(ids):
         raise ValueError("Kirby goal modes must bind distinct goal locations")
 
@@ -149,7 +159,16 @@ def configured_area_boss_key(slot_data: Mapping[str, object]) -> str | None:
 
 def required_area_boss_count(slot_data: Mapping[str, object]) -> int | None:
     count = slot_data.get("required_area_bosses")
-    return count if type(count) is int and RequiredAreaBosses.range_start <= count <= RequiredAreaBosses.range_end else None
+    if type(count) is int and RequiredAreaBosses.range_start <= count <= RequiredAreaBosses.range_end:
+        return count
+    return None
+
+
+def required_goal_room_count(slot_data: Mapping[str, object]) -> int | None:
+    count = slot_data.get("required_goal_rooms")
+    if type(count) is int and RequiredGoalRooms.range_start <= count <= RequiredGoalRooms.range_end:
+        return count
+    return None
 
 
 def validate_tracker_goal_binding(slot_data: Mapping[str, object], options: Mapping[str, object]) -> None:
@@ -167,6 +186,10 @@ def validate_tracker_goal_binding(slot_data: Mapping[str, object], options: Mapp
         count = required_area_boss_count(slot_data)
         if count is None or count != required_area_boss_count(options):
             raise ValueError("Invalid Kirby tracker required area boss count: it must match the slot.")
+    if goal == Goal.option_clear_goal_rooms:
+        count = required_goal_room_count(slot_data)
+        if count is None or count != required_goal_room_count(options):
+            raise ValueError("Invalid Kirby tracker required goal room count: it must match the slot.")
 
 
 def goal_location_ids_by_option() -> dict[int, int]:

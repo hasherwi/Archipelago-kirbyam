@@ -201,7 +201,8 @@ def test_generate_early_preserves_already_feasible_policy_under_minimal(
         ability_randomization_no_ability_weight=100,
     )
     from ..conditional_routes import Room16TimerContract
-    assert [Room16TimerContract.configure_policy(candidate) for candidate in drawn] == [world._enemy_copy_ability_policy]
+    reconfigured = [Room16TimerContract.configure_policy(candidate) for candidate in drawn]
+    assert reconfigured == [world._enemy_copy_ability_policy]
     if mode:
         state = world.multiworld.get_all_state(False)
         for name in world.item_name_to_id:
@@ -279,6 +280,8 @@ def replay_fuzz_case(
     # Replay the pre-feature defaults without altering any archived fixture bytes
     # (or their rolled seed/options). Current profiles still use the default.
     for option in generated_args.random_starting_mirror.values():
+        option.value = 0
+    for option in generated_args.require_dark_mind.values():
         option.value = 0
     return cast(MultiWorld, Main.main(generated_args, actual_seed))
 
