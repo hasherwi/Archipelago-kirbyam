@@ -387,7 +387,6 @@ _REQUIRED_PACKAGE_PATHS = (
     "traversal.py",
     "traversal_data.py",
     "traversal_rules.py",
-    "util.py",
     "vitality.py",
     "wheel_traversal.py",
     "archipelago.json",
@@ -407,16 +406,11 @@ _REQUIRED_PACKAGE_PATHS = (
     "data/deathlink_flavor_text.json",
     "data/enemies.json",
     "data/full_completion.json",
-    "data/goal_game_doors.json",
     "data/goal_logic.json",
-    "data/hub_switch_contract.json",
-    "data/item_id_reservations.json",
     "data/item_pool_policy.json",
     "data/items.json",
     "data/locations.json",
-    "data/minor_chest_manifest.json",
     "data/mirror_access.json",
-    "data/native_address_policy.json",
     "data/phone_logic.json",
     "data/phone_return.json",
     "data/regions/areas.json",
@@ -431,7 +425,6 @@ _REQUIRED_PACKAGE_PATHS = (
     "data/traversal_source_scopes.json",
     "docs/en_Kirby & The Amazing Mirror.md",
     "docs/setup_en.md",
-    "docs/color-palettes.md",
     "docs/universal-tracker.md",
     "mgba/connector_bizhawkclient_mgba.lua",
     "mgba/LICENSE.bhc-substitutes",
@@ -451,40 +444,6 @@ def _package_file_is_usable(world_root: Path, path: Path) -> bool:
                    for part in (relative, *relative.parents)) and path.is_file()
 
 
-# The gallery uses inline links and images with optional Markdown titles. Fail
-# closed on other local PNG reference syntax rather than forgetting to ship it.
-_GALLERY_INLINE_LINK = re.compile(
-    r"""\]\s*\(\s*(?P<target><[^<>\r\n]+>|[^\s()<>]+)"""
-    r"""(?:\s+(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\([^()\r\n]*\)))?\s*\)"""
-)
-_GALLERY_PNG_SUFFIX = re.compile(r"\.png(?:[?#]|$)", re.IGNORECASE)
-_UNSUPPORTED_PNG_LINK = re.compile(
-    r"""(?:\]\s*\(|^\s*\[[^\]\r\n]+\]:|(?:src|href)\s*=|<)\s*[^\r\n]*\.png\b""",
-    re.IGNORECASE | re.MULTILINE,
-)
-_PALETTE_IMAGE_NAME = re.compile(r"color-palettes?-[\w-]+\.png")
-
-
-def _gallery_image_names(gallery: str) -> set[str]:
-    images: set[str] = set()
-
-    def collect(match: re.Match[str]) -> str:
-        target = match["target"].removeprefix("<").removesuffix(">")
-        if _GALLERY_PNG_SUFFIX.search(target) and not target.startswith(("https://", "http://", "//")):
-            filename = target.removeprefix("./")
-            if not _PALETTE_IMAGE_NAME.fullmatch(filename):
-                raise ValueError(f"Unsupported local palette image link: {target!r}.")
-            images.add(filename)
-        return ""
-
-    leftovers = _GALLERY_INLINE_LINK.sub(collect, gallery)
-    if _UNSUPPORTED_PNG_LINK.search(leftovers):
-        raise ValueError("Use inline Markdown links for palette images in docs/color-palettes.md.")
-    if not images:
-        raise ValueError("docs/color-palettes.md references no palette images.")
-    return images
-
-
 def _package_files(world_root: Path) -> list[Path]:
     required = [world_root / name for name in _REQUIRED_PACKAGE_PATHS]
     missing = [path.relative_to(world_root).as_posix() for path in required
@@ -496,18 +455,7 @@ def _package_files(world_root: Path) -> list[Path]:
         patch = world_root / patch_member
         if not patch.stat().st_size:
             raise SystemExit(f"Cannot build APWorld; {patch_member} is empty.")
-    gallery = world_root / "docs/color-palettes.md"
-    try:
-        image_names = _gallery_image_names(gallery.read_text(encoding="utf-8"))
-    except ValueError as exc:
-        raise SystemExit(f"Cannot build APWorld; {exc}") from exc
-    art = [gallery.parent / name for name in sorted(image_names)]
-    missing_art = [path.relative_to(world_root).as_posix() for path in art
-                   if not _package_file_is_usable(world_root, path) or not path.stat().st_size]
-    if missing_art:
-        raise SystemExit("Cannot build APWorld; required palette images are missing, empty, or linked:\n  "
-                         + "\n  ".join(missing_art))
-    return sorted((*required, *art))
+    return sorted(required)
 
 
 @contextmanager
@@ -658,13 +606,8 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:  
             if {"minimum_ap_version", "maximum_ap_version"} <= versions.keys():
                 if versions["minimum_ap_version"] > versions["maximum_ap_version"]:
                     raise ValueError("manifest minimum_ap_version exceeds maximum_ap_version")
-            gallery = archive.read(prefix + "docs/color-palettes.md").decode("utf-8")
-            images = {prefix + f"docs/{image}" for image in _gallery_image_names(gallery)}
             available = set(names)
-            if available != required | images:
-                missing = images - available
-                if missing:
-                    raise ValueError(f"missing required palette images: {', '.join(sorted(missing))}")
+            if available != required:
                 raise ValueError("unexpected APWorld members")
             # The payload package marker is intentionally empty. All other
             # required members must carry their content before publication.
