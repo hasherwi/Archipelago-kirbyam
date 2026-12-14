@@ -2,11 +2,13 @@
 
 from copy import deepcopy
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
-from ..traversal import CAPABILITY_ABILITIES, Grant
+from ..traversal import CAPABILITY_ABILITIES, Grant, SourcePolicy
 from ..traversal_data import (
     compile_room_graph, load_room_traversal, room_traversal_graph, room_traversal_target, room_traversal_targets,
 )
@@ -17,7 +19,7 @@ CENTRAL = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
 
 
 @pytest.fixture
-def payload():
+def payload() -> dict[str, Any]:
     return {
         "version": 1, "status": "reviewed",
         "nodes": [{"id": "pre", "native_room": 108}, {"id": "post", "native_room": 108}],
@@ -29,7 +31,7 @@ def payload():
 
 
 @pytest.fixture
-def rooms(payload):
+def rooms(payload: dict[str, Any]) -> dict[str, Any]:
     return {OWNER: {"traversal": {"version": 1, "targets": [{
         "id": "test-wheel", "kind": "wheel", "native_room": 108,
         "exit": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
@@ -37,7 +39,7 @@ def rooms(payload):
     }]}}}
 
 
-def test_minimal_reviewed_schema_loads_without_mutation(rooms):
+def test_minimal_reviewed_schema_loads_without_mutation(rooms: dict[str, Any]) -> None:
     original = deepcopy(rooms)
     targets, sources, parts = load_room_traversal(rooms)
     assert len(targets) == 1
@@ -48,13 +50,13 @@ def test_minimal_reviewed_schema_loads_without_mutation(rooms):
 
 
 @pytest.mark.parametrize("version", [0, 2, "1", None])
-def test_unknown_room_schema_version(rooms, version):
+def test_unknown_room_schema_version(rooms: dict[str, Any], version: Any) -> None:
     rooms[OWNER]["traversal"]["version"] = version
     with pytest.raises(ValueError):
         load_room_traversal(rooms)
 
 
-def test_unknown_owner(rooms):
+def test_unknown_owner(rooms: dict[str, Any]) -> None:
     rooms["UNKNOWN_REGION"] = rooms.pop(OWNER)
     with pytest.raises(ValueError):
         load_room_traversal(rooms)
@@ -64,13 +66,13 @@ def test_unknown_owner(rooms):
     ("kind", "unknown"), ("exit", "UNKNOWN_EXIT"),
     ("native_room", 99999), ("graphs", {}),
 ])
-def test_invalid_target(rooms, field, value):
+def test_invalid_target(rooms: dict[str, Any], field: str, value: Any) -> None:
     rooms[OWNER]["traversal"]["targets"][0][field] = value
     with pytest.raises(ValueError):
         load_room_traversal(rooms)
 
 
-def test_unknown_location(rooms):
+def test_unknown_location(rooms: dict[str, Any]) -> None:
     target = rooms[OWNER]["traversal"]["targets"][0]
     target.pop("exit")
     target["location"] = "UNKNOWN_LOCATION"
@@ -78,14 +80,14 @@ def test_unknown_location(rooms):
         load_room_traversal(rooms)
 
 
-def test_duplicate_targets(rooms):
+def test_duplicate_targets(rooms: dict[str, Any]) -> None:
     targets = rooms[OWNER]["traversal"]["targets"]
     targets.append(deepcopy(targets[0]))
     with pytest.raises(ValueError, match="Duplicate.*target"):
         load_room_traversal(rooms)
 
 
-def test_duplicate_source_sets(rooms, payload):
+def test_duplicate_source_sets(rooms: dict[str, Any], payload: dict[str, Any]) -> None:
     definition = {"native_room": 108, "sources": payload["sources"]}
     rooms[OWNER]["traversal"]["source_sets"] = {"duplicate": definition}
     rooms[HUB] = {"traversal": {"version": 1, "source_sets": {"duplicate": definition}}}
@@ -99,7 +101,7 @@ def test_duplicate_source_sets(rooms, payload):
     ("access", {"region": "UNKNOWN_REGION"}),
     ("access", {"region": HUB, "all_hub_switches": "yes"}),
 ])
-def test_invalid_graph(payload, field, value):
+def test_invalid_graph(payload: dict[str, Any], field: str, value: Any) -> None:
     payload[field] = value
     with pytest.raises(ValueError):
         compile_room_graph(payload, {})
@@ -110,7 +112,7 @@ def test_invalid_graph(payload, field, value):
     ("acquisition_evidence", ""), ("renewable", True),
     ("retry_evidence", "not renewable"),
 ])
-def test_invalid_acquisition(payload, field, value):
+def test_invalid_acquisition(payload: dict[str, Any], field: str, value: Any) -> None:
     payload["sources"][0][field] = value
     with pytest.raises(ValueError):
         compile_room_graph(payload, {})
@@ -122,13 +124,13 @@ def test_invalid_acquisition(payload, field, value):
     {"capability": "unknown"}, {"allowed_abilities": ["Stone"]},
     {"allowed_abilities": []},
 ])
-def test_invalid_route_or_missing_proof(payload, update):
+def test_invalid_route_or_missing_proof(payload: dict[str, Any], update: dict[str, Any]) -> None:
     payload["routes"][0].update(update)
     with pytest.raises(ValueError):
         compile_room_graph(payload, {})
 
 
-def test_source_set_must_exist_and_match_native_room(payload):
+def test_source_set_must_exist_and_match_native_room(payload: dict[str, Any]) -> None:
     payload["source_sets"] = [{"id": "shared", "node": "pre"}]
     with pytest.raises(ValueError, match="Unknown.*source set"):
         compile_room_graph(payload, {})
@@ -136,7 +138,7 @@ def test_source_set_must_exist_and_match_native_room(payload):
         compile_room_graph(payload, {"shared": {"native_room": 190, "sources": payload["sources"]}})
 
 
-def test_source_set_expansion_preserves_identity_and_inputs(payload):
+def test_source_set_expansion_preserves_identity_and_inputs(payload: dict[str, Any]) -> None:
     placement = payload.pop("sources")[0]
     placement.pop("node")
     sets = {"shared": {"native_room": 108, "sources": [placement]}}
@@ -150,7 +152,7 @@ def test_source_set_expansion_preserves_identity_and_inputs(payload):
     assert (payload, sets) == original
 
 
-def test_target_id_index_returns_the_validated_catalog_rows():
+def test_target_id_index_returns_the_validated_catalog_rows() -> None:
     from ..traversal_data import _room_catalog
 
     targets, _, _ = _room_catalog()
@@ -159,7 +161,7 @@ def test_target_id_index_returns_the_validated_catalog_rows():
         room_traversal_target("missing_target")
 
 
-def test_target_catalog_counts_and_provider_separation():
+def test_target_catalog_counts_and_provider_separation() -> None:
     assert {kind: len(room_traversal_targets(kind)) for kind in ("mini", "peg", "wheel")} == {
         "mini": 6, "peg": 11, "wheel": 1,
     }
@@ -237,6 +239,7 @@ def test_target_catalog_counts_and_provider_separation():
         "bomb_708_right_c_burning": frozenset({"Burning"}),
         "frozen_enemy_hit": frozenset({"Ice"}),
         "heave_ho_pull": frozenset({"Normal"}),
+        "heave_ho_146_hammer_quake": frozenset({"Hammer"}),
         "underwater_block_hit": frozenset({"Normal", "Parasol", "Hammer", "Sword", "Master"}),
     }
 
@@ -246,7 +249,7 @@ def test_target_catalog_counts_and_provider_separation():
     ("mini_736_chest", 736), ("mini_134_ocean_spray", 134),
     ("mini_321_cross_to_right", 321), ("mini_321_right_lower", 321),
 ])
-def test_mini_exact_directed_topology(target_id, native_room):
+def test_mini_exact_directed_topology(target_id: str, native_room: int) -> None:
     graph = room_traversal_graph(target_id, "local")
     assert {(node.key, node.room) for node in graph.nodes} == {
         (f"{target_id}:{part}", native_room) for part in ("arrival", "source", "target", "bypass")
@@ -265,7 +268,9 @@ def test_mini_exact_directed_topology(target_id, native_room):
     ("local", [140, 108, 110, 108], "REGION_RAINBOW_ROUTE/ROOM_1_07", False),
     ("statues", [970, 801, 190, 140, 108, 110, 108], "REGION_COPY_ABILITY_ROOM/MAIN", False),
 ])
-def test_wheel_exact_directed_topology_and_access(witness, rooms, access, switches):
+def test_wheel_exact_directed_topology_and_access(
+    witness: str, rooms: list[int], access: str, switches: bool,
+) -> None:
     graph = room_traversal_graph("wheel_108_chest", witness)
     names = [f"step{i}" for i in range(len(rooms))] + ["chest"]
     assert [(node.key, node.room) for node in graph.nodes] == list(zip(names, rooms + [108]))
@@ -284,7 +289,7 @@ def test_wheel_exact_directed_topology_and_access(witness, rooms, access, switch
     assert all(start.equipped == "Normal" for start in graph.starts)
 
 
-def test_area_keys_are_option_dependent_without_losing_hub_requirements():
+def test_area_keys_are_option_dependent_without_losing_hub_requirements() -> None:
     hubs = {"Candy Constellation - Hub Connection", "Rainbow Route East - Hub Connection"}
     for enabled in (False, True):
         graph = room_traversal_graph("peg_411_4_3", "carry", area_keys=enabled)
@@ -294,12 +299,12 @@ def test_area_keys_are_option_dependent_without_losing_hub_requirements():
         for route in graph.routes[:-1]:
             assert route.items == hubs | ({"Candy Constellation - Area Key"} if enabled else set())
         assert graph.routes[-1].items == frozenset()
-        assert graph.routes[-1].allowed_abilities == {"Hammer", "Smash", "Stone"}
+        assert graph.routes[-1].allowed_abilities == frozenset({"Hammer", "Smash", "Stone"})
         assert graph.access_region == HUB
         assert not graph.requires_all_hub_switches
 
 
-def test_shared_statues_keep_physical_identity_across_witnesses():
+def test_shared_statues_keep_physical_identity_across_witnesses() -> None:
     wheel = room_traversal_graph("wheel_108_chest", "statues")
     peg = room_traversal_graph("peg_149_35_18", "statues")
     expected_wheel = ("0x088D6078", "STATUE:353904")
@@ -313,17 +318,18 @@ def test_shared_statues_keep_physical_identity_across_witnesses():
     }
 
 
-def test_documented_retries_are_false_by_default():
+def test_documented_retries_are_false_by_default() -> None:
     class RandomWheelPolicy:
-        def grant(self, key, permitted):
+        def grant(self, key: Any, permitted: Any) -> Grant:
             return Grant(frozenset({"Wheel", "Stone"}), randomized=True, can_fail=True)
 
     graph = room_traversal_graph("wheel_108_chest", "hub_statues")
     owned = frozenset(item for route in graph.routes for item in route.items)
-    result = graph.evaluate(RandomWheelPolicy(), owned, False)
+    wheel_policy = cast(SourcePolicy, RandomWheelPolicy())
+    result = graph.evaluate(wheel_policy, owned, False)
     assert not result.reaches("chest")
     assert not result.retry_assumptions
-    conditional = graph.evaluate(RandomWheelPolicy(), owned, False, allow_documented_retries=True)
+    conditional = graph.evaluate(wheel_policy, owned, False, allow_documented_retries=True)
     assert conditional.reaches("chest")
     assert conditional.retry_assumptions
 
@@ -341,7 +347,7 @@ def test_documented_retries_are_false_by_default():
     ("peg_401_28_30", [190, 801, 490, 407, 401]),
     ("peg_411_4_3", [190, 801, 490, 411]),
 ])
-def test_peg_carry_and_local_exact_directed_topology(target_id, path):
+def test_peg_carry_and_local_exact_directed_topology(target_id: str, path: list[int]) -> None:
     graph = room_traversal_graph(target_id, "carry")
     names = [str(room) for room in path] + ["target"]
     assert [(node.key, node.room) for node in graph.nodes] == list(zip(names, path + [path[-1]]))
@@ -363,13 +369,13 @@ def test_peg_carry_and_local_exact_directed_topology(target_id, path):
 
 
 @pytest.mark.parametrize("access", [None, [], {"region": HUB, "unexpected": True}, {"all_hub_switches": True}])
-def test_access_schema_rejects_unsupported_prerequisites(payload, access):
+def test_access_schema_rejects_unsupported_prerequisites(payload: dict[str, Any], access: Any) -> None:
     payload["access"] = access
     with pytest.raises(ValueError):
         compile_room_graph(payload, {})
 
 
-def test_source_set_retry_override_requires_renewability(payload):
+def test_source_set_retry_override_requires_renewability(payload: dict[str, Any]) -> None:
     placement = payload.pop("sources")[0]
     placement.pop("node")
     payload["source_sets"] = [{"id": "shared", "node": "pre", "retry_evidence": "unproved retry"}]
@@ -378,7 +384,9 @@ def test_source_set_retry_override_requires_renewability(payload):
 
 
 @pytest.mark.parametrize("kind,target_id", [("mini", "mini_312_warp"), ("peg", "peg_401_28_30")])
-def test_local_installers_honor_access_metadata_and_dependencies(monkeypatch, kind, target_id):
+def test_local_installers_honor_access_metadata_and_dependencies(
+    monkeypatch: pytest.MonkeyPatch, kind: str, target_id: str,
+) -> None:
     from .. import mini_traversal, peg_traversal
     from ..traversal_data import HUB_SWITCH_LABELS, graph_access_regions
 
@@ -386,7 +394,7 @@ def test_local_installers_honor_access_metadata_and_dependencies(monkeypatch, ki
     graph = replace(room_traversal_graph(target_id, "local"),
                     access_region=CENTRAL, requires_all_hub_switches=True)
     target = SimpleNamespace(access_rule=lambda state: True)
-    dependencies = set()
+    dependencies: set[Any] = set()
     reached = {"region": False, "switches": False}
     switch = SimpleNamespace(can_reach=lambda state: reached["switches"])
     multiworld = SimpleNamespace(
@@ -395,11 +403,11 @@ def test_local_installers_honor_access_metadata_and_dependencies(monkeypatch, ki
         get_location=lambda name, player: switch,
         register_indirect_condition=lambda region, entrance: dependencies.add(region),
     )
-    world = SimpleNamespace(
+    world = cast(Any, SimpleNamespace(
         player=1, multiworld=multiworld, _enemy_copy_ability_policy={"mode": 0},
         options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
         _ability_gating_enabled=lambda: False, _area_keys_enabled=lambda: False,
-    )
+    ))
     if kind == "mini":
         monkeypatch.setattr(mini_traversal, "mini_routes", lambda: ((row, graph),))
         mini_traversal.install_mini_rules(world)
@@ -408,8 +416,10 @@ def test_local_installers_honor_access_metadata_and_dependencies(monkeypatch, ki
         monkeypatch.setattr(peg_traversal, "peg_graph", lambda row: graph)
         monkeypatch.setattr(peg_traversal, "carry_graphs", lambda row, keys: ())
         peg_traversal.install_peg_rules(world)
-    state = SimpleNamespace(has=lambda name, player: True,
-                            can_reach_region=lambda name, player: reached["region"])
+    state = cast(Any, SimpleNamespace(
+        has=lambda name, player: True,
+        can_reach_region=lambda name, player: reached["region"],
+    ))
     assert len(HUB_SWITCH_LABELS) == 15
     assert dependencies == graph_access_regions(graph)
     assert not target.access_rule(state)
@@ -420,26 +430,26 @@ def test_local_installers_honor_access_metadata_and_dependencies(monkeypatch, ki
 
 
 @pytest.mark.parametrize("key", ["room_transition", "recover_dropped_ability"])
-def test_transition_flags_require_real_booleans(payload, key):
+def test_transition_flags_require_real_booleans(payload: dict[str, Any], key: str) -> None:
     payload["routes"][0][key] = "false"
     with pytest.raises(ValueError, match="boolean"):
         compile_room_graph(payload, {})
 
 
-def test_renewability_requires_real_boolean(payload):
+def test_renewability_requires_real_boolean(payload: dict[str, Any]) -> None:
     payload["sources"][0].update(renewable="false", renewable_evidence="not actually renewable")
     with pytest.raises(ValueError, match="boolean"):
         compile_room_graph(payload, {})
 
 
 @pytest.mark.parametrize("value", [None, 0, 1, "false"])
-def test_optional_route_flag_requires_boolean(rooms, value):
+def test_optional_route_flag_requires_boolean(rooms: dict[str, Any], value: Any) -> None:
     rooms[OWNER]["traversal"]["targets"][0]["required_for_generation"] = value
     with pytest.raises(ValueError, match="required_for_generation"):
         load_room_traversal(rooms)
 
 
-def test_optional_route_requires_bypass_evidence(rooms):
+def test_optional_route_requires_bypass_evidence(rooms: dict[str, Any]) -> None:
     target = rooms[OWNER]["traversal"]["targets"][0]
     target["required_for_generation"] = False
     with pytest.raises(ValueError, match="independent bypass"):
@@ -455,7 +465,9 @@ def test_optional_route_requires_bypass_evidence(rooms):
     ("rope_217_6_5", "short_225_sword_knight", "0x088C2514", "Sword", 2),
     ("rope_316_35_5", "short_308_cupie", "0x088C3DEC", "Cupid", 1),
 ])
-def test_sheet_verified_short_carriers_require_exact_source_and_unlock(target, witness, source, ability, carry):
+def test_sheet_verified_short_carriers_require_exact_source_and_unlock(
+    target: str, witness: str, source: str, ability: str, carry: int,
+) -> None:
     from dataclasses import replace
     from ..traversal import SourcePolicy
     from ..traversal_data import graph_items, room_traversal_graph
@@ -481,7 +493,9 @@ def test_sheet_verified_short_carriers_require_exact_source_and_unlock(target, w
     ("peg_411_4_3", [(490, 411)]),
     ("peg_401_28_30", [(490, 407), (407, 401)]),
 ])
-def test_candy_east_smash_witness_requires_real_statue_and_independent_hub(target_id, crossings):
+def test_candy_east_smash_witness_requires_real_statue_and_independent_hub(
+    target_id: str, crossings: list[tuple[int, int]],
+) -> None:
     from types import SimpleNamespace
 
     from ..traversal import SourcePolicy
@@ -494,7 +508,7 @@ def test_candy_east_smash_witness_requires_real_statue_and_independent_hub(targe
     assert (statue.identity, statue.source_key, graph.access_region) == ("0x088C8C60", "STATUE:35390E", hub)
     rooms = {node.key: node.room for node in graph.nodes}
     assert [(rooms[route.source], rooms[route.target]) for route in graph.routes if route.room_transition] == crossings
-    policy = {"mode": 2, "allowed_abilities": ["Smash"], "ability_randomization_no_ability_weight": 100}
+    policy: dict[str, Any] = {"mode": 2, "allowed_abilities": ["Smash"], "ability_randomization_no_ability_weight": 100}
     for sources, statues, permission, hub_access, expected in (
         (policy, True, True, True, True),
         (policy, True, False, True, False),
@@ -503,10 +517,10 @@ def test_candy_east_smash_witness_requires_real_statue_and_independent_hub(targe
         ({"mode": 0}, True, True, True, False),
         (policy | {"allowed_abilities": ["Hammer"]}, True, True, True, False),
     ):
-        state = SimpleNamespace(
+        state = cast(Any, SimpleNamespace(
             has=lambda item, player: permission and item == "Smash Ability",
             can_reach_region=lambda name, player: hub_access and name == hub,
-        )
+        ))
         rule = witness_access_rule(
             SimpleNamespace(player=1), SourcePolicy(sources, include_statues=statues),
             (graph,), True, retries=True, advanced=False,
@@ -518,7 +532,7 @@ def test_candy_east_smash_witness_requires_real_statue_and_independent_hub(targe
     ("ROOM_9_08", "ROOM_9_09"),
     ("ROOM_9_06", "ROOM_9_CHEST_1"),
 ])
-def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
+def test_candy_east_smash_peg_matches_tracker(approach_room: str, destination: str) -> None:
     import json
     from types import SimpleNamespace
 
@@ -530,16 +544,19 @@ def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
     prefix = "REGION_CANDY_CONSTELLATION/"
     hub = prefix + "ROOM_9_HUB"
     approach = prefix + approach_room
-    generated = setup_multiworld(KirbyAmWorld, seed=303, options={
+    generated = cast(KirbyAmWorld, setup_multiworld(KirbyAmWorld, seed=303, options={
         "ability_randomization_mode": 2, "ability_randomization_statues": 1,
         "ability_randomization_no_ability_weight": 100, "ability_gating": 1,
         "advanced_logic": 0, "room_sanity": 0, "random_starting_mirror": 0,
-    }).worlds[1]
-    rebuilt = reconstruct(json.loads(json.dumps(generated.fill_slot_data()))).worlds[1]
+    }).worlds[1])
+    rebuilt = cast(
+        KirbyAmWorld,
+        reconstruct(json.loads(json.dumps(generated.fill_slot_data()))).worlds[1],  # type: ignore[no-untyped-call]
+    )
 
     for world in (generated, rebuilt):
         peg = next(entrance for entrance in world.multiworld.get_region(approach, 1).exits
-                   if entrance.connected_region.name == prefix + destination)
+                   if entrance.connected_region is not None and entrance.connected_region.name == prefix + destination)
         for items, hub_access, expected in (
             (("Smash Ability",), True, True),
             ((), True, False),
@@ -549,14 +566,16 @@ def test_candy_east_smash_peg_matches_tracker(approach_room, destination):
             for item in items:
                 state.collect(world.create_item(item), prevent_sweep=True)
             # Isolate the witnessed Candy source from external Stone/Hub routes.
-            state_at_peg = SimpleNamespace(
+            state_at_peg = cast(Any, SimpleNamespace(
                 has=state.has, can_reach_region=lambda name, player: name == hub and hub_access,
-            )
+            ))
             assert peg.access_rule(state_at_peg) is expected
 
 
 @pytest.mark.parametrize("gating,keys", [(0, 0), (1, 1)])
-def test_candy_east_fixed_hammer_reaches_sound_player_and_vitality_sides(tmp_path, monkeypatch, gating, keys):
+def test_candy_east_fixed_hammer_reaches_sound_player_and_vitality_sides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gating: int, keys: int,
+) -> None:
     from .test_cutter_progression import _generate
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
@@ -565,17 +584,19 @@ def test_candy_east_fixed_hammer_reaches_sound_player_and_vitality_sides(tmp_pat
                    ability_randomization_statues=1, room_sanity=0, accessibility="minimal",
                    start_inventory={"Cabbage Cavern West - Hub Connection": 1})
     original, decoded, _ = _generate(monkeypatch, tmp_path, 175, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
+    tracker = _rebuild_filled_archive(decoded, original)  # type: ignore[no-untyped-call]
     locations = frozenset(decoded["locations"][1])
     assert {3960303, 3960304} <= locations
-    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)
+    assert _swept_state(original)[1:] == _swept_state(tracker)[1:] == (locations, True)  # type: ignore[no-untyped-call]
 
     worlds = (original, tracker)
     _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys)
     _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys)
 
 
-def _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys):
+def _assert_candy_east_sound_player_side(
+    worlds: tuple[Any, Any], monkeypatch: pytest.MonkeyPatch, gating: int, keys: int,
+) -> None:
     from types import SimpleNamespace
 
     from ..traversal import SourcePolicy
@@ -594,24 +615,25 @@ def _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys):
     assert hammer.required_guaranteed_source == (statue.source_key, "Hammer") and hammer.requires_fixed_grant
     rooms = {node.key: node.room for node in hammer.nodes}
     assert [(rooms[edge.source], rooms[edge.target], edge.required_equipment) for edge in hammer.routes
-            if edge.room_transition] == [(490, 407, {"Hammer"}), (407, 401, {"Hammer"})]
+            if edge.room_transition] == [(490, 407, frozenset({"Hammer"})), (407, 401, frozenset({"Hammer"}))]
     peg_press, = (edge for edge in hammer.routes if edge.capability)
-    assert peg_press.capability == "peg" and peg_press.allowed_abilities == {"Hammer"}
+    assert peg_press.capability == "peg" and peg_press.allowed_abilities == frozenset({"Hammer"})
     assert peg_press.opens == target and peg_press.target in hammer.required_targets
     assert not graph_items(hammer)
 
-    def reach(items, room=hub):
+    def reach(items: frozenset[str], room: str = hub) -> Any:
         return SimpleNamespace(has=lambda name, player: name in items,
                                can_reach_region=lambda name, player: name == room)
 
     owned = frozenset({"Hammer Ability"})
     for multiworld in worlds:
         world = multiworld.worlds[1]
-        state, _, _ = _swept_state(multiworld)
+        state, _, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
         raw = world._enemy_copy_ability_policy
         resolver = SourcePolicy.for_world(world, raw)
         assert resolver.grant(statue.source_key, lambda _: True).guaranteed == {"Hammer"}
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960304)
+        assert chest.parent_region is not None
         assert chest.parent_region.name == prefix + "ROOM_9_CHEST_1"
         peg = multiworld.get_entrance(prefix + "ROOM_9_06 -> " + chest.parent_region.name, 1)
         assert peg.can_reach(state) and chest.can_reach(state)
@@ -624,7 +646,7 @@ def _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys):
 
         with monkeypatch.context() as cut:
             cut.setattr(peg, "access_rule", lambda _: False)
-            independent, checks, _ = _swept_state(multiworld)
+            independent, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
             assert independent.can_reach_region(hub, 1)
             assert 3960304 not in checks and not chest.can_reach(independent)
 
@@ -640,7 +662,9 @@ def _assert_candy_east_sound_player_side(worlds, monkeypatch, gating, keys):
 
 
 @pytest.mark.parametrize("gating", [0, 1], ids=["native-profile", "gated-control"])
-def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypatch, gating):
+def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gating: int,
+) -> None:
     from ..traversal import SourcePolicy
     from ..traversal_data import graph_items
     from .test_cutter_progression import _generate
@@ -653,7 +677,7 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypat
                    ability_randomization_passive_enemies=0, ability_randomization_minibosses=1,
                    room_sanity=0, accessibility="minimal")
     original, decoded, _ = _generate(monkeypatch, tmp_path, 460, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
+    tracker = _rebuild_filled_archive(decoded, original)  # type: ignore[no-untyped-call]
     locations = frozenset(decoded["locations"][1])
     assert 3960304 in locations
 
@@ -667,25 +691,26 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypat
     assert graph.required_guaranteed_source == ("CUPIE", "Hammer") and graph.requires_fixed_grant
     rooms = {node.key: node.room for node in graph.nodes}
     assert [(rooms[edge.source], rooms[edge.target], edge.required_equipment) for edge in graph.routes
-            if edge.room_transition] == [(490, 407, {"Normal"}), (407, 401, {"Normal"})]
+            if edge.room_transition] == [(490, 407, frozenset({"Normal"})), (407, 401, frozenset({"Normal"}))]
     peg_press, = (edge for edge in graph.routes if edge.capability)
     assert rooms[source.node] == rooms[peg_press.source] == rooms[peg_press.target] == 401
-    assert peg_press.capability == "peg" and peg_press.allowed_abilities == {"Hammer"}
+    assert peg_press.capability == "peg" and peg_press.allowed_abilities == frozenset({"Hammer"})
     assert peg_press.opens == target and peg_press.target in graph.required_targets
 
-    def reach(items, room=hub):
+    def reach(items: frozenset[str], room: str = hub) -> Any:
         return SimpleNamespace(has=lambda name, player: name in items,
                                can_reach_region=lambda name, player: name == room)
 
     owned = frozenset({"Hammer Ability"})
     for multiworld in (original, tracker):
         world = multiworld.worlds[1]
-        state, checks, goal = _swept_state(multiworld)
+        state, checks, goal = _swept_state(multiworld)  # type: ignore[no-untyped-call]
         assert (checks, goal) == (locations, True)
         resolver = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
         assert resolver.grant("CUPIE", lambda _: True).guaranteed == {"Hammer"}
         assert resolver.grant("STATUE:35390E", lambda _: True).guaranteed == {"Cupid"}
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960304)
+        assert chest.parent_region is not None
         assert chest.parent_region.name == prefix + "ROOM_9_CHEST_1"
         peg = multiworld.get_entrance(prefix + "ROOM_9_06 -> " + chest.parent_region.name, 1)
         assert peg.can_reach(state) and chest.can_reach(state)
@@ -693,7 +718,9 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypat
         # other grants here to isolate the actual installed Cupie branch.
         original_grant = SourcePolicy.grant
 
-        def cupie_only(self, key, permitted, native_grants=(), *, native_room=None):
+        def cupie_only(
+            self: Any, key: Any, permitted: Any, native_grants: Any = (), *, native_room: Any = None,
+        ) -> Grant:
             if key == "CUPIE":
                 return original_grant(self, key, permitted, native_grants, native_room=native_room)
             return Grant(frozenset())
@@ -719,12 +746,14 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(tmp_path, monkeypat
 
         with monkeypatch.context() as cut:
             cut.setattr(peg, "access_rule", lambda _: False)
-            independent, checks, _ = _swept_state(multiworld)
+            independent, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
             assert independent.can_reach_region(hub, 1)
             assert 3960304 not in checks and not chest.can_reach(independent)
 
 
-def _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys):
+def _assert_candy_east_vitality_side(
+    worlds: tuple[Any, Any], monkeypatch: pytest.MonkeyPatch, gating: int, keys: int,
+) -> None:
     from types import SimpleNamespace
 
     from ..traversal import SourcePolicy
@@ -748,17 +777,18 @@ def _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys):
                      else {"Candy Constellation - Hub Connection"})
     for multiworld in worlds:
         world = multiworld.worlds[1]
-        state, _, _ = _swept_state(multiworld)
+        state, _, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
         raw = world._enemy_copy_ability_policy
         resolver = SourcePolicy.for_world(world, raw)
         assert resolver.grant(statue.source_key, lambda _: True).guaranteed == {"Hammer"}
         peg = multiworld.get_entrance(prefix + "ROOM_9_08 -> " + prefix + "ROOM_9_09", 1)
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960303)
+        assert chest.parent_region is not None
         assert chest.parent_region.name == prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_09"
         assert peg.can_reach(state) and chest.can_reach(state)
         owned = items | {"Hammer Ability"}
 
-        def reach(items, room=central):
+        def reach(items: frozenset[str], room: str = central) -> Any:
             return SimpleNamespace(
                 has=lambda name, player: name in items,
                 can_reach_region=lambda name, player: name == room,
@@ -777,7 +807,7 @@ def _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys):
                                       allow_documented_retries=True).reaches(graph.routes[-1].target)
         with monkeypatch.context() as cut:
             cut.setattr(peg, "access_rule", lambda _: False)
-            isolated, checks, _ = _swept_state(multiworld)
+            isolated, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
             assert isolated.can_reach_region(central, 1)
             other_side = prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_01"
             assert isolated.can_reach_region(other_side, 1)
@@ -792,7 +822,8 @@ def _assert_candy_east_vitality_side(worlds, monkeypatch, gating, keys):
     (["local", "new"], []),
 ])
 def test_shuffle_search_fallback_never_excludes_an_unknown_or_all_standard_graphs(
-        rooms, payload, fallback, advanced):
+    rooms: dict[str, Any], payload: dict[str, Any], fallback: Any, advanced: list[str],
+) -> None:
     from ..traversal_data import _validate_graphs
 
     row = rooms[OWNER]["traversal"]["targets"][0]
@@ -804,7 +835,8 @@ def test_shuffle_search_fallback_never_excludes_an_unknown_or_all_standard_graph
 
 @pytest.mark.parametrize("gating,keys,rooms", [(0, 0, 0), (0, 0, 1), (1, 1, 1)])
 def test_candy_east_fixed_smash_room_visit_does_not_require_sound_player_award(
-        tmp_path, monkeypatch, gating, keys, rooms):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gating: int, keys: int, rooms: int,
+) -> None:
     from dataclasses import replace
     from types import SimpleNamespace
 
@@ -823,7 +855,7 @@ def test_candy_east_fixed_smash_room_visit_does_not_require_sound_player_award(
                    room_sanity=rooms, accessibility="minimal",
                    start_inventory={"Cabbage Cavern West - Hub Connection": 1})
     original, decoded, _ = _generate(monkeypatch, tmp_path, 176, [options])
-    tracker = _rebuild_filled_archive(decoded, original)
+    tracker = _rebuild_filled_archive(decoded, original)  # type: ignore[no-untyped-call]
     checks = frozenset(decoded["locations"][1])
     visit_id, sound_id = 3961236, 3960304
     assert (visit_id in checks) is bool(rooms)
@@ -832,7 +864,8 @@ def test_candy_east_fixed_smash_room_visit_does_not_require_sound_player_award(
     hub = "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
     approach = "REGION_CANDY_CONSTELLATION/ROOM_9_06"
     destination = "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1"
-    metadata = load_json_data("regions/rooms.json")[destination]["locations"]
+    rooms_json = cast(dict[str, Any], load_json_data("regions/rooms.json"))
+    metadata = rooms_json[destination]["locations"]
     assert metadata["room_sanity"]["location_id"] == visit_id
     assert metadata["room_sanity"]["bit_index"] == 148 and "SOUND_PLAYER_CHEST" in metadata
     graph = room_traversal_graph("peg_401_28_30", "hub_490_east_smash", bool(keys))
@@ -849,28 +882,30 @@ def test_candy_east_fixed_smash_room_visit_does_not_require_sound_player_award(
         world = multiworld.worlds[1]
         policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
         assert policy.grant(source.source_key, lambda _: True).guaranteed == {"Smash"}
-        state, reached, goal = _swept_state(multiworld)
+        state, reached, goal = _swept_state(multiworld)  # type: ignore[no-untyped-call]
         assert (reached, goal) == (checks, True)
         assert state.can_reach_region(hub, 1)
         entrance = multiworld.get_entrance(f"{approach} -> {destination}", 1)
         assert entrance.can_reach(state)
         named = {loc.address: loc for loc in multiworld.get_locations(1)}
         sound = named[sound_id]
-        assert sound.parent_region.name == destination
+        assert sound.parent_region is not None and sound.parent_region.name == destination
         if rooms:
             visit = named[visit_id]
-            assert visit.parent_region.name == destination and visit is not sound
+            assert visit.parent_region is not None and visit.parent_region.name == destination and visit is not sound
             with monkeypatch.context() as no_chest:
                 no_chest.setattr(sound, "access_rule", lambda _: False)
                 assert visit.can_reach(state) and not sound.can_reach(state)
             with monkeypatch.context() as no_peg:
                 no_peg.setattr(entrance, "access_rule", lambda _: False)
-                separate, blocked, _ = _swept_state(multiworld)
+                separate, blocked, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
                 assert separate.can_reach_region(hub, 1)
                 assert not {visit_id, sound_id} & blocked
         rule = witness_access_rule(world, policy, (graph,), bool(gating), retries=False, advanced=False)
-        proxy = SimpleNamespace(has=lambda item, _: item == "Smash Ability",
-                                can_reach_region=lambda region, _: region == hub)
+        proxy = cast(Any, SimpleNamespace(
+            has=lambda item, _: item == "Smash Ability",
+            can_reach_region=lambda region, _: region == hub,
+        ))
         assert rule(proxy)
         proxy.can_reach_region = lambda region, _: region == destination
         assert not rule(proxy)

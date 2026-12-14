@@ -5254,9 +5254,7 @@
       "installed_targets": []
     }
   ],
-  "policy_fallback_targets": [
-    "bomb_733_yellow"
-  ],
+  "policy_fallback_targets": [],
   "scope": "Normalized AP requirement surfaces; exact Boolean alternatives are preserved.",
   "limitations": [
     "An installed target is structural coverage, not proof that every source policy is supported.",

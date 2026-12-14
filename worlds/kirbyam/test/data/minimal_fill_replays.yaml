@@ -423,7 +423,7 @@
           maximum_health: random-range-10-10
 '490':
   seed: 262923665
-  stranded_checks: 30
+  stranded_checks: 31
   player_yaml:
     description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
     game: Kirby & The Amazing Mirror

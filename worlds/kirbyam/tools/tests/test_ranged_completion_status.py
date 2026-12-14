@@ -82,8 +82,8 @@ class TestRangedCompletionContract(unittest.TestCase):
 
     def test_missing_declaration_cannot_hide_new_fallback(self) -> None:
         declaration = status_tool.load_contract()
-        declaration["policy_fallback_targets"] = []
-        declaration["public_profile_fallbacks"] = {}
+        declaration["policy_fallback_targets"] = ["bomb_733_yellow"]
+        declaration["public_profile_fallbacks"] = {"native": ["bomb_733_yellow"]}
         with patch.object(status_tool, "load_contract", return_value=declaration):
             report = status_tool.build_status()
         self.assertEqual(len(report["declaration_errors"]), 2)
@@ -147,7 +147,7 @@ class TestRangedCompletionContract(unittest.TestCase):
         self.assertNotIn(target["id"], CONTRACT["policy_fallback_targets"])
         row = next(row for row in REPORT["targets"] if row["id"] == target["id"])
         self.assertEqual(row["witnesses"], ["upper_left_entry", "upper_left_normal_slide"])
-        self.assertEqual(len(CONTRACT["policy_fallback_targets"]), 1)
+        self.assertEqual(CONTRACT["policy_fallback_targets"], [])
         access = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT"})
         wrong = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_27",
                            "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT",
@@ -227,9 +227,9 @@ class TestSyntheticProfileInstaller(unittest.TestCase):
                 if not activation.get("requires_guaranteed_witness") or source is None:
                     expected_mode_scoped = True
                     break
-                grant = resolver.grant(source["source_key"], lambda _: True)
-                if (grant.guaranteed == frozenset({source["ability"]})
-                        and not (source.get("fixed") and grant.randomized)):
+                ability_grant = resolver.grant(source["source_key"], lambda _: True)
+                if (ability_grant.guaranteed == frozenset({source["ability"]})
+                        and not (source.get("fixed") and ability_grant.randomized)):
                     expected_mode_scoped = True
                     break
         expected = expected_base or expected_mode_scoped

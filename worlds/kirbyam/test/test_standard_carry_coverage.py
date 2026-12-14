@@ -16,6 +16,7 @@ from ..traversal_rules import target_applies, target_uses_standard_carry_limit
 # migrated, remove only its resolved witnesses and keep the exact audit diff.
 _UNCAPPED_STOCK_WITNESSES = {
     "bomb_719_room13": ("central_master",),
+    "bomb_733_yellow": ("copy_room_statues", "stock_cupid_5_13"),
     "frozen_825_sound_effects": ("central_statues", "peppermint290_statues"),
     "metal_141_left_reverse": ("central_statues", "rainbow190_statues"),
     "metal_176_goal2_drink": ("cabbage592_statues", "central_statues"),

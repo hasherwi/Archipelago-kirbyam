@@ -263,9 +263,6 @@ class KirbyAmWorld(World):
         player_ids = tuple(
             player for player in multiworld.player_ids if isinstance(multiworld.worlds[player], cls)
         )
-        from .conditional_routes import YellowCupidContract
-        for player in player_ids:
-            YellowCupidContract.validate_profile(multiworld.worlds[player])
         validate_all_checks(multiworld, player_ids)
 
     def _no_extra_lives_enabled(self) -> bool:
@@ -1254,8 +1251,6 @@ class KirbyAmWorld(World):
     def fill_slot_data(self) -> dict[str, Any]:
         from .phone_traversal import validate_phone_profile
         validate_phone_profile(self, require_policy=True)
-        from .conditional_routes import YellowCupidContract
-        YellowCupidContract.validate_profile(self)
         from .tracker import (
             SEED_PROTOCOL_VERSIONS, SLOT_OPTION_NAMES, export_tracker_data, validate_seed_enemy_source_policy,
             validate_seed_start_contract,

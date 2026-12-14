@@ -201,7 +201,9 @@ def test_generate_early_preserves_already_feasible_policy_under_minimal(
         ability_randomization_no_ability_weight=100,
     )
     from ..conditional_routes import Room16TimerContract
-    assert [Room16TimerContract.configure_policy(candidate) for candidate in drawn] == [world._enemy_copy_ability_policy]
+    assert [Room16TimerContract.configure_policy(candidate) for candidate in drawn] == [
+        world._enemy_copy_ability_policy
+    ]
     if mode:
         state = world.multiworld.get_all_state(False)
         for name in world.item_name_to_id:
@@ -233,7 +235,7 @@ def replay_fuzz_case(
     if native_room16_timing:
         from ..conditional_routes import Room16TimerContract
         monkeypatch.setattr(Room16TimerContract, "configure_policy", lambda raw: raw)
-    from .. import select_source_assignment
+    from .. import select_source_assignment  # type: ignore[attr-defined]
     import worlds.kirbyam as kirby
 
     def historic_assignment(*args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -312,7 +314,7 @@ def replay_rejected_fuzz_case(
 def test_exact_fuzz_69_current_fill_reaches_all_checks_and_preserves_source_policy(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    from ..rules import _BOSS_DEFEAT_LOCATION_LABELS
+    from ..rules import _BOSS_DEFEAT_LOCATION_LABELS  # type: ignore[attr-defined]
 
     # The historical placement was rejected; the current gated pool passes
     # the original final guard and must not change the underlying assignment.
@@ -377,7 +379,7 @@ def test_historical_fuzz_replays_reject_unqualified_room16_in_final_guard(
             # This placement was already rejected for actual progression strands;
             # the new gate additionally establishes Room16 as source-infeasible.
             assert 'Room 4-16' in audit.progression_unreachable
-    world = multiworld.worlds[affected_player]
+    world = cast(KirbyAmWorld, multiworld.worlds[affected_player])
     resolver = SourcePolicy(world._enemy_copy_ability_policy, bool(world.options.ability_randomization_statues.value))
     row = next(r for r in traversal_rules.extra_traversal_targets() if r['id'] == 'switch_533_room16')
     assert not traversal_rules.target_applies(row, resolver)
@@ -461,8 +463,9 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     audit = audit_local_checks(multiworld, 1)
     assert audit.unfilled == audit.inventory_unreachable == ()
-    assert len(audit.progression_unreachable) == 38
+    assert len(audit.progression_unreachable) == 39
     assert "Carrot Castle 5-13 - Small Chest #2" in audit.progression_unreachable
+    assert "Carrot Castle 5-16 - Spray Paint #2 Chest" in audit.progression_unreachable
 
     # Keep the six recorded historical assignments as a counterfactual, not an
     # exact old-fill replay. Current fill has changed beyond those six slots, so
@@ -473,16 +476,16 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
     assert all(loc.item is not None for loc in locations)
     before = Counter((cast(Item, loc.item).name, cast(Item, loc.item).player) for loc in locations)
     original_objects = Counter(id(loc.item) for loc in locations)
-    fixed = set()
+    fixed_locations: set[Any] = set()
     historical_donors = {}
     for name, (item_name, player) in previous.items():
         location = multiworld.get_location(name, 1)
-        donor = next(loc for loc in locations if loc not in fixed
+        donor = next(loc for loc in locations if loc not in fixed_locations
                      and (cast(Item, loc.item).name, cast(Item, loc.item).player) == (item_name, player))
         historical_donors[name] = donor
         location.item, donor.item = donor.item, location.item
         cast(Item, location.item).location, cast(Item, donor.item).location = location, donor
-        fixed.add(location)
+        fixed_locations.add(location)
         assert (cast(Item, location.item).name, cast(Item, location.item).player) == (item_name, player)
     assert Counter((cast(Item, loc.item).name, cast(Item, loc.item).player) for loc in locations) == before
     assert Counter(id(loc.item) for loc in locations) == original_objects
