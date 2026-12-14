@@ -129,7 +129,6 @@ def test_historical_reconstruction_rejects_changed_fire719_graph(mutation):
     ("wheel_108_chest", "rainbow_wheel_race_west_live_statue", "source_region", "OTHER_ROOM"),
     ("switch_310_mustard_map", "mustard_map_hub4_live_cutter", "source_region", "OTHER_ROOM"),
     ("switch_310_mustard_map", "mustard_map_local_kibble_fire", "requires_guaranteed_witness", False),
-    ("bomb_733_yellow", "carrot_yellow_cupid", "source_region", "OTHER_ROOM"),
 ])
 def test_historical_projection_rejects_unreviewed_condition_changes(target, contract, field, changed):
     from .support.conditional_route_history import before_conditional_routes_target

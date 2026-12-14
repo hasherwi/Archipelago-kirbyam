@@ -382,12 +382,11 @@ def _resolve_extra_target(world: Any, row: dict[str, Any]) -> Any:
 def install_extra_traversal_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
     from . import conditional_routes
-    from .conditional_routes import Room16TimerContract, YellowCupidContract
+    from .conditional_routes import Room16TimerContract
 
-    yellow_enabled = YellowCupidContract.validate_profile(world, install=True)
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
-        _install_unbacked_extra_rules(world, YellowCupidContract.TARGET, YellowCupidContract.LOCATION)
+        _install_unbacked_extra_rules(world, "bomb_733_yellow", "MINOR_CHEST_SPRAY_PAINT_02")
         return
     policy = SourcePolicy.for_world(world, raw)
     gating = world._ability_gating_enabled()
@@ -395,7 +394,6 @@ def install_extra_traversal_rules(world: Any) -> None:
         (conditional_routes.CANDY_FUSE.CONTRACT, getattr(world, "_candy912_linked_west_fuse", False)),
         (Room16TimerContract.CONTRACT, Room16TimerContract.enabled(policy)),
         (conditional_routes.MUSTARD_MAP_LIVE_CUTTER, conditional_routes.mustard_map_live_cutter_enabled(world, policy)),
-        (YellowCupidContract.CONTRACT, yellow_enabled),
     ) if enabled)
     advanced = advanced_traversal_enabled(world)
     for row in extra_traversal_targets():

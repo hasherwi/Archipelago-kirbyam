@@ -20014,10 +20014,6 @@
           "kind": "block",
           "native_room": 733,
           "location": "MINOR_CHEST_SPRAY_PAINT_02",
-          "requires_guaranteed_source": {
-            "source_key": "SPARKY",
-            "ability": "UFO"
-          },
           "graphs": {
             "room14_entry": {
               "version": 1,
@@ -20173,242 +20169,630 @@
                   "capability": "bomb_733_yellow_ufo_top_charge"
                 }
               ]
-            }
-          },
-          "conditional_routes": [
-            {
-              "contract": "carrot_yellow_cupid",
-              "activation": {
-                "source_region": "REGION_CARROT_CASTLE/ROOM_5_14",
-                "guaranteed_source": {
-                  "source_key": "SPARKY",
-                  "ability": "Cupid"
-                },
-                "policy_sha256": "a93917a41ac7c0e90b6260583208111436609b5bc31bb09c808936de09f6c538",
-                "fixture_options": {
-                  "ability_randomization_mode": 1,
-                  "ability_gating": 0,
-                  "ability_randomization_statues": 0,
-                  "minimum_health": 6,
-                  "maximum_health": 6,
-                  "enemy_health_multiplier": 100,
-                  "area_keys": 0,
-                  "room_sanity": 1,
-                  "advanced_logic": 0
-                },
-                "fixture_only_options": [
-                  "minimum_health",
-                  "maximum_health",
-                  "enemy_health_multiplier"
-                ],
-                "any_boolean_options": [
-                  "room_sanity",
-                  "ability_gating"
-                ],
-                "physical_minor_check": true
+            },
+            "room14_cupid_entry": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_CARROT_CASTLE/ROOM_5_14"
               },
-              "witnesses": [
+              "nodes": [
                 {
-                  "graph": {
-                    "version": 1,
-                    "status": "reviewed",
-                    "access": {
-                      "region": "REGION_CARROT_CASTLE/ROOM_5_14"
-                    },
-                    "nodes": [
-                      {
-                        "id": "bomb_733_yellow:far_right",
-                        "native_room": 720
-                      },
-                      {
-                        "id": "bomb_733_yellow:upper734",
-                        "native_room": 734
-                      },
-                      {
-                        "id": "bomb_733_yellow:left720",
-                        "native_room": 720
-                      },
-                      {
-                        "id": "bomb_733_yellow:top730",
-                        "native_room": 730
-                      },
-                      {
-                        "id": "bomb_733_yellow:upper_source",
-                        "native_room": 730
-                      },
-                      {
-                        "id": "bomb_733_yellow:loss_pocket",
-                        "native_room": 730
-                      },
-                      {
-                        "id": "bomb_733_yellow:ladder_top",
-                        "native_room": 730
-                      },
-                      {
-                        "id": "bomb_733_yellow:lower_source",
-                        "native_room": 730
-                      },
-                      {
-                        "id": "bomb_733_yellow:lower_carry",
-                        "native_room": 730
-                      },
-                      {
-                        "id": "bomb_733_yellow:arrival733",
-                        "native_room": 733
-                      },
-                      {
-                        "id": "bomb_733_yellow:upper_open",
-                        "native_room": 733
-                      },
-                      {
-                        "id": "bomb_733_yellow:lower_open",
-                        "native_room": 733
-                      },
-                      {
-                        "id": "bomb_733_yellow:chest",
-                        "native_room": 733
-                      }
-                    ],
-                    "starts": [
-                      "bomb_733_yellow:far_right"
-                    ],
-                    "required_targets": [
-                      "bomb_733_yellow:chest"
-                    ],
-                    "sources": [
-                      {
-                        "id": "0x088D4FC0",
-                        "node": "bomb_733_yellow:upper_source",
-                        "source_key": "SPARKY",
-                        "renewable": false,
-                        "acquisition_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Upper original Sparky acquired5450; finite original object, no retry."
-                      },
-                      {
-                        "id": "0x088D4F9C",
-                        "node": "bomb_733_yellow:lower_source",
-                        "source_key": "SPARKY",
-                        "renewable": false,
-                        "acquisition_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Distinct lower original Sparky acquired7578 after upper Cupid loss and Normal descent; no dropped-star recovery."
-                      }
-                    ],
-                    "routes": [
-                      {
-                        "from": "bomb_733_yellow:far_right",
-                        "to": "bomb_733_yellow:upper734",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Existing qualified719\u2192720 arrival; Normal no-hit path avoids Foley drops, inhales/spits Bronto without copying, presses small switch, falls through16-pixel floor gap into734upper at3844. Both720 left bomb-chain cells remain intact. No upstream719 proof.",
-                        "required_equipment": [
-                          "Normal"
-                        ],
-                        "room_instance": "reset",
-                        "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
-                      },
-                      {
-                        "from": "bomb_733_yellow:upper734",
-                        "to": "bomb_733_yellow:left720",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal flight across isolated734 upper compartment, real door2,4 returns to720left at4136. No assumed734 AP entry.",
-                        "required_equipment": [
-                          "Normal"
-                        ],
-                        "room_instance": "reset",
-                        "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
-                      },
-                      {
-                        "from": "bomb_733_yellow:left720",
-                        "to": "bomb_733_yellow:top730",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal walk to720door2,7, real730top arrival at4313. Both valid720 arrivals are independently evidenced.",
-                        "required_equipment": [
-                          "Normal"
-                        ],
-                        "room_instance": "reset",
-                        "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
-                      },
-                      {
-                        "from": "bomb_733_yellow:top730",
-                        "to": "bomb_733_yellow:upper_source",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal route from top arrival to original upper Sparky; acquire Cupid at5450.",
-                        "required_equipment": [
-                          "Normal"
-                        ]
-                      },
-                      {
-                        "from": "bomb_733_yellow:upper_source",
-                        "to": "bomb_733_yellow:loss_pocket",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Carry upper Cupid through the maze to the hidden-door pocket; observed damage loses Cupid at6479. Recorded damage is not a required health cost; the following Normal segment permits voluntarily dropping Cupid.",
-                        "required_equipment": [
-                          "Cupid"
-                        ]
-                      },
-                      {
-                        "from": "bomb_733_yellow:loss_pocket",
-                        "to": "bomb_733_yellow:ladder_top",
-                        "required_equipment": [
-                          "Normal"
-                        ],
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal passes the exposed hidden selfdoor and crosses to the ladder; no star recovery. Three damage events total leave HP3."
-                      },
-                      {
-                        "from": "bomb_733_yellow:ladder_top",
-                        "to": "bomb_733_yellow:lower_source",
-                        "movement": "ladder",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal ladder descent to the lower original source, with upper source consumed. No heal or ability-star dependency.",
-                        "required_equipment": [
-                          "Normal"
-                        ]
-                      },
-                      {
-                        "from": "bomb_733_yellow:lower_source",
-                        "to": "bomb_733_yellow:lower_carry",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Acquire lower original Sparky as Cupid7578; retain it through both hidden doors. Fly over native food without collecting it.",
-                        "required_equipment": [
-                          "Cupid"
-                        ]
-                      },
-                      {
-                        "from": "bomb_733_yellow:lower_carry",
-                        "to": "bomb_733_yellow:arrival733",
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Real730-to733 arrival8206, retained Cupid and HP3; no helper, reset or heal.",
-                        "required_equipment": [
-                          "Cupid"
-                        ],
-                        "room_instance": "reset",
-                        "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
-                      },
-                      {
-                        "from": "bomb_733_yellow:arrival733",
-                        "to": "bomb_733_yellow:upper_open",
-                        "required_equipment": [
-                          "Cupid"
-                        ],
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Charged up-shot while remaining below the one-way ledge; upper trigger only. No-shot control leaves both closed.",
-                        "capability": "bomb_733_cupid_upper_from_below"
-                      },
-                      {
-                        "from": "bomb_733_yellow:upper_open",
-                        "to": "bomb_733_yellow:lower_open",
-                        "required_equipment": [
-                          "Cupid"
-                        ],
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Traverse opened corridor and fire charged up-shot at lower trigger; no lower-shot control leaves chest blocked.",
-                        "capability": "bomb_733_cupid_lower_from_corridor"
-                      },
-                      {
-                        "from": "bomb_733_yellow:lower_open",
-                        "to": "bomb_733_yellow:chest",
-                        "required_equipment": [
-                          "Cupid"
-                        ],
-                        "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Fly around remaining central obstacle and collect chest at9513; native flag80/event1 and real client3960501."
-                      }
-                    ],
-                    "requires_guaranteed_source": {
-                      "source_key": "SPARKY",
-                      "ability": "Cupid"
-                    }
-                  }
+                  "id": "bomb_733_yellow:far_right",
+                  "native_room": 720
+                },
+                {
+                  "id": "bomb_733_yellow:upper734",
+                  "native_room": 734
+                },
+                {
+                  "id": "bomb_733_yellow:left720",
+                  "native_room": 720
+                },
+                {
+                  "id": "bomb_733_yellow:top730",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_yellow:upper_source",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_yellow:loss_pocket",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_yellow:ladder_top",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_yellow:lower_source",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_yellow:lower_carry",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_yellow:arrival733",
+                  "native_room": 733
+                },
+                {
+                  "id": "bomb_733_yellow:upper_open",
+                  "native_room": 733
+                },
+                {
+                  "id": "bomb_733_yellow:lower_open",
+                  "native_room": 733
+                },
+                {
+                  "id": "bomb_733_yellow:chest",
+                  "native_room": 733
+                }
+              ],
+              "starts": [
+                "bomb_733_yellow:far_right"
+              ],
+              "required_targets": [
+                "bomb_733_yellow:chest"
+              ],
+              "sources": [
+                {
+                  "id": "0x088D4FC0",
+                  "node": "bomb_733_yellow:upper_source",
+                  "source_key": "SPARKY",
+                  "renewable": false,
+                  "acquisition_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Upper original Sparky acquired5450; finite original object, no retry."
+                },
+                {
+                  "id": "0x088D4F9C",
+                  "node": "bomb_733_yellow:lower_source",
+                  "source_key": "SPARKY",
+                  "renewable": false,
+                  "acquisition_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Distinct lower original Sparky acquired7578 after upper Cupid loss and Normal descent; no dropped-star recovery."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "bomb_733_yellow:far_right",
+                  "to": "bomb_733_yellow:upper734",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Existing qualified719\u2192720 arrival; Normal no-hit path avoids Foley drops, inhales/spits Bronto without copying, presses small switch, falls through16-pixel floor gap into734upper at3844. Both720 left bomb-chain cells remain intact. No upstream719 proof.",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "room_instance": "reset",
+                  "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
+                },
+                {
+                  "from": "bomb_733_yellow:upper734",
+                  "to": "bomb_733_yellow:left720",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal flight across isolated734 upper compartment, real door2,4 returns to720left at4136. No assumed734 AP entry.",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "room_instance": "reset",
+                  "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
+                },
+                {
+                  "from": "bomb_733_yellow:left720",
+                  "to": "bomb_733_yellow:top730",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal walk to720door2,7, real730top arrival at4313. Both valid720 arrivals are independently evidenced.",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "room_instance": "reset",
+                  "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
+                },
+                {
+                  "from": "bomb_733_yellow:top730",
+                  "to": "bomb_733_yellow:upper_source",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal route from top arrival to original upper Sparky; acquire Cupid at5450.",
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "bomb_733_yellow:upper_source",
+                  "to": "bomb_733_yellow:loss_pocket",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Carry upper Cupid through the maze to the hidden-door pocket; observed damage loses Cupid at6479. Recorded damage is not a required health cost; the following Normal segment permits voluntarily dropping Cupid.",
+                  "required_equipment": [
+                    "Cupid"
+                  ]
+                },
+                {
+                  "from": "bomb_733_yellow:loss_pocket",
+                  "to": "bomb_733_yellow:ladder_top",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal passes the exposed hidden selfdoor and crosses to the ladder; no star recovery. Three damage events total leave HP3."
+                },
+                {
+                  "from": "bomb_733_yellow:ladder_top",
+                  "to": "bomb_733_yellow:lower_source",
+                  "movement": "ladder",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Normal ladder descent to the lower original source, with upper source consumed. No heal or ability-star dependency.",
+                  "required_equipment": [
+                    "Normal"
+                  ]
+                },
+                {
+                  "from": "bomb_733_yellow:lower_source",
+                  "to": "bomb_733_yellow:lower_carry",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Acquire lower original Sparky as Cupid7578; retain it through both hidden doors. Fly over native food without collecting it.",
+                  "required_equipment": [
+                    "Cupid"
+                  ]
+                },
+                {
+                  "from": "bomb_733_yellow:lower_carry",
+                  "to": "bomb_733_yellow:arrival733",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Real730-to733 arrival8206, retained Cupid and HP3; no helper, reset or heal.",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_instance": "reset",
+                  "reset_evidence": "dev-docs/carrot-yellow-cupid-admission.md; Continuous native transition in cold replay; no source is revisited."
+                },
+                {
+                  "from": "bomb_733_yellow:arrival733",
+                  "to": "bomb_733_yellow:upper_open",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Charged up-shot while remaining below the one-way ledge; upper trigger only. No-shot control leaves both closed.",
+                  "capability": "bomb_733_cupid_upper_from_below"
+                },
+                {
+                  "from": "bomb_733_yellow:upper_open",
+                  "to": "bomb_733_yellow:lower_open",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Traverse opened corridor and fire charged up-shot at lower trigger; no lower-shot control leaves chest blocked.",
+                  "capability": "bomb_733_cupid_lower_from_corridor"
+                },
+                {
+                  "from": "bomb_733_yellow:lower_open",
+                  "to": "bomb_733_yellow:chest",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.md; Fly around remaining central obstacle and collect chest at9513; native flag80/event1 and real client3960501."
+                }
+              ],
+              "requires_guaranteed_source": {
+                "source_key": "SPARKY",
+                "ability": "Cupid"
+              }
+            },
+            "stock_cupid_5_13": {
+              "version": 1,
+              "status": "reviewed",
+              "nodes": [
+                {
+                  "id": "carrot_yellow_stock:lower_cupie",
+                  "native_room": 734
+                },
+                {
+                  "id": "carrot_yellow_stock:lower_719",
+                  "native_room": 719
+                },
+                {
+                  "id": "carrot_yellow_stock:middle_719",
+                  "native_room": 719
+                },
+                {
+                  "id": "carrot_yellow_stock:far_right_720",
+                  "native_room": 720
+                },
+                {
+                  "id": "carrot_yellow_stock:upper_734",
+                  "native_room": 734
+                },
+                {
+                  "id": "carrot_yellow_stock:west_720",
+                  "native_room": 720
+                },
+                {
+                  "id": "carrot_yellow_stock:entry_730",
+                  "native_room": 730
+                },
+                {
+                  "id": "carrot_yellow_stock:ladder_730",
+                  "native_room": 730
+                },
+                {
+                  "id": "carrot_yellow_stock:lower_730",
+                  "native_room": 730
+                },
+                {
+                  "id": "carrot_yellow_stock:west_733",
+                  "native_room": 733
+                },
+                {
+                  "id": "carrot_yellow_stock:upper_trigger",
+                  "native_room": 733
+                },
+                {
+                  "id": "carrot_yellow_stock:lower_trigger",
+                  "native_room": 733
+                },
+                {
+                  "id": "carrot_yellow_stock:paint_chest",
+                  "native_room": 733
+                }
+              ],
+              "starts": [
+                "carrot_yellow_stock:lower_cupie"
+              ],
+              "required_targets": [
+                "carrot_yellow_stock:paint_chest"
+              ],
+              "sources": [
+                {
+                  "node": "carrot_yellow_stock:lower_cupie",
+                  "inventory_id": "room:734/template:0x088D3E40",
+                  "renewable": false,
+                  "acquisition_evidence": "Swallow original lower-room Cupie (72,192), then carry the same Cupid to the award; no ability injection."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "carrot_yellow_stock:lower_cupie",
+                  "to": "carrot_yellow_stock:lower_719",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "734 lower (13,13) \u2192 719 (6,15), carrying natural Cupid.",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Native transition in continuous replay, no rewind or source reacquisition."
+                },
+                {
+                  "from": "carrot_yellow_stock:lower_719",
+                  "to": "carrot_yellow_stock:middle_719",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "719 self-mirror (19,8) \u2192 (26,9), retaining Cupid."
+                },
+                {
+                  "from": "carrot_yellow_stock:middle_719",
+                  "to": "carrot_yellow_stock:far_right_720",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "From dry left-facing (518,57), use Cupid to remove F0 (31,3) only; F0 (31,2) remains. Then take 719 (14,3) \u2192 720 (119,8).",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Native transition in continuous replay, no rewind or source reacquisition."
+                },
+                {
+                  "from": "carrot_yellow_stock:far_right_720",
+                  "to": "carrot_yellow_stock:upper_734",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "Ride the documented east-side switch-and-chute route, 720 (26,11) \u2192 734 upper (14,5).",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Native transition in continuous replay, no rewind or source reacquisition."
+                },
+                {
+                  "from": "carrot_yellow_stock:upper_734",
+                  "to": "carrot_yellow_stock:west_720",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "Cross the separate upper 734 pocket and take (2,4) \u2192 west 720 (11,8).",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Native transition in continuous replay, no rewind or source reacquisition."
+                },
+                {
+                  "from": "carrot_yellow_stock:west_720",
+                  "to": "carrot_yellow_stock:entry_730",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "West 720 (2,7) \u2192 730 (29,4), with Cupid retained.",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Native transition in continuous replay, no rewind or source reacquisition."
+                },
+                {
+                  "from": "carrot_yellow_stock:entry_730",
+                  "to": "carrot_yellow_stock:ladder_730",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "730 self-mirror (23,30) \u2192 (28,37), with no ability loss."
+                },
+                {
+                  "from": "carrot_yellow_stock:ladder_730",
+                  "to": "carrot_yellow_stock:lower_730",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "730 self-mirror (27,41) \u2192 (20,46), avoid or defeat stock enemies without replacing Cupid."
+                },
+                {
+                  "from": "carrot_yellow_stock:lower_730",
+                  "to": "carrot_yellow_stock:west_733",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "730 (27,48) \u2192 733 (3,8), west arrival at replay frame 4975.",
+                  "room_transition": true,
+                  "room_instance": "reset",
+                  "reset_evidence": "Native transition in continuous replay, no rewind or source reacquisition."
+                },
+                {
+                  "from": "carrot_yellow_stock:west_733",
+                  "to": "carrot_yellow_stock:upper_trigger",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "Charged rising shot from under the ledge opens only F1 (18,2), frame 5291.",
+                  "capability": "bomb_733_cupid_upper_from_below"
+                },
+                {
+                  "from": "carrot_yellow_stock:upper_trigger",
+                  "to": "carrot_yellow_stock:lower_trigger",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "Second charged rising shot opens F1 (21,6) at frame 5786 and the linked F2 wall (22,3)/(23,3) by frame 5816.",
+                  "capability": "bomb_733_cupid_lower_from_corridor"
+                },
+                {
+                  "from": "carrot_yellow_stock:lower_trigger",
+                  "to": "carrot_yellow_stock:paint_chest",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "Fly around center and open exact 0x088D3DD0, bit 80 changes 0 to 1 with native award at frame 6282."
+                }
+              ],
+              "access": {
+                "region": "REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07"
+              },
+              "requires_guaranteed_source": {
+                "source_key": "CUPIE",
+                "ability": "Cupid"
+              }
+            },
+            "copy_room_statues": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_COPY_ABILITY_ROOM/MAIN"
+              },
+              "nodes": [
+                {
+                  "id": "bomb_733_copy:970",
+                  "native_room": 970
+                },
+                {
+                  "id": "bomb_733_copy:801",
+                  "native_room": 801
+                },
+                {
+                  "id": "bomb_733_copy:192",
+                  "native_room": 192
+                },
+                {
+                  "id": "bomb_733_copy:193",
+                  "native_room": 193
+                },
+                {
+                  "id": "bomb_733_copy:170",
+                  "native_room": 170
+                },
+                {
+                  "id": "bomb_733_copy:719",
+                  "native_room": 719
+                },
+                {
+                  "id": "bomb_733_copy:720",
+                  "native_room": 720
+                },
+                {
+                  "id": "bomb_733_copy:upper_734",
+                  "native_room": 734
+                },
+                {
+                  "id": "bomb_733_copy:west_720",
+                  "native_room": 720
+                },
+                {
+                  "id": "bomb_733_copy:entry_730",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_copy:ladder_730",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_copy:lower_730",
+                  "native_room": 730
+                },
+                {
+                  "id": "bomb_733_copy:west_733",
+                  "native_room": 733
+                },
+                {
+                  "id": "bomb_733_copy:upper_trigger",
+                  "native_room": 733
+                },
+                {
+                  "id": "bomb_733_copy:lower_trigger",
+                  "native_room": 733
+                },
+                {
+                  "id": "bomb_733_copy:chest",
+                  "native_room": 733
+                }
+              ],
+              "starts": [
+                "bomb_733_copy:970"
+              ],
+              "required_targets": [
+                "bomb_733_copy:chest"
+              ],
+              "source_sets": [
+                {
+                  "id": "statues_970",
+                  "node": "bomb_733_copy:970",
+                  "retry_evidence": "Permanent970 statue retouch before departure; eventual positive-support Cupid acquisition is the existing documented fairness assumption. Full actual source outcomes are retained."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "bomb_733_copy:970",
+                  "to": "bomb_733_copy:801",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "Copy Ability Room exit 970 -> 801 retaining Cupid."
+                },
+                {
+                  "from": "bomb_733_copy:801",
+                  "to": "bomb_733_copy:192",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "items": [
+                    "Rainbow Route West - Hub Connection"
+                  ],
+                  "evidence": "Central Circle mirror 801 -> 192 retaining Cupid."
+                },
+                {
+                  "from": "bomb_733_copy:192",
+                  "to": "bomb_733_copy:193",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "items": [
+                    "Carrot Castle - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Carrot Castle - Area Key"
+                  ],
+                  "evidence": "Rainbow West to Carrot Castle hub 192 -> 193 retaining Cupid."
+                },
+                {
+                  "from": "bomb_733_copy:193",
+                  "to": "bomb_733_copy:170",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "Carrot Castle hub 193 -> 170 retaining Cupid."
+                },
+                {
+                  "from": "bomb_733_copy:170",
+                  "to": "bomb_733_copy:719",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "Carrot Castle Room 5-04/5-05 to Room 5-07 lower arrival (170 -> 719) retaining Cupid."
+                },
+                {
+                  "from": "bomb_733_copy:719",
+                  "to": "bomb_733_copy:720",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "Climb Room 719 ladders, remove F0 (31,3) with Cupid, and take 719 (14,3) -> 720 (119,8)."
+                },
+                {
+                  "from": "bomb_733_copy:720",
+                  "to": "bomb_733_copy:upper_734",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; 720 east switch/chute to upper 734."
+                },
+                {
+                  "from": "bomb_733_copy:upper_734",
+                  "to": "bomb_733_copy:west_720",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; upper 734 (2,4) -> west 720 (11,8)."
+                },
+                {
+                  "from": "bomb_733_copy:west_720",
+                  "to": "bomb_733_copy:entry_730",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; west 720 (2,7) -> 730 (29,4)."
+                },
+                {
+                  "from": "bomb_733_copy:entry_730",
+                  "to": "bomb_733_copy:ladder_730",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; 730 self-mirror (23,30) -> (28,37)."
+                },
+                {
+                  "from": "bomb_733_copy:ladder_730",
+                  "to": "bomb_733_copy:lower_730",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; 730 self-mirror (27,41) -> (20,46)."
+                },
+                {
+                  "from": "bomb_733_copy:lower_730",
+                  "to": "bomb_733_copy:west_733",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "room_transition": true,
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; 730 (27,48) -> 733 (3,8)."
+                },
+                {
+                  "from": "bomb_733_copy:west_733",
+                  "to": "bomb_733_copy:upper_trigger",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "capability": "bomb_733_cupid_upper_from_below",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; charged rising shot opens upper F1 (18,2)."
+                },
+                {
+                  "from": "bomb_733_copy:upper_trigger",
+                  "to": "bomb_733_copy:lower_trigger",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "capability": "bomb_733_cupid_lower_from_corridor",
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; charged rising shot opens lower F1 (21,6) and F2 wall."
+                },
+                {
+                  "from": "bomb_733_copy:lower_trigger",
+                  "to": "bomb_733_copy:chest",
+                  "required_equipment": [
+                    "Cupid"
+                  ],
+                  "evidence": "dev-docs/carrot-yellow-cupid-admission.json; open exact chest 0x088D3DD0."
                 }
               ]
             }
-          ]
+          }
         }
       ]
     }

@@ -145,8 +145,48 @@ _ADDED_ENFORCE_CARRY: frozenset[str] = frozenset({
 })
 
 
+_CARROT_YELLOW_HISTORICAL_ACTIVATION: dict[str, Any] = {
+    "source_region": "REGION_CARROT_CASTLE/ROOM_5_14",
+    "guaranteed_source": {"source_key": "SPARKY", "ability": "Cupid"},
+    "policy_sha256": "a93917a41ac7c0e90b6260583208111436609b5bc31bb09c808936de09f6c538",
+    "fixture_options": {
+        "ability_randomization_mode": 1,
+        "ability_gating": 0,
+        "ability_randomization_statues": 0,
+        "minimum_health": 6,
+        "maximum_health": 6,
+        "enemy_health_multiplier": 100,
+        "area_keys": 0,
+        "room_sanity": 1,
+        "advanced_logic": 0,
+    },
+    "fixture_only_options": ["minimum_health", "maximum_health", "enemy_health_multiplier"],
+    "any_boolean_options": ["room_sanity", "ability_gating"],
+    "physical_minor_check": True,
+}
+_CARROT_YELLOW_ADDED_GRAPHS: dict[str, str] = {
+    "room14_cupid_entry": "8d31e3e55ab92f823b363ec2c4ee94440b566b1824f39be44450cae5a9937737",
+    "stock_cupid_5_13": "badaa90498fbcdc0dc0be8b32acc9e13bb7618d27775f3bc8931318e3bb05fc7",
+    "copy_room_statues": "80b21d050723210987d5318ccc469084c024b44ea57c09091fd15590f2f62ba4",
+}
+
+
 def before_gsheet_playtest_target(row: dict[str, Any]) -> dict[str, Any]:
     target = row["id"]
+    if target == "bomb_733_yellow":
+        result = deepcopy(row)
+        removed = {name: result["graphs"].pop(name) for name in _CARROT_YELLOW_ADDED_GRAPHS}
+        for name, expected in _CARROT_YELLOW_ADDED_GRAPHS.items():
+            assert _digest(removed[name]) == expected, (target, name)
+        assert "requires_guaranteed_source" not in result
+        assert "conditional_routes" not in result
+        result["requires_guaranteed_source"] = {"source_key": "SPARKY", "ability": "UFO"}
+        result["conditional_routes"] = [{
+            "contract": "carrot_yellow_cupid",
+            "activation": deepcopy(_CARROT_YELLOW_HISTORICAL_ACTIVATION),
+            "witnesses": [{"graph": removed["room14_cupid_entry"]}],
+        }]
+        return result
     if (target not in _ADDED_GRAPHS and target not in _ADDED_ADVANCED
             and target not in _RESTORED_TARGET_FIELDS and target not in _ADDED_ENFORCE_CARRY):
         return row

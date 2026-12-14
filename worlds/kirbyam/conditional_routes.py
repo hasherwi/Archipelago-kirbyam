@@ -1,8 +1,6 @@
 """Shared evaluator for conditional witnesses declared on exact room targets."""
 
 from functools import lru_cache
-import hashlib
-import json
 from typing import Any
 
 from .ability_source_inventory import source_inventory
@@ -56,28 +54,6 @@ def policy_has_contract(name: str, policy: SourcePolicy) -> bool:
     condition = contract(name)[1]["activation"]
     return (policy.mode == condition["source_policy_mode"]
             and _policy_matches_values(policy, condition["source_policy_values"]))
-
-
-def signed_world_profile(name: str, world: Any) -> tuple[bool, tuple[Any, ...]]:
-    """Match an exact witnessed slot without accepting a mixed/partial match."""
-    condition = contract(name)[1]["activation"]
-    options = getattr(world, "options", None)
-    expected = {key: value for key, value in condition["fixture_options"].items()
-                if key not in condition["fixture_only_options"]}
-    values = tuple(getattr(option, "value", option) for key in expected
-                   for option in (getattr(options, key, None),))
-    raw = getattr(world, "_enemy_copy_ability_policy", None)
-    serialized = json.dumps(raw, sort_keys=True, separators=(",", ":"))
-    signature = (tuple((type(value).__name__, value) for value in values), serialized)
-    qualified = (bool(getattr(world, "ENABLE_MINOR_CHESTS", False))
-                 and all(
-                     type(value) is int and value in ((0, 1) if key in condition["any_boolean_options"] else (item,))
-                     for key, value, item in zip(expected, values, expected.values())
-                 )
-                 and isinstance(raw, dict)
-                 and hashlib.sha256(serialized.encode()).hexdigest() == condition["policy_sha256"]
-                 and _guaranteed(SourcePolicy(raw), condition["guaranteed_source"]))
-    return qualified, signature
 
 
 MUSTARD_MAP_LIVE_CUTTER = "mustard_map_hub4_live_cutter"
@@ -256,38 +232,3 @@ class Room16TimerContract:
     @classmethod
     def target_graphs(cls, row: dict[str, Any], policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
         return active_graphs(row, frozenset({cls.CONTRACT}) if cls.enabled(policy) else frozenset(), policy)
-
-
-class YellowCupidContract:
-    """Exact-profile Yellow Paint witness; no generic Cupid or Phone grant."""
-
-    CONTRACT = "carrot_yellow_cupid"
-    _TARGET, _AUTHORED = contract(CONTRACT)
-    TARGET = _TARGET["id"]
-    LOCATION = _TARGET["location"]
-    OWNER = _TARGET["region"]
-    SOURCE_REGION = _AUTHORED["activation"]["source_region"]
-    POLICY_SHA256 = _AUTHORED["activation"]["policy_sha256"]
-    PROFILE = _AUTHORED["activation"]["fixture_options"]
-
-    @classmethod
-    def validate_profile(cls, world: Any, *, install: bool = False) -> bool:
-        """Refuse stale installed rules before validation, slot or ROM publication."""
-        qualified, signature = signed_world_profile(cls.CONTRACT, world)
-        installed = getattr(world, "_yellow_cupid_signature", None)
-        if installed is not None and (installed[0] or qualified) and installed != (qualified, signature):
-            raise ValueError("Yellow Cupid profile changed after rule installation")
-        if install:
-            world._yellow_cupid_signature = (qualified, signature)
-        return qualified
-
-    @classmethod
-    def graph(cls) -> TraversalGraph:
-        return graph(cls.CONTRACT)
-
-    @classmethod
-    def target_graphs(cls, world: Any, row: dict[str, Any]) -> tuple[TraversalGraph, ...]:
-        """Join the existing target's OR witnesses, never install another AND gate."""
-        if not matches_target(cls.CONTRACT, row) or not cls.validate_profile(world):
-            return ()
-        return active_graphs(row, frozenset({cls.CONTRACT}), SourcePolicy(world._enemy_copy_ability_policy))

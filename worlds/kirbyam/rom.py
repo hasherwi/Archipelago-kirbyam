@@ -634,8 +634,6 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
                  filled_locations: Iterable["Location"] = ()) -> None:
     from .phone_traversal import validate_phone_profile
     validate_phone_profile(world, require_policy=True)
-    from .conditional_routes import YellowCupidContract
-    YellowCupidContract.validate_profile(world)
     config = PHONE_ENABLED_CONFIG
     patch.write_file(PHONE_CONFIG_FILE, config)
     patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, config[8:])
