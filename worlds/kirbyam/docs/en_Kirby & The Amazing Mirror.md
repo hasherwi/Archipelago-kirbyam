@@ -37,6 +37,9 @@ Locations in which items can be found:
 - All Rooms (Optional, not enabled by default)
 - All Levers
 - All Big Switches
+
+See the [location requirements reference](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/location-requirements.md) for a full table of item requirements from Central Circle under Standard Logic and Advanced Logic.
+
 Items that can be shuffled:
 - All Mirror Shards
 - All Maps
