@@ -32,20 +32,22 @@
 
 
 Locations in which items can be found:
-- All Big Chests
-- All Mirror Shards
-- All Rooms (Optional, not enabled by default)
-- All Levers
-- All Big Switches
+- All Big Chests (Area Maps, Vitality Chests, Sound Player)
+- All Small Chests (consumables, Spray Paints, Music Sheets)
+- All Mirror Shards (Area Boss Defeats)
+- All Levers and Big Switches
+- All Rooms (Optional, not enabled by default via Room Sanity)
+- Goal Games (Optional)
 
 See the [location requirements reference](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/location-requirements.md) for a full table of item requirements from Central Circle under Standard Logic and Advanced Logic.
-
 Items that can be shuffled:
 - All Mirror Shards
-- All Maps
-- All Vitality
-- Sound Player
-- All consumable items (Small Food, Energy Drink, Hunk of Meat, Cell Phone Battery, Max Tomato, Invincibility Candy)
+- All Maps, Sound Player, and Copy Ability Room
+- All Vitality Counters (`Vitality Counter #1`–`#9`)
+- All Hub Connections, Area Keys, and Lever Walls
+- All Copy Ability Unlocks (Optional)
+- All consumable items (`1-Up`, `Small Food`, `Energy Drink`, `Hunk of Meat`, `Cell Phone Battery`, `Max Tomato`, `Invincibility Candy`)
+- Optional traps (`Health Down Trap`, `Life Down Trap`, `Bomb Trap`, `Battery Drain Trap`, `Life Wipeout Trap`, `Hub Teleport Trap`, `Narcolepsy Trap`, `Random Teleport Trap`)
 
 
 ## Common Item/Location Options
@@ -70,10 +72,10 @@ Use exact item/location names from this world (or the item groups listed above) 
 
 
 
-- There is an optional setting to enable one-life mode (no_extra_lives). If you die you are instantly sent back to the Hub, and any 1Ups you receive will be immediately removed.
-- **Retain Ability on Hit** (`retain_ability_on_hit`, default off, under *Make the game easier*): keeps human players' current Copy Ability when taking non-lethal damage, slipping, or being grabbed and thrown instead of dropping an ability star. CPU Kirbys, voluntary Select drops, single-use abilities (Crash, Cook, Magic), Sleep (including Narcolepsy), Droppy's ability steal, death, and native room-transition restrictions (Mini on doors, UFO entering Central Circle) keep their normal behavior. The setting is embedded in the patched ROM so it works offline on both BizHawk and mGBA.
+- There is an optional setting to enable one-life mode (no_extra_lives). If you die you are instantly sent back to the Hub, and any `1-Up` items you receive will be immediately removed.
+- **Retain Ability on Hit** (`retain_ability_on_hit`, default off, under *Make the game easier*): keeps human players' current Copy Ability when taking non-lethal damage, slipping, or being grabbed and thrown instead of dropping an ability star. CPU Kirbys, voluntary Select drops, single-use abilities (Crash, Cook, Magic), Sleep (including Narcolepsy Trap), Droppy's ability steal, death, and native room-transition restrictions (Mini on doors, UFO entering Central Circle) keep their normal behavior. The setting is embedded in the patched ROM so it works offline on both BizHawk and mGBA.
 - For a fixed one-hit challenge, set `minimum_health: 1` and `maximum_health: 1`. This removes Vitality Counters and healing filler from the pool. For a one-hit start with four upgrades, use `minimum_health: 1` and `maximum_health: 5`.
-- Filler items use weighted generation rather than equal odds. Current whole-number weights are: Cell Phone Battery 25, Energy Drink 17, 1 Up 15, Max Tomato 15, Small Food 14, Hunk of Meat 9, Invincibility Candy 5.
+- Filler items use weighted generation rather than equal odds. Current whole-number weights are: Cell Phone Battery 25, Energy Drink 17, 1-Up 15, Max Tomato 15, Small Food 14, Hunk of Meat 9, Invincibility Candy 5.
 - Goal modes:
   - `dark_mind`: Collect the 8 Mirror Shards and defeat Dark Mind to complete the seed.
   - `defeat_any_area_boss`: Defeat any one area boss (Mustard Mountain, Moonlight Mansion, Candy Constellation, Olive Ocean, Peppermint Palace, Cabbage Cavern, Carrot Castle, or Radish Ruins). When `require_dark_mind` is enabled (default), defeating an area boss grants all remaining Mirror Shards so you can defeat Dark Mind to finish; boss locations keep their vanilla Mirror Shards and Shards are omitted from the AP item pool. When `require_dark_mind` is false, defeating any area boss wins immediately and boss checks + Shards behave according to `shards`.
@@ -100,16 +102,16 @@ exclude_trap_types:
 ```
 
 Valid names are Health Down Trap, Life Down Trap, Bomb Trap, Battery Drain Trap,
-Life Wipeout Trap, Hub Teleport Trap, Narcolepsy, and Random Teleport Trap. Omit the list or set it to `[]` to keep
+Life Wipeout Trap, Hub Teleport Trap, Narcolepsy Trap, and Random Teleport Trap. Omit the list or set it to `[]` to keep
 all otherwise eligible types. No Extra Lives still excludes Life Down and Life
 Wipeout, and minimum health of 1 still excludes Health Down. If nothing remains,
 the generator uses ordinary filler without re-enabling any excluded type.
 This controls the randomized items contributed by your KirbyAM slot, not traps
 sent by someone else's world or the effects of received traps.
 
-Narcolepsy replaces Kirby's equipped ability with Sleep even if Sleep is locked.
+Narcolepsy Trap replaces Kirby's equipped ability with Sleep even if Sleep is locked.
 The previous ability is lost without dropping a star, and the trap never unlocks
-Sleep. It waits for a safe moment to act; another Narcolepsy received while
+Sleep. It waits for a safe moment to act; another Narcolepsy Trap received while
 Kirby is asleep does not restart the nap.
 
 Random Teleport uses reviewed Rainbow Route hub rooms for connections you
@@ -213,8 +215,8 @@ you're playing a multiworld game, the client will sync your game with the server
 ## Starting ability unlocks
 
 New seeds do not start with any copy-ability unlocks by default. With Ability
-Gating on, the 24 gated unlocks, including Ice, Burning and Stone, enter the
-item pool, including Beam and Ice. With gating
+Gating on, the 25 ability unlocks (including Beam, Ice, Burning, and Stone) enter the
+item pool unless granted via starting abilities. With gating
 off, all abilities remain usable and no ability unlocks enter the pool.
 
 An unlock only grants permission to acquire the ability normally. It does not

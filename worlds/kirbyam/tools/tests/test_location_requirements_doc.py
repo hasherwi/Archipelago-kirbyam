@@ -205,19 +205,19 @@ class TestLocationRequirementsDoc(unittest.TestCase):
                 self.assertEqual(_minimal_sets(std_full | adv_only), set(row.advanced_sets), name)
 
     def test_representative_standard_and_advanced_routes(self) -> None:
-        yellow = self.by_name["Carrot Castle 5-16 - Spray Paint #2 Chest"]
+        yellow = self.by_name["Carrot Castle Room 16 - Small Chest"]
         self.assertTrue(all("Cupid Ability" in s for s in yellow.standard_sets))
         self.assertEqual(yellow.standard_sets, yellow.advanced_sets)
 
-        goal2 = self.by_name["Moonlight Mansion 2-GOAL-2 - Spray Paint #14 Chest"]
+        goal2 = self.by_name["Moonlight Mansion Goal Room 2 - Small Chest #2"]
         self.assertTrue(all("Phone a Friend" in s for s in goal2.standard_sets))
         self.assertTrue(any(
-            {"Copy Ability Room Access", "Hammer Ability", "Rainbow Route East - Hub Connection"} <= s
+            {"Copy Ability Room", "Hammer Ability", "Rainbow Route East - Hub Connection"} <= s
             and "Phone a Friend" not in s
             for s in goal2.advanced_sets
         ))
 
-        lower_106 = self.by_name["Rainbow Route 1-06 (Lower) - Small Chest"]
+        lower_106 = self.by_name["Rainbow Route Room 06 (Lower) - Small Chest"]
         self.assertTrue(all("Wheel Ability" in s for s in lower_106.standard_sets))
         self.assertTrue(any("Missile Ability" in s and "Wheel Ability" not in s for s in lower_106.advanced_sets))
 

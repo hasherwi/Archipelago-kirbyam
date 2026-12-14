@@ -7,7 +7,7 @@ from typing import Any, TYPE_CHECKING
 from BaseClasses import ItemClassification, Region
 
 from .area_boss_goal import area_boss_dark_mind_mode
-from .data import LocationCategory, data
+from .data import LocationCategory, data, format_entrance_label, format_region_label
 from .items import KirbyAmItem
 from .locations import KirbyAmLocation, location_enabled
 from .phone_return import phone_return
@@ -69,6 +69,7 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
     Returns a name -> Region mapping for convenience.
     """
     regions: dict[str, Region] = {}
+    regions_by_key: dict[str, Region] = {}
     connections: list[tuple[str, str, str]] = []
     enable_minor_chests = bool(getattr(world, "ENABLE_MINOR_CHESTS", False))
     room_sanity = bool(world.options.room_sanity.value)
@@ -80,7 +81,8 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
 
     # 1) Instantiate all regions, populate their real locations and event locations
     for region_name, region_data in data.regions.items():
-        region = Region(region_name, world.player, world.multiworld)
+        region_label = format_region_label(region_name)
+        region = Region(region_label, world.player, world.multiworld)
         _populate_region(
             world,
             region,
@@ -89,38 +91,41 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
             enable_minor_chests=enable_minor_chests,
             bosses_are_events=bosses_are_events,
         )
-        regions[region_name] = region
+        regions[region_label] = region
+        regions_by_key[region_name] = region
         world.multiworld.regions.append(region)
 
         # Collect region exits
         for region_exit in region_data.exits:
-            connections.append((f"{region_name} -> {region_exit}", region_name, region_exit))
+            connections.append((format_entrance_label(region_name, region_exit), region_name, region_exit))
 
     # 2) Connect regions (after all are created)
     for entrance_name, source_name, dest_name in connections:
-        regions[source_name].connect(regions[dest_name], entrance_name)
+        regions_by_key[source_name].connect(regions_by_key[dest_name], entrance_name)
 
     # Area First Visit checks follow physical room reachability, including
     # legitimate overland routes. Room-check sinks do not represent travel;
     # only their actual source compartments may lead to an area summary.
-    for name, region in regions.items():
+    for name, region in regions_by_key.items():
         if "/ROOM_" in name and not name.endswith("__ROOM_CHECK"):
-            area = regions.get(name.split("/", 1)[0] + "/MAIN")
+            area = regions_by_key.get(name.split("/", 1)[0] + "/MAIN")
             if area is not None:
-                region.connect(area, f"{name} -> {area.name}")
+                region.connect(area, f"{region.name} -> {area.name}")
 
     # Native L is free movement once Kirby can settle as Normal. It is not
     # a summon, an ability-carry edge, or a replacement for a physical exit.
     return_routes = phone_return()
+    destination_region = regions_by_key[return_routes.destination]
     for source in return_routes.sources:
-        regions[source].connect(regions[return_routes.destination], f"{source} -> Central Circle (Phone L)")
+        source_region = regions_by_key[source]
+        source_region.connect(destination_region, f"{source_region.name} -> Central Circle (Phone L)")
 
     # 3) Add Menu region and start connection
     menu = Region("Menu", world.player, world.multiworld)
     regions["Menu"] = menu
     world.multiworld.regions.append(menu)
 
-    start_region = regions.get("REGION_GAME_START")
+    start_region = regions_by_key.get("REGION_GAME_START")
     if start_region is not None:
         menu.connect(start_region, "Start Game")
 

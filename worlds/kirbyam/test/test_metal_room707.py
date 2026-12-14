@@ -9,7 +9,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .. import traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_goal2 import simulate_burning_gating
@@ -149,9 +149,9 @@ def test_one_installed_target_ors_access_alternatives_and_keeps_base_rule(
     rules.install_extra_traversal_rules(world)
     owned = set(CONNECTIONS | KEYS | PERMISSION)
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
+                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
     assert target.access_rule(state) is (access is not None)
-    assert set(indirect) == {CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_04"}
+    assert set(indirect) == {format_region_label(region) for region in (CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_04")}
     owned.remove("Burning Ability")
     assert not target.access_rule(state)
     owned.add("Burning Ability")
@@ -165,9 +165,9 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(monkeypatch:
     multiworld = world.multiworld
     menu = multiworld.get_region("Menu", 1)
     menu.exits.clear()
-    menu.connect(multiworld.get_region(OWNER, 1))
-    menu.connect(multiworld.get_region(CENTRAL, 1))
-    target = multiworld.get_entrance(f"{OWNER} -> {EXIT}", 1)
+    menu.connect(multiworld.get_region(format_region_label(OWNER), 1))
+    menu.connect(multiworld.get_region(format_region_label(CENTRAL), 1))
+    target = multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     state = CollectionState(multiworld)
     for item in CONNECTIONS | KEYS:
         state.collect(world.create_item(item), prevent_sweep=True)
@@ -178,10 +178,10 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(monkeypatch:
     permission.classification = ItemClassification.progression  # Future contract fixture only.
     downstream.place_locked_item(permission)
     state.sweep_for_advancements(locations=[downstream])
-    assert not target.can_reach(state) and not state.can_reach_region(EXIT, 1)
+    assert not target.can_reach(state) and not state.can_reach_region(format_region_label(EXIT), 1)
     assert downstream not in state.advancements and not state.has("Burning Ability", 1)
     state.collect(world.create_item("Burning Ability"), prevent_sweep=True)
-    assert target.can_reach(state) and state.can_reach_region(EXIT, 1)
+    assert target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)
     state.remove(world.create_item("Moonlight Mansion - Hub Connection"))
     assert not target.can_reach(state)
 
@@ -297,13 +297,13 @@ def test_east_statue_hammer_exact_712_generator_and_tracker(monkeypatch, tmp_pat
             assert not blocked.evaluate(resolver, owned, False).reaches(target)
 
         # An entrance after the timed wall cannot satisfy independent Central access.
-        access = {"REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
-                  "REGION_MOONLIGHT_MANSION/ROOM_2_13"}
+        access = {format_region_label("REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL"),
+                  format_region_label("REGION_MOONLIGHT_MANSION/ROOM_2_13")}
         state = SimpleNamespace(has=lambda item, _: item in owned,
                                 can_reach_region=lambda region, _: region in access)
         witness = witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
         assert not witness(state)
-        access.add(CENTRAL)
+        access.add(format_region_label(CENTRAL))
         assert witness(state)
 
 
@@ -368,16 +368,16 @@ def test_short_upper_batty_smash_matches_generator_and_tracker(tmp_path, monkeyp
                       policy(2, pool=["Smash"], weight=100)):
             assert not graph.evaluate(wrong, owned, False, allow_documented_retries=True).reaches(mirror.target)
         state = SimpleNamespace(has=lambda item, _: item in owned,
-                                can_reach_region=lambda region, _: region == EXIT)
+                                can_reach_region=lambda region, _: region == format_region_label(EXIT))
         witness = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=False, advanced=False)
         assert not witness(state)
-        state.can_reach_region = lambda region, _: region == CENTRAL
+        state.can_reach_region = lambda region, _: region == format_region_label(CENTRAL)
         assert witness(state)
         actual, _, _ = _swept_state(multiworld)
-        target = multiworld.get_entrance(f"{OWNER} -> {EXIT}", 1)
+        target = multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
         assert target.can_reach(actual)
         with monkeypatch.context() as cut:
             cut.setattr(target, "access_rule", lambda _: False)
             pre_target, _, _ = _swept_state(multiworld)
-            assert pre_target.can_reach_region(CENTRAL, 1)
+            assert pre_target.can_reach_region(format_region_label(CENTRAL), 1)
             assert all(pre_target.has(item, 1) for item in required)

@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterable
 from functools import lru_cache
 
-from .data import data
+from .data import data, format_entrance_key, format_entrance_label
 from .mirror_access_data import AREA_KEY_CONFIG, AREA_KEY_ITEMS, FORCED_ROUTE_KEYS
 
 
@@ -68,10 +68,11 @@ def area_key_entrance_area_ids() -> dict[str, int]:
                     marker in source_room for marker in AREA_KEY_CONFIG["rainbow_return_excluded_source_markers"]
                 ):
                     continue
-            gated[f"{source_region} -> {destination_region}"] = destination_area_id
+            gated[format_entrance_label(source_region, destination_region)] = destination_area_id
     # Gate admission to forced wind lanes before a player can be stranded at
     # the later cross-area exit. Other room edges retain destination semantics.
-    gated.update(FORCED_ROUTE_KEYS)
+    for edge, area_id in FORCED_ROUTE_KEYS.items():
+        gated[format_entrance_key(edge)] = area_id
     return gated
 
 
@@ -85,7 +86,7 @@ def dimension_mirror_entrance_names() -> tuple[str, ...]:
             continue
         for destination_region in region_data.exits:
             if area_id_from_region_key(destination_region) == DIMENSION_MIRROR_AREA_ID:
-                entrance_names.add(f"{source_region} -> {destination_region}")
+                entrance_names.add(format_entrance_label(source_region, destination_region))
     return tuple(sorted(entrance_names))
 
 

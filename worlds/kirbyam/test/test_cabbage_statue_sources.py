@@ -107,7 +107,7 @@ def test_live_statue_permission_filter_is_not_a_bounded_guarantee():
 def test_installed_statue_route_requires_independent_access(monkeypatch, gating, ability):
     from BaseClasses import CollectionState, ItemClassification
     from .. import KirbyAmWorld
-    from ..data import data
+    from ..data import data, format_region_label
     from .support.source_policy import set_rule_test_policy
     from .test_mini_traversal import make_world
     from .test_cabbage_parasol import CHEST, OWNER, UPSTREAM
@@ -125,11 +125,11 @@ def test_installed_statue_route_requires_independent_access(monkeypatch, gating,
     if gating:
         assert item.classification == ItemClassification.progression
     chest = world.multiworld.get_location(data.locations[CHEST].label, world.player)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     state.collect(item, prevent_sweep=True)
     assert not chest.access_rule(state)
     state.remove(item)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert chest.access_rule(state) is (not gating)
     state.collect(item, prevent_sweep=True)
     assert chest.access_rule(state)
@@ -159,7 +159,7 @@ def test_installed_chocolate_live_retry_needs_hub_and_supported_permission(monke
     from .support.source_policy import set_rule_test_policy
     from .test_mini_traversal import make_world
     from .test_cabbage_parasol import CHEST, OWNER, UPSTREAM
-    from ..data import data
+    from ..data import data, format_region_label
 
     p = policy(2, pool=['Spark', 'Sleep'], statues=True, weight=100)
     set_rule_test_policy(monkeypatch, lambda: p.policy)
@@ -169,14 +169,14 @@ def test_installed_chocolate_live_retry_needs_hub_and_supported_permission(monke
     state = CollectionState(world.multiworld)
     chest = world.multiworld.get_location(data.locations[CHEST].label, world.player)
     spark = world.create_item('Spark Ability')
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     if gating:
         assert spark.classification == ItemClassification.progression
         state.collect(spark, prevent_sweep=True)
     assert not chest.access_rule(state)  # Ownership and arrival on the wrong side are not acquisition.
     if gating:
         state.remove(spark)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert chest.access_rule(state) is not bool(gating)
     if gating:
         state.collect(spark, prevent_sweep=True)

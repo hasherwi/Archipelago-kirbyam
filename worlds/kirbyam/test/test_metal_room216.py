@@ -8,7 +8,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .. import traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_goal2 import simulate_burning_gating
@@ -155,7 +155,7 @@ def test_one_installed_target_ors_access_alternatives_and_keeps_base_rule(
     rules.install_extra_traversal_rules(world)
     owned = set(CONNECTIONS | KEYS | PERMISSION)
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
+                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
     assert target.access_rule(state) is (access is not None)
     assert not indirect  # Location rules are evaluated on demand, not entrance fixed-point edges.
     owned.remove("Burning Ability")
@@ -177,8 +177,8 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_their_own_chest(
     for region in multiworld.regions:
         region.exits.clear()
     menu = multiworld.get_region("Menu", 1)
-    menu.connect(multiworld.get_region(OWNER, 1))
-    menu.connect(multiworld.get_region(CENTRAL, 1))
+    menu.connect(multiworld.get_region(format_region_label(OWNER), 1))
+    menu.connect(multiworld.get_region(format_region_label(CENTRAL), 1))
     target = multiworld.get_location(data.locations[LOCATION].label, 1)
     state = CollectionState(multiworld)
     for name in CONNECTIONS | KEYS | PERMISSION:
@@ -202,9 +202,9 @@ def test_chest_binding_keeps_both_ordinary_exits_and_room_check() -> None:
     assert set(room.exits) == {"REGION_PEPPERMINT_PALACE/ROOM_7_18", "REGION_PEPPERMINT_PALACE/ROOM_7_20"}
     state = CollectionState(world.multiworld)
     for destination in room.exits:
-        assert world.multiworld.get_entrance(f"{OWNER} -> {destination}", 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
     assert data.locations[LOCATION].source_rom_offset == 0x8C1380
-    checks = [location for location in world.multiworld.get_region(OWNER, 1).locations
+    checks = [location for location in world.multiworld.get_region(format_region_label(OWNER), 1).locations
               if location.address == 3961191]
     assert len(checks) == 1 and checks[0].access_rule(state)
 
@@ -299,9 +299,9 @@ def test_guaranteed_peppermint_missile_is_an_independent_generation_alternative(
     )
     rules.install_extra_traversal_rules(world)
     state = SimpleNamespace(base=True, has=lambda name, player: name in MISSILE_PERMISSION,
-                            can_reach_region=lambda region, player: region == OWNER)
+                            can_reach_region=lambda region, player: region == format_region_label(OWNER))
     assert not target.access_rule(state)  # Owning the check's region is not reaching the reviewed side.
-    state.can_reach_region = lambda region, player: region == PEPPERMINT
+    state.can_reach_region = lambda region, player: region == format_region_label(PEPPERMINT)
     assert target.access_rule(state)
     state.has = lambda name, player: False
     assert not target.access_rule(state)
@@ -335,9 +335,9 @@ def test_local_smash_generator_and_tracker(tmp_path, monkeypatch, gating, keys):
         assert graph.evaluate(resolver, frozenset(), bool(gating)).reaches(wanted) is not bool(gating)
         route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
         state = SimpleNamespace(has=lambda item, player: item in owned,
-                                can_reach_region=lambda region, player: region == OWNER)
+                                can_reach_region=lambda region, player: region == format_region_label(OWNER))
         assert not route(state)
-        state.can_reach_region = lambda region, player: region == PEPPERMINT
+        state.can_reach_region = lambda region, player: region == format_region_label(PEPPERMINT)
         assert route(state)
     source, = graph.placements
     assert source.identity == "0x088C13EC"
@@ -390,9 +390,9 @@ def test_east_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, gating, k
                 resolver, owned, bool(gating), advanced_logic=False).reaches(wanted)
         route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
         state = SimpleNamespace(has=lambda item, player: item in owned,
-                                can_reach_region=lambda region, player: region == OWNER)
+                                can_reach_region=lambda region, player: region == format_region_label(OWNER))
         assert not route(state)
-        state.can_reach_region = lambda region, player: region == PEPPERMINT
+        state.can_reach_region = lambda region, player: region == format_region_label(PEPPERMINT)
         assert route(state)
 
     fixed = policy(1, statues=True, pool=["UFO"])
@@ -438,9 +438,9 @@ def assert_short_foley_hammer_matches_generator_and_tracker(worlds, gating, keys
         route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
         for side in (OWNER, "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_1"):
             state = SimpleNamespace(has=lambda name, player: name in owned,
-                                    can_reach_region=lambda region, player: region == side)
+                                    can_reach_region=lambda region, player: region == format_region_label(side))
             assert not route(state)
-        state.can_reach_region = lambda region, player: region == PEPPERMINT
+        state.can_reach_region = lambda region, player: region == format_region_label(PEPPERMINT)
         assert route(state)
     for bad in (policy(), policy(1, pool=["Burning"]), policy(2, pool=["Hammer"], weight=0)):
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)

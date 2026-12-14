@@ -9,7 +9,7 @@ from test.general import setup_multiworld
 
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld
-from ..data import data
+from ..data import data, format_region_label
 from ..traversal import SourcePolicy
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
 from .test_traversal import policy
@@ -78,7 +78,8 @@ def test_real_generation_starting_ice_and_twister_crash_permissions(
                for item in starting)
     state = CollectionState(multiworld)
     assert state.count(f'{ability} Ability', 1) == (count if gating else 0)
-    state.can_reach_region = lambda name, player: name == access
+    expected_access = None if access is None else format_region_label(access)
+    state.can_reach_region = lambda name, player: name == expected_access
     chest = multiworld.get_location(data.locations[location].label, 1)
     assert chest.access_rule(state)
     for item in starting:

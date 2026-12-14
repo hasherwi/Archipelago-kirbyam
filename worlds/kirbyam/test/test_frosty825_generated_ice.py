@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from BaseClasses import CollectionState
 
-from ..data import data
+from ..data import data, format_region_label
 from ..traversal import SourcePolicy, Position
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from ..traversal_rules import target_graphs
@@ -98,10 +98,10 @@ def test_actual_rule_requires_child_grant_and_independent_831_access(monkeypatch
     state = CollectionState(world.multiworld)
     while state.has('Ice Ability', 1):
         state.remove(world.create_item('Ice Ability'))
-    state.can_reach_region = lambda name, player: name == 'REGION_OLIVE_OCEAN/ROOM_6_GOAL_2'
+    state.can_reach_region = lambda name, player: name == format_region_label('REGION_OLIVE_OCEAN/ROOM_6_GOAL_2')
     state.collect(world.create_item('Ice Ability'), prevent_sweep=True)
     assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == 'REGION_OLIVE_OCEAN/ROOM_6_14'
+    state.can_reach_region = lambda name, player: name == format_region_label('REGION_OLIVE_OCEAN/ROOM_6_14')
     assert target.access_rule(state) is bool(advanced)
     state.remove(world.create_item('Ice Ability'))
     assert target.access_rule(state) is bool(advanced and not gating)

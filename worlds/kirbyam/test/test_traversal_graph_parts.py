@@ -184,7 +184,7 @@ def test_ordinary_hub_network_physical_census_and_directed_guards() -> None:
 def test_every_970_source_reference_uses_copy_room_item_and_independent_region() -> None:
     from ..traversal_data import graph_items
     targets, sources, _ = production_catalog()
-    assert sources['statues_970']['items'] == ['Copy Ability Room Access']
+    assert sources['statues_970']['items'] == ['Copy Ability Room']
     assert 'unavailable' not in sources['statues_970']
     assert 'statues_970' in data.regions['REGION_COPY_ABILITY_ROOM/MAIN'].traversal['source_sets']
     checked = 0
@@ -197,12 +197,12 @@ def test_every_970_source_reference_uses_copy_room_item_and_independent_region()
                 assert graph.unavailable_reason is None
                 assert graph.access_region == 'REGION_COPY_ABILITY_ROOM/MAIN'
                 assert not graph.requires_all_hub_switches
-                assert all('Copy Ability Room Access' in p.requirements for p in graph.placements)
+                assert all('Copy Ability Room' in p.requirements for p in graph.placements)
                 owned = graph_items(graph)
                 assert all(graph.evaluate(SourcePolicy({'mode': 0}), owned, False).reaches(target)
                            for target in graph.required_targets)
                 assert not any(graph.evaluate(SourcePolicy({'mode': 0}),
-                                              owned - {'Copy Ability Room Access'}, False).reaches(target)
+                                              owned - {'Copy Ability Room'}, False).reaches(target)
                                for target in graph.required_targets)
     assert checked == 5
 

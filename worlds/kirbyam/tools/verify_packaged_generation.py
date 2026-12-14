@@ -148,7 +148,7 @@ def main() -> None:
     if args.copy_room_precollection:
         baseline = next(matrix_cases())[1]
         cases = [(index, {**baseline, 'room_sanity': index,
-                          'start_inventory': {'Copy Ability Room Access': 1}})
+                          'start_inventory': {'Copy Ability Room': 1}})
                  for index in range(2)]
     if args.current_features:
         cases = current_feature_cases()

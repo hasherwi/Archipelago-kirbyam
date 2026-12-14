@@ -9,7 +9,7 @@ import pytest
 from BaseClasses import CollectionState, MultiWorld
 
 from .. import check_accessibility
-from ..data import data
+from ..data import data, format_region_label
 from ..traversal import SourcePolicy
 from ..wheel_traversal import LOCAL_SOURCE_REGION, RACE, RACE_ENTRANCE, missile_graph
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
@@ -82,14 +82,17 @@ def test_generated_archive_and_tracker_respect_missile_race_exception(
             assert grant.guaranteed == ({"Missile"} if missile_route else {"Ice"})
 
         state = CollectionState(multiworld)
-        probe = SimpleNamespace(has=state.has, can_reach_region=lambda name, player: name == missile.access_region)
+        probe = SimpleNamespace(
+            has=state.has,
+            can_reach_region=lambda name, player: name == format_region_label(missile.access_region),
+        )
         assert gate.access_rule(probe) is (missile_route and not gating)
         unlock = world.create_item("Missile Ability")
         if missile_route and gating:
             assert unlock.advancement, "fill and Tracker must both account for the gated route"
         state.collect(unlock, prevent_sweep=True)
         assert gate.access_rule(probe) is missile_route
-        probe.can_reach_region = lambda name, player: name == RACE["region"]
+        probe.can_reach_region = lambda name, player: name == format_region_label(RACE["region"])
         assert not gate.access_rule(probe), "reaching the gate does not reach the source"
         if mode == 0:
             probe.can_reach_region = lambda name, player: name == LOCAL_SOURCE_REGION

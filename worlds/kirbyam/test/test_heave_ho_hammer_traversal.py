@@ -8,6 +8,7 @@ from BaseClasses import CollectionState, MultiWorld
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld, phone_traversal as p
+from ..data import format_region_label
 from ..traversal_data import graph_items
 from .support.source_policy import set_rule_test_policy
 from .test_traversal import policy
@@ -47,7 +48,8 @@ def test_heave_ho_hammer_requires_advanced_logic_gating_and_route_items(
         required.add("Hammer Ability")
 
     state = CollectionState(mw)
-    monkeypatch.setattr(state, "can_reach_region", lambda name, player: name == copy_graph.access_region)
+    copy_region = format_region_label(copy_graph.access_region)
+    monkeypatch.setattr(state, "can_reach_region", lambda name, player: name == copy_region)
     for item in required:
         state.collect(world.create_item(item), prevent_sweep=True)
 
@@ -60,9 +62,10 @@ def test_heave_ho_hammer_requires_advanced_logic_gating_and_route_items(
             assert not entrance.access_rule(state), f"Opening without {missing}"
             state.collect(world.create_item(missing), prevent_sweep=True)
 
-        # Bonkers 210 alternative without Copy Ability Room Access.
+        # Bonkers 210 alternative without Copy Ability Room.
         b_state = CollectionState(mw)
-        monkeypatch.setattr(b_state, "can_reach_region", lambda name, player: name == bonkers_graph.access_region)
+        bonkers_region = format_region_label(bonkers_graph.access_region)
+        monkeypatch.setattr(b_state, "can_reach_region", lambda name, player: name == bonkers_region)
         b_items = set(graph_items(bonkers_graph)) | ({"Hammer Ability"} if gating else set())
         for item in b_items:
             b_state.collect(world.create_item(item), prevent_sweep=True)
@@ -78,14 +81,16 @@ def test_bonkers_hammer_fails_closed_when_bonkers_does_not_grant_hammer(
     copy_graph, bonkers_graph = p.heave_ho_hammer_graphs(True)
 
     b_state = CollectionState(mw)
-    monkeypatch.setattr(b_state, "can_reach_region", lambda name, player: name == bonkers_graph.access_region)
+    bonkers_region = format_region_label(bonkers_graph.access_region)
+    monkeypatch.setattr(b_state, "can_reach_region", lambda name, player: name == bonkers_region)
     for item in graph_items(bonkers_graph) | {"Hammer Ability"}:
         b_state.collect(world.create_item(item), prevent_sweep=True)
     assert not entrance.access_rule(b_state)
 
     # Stock Copy Ability Room remains usable when reached (even with Phone absent).
     c_state = CollectionState(mw)
-    monkeypatch.setattr(c_state, "can_reach_region", lambda name, player: name == copy_graph.access_region)
+    copy_region = format_region_label(copy_graph.access_region)
+    monkeypatch.setattr(c_state, "can_reach_region", lambda name, player: name == copy_region)
     for item in graph_items(copy_graph) | {"Hammer Ability"}:
         c_state.collect(world.create_item(item), prevent_sweep=True)
     assert entrance.access_rule(c_state)

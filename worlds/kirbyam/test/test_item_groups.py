@@ -38,19 +38,19 @@ EXPECTED_GROUP_MEMBERS = {
         "Moonlight Mansion - Map",
     },
     "Vitality": {
-        "Carrot Castle - Vitality Counter",
-        "Olive Ocean - Vitality Counter",
-        "Radish Ruins - Vitality Counter",
-        "Candy Constellation - Vitality Counter",
+        "Vitality Counter #1",
+        "Vitality Counter #2",
+        "Vitality Counter #3",
+        "Vitality Counter #4",
     },
     "Unique": {
         "Mustard Mountain - Mirror Shard",  # Shards are also Unique
         "Rainbow Route - Map",
         "Sound Player",
-        "Carrot Castle - Vitality Counter",  # Vitality counters are also Unique
+        "Vitality Counter #1",  # Vitality counters are also Unique
     },
     "Filler": {
-        "1 Up",
+        "1-Up",
         "Small Food",
         "Energy Drink",
         "Hunk of Meat",
@@ -114,11 +114,11 @@ class TestItemGroupMembership:
         assert len(maps_group) == len(expected_maps), \
             "Maps group size should match map items in data"
 
-        # Vitality: 4 area-specific items
+        # Vitality: 9 numbered items
         assert len(ITEM_GROUPS.get("Vitality", set())) == 9, \
             "Vitality group should have 9 items"
-        assert "Candy Constellation - Vitality Counter" in ITEM_GROUPS.get("Vitality", set()), \
-            "Vitality group should include Candy Constellation - Vitality Counter"
+        assert "Vitality Counter #4" in ITEM_GROUPS.get("Vitality", set()), \
+            "Vitality group should include Vitality Counter #4"
         # Filler: 7 shipped filler items (1-Up plus consumables)
         assert len(ITEM_GROUPS.get("Filler", set())) == 7, \
             "Filler group should have 7 items (1-Up plus consumables)"
@@ -159,10 +159,10 @@ class TestItemGroupContracts:
         """Sound Player and Vitality Counters must be in Unique group."""
         unique_items = ITEM_GROUPS.get("Unique", set())
         assert "Sound Player" in unique_items, "Sound Player should be in Unique group"
-        assert "Carrot Castle - Vitality Counter" in unique_items, "Carrot Castle vitality item should be in Unique group"
-        assert "Olive Ocean - Vitality Counter" in unique_items, "Olive Ocean vitality item should be in Unique group"
-        assert "Radish Ruins - Vitality Counter" in unique_items, "Radish Ruins vitality item should be in Unique group"
-        assert "Candy Constellation - Vitality Counter" in unique_items, "Candy Constellation vitality item should be in Unique group"
+        assert "Vitality Counter #1" in unique_items, "Vitality Counter #1 should be in Unique group"
+        assert "Vitality Counter #2" in unique_items, "Vitality Counter #2 should be in Unique group"
+        assert "Vitality Counter #3" in unique_items, "Vitality Counter #3 should be in Unique group"
+        assert "Vitality Counter #4" in unique_items, "Vitality Counter #4 should be in Unique group"
 
     def test_no_life_group_in_canonical(self):
         """The 'Life' group should not be in canonical (was removed from contract)."""

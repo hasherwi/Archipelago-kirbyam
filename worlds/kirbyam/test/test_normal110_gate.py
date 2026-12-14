@@ -10,7 +10,7 @@ from Options import Accessibility
 
 from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import Node, Position, Route, compile_traversal_graph, reachable_positions
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -80,13 +80,13 @@ def test_installer_needs_independent_entry_and_preserves_base_rule(monkeypatch, 
     state = SimpleNamespace(base=True, has=lambda *_: False, can_reach_region=lambda *_: False)
     assert not target.access_rule(state)
     for wrong in (OWNER, 'REGION_RAINBOW_ROUTE/ROOM_1_06_UPPER', 'REGION_RAINBOW_ROUTE/ROOM_1_12'):
-        state.can_reach_region = lambda name, _, wrong=wrong: name == wrong
+        state.can_reach_region = lambda name, _, wrong=wrong: name == format_region_label(wrong)
         assert not target.access_rule(state)
-    state.can_reach_region = lambda name, _: name == UPSTREAM
+    state.can_reach_region = lambda name, _: name == format_region_label(UPSTREAM)
     assert target.access_rule(state)
     state.base = False
     assert not target.access_rule(state)
-    assert dependencies == [UPSTREAM]
+    assert dependencies == [format_region_label(UPSTREAM)]
 
 
 @pytest.mark.parametrize('witness,ability,source', [
@@ -178,15 +178,15 @@ def test_exact_history_projection_rejects_changed_accepted_addition(mutation):
 def test_actual_target_preserves_other_exits_checks_and_keys(gating, keys, room_sanity):
     world = make_world(0, gating, area_keys=keys, room_sanity=room_sanity)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, _: name == UPSTREAM
-    assert world.multiworld.get_entrance(f'{OWNER} -> {DESTINATION}', 1).access_rule(state)
+    state.can_reach_region = lambda name, _: name == format_region_label(UPSTREAM)
+    assert world.multiworld.get_entrance(format_entrance_label(OWNER, DESTINATION), 1).access_rule(state)
     for destination in (UPSTREAM, 'REGION_RAINBOW_ROUTE/ROOM_1_12'):
-        assert world.multiworld.get_entrance(f'{OWNER} -> {destination}', 1).access_rule(state)
-    assert all(loc.access_rule(state) for loc in world.multiworld.get_region(OWNER, 1).locations)
-    state.can_reach_region = lambda name, _: name == 'REGION_RAINBOW_ROUTE/ROOM_1_12'
-    assert not world.multiworld.get_entrance(f'{OWNER} -> {DESTINATION}', 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
+    assert all(loc.access_rule(state) for loc in world.multiworld.get_region(format_region_label(OWNER), 1).locations)
+    state.can_reach_region = lambda name, _: name == format_region_label('REGION_RAINBOW_ROUTE/ROOM_1_12')
+    assert not world.multiworld.get_entrance(format_entrance_label(OWNER, DESTINATION), 1).access_rule(state)
     area = world.multiworld.get_entrance(
-        'REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04', 1)
+        format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER', 'REGION_CABBAGE_CAVERN/ROOM_3_04'), 1)
     assert area.access_rule(state) is (not keys)
     state.collect(world.create_item('Cabbage Cavern - Area Key'), prevent_sweep=True)
     assert area.access_rule(state)

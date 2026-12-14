@@ -34,7 +34,7 @@
       - Life Wipeout Trap
       - Battery Drain Trap
       - Hub Teleport Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       no_extra_lives: 'false'
       enemy_health_multiplier: 318
       death_link: 'true'
@@ -152,7 +152,7 @@
       enable_traps: 'true'
       trap_fill_percentage: 64
       exclude_trap_types:
-      - Narcolepsy
+      - Narcolepsy Trap
       - Random Teleport Trap
       - Battery Drain Trap
       - Hub Teleport Trap
@@ -222,7 +222,7 @@
       - Battery Drain Trap
       - Bomb Trap
       - Health Down Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       - Hub Teleport Trap
       - Random Teleport Trap
       - Life Wipeout Trap
@@ -289,7 +289,7 @@
       exclude_trap_types:
       - Hub Teleport Trap
       - Life Down Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       - Bomb Trap
       - Health Down Trap
       no_extra_lives: 'true'
@@ -362,7 +362,7 @@
       - Hub Teleport Trap
       - Battery Drain Trap
       - Life Down Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       no_extra_lives: 'false'
       enemy_health_multiplier: 248
       death_link: 'false'
@@ -690,7 +690,7 @@
       trap_fill_percentage: 92
       exclude_trap_types:
       - Battery Drain Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       - Random Teleport Trap
       - Hub Teleport Trap
       - Life Down Trap
@@ -1115,7 +1115,7 @@
       - Bomb Trap
       - Health Down Trap
       - Hub Teleport Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       no_extra_lives: 'true'
       enemy_health_multiplier: 293
       death_link: 'true'
@@ -1640,7 +1640,7 @@
       - Random Teleport Trap
       - Health Down Trap
       - Bomb Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       - Hub Teleport Trap
       no_extra_lives: 'true'
       enemy_health_multiplier: 128

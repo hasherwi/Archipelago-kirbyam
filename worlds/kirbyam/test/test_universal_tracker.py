@@ -11,6 +11,7 @@ from NetUtils import NetworkItem
 from test.general import setup_multiworld, gen_steps
 from worlds.AutoWorld import call_all
 from .. import KirbyAmWorld
+from ..data import format_entrance_key, format_region_label
 from ..options import KirbyAmOptions
 
 
@@ -43,7 +44,7 @@ def test_roundtrip_resolved_options_graph_inventory_and_progression(mode, rooms,
         'start_with_all_maps': 1, 'ability_gating': 1,
     })
     slot = json.loads(json.dumps(original.worlds[1].fill_slot_data()))
-    assert slot["tracker"]["version"] == 2
+    assert slot["tracker"]["version"] == 3
     rebuilt = reconstruct(slot)
     a, b = original.worlds[1], rebuilt.worlds[1]
     for name in KirbyAmOptions.__annotations__:
@@ -67,15 +68,15 @@ def test_roundtrip_resolved_options_graph_inventory_and_progression(mode, rooms,
             assert snapshot(original, received) == snapshot(rebuilt, received)
 
 
-@pytest.mark.parametrize("version", [None, 1, 99, True, 2.0, "2"])
+@pytest.mark.parametrize("version", [None, 1, 2, 99, True, 3.0, "3"])
 def test_unsupported_tracker_versions_are_rejected(version):
     with pytest.raises(ValueError, match="Update the KirbyAM APWorld and generate a new seed"):
         KirbyAmWorld.interpret_slot_data({"tracker": {"version": version}})
 
 
 @pytest.mark.parametrize("slot", [
-    {}, {"tracker": None}, {"tracker": {"version": 2, "options": []}},
-    {"tracker": {"version": 2, "options": {}}},
+    {}, {"tracker": None}, {"tracker": {"version": 3, "options": []}},
+    {"tracker": {"version": 3, "options": {}}},
 ])
 def test_missing_or_malformed_tracker_data_fails_explicitly(slot):
     with pytest.raises(ValueError, match="tracker|Tracker"):
@@ -215,7 +216,7 @@ def test_tracker_schema_distinguishes_fixed_copy_room_statues(mode):
         "area_keys": 0,
     })
     slot = json.loads(json.dumps(original.worlds[1].fill_slot_data()))
-    assert slot["tracker"]["version"] == 2
+    assert slot["tracker"]["version"] == 3
     legacy = json.loads(json.dumps(slot))
     legacy["tracker"]["version"] = 1
     with pytest.raises(ValueError, match="Update the KirbyAM APWorld and generate a new seed"):
@@ -227,7 +228,7 @@ def test_tracker_schema_distinguishes_fixed_copy_room_statues(mode):
     for mw in (original, restored):
         world = mw.worlds[1]
         state = CollectionState(mw)
-        access = "Copy Ability Room Access"
+        access = "Copy Ability Room"
         for item in (graph_items(wheel_graph(True)) - {access}) | {"Wheel Ability"}:
             state.collect(world.create_item(item), prevent_sweep=True)
         entrance = mw.get_entrance(RACE_ENTRANCE, 1)
@@ -306,12 +307,12 @@ Kirby & The Amazing Mirror:
   area_keys: true
   ability_gating: {str(mode != "off").lower()}
   exclude_locations:
-    - Rainbow Route 1-06 (Lower) - Small Chest
+    - Rainbow Route Room 06 (Lower) - Small Chest
   start_inventory:
     Sword Ability: 2
     Phone a Friend: 1
     Cell Phone Battery: 2
-    Copy Ability Room Access: 1
+    Copy Ability Room: 1
     Moonlight Mansion - Hub Connection: 1
 ''')
     monkeypatch.setattr(sys, 'argv', ['Generate.py', '--player_files_path', str(players), '--seed', '1054'])
@@ -369,10 +370,10 @@ Kirby & The Amazing Mirror:
     core.hide_excluded = True
     core.set_missing_locations({loc.address for loc in original.get_locations() if loc.address is not None})
     result = core.updateTracker()
-    assert 'Rainbow Route 1-06 (Lower) - Small Chest' not in result.in_logic_locations
+    assert 'Rainbow Route Room 06 (Lower) - Small Chest' not in result.in_logic_locations
     core.hide_excluded = False
     result = core.updateTracker()
-    assert 'Rainbow Route 1-06 (Lower) - Small Chest' in result.in_logic_locations
+    assert 'Rainbow Route Room 06 (Lower) - Small Chest' in result.in_logic_locations
 
 
 @pytest.mark.parametrize("key", ["enemy_copy_ability_policy", "goal_configured_area_boss_key",
@@ -460,8 +461,9 @@ def test_beam_gate_matches_the_seed_not_the_current_catalog(legacy):
         slot["ability_gateable_abilities"].remove("Beam")
     world = reconstruct(slot).worlds[1]
     state = CollectionState(world.multiworld)
-    edge = world.multiworld.get_entrance(EDGE, 1)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    edge = world.multiworld.get_entrance(format_entrance_key(EDGE), 1)
+    upstream_label = format_region_label(UPSTREAM)
+    state.can_reach_region = lambda name, player: name == upstream_label
     assert edge.access_rule(state) is legacy
     state.collect(world.create_item("Beam Ability"), prevent_sweep=True)
     assert edge.access_rule(state)

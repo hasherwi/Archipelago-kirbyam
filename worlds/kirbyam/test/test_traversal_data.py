@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import pytest
 
+from ..data import format_entrance_label, format_region_label
 from ..traversal import CAPABILITY_ABILITIES, Grant, SourcePolicy
 from ..traversal_data import (
     compile_room_graph, load_room_traversal, room_traversal_graph, room_traversal_target, room_traversal_targets,
@@ -519,7 +520,7 @@ def test_candy_east_smash_witness_requires_real_statue_and_independent_hub(
     ):
         state = cast(Any, SimpleNamespace(
             has=lambda item, player: permission and item == "Smash Ability",
-            can_reach_region=lambda name, player: hub_access and name == hub,
+            can_reach_region=lambda name, player: hub_access and name == format_region_label(hub),
         ))
         rule = witness_access_rule(
             SimpleNamespace(player=1), SourcePolicy(sources, include_statues=statues),
@@ -555,8 +556,9 @@ def test_candy_east_smash_peg_matches_tracker(approach_room: str, destination: s
     )
 
     for world in (generated, rebuilt):
-        peg = next(entrance for entrance in world.multiworld.get_region(approach, 1).exits
-                   if entrance.connected_region is not None and entrance.connected_region.name == prefix + destination)
+        peg = next(entrance for entrance in world.multiworld.get_region(format_region_label(approach), 1).exits
+                   if entrance.connected_region is not None
+                   and entrance.connected_region.name == format_region_label(prefix + destination))
         for items, hub_access, expected in (
             (("Smash Ability",), True, True),
             ((), True, False),
@@ -567,7 +569,8 @@ def test_candy_east_smash_peg_matches_tracker(approach_room: str, destination: s
                 state.collect(world.create_item(item), prevent_sweep=True)
             # Isolate the witnessed Candy source from external Stone/Hub routes.
             state_at_peg = cast(Any, SimpleNamespace(
-                has=state.has, can_reach_region=lambda name, player: name == hub and hub_access,
+                has=state.has,
+                can_reach_region=lambda name, player: name == format_region_label(hub) and hub_access,
             ))
             assert peg.access_rule(state_at_peg) is expected
 
@@ -621,9 +624,10 @@ def _assert_candy_east_sound_player_side(
     assert peg_press.opens == target and peg_press.target in hammer.required_targets
     assert not graph_items(hammer)
 
-    def reach(items: frozenset[str], room: str = hub) -> Any:
+    def reach(items: frozenset[str], room: str | None = None) -> Any:
+        resolved_room = format_region_label(hub) if room is None else room
         return SimpleNamespace(has=lambda name, player: name in items,
-                               can_reach_region=lambda name, player: name == room)
+                               can_reach_region=lambda name, player: name == resolved_room)
 
     owned = frozenset({"Hammer Ability"})
     for multiworld in worlds:
@@ -634,8 +638,10 @@ def _assert_candy_east_sound_player_side(
         assert resolver.grant(statue.source_key, lambda _: True).guaranteed == {"Hammer"}
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960304)
         assert chest.parent_region is not None
-        assert chest.parent_region.name == prefix + "ROOM_9_CHEST_1"
-        peg = multiworld.get_entrance(prefix + "ROOM_9_06 -> " + chest.parent_region.name, 1)
+        assert chest.parent_region.name == format_region_label(prefix + "ROOM_9_CHEST_1")
+        peg = multiworld.get_entrance(
+            format_entrance_label(prefix + "ROOM_9_06", prefix + "ROOM_9_CHEST_1"), 1,
+        )
         assert peg.can_reach(state) and chest.can_reach(state)
         assert peg.access_rule(reach(owned))
         assert not peg.access_rule(reach(owned, chest.parent_region.name))
@@ -647,7 +653,7 @@ def _assert_candy_east_sound_player_side(
         with monkeypatch.context() as cut:
             cut.setattr(peg, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
-            assert independent.can_reach_region(hub, 1)
+            assert independent.can_reach_region(format_region_label(hub), 1)
             assert 3960304 not in checks and not chest.can_reach(independent)
 
         for wrong in (SourcePolicy(raw, include_statues=False), policy(1, statues=True, pool=["Smash"]),
@@ -697,9 +703,10 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(
     assert peg_press.capability == "peg" and peg_press.allowed_abilities == frozenset({"Hammer"})
     assert peg_press.opens == target and peg_press.target in graph.required_targets
 
-    def reach(items: frozenset[str], room: str = hub) -> Any:
+    def reach(items: frozenset[str], room: str | None = None) -> Any:
+        resolved_room = format_region_label(hub) if room is None else room
         return SimpleNamespace(has=lambda name, player: name in items,
-                               can_reach_region=lambda name, player: name == room)
+                               can_reach_region=lambda name, player: name == resolved_room)
 
     owned = frozenset({"Hammer Ability"})
     for multiworld in (original, tracker):
@@ -711,8 +718,10 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(
         assert resolver.grant("STATUE:35390E", lambda _: True).guaranteed == {"Cupid"}
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960304)
         assert chest.parent_region is not None
-        assert chest.parent_region.name == prefix + "ROOM_9_CHEST_1"
-        peg = multiworld.get_entrance(prefix + "ROOM_9_06 -> " + chest.parent_region.name, 1)
+        assert chest.parent_region.name == format_region_label(prefix + "ROOM_9_CHEST_1")
+        peg = multiworld.get_entrance(
+            format_entrance_label(prefix + "ROOM_9_06", prefix + "ROOM_9_CHEST_1"), 1,
+        )
         assert peg.can_reach(state) and chest.can_reach(state)
         # Seed 460 can also have a usable Rocky in the main room. Suppress
         # other grants here to isolate the actual installed Cupie branch.
@@ -747,7 +756,7 @@ def test_candy_lower_fixed_cupie_hammer_reaches_sound_player(
         with monkeypatch.context() as cut:
             cut.setattr(peg, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
-            assert independent.can_reach_region(hub, 1)
+            assert independent.can_reach_region(format_region_label(hub), 1)
             assert 3960304 not in checks and not chest.can_reach(independent)
 
 
@@ -781,17 +790,22 @@ def _assert_candy_east_vitality_side(
         raw = world._enemy_copy_ability_policy
         resolver = SourcePolicy.for_world(world, raw)
         assert resolver.grant(statue.source_key, lambda _: True).guaranteed == {"Hammer"}
-        peg = multiworld.get_entrance(prefix + "ROOM_9_08 -> " + prefix + "ROOM_9_09", 1)
+        peg = multiworld.get_entrance(
+            format_entrance_label(prefix + "ROOM_9_08", prefix + "ROOM_9_09"), 1,
+        )
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960303)
         assert chest.parent_region is not None
-        assert chest.parent_region.name == prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_09"
+        assert chest.parent_region.name == format_region_label(
+            prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_09"
+        )
         assert peg.can_reach(state) and chest.can_reach(state)
         owned = items | {"Hammer Ability"}
 
-        def reach(items: frozenset[str], room: str = central) -> Any:
+        def reach(items: frozenset[str], room: str | None = None) -> Any:
+            resolved_room = format_region_label(central) if room is None else room
             return SimpleNamespace(
                 has=lambda name, player: name in items,
-                can_reach_region=lambda name, player: name == room,
+                can_reach_region=lambda name, player: name == resolved_room,
             )
         assert peg.access_rule(reach(owned))
         for missing in items:
@@ -808,9 +822,9 @@ def _assert_candy_east_vitality_side(
         with monkeypatch.context() as cut:
             cut.setattr(peg, "access_rule", lambda _: False)
             isolated, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
-            assert isolated.can_reach_region(central, 1)
+            assert isolated.can_reach_region(format_region_label(central), 1)
             other_side = prefix + "ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_01"
-            assert isolated.can_reach_region(other_side, 1)
+            assert isolated.can_reach_region(format_region_label(other_side), 1)
             assert 3960303 not in checks and not chest.can_reach(isolated)
 
 
@@ -884,32 +898,32 @@ def test_candy_east_fixed_smash_room_visit_does_not_require_sound_player_award(
         assert policy.grant(source.source_key, lambda _: True).guaranteed == {"Smash"}
         state, reached, goal = _swept_state(multiworld)  # type: ignore[no-untyped-call]
         assert (reached, goal) == (checks, True)
-        assert state.can_reach_region(hub, 1)
-        entrance = multiworld.get_entrance(f"{approach} -> {destination}", 1)
+        assert state.can_reach_region(format_region_label(hub), 1)
+        entrance = multiworld.get_entrance(format_entrance_label(approach, destination), 1)
         assert entrance.can_reach(state)
         named = {loc.address: loc for loc in multiworld.get_locations(1)}
         sound = named[sound_id]
-        assert sound.parent_region is not None and sound.parent_region.name == destination
+        assert sound.parent_region is not None and sound.parent_region.name == format_region_label(destination)
         if rooms:
             visit = named[visit_id]
-            assert visit.parent_region is not None and visit.parent_region.name == destination and visit is not sound
+            assert visit.parent_region is not None and visit.parent_region.name == format_region_label(destination) and visit is not sound
             with monkeypatch.context() as no_chest:
                 no_chest.setattr(sound, "access_rule", lambda _: False)
                 assert visit.can_reach(state) and not sound.can_reach(state)
             with monkeypatch.context() as no_peg:
                 no_peg.setattr(entrance, "access_rule", lambda _: False)
                 separate, blocked, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
-                assert separate.can_reach_region(hub, 1)
+                assert separate.can_reach_region(format_region_label(hub), 1)
                 assert not {visit_id, sound_id} & blocked
         rule = witness_access_rule(world, policy, (graph,), bool(gating), retries=False, advanced=False)
         proxy = cast(Any, SimpleNamespace(
             has=lambda item, _: item == "Smash Ability",
-            can_reach_region=lambda region, _: region == hub,
+            can_reach_region=lambda region, _: region == format_region_label(hub),
         ))
         assert rule(proxy)
-        proxy.can_reach_region = lambda region, _: region == destination
+        proxy.can_reach_region = lambda region, _: region == format_region_label(destination)
         assert not rule(proxy)
-        proxy.can_reach_region = lambda region, _: region == hub
+        proxy.can_reach_region = lambda region, _: region == format_region_label(hub)
         proxy.has = lambda *_: False
         assert rule(proxy) is not bool(gating)
         for edge in graph.routes:

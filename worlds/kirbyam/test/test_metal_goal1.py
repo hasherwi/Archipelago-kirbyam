@@ -13,7 +13,7 @@ from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
 from .. import traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy, TraversalGraph
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world
@@ -128,7 +128,7 @@ def test_real_world_rule_is_local_to_chest_not_goal_door(gating: int) -> None:
     state.collect(world.create_item("Smash Ability"), prevent_sweep=True)
     assert target.access_rule(state)
     assert not target.can_reach(state)  # This witness never grants entry to the room.
-    exit_ = world.multiworld.get_entrance(OWNER + " -> REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", 1)
+    exit_ = world.multiworld.get_entrance(format_entrance_label(OWNER, "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"), 1)
     assert exit_.access_rule(CollectionState(world.multiworld))
 
 
@@ -175,9 +175,9 @@ def test_smash_unlock_in_its_own_chest_cannot_collect_itself() -> None:
     target.place_locked_item(world.create_item("Smash Ability"))
     # Isolate the local check from unrelated world-entry requirements. Actual
     # source policy and installed chest access rule are unchanged.
-    multiworld.get_region("Menu", 1).connect(multiworld.get_region(OWNER, 1))
+    multiworld.get_region("Menu", 1).connect(multiworld.get_region(format_region_label(OWNER), 1))
     state = CollectionState(multiworld)
-    assert state.can_reach_region(OWNER, 1)
+    assert state.can_reach_region(format_region_label(OWNER), 1)
     assert not state.has("Smash Ability", 1)
     state.sweep_for_advancements(locations=[target])
     assert not state.has("Smash Ability", 1)
@@ -224,15 +224,15 @@ def test_generation_tracker_require_master_hand_before_the_metal(
     for multiworld in (generated, reconstruct(slot)):
         world = multiworld.worlds[1]
         chest = multiworld.get_location(data.locations[LOCATION].label, 1)
-        owner = multiworld.get_region(OWNER, 1)
+        owner = multiworld.get_region(format_region_label(OWNER), 1)
         state = CollectionState(multiworld)
-        assert not state.can_reach_region(OWNER, 1)
+        assert not state.can_reach_region(format_region_label(OWNER), 1)
 
         # Supply only entry to Rainbow Goal Room 1; retain the installed chest
         # rule, upstream game logic and actual vanilla Master Hand grant.
         multiworld.get_region("Menu", 1).connect(owner)
         state = CollectionState(multiworld)
-        assert state.can_reach_region(OWNER, 1)
+        assert state.can_reach_region(format_region_label(OWNER), 1)
         assert not chest.can_reach(state)
         state.collect(world.create_item("Smash Ability"), prevent_sweep=True)
         assert not state.has("Burning Ability", 1)  # Do not enable the distinct statue witness.
@@ -281,11 +281,11 @@ def test_short_fixed_sparky_burning_source_matches_generator_and_tracker(tmp_pat
         assert any(pos.node == bank.target and pos.carried_room_transitions == 1 for pos in result.positions)
         rule = rules.witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
         state = SimpleNamespace(has=lambda name, player: name == permission,
-                                can_reach_region=lambda region, player: region == access)
+                                can_reach_region=lambda region, player: region == format_region_label(access))
         assert rule(state)
-        state.can_reach_region = lambda name, player: name == OWNER
+        state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
         assert not rule(state)
-        state.can_reach_region = lambda name, player: name == access
+        state.can_reach_region = lambda name, player: name == format_region_label(access)
         state.has = lambda *args: False
         assert rule(state) is not bool(gating)
         for missing in (defeat, bank):
@@ -298,7 +298,7 @@ def test_short_fixed_sparky_burning_source_matches_generator_and_tracker(tmp_pat
         with monkeypatch.context() as cut:
             cut.setattr(chest, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)
-            assert independent.can_reach_region(access, 1) and 3960581 not in checks
+            assert independent.can_reach_region(format_region_label(access), 1) and 3960581 not in checks
 
 
 
@@ -343,11 +343,13 @@ def test_short_fixed_first_rocky_hammer_matches_generator_and_tracker(tmp_path, 
         assert any(pos.node == bank.target and pos.carried_room_transitions == 3 for pos in result.positions)
         rule = rules.witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
         state = SimpleNamespace(has=lambda name, player: name == permission,
-                                can_reach_region=lambda region, player: region == access)
+                                can_reach_region=lambda region, player: region == format_region_label(access))
         assert rule(state)
-        state.can_reach_region = lambda region, player: region in {OWNER, "REGION_RAINBOW_ROUTE/ROOM_1_08"}
+        state.can_reach_region = lambda region, player: region in {
+            format_region_label(OWNER), format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_08"),
+        }
         assert not rule(state)
-        state.can_reach_region = lambda region, player: region == access
+        state.can_reach_region = lambda region, player: region == format_region_label(access)
         state.has = lambda *args: False
         assert rule(state) is not bool(gating)
         for missing in (defeat, bank):
@@ -357,15 +359,15 @@ def test_short_fixed_first_rocky_hammer_matches_generator_and_tracker(tmp_path, 
                       policy(2, pool=["Hammer"], weight=100)):
             assert not graph.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches(bank.target)
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960581)
-        entry = multiworld.get_entrance("REGION_RAINBOW_ROUTE/ROOM_1_08 -> " + access, 1)
+        entry = multiworld.get_entrance(format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_08", access), 1)
         with monkeypatch.context() as cut:
             cut.setattr(chest, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)
-            assert independent.can_reach_region(access, 1) and 3960581 not in checks
+            assert independent.can_reach_region(format_region_label(access), 1) and 3960581 not in checks
         with monkeypatch.context() as cut:
             cut.setattr(entry, "access_rule", lambda _: False)
             cut_state, _, _ = _swept_state(multiworld)
-            assert not cut_state.can_reach_region(access, 1) and not rule(cut_state)
+            assert not cut_state.can_reach_region(format_region_label(access), 1) and not rule(cut_state)
 
 
 def test_short_fixed_first_flamer_burning_shares_suffix_but_not_source():

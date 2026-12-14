@@ -7,14 +7,15 @@ import pytest
 from BaseClasses import CollectionState
 
 from ..ability_randomization import build_enemy_copy_ability_policy
+from ..data import format_region_label
 from ..traversal import Grant, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph
 from ..wheel_traversal import RACE_ENTRANCE
 from .test_mini_traversal import make_world
 
 CASES = [('wheel_108_chest', 'chest', 'Wheel'), ('peg_149_35_18', 'target', 'Smash')]
-ITEM = 'Copy Ability Room Access'
-ROOM = 'REGION_COPY_ABILITY_ROOM/MAIN'
+ITEM = 'Copy Ability Room'
+ROOM = format_region_label('REGION_COPY_ABILITY_ROOM/MAIN')
 
 
 @pytest.mark.parametrize('target_id,target,ability', CASES)
@@ -66,7 +67,7 @@ def test_installed_copy_sources_need_independent_access_permission_and_actual_gr
     for name in graph_items(graph) | {ability + ' Ability'}:
         state.collect(world.create_item(name), prevent_sweep=True)
     rule_target = (world.multiworld.get_entrance(RACE_ENTRANCE, 1) if target == 'chest' else
-                   world.multiworld.get_location('Moonlight Mansion 2-20 - Small Chest', 1))
+                   world.multiworld.get_location('Moonlight Mansion Room 20 - Small Chest', 1))
     with patch.object(state, 'can_reach_region', return_value=False):
         assert not rule_target.access_rule(state)
     with patch.object(state, 'can_reach_region', side_effect=lambda region, player: region == ROOM):

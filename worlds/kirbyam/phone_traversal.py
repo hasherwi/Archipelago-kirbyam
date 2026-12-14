@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from BaseClasses import ItemClassification
 from Options import OptionError
 
-from .data import LocationCategory, data, load_json_data
+from .data import LocationCategory, data, format_entrance_label, format_region_label, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
 from .options import AbilityGating, AbilityRandomizationMode
 
@@ -165,11 +165,13 @@ def _charge_data() -> PhoneChargeData:
 _PHONE_DATA = _charge_data()
 _WITNESS = _PHONE_DATA.witness
 PHONE, BATTERY = _PHONE_DATA.phone, _PHONE_DATA.battery
-MAIN, POCKET, PHONE_CHECK = _PHONE_DATA.main, _PHONE_DATA.pocket, _PHONE_DATA.check
+MAIN = format_region_label(_PHONE_DATA.main)
+POCKET = format_region_label(_PHONE_DATA.pocket)
+PHONE_CHECK = _PHONE_DATA.check
 EAST_HUB, MOONLIGHT_KEY = _WITNESS.hub_connection, _WITNESS.area_key
-SOURCE_REGION = _WITNESS.source_region
+SOURCE_REGION = format_region_label(_WITNESS.source_region)
 _REFILL_CATEGORY = LocationCategory.GOAL_GAME
-ENTRANCE = f"{MAIN} -> {POCKET}"
+ENTRANCE = format_entrance_label(_PHONE_DATA.main, _PHONE_DATA.pocket)
 
 
 _ALTERNATIVES_BY_CHECK = {alt.check: alt for alt in _PHONE_DATA.alternatives}
@@ -501,7 +503,7 @@ def install_phone_rules(world: Any) -> None:
         add_rule(entrance, lambda state: phone_rule(state) or hammer_rule(state))
         for graph in hammer_graphs:
             for region_name in graph_access_regions(graph):
-                dependencies.add(mw.get_region(region_name, player))
+                dependencies.add(mw.get_region(format_region_label(region_name), player))
     else:
         add_rule(entrance, phone_rule)
     for region in sorted(dependencies, key=lambda region: region.name):

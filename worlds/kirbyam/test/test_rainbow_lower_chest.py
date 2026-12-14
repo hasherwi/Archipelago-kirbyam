@@ -3,7 +3,7 @@ import pytest
 from BaseClasses import CollectionState
 from test.general import setup_multiworld
 from .. import KirbyAmWorld
-from ..data import data, load_json_data
+from ..data import data, format_region_label, load_json_data
 from ..wheel_traversal import RACE_ENTRANCE
 
 KEY = 'MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER'  # Preserve the existing slot-data key.
@@ -14,7 +14,7 @@ def test_native_chest_identity_and_compartment():
     chest = data.locations[KEY]
     assert chest.location_id == 3960567
     assert chest.parent_region == PREFIX + 'LOWER_CHEST'
-    assert chest.label == 'Rainbow Route 1-06 (Lower) - Small Chest'
+    assert chest.label == 'Rainbow Route Room 06 (Lower) - Small Chest'
     locations = load_json_data('locations.json')
     assert locations[KEY]['source_rom_offset'] == '0x008B7288'
     recovery = load_json_data('chest_recovery.json')
@@ -49,12 +49,12 @@ def test_upper_entry_hub_receipts_and_alternate_routes(room_sanity, ability_gati
     def assert_lower_path(state):
         # This regression checks entry topology. The new source-aware speed rule
         # separately requires obtainable Wheel, rather than a hub receipt alone.
-        assert mw.get_region(PREFIX + 'LOWER_MID', 1).can_reach(state)
+        assert mw.get_region(format_region_label(PREFIX + 'LOWER_MID'), 1).can_reach(state)
         speed_rule = mw.get_entrance(RACE_ENTRANCE, 1).access_rule
         assert chest.can_reach(state) == speed_rule(state)
 
     empty = state_with([])
-    assert mw.get_region(PREFIX + 'UPPER', 1).can_reach(empty)
+    assert mw.get_region(format_region_label(PREFIX + 'UPPER'), 1).can_reach(empty)
     assert not chest.can_reach(empty)
     assert not chest.can_reach(state_with(['Moonlight Mansion - Hub Connection']))
     for direction in ('East', 'West', 'North'):

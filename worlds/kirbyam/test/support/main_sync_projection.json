@@ -10002,6 +10002,50 @@
               "main": []
             }
           ]
+        },
+        {
+          "reason": "Decouple shard item-to-bit mapping from Boss Defeat display labels (#1150).",
+          "previous_sha256": "eed230b272167a176e84dde30042be32d8a8d064bc3fdadd63e9b3aa23b0d714",
+          "integrated_sha256": "0eb241fdaf6a17da04de298be8ebe600ef841189fc0735def6cf9f049dde9952",
+          "reverse_slices": [
+            {
+              "start": 208,
+              "stop": 227,
+              "current": [
+                "\n",
+                "\n",
+                "def _build_shard_item_id_to_bit() -> dict[int, int]:\n",
+                "    \"\"\"Map Mirror Shard item IDs to the bit index of their corresponding boss defeat.\"\"\"\n",
+                "    mapping: dict[int, int] = {}\n",
+                "    for item_key, item_id in data.item_key_to_id.items():\n",
+                "        if not item_key.startswith(\"SHARD_\"):\n",
+                "            continue\n",
+                "        item = data.items.get(item_id)\n",
+                "        if item is None or \"Shards\" not in item.tags:\n",
+                "            continue\n",
+                "        boss_loc = data.locations.get(f\"BOSS_DEFEAT_{item_key.removeprefix('SHARD_')}\")\n",
+                "        if boss_loc is None or boss_loc.bit_index is None:\n",
+                "            continue\n",
+                "        mapping[item_id] = boss_loc.bit_index\n",
+                "    return mapping\n",
+                "\n",
+                "\n",
+                "_SHARD_ITEM_ID_TO_BIT: dict[int, int] = _build_shard_item_id_to_bit()\n"
+              ],
+              "main": [
+                "_BOSS_DEFEAT_LABEL_TO_BIT: dict[str, int] = {\n",
+                "    loc.label.split(\" - \", 1)[0].strip().lower(): loc.bit_index\n",
+                "    for loc in data.locations.values()\n",
+                "    if loc.category == LocationCategory.BOSS_DEFEAT and loc.bit_index is not None and isinstance(loc.label, str)\n",
+                "}\n",
+                "_SHARD_ITEM_ID_TO_BIT: dict[int, int] = {\n",
+                "    item.item_id: _BOSS_DEFEAT_LABEL_TO_BIT[item.label.split(\" - \", 1)[0].strip().lower()]\n",
+                "    for item in data.items.values()\n",
+                "    if \"Shards\" in item.tags and item.label.split(\" - \", 1)[0].strip().lower() in _BOSS_DEFEAT_LABEL_TO_BIT\n",
+                "}\n"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -11280,6 +11324,22 @@
               "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/MAIN\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GOAL_ROOM_COUNT\"}"
             ],
             "main": []
+          }
+        ]
+      },
+      {
+        "integrated_sha256": "94c9454602fa18c686ce9ede4edbf7265e8f42f82fb5de6bbf3e0af64ea744e2",
+        "previous_sha256": "ffbdaee20f97cf237fafc18a7c18a3bb55370f6e1ac6188b12e557ad05dbf23a",
+        "reverse_slices": [
+          {
+            "start": 1121,
+            "stop": 1122,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\",\"requirement\":{\"item\":\"Copy Ability Room\"},\"room_sanity\":false,\"target\":\"REGION_COPY_ABILITY_ROOM/MAIN\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\",\"requirement\":{\"item\":\"Copy Ability Room Access\"},\"room_sanity\":false,\"target\":\"REGION_COPY_ABILITY_ROOM/MAIN\"}"
+            ]
           }
         ]
       }

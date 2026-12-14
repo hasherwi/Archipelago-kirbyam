@@ -59,9 +59,9 @@ def test_world_and_copy_room_share_subtype_not_grant_or_retry_policy(mode):
     key = "STATUE:3538FC"  # Beam sculpture, world policy replaces with UFO.
     graph = TraversalGraph((Node("outside", 190), Node("copy", 970)), (),
                            (Placement("outside", key, renewable=True, retry_evidence="world retouch"),
-                            Placement("copy", key, frozenset({"Copy Ability Room Access"}), renewable=True)),
+                            Placement("copy", key, frozenset({"Copy Ability Room"}), renewable=True)),
                            (Position("outside"), Position("copy")), frozenset())
-    owned = frozenset({"Copy Ability Room Access", "Beam Ability", "UFO Ability"})
+    owned = frozenset({"Copy Ability Room", "Beam Ability", "UFO Ability"})
     combined = graph.evaluate(policy, owned, True, allow_documented_retries=True)
     assert any(p.node == "outside" and p.equipped == "UFO" for p in combined.positions)
     assert any(p.node == "copy" and p.equipped == "Beam" for p in combined.positions)

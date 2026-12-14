@@ -36,14 +36,14 @@ def test_wall_separates_arrival_sides_until_received(entry):
         assert regions[MAIN].can_reach(state)
         assert not regions[LEFT].can_reach(state)
         assert not regions[CARROT].can_reach(state)
-    state.collect(world.create_item('Radish Ruins 8-12 - Lever Wall'), prevent_sweep=True)
+    state.collect(world.create_item('Radish Ruins Room 12 - Lever Wall'), prevent_sweep=True)
     assert all(regions[name].can_reach(state) for name in names)
 
 
 def test_lever_and_activation_remain_on_radish_side():
     assert 'LEVER_RADISH_RUINS_8_12' in data.regions[MAIN].locations
     assert 'LEVER_RADISH_RUINS_8_12' not in data.regions[LEFT].locations
-    assert any(event.name == 'Activate Lever - Radish Ruins 8-12' for event in data.regions[MAIN].events)
+    assert any(event.name == 'Activate Lever - Radish Ruins Room 12' for event in data.regions[MAIN].events)
     assert not data.regions[LEFT].events
     assert LEFT in data.regions[CARROT].exits
     assert MAIN not in data.regions[CARROT].exits

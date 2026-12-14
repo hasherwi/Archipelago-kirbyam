@@ -16,6 +16,7 @@ from test.param import classvar_matrix
 
 from Options import Accessibility
 from worlds.kirbyam import traversal_rules
+from worlds.kirbyam.data import format_region_label
 from worlds.kirbyam.tools import build_ranged_completion_status as status_tool
 from worlds.kirbyam.tools.build_ranged_target_coverage import ROOT
 from worlds.kirbyam.conditional_routes import CANDY_FUSE as candy912_fuse
@@ -133,7 +134,7 @@ class TestRangedCompletionContract(unittest.TestCase):
                 self.assertTrue(traversal_rules.target_applies(target, policy))
                 self.assertEqual(installer_probe(target, policy, area_keys=keys), (True, False))
             policy = PUBLIC["full_live_normal100"]
-            access = frozenset({CENTRAL_REGION})
+            access = frozenset({format_region_label(CENTRAL_REGION)})
             self.assertEqual(installer_probe(target, policy, area_keys=keys, owned=owned,
                                              reachable=access), (True, True))
             self.assertEqual(installer_probe(target, policy, area_keys=keys, owned=owned), (True, False))
@@ -148,10 +149,12 @@ class TestRangedCompletionContract(unittest.TestCase):
         row = next(row for row in REPORT["targets"] if row["id"] == target["id"])
         self.assertEqual(row["witnesses"], ["upper_left_entry", "upper_left_normal_slide"])
         self.assertEqual(CONTRACT["policy_fallback_targets"], [])
-        access = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT"})
-        wrong = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_27",
-                           "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT",
-                           "REGION_RAINBOW_ROUTE/ROOM_1_28"})
+        access = frozenset({format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT")})
+        wrong = frozenset({
+            format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_27"),
+            format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT"),
+            format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_28"),
+        })
         for keys in (False, True):
             for policy in (*PUBLIC.values(), *SYNTHETIC.values()):
                 self.assertEqual(installer_probe(target, policy, area_keys=keys, reachable=access), (True, True))
@@ -159,7 +162,7 @@ class TestRangedCompletionContract(unittest.TestCase):
 
     def test_mustard_map_local_fire_requires_its_independent_approach_and_permission(self) -> None:
         target = TARGETS["switch_310_mustard_map"]
-        approach = frozenset({"REGION_RAINBOW_ROUTE/ROOM_1_HUB_4"})
+        approach = frozenset({format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_HUB_4")})
         owned = frozenset({"Fire Ability"})
         policy = SYNTHETIC["singleton_Fire"]
         for keys in (False, True):

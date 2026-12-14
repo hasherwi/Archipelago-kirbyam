@@ -149,7 +149,7 @@ def test_full_generation_phone_progression(
         assert not state.has("Phone a Friend", 1)
         assert phones[0].can_reach(state)
     chalk = multiworld.get_location(data.locations["MINOR_CHEST_SPRAY_PAINT_14"].label, 1)
-    assert chalk.parent_region.name.endswith("ROOM_2_GOAL_2_UPPER_LEFT")
+    assert chalk.parent_region.name == "Moonlight Mansion - Goal Room 2 (Upper Left)"
 
 
 @pytest.mark.parametrize("mutation", ["missing-policy", "source-policy", "mode"])

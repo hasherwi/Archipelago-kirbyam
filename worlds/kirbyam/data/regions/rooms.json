@@ -145,7 +145,7 @@
             }
           ],
           "items": [
-            "Copy Ability Room Access"
+            "Copy Ability Room"
           ]
         }
       }
@@ -167,7 +167,7 @@
     },
     "exits": {
       "REGION_COPY_ABILITY_ROOM/MAIN": {
-        "item": "Copy Ability Room Access"
+        "item": "Copy Ability Room"
       },
       "REGION_DIMENSION_MIRROR/MAIN": null,
       "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS": "can_fly",
@@ -9957,7 +9957,7 @@
   },
   "REGION_MOONLIGHT_MANSION/ROOM_2_11": {
     "events": [
-      "Activate Lever - Moonlight Mansion 2-11"
+      "Activate Lever - Moonlight Mansion Room 11"
     ],
     "locations": {
       "room_sanity": {
@@ -19065,7 +19065,7 @@
       "REGION_CARROT_CASTLE/ROOM_5_05__LOGIC__CHUTE_SIDE": "cc_lever"
     },
     "events": [
-      "Activate Lever - Carrot Castle 5-05"
+      "Activate Lever - Carrot Castle Room 05"
     ],
     "logical_subregions": {
       "CHUTE_SIDE": {
@@ -22898,7 +22898,7 @@
   },
   "REGION_OLIVE_OCEAN/ROOM_6_13": {
     "events": [
-      "Activate Lever - Olive Ocean 6-13"
+      "Activate Lever - Olive Ocean Room 13"
     ],
     "locations": {
       "room_sanity": {
@@ -29077,7 +29077,7 @@
   },
   "REGION_RADISH_RUINS/ROOM_8_12": {
     "events": [
-      "Activate Lever - Radish Ruins 8-12"
+      "Activate Lever - Radish Ruins Room 12"
     ],
     "locations": {
       "room_sanity": {

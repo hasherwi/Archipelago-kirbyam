@@ -470,12 +470,12 @@ def room16_artifact(launcher: ModuleType, root: Path, *, ability: str | None = N
     proof = {'schema': 1, 'player': 1, 'seed': 456, 'room_sanity': 1,
              'advanced_logic': advanced, 'source_policy': raw}
     message = (CHECK_ERROR_PREFIX + '\nPlayer 1 (1-0): unfilled=[]; '
-               "unavailable even with all inventory=['Room 4-16']; "
+               "unavailable even with all inventory=['Mustard Mountain - Room 16']; "
                f'unreachable from placed progression={placed or []!r}')
     log = ('Generating for 1 player, 123 Seed 456 with plando: items, connections, texts, bosses\n'
            'P1 Rolled options (1-0/Kirby & The Amazing Mirror): ' + json.dumps(options) + '\n'
            + terminal_line("final_check_audit", "check_accessibility", unfilled=[],
-                           inventory_unreachable=["Room 4-16"], stranded_checks=placed or [], source_proof=proof)
+                           inventory_unreachable=["Mustard Mountain - Room 16"], stranded_checks=placed or [], source_proof=proof)
            + '\n'
            'Traceback (most recent call last):\n  File "world.py", line 1, in stage_pre_output\n'
            '  File "check_accessibility.py", line 2, in validate_all_checks\n'
@@ -507,7 +507,7 @@ def test_room16_proof_reconstructs_actual_source_and_advanced_exclusion(
     assert bool(outcomes['unsafe_rejected']) is accepted
     assert bool(outcomes['unclassified']) is not accepted
     if accepted:
-        assert outcomes['unsafe_rejected'][0]['inventory_unreachable'] == ['Room 4-16']
+        assert outcomes['unsafe_rejected'][0]['inventory_unreachable'] == ['Mustard Mountain - Room 16']
         assert outcomes['unsafe_rejected'][0]['source_policy_sha256']
 
 
@@ -608,12 +608,12 @@ def test_room16_source_proof_fails_closed_on_incomplete_or_mismatched_evidence(t
     if change == "extra_check":
         terminal["evidence"]["inventory_unreachable"].append("Another")
     if change == "unfilled":
-        terminal["evidence"]["unfilled"].append("Room 4-16")
+        terminal["evidence"]["unfilled"].append("Mustard Mountain - Room 16")
     current = TERMINAL_REJECTION + json.dumps(terminal)
     log = _mutate_room16_log(log.replace(old, current), current, change, path)
     replacements = {
-        'extra_check': ("inventory=['Room 4-16']", "inventory=['Room 4-16', 'Another']"),
-        'unfilled': ('unfilled=[]', "unfilled=['Room 4-16']"),
+        'extra_check': ("inventory=['Mustard Mountain - Room 16']", "inventory=['Mustard Mountain - Room 16', 'Another']"),
+        'unfilled': ('unfilled=[]', "unfilled=['Mustard Mountain - Room 16']"),
         'wrong_exception': (launcher.CHECK_ERROR_TYPE, 'RuntimeError'),
         'missing_stack': ('check_accessibility.py', 'other.py'),
     }
@@ -688,14 +688,14 @@ def test_room16_catalog_tier_change_controls_fuzzer_and_validator(
     before = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
     expected = not advanced
     assert bool(before['unsafe_rejected']) is expected
-    assert bool(_room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], [])) is expected
+    assert bool(_room16_source_rejection_evidence(mw, 1, [], ['Mustard Mountain - Room 16'], [])) is expected
 
     monkeypatch.setattr(traversal, 'ADVANCED_ONLY_ABILITIES', frozenset({'Magic'}))
 
     after = launcher.classify_minimal_rejections(report, tmp_path, room16=True)
     assert not after['unsafe_rejected']
     assert after['unclassified'][0]['reason'] == 'qualified Room16 source failure requires investigation'
-    assert _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], []) is None
+    assert _room16_source_rejection_evidence(mw, 1, [], ['Mustard Mountain - Room 16'], []) is None
 
 
 def test_room16_opt_in_is_separate_and_preserves_raw_report_and_success_floor(
@@ -733,9 +733,9 @@ def test_classifier_consumes_actual_validator_proof_schema(tmp_path: Path, acces
                               ability_randomization_mode=opt_val(raw['mode']))
     mw = SimpleNamespace(players=1, seed=456,
                          worlds={1: SimpleNamespace(options=options, _enemy_copy_ability_policy=raw)})
-    actual = _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], [])
+    actual = _room16_source_rejection_evidence(mw, 1, [], ['Mustard Mountain - Room 16'], [])
     assert actual == expected
-    assert _room16_source_rejection_evidence(mw, 1, [], ['Room 4-16'], ['A chest']) is None
+    assert _room16_source_rejection_evidence(mw, 1, [], ['Mustard Mountain - Room 16'], ['A chest']) is None
     path = tmp_path / 'error/kirbyam/1/1.log'
     path.write_text(path.read_text().replace(
         json.dumps(expected), json.dumps(actual, sort_keys=True, separators=(',', ':')),
@@ -823,7 +823,7 @@ def test_early_room16_rejection_requires_exact_profile_and_terminal_error(
     elif mutation == "wrong_stack":
         file_name = "check_accessibility.py"
     elif mutation == "budget":
-        message = "KirbyAM RoomSanity requires Mustard Mountain Room 4-16, but the assignment budget expired."
+        message = "KirbyAM RoomSanity requires Mustard Mountain Room 16, but the assignment budget expired."
     rolled = "P1 Rolled options (1-0/Kirby & The Amazing Mirror): " + json.dumps(options) + "\n"
     log = ('Generating for 1 player, 123 Seed 456 with plando: items, connections\n'
            + rolled * (2 if mutation == "duplicate_options" else 1)

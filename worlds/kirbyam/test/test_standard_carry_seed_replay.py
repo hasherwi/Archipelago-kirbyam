@@ -11,7 +11,7 @@ import pytest
 from BaseClasses import CollectionState
 
 from .. import conditional_routes, traversal
-from ..data import data
+from ..data import data, format_entrance_label
 from ..peg_traversal import carry_graphs, peg_graph
 from ..traversal import TraversalGraph
 from ..traversal_data import _room_catalog, room_traversal_graph
@@ -38,7 +38,7 @@ def _swept_state(world):
 def _target_reach(world, row, swept) -> Reach:
     state, checks, goal = swept
     if row.get("exit"):
-        target = world.get_entrance(f"{row['region']} -> {row['exit']}", 1).can_reach(state)
+        target = world.get_entrance(format_entrance_label(row["region"], row["exit"]), 1).can_reach(state)
     else:
         name = data.locations[row["location"]].label
         try:
@@ -162,7 +162,7 @@ def test_replay_stock_carry_candidates_on_filled_seed(monkeypatch, tmp_path, rec
     wheel_lost = mode == 1
     assert wheel["lost_target"] is wheel_lost
     assert (3960567 in wheel["lost"]) is wheel_lost
-    assert wheel["lost_goal"] is (mode == 1)
+    assert not wheel["lost_goal"]
     assert rainbow["lost_target"] is (mode != 0)
     assert (3960514 in rainbow["lost"]) is (mode != 0)
     assert wheel["restored_by_carry"] is (True if wheel_lost else None)

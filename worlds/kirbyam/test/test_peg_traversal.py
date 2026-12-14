@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from BaseClasses import Entrance, Location, CollectionState
 
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..peg_traversal import PEG_ROUTES, peg_graph
 from ..traversal import SourcePolicy
 from .test_mini_traversal import make_world
@@ -45,7 +45,7 @@ def test_real_peg_rules_use_same_local_assignment_as_rom(mode: int, gating: bool
         expected = graph.evaluate(resolver, owned, gating).reaches("target")
         target: Entrance | Location
         if row["exit"]:
-            target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+            target = world.multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
         else:
             target = world.multiworld.get_location(data.locations[row["location"]].label, 1)
         assert target.access_rule(state) == expected
@@ -65,7 +65,7 @@ def test_local_peg_rules_do_not_gate_unrelated_exits() -> None:
         ("REGION_PEPPERMINT_PALACE/ROOM_7_22", "REGION_PEPPERMINT_PALACE/ROOM_7_15"),
         ("REGION_PEPPERMINT_PALACE/ROOM_7_22", "REGION_PEPPERMINT_PALACE/ROOM_7_20"),
     ]:
-        assert world.multiworld.get_entrance(f"{source} -> {destination}", 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(source, destination), 1).access_rule(state)
 
 
 @pytest.mark.parametrize("mode", [0, 1, 2])
@@ -89,8 +89,9 @@ def test_fixed_statue_carry_requires_connections_and_preserves_stone(mode: int) 
 
 def test_happy_notes_compartment_is_one_way() -> None:
     world = make_world(0, True)
-    main = world.multiworld.get_region("REGION_PEPPERMINT_PALACE/ROOM_7_06", 1)
-    upper = world.multiworld.get_region("REGION_PEPPERMINT_PALACE/ROOM_7_06__LOGIC__HAPPY_NOTES_ENTRY", 1)
+    main = world.multiworld.get_region(format_region_label("REGION_PEPPERMINT_PALACE/ROOM_7_06"), 1)
+    upper = world.multiworld.get_region(
+        format_region_label("REGION_PEPPERMINT_PALACE/ROOM_7_06__LOGIC__HAPPY_NOTES_ENTRY"), 1)
     assert any(exit.connected_region is main for exit in upper.exits)
     assert not any(exit.connected_region is upper for exit in main.exits)
 
@@ -119,7 +120,7 @@ def test_gate_side_reach_does_not_bootstrap_remote_statue() -> None:
     state = CollectionState(world.multiworld)
     for item in {item for route in graph.routes for item in route.items} | {"Stone Ability"}:
         state.collect(world.create_item(item), prevent_sweep=True)
-    target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+    target = world.multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
     with patch.object(state, "can_reach_region", return_value=False):
         assert not target.access_rule(state)
     with patch.object(state, "can_reach_region", return_value=True):
@@ -224,8 +225,10 @@ def test_527_peg_only_gates_lower_door() -> None:
     world = make_world(0, True)
     state = CollectionState(world.multiworld)
     source = "REGION_CABBAGE_CAVERN/ROOM_3_14"
-    upper = world.multiworld.get_entrance(source + " -> REGION_CABBAGE_CAVERN/ROOM_3_15_UPPER_ENTRY", 1)
-    lower = world.multiworld.get_entrance(source + " -> REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY", 1)
+    upper = world.multiworld.get_entrance(
+        format_entrance_label(source, "REGION_CABBAGE_CAVERN/ROOM_3_15_UPPER_ENTRY"), 1)
+    lower = world.multiworld.get_entrance(
+        format_entrance_label(source, "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY"), 1)
     with patch.object(state, "can_reach_region", return_value=False):
         assert upper.access_rule(state)
         assert not lower.access_rule(state)
@@ -251,15 +254,15 @@ def test_new_carriers_cannot_bootstrap_disconnected_source_hub(room: int) -> Non
     row = next(row for row in PEG_ROUTES if row["native_room"] == room)
     hub = ("REGION_RAINBOW_ROUTE/ROOM_1_HUB_1" if room == 204
            else "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3")
-    for entrance in world.multiworld.get_region(hub, 1).entrances:
+    for entrance in world.multiworld.get_region(format_region_label(hub), 1).entrances:
         entrance.access_rule = lambda state: False
     state = CollectionState(world.multiworld)
     for name in world.item_name_to_id:
         state.collect(world.create_item(name), prevent_sweep=True)
-    assert not state.can_reach_region(hub, 1)
+    assert not state.can_reach_region(format_region_label(hub), 1)
     target: Entrance | Location
     if row["exit"]:
-        target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+        target = world.multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
     else:
         target = world.multiworld.get_location(data.locations[row["location"]].label, 1)
     assert not target.access_rule(state)
@@ -270,8 +273,8 @@ def test_513_reverse_bomb_bypass_does_not_unlock_forward_peg() -> None:
     world = make_isolated_fixed_peg_world(513)
     upper = "REGION_CABBAGE_CAVERN/ROOM_3_13"
     lower = upper + "_LOWER"
-    forward = world.multiworld.get_entrance(upper + " -> " + lower, 1)
-    reverse = world.multiworld.get_entrance(lower + " -> " + upper, 1)
+    forward = world.multiworld.get_entrance(format_entrance_label(upper, lower), 1)
+    reverse = world.multiworld.get_entrance(format_entrance_label(lower, upper), 1)
     state = CollectionState(world.multiworld)
     with patch.object(state, "can_reach_region", return_value=False):
         assert reverse.access_rule(state)
@@ -414,16 +417,16 @@ def test_stock_peg_short_sources_are_real_and_standard(target_id, ability, trans
 @pytest.mark.parametrize("target_id", ["peg_510_7_7", "peg_204_62_4", "peg_605_12_24"])
 def test_stock_short_peg_graph_is_an_or_with_independent_access(target_id):
     from unittest.mock import patch
-    from ..data import data
+    from ..data import data, format_entrance_label, format_region_label
     from ..peg_traversal import short_peg_graphs
 
     world = make_world(0, False, area_keys=0)
     row = next(row for row in PEG_ROUTES if row["id"] == target_id)
     witness = short_peg_graphs(target_id, area_keys=False)[0]
-    target = (world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1) if row["exit"]
+    target = (world.multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1) if row["exit"]
               else world.multiworld.get_location(data.locations[row["location"]].label, 1))
     state = CollectionState(world.multiworld)
-    with patch.object(state, "can_reach_region", side_effect=lambda name, _: name == witness.access_region):
+    with patch.object(state, "can_reach_region", side_effect=lambda name, _: name == format_region_label(witness.access_region)):
         assert target.access_rule(state)
     with patch.object(state, "can_reach_region", return_value=False):
         assert not target.access_rule(state)
@@ -454,11 +457,11 @@ def test_radish_bonkers_is_an_independent_standard_wheel_then_hammer_route():
             policy, keys | unlocks, gating=False, advanced_logic=False).reaches("target")
     world = make_world(0, False, area_keys=0)
     row = next(row for row in PEG_ROUTES if row["id"] == target_id)
-    entry = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+    entry = world.multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
     state = CollectionState(world.multiworld)
-    with patch.object(state, "can_reach_region", side_effect=lambda name, _: name == hammer.access_region):
+    with patch.object(state, "can_reach_region", side_effect=lambda name, _: name == format_region_label(hammer.access_region)):
         assert entry.access_rule(state)
-    with patch.object(state, "can_reach_region", side_effect=lambda name, _: name == stone.access_region):
+    with patch.object(state, "can_reach_region", side_effect=lambda name, _: name == format_region_label(stone.access_region)):
         assert entry.access_rule(state)
 
 
@@ -566,7 +569,7 @@ def test_installed_cabbage_peg_and_preflight_share_carry_policy(monkeypatch, mod
                                    register_indirect_condition=lambda *_: None),
     )
     state = SimpleNamespace(has=lambda name, _: name in items,
-                            can_reach_region=lambda name, _: name == graph.access_region)
+                            can_reach_region=lambda name, _: name == format_region_label(graph.access_region))
     monkeypatch.setattr(peg, "PEG_ROUTES", (row,))
     for g, expected in ((graph, True), (detour, advanced)):
         monkeypatch.setattr(peg, "carry_graphs", lambda *_: (g,))
@@ -720,7 +723,7 @@ def test_short_ordinary_ufo_stone_matches_generator_and_tracker(tmp_path, monkey
         with monkeypatch.context() as no_target:
             target = multiworld.get_location(check.label, 1)
             reverse = multiworld.get_entrance(
-                "REGION_PEPPERMINT_PALACE/ROOM_7_14 -> REGION_PEPPERMINT_PALACE/ROOM_7_13", 1)
+                format_entrance_label("REGION_PEPPERMINT_PALACE/ROOM_7_14", "REGION_PEPPERMINT_PALACE/ROOM_7_13"), 1)
             no_target.setattr(target, "access_rule", lambda _: False)
             no_target.setattr(reverse, "access_rule", lambda _: False)
             independent, _, _ = _swept_state(multiworld)
@@ -775,7 +778,7 @@ def _assert_foley_hammer_cabbage_lower_exit(worlds, expected, monkeypatch, gatin
             omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not omitted.evaluate(resolver, owned, bool(gating)).reaches(peg.target)
         with monkeypatch.context() as no_target:
-            entrance = multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+            entrance = multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
             assert entrance.can_reach(state)
             no_target.setattr(entrance, "access_rule", lambda _: False)
             independent, _, _ = _swept_state(multiworld)
@@ -836,7 +839,7 @@ def test_seed234_cookin_smash_opens_only_happy_notes_and_beginning_notes(tmp_pat
             omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not omitted.evaluate(resolver, owned, bool(gating)).reaches(peg.target)
         with monkeypatch.context() as no_target:
-            entrance = multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+            entrance = multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
             assert entrance.can_reach(state)
             no_target.setattr(entrance, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)
@@ -892,7 +895,7 @@ def _assert_foley_hammer_radish_vitality(worlds, expected, monkeypatch, gating, 
             omitted = replace(graph, routes=tuple(r for r in graph.routes if r != edge))
             assert not omitted.evaluate(resolver, owned, bool(gating)).reaches(peg.target)
         with monkeypatch.context() as no_target:
-            entrance = multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+            entrance = multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
             assert entrance.can_reach(state)
             no_target.setattr(entrance, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)
@@ -950,7 +953,7 @@ def _assert_foley_hammer_independent_cabbage_pegs(worlds, expected, monkeypatch,
             with monkeypatch.context() as locked:
                 check = world.get_location(label, 1)
                 if row["exit"]:
-                    check = world.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+                    check = world.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
                 assert check.can_reach(state)
                 locked.setattr(check, "access_rule", lambda _: False)
                 independent, reached, _ = _swept_state(world)
@@ -1008,9 +1011,9 @@ def test_olive_map_uses_exact_local_bonkers_ufo_without_opening_its_peg(tmp_path
         assert has_graph_access(k, state, graph)
         rule = traversal_rules.witness_access_rule(k, resolver, (graph,), bool(gating), retries=True, advanced=False)
         assert rule(SimpleNamespace(has=lambda item, _: item in owns,
-                                    can_reach_region=lambda region, _: region == graph.access_region))
+                                    can_reach_region=lambda region, _: region == format_region_label(graph.access_region)))
         assert not rule(SimpleNamespace(has=lambda item, _: item in owns,
-                                        can_reach_region=lambda region, _: region == row["region"]))
+                                        can_reach_region=lambda region, _: region == format_region_label(row["region"])))
         result = graph.evaluate(resolver, owns, bool(gating))
         assert any(p.node == endpoint and p.carried_room_transitions == 0 for p in result.positions)
         assert graph.evaluate(resolver, owns - {"UFO Ability"}, bool(gating)).reaches(endpoint) is not bool(gating)
@@ -1075,7 +1078,8 @@ def test_527_local_lower_sword_knight_smash_opens_only_the_east_peg(tmp_path, mo
 
         with monkeypatch.context() as closed:
             source_region = "REGION_CABBAGE_CAVERN/ROOM_3_14"
-            gate = multiworld.get_entrance(f"{source_region} -> REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY", 1)
+            gate = multiworld.get_entrance(
+                format_entrance_label(source_region, "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY"), 1)
             assert gate.can_reach(state)
             closed.setattr(gate, "access_rule", lambda _: False)
             isolated, reached, _ = _swept_state(multiworld)
@@ -1137,7 +1141,7 @@ def test_existing_local_giant_rocky_preserves_native_chest(
         assert not replace(graph, placements=()).evaluate(resolver, permission, bool(gating)).reaches(edge.target)
         assert not graph.evaluate(policy(1, pool=["Spark"]), permission, bool(gating)).reaches(edge.target)
         location = multiworld.get_location(check.label, 1)
-        ingress = multiworld.get_entrance(f"{upstream} -> {owner}", 1)
+        ingress = multiworld.get_entrance(format_entrance_label(upstream, owner), 1)
         assert ingress.can_reach(state) and location.can_reach(state)
         with monkeypatch.context() as isolated:
             isolated.setattr(location, "access_rule", lambda _: False)
