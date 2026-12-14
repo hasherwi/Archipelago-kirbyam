@@ -311,6 +311,8 @@ _ALL_MIRROR_SHARDS: frozenset[str] = frozenset({
     )
 })
 
+_MASTER_ABILITY_LABEL = "Master Ability"
+
 SHORTHAND_GROUPS: tuple[ShorthandGroup, ...] = (
     ShorthandGroup(
         name="Any Cabbage Cavern Entry",
@@ -362,11 +364,14 @@ SHORTHAND_GROUPS: tuple[ShorthandGroup, ...] = (
         ),
     ),
     ShorthandGroup(
-        name="All 8 Mirror Shards",
+        name=_MASTER_ABILITY_LABEL,
         kind="and",
         items=_ALL_MIRROR_SHARDS,
-        description="All 8 `<Area> - Mirror Shard` items: " + ", ".join(
-            f"`{item}`" for item in sorted(_ALL_MIRROR_SHARDS)
+        description=(
+            "Central Circle Master Sword stand (currently unlocked by defeating Dark Mind with all 8 "
+            "`<Area> - Mirror Shard` items: "
+            + ", ".join(f"`{item}`" for item in sorted(_ALL_MIRROR_SHARDS))
+            + ")"
         ),
     ),
 )
@@ -423,7 +428,7 @@ def _node_sort_key(node: ReqNode) -> tuple[int, str]:
     if isinstance(node, _ItemNode):
         if not node.is_shorthand:
             return (0, node.label)
-        if node.label == "All 8 Mirror Shards":
+        if node.label == _MASTER_ABILITY_LABEL:
             return (1, node.label)
         return (2, node.label)
     if isinstance(node, _OrGroupNode):
@@ -470,7 +475,7 @@ def _build_conjunction_ast(items: frozenset[str]) -> ReqNode:
     parts: list[ReqNode] = []
     remaining = items
     if _ALL_MIRROR_SHARDS <= items:
-        parts.append(_ItemNode("All 8 Mirror Shards", is_shorthand=True))
+        parts.append(_ItemNode(_MASTER_ABILITY_LABEL, is_shorthand=True))
         remaining = items - _ALL_MIRROR_SHARDS
     parts.extend(_ItemNode(item) for item in sorted(remaining))
     return _make_and(parts)
