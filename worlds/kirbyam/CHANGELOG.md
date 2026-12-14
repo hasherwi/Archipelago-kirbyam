@@ -53,6 +53,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - The mGBA launcher preserves existing connector edits, can export an updated bundle, and keeps an explicitly configured server address if the patch has none. Headless mode never opens a file picker and reports startup failures.
 
 ### Internal Changes
+- Shrink auto-built `kirbyam.apworld` (~2.3 MB / 176 files to ~0.9 MB / 100 files) by excluding `docs/color-palettes.md` and its 69 palette PNGs plus build/audit-only data files (`goal_game_doors.json`, `hub_switch_contract.json`, `item_id_reservations.json`, `minor_chest_manifest.json`), and remove unused `util.py` and `data/native_address_policy.json` from the repository (Issue #1204).
 - Unified Advanced Logic tier classification (`ADVANCED_ONLY_ABILITIES`, decoupled `enforce_carry_limit` evaluation, and `CentralMasterProfile.exceeds_carry_limit`), eliminating redundant per-target Crash/Magic and long-carry `central_master` `advanced_graphs` exceptions and `"advanced_logic"` permission route wrappers (PR #1188).
 - Shared Cabbage Chocolate route lookup between bounded close-repair rescue and post-selection checks in Standard Shuffle (Issue #1179; PR #1188).
 - Generalized post-clear Central Master stand (`CENTRAL_MASTER_STAND:088B4C88`) source validation across registered target profiles in `master_source.py`, `traversal.py`, `traversal_data.py`, and `traversal_source_scopes.json` (PR #1188).
@@ -60,7 +61,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - Parameterized the native ROM payload, linker layout, hooks, and Python patchers behind regional profiles (`us.json`, `us-vc.json`, `eu.json`, `eu-vc.json`, and `jp-rev1.json`) with profile inheritance (`inherits`/`base_region`), cartridge revision (`0xBC`) validation, automated per-region `data/base_patch_<region>.bsdiff4` building in `build.py`, and multi-region CI coverage (Issues #93, #96; PRs #1185, #1186, #1187, #1202).
 - Keep one current seed, ROM, and Tracker format. Use explicit minimum and maximum HP instead of One-Hit Mode; remove retired Minny settings, numeric goal checks, client and switch aliases, and ignored ROM-builder arguments.
 - Use shared catalog data for items, room visits, stakes, and Full Completion requirements. Reject invalid location or exit data instead of silently guessing. Keep Kirby-specific patching inside the APWorld (Issue #1171).
-- Reuse one ROM identity read and one package validation path. Keep runtime files and linked palette images in the APWorld; leave development material in the repository.
+- Reuse one ROM identity read and one package validation path. Keep runtime files in the APWorld; leave development material and color gallery images in the repository.
 - Run the full Kirby suite once per PR plus targeted cross-platform smoke tests. Reuse identical seed and Tracker setup, keep the exhaustive health matrix runnable on demand, and test real three-player Item Links.
 - Save routine client diagnostics without adding live messages, and report invalid settings with the seed and generation stage (Issue #1176).
 
