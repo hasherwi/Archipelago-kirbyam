@@ -111,13 +111,12 @@ static inline uint8_t ap_lever_record_check(
 static inline uint8_t ap_boss_item_record_display(
     volatile uint32_t saved[5], const volatile uint32_t auth[4], uint32_t boss
 ) {
-    if (boss >= 8u) return 0u;
+    if (boss >= 8u || ap_area_boss_tag_saved(saved, auth)) return 0u;
     uint32_t flag = 1u << (AP_BOSS_ART_SAVE_SHIFT + boss);
     uint32_t bits = ap_physical_saved_bits(saved, auth);
     if (bits & flag) return 0u;
-    uint32_t tag = ap_area_boss_tag_saved(saved, auth) ? AP_PHYSICAL_SAVE_AREA_BOSS_TAG : AP_PHYSICAL_SAVE_V3_TAG;
     for (uint32_t i = 0u; i < 4u; ++i) saved[i] = auth[i];
-    saved[4] = tag | bits | flag;
+    saved[4] = AP_PHYSICAL_SAVE_V3_TAG | bits | flag;
     return 1u;
 }
 /* Match WorldMapUnlockSave's native save-disable, link-owner and slot policy. */

@@ -89,9 +89,10 @@ int main(void) {
     auth[0]^=1;
     CHECK(ap_physical_saved_bits(disk[0]+27,auth)==0);
     CHECK(ap_physical_saved_bits(disk[1]+27,auth) >> AP_BOSS_ART_SAVE_SHIFT == 2u);
-    /* The area-boss defeat tag is a distinct, authenticated tag. Neither
-     * cosmetic display nor out-of-range boss indices can mint it. Every older
-     * physical/cosmetic writer must preserve it after a cold save reload. */
+    /* The area-boss defeat tag is a distinct, authenticated tag sharing bits
+     * 19..26 cleanly under separate ROM modes. Neither cosmetic display nor
+     * out-of-range boss indices can mint or corrupt it. Every older physical
+     * check writer preserves it after a cold save reload. */
     memset(world,0,sizeof(world));
     CHECK(ap_boss_item_record_display(world+27,auth,6));
     CHECK(!ap_area_boss_tag_saved(world+27,auth));
@@ -108,11 +109,11 @@ int main(void) {
     CHECK(ap_area_boss_saved_defeats(world+27,auth)==((1u<<6)|(1u<<2)));
     CHECK(ap_hub_record_check(world+27,auth,4));
     CHECK(ap_lever_record_check(world+27,auth,2));
-    CHECK(ap_boss_item_record_display(world+27,auth,7));
+    CHECK(!ap_boss_item_record_display(world+27,auth,7));
     CHECK(ap_area_boss_tag_saved(world+27,auth));
     CHECK(ap_area_boss_saved_defeats(world+27,auth)==((1u<<6)|(1u<<2)));
     CHECK(ap_physical_saved_checks(world+27,auth) == ((1u<<4) | (1u<<17)));
-    CHECK(ap_physical_saved_bits(world+27,auth) >> AP_BOSS_ART_SAVE_SHIFT == ((1u<<6) | (1u<<7)));
+    CHECK(ap_physical_saved_bits(world+27,auth) >> AP_BOSS_ART_SAVE_SHIFT == ((1u<<6) | (1u<<2)));
     auth[1]^=1;
     CHECK(!ap_area_boss_tag_saved(world+27,auth));
     CHECK(ap_area_boss_saved_defeats(world+27,auth)==0);

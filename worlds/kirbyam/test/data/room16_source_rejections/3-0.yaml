@@ -7,7 +7,6 @@ Kirby & The Amazing Mirror:
   accessibility: full
   shards: completely_random
   goal: defeat_area_boss_count
-  require_dark_mind: 'false'
   configured_area_boss: master_hand_crazy_hand_pair
   required_area_bosses: 4
   start_with_all_maps: 'false'
