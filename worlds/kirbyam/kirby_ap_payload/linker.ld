@@ -62,8 +62,8 @@ SECTIONS
     KEEP(*(.apstatuefx))
     KEEP(*(.apstatuefx_data))
     ap_extension_code_end = .;
-    . = AP_EXT_BOSS_FLAG_CONFIG_OFF;
-    KEEP(*(.apbossflagconfig))
+    . = AP_EXT_AREA_BOSS_GOAL_CONFIG_OFF;
+    KEEP(*(.apareabossgoalconfig))
     . = AP_EXT_CANDY912_CONFIG_OFF;
     KEEP(*(.apcandy912config))
     . = AP_EXT_RETAIN_ABILITY_CONFIG_OFF;
@@ -75,6 +75,8 @@ SECTIONS
     KEEP(*(.apstatueconfig))
     . = AP_EXT_REWARD_ART_CONFIG_OFF;
     KEEP(*(.aprewardconfig))
+    *(.apareaboss)
+    ap_extension_tail_end = .;
     . = AP_EXT_VISIT_ROOM_ART_CONFIG_OFF;
     KEEP(*(.aproomvisitconfig))
     . = AP_EXT_NARCOLEPSY_INFO_OFF;
@@ -94,11 +96,12 @@ ASSERT(SIZEOF(.apcolors) <= AP_EXTENSION_LIMIT, "Curated palette extension excee
 ASSERT(ADDR(.text) + SIZEOF(.text) <= AP_CONFIG_ADDR, "KirbyAM payload overlaps fixed configuration ABI")
 ASSERT(SIZEOF(.data) == 0 && SIZEOF(.bss) == 0, "KirbyAM ROM payload must not contain writable static storage")
 
-ASSERT(ap_extension_code_end <= AP_EXT_BOSS_FLAG_CONFIG_ADDR, "Capture the Flag config overlaps extension code")
+ASSERT(ap_extension_code_end <= AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss goal config overlaps extension code")
 ASSERT(gApCandy912Fuse == AP_EXT_CANDY912_CONFIG_ADDR, "Candy 9-12 fuse config address changed")
 ASSERT(gApRetainAbilityConfig == AP_EXT_RETAIN_ABILITY_CONFIG_ADDR, "Retain Ability config address changed")
-ASSERT(gApBossFlagConfig == AP_EXT_BOSS_FLAG_CONFIG_ADDR, "Capture the Flag boss config address changed")
+ASSERT(gApAreaBossGoalConfig == AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss goal config address changed")
 ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
+ASSERT(ap_extension_tail_end <= AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Area Boss extension code overlaps visit room config")
 ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
 ASSERT(gApNarcolepsyInfo == AP_EXT_NARCOLEPSY_INFO_ADDR, "Narcolepsy marker address changed")
 ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")

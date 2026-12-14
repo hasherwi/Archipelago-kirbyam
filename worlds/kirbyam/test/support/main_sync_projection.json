@@ -9254,6 +9254,754 @@
               "main": []
             }
           ]
+        },
+        {
+          "reason": "Issue #1205 v1.0.0 goals: remove Capture the Flag, add Require Dark Mind area-boss handling/notifications and Clear a Number of Goal Rooms",
+          "previous_sha256": "3af67047879c37e36e5b7560e133460c3fc34cd46cabf1063e7b5d7b8760fe83",
+          "integrated_sha256": "eed230b272167a176e84dde30042be32d8a8d064bc3fdadd63e9b3aa23b0d714",
+          "reverse_slices": [
+            {
+              "start": 71,
+              "stop": 78,
+              "current": [
+                "from .area_boss_goal import (\n",
+                "    AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,\n",
+                "    area_boss_dark_mind_mode,\n",
+                "    area_boss_goal_satisfied,\n",
+                "    encode_area_boss_goal_config,\n",
+                "    is_area_boss_goal,\n",
+                ")\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 81,
+              "stop": 82,
+              "current": [
+                "    GOAL_GAME_LOCATION_IDS,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 84,
+              "stop": 85,
+              "current": [
+                "    required_goal_room_count,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 262,
+              "stop": 264,
+              "current": [
+                "    \"require_dark_mind\",\n",
+                "    \"required_goal_rooms\",\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 310,
+              "stop": 313,
+              "current": [
+                "            or type(slot.get(\"require_dark_mind\")) is not bool\n",
+                "            or type(slot.get(\"required_goal_rooms\")) is not int\n",
+                "            or not 1 <= slot[\"required_goal_rooms\"] <= 16\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 327,
+              "stop": 327,
+              "current": [],
+              "main": [
+                "        elif slot[\"goal\"] == Goal.option_capture_the_flag:\n",
+                "            # Exclusions are part of Tracker's export, not the server check list.\n",
+                "            return False\n"
+              ]
+            },
+            {
+              "start": 340,
+              "stop": 348,
+              "current": [
+                "\n",
+                "\n",
+                "def _acknowledged_goal_game_count(ctx: KirbyAmBizHawkClientContext) -> int:\n",
+                "    \"\"\"Count distinct Goal Game clears acknowledged for this slot.\"\"\"\n",
+                "    checked_locations = getattr(ctx, \"checked_locations\", None)\n",
+                "    if not isinstance(checked_locations, set):\n",
+                "        return 0\n",
+                "    return len(GOAL_GAME_LOCATION_IDS & checked_locations)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 404,
+              "stop": 405,
+              "current": [
+                "        dark_mind_followup = area_boss_dark_mind_mode(goal, slot_data.get(\"require_dark_mind\"))\n"
+              ],
+              "main": [
+                "        flag_goal = goal == Goal.option_capture_the_flag\n"
+              ]
+            },
+            {
+              "start": 406,
+              "stop": 407,
+              "current": [
+                "            if arguments != (\"reveal\",) or not hidden_boss:\n"
+              ],
+              "main": [
+                "            if arguments != (\"reveal\",) or not (flag_goal or hidden_boss):\n"
+              ]
+            },
+            {
+              "start": 412,
+              "stop": 412,
+              "current": [],
+              "main": [
+                "            if flag_goal:\n",
+                "                from .capture_the_flag import LOCATION_NAMES, flag_location_id\n",
+                "                target = flag_location_id(slot_data)\n",
+                "                checked = KirbyAmClient._synced_server_checks(self.ctx)\n",
+                "                if target is None or checked is None or target not in self.ctx.server_locations:\n",
+                "                    self.output(\"Flag location unavailable: waiting for valid Capture the Flag data from the server.\")\n",
+                "                    return False\n",
+                "                self.output(f\"Capture the Flag location: {LOCATION_NAMES[target]}\")\n",
+                "                return True\n"
+              ]
+            },
+            {
+              "start": 417,
+              "stop": 419,
+              "current": [
+                "            suffix = \", then defeat Dark Mind.\" if dark_mind_followup else \".\"\n",
+                "            self.output(f\"Goal: Defeat {boss}{suffix}\")\n"
+              ],
+              "main": [
+                "            self.output(f\"Goal: Defeat {boss}.\")\n",
+                "            return True\n",
+                "        if flag_goal:\n",
+                "            self.output(\"Goal: Capture the Flag. Complete one hidden check in your world. \"\n",
+                "                        \"Use /goal reveal to see the exact location (spoiler).\")\n"
+              ]
+            },
+            {
+              "start": 421,
+              "stop": 426,
+              "current": [
+                "            suffix = \", then defeat Dark Mind\" if dark_mind_followup else \"\"\n",
+                "            self.output(\n",
+                "                f\"Goal: Defeat the randomly selected hidden area boss{suffix}. \"\n",
+                "                \"Use /goal reveal to see which boss (spoiler).\"\n",
+                "            )\n"
+              ],
+              "main": [
+                "            self.output(\"Goal: Defeat the randomly selected hidden area boss. \"\n",
+                "                        \"Use /goal reveal to see which boss (spoiler).\")\n"
+              ]
+            },
+            {
+              "start": 447,
+              "stop": 449,
+              "current": [
+                "            description = (\"Defeat any one area boss, then defeat Dark Mind.\"\n",
+                "                           if dark_mind_followup else \"Defeat any one area boss.\")\n"
+              ],
+              "main": [
+                "            description = \"Defeat any one area boss.\"\n"
+              ]
+            },
+            {
+              "start": 456,
+              "stop": 457,
+              "current": [
+                "            description = f\"Defeat {boss}, then defeat Dark Mind.\" if dark_mind_followup else f\"Defeat {boss}.\"\n"
+              ],
+              "main": [
+                "            description = f\"Defeat {boss}.\"\n"
+              ]
+            },
+            {
+              "start": 463,
+              "stop": 481,
+              "current": [
+                "            if dark_mind_followup:\n",
+                "                handler = getattr(self.ctx, \"client_handler\", None)\n",
+                "                defeated = bin(getattr(handler, \"_observed_area_boss_defeats\", 0)).count(\"1\")\n",
+                "                description = (\n",
+                "                    f\"Defeat any {count} distinct area {noun}, then defeat Dark Mind. \"\n",
+                "                    f\"Bosses defeated: {defeated}/{count}.\"\n",
+                "                )\n",
+                "            else:\n",
+                "                defeated = _acknowledged_area_boss_count(self.ctx)\n",
+                "                description = f\"Defeat any {count} distinct area {noun}. Bosses defeated: {defeated}/{count}.\"\n",
+                "        elif goal == Goal.option_clear_goal_rooms:\n",
+                "            count = required_goal_room_count(slot_data)\n",
+                "            if count is None:\n",
+                "                self.output(\"Goal unavailable: required_goal_rooms must be an integer from 1 to 16 in slot data.\")\n",
+                "                return False\n",
+                "            noun = \"room\" if count == 1 else \"rooms\"\n",
+                "            cleared = _acknowledged_goal_game_count(self.ctx)\n",
+                "            description = f\"Clear any {count} distinct goal {noun}. Goal rooms cleared: {cleared}/{count}.\"\n"
+              ],
+              "main": [
+                "            defeated = _acknowledged_area_boss_count(self.ctx)\n",
+                "            description = f\"Defeat any {count} distinct area {noun}. Bosses defeated: {defeated}/{count}.\"\n"
+              ]
+            },
+            {
+              "start": 667,
+              "stop": 669,
+              "current": [
+                "        self._observed_area_boss_defeats: int = 0\n",
+                "        self._dark_mind_ready_notified_scope: tuple[object, ...] | None = None\n"
+              ],
+              "main": [
+                "        self._captured_flag_key = None\n",
+                "        self._loaded_flag_key = None\n"
+              ]
+            },
+            {
+              "start": 1046,
+              "stop": 1047,
+              "current": [
+                "        self._observed_area_boss_defeats = 0\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2444,
+              "stop": 2445,
+              "current": [
+                "            await poll_goal_games(ctx)\n"
+              ],
+              "main": [
+                "            flag_session = self._flag_observation_session(ctx)\n",
+                "            goal_game_checks = await poll_goal_games(ctx)\n",
+                "            if goal_game_checks:\n",
+                "                await self._observe_capture_flag(ctx, goal_game_checks, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3628,
+              "stop": 3637,
+              "current": [
+                "    async def _read_authenticated_area_boss_defeats(self, ctx) -> tuple[int, int] | None:\n",
+                "        \"\"\"Read seed-authenticated area-boss defeats saved in physical native storage.\"\"\"\n",
+                "        import base64\n",
+                "        from .completion import PHYSICAL_SAVE_ADDRESS, SAVE_ID_ADDRESS, saved_area_boss_defeats\n",
+                "\n",
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        if (not isinstance(slot_data, dict)\n",
+                "                or not area_boss_dark_mind_mode(slot_data.get(\"goal\"), slot_data.get(\"require_dark_mind\"))\n",
+                "                or not self._server_session_ready(ctx)):\n"
+              ],
+              "main": [
+                "    async def _recover_saved_boss_flag(self, ctx, flag_session) -> int | None:\n",
+                "        from .capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET, boss_flag_config\n",
+                "        from .completion import PHYSICAL_SAVE_ADDRESS, SAVE_ID_ADDRESS, saved_boss_flag\n",
+                "\n",
+                "        if flag_session is None:\n"
+              ]
+            },
+            {
+              "start": 3638,
+              "stop": 3638,
+              "current": [],
+              "main": [
+                "        proof = self._capture_flag_key(ctx)\n",
+                "        if proof is None or self._captured_flag_key == proof:\n",
+                "            return None\n",
+                "        target = proof[1]\n",
+                "        config = boss_flag_config(target)\n",
+                "        cookie = self._transport_addr(\"mailbox_init_cookie\")\n"
+              ]
+            },
+            {
+              "start": 3639,
+              "stop": 3655,
+              "current": [
+                "        cookie = self._transport_addr(\"mailbox_init_cookie\")\n",
+                "        if (not isinstance(auth, bytes) or len(auth) != _AUTH_TOKEN_SIZE\n",
+                "                or base64.b64encode(auth).decode() != ctx.auth or cookie is None):\n",
+                "            return None\n",
+                "        try:\n",
+                "            config = encode_area_boss_goal_config(\n",
+                "                slot_data[\"goal\"],\n",
+                "                require_dark_mind=True,\n",
+                "                configured_boss_key=configured_area_boss_key(slot_data),\n",
+                "                required_area_bosses=(\n",
+                "                    required_area_boss_count(slot_data)\n",
+                "                    if required_area_boss_count(slot_data) is not None\n",
+                "                    else 1\n",
+                "                ),\n",
+                "            )\n",
+                "        except ValueError:\n"
+              ],
+              "main": [
+                "        if config is None or cookie is None:\n"
+              ]
+            },
+            {
+              "start": 3657,
+              "stop": 3659,
+              "current": [
+                "        session = self._authenticated_session_key(ctx)\n",
+                "        connector, server, socket = ctx.bizhawk_ctx, ctx.server, ctx.server.socket\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3660,
+              "stop": 3661,
+              "current": [
+                "            connector,\n"
+              ],
+              "main": [
+                "            ctx.bizhawk_ctx,\n"
+              ]
+            },
+            {
+              "start": 3662,
+              "stop": 3672,
+              "current": [
+                "            [\n",
+                "                (auth_addr, auth, \"ROM\"),\n",
+                "                (AREA_BOSS_GOAL_CONFIG_ROM_OFFSET, config, \"ROM\"),\n",
+                "                (cookie, (0x4B41504D).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            ],\n",
+                "        )\n",
+                "        if (not self._server_session_ready(ctx) or ctx.server is not server\n",
+                "                or server.socket is not socket or ctx.bizhawk_ctx is not connector\n",
+                "                or ctx.slot_data is not slot_data or self._authenticated_session_key(ctx) != session\n",
+                "                or record is None or len(record) != 2 or len(record[1]) != 2):\n"
+              ],
+              "main": [
+                "            [(auth_addr, auth, \"ROM\"), (BOSS_FLAG_CONFIG_ROM_OFFSET, config, \"ROM\"),\n",
+                "             (cookie, (0x4B41504D).to_bytes(4, \"little\"), \"System Bus\")])\n",
+                "        if (flag_session != self._flag_observation_session(ctx) or record is None or len(record) != 2\n",
+                "                or len(record[1]) != 2 or int.from_bytes(record[1], \"little\") > 2\n",
+                "                or not saved_boss_flag(record[0], auth)):\n"
+              ]
+            },
+            {
+              "start": 3673,
+              "stop": 3679,
+              "current": [
+                "        save_id = int.from_bytes(record[1], \"little\")\n",
+                "        defeats = saved_area_boss_defeats(record[0], auth)\n",
+                "        if save_id > 2 or defeats is None:\n",
+                "            return None\n",
+                "        self._observed_area_boss_defeats = defeats\n",
+                "        return defeats, save_id\n"
+              ],
+              "main": [
+                "        return target\n"
+              ]
+            },
+            {
+              "start": 3684,
+              "stop": 3687,
+              "current": [
+                "        When require_dark_mind is active on an Area Boss goal, boss defeats are no longer\n",
+                "        AP check locations (they retain native Mirror Shards), so this skips LocationChecks\n",
+                "        and keeps authenticated save state refreshed for /goal and goal reporting.\n"
+              ],
+              "main": [
+                "        This mirrors shard polling semantics: RAM-derived checks are resent until the\n",
+                "        server acknowledges them in ctx.checked_locations.\n"
+              ]
+            },
+            {
+              "start": 3688,
+              "stop": 3694,
+              "current": [
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        if (isinstance(slot_data, dict)\n",
+                "                and area_boss_dark_mind_mode(slot_data.get(\"goal\"), slot_data.get(\"require_dark_mind\"))):\n",
+                "            await self._read_authenticated_area_boss_defeats(ctx)\n",
+                "            return\n",
+                "\n"
+              ],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3706,
+              "stop": 3706,
+              "current": [],
+              "main": [
+                "        if (saved := await self._recover_saved_boss_flag(ctx, flag_session)) is not None:\n",
+                "            mapped_checked_locations.add(saved)\n",
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3752,
+              "stop": 3752,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3765,
+              "stop": 3765,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3800,
+              "stop": 3800,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3812,
+              "stop": 3812,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3850,
+              "stop": 3850,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3864,
+              "stop": 3864,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, checks, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3985,
+              "stop": 3985,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4080,
+              "stop": 4080,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, exact_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4097,
+              "stop": 4097,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4109,
+              "stop": 4109,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4144,
+              "stop": 4144,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4187,
+              "stop": 4187,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4232,
+              "stop": 4232,
+              "current": [],
+              "main": [
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "        flag = active_flag_location_id(ctx.slot_data)\n"
+              ]
+            },
+            {
+              "start": 4234,
+              "stop": 4234,
+              "current": [],
+              "main": [
+                "            # Server acknowledgements can come from !collect / !release. Never\n",
+                "            # synthesize the native signal for the selected flag from an AP ACK.\n",
+                "            if flag in locations:\n",
+                "                continue\n"
+              ]
+            },
+            {
+              "start": 4301,
+              "stop": 4301,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4319,
+              "stop": 4319,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4607,
+              "stop": 4607,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4635,
+              "stop": 4635,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4669,
+              "stop": 4669,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4689,
+              "stop": 4689,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 5910,
+              "stop": 5910,
+              "current": [],
+              "main": [
+                "    def _capture_flag_key(self, ctx):\n",
+                "        import base64\n",
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "\n",
+                "        if not self._server_session_ready(ctx):\n",
+                "            return None\n",
+                "        target = active_flag_location_id(ctx.slot_data)\n",
+                "        auth = self._health_rom_auth\n",
+                "        if target is None or not isinstance(auth, bytes) or len(auth) != _AUTH_TOKEN_SIZE:\n",
+                "            return None\n",
+                "        if base64.b64encode(auth).decode() != ctx.auth:\n",
+                "            return None\n",
+                "        return scope_key(ctx.server_seed_name, auth, ctx.team, ctx.slot), target\n",
+                "\n",
+                "    def _capture_flag_journal(self, key):\n",
+                "        scope, _target = key\n",
+                "        return ReceiptJournal(Utils.user_path(\"kirbyam\", \"flag_proofs.sqlite3\"), scope)\n",
+                "\n",
+                "    def _restore_capture_flag_proof(self, key) -> None:\n",
+                "        if self._loaded_flag_key == key or self._captured_flag_key == key:\n",
+                "            return\n",
+                "        self._loaded_flag_key = key\n",
+                "        try:\n",
+                "            journal = self._capture_flag_journal(key)\n",
+                "            try:\n",
+                "                if journal.acknowledged(str(key[1])):\n",
+                "                    self._captured_flag_key = key\n",
+                "            finally:\n",
+                "                journal.close()\n",
+                "        except (OSError, sqlite3.Error):\n",
+                "            self._log_verbose(\"warning\", \"KirbyAM: Could not read saved Capture the Flag proof.\")\n",
+                "\n",
+                "    def _flag_observation_session(self, ctx):\n",
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "        if active_flag_location_id(getattr(ctx, \"slot_data\", None)) is None or not self._server_session_ready(ctx):\n",
+                "            return None\n",
+                "        return (self._authenticated_session_key(ctx), id(ctx.server.socket), id(ctx.bizhawk_ctx), id(ctx.slot_data))\n",
+                "\n",
+                "    async def _observe_capture_flag(self, ctx, observed: set[int], flag_session) -> None:\n",
+                "        # Most observations need no host or emulator I/O. For the selected\n",
+                "        # flag, verify the current ROM and its initialized connector before\n",
+                "        # saving a local observation, independently of the server check state.\n",
+                "        if not observed or flag_session is None or flag_session != self._flag_observation_session(ctx):\n",
+                "            return\n",
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "        target = active_flag_location_id(getattr(ctx, \"slot_data\", None))\n",
+                "        if target not in observed:\n",
+                "            return\n",
+                "        key = self._capture_flag_key(ctx)\n",
+                "        if key is None:\n",
+                "            return\n",
+                "        self._restore_capture_flag_proof(key)\n",
+                "        if self._captured_flag_key == key:\n",
+                "            return\n",
+                "\n",
+                "        cookie = self._transport_addr(\"mailbox_init_cookie\")\n",
+                "        if cookie is None:\n",
+                "            return\n",
+                "        auth_addr = self._require_auth_token_offset(ctx)\n",
+                "        server, socket, connector, slot_data = ctx.server, ctx.server.socket, ctx.bizhawk_ctx, ctx.slot_data\n",
+                "        valid = await runtime.guarded_read(connector, [], [\n",
+                "            (auth_addr, self._health_rom_auth, \"ROM\"),\n",
+                "            (cookie, (0x4B41504D).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "        ])\n",
+                "        if (valid is None or self._capture_flag_key(ctx) != key or ctx.server is not server\n",
+                "                or server.socket is not socket or ctx.bizhawk_ctx is not connector or ctx.slot_data is not slot_data):\n",
+                "            return\n",
+                "\n",
+                "        self._captured_flag_key = key\n",
+                "        try:\n",
+                "            journal = self._capture_flag_journal(key)\n",
+                "            try:\n",
+                "                journal.acknowledge(str(target))\n",
+                "            finally:\n",
+                "                journal.close()\n",
+                "        except (OSError, sqlite3.Error):\n",
+                "            self._log_client(\"warning\", \"KirbyAM: Capture the Flag proof could not be saved; \"\n",
+                "                             \"keep this client open until the goal is reported.\")\n",
+                "\n",
+                "    async def _maybe_report_capture_the_flag(self, ctx: KirbyAmBizHawkClientContext) -> None:\n",
+                "        from NetUtils import ClientStatus\n",
+                "\n",
+                "        key = self._capture_flag_key(ctx)\n",
+                "        checked = self._synced_server_checks(ctx)\n",
+                "        if key is None or checked is None or key[1] not in checked or ctx.finished_game:\n",
+                "            return\n",
+                "\n",
+                "        # Archipelago can register a location through a collect or release.\n",
+                "        # Only combine its ACK with physical proof from this authenticated game.\n",
+                "        self._restore_capture_flag_proof(key)\n",
+                "        if self._captured_flag_key != key:\n",
+                "            return\n",
+                "        server, socket, slot_data = ctx.server, ctx.server.socket, ctx.slot_data\n",
+                "        await runtime.send_msgs(ctx, [{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n",
+                "        if (self._capture_flag_key(ctx) == key and ctx.server is server and server.socket is socket\n",
+                "                and ctx.slot_data is slot_data):\n",
+                "            ctx.finished_game = True\n",
+                "            await self._display_client_message(ctx, \"Goal complete\")\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 5921,
+              "stop": 5921,
+              "current": [],
+              "main": [
+                "        if (isinstance(slot_data, dict) and type(slot_data.get(\"goal\")) is int\n",
+                "                and slot_data[\"goal\"] == Goal.option_capture_the_flag):\n",
+                "            await self._maybe_report_capture_the_flag(ctx)\n",
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5934,
+              "stop": 5935,
+              "current": [
+                "            Goal.option_clear_goal_rooms,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5944,
+              "stop": 5952,
+              "current": [
+                "                                 \"goal reporting disabled.\")\n",
+                "                return\n",
+                "\n",
+                "        required_goal_rooms = None\n",
+                "        if slot_goal == Goal.option_clear_goal_rooms:\n",
+                "            required_goal_rooms = required_goal_room_count(slot_data)\n",
+                "            if required_goal_rooms is None:\n",
+                "                self._log_client(\"warning\", \"KirbyAM: required_goal_rooms must be an integer from 1 to 16; \"\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5973,
+              "stop": 5974,
+              "current": [
+                "        dark_mind_followup = area_boss_dark_mind_mode(slot_goal, slot_data.get(\"require_dark_mind\"))\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5975,
+              "stop": 6006,
+              "current": [
+                "            if dark_mind_followup:\n",
+                "                saved = await self._read_authenticated_area_boss_defeats(ctx)\n",
+                "                if saved is None:\n",
+                "                    return\n",
+                "                defeats_mask, save_id = saved\n",
+                "                if not area_boss_goal_satisfied(\n",
+                "                    slot_goal,\n",
+                "                    defeats_mask,\n",
+                "                    configured_boss_key=configured_goal_key,\n",
+                "                    required_area_bosses=required_bosses,\n",
+                "                ):\n",
+                "                    return\n",
+                "                dark_mind_done = await self._native_goal_signal_active(\n",
+                "                    ctx,\n",
+                "                    Goal.option_dark_mind,\n",
+                "                    ai_state_override=ai_state_override,\n",
+                "                )\n",
+                "                if not dark_mind_done:\n",
+                "                    socket_id = id(ctx.server.socket) if getattr(ctx, \"server\", None) is not None else None\n",
+                "                    scope = (self._authenticated_session_key(ctx), socket_id, id(ctx.bizhawk_ctx), save_id)\n",
+                "                    if self._dark_mind_ready_notified_scope != scope:\n",
+                "                        self._dark_mind_ready_notified_scope = scope\n",
+                "                        self._log_client(\n",
+                "                            \"info\",\n",
+                "                            \"KirbyAM: Area boss goal satisfied! All Mirror Shards granted \u2014 \"\n",
+                "                            \"head to the Dimension Mirror and defeat Dark Mind!\",\n",
+                "                        )\n",
+                "                        await self._display_client_message(ctx, \"All Mirror Shards granted! Defeat Dark Mind!\")\n",
+                "                    return\n",
+                "                self._native_goal_signal_seen = True\n",
+                "            elif slot_goal == Goal.option_defeat_any_area_boss:\n"
+              ],
+              "main": [
+                "            if slot_goal == Goal.option_defeat_any_area_boss:\n"
+              ]
+            },
+            {
+              "start": 6012,
+              "stop": 6017,
+              "current": [
+                "            elif slot_goal == Goal.option_clear_goal_rooms:\n",
+                "                self._native_goal_signal_seen = (\n",
+                "                    required_goal_rooms is not None\n",
+                "                    and _acknowledged_goal_game_count(ctx) >= required_goal_rooms\n",
+                "                )\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },
@@ -10518,6 +11266,20 @@
             "main": [
               "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINOR_CHEST_SPRAY_PAINT_11\"}"
             ]
+          }
+        ]
+      },
+      {
+        "integrated_sha256": "ffbdaee20f97cf237fafc18a7c18a3bb55370f6e1ac6188b12e557ad05dbf23a",
+        "previous_sha256": "fa5b976eebac768858968d26a5c1aecbe6a2878180bde52824873464da66877e",
+        "reverse_slices": [
+          {
+            "start": 915,
+            "stop": 916,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/MAIN\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GOAL_ROOM_COUNT\"}"
+            ],
+            "main": []
           }
         ]
       }

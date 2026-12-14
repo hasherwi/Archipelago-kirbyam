@@ -25,7 +25,11 @@ def test_region_builder_materializes_only_enabled_checks_and_addressless_goals(r
             assert goal.parent_region.name == definition.parent_region
             assert goal.item.name == goal.name and goal.item.code is None
             assert goal.name not in KirbyAmWorld.location_name_to_id
-        elif definition.category == LocationCategory.ROOM_SANITY and not room_sanity and "CoreLandmark" not in definition.tags:
+        elif (
+            definition.category == LocationCategory.ROOM_SANITY
+            and not room_sanity
+            and "CoreLandmark" not in definition.tags
+        ):
             assert actual is None
         else:
             assert actual is not None and actual.address == definition.location_id
@@ -128,7 +132,7 @@ def test_full_placement_audit_matches_exact_native_sources_and_important_compart
     from ..tools.audit_check_placement import audit
 
     report = audit()
-    assert len(report["locations"]) == 401
+    assert len(report["locations"]) == 402
     assert len(report["addressless_region_events"]) == 21
     by_key = {row["key"]: row for row in report["locations"]}
     assert by_key["MAJOR_CHEST_WORLD_MAP"]["native_room"] == 805

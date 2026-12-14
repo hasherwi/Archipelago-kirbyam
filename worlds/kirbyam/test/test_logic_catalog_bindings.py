@@ -20,6 +20,7 @@ def test_client_goal_bindings_only_include_current_locations() -> None:
         Goal.option_defeat_area_boss: data.locations["GOAL_CONFIGURED_AREA_BOSS"].location_id,
         Goal.option_defeat_area_boss_count: data.locations["GOAL_AREA_BOSS_COUNT"].location_id,
         Goal.option_full_completion: data.locations["GOAL_100_PERCENT"].location_id,
+        Goal.option_clear_goal_rooms: data.locations["GOAL_GOAL_ROOM_COUNT"].location_id,
     }
     assert goal_reporting_data.LEGACY_HIDDEN_BOSS_GOAL_OPTION == 3
     assert 3960010 not in ids.values()
@@ -36,14 +37,15 @@ def test_retired_goal_cannot_overlap_current_binding(field, value) -> None:
         goal_reporting_data.parse_goal_catalog(payload)
 
 
-def test_flag_has_a_seed_selected_event_not_a_static_goal_location() -> None:
+def test_clear_goal_rooms_goal_has_static_location_binding() -> None:
     payload = deepcopy(load_json_data("goal_logic.json"))
     assert isinstance(payload, dict)
-    flag = Goal.option_capture_the_flag
-    assert rules._GOAL_LOCATION_LABELS[flag] == "Capture the Flag"
-    assert flag not in goal_reporting_data.goal_location_ids_by_option()
-    payload["goals"]["capture_the_flag"] = payload["goals"]["full_completion"]
-    with pytest.raises(ValueError, match="Capture the Flag goal event"):
+    goal_opt = Goal.option_clear_goal_rooms
+    assert rules._GOAL_LOCATION_LABELS[goal_opt] == "Clear a Number of Goal Rooms"
+    assert goal_opt in goal_reporting_data.goal_location_ids_by_option()
+    assert not hasattr(Goal, "option_capture_the_flag")
+    payload["goals"]["clear_goal_rooms"]["all_of"] = []
+    with pytest.raises(ValueError, match="must declare requirements"):
         goal_reporting_data.parse_goal_catalog(payload)
 
 
@@ -72,7 +74,7 @@ def test_goal_catalog_rejects_reportable_goal_with_no_rule() -> None:
 def test_goal_catalog_rejects_a_second_default() -> None:
     payload = deepcopy(load_json_data("goal_logic.json"))
     assert isinstance(payload, dict)
-    payload["default_goal"] = "capture_the_flag"
+    payload["default_goal"] = "clear_goal_rooms"
     with pytest.raises(ValueError, match="Unexpected field in Kirby goal catalog"):
         goal_reporting_data.parse_goal_catalog(payload)
 

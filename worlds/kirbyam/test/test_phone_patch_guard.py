@@ -12,6 +12,7 @@ import bsdiff4  # type: ignore[import-untyped]
 import pytest
 
 from worlds.Files import APTokenTypes, InvalidDataError
+from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF, AREA_BOSS_GOAL_CONFIG_ROM_OFFSET
 from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_LEGACY, ENEMY_SOURCE_CONFIG_ROM_OFFSET
 from ..enemy_health_scaling import BOSS_HEALTH_TABLE_OFFSET
 from ..phone_protocol import PHONE_CONFIG_FILE
@@ -53,6 +54,7 @@ def synthetic_post_base() -> bytes:
     buffer[STATUE_CONFIG_ROM_OFFSET:STATUE_CONFIG_ROM_OFFSET + len(STATUE_CONFIG_EMPTY)] = STATUE_CONFIG_EMPTY
     buffer[candy912_fuse.ROM_OFFSET:candy912_fuse.ROM_OFFSET + 4] = candy912_fuse.STOCK_CONFIG
     buffer[RETAIN_ABILITY_CONFIG_ROM_OFFSET:RETAIN_ABILITY_CONFIG_ROM_OFFSET + 4] = RETAIN_ABILITY_CONFIG_OFF
+    buffer[AREA_BOSS_GOAL_CONFIG_ROM_OFFSET:AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4] = AREA_BOSS_GOAL_CONFIG_OFF
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -163,7 +165,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 *HISTORICAL_PROCEDURE[1:3], ("validate_room16_timer_base", []),
                 ("validate_room_visit_art_base", []), ("validate_reward_art_base", []),
                 ("validate_statue_seed_base", []), ("validate_candy912_fuse_base", []),
-                ("validate_retain_ability_base", []),
+                ("validate_retain_ability_base", []), ("validate_area_boss_goal_base", []),
                 *HISTORICAL_PROCEDURE[3:], ("validate_phone_seed_config", [])]
     assert KirbyAmProcedurePatch.procedure == expected
     archive = _write_archive(_synthetic_patch(synthetic_bsdiffs["disabled"]), tmp_path)

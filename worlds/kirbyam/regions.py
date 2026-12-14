@@ -2,10 +2,11 @@
 Functions related to AP regions for Kirby & The Amazing Mirror
 (see ./data/regions for region definitions)
 """
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from BaseClasses import ItemClassification, Region
 
+from .area_boss_goal import area_boss_dark_mind_mode
 from .data import LocationCategory, data
 from .items import KirbyAmItem
 from .locations import KirbyAmLocation, location_enabled
@@ -18,6 +19,50 @@ if TYPE_CHECKING:
 _DEBUG_EVENT_PREFIX = "EVENT_DEBUG_"
 
 
+def _populate_region(
+    world: "KirbyAmWorld",
+    region: Region,
+    region_data: Any,
+    *,
+    room_sanity: bool,
+    enable_minor_chests: bool,
+    bosses_are_events: bool,
+) -> None:
+    for loc_key in region_data.locations:
+        loc_meta = data.locations[loc_key]
+        if not location_enabled(loc_meta, room_sanity=room_sanity, minor_chests=enable_minor_chests):
+            continue
+        is_event_location = (
+            loc_meta.category == LocationCategory.GOAL
+            or (loc_meta.category == LocationCategory.BOSS_DEFEAT and bosses_are_events)
+        )
+        loc = KirbyAmLocation(
+            world.player,
+            loc_meta.label,
+            None if is_event_location else loc_meta.location_id,
+            region,
+            key=loc_key,
+            default_item_code=loc_meta.default_item,
+        )
+        if is_event_location:
+            loc.place_locked_item(world.create_event(loc.name))
+        region.locations.append(loc)
+
+    for event_data in region_data.events:
+        if event_data.name.startswith(_DEBUG_EVENT_PREFIX):
+            continue
+        loc = KirbyAmLocation(world.player, event_data.name, None, region)
+        loc.place_locked_item(
+            KirbyAmItem(event_data.name, ItemClassification.progression, None, world.player)
+        )
+        if event_data.source_check is not None:
+            source = next(check for check in region.locations if check.key == event_data.source_check)
+            # Share the final rule, including overlays attached after region creation.
+            # The check and its event already have the same physical parent.
+            loc.access_rule = lambda state, check=source: check.access_rule(state)
+        region.locations.append(loc)
+
+
 def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
     """
     Create Regions from JSON, add event Locations, and connect Regions via exits.
@@ -27,44 +72,23 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
     connections: list[tuple[str, str, str]] = []
     enable_minor_chests = bool(getattr(world, "ENABLE_MINOR_CHESTS", False))
     room_sanity = bool(world.options.room_sanity.value)
+    goal_value = getattr(getattr(world.options, "goal", None), "value", None)
+    require_dark_mind = getattr(getattr(world.options, "require_dark_mind", None), "value", True)
+    bosses_are_events = area_boss_dark_mind_mode(
+        goal_value, True if require_dark_mind is None else bool(require_dark_mind)
+    )
 
     # 1) Instantiate all regions, populate their real locations and event locations
     for region_name, region_data in data.regions.items():
         region = Region(region_name, world.player, world.multiworld)
-
-        # Add fillable locations from JSON
-        for loc_key in region_data.locations:
-            loc_meta = data.locations[loc_key]
-            if not location_enabled(loc_meta, room_sanity=room_sanity,
-                                    minor_chests=enable_minor_chests):
-                continue
-            is_goal = loc_meta.category == LocationCategory.GOAL
-            loc = KirbyAmLocation(
-                world.player,
-                loc_meta.label,
-                None if is_goal else loc_meta.location_id,
-                region,
-                key=loc_key,
-                default_item_code=loc_meta.default_item,
-            )
-            if is_goal:
-                loc.place_locked_item(world.create_event(loc.name))
-            region.locations.append(loc)
-
-        for event_data in region_data.events:
-            if event_data.name.startswith(_DEBUG_EVENT_PREFIX):
-                continue
-            loc = KirbyAmLocation(world.player, event_data.name, None, region)
-            loc.place_locked_item(
-                KirbyAmItem(event_data.name, ItemClassification.progression, None, world.player)
-            )
-            if event_data.source_check is not None:
-                source = next(check for check in region.locations if check.key == event_data.source_check)
-                # Share the final rule, including overlays attached after region creation.
-                # The check and its event already have the same physical parent.
-                loc.access_rule = lambda state, check=source: check.access_rule(state)
-            region.locations.append(loc)
-
+        _populate_region(
+            world,
+            region,
+            region_data,
+            room_sanity=room_sanity,
+            enable_minor_chests=enable_minor_chests,
+            bosses_are_events=bosses_are_events,
+        )
         regions[region_name] = region
         world.multiworld.regions.append(region)
 

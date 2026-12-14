@@ -323,20 +323,30 @@ def test_write_tokens_runtime_config_words_are_each_written_once() -> None:
         ) == 1
 
 
-def test_only_selected_boss_flag_writes_native_seed_config() -> None:
-    from ..capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET
-    from ..data import data
+def test_area_boss_goal_config_writes_only_when_require_dark_mind_is_active() -> None:
+    from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF, AREA_BOSS_GOAL_CONFIG_ROM_OFFSET
+    from ..options import Goal
 
     world = _make_world(AbilityRandomizationMode.option_off)
-    for location_key in (None, "MINOR_CHEST_MUSIC_NOTE_06", *(f"BOSS_DEFEAT_{n}" for n in range(1, 9))):
-        location = data.locations[location_key] if location_key else None
-        world._flag_location_id = location.location_id if location else None
+    world.options.required_area_bosses = SimpleNamespace(value=3)
+    world._resolved_configured_area_boss_goal_key = "BOSS_DEFEAT_5"
+    for goal_val, require_dm, expected in (
+        (Goal.option_dark_mind, True, AREA_BOSS_GOAL_CONFIG_OFF),
+        (Goal.option_full_completion, True, AREA_BOSS_GOAL_CONFIG_OFF),
+        (Goal.option_clear_goal_rooms, True, AREA_BOSS_GOAL_CONFIG_OFF),
+        (Goal.option_defeat_any_area_boss, False, AREA_BOSS_GOAL_CONFIG_OFF),
+        (Goal.option_defeat_area_boss, False, AREA_BOSS_GOAL_CONFIG_OFF),
+        (Goal.option_defeat_area_boss_count, False, AREA_BOSS_GOAL_CONFIG_OFF),
+        (Goal.option_defeat_any_area_boss, True, b"AB\x01\x00"),
+        (Goal.option_defeat_area_boss, True, b"AB\x02\x04"),
+        (Goal.option_defeat_area_boss_count, True, b"AB\x03\x03"),
+    ):
+        world.options.goal = SimpleNamespace(value=goal_val)
+        world.options.require_dark_mind = SimpleNamespace(value=require_dm)
         patch = _DummyPatch()
         write_tokens(cast(Any, world), cast(Any, patch))
-        tokens = [(kind, content) for kind, address, content in patch.token_writes
-                  if address == BOSS_FLAG_CONFIG_ROM_OFFSET]
-        if location_key and location_key.startswith("BOSS_DEFEAT_"):
-            assert location is not None and location.bit_index is not None
-            assert tokens == [(APTokenTypes.WRITE, b"CFB" + bytes([location.bit_index]))]
-        else:
-            assert tokens == []
+        tokens = [
+            (kind, content) for kind, address, content in patch.token_writes
+            if address == AREA_BOSS_GOAL_CONFIG_ROM_OFFSET
+        ]
+        assert tokens == [(APTokenTypes.WRITE, expected)]

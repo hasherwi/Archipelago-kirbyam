@@ -30,7 +30,7 @@
       "full_completion_info": "0x09000018",
       "receipt_cue_info": "0x09000020",
       "receipt_visual_info": "0x09000028",
-      "boss_flag_config": "0x09006FF4",
+      "area_boss_goal_config": "0x09006FF4",
       "candy912_config": "0x09006FF8",
       "retain_ability_config": "0x09006FFC",
       "shard_anim_table": "0x09007000",
