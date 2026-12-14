@@ -11,7 +11,8 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 - **Copy abilities & switches:** Enemy copy abilities use vanilla assignments (`ability_randomization_mode: none`), and in-world switches and levers are satisfied along the listed item routes.
 - **Columns:**
   - **Area Key(s):** `<Area> - Area Key` items required by *every* route in both Standard and Advanced Logic (`None` if none is universally required; route-specific Area Keys appear inside individual routes).
-  - **Standard Logic / Advanced Logic:** Additional items required from Central Circle. Lines stacked vertically in a cell are all required (`AND`); **— or —** separates alternative routes, and *Same as Standard* means Advanced Logic adds no shorter or item-eliminating routes.
+  - **Standard Logic:** Additional items required from Central Circle under Standard Logic. Lines stacked vertically in a cell are all required (`AND`), and **— or —** separates alternative routes.
+  - **Advanced Logic:** Only the additional (or shorter) routes unlocked by Advanced Logic without repeating Standard Logic routes (`*Same as Standard*` when none are added).
 
 ## Shorthand Legend
 
@@ -74,10 +75,10 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 | [Moonlight Mansion - Goal Game 2](https://wikirby.com/wiki/Moonlight_Mansion_-_Goal_2) | `Moonlight Mansion` | **Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Cutter Ability` | *Same as Standard* |
 | [Moonlight Mansion 2-07-LOWER - Spray Paint #11 Chest](https://wikirby.com/wiki/Moonlight_Mansion_-_Room_7) | `Cabbage Cavern`<br>`Moonlight Mansion` | `Burning Ability`<br>`Cabbage Cavern West - Hub Connection`<br>`Moonlight Mansion - Hub Connection` | *Same as Standard* |
 | [Moonlight Mansion 2-11 - Lever](https://wikirby.com/wiki/Moonlight_Mansion_-_Room_11) | `Cabbage Cavern`<br>`Moonlight Mansion` | `Burning Ability`<br>`Cabbage Cavern West - Hub Connection`<br>`Moonlight Mansion - Hub Connection` | *Same as Standard* |
-| [Moonlight Mansion 2-15 - Small Chest #1](https://wikirby.com/wiki/Moonlight_Mansion_-_Room_15) | `Moonlight Mansion` | `Burning Ability`<br>`Cabbage Cavern - Area Key`<br>`Cabbage Cavern West - Hub Connection`<br>`Moonlight Mansion - Hub Connection` | `Moonlight Mansion - Hub Connection`<br>**— plus either —**<br>`Burning Ability` + `Cabbage Cavern - Area Key` + `Cabbage Cavern West - Hub Connection`<br>**— or —**<br>**All 8 Mirror Shards** |
+| [Moonlight Mansion 2-15 - Small Chest #1](https://wikirby.com/wiki/Moonlight_Mansion_-_Room_15) | `Moonlight Mansion` | `Burning Ability`<br>`Cabbage Cavern - Area Key`<br>`Cabbage Cavern West - Hub Connection`<br>`Moonlight Mansion - Hub Connection` | `Moonlight Mansion - Hub Connection`<br>**All 8 Mirror Shards** |
 | [Moonlight Mansion 2-17 - Music Sheet #8 Chest](https://wikirby.com/wiki/Moonlight_Mansion_-_Room_17) | `Moonlight Mansion` | **Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Cutter Ability` | *Same as Standard* |
 | [Moonlight Mansion 2-20 - Small Chest](https://wikirby.com/wiki/Moonlight_Mansion_-_Room_20) | `Moonlight Mansion` | `Stone Ability`<br>**Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Cutter Ability` | *Same as Standard* |
-| [Moonlight Mansion 2-GOAL-2 - Spray Paint #14 Chest](https://wikirby.com/wiki/Moonlight_Mansion_-_Goal_2) | `Moonlight Mansion` | `Phone a Friend`<br>**Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Cutter Ability` | One of: `Burning Ability`, `Cutter Ability`<br>**— plus either —**<br>`Phone a Friend` + **Any Rainbow Route Hub**<br>**— or —**<br>`Copy Ability Room Access` + `Hammer Ability` + `Rainbow Route East - Hub Connection` |
+| [Moonlight Mansion 2-GOAL-2 - Spray Paint #14 Chest](https://wikirby.com/wiki/Moonlight_Mansion_-_Goal_2) | `Moonlight Mansion` | `Phone a Friend`<br>**Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Cutter Ability` | `Copy Ability Room Access`<br>`Hammer Ability`<br>`Rainbow Route East - Hub Connection`<br>One of: `Burning Ability`, `Cutter Ability` |
 | [Moonlight Mansion Goal 2 - Small Chest #1](https://wikirby.com/wiki/Moonlight_Mansion_-_Goal_2) | `Moonlight Mansion` | **Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Cutter Ability` | *Same as Standard* |
 | [Moonlight Mansion Map - Big Chest](https://wikirby.com/wiki/Moonlight_Mansion_-_Entry) | `Moonlight Mansion` | **Any Rainbow Route Entry** | *Same as Standard* |
 | [Mustard Mountain - Big Switch](https://wikirby.com/wiki/Mustard_Mountain_-_Hub) | `Mustard Mountain` | **Any Rainbow Route Hub** | *Same as Standard* |
@@ -100,7 +101,7 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 | [Olive Ocean 6-09 - Small Chest #1](https://wikirby.com/wiki/Olive_Ocean_-_Room_9) | `Cabbage Cavern`<br>`Olive Ocean` | **Any Cabbage Cavern Entry** | *Same as Standard* |
 | [Olive Ocean 6-13 - Lever](https://wikirby.com/wiki/Olive_Ocean_-_Room_13) | `Cabbage Cavern`<br>`Olive Ocean` | **Any Cabbage Cavern Entry** | *Same as Standard* |
 | [Olive Ocean 6-16 - Small Chest](https://wikirby.com/wiki/Olive_Ocean_-_Room_16) | `Cabbage Cavern`<br>`Olive Ocean` | `Sword Ability`<br>**Any Cabbage Cavern Entry** | *Same as Standard* |
-| [Olive Ocean 6-GOAL-2 - Music Sheet #10 Chest](https://wikirby.com/wiki/Olive_Ocean_-_Goal_2) | `Cabbage Cavern`<br>`Olive Ocean` | `Ice Ability`<br>**Any Cabbage Cavern Entry** | **Any Cabbage Cavern Entry**<br>One of: `Fire Ability`, `Ice Ability` |
+| [Olive Ocean 6-GOAL-2 - Music Sheet #10 Chest](https://wikirby.com/wiki/Olive_Ocean_-_Goal_2) | `Cabbage Cavern`<br>`Olive Ocean` | `Ice Ability`<br>**Any Cabbage Cavern Entry** | `Fire Ability`<br>**Any Cabbage Cavern Entry** |
 | [Olive Ocean Map - Big Chest](https://wikirby.com/wiki/Olive_Ocean_-_Chest_2) | `Cabbage Cavern`<br>`Olive Ocean` | `Hammer Ability`<br>**Any Cabbage Cavern Entry** | *Same as Standard* |
 | [Olive Ocean Vitality - Big Chest](https://wikirby.com/wiki/Olive_Ocean_-_Chest_1) | `Cabbage Cavern`<br>`Olive Ocean` | **Any Cabbage Cavern Entry** | *Same as Standard* |
 | [Peppermint Palace - Boss Defeat](https://wikirby.com/wiki/Peppermint_Palace_-_Boss) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
@@ -114,14 +115,14 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 | [Peppermint Palace 7-06 - Small Chest #2](https://wikirby.com/wiki/Peppermint_Palace_-_Room_6) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Peppermint Palace 7-06 - Small Chest #3](https://wikirby.com/wiki/Peppermint_Palace_-_Room_6) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection`<br>One of: `Cupid Ability`, `Sword Ability` | *Same as Standard* |
 | [Peppermint Palace 7-08 - Music Sheet #5 Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_8) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
-| [Peppermint Palace 7-09 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_9) | `Peppermint Palace` | `Hammer Ability`<br>`Peppermint Palace East - Hub Connection` | `Peppermint Palace East - Hub Connection`<br>**— plus either —**<br>`Hammer Ability`<br>**— or —**<br>**All 8 Mirror Shards** |
+| [Peppermint Palace 7-09 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_9) | `Peppermint Palace` | `Hammer Ability`<br>`Peppermint Palace East - Hub Connection` | `Peppermint Palace East - Hub Connection`<br>**All 8 Mirror Shards** |
 | [Peppermint Palace 7-09 - Small Chest #2](https://wikirby.com/wiki/Peppermint_Palace_-_Room_9) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection`<br>One of: `Cupid Ability`, `Cutter Ability`, `Sword Ability` | *Same as Standard* |
-| [Peppermint Palace 7-10 - Small Chest #2](https://wikirby.com/wiki/Peppermint_Palace_-_Room_10) | `Peppermint Palace` | `Hammer Ability`<br>`Peppermint Palace East - Hub Connection` | `Peppermint Palace East - Hub Connection`<br>**— plus either —**<br>`Hammer Ability`<br>**— or —**<br>**All 8 Mirror Shards** |
+| [Peppermint Palace 7-10 - Small Chest #2](https://wikirby.com/wiki/Peppermint_Palace_-_Room_10) | `Peppermint Palace` | `Hammer Ability`<br>`Peppermint Palace East - Hub Connection` | `Peppermint Palace East - Hub Connection`<br>**All 8 Mirror Shards** |
 | [Peppermint Palace 7-10 - Small Chest #3](https://wikirby.com/wiki/Peppermint_Palace_-_Room_10) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Peppermint Palace 7-10 - Spray Paint #9 Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_10) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Peppermint Palace 7-13 - Small Chest #1](https://wikirby.com/wiki/Peppermint_Palace_-_Room_13) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Peppermint Palace 7-14 - Small Chest #1](https://wikirby.com/wiki/Peppermint_Palace_-_Room_14) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
-| [Peppermint Palace 7-19 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_19) | `Peppermint Palace` | `Burning Ability`<br>`Peppermint Palace East - Hub Connection` | `Peppermint Palace East - Hub Connection`<br>**— plus either —**<br>`Burning Ability`<br>**— or —**<br>`Peppermint Palace West - Hub Connection` + **All 8 Mirror Shards** |
+| [Peppermint Palace 7-19 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_19) | `Peppermint Palace` | `Burning Ability`<br>`Peppermint Palace East - Hub Connection` | `Peppermint Palace East - Hub Connection`<br>`Peppermint Palace West - Hub Connection`<br>**All 8 Mirror Shards** |
 | [Peppermint Palace 7-22 - Spray Paint #1 Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_22) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection`<br>`Stone Ability` | *Same as Standard* |
 | [Peppermint Palace Chest - Small Chest #1](https://wikirby.com/wiki/Peppermint_Palace_-_Chest) | `Peppermint Palace` | `Hammer Ability`<br>`Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Peppermint Palace Chest - Small Chest #2](https://wikirby.com/wiki/Peppermint_Palace_-_Chest) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
@@ -147,14 +148,14 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 | [Rainbow Route - Goal Game 2](https://wikirby.com/wiki/Rainbow_Route_-_Goal_2) | None | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route - Goal Game 3](https://wikirby.com/wiki/Rainbow_Route_-_Goal_3) | None | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route 1-02 - Small Chest](https://wikirby.com/wiki/Rainbow_Route_-_Room_2) | None | `Room 1-01 Mirror - Hub Connection` | *Same as Standard* |
-| [Rainbow Route 1-06 (Lower) - Small Chest](https://wikirby.com/wiki/Rainbow_Route_-_Room_6) | None | `Wheel Ability`<br>**Any Rainbow Route Hub** | **Any Rainbow Route Hub**<br>One of: `Missile Ability`, `Wheel Ability` |
+| [Rainbow Route 1-06 (Lower) - Small Chest](https://wikirby.com/wiki/Rainbow_Route_-_Room_6) | None | `Wheel Ability`<br>**Any Rainbow Route Hub** | `Missile Ability`<br>**Any Rainbow Route Hub** |
 | [Rainbow Route 1-18 - Small Chest #1](https://wikirby.com/wiki/Rainbow_Route_-_Room_18) | None | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route 1-28 - Spray Paint #4 Chest](https://wikirby.com/wiki/Rainbow_Route_-_Room_28) | None | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route 1-33 - Small Chest #1](https://wikirby.com/wiki/Rainbow_Route_-_Room_33) | None | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route 1-39 - Music Sheet #1 Chest](https://wikirby.com/wiki/Rainbow_Route_-_Room_39) | None | `Stone Ability`<br>**Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route East - Big Switch](https://wikirby.com/wiki/Moonlight_Mansion_-_Room_9) | `Moonlight Mansion` | **Any Moonlight Mansion Entry** | *Same as Standard* |
 | [Rainbow Route Goal 1 - Small Chest #1](https://wikirby.com/wiki/Rainbow_Route_-_Goal_1) | None | **Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Smash Ability` | *Same as Standard* |
-| [Rainbow Route Goal 2 - Small Chest #1](https://wikirby.com/wiki/Rainbow_Route_-_Goal_2) | None | `Burning Ability`<br>**Any Rainbow Route Hub** | `Burning Ability` + **Any Rainbow Route Hub**<br>**— or —**<br>`Rainbow Route South - Hub Connection` + **All 8 Mirror Shards** |
+| [Rainbow Route Goal 2 - Small Chest #1](https://wikirby.com/wiki/Rainbow_Route_-_Goal_2) | None | `Burning Ability`<br>**Any Rainbow Route Hub** | `Rainbow Route South - Hub Connection`<br>**All 8 Mirror Shards** |
 | [Rainbow Route Goal 3 - Small Chest](https://wikirby.com/wiki/Rainbow_Route_-_Goal_3) | None | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route Map - Big Chest](https://wikirby.com/wiki/Rainbow_Route_-_Hub_1) | None | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Rainbow Route North - Big Switch](https://wikirby.com/wiki/Rainbow_Route_-_Hub_4) | None | **Any Rainbow Route Hub** | *Same as Standard* |
@@ -261,7 +262,7 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 | [Room 2-ENTRY](https://wikirby.com/wiki/Moonlight_Mansion_-_Entry) | `Moonlight Mansion` | **Any Rainbow Route Entry** | *Same as Standard* |
 | [Room 2-GOAL_1](https://wikirby.com/wiki/Moonlight_Mansion_-_Goal_1) | `Cabbage Cavern`<br>`Moonlight Mansion` | `Burning Ability`<br>`Cabbage Cavern West - Hub Connection`<br>`Moonlight Mansion - Hub Connection` | *Same as Standard* |
 | [Room 2-GOAL_2](https://wikirby.com/wiki/Moonlight_Mansion_-_Goal_2) | `Moonlight Mansion` | **Any Rainbow Route Hub**<br>One of: `Burning Ability`, `Cutter Ability` | *Same as Standard* |
-| [Room 2-WARP](https://wikirby.com/wiki/Moonlight_Mansion_-_Warp) | `Moonlight Mansion` | `Burning Ability`<br>`Cabbage Cavern - Area Key`<br>`Cabbage Cavern West - Hub Connection`<br>`Moonlight Mansion - Hub Connection` | `Moonlight Mansion - Hub Connection`<br>**— plus either —**<br>`Burning Ability` + `Cabbage Cavern - Area Key` + `Cabbage Cavern West - Hub Connection`<br>**— or —**<br>**All 8 Mirror Shards** |
+| [Room 2-WARP](https://wikirby.com/wiki/Moonlight_Mansion_-_Warp) | `Moonlight Mansion` | `Burning Ability`<br>`Cabbage Cavern - Area Key`<br>`Cabbage Cavern West - Hub Connection`<br>`Moonlight Mansion - Hub Connection` | `Moonlight Mansion - Hub Connection`<br>**All 8 Mirror Shards** |
 | [Room 3-01](https://wikirby.com/wiki/Cabbage_Cavern_-_Room_1) | `Cabbage Cavern` | **Any Cabbage Cavern Entry** | *Same as Standard* |
 | [Room 3-02](https://wikirby.com/wiki/Cabbage_Cavern_-_Room_2) | `Cabbage Cavern` | **Any Cabbage Cavern Entry** | *Same as Standard* |
 | [Room 3-03](https://wikirby.com/wiki/Cabbage_Cavern_-_Room_3) | `Cabbage Cavern` | **Any Cabbage Cavern Entry** | *Same as Standard* |

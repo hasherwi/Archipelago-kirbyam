@@ -195,10 +195,14 @@ class TestLocationRequirementsDoc(unittest.TestCase):
             self.assertTrue(url.startswith("https://wikirby.com/wiki/"), (name, url))
             row = self.by_name[name]
             area_keys = _expand_area_keys(area_cell)
-            std_rem = _expand_cell(std_cell)
-            adv_rem = _expand_cell(adv_cell, same_as=std_rem)
-            self.assertEqual({area_keys | s for s in std_rem}, set(row.standard_sets), name)
-            self.assertEqual({area_keys | s for s in adv_rem}, set(row.advanced_sets), name)
+            std_full = {area_keys | s for s in _expand_cell(std_cell)}
+            self.assertEqual(std_full, set(row.standard_sets), name)
+            if adv_cell == "*Same as Standard*":
+                self.assertEqual(set(row.advanced_sets), std_full, name)
+            else:
+                adv_only = {area_keys | s for s in _expand_cell(adv_cell)}
+                self.assertTrue(adv_only.isdisjoint(std_full), name)
+                self.assertEqual(_minimal_sets(std_full | adv_only), set(row.advanced_sets), name)
 
     def test_representative_standard_and_advanced_routes(self) -> None:
         yellow = self.by_name["Carrot Castle 5-16 - Spray Paint #2 Chest"]

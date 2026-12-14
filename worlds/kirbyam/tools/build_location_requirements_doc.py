@@ -653,7 +653,9 @@ def _render_table(rows: Iterable[LocationRow]) -> list[str]:
         area_keys, std_sets, adv_sets = split_common_area_keys(row)
         area_text = _format_area_keys(area_keys)
         std_text = format_requirement_sets(std_sets)
-        adv_text = "*Same as Standard*" if set(adv_sets) == set(std_sets) else format_requirement_sets(adv_sets)
+        std_lookup = set(std_sets)
+        adv_only = tuple(s for s in adv_sets if s not in std_lookup)
+        adv_text = "*Same as Standard*" if not adv_only else format_requirement_sets(adv_only)
         lines.append(f"| {link} | {area_text} | {std_text} | {adv_text} |")
     return lines
 
@@ -694,9 +696,10 @@ def render_doc(precollected: Sequence[str], rows: Sequence[LocationRow]) -> str:
         "- **Columns:**",
         "  - **Area Key(s):** `<Area> - Area Key` items required by *every* route in both Standard and Advanced "
         "Logic (`None` if none is universally required; route-specific Area Keys appear inside individual routes).",
-        "  - **Standard Logic / Advanced Logic:** Additional items required from Central Circle. Lines stacked "
-        "vertically in a cell are all required (`AND`); **— or —** separates alternative routes, and "
-        "*Same as Standard* means Advanced Logic adds no shorter or item-eliminating routes.",
+        "  - **Standard Logic:** Additional items required from Central Circle under Standard Logic. Lines "
+        "stacked vertically in a cell are all required (`AND`), and **— or —** separates alternative routes.",
+        "  - **Advanced Logic:** Only the additional (or shorter) routes unlocked by Advanced Logic without "
+        "repeating Standard Logic routes (`*Same as Standard*` when none are added).",
         "",
         "## Shorthand Legend",
         "",
