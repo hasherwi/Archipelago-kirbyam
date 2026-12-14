@@ -275,11 +275,214 @@ def compute_location_rows() -> tuple[tuple[str, ...], tuple[LocationRow, ...]]:
     return tuple(sorted(std_solver.precollected_names)), tuple(rows)
 
 
-def _format_conjunction(items: Iterable[str]) -> str:
-    sorted_items = sorted(items)
-    if not sorted_items:
-        return "None"
-    return " + ".join(f"`{item}`" for item in sorted_items)
+@dataclass(frozen=True)
+class ShorthandGroup:
+    """Named shorthand representing a recurring disjunction or conjunction of items."""
+
+    name: str
+    kind: str
+    items: frozenset[str]
+    description: str
+
+
+_RAINBOW_HUBS: frozenset[str] = frozenset({
+    "Rainbow Route East - Hub Connection",
+    "Rainbow Route North - Hub Connection",
+    "Rainbow Route South - Hub Connection",
+    "Rainbow Route West - Hub Connection",
+})
+_RAINBOW_ENTRIES: frozenset[str] = _RAINBOW_HUBS | {"Room 1-01 Mirror - Hub Connection"}
+_CABBAGE_ENTRIES: frozenset[str] = _RAINBOW_HUBS | {
+    "Cabbage Cavern East - Hub Connection",
+    "Cabbage Cavern West - Hub Connection",
+}
+_MOONLIGHT_ENTRIES: frozenset[str] = _RAINBOW_ENTRIES | {"Moonlight Mansion - Hub Connection"}
+_ALL_MIRROR_SHARDS: frozenset[str] = frozenset({
+    f"{area} - Mirror Shard"
+    for area in (
+        "Cabbage Cavern",
+        "Candy Constellation",
+        "Carrot Castle",
+        "Moonlight Mansion",
+        "Mustard Mountain",
+        "Olive Ocean",
+        "Peppermint Palace",
+        "Radish Ruins",
+    )
+})
+
+SHORTHAND_GROUPS: tuple[ShorthandGroup, ...] = (
+    ShorthandGroup(
+        name="Any Cabbage Cavern Entry",
+        kind="or",
+        items=_CABBAGE_ENTRIES,
+        description=(
+            "Any one of: `Cabbage Cavern East - Hub Connection`, "
+            "`Cabbage Cavern West - Hub Connection`, "
+            "`Rainbow Route East - Hub Connection`, "
+            "`Rainbow Route North - Hub Connection`, "
+            "`Rainbow Route South - Hub Connection`, "
+            "`Rainbow Route West - Hub Connection`"
+        ),
+    ),
+    ShorthandGroup(
+        name="Any Moonlight Mansion Entry",
+        kind="or",
+        items=_MOONLIGHT_ENTRIES,
+        description=(
+            "Any one of: `Moonlight Mansion - Hub Connection`, "
+            "`Rainbow Route East - Hub Connection`, "
+            "`Rainbow Route North - Hub Connection`, "
+            "`Rainbow Route South - Hub Connection`, "
+            "`Rainbow Route West - Hub Connection`, "
+            "`Room 1-01 Mirror - Hub Connection`"
+        ),
+    ),
+    ShorthandGroup(
+        name="Any Rainbow Route Entry",
+        kind="or",
+        items=_RAINBOW_ENTRIES,
+        description=(
+            "Any one of: `Rainbow Route East - Hub Connection`, "
+            "`Rainbow Route North - Hub Connection`, "
+            "`Rainbow Route South - Hub Connection`, "
+            "`Rainbow Route West - Hub Connection`, "
+            "`Room 1-01 Mirror - Hub Connection`"
+        ),
+    ),
+    ShorthandGroup(
+        name="Any Rainbow Route Hub",
+        kind="or",
+        items=_RAINBOW_HUBS,
+        description=(
+            "Any one of: `Rainbow Route East - Hub Connection`, "
+            "`Rainbow Route North - Hub Connection`, "
+            "`Rainbow Route South - Hub Connection`, "
+            "`Rainbow Route West - Hub Connection`"
+        ),
+    ),
+    ShorthandGroup(
+        name="All 8 Mirror Shards",
+        kind="and",
+        items=_ALL_MIRROR_SHARDS,
+        description="All 8 `<Area> - Mirror Shard` items: " + ", ".join(
+            f"`{item}`" for item in sorted(_ALL_MIRROR_SHARDS)
+        ),
+    ),
+)
+
+SHORTHAND_BY_NAME: dict[str, ShorthandGroup] = {group.name: group for group in SHORTHAND_GROUPS}
+_DISJUNCTION_SHORTHAND_BY_ITEMS: dict[frozenset[str], ShorthandGroup] = {
+    group.items: group for group in SHORTHAND_GROUPS if group.kind == "or"
+}
+
+
+@dataclass(frozen=True)
+class _EmptyNode:
+    """No additional items required."""
+
+
+@dataclass(frozen=True)
+class _ImpossibleNode:
+    """No satisfying item set exists."""
+
+
+@dataclass(frozen=True)
+class _ItemNode:
+    """A single item or named shorthand."""
+
+    label: str
+    is_shorthand: bool = False
+
+
+@dataclass(frozen=True)
+class _OrGroupNode:
+    """A disjunction of single concrete items."""
+
+    items: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _AndNode:
+    """A conjunction of sub-expressions."""
+
+    parts: tuple[ReqNode, ...]
+
+
+@dataclass(frozen=True)
+class _OrNode:
+    """A disjunction of general branches."""
+
+    branches: tuple[ReqNode, ...]
+
+
+ReqNode = _EmptyNode | _ImpossibleNode | _ItemNode | _OrGroupNode | _AndNode | _OrNode
+
+
+def _node_sort_key(node: ReqNode) -> tuple[int, str]:
+    if isinstance(node, _ItemNode):
+        if not node.is_shorthand:
+            return (0, node.label)
+        if node.label == "All 8 Mirror Shards":
+            return (1, node.label)
+        return (2, node.label)
+    if isinstance(node, _OrGroupNode):
+        return (2, ", ".join(node.items))
+    if isinstance(node, _AndNode):
+        return (3, str(node))
+    return (4, str(node))
+
+
+def _make_and(parts: Sequence[ReqNode]) -> ReqNode:
+    flat: list[ReqNode] = []
+    for part in parts:
+        if isinstance(part, _EmptyNode):
+            continue
+        if isinstance(part, _AndNode):
+            flat.extend(part.parts)
+        else:
+            flat.append(part)
+    if not flat:
+        return _EmptyNode()
+    if len(flat) == 1:
+        return flat[0]
+    flat.sort(key=_node_sort_key)
+    return _AndNode(tuple(flat))
+
+
+def _make_or(branches: Sequence[ReqNode]) -> ReqNode:
+    flat: list[ReqNode] = []
+    for branch in branches:
+        if isinstance(branch, _OrNode):
+            flat.extend(branch.branches)
+        else:
+            flat.append(branch)
+    if not flat:
+        return _ImpossibleNode()
+    if len(flat) == 1:
+        return flat[0]
+    return _OrNode(tuple(flat))
+
+
+def _build_conjunction_ast(items: frozenset[str]) -> ReqNode:
+    if not items:
+        return _EmptyNode()
+    parts: list[ReqNode] = []
+    remaining = items
+    if _ALL_MIRROR_SHARDS <= items:
+        parts.append(_ItemNode("All 8 Mirror Shards", is_shorthand=True))
+        remaining = items - _ALL_MIRROR_SHARDS
+    parts.extend(_ItemNode(item) for item in sorted(remaining))
+    return _make_and(parts)
+
+
+def _collapse_or_group(items: frozenset[str]) -> ReqNode:
+    matched = _DISJUNCTION_SHORTHAND_BY_ITEMS.get(items)
+    if matched is not None:
+        return _ItemNode(matched.name, is_shorthand=True)
+    if len(items) == 1:
+        return _ItemNode(next(iter(items)))
+    return _OrGroupNode(tuple(sorted(items)))
 
 
 def _best_cartesian_factor(
@@ -315,54 +518,153 @@ def _best_cartesian_factor(
     return group, factors, rest
 
 
-def _format_disjunction_terms(terms: Sequence[str], *, wrap_compound: bool = False) -> str:
-    joined = " or ".join(terms)
-    return f"({joined})" if wrap_compound and len(terms) > 1 else joined
+def _extract_shorthand_factor(
+    sets: Sequence[frozenset[str]],
+) -> tuple[ShorthandGroup, list[frozenset[str]], list[frozenset[str]]] | None:
+    set_lookup = set(sets)
+    for group in SHORTHAND_GROUPS:
+        if group.kind != "or":
+            continue
+        pivot = next(iter(sorted(group.items)))
+        candidate_rems = [s - {pivot} for s in sets if pivot in s]
+        matched_rems = [
+            rem for rem in candidate_rems
+            if not (rem & group.items) and all((rem | {item}) in set_lookup for item in group.items)
+        ]
+        if not matched_rems:
+            continue
+        matched_rems.sort(key=lambda s: (len(s), tuple(sorted(s))))
+        covered = {rem | {item} for rem in matched_rems for item in group.items}
+        rest = [s for s in sets if s not in covered]
+        return group, matched_rems, rest
+    return None
 
 
-def _factor_dnf(sets: Sequence[frozenset[str]], *, top_level: bool = False) -> str:
+def _build_dnf_ast(sets: Sequence[frozenset[str]]) -> ReqNode:
     if not sets:
-        return "Unreachable"
+        return _ImpossibleNode()
     if any(not s for s in sets):
-        return "None"
+        return _EmptyNode()
     if len(sets) == 1:
-        expr = _format_conjunction(sets[0])
-        return expr if top_level or len(sets[0]) == 1 else f"({expr})"
+        return _build_conjunction_ast(sets[0])
     common = frozenset.intersection(*sets)
     if common:
-        inner = _factor_dnf([s - common for s in sets], top_level=False)
-        expr = f"{_format_conjunction(common)} + {inner}"
-        return expr if top_level else f"({expr})"
+        return _make_and([_build_conjunction_ast(common), _build_dnf_ast([s - common for s in sets])])
+    if all(len(s) == 1 for s in sets):
+        return _collapse_or_group(frozenset().union(*sets))
+    return _factor_disjunctive_ast(sets)
+
+
+def _factor_disjunctive_ast(sets: Sequence[frozenset[str]]) -> ReqNode:
+    shorthand_hit = _extract_shorthand_factor(sets)
+    if shorthand_hit is not None and not shorthand_hit[2]:
+        group, rems, _ = shorthand_hit
+        return _make_and([_build_dnf_ast(rems), _ItemNode(group.name, is_shorthand=True)])
     factored = _best_cartesian_factor(sets)
+    if factored is not None and not factored[2]:
+        group_items, factors, _ = factored
+        return _make_and([_collapse_or_group(frozenset(group_items)), _build_dnf_ast(factors)])
+    if shorthand_hit is not None:
+        group, rems, rest = shorthand_hit
+        block = _make_and([_build_dnf_ast(rems), _ItemNode(group.name, is_shorthand=True)])
+        return _make_or([block, _build_dnf_ast(rest)])
     if factored is not None:
-        group, factors, rest = factored
-        left = _format_disjunction_terms([f"`{item}`" for item in group], wrap_compound=True)
-        right = _factor_dnf(factors, top_level=False)
-        block = f"{left} + {right}"
-        if not rest:
-            return block if top_level else f"({block})"
-        rest_expr = _factor_dnf(rest, top_level=True)
-        combined = f"({block}) or {rest_expr}"
-        return combined if top_level else f"({combined})"
-    terms = [f"({_format_conjunction(s)})" if len(s) > 1 else _format_conjunction(s) for s in sets]
-    return _format_disjunction_terms(terms, wrap_compound=not top_level)
+        group_items, factors, rest = factored
+        block = _make_and([_collapse_or_group(frozenset(group_items)), _build_dnf_ast(factors)])
+        return _make_or([block, _build_dnf_ast(rest)])
+    singleton_items = frozenset(next(iter(s)) for s in sets if len(s) == 1)
+    compound_sets = sorted((s for s in sets if len(s) > 1), key=lambda s: (len(s), tuple(sorted(s))))
+    branches: list[ReqNode] = []
+    if singleton_items:
+        branches.append(_collapse_or_group(singleton_items))
+    branches.extend(_build_conjunction_ast(s) for s in compound_sets)
+    return _make_or(branches)
+
+
+def _render_inline(node: ReqNode, *, wrap_compound: bool = False) -> str:
+    if isinstance(node, _EmptyNode):
+        return "None"
+    if isinstance(node, _ImpossibleNode):
+        return "Unreachable"
+    if isinstance(node, _ItemNode):
+        return f"**{node.label}**" if node.is_shorthand else f"`{node.label}`"
+    if isinstance(node, _OrGroupNode):
+        joined = " or ".join(f"`{item}`" for item in node.items)
+        return f"({joined})" if wrap_compound else joined
+    if isinstance(node, _AndNode):
+        expr = " + ".join(_render_inline(part, wrap_compound=True) for part in node.parts)
+        return f"({expr})" if wrap_compound and len(node.parts) > 1 else expr
+    expr = " or ".join(_render_inline(branch, wrap_compound=True) for branch in node.branches)
+    return f"({expr})" if wrap_compound and len(node.branches) > 1 else expr
+
+
+def _render_line_part(node: ReqNode) -> str:
+    if isinstance(node, _OrGroupNode):
+        return "One of: " + ", ".join(f"`{item}`" for item in node.items)
+    if isinstance(node, _ItemNode):
+        return f"**{node.label}**" if node.is_shorthand else f"`{node.label}`"
+    return _render_inline(node, wrap_compound=True)
+
+
+def _render_cell(node: ReqNode) -> str:
+    if isinstance(node, (_EmptyNode, _ImpossibleNode, _ItemNode, _OrGroupNode)):
+        return _render_line_part(node)
+    if isinstance(node, _OrNode):
+        return "<br>**— or —**<br>".join(_render_inline(branch) for branch in node.branches)
+    if isinstance(node.parts[-1], _OrNode) and all(not isinstance(p, _OrNode) for p in node.parts[:-1]):
+        prefix = "<br>".join(_render_line_part(p) for p in node.parts[:-1])
+        suffix = "<br>**— or —**<br>".join(_render_inline(branch) for branch in node.parts[-1].branches)
+        return f"{prefix}<br>**— plus either —**<br>{suffix}"
+    return "<br>".join(_render_line_part(part) for part in node.parts)
 
 
 def format_requirement_sets(sets: Sequence[frozenset[str]]) -> str:
-    """Format one or more minimal sufficient item sets compactly for Markdown."""
-    return _factor_dnf(sets, top_level=True)
+    """Format one or more minimal sufficient item sets cleanly for Markdown cells."""
+    return _render_cell(_build_dnf_ast(sets))
+
+
+def split_common_area_keys(
+    row: LocationRow,
+) -> tuple[frozenset[str], tuple[frozenset[str], ...], tuple[frozenset[str], ...]]:
+    """Extract Area Keys required by every route in both Standard and Advanced Logic."""
+    all_sets = [*row.standard_sets, *row.advanced_sets]
+    common = frozenset.intersection(*all_sets) if all_sets else frozenset[str]()
+    area_keys = frozenset(item for item in common if item.endswith(" - Area Key"))
+    if not area_keys:
+        return area_keys, row.standard_sets, row.advanced_sets
+    std_rest = tuple(frozenset(s - area_keys) for s in row.standard_sets)
+    adv_rest = tuple(frozenset(s - area_keys) for s in row.advanced_sets)
+    return area_keys, std_rest, adv_rest
+
+
+def _format_area_keys(area_keys: frozenset[str]) -> str:
+    if not area_keys:
+        return "None"
+    return "<br>".join(f"`{key.removesuffix(' - Area Key')}`" for key in sorted(area_keys))
 
 
 def _render_table(rows: Iterable[LocationRow]) -> list[str]:
     lines = [
-        "| Check | Standard Logic | Advanced Logic |",
-        "| --- | --- | --- |",
+        "| Check | Area Key(s) | Standard Logic | Advanced Logic |",
+        "| --- | --- | --- | --- |",
     ]
     for row in rows:
         link = f"[{row.name}]({row.wiki_url})"
-        std_text = format_requirement_sets(row.standard_sets)
-        adv_text = format_requirement_sets(row.advanced_sets)
-        lines.append(f"| {link} | {std_text} | {adv_text} |")
+        area_keys, std_sets, adv_sets = split_common_area_keys(row)
+        area_text = _format_area_keys(area_keys)
+        std_text = format_requirement_sets(std_sets)
+        adv_text = "*Same as Standard*" if set(adv_sets) == set(std_sets) else format_requirement_sets(adv_sets)
+        lines.append(f"| {link} | {area_text} | {std_text} | {adv_text} |")
+    return lines
+
+
+def _render_legend_table() -> list[str]:
+    lines = [
+        "| Shorthand | Meaning |",
+        "| --- | --- |",
+    ]
+    for group in SHORTHAND_GROUPS:
+        lines.append(f"| **{group.name}** | {group.description} |")
     return lines
 
 
@@ -377,16 +679,28 @@ def render_doc(precollected: Sequence[str], rows: Sequence[LocationRow]) -> str:
         "Item requirements to reach each location check from **Central Circle** under **Standard Logic** and "
         "**Advanced Logic**.",
         "",
-        "## Assumed Options",
+        "Jump to: [Shorthand Legend](#shorthand-legend) · "
+        "[Non-Room Sanity Checks](#non-room-sanity-checks) · "
+        "[Room Sanity Checks](#room-sanity-checks)",
         "",
-        "- All item-adding options are enabled: `ability_gating`, `area_keys`, `random_starting_mirror`, and "
-        "`room_sanity`.",
-        f"- Starting precollected item with `area_keys` enabled: {pre_text}.",
-        "- Enemy copy abilities use vanilla assignments (`ability_randomization_mode: none`), with in-world switches "
-        "and levers satisfied automatically along the listed item routes.",
-        "- Each cell shows the shortest minimal item combination(s) required from Central Circle (and, under "
-        "Advanced Logic, the shortest alternative routes that eliminate a Standard-required item). `None` means "
-        "reachable with no additional items beyond starting inventory.",
+        "## Reading These Tables",
+        "",
+        "- **Assumed options:** All item-adding options are enabled (`ability_gating`, `area_keys`, "
+        "`random_starting_mirror`, and `room_sanity`).",
+        f"- **Starting inventory:** With `area_keys` enabled, players start with {pre_text}.",
+        "- **Copy abilities & switches:** Enemy copy abilities use vanilla assignments "
+        "(`ability_randomization_mode: none`), and in-world switches and levers are satisfied along the listed "
+        "item routes.",
+        "- **Columns:**",
+        "  - **Area Key(s):** `<Area> - Area Key` items required by *every* route in both Standard and Advanced "
+        "Logic (`None` if none is universally required; route-specific Area Keys appear inside individual routes).",
+        "  - **Standard Logic / Advanced Logic:** Additional items required from Central Circle. Lines stacked "
+        "vertically in a cell are all required (`AND`); **— or —** separates alternative routes, and "
+        "*Same as Standard* means Advanced Logic adds no shorter or item-eliminating routes.",
+        "",
+        "## Shorthand Legend",
+        "",
+        *_render_legend_table(),
         "",
         "## Non-Room Sanity Checks",
         "",
