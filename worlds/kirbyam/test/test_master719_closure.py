@@ -68,8 +68,10 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
     overrides = {'goal': goal, 'shards': shards, 'accessibility': accessibility,
                  # Early setup must use a supported option combination. The isolated
                  # resolver below supplies the exact source policy under test.
+                 # Preserve legacy boss-shard closure checks with require_dark_mind=False.
                  'ability_randomization_mode': 0, 'ability_randomization_statues': False,
                  'area_keys': keys,
+                 'require_dark_mind': False,
                  'required_area_bosses': 1}
     for name, cls in KirbyAmWorld.options_dataclass.type_hints.items():
         setattr(args, name, {player: cls.from_any(overrides.get(name, cls.default)) for player in mw.player_ids})

@@ -40,12 +40,15 @@ class Goal(Choice):
     - 100% Game Completion: Explore all native completion rooms, open every chest,
       activate every lever and Big Switch, obtain all shards and native unlocks,
       and finish Dark Mind. Vitality ownership and Goal Games are not required.
-    - Capture the Flag: Complete one randomly selected check in your world.
-      Use /goal reveal in the KirbyAM client only if you want to spoil the location.
-    - Defeat Any Area Boss: Defeat any one eligible area boss.
-    - Defeat Area Boss: Defeat the area boss selected by `configured_area_boss`.
+    - Clear a Number of Goal Rooms: Clear any `required_goal_rooms` distinct
+      Goal Games.
+    - Defeat Any Area Boss: Defeat any one eligible area boss (and Dark Mind
+      when `require_dark_mind` is enabled).
+    - Defeat Area Boss: Defeat the area boss selected by `configured_area_boss`
+      (and Dark Mind when `require_dark_mind` is enabled).
       Set `configured_area_boss` to `random` to choose one boss at generation.
-    - Defeat a Number of Area Bosses: Defeat any `required_area_bosses` distinct area bosses.
+    - Defeat a Number of Area Bosses: Defeat any `required_area_bosses` distinct
+      area bosses (and Dark Mind when `require_dark_mind` is enabled).
     """
     display_name = "Goal"
     default = 0
@@ -55,7 +58,7 @@ class Goal(Choice):
     # Value 3 remains reserved for legacy hidden-area-boss seeds.
     option_defeat_area_boss_count = 4
     option_full_completion = 5
-    option_capture_the_flag = 6
+    option_clear_goal_rooms = 6
 
     @classmethod
     def get_option_name(cls, value: int) -> str:
@@ -63,6 +66,8 @@ class Goal(Choice):
             return "100% Game Completion"
         if value == cls.option_defeat_area_boss_count:
             return "Defeat a Number of Area Bosses"
+        if value == cls.option_clear_goal_rooms:
+            return "Clear a Number of Goal Rooms"
         return super().get_option_name(value)
 
 
@@ -106,6 +111,26 @@ class ConfiguredAreaBoss(Choice):
         return choice
 
 
+class RequireDarkMind(DefaultOnToggle):
+    """
+    Only applies when Goal is an Area Boss goal (`defeat_any_area_boss`,
+    `defeat_area_boss`, or `defeat_area_boss_count`); ignored by all other
+    goals (`dark_mind`, `full_completion`, and `clear_goal_rooms`).
+
+    - True (default): Area boss defeats are removed from the AP location check
+      pool (they remain required goal objectives), area bosses grant their
+      vanilla Mirror Shard rewards instead of randomized AP items, and all 8
+      Mirror Shards are removed from the AP item pool regardless of the
+      `shards` option. When the last required area boss is defeated, all
+      outstanding Mirror Shards are immediately granted so you can enter the
+      Dimension Mirror and defeat Dark Mind to complete your goal.
+    - False: Area boss defeats remain in the AP location check pool, Mirror
+      Shards remain in the item pool according to `shards`, and defeating the
+      required area boss(es) completes your goal immediately.
+    """
+    display_name = "Require Dark Mind (Area Boss goals only)"
+
+
 class RequiredAreaBosses(Range):
     """
     Only applies when Goal is set to Defeat a Number of Area Bosses
@@ -121,9 +146,30 @@ class RequiredAreaBosses(Range):
     default = 3
 
 
+class RequiredGoalRooms(Range):
+    """
+    Only applies when Goal is set to Clear a Number of Goal Rooms
+    (`clear_goal_rooms`); ignored by all other goals (`dark_mind`,
+    `full_completion`, and Area Boss goals).
+
+    Sets the number of distinct Goal Games that must be completed (1 to 16).
+    Repeat clears of the same Goal Room count once. Goal Game checks remain in
+    the AP location check pool.
+    """
+    display_name = "Required Goal Rooms (Clear a Number of Goal Rooms only)"
+    range_start = 1
+    range_end = 16
+    default = 8
+
+
 class RandomizeShards(Choice):
     """
-    Controls where Mirror Shards can appear.
+    Controls where Mirror Shards can appear for `dark_mind`, `full_completion`,
+    `clear_goal_rooms`, and Area Boss goals with `require_dark_mind: false`.
+
+    Ignored when Goal is an Area Boss goal with `require_dark_mind: true`:
+    area bosses keep their vanilla Mirror Shard rewards, boss defeats are not
+    location checks, and all 8 Mirror Shards are omitted from the item pool.
 
     - Vanilla: Each area's boss defeat location contains its matching shard.
     - Completely Random: Shards can appear from any location. Default.
@@ -518,9 +564,13 @@ class RandomStartingMirror(DefaultOnToggle):
 class KirbyAmOptions(PerGameCommonOptions):
     goal: Goal
 
+    require_dark_mind: RequireDarkMind
+
     configured_area_boss: ConfiguredAreaBoss
 
     required_area_bosses: RequiredAreaBosses
+
+    required_goal_rooms: RequiredGoalRooms
 
     shards: RandomizeShards
 
@@ -597,8 +647,10 @@ def validate_generation_options(options: KirbyAmOptions, player_name: str) -> No
 OPTION_GROUPS = [
     OptionGroup("Goal Options", [
         Goal,
+        RequireDarkMind,
         ConfiguredAreaBoss,
         RequiredAreaBosses,
+        RequiredGoalRooms,
     ]),
     OptionGroup("Make the game easier", [
         StartWithAllMaps,

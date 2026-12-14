@@ -51,9 +51,9 @@ PROFILES = {
     "random-100-completion": Profile(1197, 2, 1, 100, goal="full_completion"),
     # Short goals exercise the current restrictive-fill hook, including optional
     # progression. The paired Advanced runs must ignore the Radish flag.
-    "off-capture-the-flag": Profile(517, 0, 1, goal="capture_the_flag", rooms=1),
+    "off-clear-goal-rooms": Profile(517, 0, 1, goal="clear_goal_rooms", rooms=1),
     "shuffle-area-boss": Profile(105100, 1, 1, goal="defeat_any_area_boss"),
-    "random-capture-the-flag": Profile(517, 2, 1, goal="capture_the_flag"),
+    "random-clear-goal-rooms": Profile(517, 2, 1, goal="clear_goal_rooms"),
     "advanced-off": Profile(105100, 0, 0, advanced=1),
     "advanced-shuffle": Profile(105100, 1, 1, advanced=1),
     "advanced-random": Profile(517, 2, 1, accessibility="full", advanced=1),

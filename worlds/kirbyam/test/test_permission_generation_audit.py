@@ -62,7 +62,7 @@ def test_kirby_minimal_checks_progression_during_fill_only():
     cases = (
         (1, 0, "minimal", Goal.option_dark_mind),
         (1, 1, "minimal", Goal.option_defeat_area_boss_count),
-        (2, 0, "minimal", Goal.option_capture_the_flag),
+        (2, 0, "minimal", Goal.option_clear_goal_rooms),
         (1, 0, "full", Goal.option_defeat_any_area_boss),
         (0, 0, "minimal", Goal.option_dark_mind),
         (2, 0, "minimal", Goal.option_full_completion),
@@ -329,7 +329,9 @@ def test_seed105100_accepts_current_fill_but_refuses_controlled_smash_lock(
 
 
 def test_historical_native105100_refusal_remains_distinct_from_goal_game_fill() -> None:
-    historical = json.loads((Path(__file__).parent / "data/green138-generation-contract.json").read_text())["historical_native105100"]
+    historical = json.loads(
+        (Path(__file__).parent / "data/green138-generation-contract.json").read_text()
+    )["historical_native105100"]
     assert historical["unreachable_count"] == 32
     assert hashlib.sha256(historical["error"].encode()).hexdigest() == historical["error_sha256"] == (
         "a732a9779e2293207d7701f1cb950da1131d3daf3fef1f5a08d46314fc75bb1c")

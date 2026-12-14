@@ -3,8 +3,13 @@
 #include "perf_cache.h"
 
 #include "hub_connection_runtime_logic.h"
+#define AP_AREA_BOSS_CODE __attribute__((section(".apareaboss")))
+#include "area_boss_goal_runtime_logic.h"
+#undef AP_AREA_BOSS_CODE
 #define AP_PHYSICAL_SAVE_CODE __attribute__((noinline, long_call, section(".aphub")))
+#define AP_AREA_BOSS_SAVE_CODE __attribute__((section(".apareaboss")))
 #include "hub_save_logic.h"
+#undef AP_AREA_BOSS_SAVE_CODE
 #undef AP_PHYSICAL_SAVE_CODE
 #include "copy_room.h"
 AP_COPY_EXT void ap_goal_poll(void);
@@ -712,16 +717,38 @@ void ap_chest_reward_art(void *chest, int16_t x, int16_t y, uint16_t item) {
 #define AP_HUB_SAVED_CHECKS ((volatile uint32_t*)KIRBY_EWRAM_WORLD_PROPS_SAVED_CHECKS)
 #define AP_HUB_ROM_AUTH ((const volatile uint32_t*)KIRBY_AUTH_TOKEN_ADDR)
 
-const volatile uint32_t gApBossFlagConfig __attribute__((used, section(".apbossflagconfig"))) = 0xFF424643u;
+#define AP_AREA_BOSS_EXT __attribute__((noinline, long_call, section(".apareaboss")))
 
-/* Use both exact native boss-reward hooks, including the already-owned path;
- * item delivery and cosmetic spawn events must never mint this proof. The
- * shard cutscene already saves. The repeat-reward path below performs the
- * same guarded native world save once for each newly captured boss flag. */
-static __attribute__((noinline, long_call, section(".aphub")))
-uint8_t ap_persist_selected_boss_flag(uint32_t defeated_boss) {
-    return ap_record_selected_boss_flag(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH,
-                                        gApBossFlagConfig, defeated_boss);
+const volatile uint32_t gApAreaBossGoalConfig __attribute__((used, section(".apareabossgoalconfig"))) = AP_AREA_BOSS_GOAL_CONFIG_OFF;
+
+static AP_AREA_BOSS_EXT uint8_t ap_area_boss_goal_is_enabled(void) {
+    return ap_area_boss_goal_enabled(gApAreaBossGoalConfig);
+}
+
+static AP_AREA_BOSS_EXT uint8_t ap_area_boss_handle_collect_shard(uint32_t boss_index) {
+    if (!ap_area_boss_goal_enabled(gApAreaBossGoalConfig)) return 0u;
+    (void)ap_record_area_boss_defeat(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH, boss_index);
+    uint8_t defeated = ap_area_boss_saved_defeats(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH);
+    uint8_t new_shard_flags = (uint8_t)(KIRBY_SHARD_FLAGS | (1u << boss_index));
+    if (ap_area_boss_goal_satisfied(gApAreaBossGoalConfig, defeated)) {
+        new_shard_flags = 0xFFu;
+    }
+    KIRBY_SHARD_FLAGS = new_shard_flags;
+    AP_SHARD_BITFIELD |= (uint32_t)new_shard_flags;
+    return 1u;
+}
+
+static AP_AREA_BOSS_EXT void ap_area_boss_restore_state(void) {
+    if (!ap_area_boss_goal_enabled(gApAreaBossGoalConfig)) return;
+    uint8_t defeated = ap_area_boss_saved_defeats(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH);
+    AP_BOSS_DEFEAT_FLAGS = (uint32_t)defeated;
+    if (ap_area_boss_goal_satisfied(gApAreaBossGoalConfig, defeated)
+        && (DEMO_PLAYBACK_FLAGS & 0x70u) == 0u
+        && *(volatile uint16_t*)KIRBY_EWRAM_SAVE_SLOT_ID <= 2u
+        && KIRBY_SHARD_FLAGS != 0xFFu) {
+        KIRBY_SHARD_FLAGS = 0xFFu;
+        AP_SHARD_BITFIELD |= 0xFFu;
+    }
 }
 
 static __attribute__((noinline, long_call, section(".aphub")))
@@ -961,6 +988,7 @@ static __attribute__((noinline, section(".aprewardfx"))) uint8_t ap_is_boss_shar
 }
 
 static AP_REWARD_FX uint8_t ap_displayed_boss_art(const uint8_t *object) {
+    if (ap_area_boss_goal_is_enabled()) return AP_REWARD_MIRROR_SHARD;
     return AP_BOSS_ITEM_DRAW->object == (uint32_t)(uintptr_t)object
         && AP_BOSS_ITEM_DRAW->epoch != 0u && AP_BOSS_ITEM_DRAW->epoch == AP_COPY_CONTEXT->epoch
         ? AP_BOSS_ITEM_DRAW->art : AP_REWARD_GEM;
@@ -979,7 +1007,7 @@ static AP_REWARD_FX void ap_replace_boss_shard_tiles(const uint8_t *object, cons
 AP_REWARD_FX __attribute__((used)) void ap_init_boss_shard_sprite(void *object) {
     uint8_t before = *(volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD;
     ((void (*)(void*))KIRBY_FN_OBJECT_INIT_SPRITE_THUMB)(object);
-    if (ap_is_boss_shard(object)) {
+    if (!ap_area_boss_goal_is_enabled() && ap_is_boss_shard(object)) {
         uint16_t boss = *(const volatile uint16_t*)((const uint8_t*)object + 0xD4u);
         uint32_t epoch = ap_copy_room_epoch();
         uint8_t art = ap_reward_art_for_key(AP_REWARD_KEY(AP_REWARD_BOSS, boss));
@@ -1017,7 +1045,8 @@ static AP_REWARD_FX void ap_draw_boss_shard_sprite(void *sprite) {
     volatile uint32_t *draw_flags = (volatile uint32_t*)(data + 8u);
     volatile uint16_t *anim = (volatile uint16_t*)(data + 0xCu);
     uint32_t original_frame = *frame;
-    if (*anim != AP_SHARD_NATIVE_ANIM || original_frame > 8u || !ap_is_boss_shard(data - 0x10u)
+    if (*anim != AP_SHARD_NATIVE_ANIM || original_frame > 8u
+        || !ap_is_boss_shard(data - 0x10u)
         || ap_displayed_boss_art(data - 0x10u) == AP_REWARD_MIRROR_SHARD) {
         native(sprite);
         return;
@@ -1854,10 +1883,10 @@ __attribute__((used)) void ap_on_chest_popup_room_counter(uint32_t room_slot, ui
 // after the shard-to-hub-mirror cutscene.
 __attribute__((used)) void ap_on_boss_defeat_collect_shard(uint32_t boss_index) {
     ap_set_boss_defeat_flag(boss_index);
-    ap_persist_selected_boss_flag(boss_index);
     // Replicate CollectShard(boss_index): update native EWRAM shard bitfield and
     // retain it for the post-cutscene transition; native save flow owns persistence.
     if (boss_index < 8u) {
+        if (ap_area_boss_handle_collect_shard(boss_index)) return;
         uint8_t mask = (uint8_t)(1u << boss_index);
         uint8_t new_shard_flags = (uint8_t)(KIRBY_SHARD_FLAGS | mask);
         KIRBY_SHARD_FLAGS = new_shard_flags;
@@ -1871,6 +1900,7 @@ __attribute__((used)) void ap_on_boss_defeat_collect_shard(uint32_t boss_index) 
 }
 
 static AP_REWARD_FX void ap_note_boss_tomato_for_reward_art(uint32_t boss) {
+    if (ap_area_boss_goal_is_enabled()) return;
     if (boss < 8u && ap_copy_room_epoch()
         && ap_reward_art_for_key(AP_REWARD_KEY(AP_REWARD_BOSS, boss)) != AP_REWARD_GEM) {
         (void)ap_boss_item_record_display(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH, boss);
@@ -1880,6 +1910,23 @@ static AP_REWARD_FX void ap_note_boss_tomato_for_reward_art(uint32_t boss) {
 typedef void (*KirbyBossAlreadyOwnedRewardFn)(void *obj2, int16_t x, int16_t y, uint32_t boss_index);
 #define KIRBY_BOSS_ALREADY_OWNED_REWARD_FN ((KirbyBossAlreadyOwnedRewardFn)KIRBY_FN_BOSS_ALREADY_OWNED_REWARD_THUMB)
 
+static AP_AREA_BOSS_EXT uint8_t ap_area_boss_handle_already_owned(
+    void *obj2, int16_t x, int16_t y, uint32_t boss_index
+) {
+    if (!ap_area_boss_goal_enabled(gApAreaBossGoalConfig)) return 0u;
+    uint8_t new_defeat = ap_record_area_boss_defeat(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH, boss_index);
+    uint8_t defeated = ap_area_boss_saved_defeats(AP_HUB_SAVED_CHECKS, AP_HUB_ROM_AUTH);
+    uint8_t granted = 0u;
+    if (ap_area_boss_goal_satisfied(gApAreaBossGoalConfig, defeated) && KIRBY_SHARD_FLAGS != 0xFFu) {
+        KIRBY_SHARD_FLAGS = 0xFFu;
+        AP_SHARD_BITFIELD |= 0xFFu;
+        granted = 1u;
+    }
+    KIRBY_BOSS_ALREADY_OWNED_REWARD_FN(obj2, x, y, boss_index);
+    if (new_defeat || granted) ap_commit_physical_world_save();
+    return 1u;
+}
+
 // Hook target for native HasShard==true boss reward path (Issue #754).
 // In this branch, the game does not run CollectShard(), so the existing
 // CollectShard hook source alone can miss boss-defeat transport signaling.
@@ -1887,10 +1934,9 @@ typedef void (*KirbyBossAlreadyOwnedRewardFn)(void *obj2, int16_t x, int16_t y, 
 // original reward function.
 __attribute__((used)) void ap_on_boss_defeat_already_owned_reward(void *obj2, int16_t x, int16_t y, uint32_t boss_index) {
     ap_set_boss_defeat_flag(boss_index);
-    uint8_t new_flag = ap_persist_selected_boss_flag(boss_index);
+    if (ap_area_boss_handle_already_owned(obj2, x, y, boss_index)) return;
     ap_note_boss_tomato_for_reward_art(boss_index);
     KIRBY_BOSS_ALREADY_OWNED_REWARD_FN(obj2, x, y, boss_index);
-    if (new_flag) ap_commit_physical_world_save();
 }
 
 // Hook target for native big chest reward collection. The game passes the area ID
@@ -3319,6 +3365,7 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
     // Native startup/receipt projects durable door ownership. Item history alone
     // is not authority for a native file, and cannot invent physical checks.
     ap_restore_hub_switch_checks();
+    ap_area_boss_restore_state();
 
     uint8_t ap_delivered = (uint8_t)(AP_DELIVERED_SHARD_BITFIELD & 0xFFu);
     uint8_t native_shards = KIRBY_SHARD_FLAGS;

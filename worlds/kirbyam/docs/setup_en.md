@@ -55,7 +55,7 @@ they don't equip Kirby or change what enemies or statues grant.
 ## Checking Your Goal
 
 After connecting your KirbyAM slot, enter `/goal` in the client to display the seed's victory condition.
-A specifically configured area boss is named right away. For Capture the Flag or a randomly chosen area boss, `/goal` explains the objective without naming it and tells you that `/goal reveal` will show the spoiler. `/goal reveal` only displays the exact name in your client. If your current slot has not connected or lacks a valid target, the client does not reveal it.
+A specifically configured area boss is named right away. For a randomly chosen area boss, `/goal` explains the objective without naming it and tells you that `/goal reveal` will show the spoiler. `/goal reveal` only displays the exact name in your client. If your current slot has not connected or lacks a valid target, the client does not reveal it.
 This command only displays information; it does not change progress or report completion. It is also listed in `/help`.
 If you want to avoid a random area-boss spoiler, don't inspect or share the local saved client log:
 its troubleshooting details can identify the boss even before you use `/goal reveal`.
@@ -70,7 +70,8 @@ Kirby & The Amazing Mirror:
 
 The count can be 1–8 (default 3). Defeat any N distinct area bosses; repeats count once and
 Master Hand + Crazy Hand count together as one. This is an alternative victory condition: other goals ignore the count.
-`/goal` displays, for example, "Defeat any 3 distinct area bosses."
+By default (`require_dark_mind: true`), defeating the required area bosses grants all remaining Mirror Shards and you finish by defeating Dark Mind. With `require_dark_mind: false`, `/goal` displays, for example, `"Defeat any 3 distinct area bosses."`.
+For a Goal-Game victory condition, set `goal: clear_goal_rooms` and `required_goal_rooms` (`1`–`16`, default `8`). All 16 Goal Game checks stay in the item pool, and Shards remain randomized per `shards` (`require_dark_mind` does not apply).
 
 **Count-goal seeds require the updated KirbyAM APWorld/client on the player's machine.** Older clients treat this
 unknown goal as Dark Mind; the framework's minimum-client-version check does not enforce the KirbyAM plugin update.

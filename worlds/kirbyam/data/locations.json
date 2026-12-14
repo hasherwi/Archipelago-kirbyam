@@ -59,6 +59,16 @@
     "location_id": 3960013,
     "category": "GOAL"
   },
+  "GOAL_GOAL_ROOM_COUNT": {
+    "label": "Clear a Number of Goal Rooms",
+    "parent_region": "REGION_RAINBOW_ROUTE/MAIN",
+    "tags": [
+      "Goal",
+      "MAP_RAINBOW_ROUTE"
+    ],
+    "location_id": 3960014,
+    "category": "GOAL"
+  },
   "BOSS_DEFEAT_1": {
     "label": "Mustard Mountain - Boss Defeat",
     "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_BOSS",

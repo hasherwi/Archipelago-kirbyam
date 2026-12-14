@@ -530,7 +530,7 @@ def test_no_hardcoded_usa_addresses_in_non_generated_payload_sources() -> None:
 def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     """Every runtime world/protocol module derives USA constants from DEFAULT_ROM_PROFILE."""
     from worlds.kirbyam import (
-        capture_the_flag,
+        area_boss_goal,
         client,
         completion,
         conditional_routes,
@@ -566,7 +566,7 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     assert rom.KirbyAmProcedurePatch.hash == p.provenance.md5
 
     assert vitality.HEALTH_CONFIG_OFFSET == p.linker.health_config_offset
-    assert capture_the_flag.BOSS_FLAG_CONFIG_ROM_OFFSET == p.extension_offset("boss_flag_config")
+    assert area_boss_goal.AREA_BOSS_GOAL_CONFIG_ROM_OFFSET == p.extension_offset("area_boss_goal_config")
     assert completion.FULL_COMPLETION_MARKER_OFFSET == p.extension_offset("full_completion_info")
     assert completion.PHYSICAL_SAVE_ADDRESS == p.ewram_addr("world_props_saved_checks")
     assert conditional_routes.CandyFuseContract.ROM_OFFSET == p.extension_offset("candy912_config")
@@ -751,7 +751,7 @@ def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> N
         0x09000000,
     }
     runtime_modules = (
-        "capture_the_flag.py",
+        "area_boss_goal.py",
         "client.py",
         "completion.py",
         "conditional_routes.py",

@@ -192,6 +192,7 @@ def test_configured_area_boss_framework_random_resolves_to_concrete_boss() -> No
 
 def test_any_area_boss_goal_requires_goal_event_and_event_reaches_after_any_boss() -> None:
     world = _FakeWorld(Goal.option_defeat_any_area_boss)
+    world.options.require_dark_mind = SimpleNamespace(value=False)
     set_rules(world)
 
     completion_fn = _get_completion_fn(world)
@@ -207,6 +208,7 @@ def test_any_area_boss_goal_requires_goal_event_and_event_reaches_after_any_boss
 
 def test_area_boss_goal_requires_goal_event_and_selected_boss_access() -> None:
     world = _FakeWorld(Goal.option_defeat_area_boss)
+    world.options.require_dark_mind = SimpleNamespace(value=False)
     world._resolved_configured_area_boss_goal_key = "BOSS_DEFEAT_3"
     set_rules(world)
 

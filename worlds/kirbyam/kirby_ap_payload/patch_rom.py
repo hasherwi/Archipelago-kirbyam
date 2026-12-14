@@ -2972,7 +2972,7 @@ def build_retain_ability_writes(
     payload_start = profile.linker.payload_rom_addr
     config_start = profile.linker.ap_config_addr
     ext_start = profile.linker.extension_addr
-    ext_code_end = profile.linker.extension_slots["boss_flag_config"]
+    ext_code_end = profile.linker.extension_slots["area_boss_goal_config"]
     if not payload_start <= (damage_target & ~1) < config_start:
         raise SystemExit("Retain Ability damage trampoline is outside the base payload window")
     for offset, expected_hex, mov_kirby_hex, label in _retain_ability_damage_sites(profile):
@@ -3111,6 +3111,11 @@ def apply_color_extension(
     if (resolve_elf_symbol_address(elf_path, "gApRetainAbilityConfig") != retain_addr
             or extension[retain_off:retain_off + 4] != (0x52414800).to_bytes(4, "little")):
         raise SystemExit("Error: missing versioned Retain Ability config marker")
+    area_boss_addr = slots["area_boss_goal_config"]
+    area_boss_off = area_boss_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApAreaBossGoalConfig") != area_boss_addr
+            or extension[area_boss_off:area_boss_off + 4] != b"AB\x00\x00"):
+        raise SystemExit("Error: missing versioned Area Boss goal config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),

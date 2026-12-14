@@ -305,8 +305,8 @@ def test_historical_ownership_snapshot_and_current_union_are_separate():
         'regions': 366, 'mapped_native_definitions': 343, 'locations': 384,
         'surfaces': 1059, 'room_sanity_locations': 263, 'installed_target_definitions': 38}
     assert current['counts'] == {
-        'regions': 418, 'mapped_native_definitions': 354, 'locations': 401,
-        'surfaces': 1178, 'room_sanity_locations': 263, 'installed_target_definitions': 68}
+        'regions': 418, 'mapped_native_definitions': 354, 'locations': 402,
+        'surfaces': 1179, 'room_sanity_locations': 263, 'installed_target_definitions': 68}
     # Later host data (including the placement census) is not Beam native evidence.
     assert set(current['input_sha256']) - set(snapshot['input_sha256']) == {
         'data/full_completion.json',
