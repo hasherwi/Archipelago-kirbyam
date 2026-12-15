@@ -1,6 +1,6 @@
 {
   "1_UP": {
-    "label": "1 Up",
+    "label": "1-Up",
     "classification": "FILLER",
     "item_id": 3860001,
     "tags": ["Filler", "Life"],
@@ -167,7 +167,7 @@
     "transient_receipt": true
   },
   "TRAP_NARCOLEPSY": {
-    "label": "Narcolepsy",
+    "label": "Narcolepsy Trap",
     "classification": "TRAP",
     "item_id": 3860301,
     "tags": ["Trap"],
@@ -300,28 +300,28 @@
     "reward_art": "MAP_RADISH"
   },
   "VITALITY_COUNTER_1": {
-    "label": "Carrot Castle - Vitality Counter",
+    "label": "Vitality Counter #1",
     "classification": "USEFUL",
     "item_id": 3860018,
     "tags": ["Vitality", "Useful", "Unique"],
     "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_2": {
-    "label": "Olive Ocean - Vitality Counter",
+    "label": "Vitality Counter #2",
     "classification": "USEFUL",
     "item_id": 3860019,
     "tags": ["Vitality", "Useful", "Unique"],
     "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_3": {
-    "label": "Radish Ruins - Vitality Counter",
+    "label": "Vitality Counter #3",
     "classification": "USEFUL",
     "item_id": 3860020,
     "tags": ["Vitality", "Useful", "Unique"],
     "reward_art": "VITALITY"
   },
   "VITALITY_COUNTER_4": {
-    "label": "Candy Constellation - Vitality Counter",
+    "label": "Vitality Counter #4",
     "classification": "USEFUL",
     "item_id": 3860021,
     "tags": ["Vitality", "Useful", "Unique"],
@@ -390,35 +390,35 @@
     "reward_art": "SOUND_PLAYER"
   },
   "LEVER_WALL_MOONLIGHT_MANSION_2_11": {
-    "label": "Moonlight Mansion 2-11 - Lever Wall",
+    "label": "Moonlight Mansion Room 11 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860037,
     "tags": ["Levers", "Progression", "Unique"],
     "reward_art": "LEVER_WALL"
   },
   "LEVER_WALL_OLIVE_OCEAN_6_13": {
-    "label": "Olive Ocean 6-13 - Lever Wall",
+    "label": "Olive Ocean Room 13 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860038,
     "tags": ["Levers", "Progression", "Unique"],
     "reward_art": "LEVER_WALL"
   },
   "LEVER_WALL_CARROT_CASTLE_5_12": {
-    "label": "Carrot Castle 5-05 - Lever Wall",
+    "label": "Carrot Castle Room 05 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860039,
     "tags": ["Levers", "Progression", "Unique"],
     "reward_art": "LEVER_WALL"
   },
   "LEVER_WALL_RADISH_RUINS_8_12": {
-    "label": "Radish Ruins 8-12 - Lever Wall",
+    "label": "Radish Ruins Room 12 - Lever Wall",
     "classification": "PROGRESSION",
     "item_id": 3860040,
     "tags": ["Levers", "Progression", "Unique"],
     "reward_art": "LEVER_WALL"
   },
   "SPRAY_PAINT_01": {
-    "label": "Spray Paint #1",
+    "label": "Spray Paint: Pink",
     "classification": "USEFUL",
     "item_id": 3860200,
     "tags": [
@@ -429,7 +429,7 @@
     "reward_art": "PAINT_01"
   },
   "SPRAY_PAINT_02": {
-    "label": "Spray Paint #2",
+    "label": "Spray Paint: Yellow",
     "classification": "USEFUL",
     "item_id": 3860201,
     "tags": [
@@ -440,7 +440,7 @@
     "reward_art": "PAINT_02"
   },
   "SPRAY_PAINT_03": {
-    "label": "Spray Paint #3",
+    "label": "Spray Paint: Red",
     "classification": "USEFUL",
     "item_id": 3860202,
     "tags": [
@@ -451,7 +451,7 @@
     "reward_art": "PAINT_03"
   },
   "SPRAY_PAINT_04": {
-    "label": "Spray Paint #4",
+    "label": "Spray Paint: Green",
     "classification": "USEFUL",
     "item_id": 3860203,
     "tags": [
@@ -462,7 +462,7 @@
     "reward_art": "PAINT_04"
   },
   "SPRAY_PAINT_05": {
-    "label": "Spray Paint #5",
+    "label": "Spray Paint: Snow",
     "classification": "USEFUL",
     "item_id": 3860204,
     "tags": [
@@ -473,7 +473,7 @@
     "reward_art": "PAINT_05"
   },
   "SPRAY_PAINT_06": {
-    "label": "Spray Paint #6",
+    "label": "Spray Paint: Carbon",
     "classification": "USEFUL",
     "item_id": 3860205,
     "tags": [
@@ -484,7 +484,7 @@
     "reward_art": "PAINT_06"
   },
   "SPRAY_PAINT_07": {
-    "label": "Spray Paint #7",
+    "label": "Spray Paint: Ocean",
     "classification": "USEFUL",
     "item_id": 3860206,
     "tags": [
@@ -495,7 +495,7 @@
     "reward_art": "PAINT_07"
   },
   "SPRAY_PAINT_08": {
-    "label": "Spray Paint #8",
+    "label": "Spray Paint: Sapphire",
     "classification": "USEFUL",
     "item_id": 3860207,
     "tags": [
@@ -506,7 +506,7 @@
     "reward_art": "PAINT_08"
   },
   "SPRAY_PAINT_09": {
-    "label": "Spray Paint #9",
+    "label": "Spray Paint: Grape",
     "classification": "USEFUL",
     "item_id": 3860208,
     "tags": [
@@ -517,7 +517,7 @@
     "reward_art": "PAINT_09"
   },
   "SPRAY_PAINT_10": {
-    "label": "Spray Paint #10",
+    "label": "Spray Paint: Emerald",
     "classification": "USEFUL",
     "item_id": 3860209,
     "tags": [
@@ -528,7 +528,7 @@
     "reward_art": "PAINT_10"
   },
   "SPRAY_PAINT_11": {
-    "label": "Spray Paint #11",
+    "label": "Spray Paint: Orange",
     "classification": "USEFUL",
     "item_id": 3860210,
     "tags": [
@@ -539,7 +539,7 @@
     "reward_art": "PAINT_11"
   },
   "SPRAY_PAINT_12": {
-    "label": "Spray Paint #12",
+    "label": "Spray Paint: Chocolate",
     "classification": "USEFUL",
     "item_id": 3860211,
     "tags": [
@@ -550,7 +550,7 @@
     "reward_art": "PAINT_12"
   },
   "SPRAY_PAINT_13": {
-    "label": "Spray Paint #13",
+    "label": "Spray Paint: Cherry",
     "classification": "USEFUL",
     "item_id": 3860212,
     "tags": [
@@ -561,7 +561,7 @@
     "reward_art": "PAINT_13"
   },
   "SPRAY_PAINT_14": {
-    "label": "Spray Paint #14",
+    "label": "Spray Paint: Chalk",
     "classification": "USEFUL",
     "item_id": 3860213,
     "tags": [
@@ -847,7 +847,7 @@
     "reward_art": "HUB_SWITCH"
   },
   "HUB_CONNECTION_STARTING_MIRROR": {
-    "label": "Room 1-01 Mirror - Hub Connection",
+    "label": "Rainbow Route Room 01 - Hub Connection",
     "classification": "PROGRESSION",
     "item_id": 3860416,
     "tags": [
@@ -1033,7 +1033,7 @@
     "reward_art": "ABILITY_MISSILE"
   },
   "COPY_ABILITY_ROOM_ACCESS": {
-    "label": "Copy Ability Room Access",
+    "label": "Copy Ability Room",
     "classification": "PROGRESSION",
     "item_id": 3860500,
     "tags": ["RoomAccess"],

@@ -125,7 +125,7 @@ def test_obstacle_fallback_cli_distinguishes_catalog_mapping_from_approval(
     report = output.read_text(encoding="utf-8")
     pending = report.split("## Declared Normal alternative", 1)[0]
     assert "no exact overlay (145)" in pending
-    assert "Cabbage Cavern Map - Big Chest (3960200)" in pending
+    assert "Cabbage Cavern Goal Room - Big Chest (3960200)" in pending
     assert "| exit | Pinned retail tile port | 11 |" in pending
     assert "| exit | Reviewed non-tile/parallel record | 10 |" in pending
     assert "| exit | Single retail tile candidate | 89 |" in pending
@@ -273,7 +273,7 @@ def test_diagnostic_only_chocolate_closure_refuses_otherwise_beatable_archive(
 
     def omit_legacy_fallback(world: Any) -> None:
         original_install(world)
-        check = world.multiworld.get_location("Cabbage Cavern 3-06 - Spray Paint #12 Chest", world.player)
+        check = world.multiworld.get_location("Cabbage Cavern Room 06 - Small Chest", world.player)
         assert check.address == 3960511
         check.access_rule = lambda state: False
 
@@ -296,7 +296,7 @@ def test_diagnostic_only_chocolate_closure_refuses_otherwise_beatable_archive(
                    accessibility="minimal")
     with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError) as rejection:
         _generate(monkeypatch, tmp_path, 1062, [options])
-    assert "unfilled=[]; unavailable even with all inventory=['Cabbage Cavern 3-06 - Spray Paint #12 Chest']" in (
+    assert "unfilled=[]; unavailable even with all inventory=['Cabbage Cavern Room 06 - Small Chest']" in (
         str(rejection.value)
     )
     assert "unreachable from placed progression=[]" in str(rejection.value)

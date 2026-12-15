@@ -106,6 +106,12 @@ def historical_main_compiled(graph: TraversalGraph, target: str, witness: str) -
         assert placement.pop('source_choices') == ()
         assert placement.pop('room_reset_respawns') is True
         assert placement.pop('native_grants') == ()
+        reqs = placement.get('requirements')
+        if reqs and 'Copy Ability Room' in reqs:
+            placement['requirements'] = frozenset(
+                'Copy Ability Room Access' if item == 'Copy Ability Room' else item
+                for item in reqs
+            )
     for start in payload['starts']:
         assert start.pop('expired') == frozenset()
         assert start.pop('carried_room_transitions') == 0
@@ -130,4 +136,13 @@ def historical_main_raw(payload: dict[str, Any], target: str, witness: str) -> d
     if (target, witness) == ('fuse_126', 'local'):
         assert result['routes'][0]['evidence'] == ACCEPTED_FUSE_EVIDENCE
         result['routes'][0]['evidence'] = HISTORICAL_FUSE_EVIDENCE
+    return result
+
+
+def historical_main_source_set(payload: dict[str, Any], key: str) -> dict[str, Any]:
+    """Reverse only the Issue #1150 Copy Ability Room item rename on frozen source_sets."""
+    result = deepcopy(payload)
+    if key == 'statues_970':
+        assert result['items'] == ['Copy Ability Room']
+        result['items'] = ['Copy Ability Room Access']
     return result

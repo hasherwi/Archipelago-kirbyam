@@ -8,6 +8,7 @@ from BaseClasses import CollectionState
 from Options import DefaultOnToggle
 from test.general import setup_multiworld
 from .. import KirbyAmWorld
+from ..data import format_entrance_label
 from ..area_keys import AREA_KEY_LABELS, FALLBACK_STARTING_AREA_KEY_LABEL, RAINBOW_ROUTE_AREA_KEY_ID, RAINBOW_ROUTE_AREA_KEY_LABEL
 from ..options import AreaKeys, OPTION_GROUPS
 
@@ -71,19 +72,22 @@ def test_area_keys_off_removes_destination_gate_and_keeps_hub_and_dimension_gate
     world = mw.worlds[1]
     state = CollectionState(mw)
     overland = mw.get_entrance(
-        "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04", 1)
+        format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER", "REGION_CABBAGE_CAVERN/ROOM_3_04"), 1)
     assert overland.access_rule(state)
     hub = mw.get_entrance(
-        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_MOONLIGHT_MANSION/ROOM_2_HUB", 1)
+        format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_MOONLIGHT_MANSION/ROOM_2_HUB"), 1)
     assert not hub.access_rule(state)
     state.collect(world.create_item("Moonlight Mansion - Hub Connection"), True)
     assert hub.access_rule(state)
     lever = mw.get_entrance(
-        "REGION_MOONLIGHT_MANSION/ROOM_2_11 -> REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER", 1)
+        format_entrance_label(
+            "REGION_MOONLIGHT_MANSION/ROOM_2_11", "REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER"
+        ), 1)
     assert not lever.access_rule(state)
-    state.collect(world.create_item("Moonlight Mansion 2-11 - Lever Wall"), True)
+    state.collect(world.create_item("Moonlight Mansion Room 11 - Lever Wall"), True)
     assert lever.access_rule(state)
-    dimension = mw.get_entrance("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_DIMENSION_MIRROR/MAIN", 1)
+    dimension = mw.get_entrance(
+        format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_DIMENSION_MIRROR/MAIN"), 1)
     assert not dimension.access_rule(state)
     for item in mw.itempool:
         if "Mirror Shard" in item.name:
@@ -130,7 +134,7 @@ def test_rainbow_mirror_requires_key_without_changing_hub_connection():
     mw = setup_multiworld(KirbyAmWorld, seed=1139, options={"area_keys": 1, "random_starting_mirror": 0})
     world = mw.worlds[1]
     entrance = mw.get_entrance(
-        "REGION_MOONLIGHT_MANSION/ROOM_2_HUB -> REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", 1)
+        format_entrance_label("REGION_MOONLIGHT_MANSION/ROOM_2_HUB", "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"), 1)
     state = CollectionState(mw)
     assert state.has(RAINBOW_ROUTE_AREA_KEY_LABEL, 1)
     key = world.create_item(RAINBOW_ROUTE_AREA_KEY_LABEL)

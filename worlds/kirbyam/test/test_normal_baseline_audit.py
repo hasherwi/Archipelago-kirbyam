@@ -53,7 +53,7 @@ def test_moonlight_normal_backfeed_retains_lever_and_compartment_boundaries():
     from test.general import setup_multiworld
 
     from .. import KirbyAmWorld
-    from ..data import data
+    from ..data import data, format_region_label
 
     mw = setup_multiworld(KirbyAmWorld, steps=("generate_early", "create_regions", "set_rules"), seed=1197,
                           options={"room_sanity": True, "area_keys": False})
@@ -64,21 +64,22 @@ def test_moonlight_normal_backfeed_retains_lever_and_compartment_boundaries():
     bottom = moon + "ROOM_2_01_BOTTOM_RIGHT"
     upper = moon + "ROOM_2_01__LOGIC__RIGHT_TOP"
     lower_706 = moon + "ROOM_2_03_LOWER"
-    allowed = {wall, dead_end, bottom, upper, lower_706,
-               *(moon + room for room in ("ROOM_2_05", "ROOM_2_05_LOWER",
-                                          "ROOM_2_06", "ROOM_2_GOAL_1"))}
-    allowed |= {key for key in data.regions if key.endswith("__ROOM_CHECK")}
+    allowed = {format_region_label(region) for region in (
+        wall, dead_end, bottom, upper, lower_706,
+        *(moon + room for room in ("ROOM_2_05", "ROOM_2_05_LOWER", "ROOM_2_06", "ROOM_2_GOAL_1")),
+        *(key for key in data.regions if key.endswith("__ROOM_CHECK")),
+    )}
     for region in mw.get_regions(1):
         region.exits = [edge for edge in region.exits
                         if region.name in allowed and edge.connected_region.name in allowed]
-    mw.get_region("Menu", 1).connect(mw.get_region(wall, 1))
-    assert not CollectionState(mw).can_reach_region(dead_end, 1)
+    mw.get_region("Menu", 1).connect(mw.get_region(format_region_label(wall), 1))
+    assert not CollectionState(mw).can_reach_region(format_region_label(dead_end), 1)
     state = CollectionState(mw)
     state.collect(world.create_item(data.items[data.item_key_to_id["LEVER_WALL_MOONLIGHT_MANSION_2_11"]].label),
                   prevent_sweep=True)
-    assert all(state.can_reach_region(key, 1) for key in (dead_end, bottom, upper, lower_706))
-    assert not state.can_reach_region(moon + "ROOM_2_01", 1)
-    assert not state.can_reach_region(moon + "ROOM_2_01_PAST_METAL_BLOCKS", 1)
+    assert all(state.can_reach_region(format_region_label(key), 1) for key in (dead_end, bottom, upper, lower_706))
+    assert not state.can_reach_region(format_region_label(moon + "ROOM_2_01"), 1)
+    assert not state.can_reach_region(format_region_label(moon + "ROOM_2_01_PAST_METAL_BLOCKS"), 1)
     assert {loc.address for loc in mw.get_locations(1) if loc.address in {
         3960703, 3961071, 3961073, 3961074,
     } and loc.can_reach(state)} == {3960703, 3961071, 3961073, 3961074}

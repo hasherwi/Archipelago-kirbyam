@@ -11,6 +11,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
+from ..data import format_entrance_label, format_region_label
 from ..traversal import ROOM_SCOPED_CAPABILITIES, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets, load_room_traversal
 from .test_mini_traversal import make_world
@@ -102,8 +103,8 @@ def test_actual_world_binding_and_collect_remove(monkeypatch, gating, area_keys,
     world = make_world(1, gating, area_keys=area_keys, room_sanity=room_sanity,
                        ability_randomization_statues=statues, accessibility=2)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state) is (not gating)
     item = world.create_item('Fighter Ability')
     assert item.classification == (ItemClassification.progression if gating else ItemClassification.useful)
@@ -113,14 +114,14 @@ def test_actual_world_binding_and_collect_remove(monkeypatch, gating, area_keys,
         assert state.has('Fighter Ability', 1)
         state.remove(item)
         assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     assert not target.access_rule(state)
     for room in ('ROOM_5_08', 'ROOM_5_14'):
-        assert world.multiworld.get_entrance(f'{OWNER} -> REGION_CARROT_CASTLE/{room}', 1).access_rule(state)
-    assert all(loc.access_rule(state) for loc in world.multiworld.get_region(OWNER, 1).locations)
-    other = world.multiworld.get_region('REGION_CARROT_CASTLE/ROOM_5_14', 1)
-    notes, = [edge for edge in other.exits if 'ROOM_5_13' in edge.name]
-    assert notes.connected_region.name != EXIT and notes.access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, f'REGION_CARROT_CASTLE/{room}'), 1).access_rule(state)
+    assert all(loc.access_rule(state) for loc in world.multiworld.get_region(format_region_label(OWNER), 1).locations)
+    other = world.multiworld.get_region(format_region_label('REGION_CARROT_CASTLE/ROOM_5_14'), 1)
+    notes, = [edge for edge in other.exits if 'Room 13' in edge.name]
+    assert notes.connected_region.name != format_region_label(EXIT) and notes.access_rule(state)
 
 
 def test_native_acceptance_endpoints_and_controls():

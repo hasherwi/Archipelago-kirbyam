@@ -35,7 +35,7 @@ def test_generation_diagnostics_report_actual_profile_and_failure_stage(
             # Keep real generation/fill, then construct the placement
             # counterfactual explicitly. The current seed no longer strands
             # this chest without help, and should stay fixed in production.
-            chest = multiworld.get_location("Moonlight Mansion 2-15 - Small Chest #1", 1)
+            chest = multiworld.get_location("Moonlight Mansion Room 15 - Small Chest", 1)
             source, = (loc for loc in multiworld.get_filled_locations(1)
                        if loc.item.name == "Hammer Ability")
             assert source.item.advancement
@@ -77,7 +77,7 @@ def test_generation_diagnostics_report_actual_profile_and_failure_stage(
     else:
         assert report["stage"] == "final_check_audit"
         assert report["unfilled_checks"] == report["without_all_inventory_route"] == []
-        assert "Moonlight Mansion 2-15 - Small Chest #1" in report["stranded_by_placed_progression"]
+        assert "Moonlight Mansion Room 15 - Small Chest" in report["stranded_by_placed_progression"]
         assert "unreachable from placed progression=" in str(failure.value)
     assert GENERATION_DIAGNOSTIC not in str(failure.value)
 

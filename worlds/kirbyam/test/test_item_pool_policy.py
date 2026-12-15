@@ -11,12 +11,12 @@ from ..item_pool_policy import ITEM_POOL_POLICY, parse_item_pool_policy
 def test_written_policy_preserves_seeded_picker_and_trap_order():
     policy = ITEM_POOL_POLICY
     assert policy.filler_for(maximum_health_is_one=False, no_extra_lives=False) == (
-        ("1 Up", "Small Food", "Energy Drink", "Hunk of Meat", "Cell Phone Battery",
+        ("1-Up", "Small Food", "Energy Drink", "Hunk of Meat", "Cell Phone Battery",
          "Max Tomato", "Invincibility Candy"),
         (15, 14, 17, 9, 25, 15, 5),
     )
     assert policy.filler_for(maximum_health_is_one=True, no_extra_lives=False)[0] == (
-        "1 Up", "Cell Phone Battery", "Invincibility Candy",
+        "1-Up", "Cell Phone Battery", "Invincibility Candy",
     )
     battery = data.item_key_to_id["BATTERY"]
     assert (battery, 25) in policy.weighted_filler

@@ -509,7 +509,7 @@ def test_runtime_room_map_keeps_physical_visit_without_enabled_check(monkeypatch
     key = "REGION_RAINBOW_ROUTE/ROOM_1_99"
     monkeypatch.setitem(data.authored_rooms, key, AuthoredRoom("Test-only label", (), "", None, 287))
     labels, visits, areas, _ = KirbyAmClient._build_room_metadata_maps()
-    assert labels[287] == key
+    assert labels[287] == format_room_region_label(key)
     assert visits[287] == key
     assert areas[287] == 1
 
@@ -2851,7 +2851,7 @@ async def test_deliver_items_mailbox_write_log_is_file_only(mock_bizhawk_context
     mock_logger.info.assert_any_call(
         "KirbyAM: Delivering mailbox item index %s (%s from %s)",
         0,
-        "1 Up",
+        "1-Up",
         "Player 1",
         extra={"NoStream": True, "skip_gui": True},
     )

@@ -8,7 +8,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .. import traversal_rules as rules
-from ..data import data, load_json_data
+from ..data import data, format_entrance_label, format_region_label, load_json_data
 from ..traversal import METAL_BREAKING_ABILITIES, Node, Placement, Position, Route, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_metal_goal2 import simulate_burning_gating
@@ -66,7 +66,7 @@ def test_local_source_permission_and_independent712_access(
     )
     rules.install_extra_traversal_rules(world)
     owned = {"Bomb Ability"}  # Keep live-pool non-Burning negative outcomes distinct.
-    access = {ACCESS}
+    access = {format_region_label(ACCESS)}
     state = SimpleNamespace(
         base_rule=True, has=lambda name, player: name in owned,
         can_reach_region=lambda name, player: name in access,
@@ -77,8 +77,9 @@ def test_local_source_permission_and_independent712_access(
     assert target.access_rule(state) is applies
     access.clear()
     assert not target.access_rule(state)
-    expected = {ACCESS, "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-                "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3"} if "exit" in row else set()
+    expected = {format_region_label(region) for region in (
+        ACCESS, "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3"
+    )} if "exit" in row else set()
     assert {name for name, entrance in indirect} == expected
     state.base_rule = False
     assert not target.access_rule(state)
@@ -195,13 +196,14 @@ def test_ap_arrivals_share_only_single_room_check_sink(monkeypatch: pytest.Monke
     world = make_world(0, 1, room_sanity=1)  # type: ignore[no-untyped-call]
     multiworld = world.multiworld
     sides = {LOWER, UPPER, CHECK, WARP}
+    formatted_sides = {format_region_label(side): side for side in sides}
     for side in sides:
-        region = multiworld.get_region(side, 1)
+        region = multiworld.get_region(format_region_label(side), 1)
         region.exits = [edge for edge in region.exits
-                        if edge.connected_region and edge.connected_region.name in sides]
+                        if edge.connected_region and edge.connected_region.name in formatted_sides]
     menu = multiworld.get_region("Menu", 1)
     menu.exits.clear()
-    menu.connect(multiworld.get_region(start, 1))
+    menu.connect(multiworld.get_region(format_region_label(start), 1))
     state = CollectionState(multiworld)
     target = multiworld.get_location(data.locations[LOCATION].label, 1)
     # Even every permission cannot turn an upper arrival into the independent712
@@ -210,14 +212,14 @@ def test_ap_arrivals_share_only_single_room_check_sink(monkeypatch: pytest.Monke
         item_name = ability + " Ability"
         if item_name in world.item_name_to_id:
             state.collect(world.create_item(item_name), prevent_sweep=True)
-    assert not state.can_reach_region(ACCESS, 1)
+    assert not state.can_reach_region(format_region_label(ACCESS), 1)
     assert not target.can_reach(state)
-    assert not state.can_reach_region(UPPER if start == LOWER else LOWER, 1)
+    assert not state.can_reach_region(format_region_label(UPPER if start == LOWER else LOWER), 1)
     checks = [location for location in multiworld.get_locations(1) if location.address == 3961069]
-    assert len(checks) == 1 and checks[0].parent_region.name == CHECK
-    assert checks[0].can_reach(state) and not multiworld.get_region(CHECK, 1).exits
+    assert len(checks) == 1 and checks[0].parent_region.name == format_region_label(CHECK)
+    assert checks[0].can_reach(state) and not multiworld.get_region(format_region_label(CHECK), 1).exits
     # The unproved upper-return alias cannot bypass the source-backed lower gate.
-    assert not state.can_reach_region(WARP, 1)
+    assert not state.can_reach_region(format_region_label(WARP), 1)
 
 
 def test_actual_native_arrivals_and_absent_unproved_upper_exit() -> None:
@@ -244,7 +246,8 @@ def test_independent712_precedes_every_first742_visit(room_sanity: int) -> None:
     world = make_world(0, 1, room_sanity=room_sanity)  # type: ignore[no-untyped-call]
     multiworld = world.multiworld
     assert world.origin_region_name == "Menu"
-    assert {edge.connected_region.name for edge in multiworld.get_region("Menu", 1).exits} == {"REGION_GAME_START"}
+    assert {edge.connected_region.name for edge in multiworld.get_region("Menu", 1).exits} == {
+        format_region_label("REGION_GAME_START")}
 
     def structural_reach(blocked: set[str]) -> set[str]:
         # Ignore all access rules: aliases, summary links and even legacy exits
@@ -261,12 +264,13 @@ def test_independent712_precedes_every_first742_visit(room_sanity: int) -> None:
                     pending.append(destination)
         return seen
 
-    downstream = {SOURCE, RETURN_SOURCE, LOWER, UPPER, CHECK, WARP}
-    assert downstream | {ACCESS} <= structural_reach(set())  # Nonvacuous.
-    assert not downstream & structural_reach({ACCESS})
-    assert ACCESS in structural_reach(downstream)
-    assert {edge.parent_region.name for edge in multiworld.get_region(ACCESS, 1).entrances} == {
-        "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL"}
+    downstream = {format_region_label(r) for r in (SOURCE, RETURN_SOURCE, LOWER, UPPER, CHECK, WARP)}
+    access_label = format_region_label(ACCESS)
+    assert downstream | {access_label} <= structural_reach(set())  # Nonvacuous.
+    assert not downstream & structural_reach({access_label})
+    assert access_label in structural_reach(downstream)
+    assert {edge.parent_region.name for edge in multiworld.get_region(access_label, 1).entrances} == {
+        format_region_label("REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL")}
 
 
 def test_future_burning_cannot_unlock_its_own_chest(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -279,11 +283,11 @@ def test_future_burning_cannot_unlock_its_own_chest(monkeypatch: pytest.MonkeyPa
     target.place_locked_item(item)
     menu = multiworld.get_region("Menu", 1)
     menu.exits.clear()
-    menu.connect(multiworld.get_region(ACCESS, 1))
+    menu.connect(multiworld.get_region(format_region_label(ACCESS), 1))
     state = CollectionState(multiworld)
     while state.has("Burning Ability", 1):
         state.remove(world.create_item("Burning Ability"))
-    assert state.can_reach_region(LOWER, 1)
+    assert state.can_reach_region(format_region_label(LOWER), 1)
     state.sweep_for_advancements(locations=[target])
     assert not state.has("Burning Ability", 1) and not target.can_reach(state)
     assert target not in state.advancements
@@ -301,16 +305,16 @@ def test_warp_burning_cannot_unlock_itself_through_upper_return(
     simulate_burning_gating(monkeypatch)
     world = make_world(0, 1, room_sanity=1)  # type: ignore[no-untyped-call]
     multiworld = world.multiworld
-    allowed = {ACCESS, SOURCE, RETURN_SOURCE, LOWER, UPPER, CHECK, WARP}
-    for name in allowed:
-        region = multiworld.get_region(name, 1)
+    allowed = {format_region_label(name) for name in (ACCESS, SOURCE, RETURN_SOURCE, LOWER, UPPER, CHECK, WARP)}
+    for name in (ACCESS, SOURCE, RETURN_SOURCE, LOWER, UPPER, CHECK, WARP):
+        region = multiworld.get_region(format_region_label(name), 1)
         region.exits = [edge for edge in region.exits
                         if edge.connected_region and edge.connected_region.name in allowed]
     menu = multiworld.get_region("Menu", 1)
     menu.exits.clear()
-    menu.connect(multiworld.get_region(ACCESS, 1))
+    menu.connect(multiworld.get_region(format_region_label(ACCESS), 1))
     if restore_unproved_alias:
-        multiworld.get_region(UPPER, 1).connect(multiworld.get_region(WARP, 1))
+        multiworld.get_region(format_region_label(UPPER), 1).connect(multiworld.get_region(format_region_label(WARP), 1))
     location, = [loc for loc in multiworld.get_locations(1) if loc.address == 3961258]
     item = world.create_item("Burning Ability")
     item.classification = ItemClassification.progression
@@ -320,8 +324,8 @@ def test_warp_burning_cannot_unlock_itself_through_upper_return(
         while state.has(ability + " Ability", 1):
             state.remove(world.create_item(ability + " Ability"))
     assert state.count("Burning Ability", 1) == state.count("Stone Ability", 1) == 0
-    assert all(state.can_reach_region(name, 1) for name in (ACCESS, SOURCE, LOWER, RETURN_SOURCE, UPPER))
-    lower = multiworld.get_entrance(f"{LOWER} -> {WARP}", 1)
+    assert all(state.can_reach_region(format_region_label(name), 1) for name in (ACCESS, SOURCE, LOWER, RETURN_SOURCE, UPPER))
+    lower = multiworld.get_entrance(format_entrance_label(LOWER, WARP), 1)
     assert not lower.access_rule(state)
     assert location.can_reach(state) is restore_unproved_alias
     state.sweep_for_advancements()

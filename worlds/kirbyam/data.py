@@ -21,7 +21,71 @@ from BaseClasses import ItemClassification
 
 # Base of the stable KirbyAM AP item ID range.
 BASE_OFFSET = 3_860_000
-_ROOM_REGION_KEY_PATTERN = re.compile(r"^REGION_[A-Z_]+/ROOM_(\d+)_([A-Z0-9_]+)$")
+_ROOM_REGION_KEY_PATTERN = re.compile(r"^REGION_([A-Z_]+)/ROOM_(\d+)_([A-Z0-9_]+)$")
+_AREA_MAIN_REGION_KEY_PATTERN = re.compile(r"^REGION_([A-Z_]+)/MAIN$")
+
+_AREA_NAME_BY_TOKEN: dict[str, str] = {
+    "GAME_START": "Tutorial",
+    "TUTORIAL": "Tutorial",
+    "COPY_ABILITY_ROOM": "Copy Ability Room",
+    "DIMENSION_MIRROR": "Dimension Mirror",
+    "RAINBOW_ROUTE": "Rainbow Route",
+    "MOONLIGHT_MANSION": "Moonlight Mansion",
+    "CABBAGE_CAVERN": "Cabbage Cavern",
+    "MUSTARD_MOUNTAIN": "Mustard Mountain",
+    "CARROT_CASTLE": "Carrot Castle",
+    "OLIVE_OCEAN": "Olive Ocean",
+    "PEPPERMINT_PALACE": "Peppermint Palace",
+    "RADISH_RUINS": "Radish Ruins",
+    "CANDY_CONSTELLATION": "Candy Constellation",
+}
+
+_AREA_NAME_BY_NUMBER: dict[int, str] = {
+    0: "Tutorial",
+    1: "Rainbow Route",
+    2: "Moonlight Mansion",
+    3: "Cabbage Cavern",
+    4: "Mustard Mountain",
+    5: "Carrot Castle",
+    6: "Olive Ocean",
+    7: "Peppermint Palace",
+    8: "Radish Ruins",
+    9: "Candy Constellation",
+}
+
+_DIRECTIONAL_HUB_LABELS: dict[tuple[str, int], str] = {
+    ("RAINBOW_ROUTE", 1): "East",
+    ("RAINBOW_ROUTE", 2): "South",
+    ("RAINBOW_ROUTE", 3): "West",
+    ("RAINBOW_ROUTE", 4): "North",
+    ("CABBAGE_CAVERN", 1): "East",
+    ("CABBAGE_CAVERN", 2): "Center",
+    ("CABBAGE_CAVERN", 3): "West",
+    ("PEPPERMINT_PALACE", 1): "East",
+    ("PEPPERMINT_PALACE", 2): "West",
+}
+
+_SUBROOM_QUALIFIER_OVERRIDES: dict[str, str] = {
+    "TOP_MUSTARD": "Top to Mustard Mountain",
+    "EAST_MOONLIGHT": "East to Moonlight Mansion",
+    "ENTRY_FROM_MOONLIGHT": "Entry from Moonlight Mansion",
+    "CARROT_SIDE": "Carrot Castle Side",
+    "CUT": "Past Rope",
+    "SUB": "Subroom",
+    "SUBROOM": "Subroom",
+    "MID": "Middle",
+    "LOWER_MID": "Lower Middle",
+    "BOTTOM_MINOR": "Bottom Chest",
+    "HAPPY_NOTES_ENTRY": "Entry from Room 12",
+    "RIGHT_SPRAY": "Right Entry",
+    "LOWER_MAP": "Lower Big Chest",
+}
+
+_ENTRY_FROM_OR_PATTERN = re.compile(r"^ENTRY_FROM_(\d+)_(\d+)_OR_(\d+)_(\d+)$")
+_ENTRY_FROM_PATTERN = re.compile(r"^ENTRY_FROM_(\d+)_(\d+)$")
+_FROM_ROOM_PATTERN = re.compile(r"^FROM_(\d+)_(\d+)$")
+_SPECIAL_PREFIX_ROOM_PATTERN = re.compile(r"^(HUB|GOAL|CHEST)_(\d+)(?:_(.+))?$")
+_NUMERIC_ROOM_CODE_PATTERN = re.compile(r"^(\d+)(?:_(.+))?$")
 
 
 def load_json_data(data_name: str) -> list[Any] | dict[str, Any]:
@@ -129,36 +193,105 @@ def normalize_region_exits(region_name: str, region_def: dict[str, Any]) -> tupl
     return normalized_exits, normalized_requirements
 
 
-def _format_room_code_special_label(room_code: str) -> str | None:
+def _format_subroom_qualifier(raw: str) -> str:
+    if raw in _SUBROOM_QUALIFIER_OVERRIDES:
+        return _SUBROOM_QUALIFIER_OVERRIDES[raw]
+    if match := _ENTRY_FROM_OR_PATTERN.match(raw):
+        return f"Entry from Room {match.group(2)} or Room {match.group(4)}"
+    if match := _ENTRY_FROM_PATTERN.match(raw):
+        return f"Entry from Room {match.group(2)}"
+    if match := _FROM_ROOM_PATTERN.match(raw):
+        return f"From Room {match.group(2)}"
+    return " ".join(part.capitalize() for part in raw.split("_") if part)
+
+
+def _split_room_code_label(room_code: str, area_token: str | None = None) -> tuple[str, str | None]:
+    """Split a canonical room code into (base_room_label, optional_compartment_qualifier)."""
+    if room_code == "CENTRAL_CIRCLE":
+        return "Central Circle", None
+    if room_code.startswith("CENTRAL_CIRCLE_"):
+        return "Central Circle", _format_subroom_qualifier(room_code[len("CENTRAL_CIRCLE_"):])
+    if room_code == "ENTRY":
+        return "Entry Room", None
     if room_code == "BOSS":
-        return "Boss Room"
-    if room_code == "HUB":
-        return "Hub Room"
-    if room_code.startswith("HUB_"):
-        suffix = room_code[len("HUB_"):]
-        if suffix.isdigit():
-            return f"Hub Room {int(suffix)}"
-        return f"Hub Room {suffix.replace('_', ' ')}"
-    return None
+        return "Boss Room", None
+    if room_code == "WARP":
+        return "Warp Room", None
+    for prefix, base in (("HUB", "Hub Room"), ("GOAL", "Goal Room"), ("CHEST", "Chest Room")):
+        if room_code == prefix:
+            return base, None
+        if room_code.startswith(f"{prefix}_"):
+            match = _SPECIAL_PREFIX_ROOM_PATTERN.match(room_code)
+            if match and match.group(1) == prefix:
+                index = int(match.group(2))
+                qual = _format_subroom_qualifier(match.group(3)) if match.group(3) else None
+                if prefix == "HUB" and area_token is not None:
+                    direction = _DIRECTIONAL_HUB_LABELS.get((area_token, index))
+                    if direction is not None:
+                        return f"{base} - {direction}", qual
+                return f"{base} {index}", qual
+    if match := _NUMERIC_ROOM_CODE_PATTERN.match(room_code):
+        qual = _format_subroom_qualifier(match.group(2)) if match.group(2) else None
+        return f"Room {match.group(1)}", qual
+    raise ValueError(f"Unrecognized KirbyAM room code {room_code!r}")
 
 
-def format_room_region_label(region_key: str) -> str:
-    """
-    Convert raw room region constants into friendly labels for player-facing output.
+def format_region_label(region_key: str) -> str:
+    """Convert any internal KirbyAM region/subregion key into a player-facing AP region label."""
+    if region_key == "Menu":
+        return "Menu"
+    if region_key == "REGION_GAME_START":
+        return "Tutorial"
+    if main_match := _AREA_MAIN_REGION_KEY_PATTERN.match(region_key):
+        area_token = main_match.group(1)
+        if area_token in _AREA_NAME_BY_TOKEN:
+            return _AREA_NAME_BY_TOKEN[area_token]
+        raise ValueError(f"Unrecognized KirbyAM area token {area_token!r} in {region_key!r}")
 
-    Only room types with known readability issues are rewritten (hub and boss rooms);
-    all other region keys are returned unchanged.
-    """
-    match = _ROOM_REGION_KEY_PATTERN.match(region_key)
+    is_room_check = region_key.endswith("__ROOM_CHECK")
+    base_key = region_key[:-len("__ROOM_CHECK")] if is_room_check else region_key
+    logic_key: str | None = None
+    if "__LOGIC__" in base_key:
+        base_key, logic_key = base_key.split("__LOGIC__", 1)
+
+    match = _ROOM_REGION_KEY_PATTERN.match(base_key)
     if not match:
         return region_key
 
-    area_num = int(match.group(1))
-    room_code = match.group(2)
-    special_label = _format_room_code_special_label(room_code)
-    if special_label is None:
-        return region_key
-    return f"Area {area_num} - {special_label}"
+    area_token = match.group(1)
+    area_name = _AREA_NAME_BY_TOKEN.get(area_token)
+    if area_name is None:
+        raise ValueError(f"Unrecognized KirbyAM area token {area_token!r} in {region_key!r}")
+    room_code = match.group(3)
+    room_base, compartment_qual = _split_room_code_label(room_code, area_token)
+    if is_room_check:
+        return f"{area_name} - {room_base} (Room Visit)"
+    qualifiers: list[str] = []
+    if compartment_qual is not None:
+        qualifiers.append(compartment_qual)
+    if logic_key is not None:
+        qualifiers.append(_format_subroom_qualifier(logic_key))
+    if qualifiers:
+        return f"{area_name} - {room_base} ({', '.join(qualifiers)})"
+    return f"{area_name} - {room_base}"
+
+
+def format_room_region_label(region_key: str) -> str:
+    """Convert a room region key into its player-facing label for client and tracker output."""
+    return format_region_label(region_key)
+
+
+def format_entrance_label(source_key: str, destination_key: str) -> str:
+    """Format a directed AP entrance label from internal region keys."""
+    return f"{format_region_label(source_key)} -> {format_region_label(destination_key)}"
+
+
+def format_entrance_key(edge: str) -> str:
+    """Format a 'source -> destination' entrance key using player-facing region labels."""
+    if " -> " not in edge:
+        return format_region_label(edge)
+    source, destination = edge.split(" -> ", 1)
+    return format_entrance_label(source, destination)
 
 
 def _room_visit_metadata(region: dict[str, Any]) -> dict[str, Any] | None:
@@ -189,11 +322,15 @@ def _load_room_sanity_locations_from_room_subareas(
                 f"got region [{region_name}]"
             )
 
-        area_num = int(match.group(1))
-        room_code = match.group(2)
+        area_token = match.group(1)
+        area_num = int(match.group(2))
+        room_code = match.group(3)
         location_key = f"ROOM_SANITY_{area_num}_{room_code}"
-        special_label = _format_room_code_special_label(room_code)
-        room_label = f"Area {area_num} - {special_label}" if special_label else f"Room {area_num}-{room_code}"
+        area_name = _AREA_NAME_BY_NUMBER.get(area_num) or _AREA_NAME_BY_TOKEN.get(area_token)
+        if area_name is None:
+            raise ValueError(f"Unknown area for room_sanity region [{region_name}]")
+        room_base, _ = _split_room_code_label(room_code, area_token)
+        room_label = f"{area_name} - {room_base}"
 
         bit_index_raw = room_meta.get("bit_index")
         location_id_raw = room_meta.get("location_id")
@@ -936,6 +1073,15 @@ def validate_check_placement(catalog: KirbyAmData) -> None:
             names.add(event.name)
     if missing := catalog.locations.keys() - owners.keys():
         raise ValueError(f"Kirby locations without an owner: {sorted(missing)}")
+    formatted_region_owners: dict[str, str] = {}
+    for region_name in catalog.regions:
+        formatted = format_region_label(region_name)
+        if formatted in formatted_region_owners:
+            raise ValueError(
+                f"Duplicate formatted Kirby region label {formatted!r}: "
+                f"{formatted_region_owners[formatted]!r} and {region_name!r}"
+            )
+        formatted_region_owners[formatted] = region_name
 
 
 data = KirbyAmData()

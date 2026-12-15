@@ -13,7 +13,7 @@ from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import (
     CAPABILITY_ABILITIES, CAPABILITY_CONSUMED_ABILITIES, Position, SourcePolicy, compile_traversal_graph,
 )
@@ -106,12 +106,12 @@ def test_actual_world_scope_and_existing_progression(
     assert item.classification == ItemClassification.progression
     if minor_chests:
         chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
-        assert chest.address == 3960511 and chest.parent_region.name == OWNER
-        state.can_reach_region = lambda name, player: name == OWNER
+        assert chest.address == 3960511 and chest.parent_region.name == format_region_label(OWNER)
+        state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
         state.collect(item, prevent_sweep=True)
         assert not chest.access_rule(state)
         state.remove(item)
-        state.can_reach_region = lambda name, player: name == UPSTREAM
+        state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
         assert chest.access_rule(state) is (not gating or statue_alternative_available(world, state))
         state.collect(world.create_item('Missile Ability'), prevent_sweep=True)
         assert chest.access_rule(state) is (not gating or statue_alternative_available(world, state))
@@ -122,13 +122,13 @@ def test_actual_world_scope_and_existing_progression(
     else:
         with pytest.raises(KeyError):
             world.multiworld.get_location(data.locations[CHEST].label, 1)
-    state.can_reach_region = lambda name, player: name == OWNER
-    owner = world.multiworld.get_region(OWNER, 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
+    owner = world.multiworld.get_region(format_region_label(OWNER), 1)
     assert all(exit.access_rule(state) for exit in owner.exits)
     room_checks = [loc for loc in owner.locations if loc.address != 3960511]
     assert len(room_checks) == room_sanity and all(loc.access_rule(state) for loc in room_checks)
     entrance = world.multiworld.get_entrance(
-        'REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04', 1)
+        format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER', 'REGION_CABBAGE_CAVERN/ROOM_3_04'), 1)
     assert entrance.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Cabbage Cavern - Area Key'), prevent_sweep=True)
     assert entrance.access_rule(state)
@@ -164,7 +164,7 @@ def test_full_seed52_fill_and_start_inventory(tmp_path, monkeypatch, gating, are
     assert multiworld.state.count('UFO Ability', 1) == count
     assert CollectionState(multiworld).count('UFO Ability', 1) == count
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     chest = multiworld.get_location(data.locations[CHEST].label, 1)
     assert chest.access_rule(state) is (not gating or bool(count) or statue_alternative_available(world, state))
     state.collect(world.create_item('UFO Ability'), prevent_sweep=True)
@@ -270,14 +270,14 @@ def test_real_collection_state_requires_independent_hub2(monkeypatch, independen
         for exit_ in region.exits:
             exit_.access_rule = lambda state: False
     menu = mw.get_region('Menu', 1)
-    menu.connect(mw.get_region(OWNER, 1), 'test direct Chocolate owner')
+    menu.connect(mw.get_region(format_region_label(OWNER), 1), 'test direct Chocolate owner')
     if independent:
-        menu.connect(mw.get_region(UPSTREAM, 1), 'test independent Hub2')
+        menu.connect(mw.get_region(format_region_label(UPSTREAM), 1), 'test independent Hub2')
     state = CollectionState(mw)
     if permission:
         state.collect(world.create_item('UFO Ability'), prevent_sweep=True)
-    assert state.can_reach_region(OWNER, 1)
-    assert state.can_reach_region(UPSTREAM, 1) is independent
+    assert state.can_reach_region(format_region_label(OWNER), 1)
+    assert state.can_reach_region(format_region_label(UPSTREAM), 1) is independent
     assert mw.get_location(data.locations[CHEST].label, 1).can_reach(state) is (independent and permission)
 
 

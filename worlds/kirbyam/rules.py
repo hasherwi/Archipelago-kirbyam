@@ -41,7 +41,7 @@ from .area_keys import (
     area_key_entrance_area_ids,
     dimension_mirror_entrance_names,
 )
-from .data import LocationCategory, data, load_json_data
+from .data import LocationCategory, data, format_entrance_label, format_region_label, load_json_data
 from .generation_logging import logger
 from .goal_reporting_data import (
     BOSS_DEFEAT_LOCATION_LABELS as _BOSS_DEFEAT_LOCATION_LABELS,
@@ -135,7 +135,8 @@ _ROOM_LEVER_WALL_ITEMS = _load_lever_wall_items(_ROOM_REQUIREMENT_CATALOG)
 
 
 _BOSS_PARENT_REGIONS = tuple(
-    sorted({loc.parent_region for loc in data.locations.values() if loc.category == LocationCategory.BOSS_DEFEAT})
+    sorted({format_region_label(loc.parent_region) for loc in data.locations.values()
+            if loc.category == LocationCategory.BOSS_DEFEAT})
 )
 
 
@@ -194,7 +195,7 @@ def can_complete_dark_mind_sequence(
     else:
         dm_gate = _has_all_shards(state, player)
     return (dm_gate
-            and state.can_reach_region(_DMK_EVENT_REGION, player)
+            and state.can_reach_region(format_region_label(_DMK_EVENT_REGION), player)
             and state.has(_DMK_DIMENSION_MIRROR_EVENT, player))
 
 
@@ -299,7 +300,7 @@ def get_stake_breaking_abilities() -> tuple[str, ...]:
 def get_stake_gated_transition_entrance_names() -> tuple[str, ...]:
     """List directed graph edges whose canonical requirement mentions the stake gate."""
     return tuple(sorted(
-        f"{source} -> {destination}"
+        format_entrance_label(source, destination)
         for source, region in data.regions.items()
         for destination, requirement in region.exit_requirements.items()
         if _requirement_contains_token(requirement, _STAKE_TRANSITION_GATE_NAME)
@@ -318,7 +319,8 @@ def _compile_goal_requirements(world: KirbyAmWorld, goal_value: int):
         elif kind == "completion_items":
             compiled.append(lambda state: all(state.has(item.label, player) for item in REQUIRED_ITEMS))
         elif kind == "completion_rooms":
-            compiled.append(lambda state: all(any(state.can_reach_region(region, player) for region in regions)
+            compiled.append(lambda state: all(any(state.can_reach_region(format_region_label(region), player)
+                                                  for region in regions)
                                               for regions in ROOM_REGIONS))
         elif kind == "completion_checks":
             compiled.append(lambda state: all(state.can_reach_location(data.locations[key].label, player)
@@ -454,7 +456,7 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
     applied_room_requirements = 0
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
-            requirement_entrance_name = f"{source_name} -> {destination_name}"
+            requirement_entrance_name = format_entrance_label(source_name, destination_name)
             try:
                 requirement_entrance = world.multiworld.get_entrance(
                     requirement_entrance_name,

@@ -11,8 +11,7 @@ from copy import deepcopy
 from functools import lru_cache
 from typing import Any
 
-from .data import data
-from .data import SPECIAL_ROUTE_PROFILES
+from .data import SPECIAL_ROUTE_PROFILES, data, format_entrance_label
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_rules import (
     advanced_traversal_enabled, graph_succeeds, register_witness_dependencies,
@@ -131,7 +130,7 @@ def install_peg_rules(world: Any) -> None:
             )
 
         if row["exit"]:
-            target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
+            target = world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
             register_witness_dependencies(world, target, graphs)
         else:
             location_data = data.locations[row["location"]]

@@ -8,7 +8,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..data import data, load_json_data
+from ..data import data, format_region_label, load_json_data
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / 'dev-docs/olive-normal815-acceptance.json'
@@ -50,7 +50,7 @@ def test_local_rule_does_not_require_copy_item_or_health(monkeypatch, ability_ga
     assert not rule(state)
     monkeypatch.setattr(state, 'has', lambda *args: True)
     assert not rule(state)
-    monkeypatch.setattr(state, 'can_reach_region', lambda name, player: name == OWNER)
+    monkeypatch.setattr(state, 'can_reach_region', lambda name, player: name == format_region_label(OWNER))
     assert rule(state)
 
 

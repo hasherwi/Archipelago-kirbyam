@@ -678,7 +678,7 @@ class KirbyAmWorld(World):
 
         location = locations_by_key.get(TUTORIAL_WORLD_MAP_KEY)
         if location is None:
-            raise ValueError("Random Starting Mirror requires the tutorial World Map chest.")
+            raise ValueError("Random Starting Mirror requires the Tutorial - Big Chest location.")
 
         candidates = starting_mirror_candidates(self._area_keys_enabled())
         restored = getattr(self, "_starting_mirror_tutorial_item", None)

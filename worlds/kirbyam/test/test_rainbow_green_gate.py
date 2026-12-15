@@ -11,7 +11,7 @@ from test.general import setup_multiworld
 
 from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import Grant, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
@@ -51,11 +51,14 @@ def test_actual_world_guaranteed_source_policy_and_classification(
     state = CollectionState(world.multiworld)
     # Owner, generic room 532 and upper-right are not the proved entry.
     state.can_reach_region = lambda name, player: name in {
-        OWNER, "REGION_RAINBOW_ROUTE/ROOM_1_27", "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT"}
+        format_region_label(OWNER),
+        format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_27"),
+        format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT"),
+    }
     assert chest.access_rule(state) is False
     state.collect(world.create_item("Spark Ability"), prevent_sweep=True)
     assert chest.access_rule(state) is False
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert chest.access_rule(state)
     state.remove(world.create_item("Spark Ability"))
     assert chest.access_rule(state) is True
@@ -123,15 +126,15 @@ def test_optional_chest_preserves_exits_room_sanity_and_area_keys(
     world.create_regions()
     world.set_rules()
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     if minor_chests:
         chest = multiworld.get_location(data.locations[CHEST].label, 1)
-        assert (chest.address, chest.parent_region.name) == (3960503, OWNER)
+        assert (chest.address, chest.parent_region.name) == (3960503, format_region_label(OWNER))
         assert not chest.access_rule(state)
         state.collect(world.create_item("Spark Ability"), prevent_sweep=True)
         assert not chest.access_rule(state)
         state.remove(world.create_item("Spark Ability"))
-        state.can_reach_region = lambda name, player: name == UPSTREAM
+        state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
         assert chest.access_rule(state)
         state.collect(world.create_item("Spark Ability"), prevent_sweep=True)
         assert chest.access_rule(state)
@@ -143,17 +146,17 @@ def test_optional_chest_preserves_exits_room_sanity_and_area_keys(
     # Room8 and Green remain Normal; the native Chocolate statue independently needs Spark permission.
     assert world.create_item("Spark Ability").classification == (
         ItemClassification.progression if gating and minor_chests else ItemClassification.useful)
-    state.can_reach_region = lambda name, player: name == OWNER
-    owner = multiworld.get_region(OWNER, 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
+    owner = multiworld.get_region(format_region_label(OWNER), 1)
     assert all(entrance.access_rule(state) for entrance in owner.exits)
     checks = [loc for loc in multiworld.get_locations(1)
-              if loc.parent_region.name.startswith(OWNER) and loc.address != 3960503]
+              if loc.parent_region.name.startswith(format_region_label(OWNER)) and loc.address != 3960503]
     assert len(checks) == room_sanity
     assert all(loc.access_rule(state) for loc in checks)
-    incoming = multiworld.get_entrance(f"{UPSTREAM} -> {OWNER}", 1)
+    incoming = multiworld.get_entrance(format_entrance_label(UPSTREAM, OWNER), 1)
     assert incoming.access_rule(state)
     area = multiworld.get_entrance(
-        "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04", 1)
+        format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER", "REGION_CABBAGE_CAVERN/ROOM_3_04"), 1)
     assert area.access_rule(state) is (not area_keys)
     state.collect(world.create_item("Cabbage Cavern - Area Key"), prevent_sweep=True)
     assert area.access_rule(state)
@@ -190,7 +193,7 @@ def test_actual_full_generation_at_one_hp(tmp_path, monkeypatch, gating, area_ke
     assert multiworld.fulfills_accessibility()
     world = multiworld.worlds[1]
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     chest = multiworld.get_location(data.locations[CHEST].label, 1)
     assert chest.access_rule(state)
     state.collect(world.create_item("Spark Ability"), prevent_sweep=True)

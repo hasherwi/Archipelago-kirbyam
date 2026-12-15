@@ -188,7 +188,7 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
                       if loc.item is not None and loc.item.name == "Stone Ability")
             assert stone.locked and stone.can_reach(CollectionState(world))
         assert world.worlds[1].options.accessibility.value == Accessibility.option_minimal
-        assert "Room 4-16" in {loc.name for loc in world.get_filled_locations()}
+        assert "Mustard Mountain - Room 16" in {loc.name for loc in world.get_filled_locations()}
     policy = load_multidata_from_archive(archive)['slot_data'][1]['enemy_copy_ability_policy']
     assert policy['mode'] == 1 and policy['ability_randomization_no_ability_weight'] == weight
     assert 'room16_switch_timer_frames' not in policy

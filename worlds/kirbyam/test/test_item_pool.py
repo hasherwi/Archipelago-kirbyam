@@ -147,7 +147,7 @@ def test_filler_catalog_includes_current_filler_set() -> None:
     filler_labels = set(filler_by_label)
 
     assert filler_labels == {
-        "1 Up",
+        "1-Up",
         "Small Food",
         "Energy Drink",
         "Hunk of Meat",
@@ -156,7 +156,7 @@ def test_filler_catalog_includes_current_filler_set() -> None:
         "Invincibility Candy",
     }
     assert all("Filler" in item.tags for item in filler_items)
-    assert "Life" in filler_by_label["1 Up"].tags
+    assert "Life" in filler_by_label["1-Up"].tags
     assert "Consumable" in filler_by_label["Small Food"].tags
     assert "Health" in filler_by_label["Small Food"].tags
     assert "Health" in filler_by_label["Energy Drink"].tags
@@ -175,7 +175,7 @@ def test_consumable_filler_item_ids_are_stable() -> None:
         if "Shards" in item.tags
     )
 
-    assert labels_to_ids["1 Up"] == 3860001
+    assert labels_to_ids["1-Up"] == 3860001
     assert shard_ids == list(range(3860002, 3860010))
 
     assert labels_to_ids["Small Food"] == 3860026
@@ -366,7 +366,7 @@ def test_available_trap_item_labels_include_all_traps_from_items_json() -> None:
         "Battery Drain Trap",
         "Life Wipeout Trap",
         "Hub Teleport Trap",
-        "Narcolepsy",
+        "Narcolepsy Trap",
         "Random Teleport Trap",
     )
 
@@ -399,7 +399,7 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
         "Bomb Trap",
         "Battery Drain Trap",
         "Hub Teleport Trap",
-        "Narcolepsy",
+        "Narcolepsy Trap",
         "Random Teleport Trap",
     )
 
@@ -418,7 +418,7 @@ def test_one_hp_removes_health_down_from_active_trap_pool() -> None:
         "Battery Drain Trap",
         "Life Wipeout Trap",
         "Hub Teleport Trap",
-        "Narcolepsy",
+        "Narcolepsy Trap",
         "Random Teleport Trap",
     )
 
@@ -435,7 +435,7 @@ def test_combined_modes_remove_life_and_health_traps_from_active_trap_pool() -> 
         "Bomb Trap",
         "Battery Drain Trap",
         "Hub Teleport Trap",
-        "Narcolepsy",
+        "Narcolepsy Trap",
         "Random Teleport Trap",
     )
 
@@ -487,7 +487,7 @@ def test_filler_selection_respects_active_pool() -> None:
 def test_active_filler_pool_contents() -> None:
     """Issue #295: active filler generation includes the shipped consumable set."""
     assert KirbyAmWorld.ACTIVE_FILLER_POOL == (
-        "1 Up",
+        "1-Up",
         "Small Food",
         "Energy Drink",
         "Hunk of Meat",
@@ -499,7 +499,7 @@ def test_active_filler_pool_contents() -> None:
 
 def test_active_filler_weights_match_whole_number_policy() -> None:
     assert KirbyAmWorld.ACTIVE_FILLER_WEIGHTS == {
-        "1 Up": 15,
+        "1-Up": 15,
         "Small Food": 14,
         "Energy Drink": 17,
         "Hunk of Meat": 9,
@@ -553,7 +553,7 @@ def test_no_extra_lives_filler_selection_never_picks_1_up() -> None:
 
     picks = [world.get_filler_item_name() for _ in range(50)]
 
-    assert "1 Up" not in picks
+    assert "1-Up" not in picks
     assert all(pick in world._active_filler_pool() for pick in picks)
 
 
@@ -566,7 +566,7 @@ def test_one_hp_exclude_vitality_counters_excludes_food_from_active_filler_pool(
     )
 
     assert world._active_filler_pool() == (
-        "1 Up",
+        "1-Up",
         "Cell Phone Battery",
         "Invincibility Candy",
     )
@@ -1081,7 +1081,7 @@ def test_pool_plando_checks_linked_stone_in_stock_generation(tmp_path, caplog, p
     link = {"name": "Copy Abilities", "item_pool": [stone], "replacement_item": None}
     if plan_type == "excluded_from_link":
         link.update(item_pool=[stone, "Sword Ability"], exclude=[stone])
-    plan = {"item": stone, "location": "Room 1-CENTRAL_CIRCLE", "force": True}
+    plan = {"item": stone, "location": "Rainbow Route - Central Circle", "force": True}
     if plan_type == "explicit_extra":
         plan["from_pool"] = False
     players = (
@@ -1116,8 +1116,8 @@ def test_pool_plando_checks_linked_stone_in_stock_generation(tmp_path, caplog, p
 def test_pool_plando_distinguishes_real_and_extra_area_keys_without_links(tmp_path, caplog, explicit_extra):
     key = "Moonlight Mansion - Area Key"
     plans = [
-        {"item": key, "location": "Room 1-CENTRAL_CIRCLE", "force": True},
-        {"item": key, "location": "Room 1-01", "force": True, "from_pool": not explicit_extra},
+        {"item": key, "location": "Rainbow Route - Central Circle", "force": True},
+        {"item": key, "location": "Rainbow Route - Room 01", "force": True, "from_pool": not explicit_extra},
     ]
     player = _plando_kirby_yaml("First", planned=plans)
     if not explicit_extra:
@@ -1140,7 +1140,7 @@ def test_pool_plando_distinguishes_real_and_extra_area_keys_without_links(tmp_pa
 @pytest.mark.parametrize("case", ["disjoint", "overlapping_forced", "synthetic"])
 def test_pool_plando_credits_distinct_extra_locks_only_once(tmp_path, caplog, case):
     stone = "Stone Ability"
-    first, second, third, fourth = "Room 1-CENTRAL_CIRCLE", "Room 1-01", "Room 1-02", "Room 1-10"
+    first, second, third, fourth = "Rainbow Route - Central Circle", "Rainbow Route - Room 01", "Rainbow Route - Room 02", "Rainbow Route - Room 10"
     if case == "disjoint":
         plans = [
             {"item": stone, "locations": [first, second], "force": True},
@@ -1189,7 +1189,7 @@ def test_pool_plando_credits_distinct_extra_locks_only_once(tmp_path, caplog, ca
 ])
 def test_pool_plando_checks_actual_random_refill(tmp_path, caplog, monkeypatch, linked, seed, first_player_refills):
     battery = "Cell Phone Battery"
-    location = "Room 1-CENTRAL_CIRCLE"
+    location = "Rainbow Route - Central Circle"
     trap_only = {"enable_traps": True, "trap_fill_percentage": 100}
     plan = {"item": battery, "location": location, "force": True}
     links = {"name": "Stone link", "item_pool": ["Stone Ability"], "replacement_item": None,
@@ -1233,7 +1233,7 @@ def test_pool_plando_does_not_double_count_starting_key_fallback(tmp_path, monke
     monkeypatch.setattr(KirbyAmWorld, "get_filler_item_name", lambda _world: battery)
     plans = [
         {"item": battery, "location": check, "force": True}
-        for check in ("Room 1-CENTRAL_CIRCLE", "Room 1-01")
+        for check in ("Rainbow Route - Central Circle", "Rainbow Route - Room 01")
     ]
     player = _plando_kirby_yaml("First", planned=plans, enable_traps=True, trap_fill_percentage=100)
     with pytest.raises(OptionError, match=r"from-pool plando needs another private copy of 'Cell Phone Battery'"):
@@ -1247,7 +1247,7 @@ def test_pool_plando_distinguishes_optional_extra_with_identical_targets(
     tmp_path, caplog, pooled_copies, failed_pool_plans,
 ):
     stone = "Stone Ability"
-    targets = ["Room 1-CENTRAL_CIRCLE", "Room 1-01"]
+    targets = ["Rainbow Route - Central Circle", "Rainbow Route - Room 01"]
     pool = {"item": stone} if pooled_copies == 1 else {"items": {stone: pooled_copies}}
     plans = [
         {**pool, "locations": targets, "force": True},
@@ -1257,7 +1257,7 @@ def test_pool_plando_distinguishes_optional_extra_with_identical_targets(
     if failed_pool_plans:
         # An optional plan can draw its candidate from the pool and return it
         # when its only target is excluded. It places no lock of its own.
-        excluded_check = "Room 1-02"
+        excluded_check = "Rainbow Route - Room 02"
         options["exclude_locations"] = [excluded_check]
         plans.extend(
             {"item": stone, "location": excluded_check, "force": False} for _ in range(failed_pool_plans)
@@ -1302,7 +1302,7 @@ def test_plando_capacity_counts_a_shared_observed_lock_once():
 @pytest.mark.parametrize("dead_pool_plan", [False, True])
 def test_pool_plando_mixed_names_share_one_block_budget(tmp_path, caplog, seed, synthetic, dead_pool_plan):
     stone, sword = "Stone Ability", "Sword Ability"
-    targets = ["Room 1-CENTRAL_CIRCLE", "Room 1-01", "Room 1-02", "Room 1-10"]
+    targets = ["Rainbow Route - Central Circle", "Rainbow Route - Room 01", "Rainbow Route - Room 02", "Rainbow Route - Room 10"]
     plans = [
         {"items": {stone: 2 if synthetic else 1, sword: 1}, "count": 3 if synthetic else 1,
          "locations": targets, "force": True},
@@ -1310,7 +1310,7 @@ def test_pool_plando_mixed_names_share_one_block_budget(tmp_path, caplog, seed, 
     ]
     options = {}
     if dead_pool_plan:
-        check = "Room 1-17"
+        check = "Rainbow Route - Room 17"
         options["exclude_locations"] = [check]
         plans.append({"items": {stone: 1, sword: 1}, "count": 1, "location": check, "force": False})
     player = _plando_kirby_yaml("First", planned=plans, **options)

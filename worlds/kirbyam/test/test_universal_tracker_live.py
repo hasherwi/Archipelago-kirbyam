@@ -50,7 +50,7 @@ Kirby & The Amazing Mirror:
   start_inventory:
     Sword Ability: 2
     Cell Phone Battery: 2
-    Copy Ability Room Access: 1
+    Copy Ability Room: 1
 ''')
     archive = generate_archive_from_fixture(player, tmp_path / 'generated', seed=1054)
     data = load_multidata_from_archive(archive)

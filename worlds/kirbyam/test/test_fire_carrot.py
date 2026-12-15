@@ -13,7 +13,7 @@ from Options import Accessibility
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import CAPABILITY_CONSUMED_ABILITIES, Position, SourcePolicy, compile_traversal_graph
 from ..traversal_data import _validate_target, room_traversal_graph, room_traversal_targets
@@ -76,16 +76,16 @@ def test_conditional_raw_policy_preserves_original_rule_and_independent_access(
                                    register_indirect_condition=lambda region, edge: dependencies.append(region)),
     )
     rules.install_extra_traversal_rules(world)
-    assert looked_up == [(f"{OWNER} -> {EXIT}", 1)]
-    assert set(dependencies) == {UPSTREAM, CENTRAL_REGION}
+    assert looked_up == [(format_entrance_label(OWNER, EXIT), 1)]
+    assert set(dependencies) == {format_region_label(UPSTREAM), format_region_label(CENTRAL_REGION)}
     assert target.access_rule is not original_rule
     owned = set()
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned,
-                            can_reach_region=lambda name, player: name in {OWNER, EXIT})
+                            can_reach_region=lambda name, player: name in {format_region_label(OWNER), format_region_label(EXIT)})
     assert not target.access_rule(state)
     owned.add("Fire Ability")
     assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert target.access_rule(state) is applies
     owned.clear()
     assert target.access_rule(state) is (applies and not gating)
@@ -106,10 +106,10 @@ def test_actual_world_only_normalized_lower_entry_and_unchanged_fire_classificat
     world = make_world(mode, gating, accessibility="minimal", area_keys=area_keys,
                        ability_randomization_statues=statues, room_sanity=room_sanity,
                        ability_randomization_no_ability_weight=weight)
-    target = world.multiworld.get_entrance(f"{OWNER} -> {EXIT}", 1)
-    assert target.connected_region.name == EXIT
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
+    assert target.connected_region.name == format_region_label(EXIT)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert target.access_rule(state) is (applies and not gating)
     item = world.create_item("Fire Ability")
     assert item.classification == ItemClassification.progression
@@ -122,16 +122,16 @@ def test_actual_world_only_normalized_lower_entry_and_unchanged_fire_classificat
     assert target.access_rule(state) is (applies and not gating)
     state.collect(item, prevent_sweep=True)
     for accessible in (OWNER, EXIT):
-        state.can_reach_region = lambda name, player, accessible=accessible: name == accessible
+        state.can_reach_region = lambda name, player, accessible=accessible: name == format_region_label(accessible)
         assert not target.access_rule(state)
-    owner = world.multiworld.get_region(OWNER, 1)
+    owner = world.multiworld.get_region(format_region_label(OWNER), 1)
     assert all(edge.access_rule(state) for edge in owner.exits if edge is not target)
     assert all(location.access_rule(state) for location in owner.locations)
-    other = world.multiworld.get_region("REGION_CARROT_CASTLE/ROOM_5_14", 1)
-    notes, = [edge for edge in other.exits if "ROOM_5_13" in edge.name]
-    assert notes.connected_region.name != EXIT and notes.access_rule(state)
+    other = world.multiworld.get_region(format_region_label("REGION_CARROT_CASTLE/ROOM_5_14"), 1)
+    notes, = [edge for edge in other.exits if "Room 13" in edge.name]
+    assert notes.connected_region.name != format_region_label(EXIT) and notes.access_rule(state)
     area = world.multiworld.get_entrance(
-        "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04", 1)
+        format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER", "REGION_CABBAGE_CAVERN/ROOM_3_04"), 1)
     assert area.access_rule(state) is (not area_keys)
     state.collect(world.create_item("Cabbage Cavern - Area Key"), prevent_sweep=True)
     assert area.access_rule(state)
@@ -314,13 +314,13 @@ def test_normal_full_pool_seed18_fill_start_inventory_and_accessibility(
     if room_sanity:
         # Exact seed18 has an unqualified Foley source; #1099 must retain rejection.
         with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError,
-                           match=r"unavailable even with all inventory=\['Room 4-16'\]"):
+                           match=r"unavailable even with all inventory=\['Mustard Mountain - Room 16'\]"):
             generate_archive_from_fixture(player, tmp_path / "out", seed=18)
         multiworld, = validated
         audit = audit_local_checks(multiworld, 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == ('Room 4-16',)
-        assert audit.progression_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == ('Mustard Mountain - Room 16',)
+        assert audit.progression_unreachable == ('Mustard Mountain - Room 16',)
         assert not generated
         assert not tuple((tmp_path / 'out').glob('*.zip'))
         raw = multiworld.worlds[1]._enemy_copy_ability_policy
@@ -341,8 +341,8 @@ def test_normal_full_pool_seed18_fill_start_inventory_and_accessibility(
     assert before_regions == after_regions == [count]
     state = CollectionState(multiworld)
     assert state.count("Fire Ability", 1) == count
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    target = multiworld.get_entrance(f"{OWNER} -> {EXIT}", 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
+    target = multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state) is (bool(count) or not gating)
     starting = [i for i in multiworld.precollected_items[1] if i.name == "Fire Ability"]
     for item in starting:
@@ -396,12 +396,12 @@ def test_fire_only_generated_source_policy_fill(
         f"  enemy_health_multiplier: 500\n  room_sanity: {room_sanity}\n  accessibility: full\n", encoding="utf-8")
     if room_sanity:
         with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError,
-                           match=r"unavailable even with all inventory=\['Room 4-16'\]"):
+                           match=r"unavailable even with all inventory=\['Mustard Mountain - Room 16'\]"):
             generate_archive_from_fixture(player, tmp_path / "out", seed=18)
         multiworld, = validated
         audit = audit_local_checks(multiworld, 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == audit.progression_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == audit.progression_unreachable == ('Mustard Mountain - Room 16',)
         assert not generated
         assert not tuple((tmp_path / 'out').glob('*.zip'))
         raw = multiworld.worlds[1]._enemy_copy_ability_policy
@@ -416,8 +416,8 @@ def test_fire_only_generated_source_policy_fill(
     assert list(raw["allowed_abilities"]) == ["Fire"]
     assert SourcePolicy(raw).grant("WADDLE_DOO", lambda _: True).guaranteed == frozenset({"Fire"})
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    target = multiworld.get_entrance(f"{OWNER} -> {EXIT}", 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
+    target = multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state) is (not gating)
     state.collect(multiworld.worlds[1].create_item("Fire Ability"), prevent_sweep=True)
     assert target.access_rule(state)

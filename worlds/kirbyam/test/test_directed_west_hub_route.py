@@ -4,7 +4,7 @@ from typing import Any, cast
 import pytest
 
 from .test_rules import _make_collection_state_room_graph
-from ..data import load_json_data
+from ..data import format_entrance_label, load_json_data
 
 SOURCE = 'REGION_RAINBOW_ROUTE/ROOM_1_HUB_3'
 MIDDLE = 'REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_MIDDLE_PLATFORMS'
@@ -29,8 +29,8 @@ def test_route_preserves_native_chain_in_current_room_graph() -> None:
 def test_actual_route_rules_require_both_native_hub_items(order: tuple[str, str]) -> None:
     world, state = _make_collection_state_room_graph()
     state.add_item("Cabbage Cavern - Area Key", 1)
-    first = world.get_entrance(f'{SOURCE} -> {LOWER}', 1)
-    second = world.get_entrance(f'{LOWER} -> {TARGET}', 1)
+    first = world.get_entrance(format_entrance_label(SOURCE, LOWER), 1)
+    second = world.get_entrance(format_entrance_label(LOWER, TARGET), 1)
     assert not first.access_rule(state)
     assert not second.access_rule(state)
     state.add_item('Rainbow Route South - Hub Connection', 1)

@@ -933,23 +933,23 @@ class KirbyAmRoom16SourceError(ValueError):
 
 
 ROOM16_LIVE_REJECTION = (
-    "KirbyAM RoomSanity requires Mustard Mountain Room 4-16, but Completely Random "
+    "KirbyAM RoomSanity requires Mustard Mountain Room 16, but Completely Random "
     "cannot guarantee equipment from the finite local source for any reviewed route. "
     "Use Shuffled or Off, or disable RoomSanity."
 )
 ROOM16_WEIGHT_REJECTION = (
-    "KirbyAM RoomSanity requires Mustard Mountain Room 4-16, but Shuffled with "
+    "KirbyAM RoomSanity requires Mustard Mountain Room 16, but Shuffled with "
     "100% no-ability weight provides no equipment from the finite local source. "
     "Lower the no-ability weight, use Off, or disable RoomSanity."
 )
 
 ROOM16_COMPLETION_LIVE_REJECTION = (
-    "KirbyAM 100% Game Completion requires visiting Mustard Mountain Room 4-16, even with RoomSanity off, "
+    "KirbyAM 100% Game Completion requires visiting Mustard Mountain Room 16, even with RoomSanity off, "
     "but Completely Random cannot guarantee equipment from the finite local source for any reviewed route. "
     "Use Shuffled or Off, or select a different goal and keep RoomSanity off."
 )
 ROOM16_COMPLETION_WEIGHT_REJECTION = (
-    "KirbyAM 100% Game Completion requires visiting Mustard Mountain Room 4-16, even with RoomSanity off, "
+    "KirbyAM 100% Game Completion requires visiting Mustard Mountain Room 16, even with RoomSanity off, "
     "but Shuffled with 100% no-ability weight provides no equipment from the finite local source. "
     "Lower the no-ability weight, use Off, or select a different goal and keep RoomSanity off."
 )
@@ -1101,7 +1101,7 @@ def _assignment_search_failure(initial: dict[str, Any], attempts: int, wheel_val
         # their other graphs evaluated. Report joint exhaustion, not impossibility.
         feature = "100% Game Completion" if room16_for_completion else "RoomSanity"
         return source_planning_failure(KirbyAmRoom16SourceError(
-            f"KirbyAM {feature} requires Mustard Mountain Room 4-16, but no reviewed source "
+            f"KirbyAM {feature} requires Mustard Mountain Room 16, but no reviewed source "
             f"witness met all assignment constraints {context}Try another seed or use Ability Randomization Off."
         ), "source_search_exhausted", required_target="switch_533_room16", assignment_candidates=attempts)
     feature = "Wheel" if not wheel_valid else "fuse/rope/block" if peg_valid else "peg"

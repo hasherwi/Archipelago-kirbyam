@@ -8,6 +8,7 @@ from typing import Any
 from BaseClasses import CollectionState, Location, MultiWorld
 from Fill import FillError
 
+from .data import data
 from .generation_logging import log_generation_diagnostic, log_terminal_rejection
 
 
@@ -35,7 +36,13 @@ def _room16_source_rejection_evidence(
     from .traversal import SourcePolicy
     from .traversal_data import room16_source_exclusion
 
-    if multiworld.players != 1 or player != 1 or unfilled or infeasible != ['Room 4-16'] or fill_locked:
+    if (
+        multiworld.players != 1
+        or player != 1
+        or unfilled
+        or infeasible != [data.locations["ROOM_SANITY_4_16"].label]
+        or fill_locked
+    ):
         return None
     world = multiworld.worlds[player]
     options = world.options

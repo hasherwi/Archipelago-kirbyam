@@ -11,7 +11,7 @@ from .support.integration_generation import (
 from .support.source_policy import set_rule_test_policy
 from .test_mini_traversal import make_world
 from .test_traversal import policy
-from ..data import data
+from ..data import data, format_entrance_key, format_region_label
 from ..traversal import CAPABILITY_ABILITIES
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from ..traversal_rules import target_applies
@@ -49,13 +49,13 @@ def test_world_rule_only_adds_witness_to_this_chest(monkeypatch, mode, pool, sup
     mw = world.multiworld
     state = mw.state
     chest = mw.get_location(data.locations[LOCATION].label, 1)
-    visit, = [location for location in mw.get_region(ROOM, 1).locations if location.address == 3961232]
-    exit_ = mw.get_entrance(EXIT, 1)
+    visit, = [location for location in mw.get_region(format_region_label(ROOM), 1).locations if location.address == 3961232]
+    exit_ = mw.get_entrance(format_entrance_key(EXIT), 1)
     monkeypatch.setattr(state, "can_reach_region", lambda region, player: False)
     assert chest.access_rule(state) is not supported
     assert visit.access_rule(state)
     assert exit_.access_rule(state)
-    monkeypatch.setattr(state, "can_reach_region", lambda region, player: region == ROOM)
+    monkeypatch.setattr(state, "can_reach_region", lambda region, player: region == format_region_label(ROOM))
     assert chest.access_rule(state)
     assert visit.access_rule(state)
     assert exit_.access_rule(state)
@@ -94,8 +94,8 @@ def test_local_ranged_requires_real_source_and_respects_permission(monkeypatch, 
     world = make_world(mode, gating, accessibility="minimal", room_sanity=0, area_keys=0)
     state = world.multiworld.state
     chest = world.multiworld.get_location(data.locations[LOCATION].label, 1)
-    exit_ = world.multiworld.get_entrance(EXIT, 1)
-    monkeypatch.setattr(state, "can_reach_region", lambda region, player: region == ROOM)
+    exit_ = world.multiworld.get_entrance(format_entrance_key(EXIT), 1)
+    monkeypatch.setattr(state, "can_reach_region", lambda region, player: region == format_region_label(ROOM))
     assert chest.access_rule(state) is (not gating)
     assert exit_.access_rule(state)
     if gating:
@@ -114,7 +114,7 @@ def test_unverified_completely_random_keeps_legacy_rule(monkeypatch, pool, weigh
     world = make_world(2, True, accessibility="minimal", room_sanity=0, area_keys=0,
                        ability_randomization_no_ability_weight=weight)
     state = world.multiworld.state
-    monkeypatch.setattr(state, "can_reach_region", lambda region, player: region == ROOM)
+    monkeypatch.setattr(state, "can_reach_region", lambda region, player: region == format_region_label(ROOM))
     chest = world.multiworld.get_location(data.locations[LOCATION].label, 1)
     assert chest.access_rule(state)  # Compatibility, not proof that this profile can open the chest.
 
@@ -231,7 +231,7 @@ def test_generated_full_seed_keeps_exact_chest_and_patch_intent(tmp_path, monkey
         assert not candy912_fuse.graph().placements
         # A Normal-only route: no equipment permission needed once the room is reached.
         monkeypatch.setattr(state, "has", lambda item, player: False)
-        monkeypatch.setattr(state, "can_reach_region", lambda name, player: name == ROOM)
+        monkeypatch.setattr(state, "can_reach_region", lambda name, player: name == format_region_label(ROOM))
         assert chest.access_rule(state)
         monkeypatch.setattr(state, "can_reach_region", lambda name, player: False)
         assert not chest.access_rule(state)

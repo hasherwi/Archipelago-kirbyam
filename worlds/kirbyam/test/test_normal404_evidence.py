@@ -11,7 +11,7 @@ from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
 from ..area_keys import area_key_entrance_area_ids
-from ..data import data
+from ..data import data, format_entrance_label
 from ..tools.build_ranged_completion_status import build_status
 from ..tools.build_ranged_target_coverage import build_coverage
 
@@ -182,7 +182,7 @@ def test_host_local_predicates_and_existing_candy_admissions(
         'area_keys': area_keys, 'minimum_health': 1, 'maximum_health': 1,
     })
     state = CollectionState(mw)
-    assert mw.get_entrance(f'{ROOM} -> {OWNER}', 1).access_rule(state)
+    assert mw.get_entrance(format_entrance_label(ROOM, OWNER), 1).access_rule(state)
     assert mw.get_location(data.locations[KEY].label, 1).access_rule(state)
     world = mw.worlds[1]
     key_item = world.create_item('Candy Constellation - Area Key')
@@ -193,9 +193,9 @@ def test_host_local_predicates_and_existing_candy_admissions(
     both.collect(key_item, prevent_sweep=True)
     both.collect(hub_item, prevent_sweep=True)
     assert {name for name, area in area_key_entrance_area_ids().items() if area == 9} == {
-        f'{source} -> {dest}' for source, dest in ADMISSIONS.items()}
+        format_entrance_label(source, dest) for source, dest in ADMISSIONS.items()}
     for source, dest in ADMISSIONS.items():
-        rule = mw.get_entrance(f'{source} -> {dest}', 1).access_rule
+        rule = mw.get_entrance(format_entrance_label(source, dest), 1).access_rule
         is_hub = dest.endswith('ROOM_9_HUB')
         assert rule(state) is (not area_keys and not is_hub)
         assert rule(key_state) is (not is_hub)

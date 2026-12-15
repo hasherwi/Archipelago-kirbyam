@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from .data import data
+from .data import data, format_entrance_label
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import room_traversal_graph, room_traversal_targets
 from .traversal_rules import graph_succeeds, register_witness_dependencies, witness_access_rule, witness_items
@@ -37,7 +37,7 @@ def install_mini_rules(world: Any) -> None:
         rule = witness_access_rule(world, policy, (graph,), gating, retries=False)
 
         if row["exit"]:
-            entrance = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
+            entrance = world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
             add_rule(entrance, rule)
             register_witness_dependencies(world, entrance, (graph,))
         elif row["location"]:

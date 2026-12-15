@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from BaseClasses import CollectionState
 
-from ..data import LocationCategory, data, load_json_data
+from ..data import LocationCategory, data, format_region_label, load_json_data
 from .test_mini_traversal import make_world
 
 
@@ -28,30 +28,31 @@ def test_fresh_arrival_can_return_but_cannot_borrow_an_opened_upper_left_layout(
 ) -> None:
     world = make_world(0, gating, room_sanity=room_sanity)  # type: ignore[no-untyped-call]
     mw = world.multiworld
+    formatted_sides = {format_region_label(side): side for side in SIDES}
     for side in SIDES:
-        region = mw.get_region(side, 1)
-        region.exits = [edge for edge in region.exits if edge.connected_region.name in SIDES]
+        region = mw.get_region(format_region_label(side), 1)
+        region.exits = [edge for edge in region.exits if edge.connected_region.name in formatted_sides]
     menu = mw.get_region("Menu", 1)
     menu.exits.clear()
-    menu.connect(mw.get_region(start, 1))
+    menu.connect(mw.get_region(format_region_label(start), 1))
     state = CollectionState(mw)
     for item, count in tuple(state.prog_items[1].items()):
         for _ in range(count):
             state.remove(world.create_item(item))
     assert not +state.prog_items[1]
     expected = {LEFT_512, UPPER_LEFT, CHECK} if start in {LEFT_512, UPPER_LEFT} else SIDES
-    assert {side for side in SIDES if state.can_reach_region(side, 1)} == expected
+    assert {side for side in SIDES if state.can_reach_region(format_region_label(side), 1)} == expected
     checks = [loc for loc in mw.get_locations(1) if loc.address == 3961090]
     assert len(checks) == room_sanity
     if checks:
-        assert checks[0].parent_region.name == CHECK
+        assert checks[0].parent_region.name == format_region_label(CHECK)
         assert checks[0].can_reach(state)
-    assert not mw.get_region(CHECK, 1).exits
+    assert not mw.get_region(format_region_label(CHECK), 1).exits
     # Ownership cannot turn a conservative fresh-upper-left compartment into
     # an accepted attack direction or restore the former generic arrival.
     for item in ("Burning Ability", "Stone Ability", "Hammer Ability", "Missile Ability"):
         state.collect(world.create_item(item), prevent_sweep=True)
-    assert {side for side in SIDES if state.can_reach_region(side, 1)} == expected
+    assert {side for side in SIDES if state.can_reach_region(format_region_label(side), 1)} == expected
 
 
 def test_only_native512_sub_arrival_is_redirected_and_check_identity_is_unchanged() -> None:

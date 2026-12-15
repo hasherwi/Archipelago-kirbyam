@@ -9,7 +9,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
-from ..data import data, load_json_data
+from ..data import data, format_entrance_label, format_region_label, load_json_data
 from ..traversal import METAL_BREAKING_ABILITIES, Node, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_goal2 import simulate_burning_gating
@@ -129,9 +129,9 @@ def test_installed_branch_uses_one_or_target_not_generic_room_access(
     rules.install_extra_traversal_rules(world)
     owned = set(CONNECTIONS | KEYS | PERMISSION)
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
+                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
     assert target.access_rule(state) is (access in {CENTRAL, CABBAGE})
-    assert set(indirect) == {CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY"}
+    assert set(indirect) == {format_region_label(region) for region in (CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY")}
     owned.remove("Burning Ability")
     assert not target.access_rule(state)
     owned.add("Burning Ability")
@@ -143,19 +143,20 @@ def test_installed_branch_uses_one_or_target_not_generic_room_access(
 def test_room_check_sink_cannot_restore_closed_or_unreviewed_routes(start: str) -> None:
     world = make_world(0, 1, room_sanity=1)  # type: ignore[no-untyped-call]
     mw = world.multiworld
+    formatted_sides = {format_region_label(side): side for side in SIDES}
     for name in SIDES:
-        region = mw.get_region(name, 1)
-        region.exits = [edge for edge in region.exits if edge.connected_region.name in SIDES]
+        region = mw.get_region(format_region_label(name), 1)
+        region.exits = [edge for edge in region.exits if edge.connected_region.name in formatted_sides]
     mw.get_region("Menu", 1).exits.clear()
-    mw.get_region("Menu", 1).connect(mw.get_region(start, 1))
+    mw.get_region("Menu", 1).connect(mw.get_region(format_region_label(start), 1))
     state = CollectionState(mw)
     expected = {LEFT, UPPER, CHECK} if start in {LEFT, UPPER} else {start, CHECK}
     if start == BOTTOM_RIGHT:
         expected.add(RIGHT_TOP)  # independent Normal ascent, never an exit from the check sink
-    assert {name for name in SIDES if state.can_reach_region(name, 1)} == expected
+    assert {name for name in SIDES if state.can_reach_region(format_region_label(name), 1)} == expected
     check, = (loc for loc in mw.get_locations(1) if loc.address == 3961062)
-    assert check.can_reach(state) and check.parent_region.name == CHECK
-    assert not mw.get_region(CHECK, 1).exits
+    assert check.can_reach(state) and check.parent_region.name == format_region_label(CHECK)
+    assert not mw.get_region(format_region_label(CHECK), 1).exits
 
 
 def test_exact_arrival_and_return_edges_do_not_cross_c_divider() -> None:
@@ -178,7 +179,7 @@ def test_exact_arrival_and_return_edges_do_not_cross_c_divider() -> None:
         "included": True, "location_id": 3961072, "bit_index": 82,
         "additional_visit_compartments": [DEAD743, MAIN743 + "_AFTER_LEVER"],
     }
-    assert rooms[MAIN743]["events"] == ["Activate Lever - Moonlight Mansion 2-11"]
+    assert rooms[MAIN743]["events"] == ["Activate Lever - Moonlight Mansion Room 11"]
     assert rooms[MAIN743 + "_AFTER_LEVER"]["locations"] == {}
     assert LEFT not in data.regions[RIGHT].exits
     assert rooms[LEFT]["locations"]["room_sanity"] == {
@@ -191,15 +192,15 @@ def test_exact_arrival_and_return_edges_do_not_cross_c_divider() -> None:
 def test_arbitrary_main_or_after_lever_access_does_not_grant_dead_end(start: str) -> None:
     world = make_world(0, 1, room_sanity=1)  # type: ignore[no-untyped-call]
     mw = world.multiworld
-    allowed = SIDES | {MAIN743, DEAD743, MAIN743 + "_AFTER_LEVER"}
+    allowed = {format_region_label(name) for name in SIDES | {MAIN743, DEAD743, MAIN743 + "_AFTER_LEVER"}}
     for region in mw.get_regions(1):
         region.exits = [edge for edge in region.exits
                         if region.name in allowed and edge.connected_region.name in allowed]
-    mw.get_region("Menu", 1).connect(mw.get_region(start, 1))
+    mw.get_region("Menu", 1).connect(mw.get_region(format_region_label(start), 1))
     state = CollectionState(mw)
-    assert state.can_reach_region(start, 1)
-    assert not state.can_reach_region(DEAD743, 1)
-    assert not state.can_reach_region(BOTTOM_RIGHT, 1)
+    assert state.can_reach_region(format_region_label(start), 1)
+    assert not state.can_reach_region(format_region_label(DEAD743), 1)
+    assert not state.can_reach_region(format_region_label(BOTTOM_RIGHT), 1)
 
 
 @pytest.mark.parametrize("missing", [
@@ -211,13 +212,13 @@ def test_required_permission_or_hub_item_cannot_be_borrowed_from743(
     simulate_burning_gating(monkeypatch)
     world = make_world(0, 1)  # type: ignore[no-untyped-call]
     mw = world.multiworld
-    allowed = SIDES | {MAIN743, DEAD743, LOWER706}
+    allowed = {format_region_label(name) for name in SIDES | {MAIN743, DEAD743, LOWER706}}
     for region in mw.get_regions(1):
         region.exits = [edge for edge in region.exits
                         if region.name in allowed and edge.connected_region.name in allowed]
     menu = mw.get_region("Menu", 1)
-    menu.connect(mw.get_region(LEFT, 1))
-    menu.connect(mw.get_region(CENTRAL, 1))
+    menu.connect(mw.get_region(format_region_label(LEFT), 1))
+    menu.connect(mw.get_region(format_region_label(CENTRAL), 1))
     state = CollectionState(mw)
     for name in CONNECTIONS | KEYS | PERMISSION:
         if name != missing:
@@ -229,10 +230,10 @@ def test_required_permission_or_hub_item_cannot_be_borrowed_from743(
     item.classification = ItemClassification.progression
     downstream.place_locked_item(item)
     state.sweep_for_advancements(locations=[downstream])
-    assert not state.can_reach_region(MAIN743, 1)
+    assert not state.can_reach_region(format_region_label(MAIN743), 1)
     assert not state.has(missing, 1) and downstream not in state.advancements
     state.collect(world.create_item(missing), prevent_sweep=True)
-    assert state.can_reach_region(MAIN743, 1) and downstream.can_reach(state)
+    assert state.can_reach_region(format_region_label(MAIN743), 1) and downstream.can_reach(state)
 
 
 @pytest.mark.parametrize(("identity", "destination"), [
@@ -275,10 +276,10 @@ def test_right_top_c_branches_use_exact_local_finite_flamer(
     )
     rules.install_extra_traversal_rules(world)
     state = SimpleNamespace(base=True, has=lambda name, player: name in PERMISSION,
-                            can_reach_region=lambda name, player: name == RIGHT_TOP)
-    assert registered == [source_room]
+                            can_reach_region=lambda name, player: name == format_region_label(RIGHT_TOP))
+    assert registered == [format_region_label(source_room)]
     assert target.access_rule(state) is (destination == DEAD743)
-    state.can_reach_region = lambda name, player: name == source_room
+    state.can_reach_region = lambda name, player: name == format_region_label(source_room)
     assert target.access_rule(state)
     state.base = False
     assert not target.access_rule(state)
@@ -332,15 +333,15 @@ def test_installed_right_c_copy_carry_cap(
                                    register_indirect_condition=lambda *_: None),
     )
     state = SimpleNamespace(has=lambda name, player: name in PERMISSION | {"Fire Ability"},
-                            can_reach_region=lambda name, player: name == graph.access_region)
+                            can_reach_region=lambda name, player: name == format_region_label(graph.access_region))
     rules.install_extra_traversal_rules(world)
     assert target.access_rule(state) is allowed
     state.has = lambda name, player: False
     assert not target.access_rule(state)
     state.has = lambda name, player: name in PERMISSION | {"Fire Ability"}
-    state.can_reach_region = lambda name, player: name == RIGHT_TOP
+    state.can_reach_region = lambda name, player: name == format_region_label(RIGHT_TOP)
     assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == graph.access_region
+    state.can_reach_region = lambda name, player: name == format_region_label(graph.access_region)
     target.access_rule = lambda state: True
     monkeypatch.setattr(rules, "target_graphs", lambda *args, **kwargs: (detour,))
     rules.install_extra_traversal_rules(world)
@@ -426,7 +427,7 @@ def test_east_statue_hammer_generation_and_tracker(monkeypatch, tmp_path, gating
         resolver = SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy)
         state, checks, goal = _swept_state(world)
         assert (checks, goal) == expected
-        assert state.can_reach_region(CENTRAL, 1)
+        assert state.can_reach_region(format_region_label(CENTRAL), 1)
         assert resolver.grant("STATUE:353901", lambda _: True).guaranteed == {"Hammer"}
 
         for name in ("metal_708_forward", "metal_708_743_dead_end"):
@@ -439,11 +440,11 @@ def test_east_statue_hammer_generation_and_tracker(monkeypatch, tmp_path, gating
             owned = graph_items(graph) | {"Hammer Ability"}
             rule = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
             assert graph.evaluate(resolver, owned, bool(gating), advanced_logic=False).reaches(target)
-            access = {LEFT, RIGHT, BOTTOM_RIGHT, DEAD743}
+            access = {format_region_label(region) for region in (LEFT, RIGHT, BOTTOM_RIGHT, DEAD743)}
             control = SimpleNamespace(has=lambda item, _: item in owned,
                                       can_reach_region=lambda region, _: region in access)
             assert not rule(control)
-            access.add(CENTRAL)
+            access.add(format_region_label(CENTRAL))
             assert rule(control)
             blocked = graph_items(graph) | {"Hammer Ability"}
             for missing in blocked:
@@ -504,7 +505,7 @@ def test_short_frosty_missile_generation_and_tracker(monkeypatch, tmp_path, gati
         code = data.item_key_to_id["ABILITY_UNLOCK_MISSILE"]
         assert rules.permission_is_progression(kirby, code) is bool(gating)
         rule = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
-        assert state.can_reach_region(MAIN743, 1)
+        assert state.can_reach_region(format_region_label(MAIN743), 1)
         # Minimal can finish with another MAIN route and skip Missile. Test
         # this exact route on each reconstructed world independently of fill.
         if gating and not state.has("Missile Ability", 1):
@@ -513,8 +514,9 @@ def test_short_frosty_missile_generation_and_tracker(monkeypatch, tmp_path, gati
             assert unlock.advancement
             state.collect(unlock, prevent_sweep=True)
         assert rule(state)
+        blocked_regions = {format_region_label(region) for region in SIDES | {MAIN743, DEAD743}}
         blocked = SimpleNamespace(has=lambda item, _: item in owned,
-                                  can_reach_region=lambda region, _: region in SIDES | {MAIN743, DEAD743})
+                                  can_reach_region=lambda region, _: region in blocked_regions)
         assert not rule(blocked)
         for missing in owned:
             assert graph.evaluate(resolver, owned - {missing}, bool(gating), advanced_logic=False).reaches(endpoint) is (
@@ -556,4 +558,4 @@ def test_frosty_missile_promotion_is_exact(mode, minibosses, grant, gating, main
                             multiworld=SimpleNamespace(get_entrance=get_entrance))
     assert permission_probe._route_is_progression(world, "Missile", "moonlight_2_01_frosty_missile",
                                        require_binding=True) is expected
-    assert called == ([(f"{RIGHT} -> {BOTTOM_LEFT}", 1)] if gating else [])
+    assert called == ([(format_entrance_label(RIGHT, BOTTOM_LEFT), 1)] if gating else [])

@@ -21,7 +21,7 @@ from ..area_keys import (
     area_key_bitfield_from_items,
     area_key_entrance_area_ids,
 )
-from ..data import data
+from ..data import data, format_entrance_label
 from ..data import LocationCategory
 from ..groups import ITEM_GROUPS
 
@@ -181,17 +181,28 @@ def test_area_key_bits_are_destination_area_ids_1_through_9() -> None:
 
 def test_directed_area_key_contract_includes_rainbow_return_mirrors_but_not_escape_routes() -> None:
     gated = area_key_entrance_area_ids()
-    assert gated["REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_MOONLIGHT_MANSION/ROOM_2_HUB"] == 2
-    assert any("/ROOM_" in entrance_name for entrance_name in gated)
+    assert gated[format_entrance_label(
+        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_MOONLIGHT_MANSION/ROOM_2_HUB"
+    )] == 2
+    assert any(" - Room " in entrance_name or " - Hub Room" in entrance_name for entrance_name in gated)
     assert all(area_id in range(1, 10) for area_id in gated.values())
     rainbow = [edge for edge, area in gated.items() if area == 1]
     assert len(rainbow) == 19
-    assert "REGION_MOONLIGHT_MANSION/ROOM_2_HUB -> REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE" in rainbow
-    assert not any(any(token in edge.split(" -> ")[0] for token in ("_GOAL", "_BOSS", "TUTORIAL", "DIMENSION_MIRROR"))
+    assert format_entrance_label(
+        "REGION_MOONLIGHT_MANSION/ROOM_2_HUB", "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+    ) in rainbow
+    assert not any(any(token in edge.split(" -> ")[0]
+                       for token in ("Goal Room", "Boss Room", "Tutorial", "Dimension Mirror"))
                    for edge in rainbow)
-    assert "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_RAINBOW_ROUTE/ROOM_1_01" not in gated
-    assert "REGION_MOONLIGHT_MANSION/MAIN -> REGION_RAINBOW_ROUTE/MAIN" not in gated
-    assert "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_DIMENSION_MIRROR/MAIN" not in gated
+    assert format_entrance_label(
+        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_RAINBOW_ROUTE/ROOM_1_01"
+    ) not in gated
+    assert format_entrance_label(
+        "REGION_MOONLIGHT_MANSION/MAIN", "REGION_RAINBOW_ROUTE/MAIN"
+    ) not in gated
+    assert format_entrance_label(
+        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_DIMENSION_MIRROR/MAIN"
+    ) not in gated
 
 
 def test_item_stage_precollects_moonlight_below_viability_threshold(
@@ -416,7 +427,9 @@ def test_starting_key_finalizes_pool_during_create_items(room_sanity: int) -> No
     assert sum(item.name == FALLBACK_STARTING_AREA_KEY_LABEL
                for item in multiworld.precollected_items[1]) == (0 if room_sanity else 1)
     entrance = multiworld.get_entrance(
-        "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID -> REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST", 1)
+        format_entrance_label(
+            "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID", "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST"
+        ), 1)
     rule = entrance.access_rule
     for step in ("set_rules", "connect_entrances", "generate_basic", "pre_fill"):
         call_all(multiworld, step)

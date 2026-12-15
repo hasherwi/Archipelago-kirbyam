@@ -9,7 +9,7 @@ from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available
 from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import CAPABILITY_ABILITIES, ROOM_SCOPED_CAPABILITIES, Position, SourcePolicy
 from ..traversal_data import room_traversal_graph
@@ -106,13 +106,13 @@ def test_actual_world_scope(monkeypatch, ability, gating, area_keys, statues, ro
     assert permission_probe.cabbage_element_is_progression(world, ability) is bool(gating and minor_chests)
     if minor_chests:
         chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
-        assert chest.address == 3960511 and chest.parent_region.name == OWNER
-        state.can_reach_region = lambda name, player: name == OWNER
+        assert chest.address == 3960511 and chest.parent_region.name == format_region_label(OWNER)
+        state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
         assert not chest.access_rule(state)
         state.collect(item, prevent_sweep=True)
         assert not chest.access_rule(state)
         state.remove(item)
-        state.can_reach_region = lambda name, player: name == UPSTREAM
+        state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
         assert chest.access_rule(state) is (not gating or statue_alternative_available(world, state))
         state.collect(world.create_item('Missile Ability'), prevent_sweep=True)
         assert chest.access_rule(state) is (not gating or statue_alternative_available(world, state))
@@ -123,13 +123,13 @@ def test_actual_world_scope(monkeypatch, ability, gating, area_keys, statues, ro
     else:
         with pytest.raises(KeyError):
             world.multiworld.get_location(data.locations[CHEST].label, 1)
-    state.can_reach_region = lambda name, player: name == OWNER
-    owner = world.multiworld.get_region(OWNER, 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
+    owner = world.multiworld.get_region(format_region_label(OWNER), 1)
     assert all(exit.access_rule(state) for exit in owner.exits)
     room_checks = [loc for loc in owner.locations if loc.address != 3960511]
     assert len(room_checks) == room_sanity and all(loc.access_rule(state) for loc in room_checks)
     area = world.multiworld.get_entrance(
-        'REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04', 1)
+        format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER', 'REGION_CABBAGE_CAVERN/ROOM_3_04'), 1)
     assert area.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Cabbage Cavern - Area Key'), prevent_sweep=True)
     assert area.access_rule(state)
@@ -194,13 +194,13 @@ def test_natural_full_pool_fill_and_main_start_order(tmp_path, monkeypatch, abil
     if not minor_chests:
         # These exact RoomSanity fixtures have no qualified timed-exit source.
         with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError,
-                           match=r"unavailable even with all inventory=\['Room 4-16'\]"):
+                           match=r"unavailable even with all inventory=\['Mustard Mountain - Room 16'\]"):
             generate_archive_from_fixture(player, tmp_path / 'out', seed=seed)
         multiworld, = validated
         audit = audit_local_checks(multiworld, 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == ('Room 4-16',)
-        assert audit.progression_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == ('Mustard Mountain - Room 16',)
+        assert audit.progression_unreachable == ('Mustard Mountain - Room 16',)
         assert not generated
         assert not tuple((tmp_path / 'out').glob('*.zip'))
         raw = multiworld.worlds[1]._enemy_copy_ability_policy
@@ -229,9 +229,9 @@ def test_natural_full_pool_fill_and_main_start_order(tmp_path, monkeypatch, abil
     if minor_chests:
         chest = multiworld.get_location(data.locations[CHEST].label, 1)
         assert decoded['locations'][1][3960511]
-        state.can_reach_region = lambda name, player: name == OWNER
+        state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
         assert not chest.access_rule(state)
-        state.can_reach_region = lambda name, player: name == UPSTREAM
+        state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
         assert chest.access_rule(state) is (
             bool(starting_count) or not gating or statue_alternative_available(multiworld.worlds[1], state)
         )
@@ -288,12 +288,12 @@ def test_singleton_generated_policy_with_optional_sources_off(
     seed = 22 if ability == 'Spark' else 149
     if room_sanity and ability != 'Ice':
         with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError,
-                           match=r"unavailable even with all inventory=\['Room 4-16'\]"):
+                           match=r"unavailable even with all inventory=\['Mustard Mountain - Room 16'\]"):
             generate_archive_from_fixture(player, tmp_path / 'out', seed=seed)
         multiworld, = validated
         audit = audit_local_checks(multiworld, 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == audit.progression_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == audit.progression_unreachable == ('Mustard Mountain - Room 16',)
         assert not generated
         assert not tuple((tmp_path / 'out').glob('*.zip'))
         raw = multiworld.worlds[1]._enemy_copy_ability_policy
@@ -309,7 +309,7 @@ def test_singleton_generated_policy_with_optional_sources_off(
     assert list(raw['allowed_abilities']) == [ability]
     assert SourcePolicy(raw).grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({ability})
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     chest = multiworld.get_location(data.locations[CHEST].label, 1)
     assert chest.access_rule(state) is (not gating or statue_alternative_available(multiworld.worlds[1], state))
     state.collect(multiworld.worlds[1].create_item(f'{ability} Ability'), prevent_sweep=True)
@@ -349,10 +349,10 @@ def test_uncertain_enemy_policy_uses_native_statue_instead_of_fallback(monkeypat
     assert item.classification == ItemClassification.progression
     assert permission_probe.cabbage_element_is_progression(world, ability) is (ability == 'Spark')
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
     assert not chest.access_rule(state)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     state.collect(world.create_item('Spark Ability'), prevent_sweep=True)
     assert chest.access_rule(state)
 

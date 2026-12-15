@@ -5,7 +5,7 @@ from random import Random
 import pytest
 
 from ..ability_randomization import build_enemy_copy_ability_policy
-from ..data import LocationCategory, data
+from ..data import LocationCategory, data, format_region_label
 from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes
 from ..logic_aware_shuffle import KirbyAmRoom16SourceError, select_source_assignment
 from ..traversal import SourcePolicy
@@ -53,17 +53,17 @@ def test_reported_unqualified_first_draw_is_repaired_in_world(monkeypatch, acces
     world.create_items()
     multiworld = world.multiworld
     state = multiworld.get_all_state()
-    assert state.can_reach_region("REGION_MUSTARD_MOUNTAIN/ROOM_4_16", 1)
+    assert state.can_reach_region(format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_16"), 1)
     ap_rooms = {loc.location_id for loc in data.locations.values()
                 if loc.category == LocationCategory.ROOM_SANITY}
     expected_rooms = ap_rooms if room_sanity else {loc.location_id for loc in data.locations.values()
                                                  if "CoreLandmark" in loc.tags}
     assert {loc.address for loc in multiworld.get_locations(1)} & ap_rooms == expected_rooms
     if room_sanity:
-        assert multiworld.get_location("Room 4-16", 1).can_reach(state)
+        assert multiworld.get_location("Mustard Mountain - Room 16", 1).can_reach(state)
     else:
         with pytest.raises(KeyError):
-            multiworld.get_location("Room 4-16", 1)
+            multiworld.get_location("Mustard Mountain - Room 16", 1)
     if goal == "full_completion":
         assert multiworld.get_location("100% Game Completion", 1).can_reach(state)
 
@@ -91,9 +91,9 @@ def test_live_timer_patch_preserves_full_completion(accessibility, room_sanity, 
     assert static_room16_witness(SourcePolicy(raw))
     world.create_items()
     state = world.multiworld.get_all_state()
-    assert state.can_reach_region("REGION_MUSTARD_MOUNTAIN/ROOM_4_16", 1)
+    assert state.can_reach_region(format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_16"), 1)
     if room_sanity:
-        assert world.multiworld.get_location("Room 4-16", 1).can_reach(state)
+        assert world.multiworld.get_location("Mustard Mountain - Room 16", 1).can_reach(state)
     if goal == "full_completion":
         assert world.multiworld.get_location("100% Game Completion", 1).can_reach(state)
     assert world.fill_slot_data()["enemy_copy_ability_policy"] == raw

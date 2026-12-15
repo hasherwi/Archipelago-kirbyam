@@ -74,9 +74,9 @@ def wheel_shuffle_control(monkeypatch, tmp_path, keys):
         with monkeypatch.context() as control:
             control.setattr(KirbyAmWorld, "fill_hook", lambda *args: None)
             with pytest.raises(KirbyAmCheckAccessibilityError) as error:
-                _generate(control, without_fill, 105100, [opts])
+                _generate(control, without_fill, 105104, [opts])
         assert "unfilled=[]; unavailable even with all inventory=[]" in str(error.value)
-        assert "unreachable from placed progression=['Area 4 - Hub Room'" in str(error.value)
+        assert "unreachable from placed progression=['Carrot Castle Room 13 - Small Chest #1'" in str(error.value)
         assert not list(without_fill.glob("output/*.zip"))
 
     with_fill = tmp_path / "production-fill"
@@ -132,7 +132,7 @@ def wheel_random_100_direct_statue(monkeypatch, tmp_path):
         control.setattr(wheel_traversal, "live_statue_enabled", lambda *_: False)
         with pytest.raises(KirbyAmCheckAccessibilityError) as error:
             _generate(control, candidate, 1197, [opts])
-    assert ("unavailable even with all inventory=['Rainbow Route 1-06 (Lower) - Small Chest']; "
+    assert ("unavailable even with all inventory=['Rainbow Route Room 06 (Lower) - Small Chest']; "
             "unreachable from placed progression=[]") in str(error.value)
     assert not list(candidate.glob("output/*.zip"))
 
@@ -187,12 +187,12 @@ def test_standard_carry_rollout_matrix(monkeypatch, tmp_path, caplog, replay, in
         assert report["unfilled_checks"] == []
         if wheel_failure == "source":
             assert report["seed"] == 1197
-            assert report["without_all_inventory_route"] == ["Rainbow Route 1-06 (Lower) - Small Chest"]
+            assert report["without_all_inventory_route"] == ["Rainbow Route Room 06 (Lower) - Small Chest"]
             assert report["stranded_by_placed_progression"] == []
         else:
-            assert report["seed"] == 105100
+            assert report["seed"] == 105104
             assert report["without_all_inventory_route"] == []
-            assert "Area 4 - Hub Room" in report["stranded_by_placed_progression"]
+            assert "Carrot Castle Room 13 - Small Chest #1" in report["stranded_by_placed_progression"]
 
 
 @pytest.mark.parametrize("mode,weight,keys,statues,needs_long_carry", [
@@ -247,7 +247,7 @@ def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight,
         if needs_long_carry:
             with pytest.raises(KirbyAmCheckAccessibilityError) as error:
                 _generate(patch, capped, seed, [options])
-            assert ("unavailable even with all inventory=['Candy Constellation Sound Player - Big Chest']; "
+            assert ("unavailable even with all inventory=['Candy Constellation Chest Room 1 - Big Chest']; "
                     "unreachable from placed progression=[]") in str(error.value)
             assert not list(capped.glob("output/*.zip"))
         else:

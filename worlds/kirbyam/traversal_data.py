@@ -14,7 +14,7 @@ from Options import Accessibility
 
 from .ability_source_inventory import (generation_instance_suffix, inventory_alternative_group,
                                        resolve_inventory_source, source_inventory)
-from .data import SOURCE_SCOPE_CATALOG, LocationCategory, data
+from .data import SOURCE_SCOPE_CATALOG, LocationCategory, data, format_region_label
 from .enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
 from .enemy_health_scaling import ENEMY_HEALTH_MULTIPLIER_MAX, ENEMY_HEALTH_MULTIPLIER_MIN
 from .health import HEALTH_MAX, HEALTH_MIN
@@ -52,7 +52,7 @@ def has_graph_access(world: Any, state: Any, graph: TraversalGraph) -> bool:
     """Test independent acquisition access, not inventory-as-equipment."""
     if graph.unavailable_reason is not None:
         return False
-    if graph.access_region is not None and not state.can_reach_region(graph.access_region, world.player):
+    if graph.access_region is not None and not state.can_reach_region(format_region_label(graph.access_region), world.player):
         return False
     return not graph.requires_all_hub_switches or all(
         world.multiworld.get_location(name, world.player).can_reach(state) for name in HUB_SWITCH_LABELS
@@ -61,9 +61,9 @@ def has_graph_access(world: Any, state: Any, graph: TraversalGraph) -> bool:
 
 def graph_access_regions(graph: TraversalGraph) -> frozenset[str]:
     """Region dependencies needed when a source-backed entrance is reconsidered."""
-    regions = frozenset({graph.access_region}) if graph.access_region is not None else frozenset()
+    regions = frozenset({format_region_label(graph.access_region)}) if graph.access_region is not None else frozenset()
     if graph.requires_all_hub_switches:
-        regions |= frozenset(row.parent_region for row in data.locations.values()
+        regions |= frozenset(format_region_label(row.parent_region) for row in data.locations.values()
                              if row.category == LocationCategory.HUB_SWITCH)
     return regions
 

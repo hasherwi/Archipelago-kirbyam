@@ -13,7 +13,7 @@ from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available, chocolate_policy_applies, finite_doo_graphs
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import Grant, SourcePolicy
 from ..master_source import CENTRAL_RETURN_EVENT
 from ..traversal_data import load_room_traversal, room_traversal_graph, room_traversal_targets, graph_items
@@ -148,15 +148,15 @@ def test_actual_world_only_chocolate_chest_uses_smash_permission(
     world.create_regions()
     world.set_rules()
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     if minor_chests:
         target = multiworld.get_location(data.locations[CHEST].label, 1)
-        assert target.address == 3960511 and target.parent_region.name == OWNER
+        assert target.address == 3960511 and target.parent_region.name == format_region_label(OWNER)
         assert not target.access_rule(state)
         state.collect(world.create_item('Smash Ability'), prevent_sweep=True)
         assert not target.access_rule(state)  # Inventory cannot supply independent entry.
         state.remove(world.create_item('Smash Ability'))
-        state.can_reach_region = lambda name, player: name == UPSTREAM
+        state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
         assert target.access_rule(state) is (not gating or statue_alternative_available(world, state))
         state.collect(world.create_item('Beam Ability'), prevent_sweep=True)
         # Source grants Smash, not Beam.
@@ -172,15 +172,15 @@ def test_actual_world_only_chocolate_chest_uses_smash_permission(
     assert world.create_item('Beam Ability').classification == ItemClassification.progression
     # Neither item ownership nor the chest's independent Hub2 entry changes
     # unrelated exits, the RoomSanity check, or the Area Key on outer area access.
-    state.can_reach_region = lambda name, player: name == OWNER
-    for entrance in multiworld.get_region(OWNER, 1).exits:
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
+    for entrance in multiworld.get_region(format_region_label(OWNER), 1).exits:
         assert entrance.access_rule(state)
-    room_checks = [location for location in multiworld.get_region(OWNER, 1).locations
+    room_checks = [location for location in multiworld.get_region(format_region_label(OWNER), 1).locations
                    if location.address != 3960511]
     assert len(room_checks) == room_sanity
     assert all(location.access_rule(state) for location in room_checks)
     area = multiworld.get_entrance(
-        'REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04', 1)
+        format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER', 'REGION_CABBAGE_CAVERN/ROOM_3_04'), 1)
     assert area.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Cabbage Cavern - Area Key'), prevent_sweep=True)
     assert area.access_rule(state)
@@ -220,7 +220,7 @@ def test_full_generation_seed173_keeps_production_smash_assignment(tmp_path, mon
     assert multiworld.fulfills_accessibility()
     world = multiworld.worlds[1]
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     target = multiworld.get_location(data.locations[CHEST].label, 1)
     assert target.access_rule(state) is (not gating or statue_alternative_available(world, state))
     state.collect(world.create_item('Smash Ability'), prevent_sweep=True)
@@ -243,12 +243,12 @@ def test_actual_world_policy_applicability_includes_native_statues(
     world = make_world(mode, gating, accessibility='minimal', ability_randomization_no_ability_weight=weight)
     chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     assert not chest.access_rule(state)
     for ability in ('Beam', 'Smash', 'Spark', 'Ice'):
         state.collect(world.create_item(f'{ability} Ability'), prevent_sweep=True)
     assert not chest.access_rule(state)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert chest.access_rule(state)
     state.remove(world.create_item('Smash Ability'))
     assert chest.access_rule(state)  # Native Spark statue permission remains owned.

@@ -166,7 +166,7 @@ def test_supported_installed_rule_cannot_cache_a_transient_source_or_bootstrap_a
     from unittest.mock import patch
     from BaseClasses import CollectionState
     from .. import traversal_rules as rules
-    from ..data import data
+    from ..data import data, format_entrance_label, format_region_label
     from .test_mini_traversal import make_world
     from .test_metal_room205 import OUTER, TOP, SIDES, MINOR23, TARGET
 
@@ -182,15 +182,16 @@ def test_supported_installed_rule_cannot_cache_a_transient_source_or_bootstrap_a
     central = 'REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE'
     east = 'Peppermint Palace East - Hub Connection'
     rainbow = 'Rainbow Route East - Hub Connection'
+    formatted_sides = {format_region_label(side): side for side in SIDES}
     for region in mw.get_regions(1):
-        region.exits = [edge for edge in region.exits if region.name in SIDES
-                        and edge.connected_region and edge.connected_region.name in SIDES]
+        region.exits = [edge for edge in region.exits if region.name in formatted_sides
+                        and edge.connected_region and edge.connected_region.name in formatted_sides]
     menu = mw.get_region('Menu', 1)
-    menu.connect(mw.get_region(OUTER, 1))
-    menu.connect(mw.get_region(central, 1))
+    menu.connect(mw.get_region(format_region_label(OUTER), 1))
+    menu.connect(mw.get_region(format_region_label(central), 1))
     location = mw.get_location(data.locations[MINOR23].label, 1)
     location.place_locked_item(world.create_item(east))
-    edge = mw.get_entrance(f'{OUTER} -> {TOP}', 1)
+    edge = mw.get_entrance(format_entrance_label(OUTER, TOP), 1)
 
     def initial(*items: str) -> CollectionState:
         state = CollectionState(mw)
@@ -204,7 +205,7 @@ def test_supported_installed_rule_cannot_cache_a_transient_source_or_bootstrap_a
     fresh = initial('Hammer Ability', 'Stone Ability', rainbow)
     for state in (cached, fresh):
         assert not edge.access_rule(state)
-        assert not state.can_reach_region(TOP, 1) and not location.can_reach(state)
+        assert not state.can_reach_region(format_region_label(TOP), 1) and not location.can_reach(state)
         state.sweep_for_advancements(locations=[location])
         assert not state.has(east, 1) and not edge.access_rule(state)
         # An independently acquired connection genuinely enables the reviewed

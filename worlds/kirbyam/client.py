@@ -206,16 +206,25 @@ _AREA_KEY_ITEM_ID_TO_AREA_ID: dict[int, int] = {
     for item in data.items.values()
     if item.item_id is not None and item.label in AREA_KEY_AREA_ID_BY_LABEL
 }
-_BOSS_DEFEAT_LABEL_TO_BIT: dict[str, int] = {
-    loc.label.split(" - ", 1)[0].strip().lower(): loc.bit_index
-    for loc in data.locations.values()
-    if loc.category == LocationCategory.BOSS_DEFEAT and loc.bit_index is not None and isinstance(loc.label, str)
-}
-_SHARD_ITEM_ID_TO_BIT: dict[int, int] = {
-    item.item_id: _BOSS_DEFEAT_LABEL_TO_BIT[item.label.split(" - ", 1)[0].strip().lower()]
-    for item in data.items.values()
-    if "Shards" in item.tags and item.label.split(" - ", 1)[0].strip().lower() in _BOSS_DEFEAT_LABEL_TO_BIT
-}
+
+
+def _build_shard_item_id_to_bit() -> dict[int, int]:
+    """Map Mirror Shard item IDs to the bit index of their corresponding boss defeat."""
+    mapping: dict[int, int] = {}
+    for item_key, item_id in data.item_key_to_id.items():
+        if not item_key.startswith("SHARD_"):
+            continue
+        item = data.items.get(item_id)
+        if item is None or "Shards" not in item.tags:
+            continue
+        boss_loc = data.locations.get(f"BOSS_DEFEAT_{item_key.removeprefix('SHARD_')}")
+        if boss_loc is None or boss_loc.bit_index is None:
+            continue
+        mapping[item_id] = boss_loc.bit_index
+    return mapping
+
+
+_SHARD_ITEM_ID_TO_BIT: dict[int, int] = _build_shard_item_id_to_bit()
 _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX: dict[int, int] = {
     item.item_id: item.item_id - (BASE_OFFSET + 400)
     for item in data.items.values()

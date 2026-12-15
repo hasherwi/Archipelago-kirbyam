@@ -12,7 +12,7 @@ from Options import Accessibility
 from .support.source_policy import set_rule_test_policy
 from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world as _make_world
 from .test_traversal import policy
@@ -79,11 +79,11 @@ def test_map_conditional_policy_and_independent_entry_matrix(
     owned = set()
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned)
     # Reaching either the target room or the source room does not prove this approach.
-    state.can_reach_region = lambda name, player: name in {OWNER, SOURCE_ROOM}
+    state.can_reach_region = lambda name, player: name in {format_region_label(OWNER), format_region_label(SOURCE_ROOM)}
     assert not target.access_rule(state)
     owned.add('Crash Ability' if mode else 'Cutter Ability')
     assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert target.access_rule(state) is applies
     owned.clear()
     assert target.access_rule(state) is (applies and not gating)
@@ -104,10 +104,10 @@ def test_actual_world_wires_only_map_and_preserves_crash_progression(
                        ability_randomization_statues=statues, room_sanity=room_sanity,
                        ability_randomization_no_ability_weight=weight, start_with_all_maps=start_with_all_maps)
     target = world.multiworld.get_location(data.locations[LOCATION].label, 1)
-    assert target.parent_region.name == OWNER
+    assert target.parent_region.name == format_region_label(OWNER)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    incoming = world.multiworld.get_entrance(f'{SOURCE_ROOM} -> {OWNER}', 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
+    incoming = world.multiworld.get_entrance(format_entrance_label(SOURCE_ROOM, OWNER), 1)
     assert incoming.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Mustard Mountain - Area Key'), prevent_sweep=True)
     assert incoming.access_rule(state)
@@ -123,15 +123,15 @@ def test_actual_world_wires_only_map_and_preserves_crash_progression(
         assert not target.access_rule(state)
         state.collect(item, prevent_sweep=True)
     for accessible in (OWNER, SOURCE_ROOM):
-        state.can_reach_region = lambda name, player, accessible=accessible: name == accessible
+        state.can_reach_region = lambda name, player, accessible=accessible: name == format_region_label(accessible)
         assert not target.access_rule(state)
-        assert world.multiworld.get_entrance(f'{OWNER} -> {SOURCE_ROOM}', 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, SOURCE_ROOM), 1).access_rule(state)
         # The separate Normal entrance requires its independent Hub4 payload route.
-        assert not world.multiworld.get_entrance(f'{SOURCE_ROOM} -> {OWNER}', 1).access_rule(state)
+        assert not world.multiworld.get_entrance(format_entrance_label(SOURCE_ROOM, OWNER), 1).access_rule(state)
         # RoomSanity is normalized into its own sink, never this chest rule.
-        owner = world.multiworld.get_region(OWNER, 1)
+        owner = world.multiworld.get_region(format_region_label(OWNER), 1)
         room_checks = [location for location in world.multiworld.get_locations(1)
-                       if location.parent_region.name.startswith(OWNER) and location is not target]
+                       if location.parent_region.name.startswith(format_region_label(OWNER)) and location is not target]
         assert len(room_checks) == room_sanity
         assert all(location.access_rule(state) for location in room_checks)
         assert all(exit.access_rule(state) for exit in owner.exits)

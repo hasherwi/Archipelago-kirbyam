@@ -67,8 +67,8 @@ SLOT_OPTION_NAMES = (
     "room_sanity",
 )
 
-TRACKER_SCHEMA_VERSION = 2
-TRACKER_TRAP_CATALOG_VERSION = 2
+TRACKER_SCHEMA_VERSION = 3
+TRACKER_TRAP_CATALOG_VERSION = 3
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
 _OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities", "retain_ability_on_hit"}

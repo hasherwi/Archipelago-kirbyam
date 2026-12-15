@@ -10,6 +10,7 @@ from Options import Accessibility
 from .support import source_policy as permission_probe
 from .. import KirbyAmWorld
 from .. import traversal_rules as rules
+from ..data import format_entrance_label, format_region_label
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world
 from .test_traversal import policy
@@ -66,7 +67,7 @@ def test_rainbow_conditional_policy_entry_and_permission_matrix(
     state = SimpleNamespace(base_rule=True, upstream=False)
     state.has = lambda item, player: item in owned
     # Generic owner access cannot bootstrap the upper source path.
-    state.can_reach_region = lambda name, player: name == OWNER or (name == UPSTREAM and state.upstream)
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER) or (name == format_region_label(UPSTREAM) and state.upstream)
     assert not target.access_rule(state)
     owned.add('Spark Ability')
     assert not target.access_rule(state)
@@ -76,7 +77,7 @@ def test_rainbow_conditional_policy_entry_and_permission_matrix(
     assert target.access_rule(state)
     state.base_rule = False
     assert not target.access_rule(state)
-    assert dependencies == [UPSTREAM]
+    assert dependencies == [format_region_label(UPSTREAM)]
     code = KirbyAmWorld.item_name_to_id['Spark Ability']
     item = KirbyAmWorld.create_item_by_code(world, code)
     assert item.classification == ItemClassification.useful  # No Green or Chocolate chest in this fixture.
@@ -106,8 +107,8 @@ def test_actual_world_wires_only_room9_edge_and_collects_spark(
     set_rule_test_policy(monkeypatch, lambda *args, **kwargs: resolver.policy)
     world = make_world(mode, gating, area_keys=area_keys, room_sanity=room_sanity)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state)  # Source-policy-independent Normal route.
     item = world.create_item('Spark Ability')
     state.collect(item, prevent_sweep=True)
@@ -122,12 +123,12 @@ def test_actual_world_wires_only_room9_edge_and_collects_spark(
     assert graph.evaluate(resolver, frozenset(), bool(gating)).reaches(endpoint) is (not gating)
     assert graph.evaluate(resolver, frozenset({'Spark Ability'}), bool(gating)).reaches(endpoint)
     assert target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     assert not target.access_rule(state)
     for destination in (UPSTREAM, 'REGION_RAINBOW_ROUTE/ROOM_1_12'):
-        assert world.multiworld.get_entrance(f'{OWNER} -> {destination}', 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
     # No room-level rule or source-dependent RoomSanity gate is introduced.
-    for location in world.multiworld.get_region(OWNER, 1).locations:
+    for location in world.multiworld.get_region(format_region_label(OWNER), 1).locations:
         assert location.access_rule(state)
 
 
@@ -170,8 +171,8 @@ def test_cabbage_conditional_policy_category_and_entry_matrix(
     rules.install_extra_traversal_rules(world)
     owned = set()
     state = SimpleNamespace(base_rule=True, upstream=False, has=lambda item, player: item in owned)
-    state.can_reach_region = lambda name, player: name == 'REGION_CABBAGE_CAVERN/ROOM_3_06' or (
-        name == 'REGION_CABBAGE_CAVERN/ROOM_3_HUB_2' and state.upstream)
+    state.can_reach_region = lambda name, player: name == format_region_label('REGION_CABBAGE_CAVERN/ROOM_3_06') or (
+        name == format_region_label('REGION_CABBAGE_CAVERN/ROOM_3_HUB_2') and state.upstream)
     assert target.access_rule(state) is (not (applies and enabled))
     state.upstream = True
     assignment = resolver.grant('WADDLE_DOO', lambda _: True).guaranteed & PROVIDERS
@@ -248,8 +249,8 @@ def test_carrot_conditional_policy_entry_matrix(
     rules.install_extra_traversal_rules(world)
     owned = set()
     state = SimpleNamespace(base_rule=True, upstream=False, has=lambda item, player: item in owned)
-    state.can_reach_region = lambda name, player: name == 'REGION_CARROT_CASTLE/ROOM_5_07' or (
-        name == 'REGION_CARROT_CASTLE/ROOM_5_05' and state.upstream)
+    state.can_reach_region = lambda name, player: name == format_region_label('REGION_CARROT_CASTLE/ROOM_5_07') or (
+        name == format_region_label('REGION_CARROT_CASTLE/ROOM_5_05') and state.upstream)
     assert not target.access_rule(state)
     state.upstream = True
     assert target.access_rule(state) is (applies and not gating)
@@ -258,9 +259,9 @@ def test_carrot_conditional_policy_entry_matrix(
     state.base_rule = False
     assert not target.access_rule(state)
     assert looked_up == ([
-        'REGION_CARROT_CASTLE/ROOM_5_07 -> REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07'
+        format_entrance_label('REGION_CARROT_CASTLE/ROOM_5_07', 'REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07')
     ])
-    assert set(dependencies) == {'REGION_CARROT_CASTLE/ROOM_5_05', CENTRAL_REGION}
+    assert set(dependencies) == {format_region_label('REGION_CARROT_CASTLE/ROOM_5_05'), format_region_label(CENTRAL_REGION)}
 
 
 @pytest.mark.parametrize('room_sanity', [0, 1])
@@ -271,21 +272,21 @@ def test_carrot_actual_logical_entrance_keeps_other_exits_and_notes_separate(mon
     state = CollectionState(world.multiworld)
     base = 'REGION_CARROT_CASTLE/ROOM_5_07'
     lower = 'REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07'
-    target = world.multiworld.get_entrance(f'{base} -> {lower}', 1)
-    state.can_reach_region = lambda name, player: name == base
+    target = world.multiworld.get_entrance(format_entrance_label(base, lower), 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(base)
     assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == 'REGION_CARROT_CASTLE/ROOM_5_05'
+    state.can_reach_region = lambda name, player: name == format_region_label('REGION_CARROT_CASTLE/ROOM_5_05')
     assert not target.access_rule(state)
     state.collect(world.create_item('Beam Ability'), prevent_sweep=True)
     assert target.access_rule(state)
     for destination in ('ROOM_5_08', 'ROOM_5_14'):
-        assert world.multiworld.get_entrance(f'{base} -> REGION_CARROT_CASTLE/{destination}', 1).access_rule(state)
-    for location in world.multiworld.get_region(base, 1).locations:
+        assert world.multiworld.get_entrance(format_entrance_label(base, f'REGION_CARROT_CASTLE/{destination}'), 1).access_rule(state)
+    for location in world.multiworld.get_region(format_region_label(base), 1).locations:
         assert location.access_rule(state)
     # The other incoming Room14 compartment is not this Beam-gated entrance.
-    room14 = world.multiworld.get_region('REGION_CARROT_CASTLE/ROOM_5_14', 1)
-    notes_routes = [e for e in room14.exits if 'ROOM_5_13' in e.name]
-    assert len(notes_routes) == 1 and notes_routes[0].connected_region.name != lower
+    room14 = world.multiworld.get_region(format_region_label('REGION_CARROT_CASTLE/ROOM_5_14'), 1)
+    notes_routes = [e for e in room14.exits if 'Room 13' in e.name]
+    assert len(notes_routes) == 1 and notes_routes[0].connected_region.name != format_region_label(lower)
     assert notes_routes[0].access_rule(state)
 
 

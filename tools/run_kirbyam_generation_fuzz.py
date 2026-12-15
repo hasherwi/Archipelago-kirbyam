@@ -248,7 +248,7 @@ def _room16_rejection_evidence(message: str, log: str, terminal: dict[str, Any])
     from worlds.kirbyam.traversal_data import room16_source_exclusion
 
     context, details = _final_rejection_details(message, log, terminal)
-    if details["unfilled"] or details["inventory_unreachable"] != ["Room 4-16"]:
+    if details["unfilled"] or details["inventory_unreachable"] != ["Mustard Mountain - Room 16"]:
         raise ValueError("not an exact filled single-player Room16 rejection")
     checks = details["stranded_checks"]
     if checks:
@@ -300,7 +300,7 @@ def _room16_rejection_evidence(message: str, log: str, terminal: dict[str, Any])
     reason = room16_source_exclusion(SourcePolicy(raw), advanced=bool(proof["advanced_logic"]))
     if reason is None:
         raise ValueError("qualified Room16 source failure requires investigation")
-    return {**context, "stranded_checks": checks, "inventory_unreachable": ["Room 4-16"],
+    return {**context, "stranded_checks": checks, "inventory_unreachable": ["Mustard Mountain - Room 16"],
             "rejection_kind": reason, "source_proof": proof,
             "source_policy_sha256": hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()}
 
@@ -466,7 +466,7 @@ def classify_minimal_rejections(report: dict[str, Any], output_dir: Path, *,
             kind = terminal["kind"]
             if kind == "check_accessibility":
                 details = terminal["evidence"]
-                if room16 and details.get("inventory_unreachable") == ["Room 4-16"]:
+                if room16 and details.get("inventory_unreachable") == ["Mustard Mountain - Room 16"]:
                     evidence = _room16_rejection_evidence(message, log, terminal)
                 elif minimal:
                     evidence = _minimal_rejection_evidence(message, log, terminal)

@@ -4,7 +4,7 @@ import pytest
 from BaseClasses import CollectionState
 from test.general import setup_multiworld
 from .. import KirbyAmWorld
-from ..data import data
+from ..data import data, format_region_label
 
 SWITCH = 'Rainbow Route East - Big Switch'
 SWITCH_ROOM = 'REGION_MOONLIGHT_MANSION/ROOM_2_09'
@@ -28,10 +28,10 @@ def test_rainbow_east_endpoint_does_not_grant_physical_switch(room_sanity, abili
             state.collect(item, True)
     state.collect(world.worlds[1].create_item('Rainbow Route East - Hub Connection'), True)
     state.sweep_for_advancements()
-    assert world.get_region(EAST_HUB, 1).can_reach(state)
-    assert not world.get_region(SWITCH_ROOM, 1).can_reach(state)
+    assert world.get_region(format_region_label(EAST_HUB), 1).can_reach(state)
+    assert not world.get_region(format_region_label(SWITCH_ROOM), 1).can_reach(state)
     assert not world.get_location(SWITCH, 1).can_reach(state)
-    assert world.get_location(SWITCH, 1).parent_region.name == SWITCH_ROOM
+    assert world.get_location(SWITCH, 1).parent_region.name == format_region_label(SWITCH_ROOM)
 
 
 def test_switch_transport_identity_is_unchanged():
@@ -58,7 +58,7 @@ def test_moonlight_routes_reach_the_switch_without_rainbow_shortcut(
         state.collect(world.worlds[1].create_item('Moonlight Mansion - Hub Connection'), True)
     state.sweep_for_advancements()
     assert not state.has('Rainbow Route East - Hub Connection', 1)
-    assert world.get_region(SWITCH_ROOM, 1).can_reach(state)
+    assert world.get_region(format_region_label(SWITCH_ROOM), 1).can_reach(state)
     assert world.get_location(SWITCH, 1).can_reach(state)
 
 
@@ -67,10 +67,10 @@ def test_moonlight_key_is_not_a_substitute_for_reaching_switch_room():
     state = CollectionState(world)
     state.collect(world.worlds[1].create_item('Moonlight Mansion - Area Key'), True)
     # A missing route to the room must still block the check even with the key.
-    for entrance in world.get_region(SWITCH_ROOM, 1).entrances:
+    for entrance in world.get_region(format_region_label(SWITCH_ROOM), 1).entrances:
         entrance.access_rule = lambda state: False
     state.sweep_for_advancements()
-    assert world.get_region('REGION_MOONLIGHT_MANSION/ROOM_2_HUB', 1).can_reach(state)
+    assert world.get_region(format_region_label('REGION_MOONLIGHT_MANSION/ROOM_2_HUB'), 1).can_reach(state)
     assert not world.get_location(SWITCH, 1).can_reach(state)
 
 
@@ -78,10 +78,10 @@ def test_switch_does_not_require_later_antechamber_or_boss():
     world = setup_multiworld(KirbyAmWorld, seed=1045, options={'ability_gating': 0})
     state = CollectionState(world)
     state.collect(world.worlds[1].create_item('Moonlight Mansion - Area Key'), True)
-    for entrance in world.get_region('REGION_MOONLIGHT_MANSION/ROOM_2_10', 1).entrances:
+    for entrance in world.get_region(format_region_label('REGION_MOONLIGHT_MANSION/ROOM_2_10'), 1).entrances:
         entrance.access_rule = lambda state: False
     state.sweep_for_advancements()
-    assert world.get_region(SWITCH_ROOM, 1).can_reach(state)
+    assert world.get_region(format_region_label(SWITCH_ROOM), 1).can_reach(state)
     assert world.get_location(SWITCH, 1).can_reach(state)
-    assert not world.get_region('REGION_MOONLIGHT_MANSION/ROOM_2_10', 1).can_reach(state)
-    assert not world.get_region('REGION_MOONLIGHT_MANSION/ROOM_2_BOSS', 1).can_reach(state)
+    assert not world.get_region(format_region_label('REGION_MOONLIGHT_MANSION/ROOM_2_10'), 1).can_reach(state)
+    assert not world.get_region(format_region_label('REGION_MOONLIGHT_MANSION/ROOM_2_BOSS'), 1).can_reach(state)
