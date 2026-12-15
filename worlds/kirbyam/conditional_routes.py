@@ -89,7 +89,7 @@ def mustard_map_live_cutter_enabled(world: Any, policy: SourcePolicy) -> bool:
 def graph(name: str, index: int = 0, *, area_keys: bool = False) -> TraversalGraph:
     profile = contract(name)[1]
     payload = profile["witnesses"][index]["graph"]
-    if set(profile["activation"]) & {"live_statue", "fixed_source_modes"}:
+    if set(profile["activation"]) & {"live_statue", "live_statue_modes", "fixed_source_modes"}:
         return compile_room_graph(payload, {}, area_keys=area_keys, graph_parts=_room_catalog()[2],
                                   require_inventory=True)
     return compile_traversal_graph(payload)
@@ -108,8 +108,17 @@ def mode_scoped_graphs(row: dict[str, Any], policy: SourcePolicy, *, area_keys: 
     eligible = []
     for profile in row.get("conditional_routes", ()):
         activation = profile["activation"]
-        if (policy.mode not in activation.get("fixed_source_modes", ())
-                or not _policy_matches_values(policy, activation.get("source_policy_values", {}))):
+        fixed_modes = activation.get("fixed_source_modes", ())
+        live_modes = activation.get("live_statue_modes", ())
+        if fixed_modes:
+            if policy.mode not in fixed_modes:
+                continue
+        elif live_modes:
+            if policy.mode not in live_modes or not policy.statue_mask:
+                continue
+        else:
+            continue
+        if not _policy_matches_values(policy, activation.get("source_policy_values", {})):
             continue
         require_source = activation.get("requires_guaranteed_witness", False)
         for index in range(len(profile["witnesses"])):
@@ -189,6 +198,14 @@ class Room16TimerContract:
 
     @classmethod
     def configure_policy(cls, raw: dict[str, Any]) -> dict[str, Any]:
+        """Emit explicit native timing for new Completely Random seeds (#1130)."""
+        if raw.get("mode") != 2:
+            return raw
+        return {**raw, cls.POLICY_KEY: 0}
+
+    @classmethod
+    def configure_legacy_timer_policy(cls, raw: dict[str, Any]) -> dict[str, Any]:
+        """Build a historical 600-frame Completely Random policy for compatibility tests."""
         return policy_with_contract(cls.CONTRACT, raw, runtime_key=cls.POLICY_KEY)
 
     @classmethod

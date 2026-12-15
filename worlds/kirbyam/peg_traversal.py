@@ -100,7 +100,7 @@ def peg_witness_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalG
 def assignment_has_peg_witness(
     row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False, area_keys: bool = False,
 ) -> bool:
-    carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
+    carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
     graphs = peg_witness_graphs(row, area_keys)
     return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
                               advanced=advanced, enforce_carry_limit=carry_limited)
@@ -117,7 +117,7 @@ def install_peg_rules(world: Any) -> None:
     gating = world._ability_gating_enabled()
     advanced = advanced_traversal_enabled(world)
     for row in PEG_ROUTES:
-        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
+        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
         graphs = peg_witness_graphs(row, world._area_keys_enabled())
         all_items = witness_items(graphs)
         if requires_all_traversal_witnesses(world) and not any(

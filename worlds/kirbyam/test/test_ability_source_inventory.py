@@ -437,19 +437,25 @@ def test_compiled_cookin_retains_consumption_across_same_room_reset():
 
 
 def test_inventory_explicitly_covers_ap_rooms_and_declared_subrooms():
+    import sys
+
     inventory = json.loads((ROOT / 'data/ability_source_inventory.json').read_text())
     rooms = json.loads((ROOT / 'data/regions/rooms.json').read_text())
+    wikirby_map = json.loads((ROOT / 'dev-docs/native-room-wikirby-map.json').read_text())
     expected = set(rooms) | {f'{parent}__LOGIC__{key}' for parent, definition in rooms.items()
                              for key in definition.get('logical_subregions', {})}
     rows = {row['region']: row for row in inventory['ap_region_inventory']}
     assert len(rows) == len(inventory['ap_region_inventory']) == len(expected) == 354
     assert set(rows) == expected
-    assert sum(row['mapping_evidence'] == 'unresolved' for row in rows.values()) == 58
+    assert sum(row['mapping_evidence'] == 'unresolved' for row in rows.values()) == 0
+    assert sum(row['mapping_evidence'] == 'reconciled_room_topology_alias' for row in rows.values()) == 58
     assert sum(row['parent_region'] is not None for row in rows.values()) == 33
     aliases = {key: room['native_room'] for room in inventory['rooms'] for key in room['ap_room_keys']}
+    reconciled = {key: entry['native_id'] for entry in wikirby_map['rooms'] for key in entry['ap_keys']}
     for region, row in rows.items():
         owner = row['parent_region'] if row['parent_region'] is not None else region
-        assert row['native_rooms'] == ([aliases[owner]] if owner in aliases else [])
+        expected_room = aliases[owner] if owner in aliases else reconciled[owner]
+        assert row['native_rooms'] == [expected_room]
         assert row['compartment_placement_membership'].startswith('unresolved')
     for owner, room, compartments in (
         ('REGION_PEPPERMINT_PALACE/ROOM_7_10', 229, ('CENTER_WARP', 'RIGHT_SPRAY')),
@@ -462,9 +468,30 @@ def test_inventory_explicitly_covers_ap_rooms_and_declared_subrooms():
             assert row['parent_region'] == owner and row['native_rooms'] == [room]
             assert row['mapping_evidence'] == 'declared_logical_parent_door_alias'
 
-    # Similar names do not establish physical membership or shared entry access.
+    # Reconciled room aliases identify the shared native room without implying placement access.
     assert rows['REGION_RAINBOW_ROUTE/ROOM_1_24']['native_rooms'] == [117]
-    assert rows['REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER']['native_rooms'] == []
+    assert rows['REGION_RAINBOW_ROUTE/ROOM_1_24']['mapping_evidence'] == 'native_door_list_alias'
+    upper_124 = rows['REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER']
+    assert upper_124['native_rooms'] == [117]
+    assert upper_124['mapping_evidence'] == 'reconciled_room_topology_alias'
+    assert upper_124['compartment_placement_membership'].startswith('unresolved')
+
+    tools_dir = str(ROOT / 'tools')
+    added = tools_dir not in sys.path
+    if added:
+        sys.path.insert(0, tools_dir)
+    try:
+        from extract_ability_source_inventory import build_ap_region_inventory
+    finally:
+        if added:
+            sys.path.remove(tools_dir)
+    assert build_ap_region_inventory(rooms, inventory['rooms']) == inventory['ap_region_inventory']
+    with pytest.raises(ValueError, match='SHA-1'):
+        build_ap_region_inventory(rooms, inventory['rooms'], reconciled_map={**wikirby_map, 'rom_sha1': '0' * 40})
+    bad_map = json.loads(json.dumps(wikirby_map))
+    bad_map['rooms'][0]['native_id'] += 1
+    with pytest.raises(ValueError, match='Conflicting native room mapping'):
+        build_ap_region_inventory(rooms, inventory['rooms'], reconciled_map=bad_map)
 
 
 @pytest.mark.parametrize('room,object_id,source_key,vanilla', [

@@ -150,7 +150,7 @@ def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_ke
             results.append(_graph_constraint(
                 row["id"], graphs, applies if conditional else None, keys,
                 must_apply=conditional and applies(initial),
-                standard_carry_limit=target_uses_standard_carry_limit(row, advanced=False),
+                standard_carry_limit=target_uses_standard_carry_limit(row, advanced=False, policy=initial),
             ))
     return tuple(results)
 

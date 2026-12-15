@@ -106,8 +106,9 @@ def test_replay_stock_carry_candidates_on_filled_seed(monkeypatch, tmp_path, rec
         "advanced_logic": 0, "area_keys": keys, "room_sanity": 0, "accessibility": "full" if seed == 517 else "minimal",
     }])
     rebuilt = _rebuild_filled_archive(decoded, original)
-    rows = {row["id"]: row for row in _room_catalog()[0] if row["id"] in _UNCAPPED_STOCK_WITNESSES}
-    assert set(rows) == set(_UNCAPPED_STOCK_WITNESSES)
+    replay_targets = set(_UNCAPPED_STOCK_WITNESSES) | {"wheel_108_chest", "metal_537_beginning_notes"}
+    rows = {row["id"]: row for row in _room_catalog()[0] if row["id"] in replay_targets}
+    assert set(rows) == replay_targets
     evaluate = TraversalGraph.evaluate
     capped = set()
     observed = set()

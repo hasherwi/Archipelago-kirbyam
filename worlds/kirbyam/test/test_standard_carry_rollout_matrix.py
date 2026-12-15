@@ -238,7 +238,9 @@ def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight,
 
     baseline = tmp_path / "baseline"
     baseline.mkdir()
-    generate_and_replay(monkeypatch, baseline, cap=False)
+    with monkeypatch.context() as patch:
+        patch.setitem(row, "enforce_standard_carry_limit_modes", [])
+        generate_and_replay(patch, baseline, cap=False)
 
     capped = tmp_path / "capped"
     capped.mkdir()

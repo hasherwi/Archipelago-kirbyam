@@ -29,7 +29,7 @@ requires acknowledgements for its physical checks.
 
 from __future__ import annotations
 
-from functools import partial
+from functools import lru_cache, partial
 from typing import TYPE_CHECKING
 
 from BaseClasses import CollectionState
@@ -129,6 +129,33 @@ def _load_lever_wall_items(payload) -> dict[str, str]:
 _ROOM_REQUIREMENT_CATALOG = _read_room_requirement_catalog()
 (_NORMAL_MOVEMENT_REQUIREMENTS, _PENDING_ROOM_ABILITY_REQUIREMENTS, _ROOM_ABILITY_GATE_ALIASES,
  _ABILITY_GATE_PLACEHOLDER_SOURCES, _STAKE_TRANSITION_GATE_NAME) = _load_compact_room_logic(_ROOM_REQUIREMENT_CATALOG)
+
+_PENDING_OR_ALIAS_TOKENS = _PENDING_ROOM_ABILITY_REQUIREMENTS | _ROOM_ABILITY_GATE_ALIASES.keys()
+
+
+@lru_cache(maxsize=1)
+def _overlaid_surface_identities() -> frozenset[tuple[str, str, str]]:
+    from .traversal_data import _room_catalog
+
+    return frozenset(
+        (row["region"], "exit" if row.get("exit") else "location", row.get("exit") or row["location"])
+        for row in _room_catalog()[0]
+    )
+
+
+def _strip_overlaid_ability_tokens(requirement):
+    if isinstance(requirement, str):
+        return None if requirement in _PENDING_OR_ALIAS_TOKENS else requirement
+    if isinstance(requirement, dict) and list(requirement) == ["all"]:
+        kept = [item for item in requirement["all"]
+                if not (isinstance(item, str) and item in _PENDING_OR_ALIAS_TOKENS)]
+        if not kept:
+            return None
+        if len(kept) == 1:
+            return kept[0]
+        return {"all": kept}
+    return requirement
+
 
 # Physical lever events report checks; only received AP items unlock walls.
 _ROOM_LEVER_WALL_ITEMS = _load_lever_wall_items(_ROOM_REQUIREMENT_CATALOG)
@@ -451,9 +478,16 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
     )
 
     # Apply compact room-edge and location requirements after region creation.
+    overlaid_surfaces = (_overlaid_surface_identities()
+                         if isinstance(getattr(world, "_enemy_copy_ability_policy", None), dict)
+                         else frozenset())
     applied_room_requirements = 0
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
+            if (source_name, "exit", destination_name) in overlaid_surfaces:
+                requirement = _strip_overlaid_ability_tokens(requirement)
+                if requirement is None:
+                    continue
             requirement_entrance_name = f"{source_name} -> {destination_name}"
             try:
                 requirement_entrance = world.multiworld.get_entrance(
@@ -477,6 +511,10 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 )
 
         for location_key, requirement in region_data.location_requirements.items():
+            if (source_name, "location", location_key) in overlaid_surfaces:
+                requirement = _strip_overlaid_ability_tokens(requirement)
+                if requirement is None:
+                    continue
             location_data = data.locations[location_key]
             try:
                 required_location = world.multiworld.get_location(location_data.label, world.player)

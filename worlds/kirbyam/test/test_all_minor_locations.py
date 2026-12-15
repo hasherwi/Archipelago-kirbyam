@@ -139,7 +139,7 @@ def test_all_65_chests_are_reachable_with_route_items() -> None:
     # ability permissions and the independently qualified Copy Room access.
     assert any(not multiworld.get_location(row.label, 1).can_reach(state) for row in rows)
     for item in data.items.values():
-        if {"Abilities", "RoomAccess"}.intersection(item.tags):
+        if {"Abilities", "RoomAccess", "Shards"}.intersection(item.tags):
             state.collect(world.create_item(item.label), prevent_sweep=True)
     state.sweep_for_advancements()
     assert not [row.name for row in rows

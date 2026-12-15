@@ -53,7 +53,8 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
             *, goal: int = 1, shards: int = 2, accessibility: str = 'minimal', source_mode: int = 2,
             statues: bool = False, early: str | None = None, cycle: str | None = None,
             missing_shard: bool = False, duplicate_shard: bool = False, dimension: bool = True,
-            dmk: bool = True, central: bool = True, keys: bool = True, players: int = 1) -> ClosureFixture:
+            dmk: bool = True, central: bool = True, keys: bool = True, players: int = 1,
+            advanced_logic: bool = False) -> ClosureFixture:
     """Keep production rules/vanilla placements; replace unrelated topology only.
 
     Vanilla shards come from create_items' real locked boss locations. Shuffled
@@ -70,7 +71,7 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
                  # resolver below supplies the exact source policy under test.
                  # Preserve legacy boss-shard closure checks with require_dark_mind=False.
                  'ability_randomization_mode': 0, 'ability_randomization_statues': False,
-                 'area_keys': keys,
+                 'area_keys': keys, 'advanced_logic': advanced_logic,
                  'require_dark_mind': False,
                  'required_area_bosses': 1}
     for name, cls in KirbyAmWorld.options_dataclass.type_hints.items():
@@ -272,10 +273,15 @@ def test_minimal_goal_semantics_do_not_disable_final_placed_check_guard(
 @pytest.mark.parametrize('mode,statues', [(0, False), (1, False), (1, True), (2, False), (2, True)])
 @pytest.mark.parametrize('cycle', [None, 'shard'])
 def test_ordinary_source_policy_does_not_change_clear_fixed_point(mode: int, statues: bool, cycle: str | None) -> None:
-    f = fixture(source_mode=mode, statues=statues, cycle=cycle)
+    f = fixture(source_mode=mode, statues=statues, cycle=cycle, advanced_logic=(mode == 0))
     state = f.sweep()
     assert state.has(CENTRAL_RETURN_EVENT, 1) == (cycle is None)
     assert f.target.can_reach(state) == (cycle is None)
+    if mode == 0 and cycle is None:
+        std_f = fixture(source_mode=0, statues=False, cycle=None, advanced_logic=False)
+        std_state = std_f.sweep()
+        assert std_state.has(CENTRAL_RETURN_EVENT, 1)
+        assert not std_f.target.can_reach(std_state)
 
 
 def test_hypothetical_source_feasibility_never_populates_actual_collection_state() -> None:

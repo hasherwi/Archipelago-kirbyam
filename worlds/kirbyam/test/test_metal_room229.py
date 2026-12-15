@@ -136,7 +136,8 @@ def test_generic229_access_never_supplies_equipment_or_the_left_arrival(
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy={"mode": 0}, _ability_gating_enabled=lambda: True,
         _area_keys_enabled=lambda: True,
-        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=1)),
         multiworld=SimpleNamespace(get_location=lambda name, player: location,
                                    get_region=lambda name, player: name))
     rules.install_extra_traversal_rules(world)
@@ -149,11 +150,23 @@ def test_generic229_access_never_supplies_equipment_or_the_left_arrival(
     owned.add(PERMISSION)
     state.base = False
     assert not location.access_rule(state)
+    std_location = SimpleNamespace(access_rule=lambda state: state.base)
+    std_world = SimpleNamespace(
+        player=1, _enemy_copy_ability_policy={"mode": 0}, _ability_gating_enabled=lambda: True,
+        _area_keys_enabled=lambda: True,
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=0)),
+        multiworld=SimpleNamespace(get_location=lambda name, player: std_location,
+                                   get_region=lambda name, player: name))
+    rules.install_extra_traversal_rules(std_world)
+    std_state = SimpleNamespace(base=True, has=lambda name, player: name in {ACCESS, CONNECTION, AREA_KEY, PERMISSION},
+                                can_reach_region=lambda name, player: name == access)
+    assert std_location.access_rule(std_state) is (access == BONKERS_REGION)
 
 
 @pytest.mark.parametrize("withheld", [ACCESS, CONNECTION, AREA_KEY, PERMISSION])
 def test_actual229_location_cannot_unlock_its_own_copy_room_source(withheld: str) -> None:
-    world = make_world(0, 1, area_keys=1)  # type: ignore[no-untyped-call]
+    world = make_world(0, 1, area_keys=1, advanced_logic=1)  # type: ignore[no-untyped-call]
     mw = world.multiworld
     for region in mw.regions:
         region.exits.clear()

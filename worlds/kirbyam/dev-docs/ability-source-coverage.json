@@ -4,66 +4,7 @@
   "complete": false,
   "native_rooms": 983,
   "declared_ap_regions": 354,
-  "unmapped_ap_regions": [
-    "REGION_CABBAGE_CAVERN/ROOM_3_04_SUB",
-    "REGION_CABBAGE_CAVERN/ROOM_3_08_RIGHT",
-    "REGION_CABBAGE_CAVERN/ROOM_3_10_LEFT",
-    "REGION_CABBAGE_CAVERN/ROOM_3_10_LOWER_RIGHT",
-    "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT",
-    "REGION_CABBAGE_CAVERN/ROOM_3_12_LOWER",
-    "REGION_CABBAGE_CAVERN/ROOM_3_12_UPPER",
-    "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER",
-    "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY",
-    "REGION_CABBAGE_CAVERN/ROOM_3_15_UPPER_ENTRY",
-    "REGION_CARROT_CASTLE/ROOM_5_13_UPPER",
-    "REGION_COPY_ABILITY_ROOM/MAIN",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_LEFT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_RIGHT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_01_UPPER_PLATFORM",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_02_ENTRY",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_02_RIGHT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_03_LOWER",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_04_FROM_2_07",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_05_LOWER",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_05_UPPER_LEDGE",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_08_BOMB_ROOM",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_12_RIGHT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_14_UPPER",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_18_UPPER_LEFT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_BOTTOM_RIGHT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT",
-    "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_RIGHT",
-    "REGION_MUSTARD_MOUNTAIN/ROOM_4_17_LEFT",
-    "REGION_OLIVE_OCEAN/ROOM_6_05_SUBROOM",
-    "REGION_RAINBOW_ROUTE/ROOM_1_03_LOWER",
-    "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
-    "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID",
-    "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_RIGHT",
-    "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER",
-    "REGION_RAINBOW_ROUTE/ROOM_1_15_LOWER",
-    "REGION_RAINBOW_ROUTE/ROOM_1_16_MID",
-    "REGION_RAINBOW_ROUTE/ROOM_1_16_UPPER",
-    "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER",
-    "REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER",
-    "REGION_RAINBOW_ROUTE/ROOM_1_26_UPPER_RIGHT",
-    "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT",
-    "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT",
-    "REGION_RAINBOW_ROUTE/ROOM_1_33_LEFT",
-    "REGION_RAINBOW_ROUTE/ROOM_1_36_HORIZONTAL",
-    "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER",
-    "REGION_RAINBOW_ROUTE/ROOM_1_42_CUT",
-    "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS",
-    "REGION_TUTORIAL/ROOM_0_01",
-    "REGION_TUTORIAL/ROOM_0_02",
-    "REGION_TUTORIAL/ROOM_0_03"
-  ],
+  "unmapped_ap_regions": [],
   "unused_native_room_slots": 697,
   "empty_static_records": 698,
   "static_placements": 3476,
@@ -78,8 +19,8 @@
     "statue": 95
   },
   "unknown_inventory_references": [],
-  "reviewed_inventory_references": 122,
-  "distinct_referenced_placements": 114,
+  "reviewed_inventory_references": 229,
+  "distinct_referenced_placements": 146,
   "unbound_source_or_encounter_placements": [
     "room:101/template:0x088B6950",
     "room:101/template:0x088B6974",
@@ -126,7 +67,6 @@
     "room:107/template:0x088B708C",
     "room:107/template:0x088B70B0",
     "room:107/template:0x088B70D4",
-    "room:108/template:0x088B7144",
     "room:108/template:0x088B7168",
     "room:108/template:0x088B718C",
     "room:108/template:0x088B71B0",
@@ -352,7 +292,6 @@
     "room:140/template:0x088B76EC",
     "room:141/template:0x088B7780",
     "room:141/template:0x088B77A4",
-    "room:141/template:0x088B7834",
     "room:141/template:0x088B7858",
     "room:141/template:0x088B78A0",
     "room:141/template:0x088B78C4",
@@ -475,7 +414,6 @@
     "room:174/template:0x088BAB2C",
     "room:175/template:0x088BAB78",
     "room:175/template:0x088BAB9C",
-    "room:175/template:0x088BABC0",
     "room:175/template:0x088BABE4",
     "room:175/template:0x088BAC08",
     "room:176/template:0x088BAD30",
@@ -498,7 +436,6 @@
     "room:178/template:0x088BB298",
     "room:178/template:0x088BB2BC",
     "room:178/template:0x088BB2E0",
-    "room:195/template:0x088BC580",
     "room:200/template:0x088BE49C",
     "room:200/template:0x088BE4C0",
     "room:200/template:0x088BE4E4",
@@ -523,7 +460,6 @@
     "room:203/template:0x088BE9B4",
     "room:203/template:0x088BE9D8",
     "room:204/template:0x088BEA48",
-    "room:204/template:0x088BEA6C",
     "room:204/template:0x088BEAB4",
     "room:204/template:0x088BEAD8",
     "room:204/template:0x088BEB44",
@@ -594,7 +530,6 @@
     "room:214/template:0x088BFCE0",
     "room:214/template:0x088BFD04",
     "room:215/template:0x088C1238",
-    "room:215/template:0x088C125C",
     "room:215/template:0x088C1280",
     "room:215/template:0x088C12A4",
     "room:215/template:0x088C12C8",
@@ -672,7 +607,6 @@
     "room:225/template:0x088C24A8",
     "room:225/template:0x088C24CC",
     "room:225/template:0x088C24F0",
-    "room:225/template:0x088C2514",
     "room:225/template:0x088C2538",
     "room:225/template:0x088C255C",
     "room:226/template:0x088C0008",
@@ -708,7 +642,6 @@
     "room:231/template:0x088C0BD0",
     "room:232/template:0x088C0C40",
     "room:232/template:0x088C0C64",
-    "room:232/template:0x088C0C88",
     "room:232/template:0x088C0D3C",
     "room:232/template:0x088C0D60",
     "room:232/template:0x088C0D84",
@@ -739,7 +672,6 @@
     "room:308/template:0x088C3D80",
     "room:308/template:0x088C3DA4",
     "room:308/template:0x088C3DC8",
-    "room:308/template:0x088C3DEC",
     "room:308/template:0x088C3E10",
     "room:310/template:0x088C3F5C",
     "room:310/template:0x088C3F80",
@@ -839,15 +771,12 @@
     "room:401/template:0x088C5A14",
     "room:401/template:0x088C5A38",
     "room:401/template:0x088C5A5C",
-    "room:401/template:0x088C5A80",
     "room:401/template:0x088C5AA4",
     "room:402/template:0x088C5B80",
-    "room:402/template:0x088C5BC8",
     "room:402/template:0x088C5BEC",
     "room:402/template:0x088C5C58",
     "room:402/template:0x088C5C7C",
     "room:402/template:0x088C5CA0",
-    "room:402/template:0x088C5D0C",
     "room:402/template:0x088C5D30",
     "room:402/template:0x088C5D54",
     "room:402/template:0x088C5D78",
@@ -1068,9 +997,7 @@
     "room:501/template:0x088C9558",
     "room:501/template:0x088C957C",
     "room:501/template:0x088C95A0",
-    "room:501/template:0x088C95C4",
     "room:501/template:0x088C95E8",
-    "room:501/template:0x088C9654",
     "room:502/template:0x088D1944",
     "room:503/template:0x088B8E64",
     "room:503/template:0x088B8E88",
@@ -1134,7 +1061,6 @@
     "room:513/template:0x088C9AE4",
     "room:513/template:0x088C9B08",
     "room:513/template:0x088C9B2C",
-    "room:513/template:0x088C9B50",
     "room:513/template:0x088C9B74",
     "room:514/template:0x088C9C50",
     "room:514/template:0x088C9C98",
@@ -1151,7 +1077,6 @@
     "room:515/template:0x088C9F48",
     "room:515/template:0x088C9F6C",
     "room:515/template:0x088C9F90",
-    "room:515/template:0x088C9FB4",
     "room:516/template:0x088C9280",
     "room:517/template:0x088CA0DC",
     "room:517/template:0x088CA100",
@@ -1217,7 +1142,6 @@
     "room:526/template:0x088D20EC",
     "room:526/template:0x088D2110",
     "room:527/template:0x088CA4FC",
-    "room:527/template:0x088CA568",
     "room:527/template:0x088CA58C",
     "room:527/template:0x088CA5B0",
     "room:527/template:0x088CA5D4",
@@ -1227,10 +1151,8 @@
     "room:527/template:0x088CA664",
     "room:527/template:0x088CA688",
     "room:527/template:0x088CA6AC",
-    "room:527/template:0x088CA6D0",
     "room:528/template:0x088C92EC",
     "room:528/template:0x088C9310",
-    "room:528/template:0x088C93A0",
     "room:528/template:0x088C93C4",
     "room:528/template:0x088C93E8",
     "room:528/template:0x088C940C",
@@ -1299,15 +1221,12 @@
     "room:536/template:0x088B5E3C",
     "room:536/template:0x088B5E60",
     "room:536/template:0x088B5E84",
-    "room:537/template:0x088B5ED0",
     "room:537/template:0x088B5EF4",
-    "room:537/template:0x088B5F18",
     "room:537/template:0x088B5F3C",
     "room:537/template:0x088B5F60",
     "room:537/template:0x088B5F84",
     "room:537/template:0x088B5FCC",
     "room:538/template:0x088B6060",
-    "room:539/template:0x088C2914",
     "room:539/template:0x088C2938",
     "room:539/template:0x088C295C",
     "room:539/template:0x088C2980",
@@ -1418,7 +1337,6 @@
     "room:554/template:0x088B8A44",
     "room:554/template:0x088B8A68",
     "room:554/template:0x088B8A8C",
-    "room:554/template:0x088B8AF8",
     "room:554/template:0x088B8B40",
     "room:554/template:0x088B8B64",
     "room:554/template:0x088B8BAC",
@@ -1432,8 +1350,6 @@
     "room:555/template:0x088B8E14",
     "room:556/template:0x088B90A8",
     "room:556/template:0x088B90CC",
-    "room:556/template:0x088B90F0",
-    "room:556/template:0x088B9114",
     "room:556/template:0x088B9138",
     "room:556/template:0x088B915C",
     "room:556/template:0x088B91A4",
@@ -1511,7 +1427,6 @@
     "room:606/template:0x088CFB8C",
     "room:606/template:0x088CFBB0",
     "room:606/template:0x088CFBF8",
-    "room:606/template:0x088CFC64",
     "room:606/template:0x088CFCD0",
     "room:606/template:0x088CFCF4",
     "room:608/template:0x088D0408",
@@ -1583,7 +1498,6 @@
     "room:700/template:0x088BC634",
     "room:700/template:0x088BC658",
     "room:702/template:0x088BDE5C",
-    "room:702/template:0x088BDE80",
     "room:702/template:0x088BDF10",
     "room:702/template:0x088BDF34",
     "room:702/template:0x088BDF7C",
@@ -1604,7 +1518,6 @@
     "room:705/template:0x088BC974",
     "room:705/template:0x088BC998",
     "room:705/template:0x088BC9BC",
-    "room:706/template:0x088BCA2C",
     "room:706/template:0x088BCA50",
     "room:706/template:0x088BCA74",
     "room:706/template:0x088BCA98",
@@ -1618,7 +1531,6 @@
     "room:706/template:0x088BCBB8",
     "room:706/template:0x088BCBDC",
     "room:707/template:0x088BCCB8",
-    "room:707/template:0x088BCCDC",
     "room:707/template:0x088BCD48",
     "room:707/template:0x088BCD90",
     "room:707/template:0x088BCDB4",
@@ -1731,7 +1643,6 @@
     "room:732/template:0x088D3C40",
     "room:732/template:0x088D3CD0",
     "room:733/template:0x088D3DAC",
-    "room:734/template:0x088D3E40",
     "room:735/template:0x088D3F3C",
     "room:735/template:0x088D3F60",
     "room:735/template:0x088D3F84",
@@ -1750,7 +1661,6 @@
     "room:736/template:0x088D4428",
     "room:736/template:0x088D444C",
     "room:738/template:0x088D4794",
-    "room:740/template:0x088BD6F8",
     "room:740/template:0x088BD71C",
     "room:740/template:0x088BD740",
     "room:740/template:0x088BD7D0",
@@ -1895,7 +1805,6 @@
     "room:823/template:0x088CD184",
     "room:823/template:0x088CD1A8",
     "room:825/template:0x088CD384",
-    "room:825/template:0x088CD3A8",
     "room:827/template:0x088CD560",
     "room:827/template:0x088CD584",
     "room:827/template:0x088CD5A8",
@@ -2011,30 +1920,6 @@
     {
       "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_HUB_1/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE/all/0",
       "token": "can_fly"
-    },
-    {
-      "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1/locations/GOAL_GAME_1_GOAL_1",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2/locations/GOAL_GAME_1_GOAL_2",
-      "token": "can_break_floating_block"
-    },
-    {
-      "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "token": "can_break_floating_block"
-    },
-    {
-      "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3/locations/GOAL_GAME_1_GOAL_3",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "token": "can_break_block"
     },
     {
       "path": "rooms/REGION_RAINBOW_ROUTE/ROOM_1_WARP/exits/REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY",
@@ -2501,6 +2386,10 @@
       "token": "can_break_block"
     },
     {
+      "path": "rooms/REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_RIGHT/exits/REGION_MOONLIGHT_MANSION/ROOM_2_01__LOGIC__RIGHT_TOP",
+      "token": "can_fly"
+    },
+    {
       "path": "rooms/REGION_MOONLIGHT_MANSION/ROOM_2_02/exits/REGION_MOONLIGHT_MANSION/ROOM_2_02_RIGHT",
       "token": "can_break_block"
     },
@@ -2613,6 +2502,10 @@
       "token": "can_break_block"
     },
     {
+      "path": "rooms/REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER/exits/REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END/all/1",
+      "token": "can_fly"
+    },
+    {
       "path": "rooms/REGION_MOONLIGHT_MANSION/ROOM_2_13/exits/REGION_MOONLIGHT_MANSION/ROOM_2_14",
       "token": "can_fly"
     },
@@ -2685,27 +2578,15 @@
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/locations/MAJOR_CHEST_CABBAGE_CAVERN/all/0",
+      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/locations/MAJOR_CHEST_CABBAGE_CAVERN",
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/locations/MAJOR_CHEST_CABBAGE_CAVERN/all/1",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/locations/GOAL_GAME_3_GOAL/all/0",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/locations/GOAL_GAME_3_GOAL/all/1",
+      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/locations/GOAL_GAME_3_GOAL",
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE/all/0",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE/all/1",
+      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_GOAL/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
       "token": "can_fly"
     },
     {
@@ -2793,16 +2674,8 @@
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_09/exits/REGION_CABBAGE_CAVERN/ROOM_3_08",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_09/exits/REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT/all/0",
+      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_09/exits/REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT",
       "token": "can_fly"
-    },
-    {
-      "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_09/exits/REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT/all/1",
-      "token": "can_break_block"
     },
     {
       "path": "rooms/REGION_CABBAGE_CAVERN/ROOM_3_10/exits/REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT/all/0",
@@ -2955,14 +2828,6 @@
     {
       "path": "rooms/REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_1/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
       "token": "can_fly"
-    },
-    {
-      "path": "rooms/REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2/locations/GOAL_GAME_4_GOAL_2",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "token": "can_break_block"
     },
     {
       "path": "rooms/REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP/exits/REGION_CANDY_CONSTELLATION/ROOM_9_06",
@@ -3277,20 +3142,12 @@
       "token": "can_swim"
     },
     {
-      "path": "rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/locations/GOAL_GAME_6_GOAL_2/all/0",
+      "path": "rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/locations/GOAL_GAME_6_GOAL_2",
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/locations/GOAL_GAME_6_GOAL_2/all/1",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE/all/0",
+      "path": "rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
       "token": "can_fly"
-    },
-    {
-      "path": "rooms/REGION_OLIVE_OCEAN/ROOM_6_GOAL_2/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE/all/1",
-      "token": "can_break_block"
     },
     {
       "path": "rooms/REGION_OLIVE_OCEAN/ROOM_6_02/exits/REGION_OLIVE_OCEAN/ROOM_6_03",
@@ -3457,19 +3314,11 @@
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1/locations/GOAL_GAME_7_GOAL_1/all/0",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1/locations/GOAL_GAME_7_GOAL_1/all/1",
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1/locations/GOAL_GAME_7_GOAL_1",
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE/all/0",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE/all/1",
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1/exits/REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
       "token": "can_fly"
     },
     {
@@ -3549,19 +3398,31 @@
       "token": "can_break_block"
     },
     {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10/all/0",
-      "token": "can_break_block"
-    },
-    {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10/all/1/any/0",
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10/any/0",
       "token": "can_fly"
     },
     {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10/all/1/any/1",
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10/any/1",
       "token": "can_climb"
     },
     {
-      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_10/exits/REGION_PEPPERMINT_PALACE/ROOM_7_WARP",
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP/any/0",
+      "token": "can_fly"
+    },
+    {
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP/any/1",
+      "token": "can_climb"
+    },
+    {
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY/any/0",
+      "token": "can_fly"
+    },
+    {
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_09/exits/REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY/any/1",
+      "token": "can_climb"
+    },
+    {
+      "path": "rooms/REGION_PEPPERMINT_PALACE/ROOM_7_10/logical_subregions/CENTER_WARP/exits/REGION_PEPPERMINT_PALACE/ROOM_7_WARP",
       "token": "can_fly"
     },
     {
@@ -3595,19 +3456,11 @@
   ],
   "policy_scoped_targets": [
     {
-      "id": "bomb_517_chocolate",
-      "fail_closed": false
-    },
-    {
-      "id": "switch_310_mustard_map",
-      "fail_closed": false
-    },
-    {
       "id": "switch_533_room16",
       "fail_closed": true
     },
     {
-      "id": "bomb_733_yellow",
+      "id": "bomb_402_candy_chest",
       "fail_closed": false
     }
   ],

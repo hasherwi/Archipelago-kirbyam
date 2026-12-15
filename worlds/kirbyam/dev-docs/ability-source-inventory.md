@@ -283,3 +283,14 @@ source identity, type, native room, template and coordinates still match.
 If a source moves or is missing, extraction stops for revalidation. The report
 needs no ROM or emulator; a fresh retail extraction still needs the lawful ROM
 and decompilation named above.
+
+All 354 declared AP regions in `ap_region_inventory` now resolve cleanly (`263`
+`native_door_list_alias`, `33` `declared_logical_parent_door_alias`, and `58`
+`reconciled_room_topology_alias`, leaving `0` unresolved), while
+`compartment_placement_membership` remains explicitly unresolved until verified.
+In `audit_ability_source_coverage.py`, `encounter_readiness` isolates
+`DARK_MIND_TERMINAL_ROOMS` (`909–916, 918, 919`) under `terminal_encounter` with
+`world_carry_out: false` (409 terminal finale rows plus roulette, immune, and
+`outside_adventure` entries), keeping the 62 actionable/review Adventure rows
+(`28` `acquisition_check`, `6` `trigger_review`, `28` `copy_review`) distinct
+(#1122).

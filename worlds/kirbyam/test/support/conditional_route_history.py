@@ -41,6 +41,7 @@ def before_conditional_routes_target(row):
             "mustard_room_4_16_stock_fire": "9f909e51aa01af5df8fb40dbd45608c8ab0bf3700641fe892ef0529c0cab3db5",
             "mustard_room_4_16_stock_statue_ufo": "d89beee5427f15c411dcb952bdb87b3e0a403cbf0ae74ab0524a9fce1719065a",
             "mustard_room_4_16_stock_statue_bomb": "66f67ef4659e1bd09cfb052eb2ba34b3298b3fc56dffe5e7e0c78aa3cbc699c2",
+            "mustard_room_4_16_live_statue": "2e5fa06323e74c4be172ba2ce36252f7f45329337ca44058fe2f69a69ca2cce3",
         }
         observed = {profile["contract"]: digest(profile) for profile in profiles
                     if profile["contract"] in later}

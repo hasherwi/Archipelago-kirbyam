@@ -850,10 +850,10 @@
         "location_id": 3961033,
         "bit_index": 43
       },
-      "GOAL_GAME_1_GOAL_1": "can_break_block"
+      "GOAL_GAME_1_GOAL_1": null
     },
     "exits": {
-      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": "can_break_block"
+      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": null
     },
     "traversal": {
       "version": 1,
@@ -863,6 +863,9 @@
           "kind": "metal",
           "native_room": 557,
           "location": "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_1_OBJECT_01",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -1845,10 +1848,10 @@
         "location_id": 3961046,
         "bit_index": 56
       },
-      "GOAL_GAME_1_GOAL_2": "can_break_floating_block"
+      "GOAL_GAME_1_GOAL_2": null
     },
     "exits": {
-      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": "can_break_floating_block"
+      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": null
     },
     "traversal": {
       "version": 1,
@@ -1858,6 +1861,9 @@
           "kind": "metal",
           "native_room": 176,
           "location": "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -2586,10 +2592,10 @@
         "location_id": 3961047,
         "bit_index": 57
       },
-      "GOAL_GAME_1_GOAL_3": "can_break_block"
+      "GOAL_GAME_1_GOAL_3": null
     },
     "exits": {
-      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": "can_break_block"
+      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": null
     }
   },
   "REGION_RAINBOW_ROUTE/ROOM_1_WARP": {
@@ -2732,6 +2738,9 @@
           "native_room": 108,
           "exit": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
           "location": null,
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -5254,6 +5263,9 @@
           "kind": "metal",
           "native_room": 537,
           "location": "MINOR_CHEST_MUSIC_NOTE_01",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "repair_fallback_excludes": [
             "local_fixed_sparky_stone"
           ],
@@ -7434,6 +7446,9 @@
           "kind": "metal",
           "native_room": 141,
           "exit": "REGION_RAINBOW_ROUTE/ROOM_1_41",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -9290,6 +9305,7 @@
           "kind": "metal",
           "native_room": 707,
           "exit": "REGION_MOONLIGHT_MANSION/ROOM_2_13",
+          "enforce_standard_carry_limit": true,
           "graphs": {
             "short_upper_batty_smash": {
               "version": 1,
@@ -10178,6 +10194,9 @@
           "kind": "metal",
           "native_room": 742,
           "location": "MINOR_CHEST_MOONLIGHT_MANSION_2_15_OBJECT_01",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "clean_carry": {
               "version": 1,
@@ -10776,6 +10795,9 @@
           "kind": "metal",
           "native_room": 742,
           "exit": "REGION_MOONLIGHT_MANSION/ROOM_2_WARP",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "clean_carry": {
               "version": 1,
@@ -11561,6 +11583,9 @@
           "location": "MINOR_CHEST_MOONLIGHT_MANSION_2_20",
           "kind": "peg",
           "native_room": 149,
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -12122,27 +12147,12 @@
         "location_id": 3961092,
         "bit_index": 187
       },
-      "MAJOR_CHEST_CABBAGE_CAVERN": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      },
+      "MAJOR_CHEST_CABBAGE_CAVERN": "can_fly",
       "MINOR_CHEST_CABBAGE_CAVERN_3_GOAL_OBJECT_01": null,
-      "GOAL_GAME_3_GOAL": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      }
+      "GOAL_GAME_3_GOAL": "can_fly"
     },
     "exits": {
-      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      }
+      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": "can_fly"
     }
   },
   "REGION_CABBAGE_CAVERN/ROOM_3_BOSS": {
@@ -13296,13 +13306,8 @@
       }
     },
     "exits": {
-      "REGION_CABBAGE_CAVERN/ROOM_3_08": "can_break_block",
-      "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      }
+      "REGION_CABBAGE_CAVERN/ROOM_3_08": null,
+      "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT": "can_fly"
     },
     "traversal": {
       "version": 1,
@@ -13358,6 +13363,9 @@
           "location": "MINOR_CHEST_CABBAGE_CAVERN_3_09",
           "kind": "peg",
           "native_room": 510,
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "short_flamer_burning": {
               "version": 1,
@@ -16643,10 +16651,10 @@
         "location_id": 3961118,
         "bit_index": 140
       },
-      "GOAL_GAME_4_GOAL_2": "can_break_block"
+      "GOAL_GAME_4_GOAL_2": null
     },
     "exits": {
-      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": "can_break_block"
+      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": null
     }
   },
   "REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP": {
@@ -17053,6 +17061,9 @@
           "kind": "rope",
           "native_room": 316,
           "location": "MINOR_CHEST_MUSTARD_MOUNTAIN_4_10_OBJECT_01",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -18641,6 +18652,454 @@
               ]
             },
             {
+              "contract": "mustard_room_4_16_live_statue",
+              "activation": {
+                "live_statue_modes": [
+                  2
+                ],
+                "source_policy_values": {
+                  "room16_switch_timer_frames": 0
+                }
+              },
+              "witnesses": [
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:live_west_ufo_central",
+                        "native_room": 801
+                      },
+                      {
+                        "id": "switch_533_room16:live_west_ufo_statue",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:live_west_ufo_rainbow34",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:live_west_ufo_arrival",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_west_ufo_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_west_ufo_destination",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:live_west_ufo_central"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:live_west_ufo_door"
+                    ],
+                    "sources": [
+                      {
+                        "id": "0x088B6830",
+                        "inventory_id": "room:590/template:0x088B6830",
+                        "source_key": "STATUE:3538FC",
+                        "node": "switch_533_room16:live_west_ufo_statue",
+                        "renewable": true,
+                        "renewable_evidence": "Permanent statue retouch without consumption: ability_objects.c:sub_080AA588",
+                        "retry_evidence": "dev-docs/generated-statue-live-retry-acceptance.json; repeated statue touch redraws live Completely Random grants without room reset.",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: actual original west statue acquired by Normal Kirby from the canonical lower Hub 4 landing."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:live_west_ufo_central",
+                        "to": "switch_533_room16:live_west_ufo_statue",
+                        "room_transition": true,
+                        "items": [
+                          "Rainbow Route North - Hub Connection"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Central mirror (15,4) to canonical lower n590 landing (8,8), then Normal approach to the exact original west statue.",
+                        "required_equipment": [
+                          "Normal"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:live_west_ufo_statue",
+                        "to": "switch_533_room16:live_west_ufo_rainbow34",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Use original n590 (14,6) to n534 (3,19) retaining UFO. No weight-operated floor or ladder is assumed."
+                      },
+                      {
+                        "from": "switch_533_room16:live_west_ufo_rainbow34",
+                        "to": "switch_533_room16:live_west_ufo_arrival",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: UFO flies and clears only the verified dry F0/linked chain. Take original n534 (3,4) to n533 (39,17) retaining UFO."
+                      },
+                      {
+                        "from": "switch_533_room16:live_west_ufo_arrival",
+                        "to": "switch_533_room16:live_west_ufo_door",
+                        "capability": "switch_533_ufo_top_charge",
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Fire the fully charged left shot on the original switch with stock timing, then enter the actual n325 mirror. No persistent switch opening.",
+                        "water_state": "dry",
+                        "allowed_abilities": [
+                          "UFO"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:live_west_ufo_door",
+                        "to": "switch_533_room16:live_west_ufo_destination",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#west-hub4-stock-timer-ufo: Exact n533 (7,3) to n325 (4,20) with UFO; no AP acknowledgement."
+                      }
+                    ]
+                  }
+                },
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:live_east_ufo_central",
+                        "native_room": 801
+                      },
+                      {
+                        "id": "switch_533_room16:live_east_ufo_statue",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:live_east_ufo_rainbow34",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:live_east_ufo_arrival",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_east_ufo_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_east_ufo_destination",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:live_east_ufo_central"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:live_east_ufo_door"
+                    ],
+                    "sources": [
+                      {
+                        "id": "0x088B6908",
+                        "inventory_id": "room:590/template:0x088B6908",
+                        "source_key": "STATUE:353903",
+                        "node": "switch_533_room16:live_east_ufo_statue",
+                        "renewable": true,
+                        "renewable_evidence": "Permanent statue retouch without consumption: ability_objects.c:sub_080AA588",
+                        "retry_evidence": "dev-docs/generated-statue-live-retry-acceptance.json; repeated statue touch redraws live Completely Random grants without room reset.",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Normal reaches the original east statue from the canonical lower Hub 4 landing and equips UFO."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:live_east_ufo_central",
+                        "to": "switch_533_room16:live_east_ufo_statue",
+                        "room_transition": true,
+                        "items": [
+                          "Rainbow Route North - Hub Connection"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Central mirror (15,4) to canonical lower n590 landing (8,8), then Normal approach to the exact original east statue.",
+                        "required_equipment": [
+                          "Normal"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:live_east_ufo_statue",
+                        "to": "switch_533_room16:live_east_ufo_rainbow34",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Use original n590 (14,6) to n534 (3,19) retaining UFO. No weight-operated floor or ladder is assumed."
+                      },
+                      {
+                        "from": "switch_533_room16:live_east_ufo_rainbow34",
+                        "to": "switch_533_room16:live_east_ufo_arrival",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: UFO flies and clears only the verified dry F0/linked chain. Take original n534 (3,4) to n533 (39,17) retaining UFO."
+                      },
+                      {
+                        "from": "switch_533_room16:live_east_ufo_arrival",
+                        "to": "switch_533_room16:live_east_ufo_door",
+                        "capability": "switch_533_ufo_top_charge",
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Fire the fully charged left shot on the original switch with stock timing, then enter the actual n325 mirror. No persistent switch opening.",
+                        "water_state": "dry",
+                        "allowed_abilities": [
+                          "UFO"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:live_east_ufo_door",
+                        "to": "switch_533_room16:live_east_ufo_destination",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "UFO"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-ufo: Exact n533 (7,3) to n325 (4,20) with UFO; no AP acknowledgement."
+                      }
+                    ]
+                  }
+                },
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:live_bomb_central",
+                        "native_room": 801
+                      },
+                      {
+                        "id": "switch_533_room16:live_bomb_statue",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:live_bomb_rainbow34",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:live_bomb_arrival",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_bomb_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_bomb_destination",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:live_bomb_central"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:live_bomb_door"
+                    ],
+                    "sources": [
+                      {
+                        "id": "0x088B6908",
+                        "inventory_id": "room:590/template:0x088B6908",
+                        "source_key": "STATUE:353903",
+                        "node": "switch_533_room16:live_bomb_statue",
+                        "renewable": true,
+                        "renewable_evidence": "Permanent statue retouch without consumption: ability_objects.c:sub_080AA588",
+                        "retry_evidence": "dev-docs/generated-statue-live-retry-acceptance.json; repeated statue touch redraws live Completely Random grants without room reset.",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: actual east statue grant acquired from canonical lower Hub4 landing."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:live_bomb_central",
+                        "to": "switch_533_room16:live_bomb_statue",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "Normal"
+                        ],
+                        "items": [
+                          "Rainbow Route North - Hub Connection"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: Central mirror (15,4) to canonical lower n590 landing (8,8) and Normal approach to exact east statue."
+                      },
+                      {
+                        "from": "switch_533_room16:live_bomb_statue",
+                        "to": "switch_533_room16:live_bomb_rainbow34",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "Bomb"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: original n590-to-n534 mirror while carrying Bomb."
+                      },
+                      {
+                        "from": "switch_533_room16:live_bomb_rainbow34",
+                        "to": "switch_533_room16:live_bomb_arrival",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "Bomb"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: enter n533 carrying Bomb; no Foley acquisition or restart inferred."
+                      },
+                      {
+                        "from": "switch_533_room16:live_bomb_arrival",
+                        "to": "switch_533_room16:live_bomb_door",
+                        "capability": "switch_533_bomb_placement",
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: place and trigger Bomb, cross the original timed gate, and enter the exact native n325 mirror without a persistent switch event."
+                      },
+                      {
+                        "from": "switch_533_room16:live_bomb_door",
+                        "to": "switch_533_room16:live_bomb_destination",
+                        "room_transition": true,
+                        "required_equipment": [
+                          "Bomb"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#east-hub4-stock-timer-bomb: exact local n325 room visit confirmed; no AP acknowledgement."
+                      }
+                    ]
+                  }
+                },
+                {
+                  "graph": {
+                    "version": 1,
+                    "status": "reviewed",
+                    "access": {
+                      "region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_04"
+                    },
+                    "nodes": [
+                      {
+                        "id": "switch_533_room16:live_normal_541",
+                        "native_room": 541
+                      },
+                      {
+                        "id": "switch_533_room16:live_fire_390",
+                        "native_room": 390
+                      },
+                      {
+                        "id": "switch_533_room16:live_fire_590",
+                        "native_room": 590
+                      },
+                      {
+                        "id": "switch_533_room16:live_fire_534",
+                        "native_room": 534
+                      },
+                      {
+                        "id": "switch_533_room16:live_fire_533",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_fire_533_door",
+                        "native_room": 533
+                      },
+                      {
+                        "id": "switch_533_room16:live_fire_325",
+                        "native_room": 325
+                      }
+                    ],
+                    "starts": [
+                      "switch_533_room16:live_normal_541"
+                    ],
+                    "required_targets": [
+                      "switch_533_room16:live_fire_533_door"
+                    ],
+                    "sources": [
+                      {
+                        "node": "switch_533_room16:live_fire_390",
+                        "inventory_id": "room:390/template:0x088C56B0",
+                        "renewable": true,
+                        "renewable_evidence": "Permanent statue retouch without consumption: ability_objects.c:sub_080AA588",
+                        "retry_evidence": "dev-docs/generated-statue-live-retry-acceptance.json; repeated statue touch redraws live Completely Random grants without room reset.",
+                        "acquisition_evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Actual original n390 statue gives Fire after the independent n541 approach."
+                      }
+                    ],
+                    "routes": [
+                      {
+                        "from": "switch_533_room16:live_normal_541",
+                        "to": "switch_533_room16:live_fire_390",
+                        "required_equipment": [
+                          "Normal"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Ordinary original n541 (3,4) mirror to n390 (14,6), before Fire.",
+                        "room_transition": true
+                      },
+                      {
+                        "from": "switch_533_room16:live_fire_390",
+                        "to": "switch_533_room16:live_fire_590",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Touch the original Mustard Big Switch, then take n390 (8,8) to n590 (9,3). The AP hub authorization and enabled Area Key are independent requirements.",
+                        "room_transition": true,
+                        "items": [
+                          "Mustard Mountain - Hub Connection"
+                        ],
+                        "area_key_items": [
+                          "Mustard Mountain - Area Key"
+                        ]
+                      },
+                      {
+                        "from": "switch_533_room16:live_fire_590",
+                        "to": "switch_533_room16:live_fire_534",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Original n590 (14,6) to n534 (3,19).",
+                        "room_transition": true
+                      },
+                      {
+                        "from": "switch_533_room16:live_fire_534",
+                        "to": "switch_533_room16:live_fire_533",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Original n534 (3,4) to n533 (39,17). This is the third equipped crossing before the stock timed puzzle.",
+                        "room_transition": true
+                      },
+                      {
+                        "from": "switch_533_room16:live_fire_533",
+                        "to": "switch_533_room16:live_fire_533_door",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Release the retained Fire attack from the stock actuator position while retreating left; the delayed flame presses the exact switch and Kirby crosses the closing divider without a timer extension."
+                      },
+                      {
+                        "from": "switch_533_room16:live_fire_533_door",
+                        "to": "switch_533_room16:live_fire_325",
+                        "required_equipment": [
+                          "Fire"
+                        ],
+                        "evidence": "dev-docs/mustard-room15-source-witness.md#stock-mustard-hub-fire: Enter the exact native 325 door as Normal after intentionally discarding Fire beyond the closing gate.",
+                        "room_transition": true,
+                        "loses_equipment": true,
+                        "loss_evidence": "The exact variant presses Select after the last gate crossing, then enters native 325 as Normal without retrieving the dropped star."
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "contract": "mustard_room_4_16_timer",
               "activation": {
                 "source_policy_mode": 2,
@@ -19128,6 +19587,9 @@
           "kind": "block",
           "native_room": 719,
           "exit": "REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "room5_entry": {
               "version": 1,
@@ -20964,6 +21426,9 @@
           "location": "MAJOR_CHEST_OLIVE_OCEAN",
           "kind": "peg",
           "native_room": 816,
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -21333,20 +21798,10 @@
         "location_id": 3961155,
         "bit_index": 203
       },
-      "GOAL_GAME_6_GOAL_2": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      }
+      "GOAL_GAME_6_GOAL_2": "can_fly"
     },
     "exits": {
-      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      }
+      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": "can_fly"
     },
     "traversal": {
       "version": 1,
@@ -21356,6 +21811,9 @@
           "kind": "block",
           "native_room": 825,
           "location": "MINOR_CHEST_MUSIC_NOTE_10",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -22968,6 +23426,9 @@
           "kind": "rope",
           "native_room": 553,
           "location": "MINOR_CHEST_OLIVE_OCEAN_6_16",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "sword_811": {
               "version": 1,
@@ -23600,20 +24061,10 @@
         "location_id": 3961181,
         "bit_index": 95
       },
-      "GOAL_GAME_7_GOAL_1": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      }
+      "GOAL_GAME_7_GOAL_1": "can_fly"
     },
     "exits": {
-      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      }
+      "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE": "can_fly"
     }
   },
   "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_2": {
@@ -24307,6 +24758,9 @@
           "kind": "metal",
           "native_room": 209,
           "exit": "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "bonkers_carry": {
               "version": 1,
@@ -24811,36 +25265,21 @@
     },
     "exits": {
       "REGION_PEPPERMINT_PALACE/ROOM_7_10": {
-        "all": [
-          "can_break_block",
-          {
-            "any": [
-              "can_fly",
-              "can_climb"
-            ]
-          }
+        "any": [
+          "can_fly",
+          "can_climb"
         ]
       },
       "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP": {
-        "all": [
-          "can_break_block",
-          {
-            "any": [
-              "can_fly",
-              "can_climb"
-            ]
-          }
+        "any": [
+          "can_fly",
+          "can_climb"
         ]
       },
       "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY": {
-        "all": [
-          "can_break_block",
-          {
-            "any": [
-              "can_fly",
-              "can_climb"
-            ]
-          }
+        "any": [
+          "can_fly",
+          "can_climb"
         ]
       }
     },
@@ -25127,6 +25566,9 @@
           "kind": "metal",
           "native_room": 228,
           "location": "MINOR_CHEST_PEPPERMINT_PALACE_7_09",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "bonkers_stock_short": {
               "version": 1,
@@ -25869,6 +26311,9 @@
           "kind": "metal",
           "native_room": 229,
           "location": "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_02",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "bonkers_stock_short": {
               "version": 1,
@@ -27667,6 +28112,9 @@
           "kind": "rope",
           "native_room": 217,
           "exit": "REGION_PEPPERMINT_PALACE/ROOM_7_21",
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -28141,6 +28589,9 @@
           "location": "MINOR_CHEST_SPRAY_PAINT_01",
           "kind": "peg",
           "native_room": 221,
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,
@@ -29755,6 +30206,9 @@
           "location": null,
           "kind": "peg",
           "native_room": 401,
+          "enforce_standard_carry_limit_modes": [
+            0
+          ],
           "graphs": {
             "local": {
               "version": 1,

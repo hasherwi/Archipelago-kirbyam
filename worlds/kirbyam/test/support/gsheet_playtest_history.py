@@ -142,6 +142,29 @@ _RESTORED_TARGET_FIELDS: dict[str, dict[str, Any]] = {
 _ADDED_ENFORCE_CARRY: frozenset[str] = frozenset({
     "metal_141_left_forward",
     "metal_141_right_forward",
+    "metal_707_to_712",
+})
+_ADDED_MODE_CARRY: frozenset[str] = frozenset({
+    "bomb_719_room13",
+    "frozen_825_sound_effects",
+    "metal_141_left_reverse",
+    "metal_176_goal2_drink",
+    "metal_205_to_209_top",
+    "metal_228_chest",
+    "metal_229_left1up",
+    "metal_537_beginning_notes",
+    "metal_557_goal1_tomato",
+    "metal_742_lower_to_warp",
+    "metal_742_sparerib",
+    "peg_149_35_18",
+    "peg_221_41_12",
+    "peg_401_28_30",
+    "peg_510_7_7",
+    "peg_816_26_3",
+    "rope_217_6_5",
+    "rope_316_35_5",
+    "rope_553_26_7",
+    "wheel_108_chest",
 })
 
 
@@ -188,13 +211,16 @@ def before_gsheet_playtest_target(row: dict[str, Any]) -> dict[str, Any]:
         }]
         return result
     if (target not in _ADDED_GRAPHS and target not in _ADDED_ADVANCED
-            and target not in _RESTORED_TARGET_FIELDS and target not in _ADDED_ENFORCE_CARRY):
+            and target not in _RESTORED_TARGET_FIELDS and target not in _ADDED_ENFORCE_CARRY
+            and target not in _ADDED_MODE_CARRY):
         return row
     result = deepcopy(row)
     for witness, expected in _ADDED_GRAPHS.get(target, {}).items():
         assert _digest(result["graphs"].pop(witness)) == expected, (target, witness)
     if target in _ADDED_ENFORCE_CARRY:
         assert result.pop("enforce_standard_carry_limit") is True, target
+    if target in _ADDED_MODE_CARRY:
+        assert result.pop("enforce_standard_carry_limit_modes") == [0], target
     if target in _ADDED_ADVANCED:
         adv = result.get("advanced_graphs", [])
         expected_adv = _ADDED_ADVANCED[target]

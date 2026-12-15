@@ -258,6 +258,14 @@ def compute_location_rows() -> tuple[tuple[str, ...], tuple[LocationRow, ...]]:
             adv_candidates.extend(
                 minimal_sufficient_sets(adv_solver, name, adv_nec[name], forbidden=frozenset({dropped}))
             )
+        for route in std_sets:
+            if adv_solver.reaches(name, route):
+                if all(not adv_solver.reaches(name, route - {item}) for item in route):
+                    adv_candidates.append(route)
+                else:
+                    adv_candidates.extend(
+                        minimal_sufficient_sets(adv_solver, name, adv_nec[name], forbidden=adv_solver.all_set - route)
+                    )
         adv_sets = _dedupe_sorted(adv_candidates)
         _verify_minimal(adv_solver, name, adv_sets)
 

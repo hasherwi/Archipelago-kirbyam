@@ -204,6 +204,8 @@ def test_master719_projection_is_reversible_and_current_union_remains_complete()
     restored['graphs']['central_master'] = deepcopy(row['graphs']['central_master'])
     for witness in ('room5_ufo_entry', 'room5_ice_entry', 'room5_smash_entry'):
         restored['graphs'][witness] = deepcopy(row['graphs'][witness])
+    assert 'enforce_standard_carry_limit_modes' not in projected
+    restored['enforce_standard_carry_limit_modes'] = deepcopy(row['enforce_standard_carry_limit_modes'])
     assert restored == row == original
     # The independent current full-catalog pin in test_normal404_evidence and
     # Master source/closure tests still cover all five installed alternatives.

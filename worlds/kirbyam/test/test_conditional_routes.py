@@ -53,6 +53,18 @@ def test_live_statue_route_crossings_match_retail_tile_doors(native_tile_data: N
             assert_retail_tile_path(name, rules.graph(name, index), row.get("exit") or row["region"], native_tile_data)
 
 
+def test_room16_live_statue_crossings_match_retail_tile_doors(native_tile_data: NativeTileData) -> None:
+    _, directed_doors = native_tile_data
+    _, profile = rules.contract("mustard_room_4_16_live_statue")
+    for index in range(len(profile["witnesses"])):
+        graph = rules.graph("mustard_room_4_16_live_statue", index)
+        rooms = {node.key: node.room for node in graph.nodes}
+        for route in graph.routes:
+            crossing = rooms[route.source], rooms[route.target]
+            if crossing[0] != crossing[1]:
+                assert crossing in directed_doors, f"mustard_room_4_16_live_statue[{index}]: missing door {crossing}"
+
+
 def test_retail_tile_path_rejects_an_unaudited_intermediate_room(native_tile_data: NativeTileData) -> None:
     name = "rainbow_wheel_race_west_live_statue"
     row, _ = rules.contract(name)
@@ -81,6 +93,7 @@ def test_retail_tile_path_requires_the_forward_door(native_tile_data: NativeTile
     ("mustard_room_4_16_timer", 1),
     ("mustard_room_4_16_stock_statue_bomb", 1),
     ("mustard_room_4_16_stock_statue_ufo", 2),
+    ("mustard_room_4_16_live_statue", 4),
 ])
 def test_route_contracts_attached_and_validate_once(name: str, count: int) -> None:
     row, profile = rules.contract(name)
@@ -107,14 +120,25 @@ def test_unknown_condition_ability_cannot_be_silently_ignored() -> None:
     ("wrong_existing_region", "Detached"),
     ("ambiguous_fixture_option", "activation"),
     ("nonrepresentable_timer", "activation"),
+    ("live_statue_nonzero_timer", "activation"),
+    ("live_statue_wrong_mode", "activation"),
 ])
 def test_authoring_rejects_ambiguous_or_detached_conditions(mutation: str, match: str) -> None:
-    name = "mustard_room_4_16_timer" if mutation == "nonrepresentable_timer" else "mustard_map_hub4_live_cutter"
+    if mutation == "nonrepresentable_timer":
+        name = "mustard_room_4_16_timer"
+    elif mutation.startswith("live_statue_"):
+        name = "mustard_room_4_16_live_statue"
+    else:
+        name = "mustard_map_hub4_live_cutter"
     row, _ = rules.contract(name)
     bad = deepcopy(row)
     activation = next(profile["activation"] for profile in bad["conditional_routes"] if profile["contract"] == name)
     if mutation == "nonrepresentable_timer":
         activation["source_policy_values"]["room16_switch_timer_frames"] = 65536
+    elif mutation == "live_statue_nonzero_timer":
+        activation["source_policy_values"]["room16_switch_timer_frames"] = 600
+    elif mutation == "live_statue_wrong_mode":
+        activation["live_statue_modes"] = [1]
     elif mutation == "wrong_existing_region":
         activation["source_region"] = "REGION_GAME_START"
     else:

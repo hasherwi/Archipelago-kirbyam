@@ -98,9 +98,11 @@ def assert_generation_contract(
     gating = bool(world.options.ability_gating.value)
     from ..conditional_routes import Room16TimerContract as timer
     source_policy = decoded["slot_data"][player]["enemy_copy_ability_policy"]
-    expected_timer = timer.TIMER_FRAMES if world.options.ability_randomization_mode.value == 2 else 0
-    assert source_policy.get(timer.POLICY_KEY, 0) == expected_timer
-    assert _gate_words(archive, timer.ROM_OFFSET, 2)[player] == expected_timer
+    if world.options.ability_randomization_mode.value == 2:
+        assert source_policy.get(timer.POLICY_KEY) == 0
+    else:
+        assert timer.POLICY_KEY not in source_policy
+    assert _gate_words(archive, timer.ROM_OFFSET, 2)[player] == 0
     gateable = {world.item_name_to_id[f"{name} Ability"] for name in GATEABLE_ENEMY_COPY_ABILITIES}
     inventory = Counter(decoded["precollected_items"][player])
     placed = Counter(item[0] for locations in decoded["locations"].values()
