@@ -41,7 +41,9 @@ EWRAM Layout (0x02000000 - 0x02040000):
     0x02000000 - 0x02040000   EWRAM Region (256 KB)
         ├─ 0x02000000 - 0x0202BFFF   Native game state
         ├─ 0x0203B000 - 0x0203B16F   AP Mailboxes and Copy Room context (368 bytes)
-        └─ Remaining EWRAM (excluding AP mailbox block)
+        ├─ 0x0203B280 - 0x0203B47F   AP EWRAM performance cache (`perf_cache`, max 512 bytes, ROM internal)
+        ├─ 0x0203B480 - 0x0203B487   AP title-screen badge state (`title_badge_state`: `owner_task`, `vram`, ROM internal)
+        └─ Remaining EWRAM (excluding AP mailbox/internal blocks)
 ```
 
 ### Base AP Mailbox Block (0x0203B000 - 0x0203B13B)

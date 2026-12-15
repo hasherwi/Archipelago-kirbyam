@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include "generated_rom_symbols.h"
 #include "perf_cache.h"
+#include "title_badge_runtime_logic.h"
 
 #include "hub_connection_runtime_logic.h"
 #define AP_AREA_BOSS_CODE __attribute__((section(".apareaboss")))
@@ -600,9 +601,10 @@ ap_reward_key_for_chest(const void *chest) {
 #define AP_REWARD_UPLOAD_RING ((volatile struct ApChestTileUpload*)KIRBY_IWRAM_TILE_UPLOAD_RING)
 static AP_REWARD_FX uint16_t ap_reward_local_room(void);
 
-/* TitleStruct's previously unused word at +0x0C owns a native OBJ tile allocation.
- * The title constructor clears it; the title destructor returns the slots.
- * Neither the retail logo nor any Press Start frame is replaced. */
+/* Title-badge VRAM ownership lives in dedicated AP EWRAM rather than TitleStruct
+ * (JP-Rev1 and EU place native sprites[0].tilesVram at TitleStruct +0x0C, and EU
+ * uses +0x04 as a flags bitmask where bit 4 is fade-in rather than a 0/1/2 state).
+ * Neither the retail logo nor any Press Start / language frame is replaced. */
 #define AP_TITLE_NATIVE_MAIN ((void (*)(void))KIRBY_FN_TITLE_SCREEN_MAIN_THUMB)
 #define AP_TITLE_NATIVE_DESTROY ((void (*)(void *))KIRBY_FN_TITLE_SCREEN_DESTROY_THUMB)
 #define AP_TITLE_VRAM_ALLOC ((uint32_t (*)(uint32_t))KIRBY_FN_VRAM_ALLOC_THUMB)
@@ -611,25 +613,37 @@ static AP_REWARD_FX uint16_t ap_reward_local_room(void);
 #define AP_TITLE_BADGE_BANK 15u
 #define AP_TITLE_BADGE_X 200u
 #define AP_TITLE_BADGE_Y 8u
+#define AP_TITLE_BADGE_STATE ((volatile struct ApTitleBadgeState *)KIRBY_TRANSPORT_TITLE_BADGE_STATE)
 
-static inline uint8_t *ap_title_task_data(const void *task) {
+_Static_assert(KIRBY_TRANSPORT_PERF_CACHE + 0x200u <= KIRBY_TRANSPORT_TITLE_BADGE_STATE
+               && KIRBY_TRANSPORT_TITLE_BADGE_STATE + sizeof(struct ApTitleBadgeState) <= 0x02040000u,
+               "Title badge state overlaps perf cache or exceeds EWRAM");
+
+static inline const uint8_t *ap_title_task_data(const void *task) {
     const uint16_t *native = (const uint16_t *)task;
-    return (uint8_t *)(uintptr_t)((native[9] & 0x10u)
+    return (const uint8_t *)(uintptr_t)((native[9] & 0x10u)
         ? 0x02000000u + ((uint32_t)native[3] << 2) : 0x03000000u + native[3]);
 }
 
 AP_REWARD_FX __attribute__((used)) void ap_title_badge_main(void) {
     void *task = *(void *volatile *)KIRBY_IWRAM_CURRENT_TASK;
-    uint8_t *title = ap_title_task_data(task);
-    uint32_t *badge_vram = (uint32_t *)(title + 0x0Cu);
-    if (*(const uint32_t *)(title + 4u) != 0u) {
-        if (*badge_vram == 0u) {
+    uint32_t task_addr = (uint32_t)(uintptr_t)task;
+    const uint8_t *title = ap_title_task_data(task);
+    volatile struct ApTitleBadgeState *state = AP_TITLE_BADGE_STATE;
+    uint32_t frame_counter = *(const uint32_t *)title;
+    ap_title_badge_prepare_frame(state, task_addr, frame_counter);
+    if (ap_title_badge_is_ready(
+            title,
+            KIRBY_TITLE_BADGE_READY_OFFSET,
+            KIRBY_TITLE_BADGE_READY_MASK,
+            KIRBY_TITLE_BADGE_READY_INVERT)) {
+        if (state->vram == 0u) {
             uint8_t head = *AP_REWARD_UPLOAD_HEAD;
             if (ap_reward_tile_queue_available(head, AP_REWARD_UPLOAD_TAIL)) {
                 uint32_t vram = AP_TITLE_VRAM_ALLOC(sizeof(gApTitleBadgeArt) / 32u);
                 if (vram >= 0x06010000u && vram <= 0x06018000u - sizeof(gApTitleBadgeArt)) {
                     /* Same stock bank-F colors as generate_chest_reward_art.py.
-                     * Title glyphs use OBJ bank 0; only the title owns this bank now. */
+                     * Title glyphs use OBJ banks 0..13 across US/EU/JP; bank 15 is free. */
                     static const uint16_t colors[] __attribute__((section(".apstatuefx_data"))) = {
                         0x5EA0, 0x7E80, 0x00D2, 0x01B8, 0x02FE, 0x08BF, 0x025F, 0x0000,
                         0x6E9F, 0x7D40, 0x7FA0, 0x1C96, 0x393B, 0x1262, 0x7FFF, 0x03FF,
@@ -642,7 +656,8 @@ AP_REWARD_FX __attribute__((used)) void ap_title_badge_main(void) {
                     AP_REWARD_UPLOAD_RING[head].destination = vram;
                     AP_REWARD_UPLOAD_RING[head].size = sizeof(gApTitleBadgeArt);
                     *AP_REWARD_UPLOAD_HEAD = (head + 1u) & 63u;
-                    *badge_vram = vram;
+                    state->owner_task = task_addr;
+                    state->vram = vram;
                 }
             }
         } else {
@@ -650,7 +665,7 @@ AP_REWARD_FX __attribute__((used)) void ap_title_badge_main(void) {
             if ((uintptr_t)oam != 0x03008000u) {
                 oam[0] = AP_TITLE_BADGE_Y;
                 oam[1] = (2u << 14) | AP_TITLE_BADGE_X; /* 32x32 square */
-                oam[2] = (AP_TITLE_BADGE_BANK << 12) | ((*badge_vram - 0x06010000u) >> 5);
+                oam[2] = (AP_TITLE_BADGE_BANK << 12) | ((state->vram - 0x06010000u) >> 5);
             }
         }
     }
@@ -658,10 +673,11 @@ AP_REWARD_FX __attribute__((used)) void ap_title_badge_main(void) {
 }
 
 AP_REWARD_FX __attribute__((used)) void ap_title_badge_destroy(void *task) {
-    uint32_t *badge_vram = (uint32_t *)(ap_title_task_data(task) + 0x0Cu);
-    if (*badge_vram != 0u) {
-        AP_TITLE_VRAM_FREE(*badge_vram);
-        *badge_vram = 0u;
+    uint32_t vram = ap_title_badge_take_vram_for_destroy(
+        AP_TITLE_BADGE_STATE,
+        (uint32_t)(uintptr_t)task);
+    if (vram != 0u) {
+        AP_TITLE_VRAM_FREE(vram);
     }
     AP_TITLE_NATIVE_DESTROY(task);
 }

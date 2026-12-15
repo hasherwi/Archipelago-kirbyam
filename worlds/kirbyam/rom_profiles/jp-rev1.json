@@ -64,7 +64,8 @@
     "visual_mailbox": "0x0203B1E0",
     "progress_restore": "0x0203B1F0",
     "receipt_mailbox": "0x0203B200",
-    "perf_cache": "0x0203B280"
+    "perf_cache": "0x0203B280",
+    "title_badge_state": "0x0203B480"
   },
   "ram_native": {
     "ewram": {
@@ -452,6 +453,11 @@
         "symbol": "ap_title_badge_destroy"
       }
     ],
+    "title_badge_ready": {
+      "offset": "0x04",
+      "mask": "0xFFFFFFFF",
+      "invert": false
+    },
     "copy_room_native_calls": [
       {
         "native_function": "save_load_section",
