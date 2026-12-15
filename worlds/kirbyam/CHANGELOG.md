@@ -18,6 +18,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - **Random Starting Mirror:** On by default. The tutorial World Map chest gives you a random usable Central Circle connection. The original Room 1-01 mirror needs its own connection (PR #1156).
 - **More Kirby colors:** 38 new palettes bring the total to 65. Browse the [full color gallery](docs/color-palettes.md) (PR #1135).
 - **More traps and trap control:** Exclude individual trap types. Narcolepsy replaces your current ability with Sleep; Random Teleport sends you to a safe room you can already reach in the seed's logic (Issues #696, #1040 and #1113).
+- **Ionium Lobby Support:** Kirby & The Amazing Mirror now supports [Ionium](https://ap-lobby.ionium.us/) (Issue #902; PR #1219).
 
 ### Improvements
 - **Standardized item, location, room, and Universal Tracker region names (Issue #1150):**
