@@ -1104,8 +1104,11 @@ def test_existing_local_giant_rocky_preserves_native_chest(
 
     from ..traversal_data import room_traversal_graph
     from .test_cutter_progression import _generate
+    from .test_logic_aware_shuffle import _omit_gsheet_playtest_routes
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
     from .test_traversal import policy
+
+    _omit_gsheet_playtest_routes(monkeypatch)
 
     options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, area_keys=0, ability_gating=gating,
                    ability_randomization_mode=1, ability_randomization_no_ability_weight=0,

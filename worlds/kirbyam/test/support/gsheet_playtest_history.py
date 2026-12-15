@@ -71,6 +71,7 @@ _ADDED_GRAPHS: dict[str, dict[str, str]] = {
     },
     "fuse_323": {
         "cannon_entry_crash": "4497413bbfd26d97ec68206465386d44a196e046d715b55b74d7b28a80236045",
+        "central_master": "d519baae91526678542d1abdb8dd0c8d9ca3e92bdef95bc78a5e5e6b9af74a95",
     },
     "bomb_719_room13": {
         "room5_ufo_entry": "6b49f608179a612e65f3c02be63f8bd72f379dc8e1a8b8e60fb8d6e02973c2b1",
@@ -83,6 +84,7 @@ _ADDED_GRAPHS: dict[str, dict[str, str]] = {
     },
     "fuse_827": {
         "upper_entry_crash": "5b0f01c1c8a8150385a853023bfcd06ca8b39643559e60fc8212aaa18d61aa64",
+        "central_master": "c30adc8f24f55c4156af96e9ae14b1f1e96467e7f2210dff40e0931cf70bf26c",
     },
     "metal_205_to_209_top": {
         "short_fixed_bonkers_missile": "7dde1ed53f116a575051fc0e25720294985380cb5653c68ef2ef3c82dc100bf0",
@@ -108,6 +110,76 @@ _ADDED_GRAPHS: dict[str, dict[str, str]] = {
     },
     "fuse_502": {
         "local_crash": "1119fed82fb8a025f5a05a598963ee90b51e44b4a636ce9c5dfd83f48d1ecc9f",
+        "central_master": "d6031180ded8c80a075dc254e292d4fdd5d9ee31197baa0dd17f24609ac6293b",
+    },
+    "metal_141_left_reverse": {
+        "central_master": "d295b18408ad8baab1a37779123afadf3f3aa9fe9b7a2c259f2af302ca716be1",
+    },
+    "metal_708_forward": {
+        "central_master": "eb60ef6dcde8bb3de7ea0beb727683c7b72961025f152d09cce614cff1250efa",
+    },
+    "metal_708_743_main": {
+        "central_master": "fd12eea436394fb037781cbfcd432049e0700b7a7276dc78c5318639bc26bc2f",
+    },
+    "metal_708_743_dead_end": {
+        "central_master": "39d14be0e5480b1acad997a76c1dfccfac9572f01b56322ddf8cbe591f581ed5",
+    },
+    "peg_411_4_3": {
+        "central_master": "fc2d77abf613f74f35508b0c2f24b1c0fd492d0238d93c4d6d558fbfe13e9b9c",
+    },
+    "peg_401_28_30": {
+        "central_master": "6a9b46f8fe3c090c7b99a0c1bd6617248574d993deb1ea60403c7f129ee3c256",
+    },
+    "peg_513_4_7": {
+        "central_master": "d09141432863ad36a17dadd0b44d8ccb3cbcb93c067d412ef25582353fbc089d",
+    },
+    "peg_527_18_13": {
+        "central_master": "e1c114db1828bfe3bbcbfe15a62dc1e17aeb29772fe8cafae5197dc4c4f0c4fb",
+    },
+    "peg_527_56_16": {
+        "central_master": "3434b638faea4c8b0a704cbb36e5683d7a94daab125c0c9e42f2f495d7d6e2b4",
+    },
+    "peg_204_62_4": {
+        "central_master": "ad601c1e53d8661a11ab8c38b372a91e1a87c911899f48ab2fd4e0506e378c8f",
+    },
+    "peg_510_7_7": {
+        "central_master": "fc5d8c1d61784ba9a5cf5d9b6f7efab3c6a8df62b2d5fba506fcf3456e1d7ddf",
+    },
+    "peg_605_12_24": {
+        "central_master": "b31f1ab132f5bcdc8ca03d6e605509195931ebe2de26193fde159da5e5e42162",
+    },
+    "peg_149_35_18": {
+        "central_master": "c2347aeba560266307e106b9b8de5ba2d46f6ac195ee28e3566472df242abbf0",
+    },
+    "peg_221_41_12": {
+        "central_master": "adbc979f16d0aa22c2d34e1573fb7c9b59a65711d10c64805341fee5bf54a32b",
+    },
+    "peg_816_26_3": {
+        "central_master": "dd8dc3b808c2d2a065c76f1385fc1689cf927b58f17e064f326b7d6f32f9131c",
+    },
+    "rope_143_23_14": {
+        "central_master": "7461a79e80fb9a0fe1e3cc9e54fdcce698e7d7a4eba7fda4da8c4482b2366581",
+    },
+    "rope_227_20_12": {
+        "central_master": "08782a92e0592e1b6fc4349c9e13255b84b7f07da788ae93626195703d1a6837",
+    },
+    "rope_228_11_21": {
+        "central_master": "fed692d45d9e9f38b926cd73d137fdb3128c75173593eea3967dbbd4baad0a93",
+    },
+    "rope_217_6_5": {
+        "central_master": "06f1527ddf4b14ed471f12238cdcfe67284d3005ec7c6b43c98c75770c5f9628",
+    },
+    "rope_316_35_5": {
+        "central_master": "45ab0dcd586a46bc7cb10a754dd479eecb510d4ec047616865427516a0345e99",
+    },
+    "rope_553_26_7": {
+        "central_master": "7258104b7203818ed90737544156944127221a3d877d1e9c2bab64b30c28ec85",
+    },
+    "fuse_126": {
+        "central_master": "52389674b01710401e2b1bcfef0a0cc68222b562f160b3e1bcf4164ed21883ac",
+    },
+    "bomb_402_candy_chest": {
+        "central_master": "ecec24cb02b10e8d8110120746d2eb60504db4367da3ec9cffed896e8c8e8301",
     },
 }
 
@@ -248,3 +320,43 @@ def rooms_before_gsheet_playtest(rooms: dict[str, Any]) -> dict[str, Any]:
             if "targets" in sub_trav:
                 sub_trav["targets"] = [before_gsheet_playtest_target(row) for row in sub_trav["targets"]]
     return result
+
+
+EXPANDED_CENTRAL_MASTER_TARGETS: frozenset[str] = frozenset({
+    "metal_141_left_reverse",
+    "metal_708_forward",
+    "metal_708_743_main",
+    "metal_708_743_dead_end",
+    "peg_411_4_3",
+    "peg_401_28_30",
+    "peg_513_4_7",
+    "peg_527_18_13",
+    "peg_527_56_16",
+    "peg_204_62_4",
+    "peg_510_7_7",
+    "peg_605_12_24",
+    "peg_149_35_18",
+    "peg_221_41_12",
+    "peg_816_26_3",
+    "rope_143_23_14",
+    "rope_227_20_12",
+    "rope_228_11_21",
+    "rope_217_6_5",
+    "rope_316_35_5",
+    "rope_553_26_7",
+    "fuse_126",
+    "fuse_827",
+    "fuse_502",
+    "fuse_323",
+    "bomb_402_candy_chest",
+})
+
+
+def omit_expanded_central_master_routes(monkeypatch: Any) -> None:
+    """Replay pre-expansion minimal-fill fixtures without the 26 later central_master routes."""
+    from ...traversal_data import room_traversal_targets
+    from ...traversal_rules import extra_traversal_targets
+
+    for row in (*extra_traversal_targets(), *room_traversal_targets("peg")):
+        if row["id"] in EXPANDED_CENTRAL_MASTER_TARGETS and "central_master" in row["graphs"]:
+            monkeypatch.delitem(row["graphs"], "central_master")

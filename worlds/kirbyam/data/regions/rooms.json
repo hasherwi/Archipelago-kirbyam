@@ -4643,6 +4643,131 @@
                 "source_key": "HOT_HEAD",
                 "ability": "Crash"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "fuse_126_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "fuse_126_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "fuse_126_master:south_hub",
+                  "native_room": 194
+                },
+                {
+                  "id": "fuse_126_master:room25",
+                  "native_room": 137
+                },
+                {
+                  "id": "fuse_126_master:room24",
+                  "native_room": 136
+                },
+                {
+                  "id": "fuse_126_master:arrival",
+                  "native_room": 126
+                },
+                {
+                  "id": "fuse_126_master:pose",
+                  "native_room": 126
+                },
+                {
+                  "id": "fuse_126_master:target",
+                  "native_room": 126
+                }
+              ],
+              "starts": [
+                "fuse_126_master:central_entry"
+              ],
+              "required_targets": [
+                "fuse_126_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "fuse_126_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "fuse_126_master:central_entry",
+                  "to": "fuse_126_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "fuse_126_master:stand",
+                  "to": "fuse_126_master:south_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->194) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Rainbow Route South - Hub Connection"
+                  ]
+                },
+                {
+                  "from": "fuse_126_master:south_hub",
+                  "to": "fuse_126_master:room25",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (194->137) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_126_master:room25",
+                  "to": "fuse_126_master:room24",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (137->136) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_126_master:room24",
+                  "to": "fuse_126_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (136->126) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_126_master:arrival",
+                  "to": "fuse_126_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (126->126) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "fuse_126_master:pose",
+                  "to": "fuse_126_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (126->126) without losing Master (#1058 Sheet).",
+                  "capability": "fuse_master_ignite"
+                }
+              ]
             }
           }
         }
@@ -7561,6 +7686,118 @@
               "required_targets": [
                 "metal_141:lower_return"
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "metal_141_left_reverse_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_141_left_reverse_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_141_left_reverse_master:east_hub",
+                  "native_room": 190
+                },
+                {
+                  "id": "metal_141_left_reverse_master:room42",
+                  "native_room": 143
+                },
+                {
+                  "id": "metal_141_left_reverse_master:arrival",
+                  "native_room": 141
+                },
+                {
+                  "id": "metal_141_left_reverse_master:pose",
+                  "native_room": 141
+                },
+                {
+                  "id": "metal_141_left_reverse_master:lower_return",
+                  "native_room": 141
+                }
+              ],
+              "starts": [
+                "metal_141_left_reverse_master:central_entry"
+              ],
+              "required_targets": [
+                "metal_141_left_reverse_master:lower_return"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "metal_141_left_reverse_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_141_left_reverse_master:central_entry",
+                  "to": "metal_141_left_reverse_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_141_left_reverse_master:stand",
+                  "to": "metal_141_left_reverse_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->190) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Rainbow Route East - Hub Connection"
+                  ]
+                },
+                {
+                  "from": "metal_141_left_reverse_master:east_hub",
+                  "to": "metal_141_left_reverse_master:room42",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (190->143) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_141_left_reverse_master:room42",
+                  "to": "metal_141_left_reverse_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (143->141) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_141_left_reverse_master:arrival",
+                  "to": "metal_141_left_reverse_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (141->141) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_141_left_reverse_master:pose",
+                  "to": "metal_141_left_reverse_master:lower_return",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (141->141) without losing Master (#1058 Sheet).",
+                  "capability": "metal_master_slash"
+                }
+              ]
             }
           }
         }
@@ -7874,6 +8111,105 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "rope_143_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_143_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_143_master:east_hub",
+                  "native_room": 190
+                },
+                {
+                  "id": "rope_143_master:arrival",
+                  "native_room": 143
+                },
+                {
+                  "id": "rope_143_master:pose",
+                  "native_room": 143
+                },
+                {
+                  "id": "rope_143_master:target",
+                  "native_room": 143
+                }
+              ],
+              "starts": [
+                "rope_143_master:central_entry"
+              ],
+              "required_targets": [
+                "rope_143_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "rope_143_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "rope_143_master:central_entry",
+                  "to": "rope_143_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_143_master:stand",
+                  "to": "rope_143_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->190) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Rainbow Route East - Hub Connection"
+                  ]
+                },
+                {
+                  "from": "rope_143_master:east_hub",
+                  "to": "rope_143_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (190->143) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_143_master:arrival",
+                  "to": "rope_143_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (143->143) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_143_master:pose",
+                  "to": "rope_143_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (143->143) without losing Master (#1058 Sheet).",
+                  "capability": "rope_master_slash"
+                }
+              ]
             }
           }
         }
@@ -8572,6 +8908,121 @@
                   "evidence": "Controller witness SHA-256 9ea3ec9f8a14acf850130dbd45eeb0584fcad682242ce52e2d69c5a52c1737a0: Right+B across F5 (36\u201337,23) in the dry corridor; both tiles cleared, continuously equipped at 2 HP. After the west wall, cross the upper shaft below spikes and take n708 (43,2) to n706 lower (40,296.996)."
                 }
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "metal_708_forward_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_708_forward_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_708_forward_master:moonlight_hub",
+                  "native_room": 790
+                },
+                {
+                  "id": "metal_708_forward_master:room740",
+                  "native_room": 740
+                },
+                {
+                  "id": "metal_708_forward_master:arrival",
+                  "native_room": 708
+                },
+                {
+                  "id": "metal_708_forward_master:pose",
+                  "native_room": 708
+                },
+                {
+                  "id": "metal_708_forward_master:target",
+                  "native_room": 708
+                }
+              ],
+              "starts": [
+                "metal_708_forward_master:central_entry"
+              ],
+              "required_targets": [
+                "metal_708_forward_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "metal_708_forward_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_708_forward_master:central_entry",
+                  "to": "metal_708_forward_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_708_forward_master:stand",
+                  "to": "metal_708_forward_master:moonlight_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->790) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Moonlight Mansion - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Moonlight Mansion - Area Key"
+                  ]
+                },
+                {
+                  "from": "metal_708_forward_master:moonlight_hub",
+                  "to": "metal_708_forward_master:room740",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (790->740) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_708_forward_master:room740",
+                  "to": "metal_708_forward_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (740->708) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_708_forward_master:arrival",
+                  "to": "metal_708_forward_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (708->708) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_708_forward_master:pose",
+                  "to": "metal_708_forward_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (708->708) without losing Master (#1058 Sheet).",
+                  "capability": "metal_master_slash"
+                }
+              ]
             }
           }
         }
@@ -8872,6 +9323,121 @@
                   "evidence": "Controller witness SHA-256 9ea3ec9f8a14acf850130dbd45eeb0584fcad682242ce52e2d69c5a52c1737a0: Right+B across F5 (36\u201337,23) in the dry corridor; both tiles cleared, continuously equipped at 2 HP. After the west wall, drop to the right bank, clear the two right F1s, then Left+B from x502 hits C and outruns the divider. Cancel Missile on the left and take (22,28) into n743 main at (88,40.996). Does not prove the lever."
                 }
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "metal_708_743_main_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_708_743_main_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_708_743_main_master:moonlight_hub",
+                  "native_room": 790
+                },
+                {
+                  "id": "metal_708_743_main_master:room740",
+                  "native_room": 740
+                },
+                {
+                  "id": "metal_708_743_main_master:arrival",
+                  "native_room": 708
+                },
+                {
+                  "id": "metal_708_743_main_master:pose",
+                  "native_room": 708
+                },
+                {
+                  "id": "metal_708_743_main_master:target",
+                  "native_room": 708
+                }
+              ],
+              "starts": [
+                "metal_708_743_main_master:central_entry"
+              ],
+              "required_targets": [
+                "metal_708_743_main_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "metal_708_743_main_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_708_743_main_master:central_entry",
+                  "to": "metal_708_743_main_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_708_743_main_master:stand",
+                  "to": "metal_708_743_main_master:moonlight_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->790) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Moonlight Mansion - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Moonlight Mansion - Area Key"
+                  ]
+                },
+                {
+                  "from": "metal_708_743_main_master:moonlight_hub",
+                  "to": "metal_708_743_main_master:room740",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (790->740) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_708_743_main_master:room740",
+                  "to": "metal_708_743_main_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (740->708) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_708_743_main_master:arrival",
+                  "to": "metal_708_743_main_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (708->708) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_708_743_main_master:pose",
+                  "to": "metal_708_743_main_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (708->708) without losing Master (#1058 Sheet).",
+                  "capability": "metal_master_slash"
+                }
+              ]
             }
           }
         },
@@ -9107,6 +9673,121 @@
                     "Normal"
                   ],
                   "evidence": "Controller witness SHA-256 f6790833e54b868e9ccf2eef96aaee989389c6bf0e3a86965cde7d6d26618edb: Normal slides through right F1s and triggers C, stays right of both closing tiles, and enters n708 (28,28) -> n743 dead end (184,40.996) at 2 HP. Not C main."
+                }
+              ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "metal_708_743_dead_end_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_708_743_dead_end_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "metal_708_743_dead_end_master:moonlight_hub",
+                  "native_room": 790
+                },
+                {
+                  "id": "metal_708_743_dead_end_master:room740",
+                  "native_room": 740
+                },
+                {
+                  "id": "metal_708_743_dead_end_master:arrival",
+                  "native_room": 708
+                },
+                {
+                  "id": "metal_708_743_dead_end_master:pose",
+                  "native_room": 708
+                },
+                {
+                  "id": "metal_708_743_dead_end_master:target",
+                  "native_room": 708
+                }
+              ],
+              "starts": [
+                "metal_708_743_dead_end_master:central_entry"
+              ],
+              "required_targets": [
+                "metal_708_743_dead_end_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "metal_708_743_dead_end_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "metal_708_743_dead_end_master:central_entry",
+                  "to": "metal_708_743_dead_end_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_708_743_dead_end_master:stand",
+                  "to": "metal_708_743_dead_end_master:moonlight_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->790) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Moonlight Mansion - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Moonlight Mansion - Area Key"
+                  ]
+                },
+                {
+                  "from": "metal_708_743_dead_end_master:moonlight_hub",
+                  "to": "metal_708_743_dead_end_master:room740",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (790->740) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_708_743_dead_end_master:room740",
+                  "to": "metal_708_743_dead_end_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (740->708) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "metal_708_743_dead_end_master:arrival",
+                  "to": "metal_708_743_dead_end_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (708->708) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "metal_708_743_dead_end_master:pose",
+                  "to": "metal_708_743_dead_end_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (708->708) without losing Master (#1058 Sheet).",
+                  "capability": "metal_master_slash"
                 }
               ]
             }
@@ -12002,6 +12683,173 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_149_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_149_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_149_master:east_hub",
+                  "native_room": 190
+                },
+                {
+                  "id": "peg_149_master:room42",
+                  "native_room": 143
+                },
+                {
+                  "id": "peg_149_master:room17",
+                  "native_room": 145
+                },
+                {
+                  "id": "peg_149_master:room18",
+                  "native_room": 146
+                },
+                {
+                  "id": "peg_149_master:room14",
+                  "native_room": 147
+                },
+                {
+                  "id": "peg_149_master:room19",
+                  "native_room": 148
+                },
+                {
+                  "id": "peg_149_master:arrival",
+                  "native_room": 149
+                },
+                {
+                  "id": "peg_149_master:pose",
+                  "native_room": 149
+                },
+                {
+                  "id": "peg_149_master:target",
+                  "native_room": 149
+                }
+              ],
+              "starts": [
+                "peg_149_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_149_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_149_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_149_master:central_entry",
+                  "to": "peg_149_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_149_master:stand",
+                  "to": "peg_149_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->190) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Rainbow Route East - Hub Connection"
+                  ]
+                },
+                {
+                  "from": "peg_149_master:east_hub",
+                  "to": "peg_149_master:room42",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (190->143) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_149_master:room42",
+                  "to": "peg_149_master:room17",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (143->145) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "area_key_items": [
+                    "Moonlight Mansion - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_149_master:room17",
+                  "to": "peg_149_master:room18",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (145->146) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_149_master:room18",
+                  "to": "peg_149_master:room14",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (146->147) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_149_master:room14",
+                  "to": "peg_149_master:room19",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (147->148) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_149_master:room19",
+                  "to": "peg_149_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (148->149) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_149_master:arrival",
+                  "to": "peg_149_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (149->149) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_149_master:pose",
+                  "to": "peg_149_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (149->149) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -13726,6 +14574,147 @@
               "required_targets": [
                 "target"
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_510_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_510_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_510_master:cabbage_west_hub",
+                  "native_room": 592
+                },
+                {
+                  "id": "peg_510_master:room12",
+                  "native_room": 528
+                },
+                {
+                  "id": "peg_510_master:room13",
+                  "native_room": 513
+                },
+                {
+                  "id": "peg_510_master:room08",
+                  "native_room": 509
+                },
+                {
+                  "id": "peg_510_master:arrival",
+                  "native_room": 510
+                },
+                {
+                  "id": "peg_510_master:pose",
+                  "native_room": 510
+                },
+                {
+                  "id": "peg_510_master:target",
+                  "native_room": 510
+                }
+              ],
+              "starts": [
+                "peg_510_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_510_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_510_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_510_master:central_entry",
+                  "to": "peg_510_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_510_master:stand",
+                  "to": "peg_510_master:cabbage_west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->592) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern West - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_510_master:cabbage_west_hub",
+                  "to": "peg_510_master:room12",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (592->528) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_510_master:room12",
+                  "to": "peg_510_master:room13",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (528->513) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_510_master:room13",
+                  "to": "peg_510_master:room08",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (513->509) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_510_master:room08",
+                  "to": "peg_510_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (509->510) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_510_master:arrival",
+                  "to": "peg_510_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (510->510) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_510_master:pose",
+                  "to": "peg_510_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (510->510) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -14403,6 +15392,121 @@
               "graph_parts": [
                 "cabbage_513_528_rocky"
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_513_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_513_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_513_master:cabbage_west_hub",
+                  "native_room": 592
+                },
+                {
+                  "id": "peg_513_master:room12",
+                  "native_room": 528
+                },
+                {
+                  "id": "peg_513_master:arrival",
+                  "native_room": 513
+                },
+                {
+                  "id": "peg_513_master:pose",
+                  "native_room": 513
+                },
+                {
+                  "id": "peg_513_master:target",
+                  "native_room": 513
+                }
+              ],
+              "starts": [
+                "peg_513_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_513_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_513_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_513_master:central_entry",
+                  "to": "peg_513_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_513_master:stand",
+                  "to": "peg_513_master:cabbage_west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->592) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern West - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_513_master:cabbage_west_hub",
+                  "to": "peg_513_master:room12",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (592->528) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_513_master:room12",
+                  "to": "peg_513_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (528->513) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_513_master:arrival",
+                  "to": "peg_513_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (513->513) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_513_master:pose",
+                  "to": "peg_513_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (513->513) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -14916,6 +16020,121 @@
               "graph_parts": [
                 "cabbage_513_528_rocky"
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_527_56_16_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_527_56_16_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_527_56_16_master:cabbage_west_hub",
+                  "native_room": 592
+                },
+                {
+                  "id": "peg_527_56_16_master:room12",
+                  "native_room": 528
+                },
+                {
+                  "id": "peg_527_56_16_master:arrival",
+                  "native_room": 527
+                },
+                {
+                  "id": "peg_527_56_16_master:pose",
+                  "native_room": 527
+                },
+                {
+                  "id": "peg_527_56_16_master:target",
+                  "native_room": 527
+                }
+              ],
+              "starts": [
+                "peg_527_56_16_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_527_56_16_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_527_56_16_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_527_56_16_master:central_entry",
+                  "to": "peg_527_56_16_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_527_56_16_master:stand",
+                  "to": "peg_527_56_16_master:cabbage_west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->592) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern West - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_527_56_16_master:cabbage_west_hub",
+                  "to": "peg_527_56_16_master:room12",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (592->528) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_527_56_16_master:room12",
+                  "to": "peg_527_56_16_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (528->527) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_527_56_16_master:arrival",
+                  "to": "peg_527_56_16_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (527->527) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_527_56_16_master:pose",
+                  "to": "peg_527_56_16_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (527->527) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         },
@@ -15331,6 +16550,121 @@
               ],
               "graph_parts": [
                 "cabbage_513_528_rocky"
+              ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_527_18_13_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_527_18_13_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_527_18_13_master:cabbage_west_hub",
+                  "native_room": 592
+                },
+                {
+                  "id": "peg_527_18_13_master:room12",
+                  "native_room": 528
+                },
+                {
+                  "id": "peg_527_18_13_master:arrival",
+                  "native_room": 527
+                },
+                {
+                  "id": "peg_527_18_13_master:pose",
+                  "native_room": 527
+                },
+                {
+                  "id": "peg_527_18_13_master:target",
+                  "native_room": 527
+                }
+              ],
+              "starts": [
+                "peg_527_18_13_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_527_18_13_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_527_18_13_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_527_18_13_master:central_entry",
+                  "to": "peg_527_18_13_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_527_18_13_master:stand",
+                  "to": "peg_527_18_13_master:cabbage_west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->592) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern West - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_527_18_13_master:cabbage_west_hub",
+                  "to": "peg_527_18_13_master:room12",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (592->528) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_527_18_13_master:room12",
+                  "to": "peg_527_18_13_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (528->527) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_527_18_13_master:arrival",
+                  "to": "peg_527_18_13_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (527->527) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_527_18_13_master:pose",
+                  "to": "peg_527_18_13_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (527->527) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
               ]
             }
           }
@@ -17411,6 +18745,163 @@
                   "id": "0x088C3DEC"
                 }
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "rope_316_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_316_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_316_master:north_hub",
+                  "native_room": 590
+                },
+                {
+                  "id": "rope_316_master:mustard_hub",
+                  "native_room": 390
+                },
+                {
+                  "id": "rope_316_master:room04",
+                  "native_room": 304
+                },
+                {
+                  "id": "rope_316_master:room05",
+                  "native_room": 321
+                },
+                {
+                  "id": "rope_316_master:room06",
+                  "native_room": 308
+                },
+                {
+                  "id": "rope_316_master:arrival",
+                  "native_room": 316
+                },
+                {
+                  "id": "rope_316_master:pose",
+                  "native_room": 316
+                },
+                {
+                  "id": "rope_316_master:target",
+                  "native_room": 316
+                }
+              ],
+              "starts": [
+                "rope_316_master:central_entry"
+              ],
+              "required_targets": [
+                "rope_316_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "rope_316_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "rope_316_master:central_entry",
+                  "to": "rope_316_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_316_master:stand",
+                  "to": "rope_316_master:north_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->590) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Rainbow Route North - Hub Connection"
+                  ]
+                },
+                {
+                  "from": "rope_316_master:north_hub",
+                  "to": "rope_316_master:mustard_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (590->390) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Mustard Mountain - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Mustard Mountain - Area Key"
+                  ]
+                },
+                {
+                  "from": "rope_316_master:mustard_hub",
+                  "to": "rope_316_master:room04",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (390->304) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_316_master:room04",
+                  "to": "rope_316_master:room05",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (304->321) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_316_master:room05",
+                  "to": "rope_316_master:room06",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (321->308) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_316_master:room06",
+                  "to": "rope_316_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (308->316) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_316_master:arrival",
+                  "to": "rope_316_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (316->316) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_316_master:pose",
+                  "to": "rope_316_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (316->316) without losing Master (#1058 Sheet).",
+                  "capability": "rope_master_slash"
+                }
+              ]
             }
           }
         }
@@ -17597,6 +19088,202 @@
                         "Normal"
                       ],
                       "evidence": "#1043: Normal Kirby enters cannon 0x88c5124 before fuse burns down and lands in Room 300 (ab=0)."
+                    }
+                  ]
+                },
+                "central_master": {
+                  "version": 1,
+                  "status": "reviewed",
+                  "access": {
+                    "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+                  },
+                  "nodes": [
+                    {
+                      "id": "fuse_323_master:central_entry",
+                      "native_room": 801
+                    },
+                    {
+                      "id": "fuse_323_master:stand",
+                      "native_room": 801
+                    },
+                    {
+                      "id": "fuse_323_master:north_hub",
+                      "native_room": 590
+                    },
+                    {
+                      "id": "fuse_323_master:mustard_hub",
+                      "native_room": 390
+                    },
+                    {
+                      "id": "fuse_323_master:room04",
+                      "native_room": 304
+                    },
+                    {
+                      "id": "fuse_323_master:room05",
+                      "native_room": 321
+                    },
+                    {
+                      "id": "fuse_323_master:room06",
+                      "native_room": 308
+                    },
+                    {
+                      "id": "fuse_323_master:room10",
+                      "native_room": 316
+                    },
+                    {
+                      "id": "fuse_323_master:room11",
+                      "native_room": 322
+                    },
+                    {
+                      "id": "fuse_323_master:room12",
+                      "native_room": 315
+                    },
+                    {
+                      "id": "fuse_323_master:arrival",
+                      "native_room": 323
+                    },
+                    {
+                      "id": "fuse_323_master:pose",
+                      "native_room": 323
+                    },
+                    {
+                      "id": "fuse_323_master:target",
+                      "native_room": 323
+                    }
+                  ],
+                  "starts": [
+                    "fuse_323_master:central_entry"
+                  ],
+                  "required_targets": [
+                    "fuse_323_master:target"
+                  ],
+                  "sources": [
+                    {
+                      "id": "0x088B4C88",
+                      "node": "fuse_323_master:stand",
+                      "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                      "items": [
+                        "Post-clear Central return available"
+                      ],
+                      "renewable": false,
+                      "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                    }
+                  ],
+                  "routes": [
+                    {
+                      "from": "fuse_323_master:central_entry",
+                      "to": "fuse_323_master:stand",
+                      "required_equipment": [
+                        "Normal"
+                      ],
+                      "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                    },
+                    {
+                      "from": "fuse_323_master:stand",
+                      "to": "fuse_323_master:north_hub",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (801->590) without losing Master (#1058 Sheet).",
+                      "room_transition": true,
+                      "items": [
+                        "Rainbow Route North - Hub Connection"
+                      ]
+                    },
+                    {
+                      "from": "fuse_323_master:north_hub",
+                      "to": "fuse_323_master:mustard_hub",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (590->390) without losing Master (#1058 Sheet).",
+                      "room_transition": true,
+                      "items": [
+                        "Mustard Mountain - Hub Connection"
+                      ],
+                      "area_key_items": [
+                        "Mustard Mountain - Area Key"
+                      ]
+                    },
+                    {
+                      "from": "fuse_323_master:mustard_hub",
+                      "to": "fuse_323_master:room04",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (390->304) without losing Master (#1058 Sheet).",
+                      "room_transition": true
+                    },
+                    {
+                      "from": "fuse_323_master:room04",
+                      "to": "fuse_323_master:room05",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (304->321) without losing Master (#1058 Sheet).",
+                      "room_transition": true
+                    },
+                    {
+                      "from": "fuse_323_master:room05",
+                      "to": "fuse_323_master:room06",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (321->308) without losing Master (#1058 Sheet).",
+                      "room_transition": true
+                    },
+                    {
+                      "from": "fuse_323_master:room06",
+                      "to": "fuse_323_master:room10",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (308->316) without losing Master (#1058 Sheet).",
+                      "room_transition": true
+                    },
+                    {
+                      "from": "fuse_323_master:room10",
+                      "to": "fuse_323_master:room11",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (316->322) without losing Master (#1058 Sheet).",
+                      "room_transition": true
+                    },
+                    {
+                      "from": "fuse_323_master:room11",
+                      "to": "fuse_323_master:room12",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (322->315) without losing Master (#1058 Sheet).",
+                      "room_transition": true
+                    },
+                    {
+                      "from": "fuse_323_master:room12",
+                      "to": "fuse_323_master:arrival",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (315->323) without losing Master (#1058 Sheet).",
+                      "room_transition": true
+                    },
+                    {
+                      "from": "fuse_323_master:arrival",
+                      "to": "fuse_323_master:pose",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (323->323) without losing Master (#1058 Sheet)."
+                    },
+                    {
+                      "from": "fuse_323_master:pose",
+                      "to": "fuse_323_master:target",
+                      "required_equipment": [
+                        "Master"
+                      ],
+                      "evidence": "Carry Central Master forward (323->323) without losing Master (#1058 Sheet).",
+                      "capability": "fuse_master_ignite"
                     }
                   ]
                 }
@@ -21725,6 +23412,179 @@
               "access": {
                 "region": "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_816_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_816_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_816_master:cabbage_east_hub",
+                  "native_room": 191
+                },
+                {
+                  "id": "peg_816_master:olive_hub",
+                  "native_room": 890
+                },
+                {
+                  "id": "peg_816_master:room06",
+                  "native_room": 811
+                },
+                {
+                  "id": "peg_816_master:room09",
+                  "native_room": 830
+                },
+                {
+                  "id": "peg_816_master:room13",
+                  "native_room": 810
+                },
+                {
+                  "id": "peg_816_master:room14",
+                  "native_room": 802
+                },
+                {
+                  "id": "peg_816_master:arrival",
+                  "native_room": 816
+                },
+                {
+                  "id": "peg_816_master:pose",
+                  "native_room": 816
+                },
+                {
+                  "id": "peg_816_master:target",
+                  "native_room": 816
+                }
+              ],
+              "starts": [
+                "peg_816_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_816_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_816_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_816_master:central_entry",
+                  "to": "peg_816_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_816_master:stand",
+                  "to": "peg_816_master:cabbage_east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->191) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_816_master:cabbage_east_hub",
+                  "to": "peg_816_master:olive_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (191->890) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Olive Ocean - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Olive Ocean - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_816_master:olive_hub",
+                  "to": "peg_816_master:room06",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (890->811) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_816_master:room06",
+                  "to": "peg_816_master:room09",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (811->830) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_816_master:room09",
+                  "to": "peg_816_master:room13",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (830->810) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_816_master:room13",
+                  "to": "peg_816_master:room14",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (810->802) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_816_master:room14",
+                  "to": "peg_816_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (802->816) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_816_master:arrival",
+                  "to": "peg_816_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (816->816) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_816_master:pose",
+                  "to": "peg_816_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (816->816) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -23175,6 +25035,153 @@
                   "evidence": "#1043: Normal Kirby drops straight into cannon 0x88cd65c and lands in Room 133 (ab=0)."
                 }
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "fuse_827_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "fuse_827_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "fuse_827_master:cabbage_east_hub",
+                  "native_room": 191
+                },
+                {
+                  "id": "fuse_827_master:olive_hub",
+                  "native_room": 890
+                },
+                {
+                  "id": "fuse_827_master:room04",
+                  "native_room": 823
+                },
+                {
+                  "id": "fuse_827_master:room08",
+                  "native_room": 828
+                },
+                {
+                  "id": "fuse_827_master:arrival",
+                  "native_room": 827
+                },
+                {
+                  "id": "fuse_827_master:pose",
+                  "native_room": 827
+                },
+                {
+                  "id": "fuse_827_master:target",
+                  "native_room": 827
+                }
+              ],
+              "starts": [
+                "fuse_827_master:central_entry"
+              ],
+              "required_targets": [
+                "fuse_827_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "fuse_827_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "fuse_827_master:central_entry",
+                  "to": "fuse_827_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "fuse_827_master:stand",
+                  "to": "fuse_827_master:cabbage_east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->191) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "fuse_827_master:cabbage_east_hub",
+                  "to": "fuse_827_master:olive_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (191->890) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Olive Ocean - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Olive Ocean - Area Key"
+                  ]
+                },
+                {
+                  "from": "fuse_827_master:olive_hub",
+                  "to": "fuse_827_master:room04",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (890->823) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_827_master:room04",
+                  "to": "fuse_827_master:room08",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (823->828) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_827_master:room08",
+                  "to": "fuse_827_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (828->827) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_827_master:arrival",
+                  "to": "fuse_827_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (827->827) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "fuse_827_master:pose",
+                  "to": "fuse_827_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (827->827) without losing Master (#1058 Sheet).",
+                  "capability": "fuse_master_ignite"
+                }
+              ]
             }
           }
         }
@@ -23781,6 +25788,166 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "rope_553_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_553_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_553_master:cabbage_east_hub",
+                  "native_room": 191
+                },
+                {
+                  "id": "rope_553_master:olive_hub",
+                  "native_room": 890
+                },
+                {
+                  "id": "rope_553_master:room06",
+                  "native_room": 811
+                },
+                {
+                  "id": "rope_553_master:room07",
+                  "native_room": 551
+                },
+                {
+                  "id": "rope_553_master:room15",
+                  "native_room": 815
+                },
+                {
+                  "id": "rope_553_master:arrival",
+                  "native_room": 553
+                },
+                {
+                  "id": "rope_553_master:pose",
+                  "native_room": 553
+                },
+                {
+                  "id": "rope_553_master:target",
+                  "native_room": 553
+                }
+              ],
+              "starts": [
+                "rope_553_master:central_entry"
+              ],
+              "required_targets": [
+                "rope_553_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "rope_553_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "rope_553_master:central_entry",
+                  "to": "rope_553_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_553_master:stand",
+                  "to": "rope_553_master:cabbage_east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->191) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "rope_553_master:cabbage_east_hub",
+                  "to": "rope_553_master:olive_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (191->890) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Olive Ocean - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Olive Ocean - Area Key"
+                  ]
+                },
+                {
+                  "from": "rope_553_master:olive_hub",
+                  "to": "rope_553_master:room06",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (890->811) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_553_master:room06",
+                  "to": "rope_553_master:room07",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (811->551) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_553_master:room07",
+                  "to": "rope_553_master:room15",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (551->815) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_553_master:room15",
+                  "to": "rope_553_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (815->553) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_553_master:arrival",
+                  "to": "rope_553_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (553->553) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_553_master:pose",
+                  "to": "rope_553_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (553->553) without losing Master (#1058 Sheet).",
+                  "capability": "rope_master_slash"
+                }
+              ]
             }
           }
         }
@@ -24584,6 +26751,121 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "rope_227_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_227_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_227_master:east_hub",
+                  "native_room": 290
+                },
+                {
+                  "id": "rope_227_master:room05",
+                  "native_room": 210
+                },
+                {
+                  "id": "rope_227_master:arrival",
+                  "native_room": 227
+                },
+                {
+                  "id": "rope_227_master:pose",
+                  "native_room": 227
+                },
+                {
+                  "id": "rope_227_master:target",
+                  "native_room": 227
+                }
+              ],
+              "starts": [
+                "rope_227_master:central_entry"
+              ],
+              "required_targets": [
+                "rope_227_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "rope_227_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "rope_227_master:central_entry",
+                  "to": "rope_227_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_227_master:stand",
+                  "to": "rope_227_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->290) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Peppermint Palace East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ]
+                },
+                {
+                  "from": "rope_227_master:east_hub",
+                  "to": "rope_227_master:room05",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (290->210) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_227_master:room05",
+                  "to": "rope_227_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (210->227) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_227_master:arrival",
+                  "to": "rope_227_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (227->227) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_227_master:pose",
+                  "to": "rope_227_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (227->227) without losing Master (#1058 Sheet).",
+                  "capability": "rope_master_slash"
+                }
+              ]
             }
           }
         }
@@ -25557,6 +27839,134 @@
               ],
               "required_targets": [
                 "target"
+              ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "rope_228_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_228_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_228_master:east_hub",
+                  "native_room": 290
+                },
+                {
+                  "id": "rope_228_master:room05",
+                  "native_room": 210
+                },
+                {
+                  "id": "rope_228_master:room07",
+                  "native_room": 205
+                },
+                {
+                  "id": "rope_228_master:arrival",
+                  "native_room": 228
+                },
+                {
+                  "id": "rope_228_master:pose",
+                  "native_room": 228
+                },
+                {
+                  "id": "rope_228_master:target",
+                  "native_room": 228
+                }
+              ],
+              "starts": [
+                "rope_228_master:central_entry"
+              ],
+              "required_targets": [
+                "rope_228_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "rope_228_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "rope_228_master:central_entry",
+                  "to": "rope_228_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_228_master:stand",
+                  "to": "rope_228_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->290) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Peppermint Palace East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ]
+                },
+                {
+                  "from": "rope_228_master:east_hub",
+                  "to": "rope_228_master:room05",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (290->210) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_228_master:room05",
+                  "to": "rope_228_master:room07",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (210->205) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_228_master:room07",
+                  "to": "rope_228_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (205->228) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_228_master:arrival",
+                  "to": "rope_228_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (228->228) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_228_master:pose",
+                  "to": "rope_228_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (228->228) without losing Master (#1058 Sheet).",
+                  "capability": "rope_master_slash"
+                }
               ]
             }
           }
@@ -27317,6 +29727,134 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_204_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_204_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_204_master:east_hub",
+                  "native_room": 290
+                },
+                {
+                  "id": "peg_204_master:room05",
+                  "native_room": 210
+                },
+                {
+                  "id": "peg_204_master:room06",
+                  "native_room": 227
+                },
+                {
+                  "id": "peg_204_master:arrival",
+                  "native_room": 204
+                },
+                {
+                  "id": "peg_204_master:pose",
+                  "native_room": 204
+                },
+                {
+                  "id": "peg_204_master:target",
+                  "native_room": 204
+                }
+              ],
+              "starts": [
+                "peg_204_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_204_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_204_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_204_master:central_entry",
+                  "to": "peg_204_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_204_master:stand",
+                  "to": "peg_204_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->290) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Peppermint Palace East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_204_master:east_hub",
+                  "to": "peg_204_master:room05",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (290->210) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_204_master:room05",
+                  "to": "peg_204_master:room06",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (210->227) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_204_master:room06",
+                  "to": "peg_204_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (227->204) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_204_master:arrival",
+                  "to": "peg_204_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (204->204) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_204_master:pose",
+                  "to": "peg_204_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (204->204) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -28548,6 +31086,163 @@
                   "id": "0x088C2514"
                 }
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "rope_217_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_217_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "rope_217_master:east_hub",
+                  "native_room": 290
+                },
+                {
+                  "id": "rope_217_master:west_hub",
+                  "native_room": 291
+                },
+                {
+                  "id": "rope_217_master:room17",
+                  "native_room": 215
+                },
+                {
+                  "id": "rope_217_master:room18",
+                  "native_room": 212
+                },
+                {
+                  "id": "rope_217_master:room19",
+                  "native_room": 216
+                },
+                {
+                  "id": "rope_217_master:arrival",
+                  "native_room": 217
+                },
+                {
+                  "id": "rope_217_master:pose",
+                  "native_room": 217
+                },
+                {
+                  "id": "rope_217_master:target",
+                  "native_room": 217
+                }
+              ],
+              "starts": [
+                "rope_217_master:central_entry"
+              ],
+              "required_targets": [
+                "rope_217_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "rope_217_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "rope_217_master:central_entry",
+                  "to": "rope_217_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_217_master:stand",
+                  "to": "rope_217_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->290) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Peppermint Palace East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ]
+                },
+                {
+                  "from": "rope_217_master:east_hub",
+                  "to": "rope_217_master:west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (290->291) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Peppermint Palace West - Hub Connection"
+                  ]
+                },
+                {
+                  "from": "rope_217_master:west_hub",
+                  "to": "rope_217_master:room17",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (291->215) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_217_master:room17",
+                  "to": "rope_217_master:room18",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (215->212) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_217_master:room18",
+                  "to": "rope_217_master:room19",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (212->216) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_217_master:room19",
+                  "to": "rope_217_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (216->217) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "rope_217_master:arrival",
+                  "to": "rope_217_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (217->217) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "rope_217_master:pose",
+                  "to": "rope_217_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (217->217) without losing Master (#1058 Sheet).",
+                  "capability": "rope_master_slash"
+                }
+              ]
             }
           }
         }
@@ -28906,6 +31601,176 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_221_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_221_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_221_master:east_hub",
+                  "native_room": 290
+                },
+                {
+                  "id": "peg_221_master:west_hub",
+                  "native_room": 291
+                },
+                {
+                  "id": "peg_221_master:room17",
+                  "native_room": 215
+                },
+                {
+                  "id": "peg_221_master:room18",
+                  "native_room": 212
+                },
+                {
+                  "id": "peg_221_master:room19",
+                  "native_room": 216
+                },
+                {
+                  "id": "peg_221_master:room20",
+                  "native_room": 217
+                },
+                {
+                  "id": "peg_221_master:arrival",
+                  "native_room": 221
+                },
+                {
+                  "id": "peg_221_master:pose",
+                  "native_room": 221
+                },
+                {
+                  "id": "peg_221_master:target",
+                  "native_room": 221
+                }
+              ],
+              "starts": [
+                "peg_221_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_221_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_221_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_221_master:central_entry",
+                  "to": "peg_221_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_221_master:stand",
+                  "to": "peg_221_master:east_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->290) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Peppermint Palace East - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Peppermint Palace - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_221_master:east_hub",
+                  "to": "peg_221_master:west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (290->291) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Peppermint Palace West - Hub Connection"
+                  ]
+                },
+                {
+                  "from": "peg_221_master:west_hub",
+                  "to": "peg_221_master:room17",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (291->215) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_221_master:room17",
+                  "to": "peg_221_master:room18",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (215->212) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_221_master:room18",
+                  "to": "peg_221_master:room19",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (212->216) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_221_master:room19",
+                  "to": "peg_221_master:room20",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (216->217) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_221_master:room20",
+                  "to": "peg_221_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (217->221) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_221_master:arrival",
+                  "to": "peg_221_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (221->221) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_221_master:pose",
+                  "to": "peg_221_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (221->221) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -29377,6 +32242,153 @@
               "access": {
                 "region": "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_605_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_605_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_605_master:cabbage_west_hub",
+                  "native_room": 592
+                },
+                {
+                  "id": "peg_605_master:radish_hub",
+                  "native_room": 690
+                },
+                {
+                  "id": "peg_605_master:room09",
+                  "native_room": 611
+                },
+                {
+                  "id": "peg_605_master:room05",
+                  "native_room": 601
+                },
+                {
+                  "id": "peg_605_master:arrival",
+                  "native_room": 605
+                },
+                {
+                  "id": "peg_605_master:pose",
+                  "native_room": 605
+                },
+                {
+                  "id": "peg_605_master:target",
+                  "native_room": 605
+                }
+              ],
+              "starts": [
+                "peg_605_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_605_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_605_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_605_master:central_entry",
+                  "to": "peg_605_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_605_master:stand",
+                  "to": "peg_605_master:cabbage_west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->592) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern West - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_605_master:cabbage_west_hub",
+                  "to": "peg_605_master:radish_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (592->690) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Radish Ruins - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Radish Ruins - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_605_master:radish_hub",
+                  "to": "peg_605_master:room09",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (690->611) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_605_master:room09",
+                  "to": "peg_605_master:room05",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (611->601) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_605_master:room05",
+                  "to": "peg_605_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (601->605) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_605_master:arrival",
+                  "to": "peg_605_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (605->605) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_605_master:pose",
+                  "to": "peg_605_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (605->605) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -29801,6 +32813,192 @@
                     "Normal"
                   ],
                   "evidence": "#1043: Normal Kirby enters cannon 0x88d1608 and lands in Room 525 (ab=0)."
+                }
+              ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "fuse_502_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "fuse_502_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "fuse_502_master:cabbage_west_hub",
+                  "native_room": 592
+                },
+                {
+                  "id": "fuse_502_master:radish_hub",
+                  "native_room": 690
+                },
+                {
+                  "id": "fuse_502_master:room11",
+                  "native_room": 612
+                },
+                {
+                  "id": "fuse_502_master:room10",
+                  "native_room": 608
+                },
+                {
+                  "id": "fuse_502_master:room12",
+                  "native_room": 613
+                },
+                {
+                  "id": "fuse_502_master:room13",
+                  "native_room": 616
+                },
+                {
+                  "id": "fuse_502_master:room14",
+                  "native_room": 524
+                },
+                {
+                  "id": "fuse_502_master:arrival",
+                  "native_room": 502
+                },
+                {
+                  "id": "fuse_502_master:pose",
+                  "native_room": 502
+                },
+                {
+                  "id": "fuse_502_master:target",
+                  "native_room": 502
+                }
+              ],
+              "starts": [
+                "fuse_502_master:central_entry"
+              ],
+              "required_targets": [
+                "fuse_502_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "fuse_502_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "fuse_502_master:central_entry",
+                  "to": "fuse_502_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "fuse_502_master:stand",
+                  "to": "fuse_502_master:cabbage_west_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->592) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Cabbage Cavern West - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Cabbage Cavern - Area Key"
+                  ]
+                },
+                {
+                  "from": "fuse_502_master:cabbage_west_hub",
+                  "to": "fuse_502_master:radish_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (592->690) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Radish Ruins - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Radish Ruins - Area Key"
+                  ]
+                },
+                {
+                  "from": "fuse_502_master:radish_hub",
+                  "to": "fuse_502_master:room11",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (690->612) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_502_master:room11",
+                  "to": "fuse_502_master:room10",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (612->608) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_502_master:room10",
+                  "to": "fuse_502_master:room12",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (608->613) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_502_master:room12",
+                  "to": "fuse_502_master:room13",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (613->616) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_502_master:room13",
+                  "to": "fuse_502_master:room14",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (616->524) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_502_master:room14",
+                  "to": "fuse_502_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (524->502) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "fuse_502_master:arrival",
+                  "to": "fuse_502_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (502->502) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "fuse_502_master:pose",
+                  "to": "fuse_502_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (502->502) without losing Master (#1058 Sheet).",
+                  "capability": "fuse_master_ignite"
                 }
               ]
             }
@@ -30581,6 +33779,121 @@
               "access": {
                 "region": "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1"
               }
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_401_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_401_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_401_master:candy_hub",
+                  "native_room": 490
+                },
+                {
+                  "id": "peg_401_master:room07",
+                  "native_room": 407
+                },
+                {
+                  "id": "peg_401_master:arrival",
+                  "native_room": 401
+                },
+                {
+                  "id": "peg_401_master:pose",
+                  "native_room": 401
+                },
+                {
+                  "id": "peg_401_master:target",
+                  "native_room": 401
+                }
+              ],
+              "starts": [
+                "peg_401_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_401_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_401_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_401_master:central_entry",
+                  "to": "peg_401_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_401_master:stand",
+                  "to": "peg_401_master:candy_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->490) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Candy Constellation - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Candy Constellation - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_401_master:candy_hub",
+                  "to": "peg_401_master:room07",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (490->407) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_401_master:room07",
+                  "to": "peg_401_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (407->401) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_401_master:arrival",
+                  "to": "peg_401_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (401->401) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_401_master:pose",
+                  "to": "peg_401_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (401->401) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -30994,6 +34307,108 @@
                   "acquisition_evidence": "docs/traversal-logic.md#peg_411_4_3; controller replay observed Normal inhale and swallow of the original placement before the obstacle."
                 }
               ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "peg_411_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_411_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "peg_411_master:candy_hub",
+                  "native_room": 490
+                },
+                {
+                  "id": "peg_411_master:arrival",
+                  "native_room": 411
+                },
+                {
+                  "id": "peg_411_master:pose",
+                  "native_room": 411
+                },
+                {
+                  "id": "peg_411_master:target",
+                  "native_room": 411
+                }
+              ],
+              "starts": [
+                "peg_411_master:central_entry"
+              ],
+              "required_targets": [
+                "peg_411_master:target"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "peg_411_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "peg_411_master:central_entry",
+                  "to": "peg_411_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_411_master:stand",
+                  "to": "peg_411_master:candy_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->490) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Candy Constellation - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Candy Constellation - Area Key"
+                  ]
+                },
+                {
+                  "from": "peg_411_master:candy_hub",
+                  "to": "peg_411_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (490->411) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "peg_411_master:arrival",
+                  "to": "peg_411_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (411->411) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "peg_411_master:pose",
+                  "to": "peg_411_master:target",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (411->411) without losing Master (#1058 Sheet).",
+                  "capability": "peg_master_pound"
+                }
+              ]
             }
           }
         }
@@ -31397,6 +34812,134 @@
                   "to": "bomb_402_candy_chest:chest",
                   "capability": "bomb_402_candy_chest_smash",
                   "evidence": "dev-docs/candy-room12-beam-witness.md; From the center roof at (391.06,375.14), use Up+B, wait for the three seals to clear, and circle through the east gallery. Jump and hover left from the east floor into the opened chamber. The native witness survives one hit and finishes as Normal. Terminal check does not export equipment."
+                }
+              ]
+            },
+            "central_master": {
+              "version": 1,
+              "status": "reviewed",
+              "access": {
+                "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
+              },
+              "nodes": [
+                {
+                  "id": "bomb_402_master:central_entry",
+                  "native_room": 801
+                },
+                {
+                  "id": "bomb_402_master:stand",
+                  "native_room": 801
+                },
+                {
+                  "id": "bomb_402_master:candy_hub",
+                  "native_room": 490
+                },
+                {
+                  "id": "bomb_402_master:room08",
+                  "native_room": 411
+                },
+                {
+                  "id": "bomb_402_master:room10",
+                  "native_room": 418
+                },
+                {
+                  "id": "bomb_402_master:arrival",
+                  "native_room": 402
+                },
+                {
+                  "id": "bomb_402_master:pose",
+                  "native_room": 402
+                },
+                {
+                  "id": "bomb_402_master:chest",
+                  "native_room": 402
+                }
+              ],
+              "starts": [
+                "bomb_402_master:central_entry"
+              ],
+              "required_targets": [
+                "bomb_402_master:chest"
+              ],
+              "sources": [
+                {
+                  "id": "0x088B4C88",
+                  "node": "bomb_402_master:stand",
+                  "source_key": "CENTRAL_MASTER_STAND:088B4C88",
+                  "items": [
+                    "Post-clear Central return available"
+                  ],
+                  "renewable": false,
+                  "acquisition_evidence": "Post-clear Central Circle Master stand 0x088B4C88 available after Dark Mind victory (#1058 Sheet)."
+                }
+              ],
+              "routes": [
+                {
+                  "from": "bomb_402_master:central_entry",
+                  "to": "bomb_402_master:stand",
+                  "required_equipment": [
+                    "Normal"
+                  ],
+                  "evidence": "Stand in Central Circle after post-clear return unlocks Master stand 0x088B4C88 (#1058 Sheet)."
+                },
+                {
+                  "from": "bomb_402_master:stand",
+                  "to": "bomb_402_master:candy_hub",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (801->490) without losing Master (#1058 Sheet).",
+                  "room_transition": true,
+                  "items": [
+                    "Candy Constellation - Hub Connection"
+                  ],
+                  "area_key_items": [
+                    "Candy Constellation - Area Key"
+                  ]
+                },
+                {
+                  "from": "bomb_402_master:candy_hub",
+                  "to": "bomb_402_master:room08",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (490->411) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "bomb_402_master:room08",
+                  "to": "bomb_402_master:room10",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (411->418) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "bomb_402_master:room10",
+                  "to": "bomb_402_master:arrival",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (418->402) without losing Master (#1058 Sheet).",
+                  "room_transition": true
+                },
+                {
+                  "from": "bomb_402_master:arrival",
+                  "to": "bomb_402_master:pose",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (402->402) without losing Master (#1058 Sheet)."
+                },
+                {
+                  "from": "bomb_402_master:pose",
+                  "to": "bomb_402_master:chest",
+                  "required_equipment": [
+                    "Master"
+                  ],
+                  "evidence": "Carry Central Master forward (402->402) without losing Master (#1058 Sheet).",
+                  "capability": "bomb_402_master_beam"
                 }
               ]
             }

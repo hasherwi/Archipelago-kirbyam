@@ -54,7 +54,7 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 | [Candy Constellation Room 02 - Small Chest](https://wikirby.com/wiki/Candy_Constellation_-_Room_2) | `Candy Constellation` | `Candy Constellation - Hub Connection` | *Same as Standard* |
 | [Candy Constellation Room 03 - Small Chest](https://wikirby.com/wiki/Candy_Constellation_-_Room_3) | `Candy Constellation` | `Candy Constellation - Hub Connection` | *Same as Standard* |
 | [Candy Constellation Room 10 - Small Chest](https://wikirby.com/wiki/Candy_Constellation_-_Room_10) | `Candy Constellation` | `Candy Constellation - Hub Connection` | *Same as Standard* |
-| [Candy Constellation Room 12 - Small Chest](https://wikirby.com/wiki/Candy_Constellation_-_Room_12) | `Candy Constellation` | `Beam Ability`<br>`Candy Constellation - Hub Connection` | *Same as Standard* |
+| [Candy Constellation Room 12 - Small Chest](https://wikirby.com/wiki/Candy_Constellation_-_Room_12) | `Candy Constellation` | `Beam Ability`<br>`Candy Constellation - Hub Connection` | `Candy Constellation - Hub Connection`<br>**Master Ability** |
 | [Candy Constellation Room 16 - Small Chest](https://wikirby.com/wiki/Candy_Constellation_-_Room_16) | `Candy Constellation` | `Candy Constellation - Hub Connection` | *Same as Standard* |
 | [Carrot Castle - Big Switch](https://wikirby.com/wiki/Carrot_Castle_-_Hub) | `Carrot Castle` | **Any Rainbow Route Hub** | *Same as Standard* |
 | [Carrot Castle - First Visit](https://wikirby.com/wiki/Carrot_Castle) | `Carrot Castle` | **Any Rainbow Route Hub** | *Same as Standard* |
@@ -129,7 +129,7 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 | [Peppermint Palace Room 13 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_13) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Peppermint Palace Room 14 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_14) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Peppermint Palace Room 19 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_19) | `Peppermint Palace` | `Burning Ability`<br>`Peppermint Palace East - Hub Connection` | `Peppermint Palace East - Hub Connection`<br>`Peppermint Palace West - Hub Connection`<br>**Master Ability** |
-| [Peppermint Palace Room 22 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_22) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection`<br>`Stone Ability` | *Same as Standard* |
+| [Peppermint Palace Room 22 - Small Chest](https://wikirby.com/wiki/Peppermint_Palace_-_Room_22) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection`<br>`Stone Ability` | `Peppermint Palace East - Hub Connection`<br>`Peppermint Palace West - Hub Connection`<br>**Master Ability** |
 | [Peppermint Palace West - Big Switch](https://wikirby.com/wiki/Peppermint_Palace_-_Hub_2) | `Peppermint Palace` | `Peppermint Palace East - Hub Connection` | *Same as Standard* |
 | [Radish Ruins - Big Switch](https://wikirby.com/wiki/Radish_Ruins_-_Hub) | `Cabbage Cavern`<br>`Radish Ruins` | **Any Cabbage Cavern Entry** | *Same as Standard* |
 | [Radish Ruins - First Visit](https://wikirby.com/wiki/Radish_Ruins) | `Cabbage Cavern`<br>`Radish Ruins` | **Any Cabbage Cavern Entry** | *Same as Standard* |

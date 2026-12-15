@@ -938,6 +938,7 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         candy = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_401_28_30")
         monkeypatch.delitem(candy["graphs"], "hub_490_east_hammer")
         monkeypatch.delitem(candy["graphs"], "lower_401_fixed_cupie_hammer")
+        monkeypatch.delitem(candy["graphs"], "central_master")
     weight, case, seed, policy_seed = (
         (65, 141, 313799105, 8307571545629204188) if old_burning else
         (61, 493, 361512893, 6511953855151131244) if old_missile else

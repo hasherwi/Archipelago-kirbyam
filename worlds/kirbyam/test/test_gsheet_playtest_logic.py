@@ -12,6 +12,7 @@ from test.general import setup_multiworld
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data, load_json_data
 from ..master_source import CENTRAL_MASTER_PROFILES, CENTRAL_MASTER_SOURCE, CENTRAL_REGION, CENTRAL_RETURN_EVENT
+from ..peg_traversal import peg_witness_graphs
 from ..phone_traversal import BATTERY, PHONE, phone_alternative_rule
 from ..traversal import CAPABILITY_CONSUMED_ABILITIES, compile_traversal_graph
 from ..traversal_data import graph_items, is_advanced_witness, room_traversal_graph, room_traversal_targets
@@ -23,7 +24,18 @@ STANDARD_CENTRAL_MASTER = (
     'switch_310_mustard_map',
     'metal_141_left_forward',
     'metal_141_right_forward',
+    'metal_141_left_reverse',
     'metal_707_to_712',
+    'metal_708_forward',
+    'metal_708_743_main',
+    'metal_708_743_dead_end',
+    'peg_411_4_3',
+    'peg_401_28_30',
+    'peg_513_4_7',
+    'peg_527_18_13',
+    'peg_527_56_16',
+    'rope_143_23_14',
+    'rope_227_20_12',
 )
 
 ADVANCED_CENTRAL_MASTER = (
@@ -36,6 +48,21 @@ ADVANCED_CENTRAL_MASTER = (
     'metal_228_chest',
     'metal_229_left1up',
     'metal_216_chest',
+    'peg_204_62_4',
+    'peg_510_7_7',
+    'peg_605_12_24',
+    'peg_149_35_18',
+    'peg_221_41_12',
+    'peg_816_26_3',
+    'rope_228_11_21',
+    'rope_217_6_5',
+    'rope_316_35_5',
+    'rope_553_26_7',
+    'fuse_126',
+    'fuse_827',
+    'fuse_502',
+    'fuse_323',
+    'bomb_402_candy_chest',
 )
 
 SHORT_CARRIER_METALS = (
@@ -107,11 +134,19 @@ NO_THROW_METALS = (
 
 
 def _row(category: str, target_id: str) -> dict[str, Any]:
-    for cat in (category, 'block', 'switch', 'metal', 'fuse'):
+    for cat in (category, 'block', 'switch', 'metal', 'peg', 'rope', 'fuse'):
         for row in room_traversal_targets(cat):
             if row['id'] == target_id:
                 return row
     raise KeyError(target_id)
+
+
+def _category_for_target(target_id: str) -> str:
+    if target_id.startswith('bomb_'):
+        return 'block'
+    if target_id.startswith('switch_'):
+        return 'switch'
+    return target_id.split('_', 1)[0]
 
 
 def _raw_target_dict(target_id: str) -> dict[str, Any]:
@@ -374,10 +409,12 @@ def test_metal_short_carrier_and_throw_graphs(target_id: str, graph_name: str, a
 
 @pytest.mark.parametrize('target_id', STANDARD_CENTRAL_MASTER)
 def test_central_master_standard_tier_included_when_advanced_off(target_id: str) -> None:
-    category = 'block' if target_id.startswith('bomb_') else ('switch' if target_id.startswith('switch_') else 'metal')
+    category = _category_for_target(target_id)
     row = _row(category, target_id)
     graph = room_traversal_graph(target_id, 'central_master', True)
     assert graph in rules.target_graphs(row, True, advanced=False)
+    if category == 'peg':
+        assert graph in peg_witness_graphs(row, True, advanced=False)
     resolver = policy(2, pool=['Beam'], weight=100, statues=False)
     owned = frozenset(graph_items(graph))
     unrestricted = not rules.target_uses_standard_carry_limit(row, advanced=False)
@@ -386,12 +423,16 @@ def test_central_master_standard_tier_included_when_advanced_off(target_id: str)
 
 @pytest.mark.parametrize('target_id', ADVANCED_CENTRAL_MASTER)
 def test_central_master_advanced_tier_excluded_in_standard(target_id: str) -> None:
-    row = _row('metal', target_id)
+    category = _category_for_target(target_id)
+    row = _row(category, target_id)
     assert 'central_master' not in row.get('advanced_graphs', ())
     graph = room_traversal_graph(target_id, 'central_master', True)
     assert is_advanced_witness(row, 'central_master', graph)
     assert graph not in rules.target_graphs(row, True, advanced=False)
     assert graph in rules.target_graphs(row, True, advanced=True)
+    if category == 'peg':
+        assert graph not in peg_witness_graphs(row, True, advanced=False)
+        assert graph in peg_witness_graphs(row, True, advanced=True)
     resolver = policy(2, pool=['Beam'], weight=100, statues=False)
     owned = frozenset(graph_items(graph))
     assert rules.graph_succeeds(graph, resolver, owned, gating=True, retries=True, advanced=True)

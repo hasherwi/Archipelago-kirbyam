@@ -14,6 +14,7 @@ from ..master_source import (
     CARROT_HUB, CARROT_KEY, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_SOURCE,
     CENTRAL_RETURN_EVENT, MASTER719_CAPABILITY, MASTER719_PREFIX, RAINBOW_WEST_HUB,
 )
+from ..peg_traversal import peg_witness_graphs
 from ..logic_aware_shuffle import select_source_assignment
 from ..traversal import (
     CAPABILITY_ABILITIES, Placement, Position, Route, TraversalGraph,
@@ -188,10 +189,22 @@ def test_master_does_not_enter_pool_permissions_or_other_targets() -> None:
     new_rows = [row['id'] for row in rows if any(
         source.source_key == CENTRAL_MASTER_SOURCE
         for graph in traversal_rules.target_graphs(row, True) for source in graph.placements)]
-    assert new_rows == [
+    assert len(new_rows) == 12 and set(new_rows) == {
         'bomb_517_chocolate', 'bomb_719_room13', 'switch_310_mustard_map',
-        'metal_141_left_forward', 'metal_141_right_forward', 'metal_707_to_712',
-    ]
+        'metal_141_left_forward', 'metal_141_right_forward', 'metal_141_left_reverse',
+        'metal_707_to_712', 'metal_708_forward', 'metal_708_743_main', 'metal_708_743_dead_end',
+        'rope_143_23_14', 'rope_227_20_12',
+    }
+    standard_pegs = [row['id'] for row in room_traversal_targets('peg') if any(
+        source.source_key == CENTRAL_MASTER_SOURCE
+        for graph in peg_witness_graphs(row, True, advanced=False) for source in graph.placements)]
+    assert len(standard_pegs) == 5 and set(standard_pegs) == {
+        'peg_411_4_3', 'peg_401_28_30', 'peg_513_4_7', 'peg_527_18_13', 'peg_527_56_16',
+    }
+    all_master = [row['id'] for row in (*rows, *room_traversal_targets('peg')) if any(
+        source.source_key == CENTRAL_MASTER_SOURCE
+        for graph in traversal_rules.target_graphs(row, True, advanced=True) for source in graph.placements)]
+    assert len(all_master) == 41
     assert CAPABILITY_ABILITIES['bomb_719_room13'] == {'Beam'}
     assert CAPABILITY_ABILITIES[MASTER719_CAPABILITY] == {'Master'}
     assert signature(validated_assignment).parameters['max_attempts'].default == 128

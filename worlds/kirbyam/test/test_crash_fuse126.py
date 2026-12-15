@@ -81,6 +81,7 @@ def test_same_target_and_prior_graphs_preserved():
     row = next(r for r in room_traversal_targets('fuse') if r['id'] == 'fuse_126')
     assert set(row['graphs']) == {
         'local', 'rainbow_hub194_statue', 'rainbow_hub592_burning', 'hub_statues', 'lower_entry_crash',
+        'central_master',
     }
     assert row['graphs']['local']['routes'][0]['allowed_abilities'] == [
         'Fire', 'Burning', 'Bomb', 'Laser', 'UFO', 'Master', 'Hammer']
@@ -88,6 +89,7 @@ def test_same_target_and_prior_graphs_preserved():
     assert row['graphs']['local']['sources'][-1]['retry_evidence']
     old = deepcopy(row['graphs'])
     old.pop('lower_entry_crash')
+    old.pop('central_master')
     old['local']['routes'][0].pop('evidence')  # Only the stale timing sentence changed.
     assert hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() == (
         '5d51741a3c56f56f91d03161e68e47c6eeaeef310afdd81e25fde7491a4d1f87')
