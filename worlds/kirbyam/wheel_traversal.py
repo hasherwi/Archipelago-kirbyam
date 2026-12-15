@@ -12,7 +12,7 @@ from functools import cache
 from typing import Any
 
 from .conditional_routes import active_graphs, live_statue_enabled
-from .data import SPECIAL_ROUTE_PROFILES
+from .data import SPECIAL_ROUTE_PROFILES, format_entrance_label, format_region_label
 
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
@@ -27,7 +27,7 @@ from .traversal_rules import (
 )
 
 RACE = room_traversal_targets("wheel")[0]
-RACE_ENTRANCE = f"{RACE['region']} -> {RACE['exit']}"
+RACE_ENTRANCE = format_entrance_label(RACE["region"], RACE["exit"])
 WEST_LIVE_STATUE = "rainbow_wheel_race_west_live_statue"
 MISSILE_PROFILE = "rainbow_wheel_race_missile"
 
@@ -36,8 +36,8 @@ def wheel_graph(statue_room: bool) -> TraversalGraph:
     return room_traversal_graph(RACE["id"], "statues" if statue_room else "local")
 
 
-LOCAL_SOURCE_REGION = str(wheel_graph(False).access_region)
-COPY_ROOM_REGION = str(wheel_graph(True).access_region)
+LOCAL_SOURCE_REGION = format_region_label(str(wheel_graph(False).access_region))
+COPY_ROOM_REGION = format_region_label(str(wheel_graph(True).access_region))
 assert len(HUB_SWITCH_LABELS) == 15
 
 

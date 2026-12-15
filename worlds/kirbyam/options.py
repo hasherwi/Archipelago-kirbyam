@@ -444,7 +444,7 @@ class RetainAbilityOnHit(Toggle):
     being grabbed and thrown instead of dropping an ability star.
       Applies only to human players (CPU Kirbys still lose abilities normally).
       Voluntary drops with Select, single-use abilities (Crash, Cook, Magic),
-      Sleep (including Narcolepsy), Droppy's ability steal, death, and native
+      Sleep (including Narcolepsy Trap), Droppy's ability steal, death, and native
       room-transition strips (Mini on doors, UFO entering Central Circle) are
       unchanged. Baked into the patched ROM so it works offline.
       Off by default.
@@ -521,7 +521,7 @@ _OPTIONAL_ROOM_CHECK_COUNT = sum(
 
 class RoomSanity(Toggle):
     __doc__ = (
-        "Adds room-visit checks (for example, `Room X-*`). "
+        "Adds room-visit checks (for example, `Rainbow Route - Room 01`). "
         f"Off by default. Turning it on adds {_OPTIONAL_ROOM_CHECK_COUNT} locations "
         "beyond the always-active core hub landmarks."
     )
@@ -551,9 +551,9 @@ class KirbyAmDeathLink(DeathLink):
 
 
 class RandomStartingMirror(DefaultOnToggle):
-    """Place a random usable Central Circle connection in the tutorial World Map chest.
+    """Place a random usable Central Circle connection in `Tutorial - Big Chest`.
 
-    The original one-way mirror to Room 1-01 requires its own Hub Connection item.
+    The original one-way mirror to Rainbow Route Room 01 requires its own Hub Connection item (`Rainbow Route Room 01 - Hub Connection`).
     The tutorial reward can be that item or another equally weighted eligible connection.
     """
     display_name = "Random Starting Mirror"

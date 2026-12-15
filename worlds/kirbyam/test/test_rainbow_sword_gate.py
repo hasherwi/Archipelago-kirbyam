@@ -14,6 +14,7 @@ from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import chocolate_permission_is_progression
 from .support.normal110_history import before_normal110
 from .. import KirbyAmWorld, traversal_rules as rules
+from ..data import format_entrance_label, format_region_label
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import Grant, Node, Position, Route, SourcePolicy, reachable_positions
 from ..traversal_data import load_room_traversal, room_traversal_graph, room_traversal_targets
@@ -50,9 +51,9 @@ def test_actual_world_policy_or_requires_only_the_available_permission(
                        ability_randomization_no_ability_weight=weight)
     assert rules.target_applies(before_normal110(target_row()), resolver) is applies
     assert rules.target_applies(target_row(), resolver)
-    entrance = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    entrance = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert entrance.access_rule(state)  # Independent Normal alternative needs no permission.
     for ability, source in (('Spark', 'SPARKY'), ('Sword', 'SWORD_KNIGHT')):
         item = world.create_item(f'{ability} Ability')
@@ -63,7 +64,7 @@ def test_actual_world_policy_or_requires_only_the_available_permission(
     # even with both permissions owned.
     for ability in ('Spark', 'Sword'):
         state.collect(world.create_item(f'{ability} Ability'), prevent_sweep=True)
-    state.can_reach_region = lambda name, player: name in {OWNER, 'REGION_RAINBOW_ROUTE/ROOM_1_06_UPPER'}
+    state.can_reach_region = lambda name, player: name in {format_region_label(OWNER), format_region_label('REGION_RAINBOW_ROUTE/ROOM_1_06_UPPER')}
     assert not entrance.access_rule(state)
     # Room 110 and Green have Normal alternatives; Chocolate has enemy and statue sources.
     spark_progression = gating and chocolate_permission_is_progression(resolver, 'Spark')
@@ -197,23 +198,23 @@ def test_source_or_is_target_specific_and_exclusive_with_legacy_condition(update
 def test_actual_world_either_permission_opens_only_the_same_room9_exit(gating, area_keys, room_sanity):
     world = make_world(0, gating, area_keys=area_keys, room_sanity=room_sanity)
     state = CollectionState(world.multiworld)
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     for ability in ('Spark', 'Sword'):
         assert target.access_rule(state)  # Normal is an independent third OR.
         item = world.create_item(f'{ability} Ability')
         state.collect(item, prevent_sweep=True)
         assert target.access_rule(state)  # OR, never a second add_rule AND.
-        state.can_reach_region = lambda name, player: name == OWNER
+        state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
         assert not target.access_rule(state)
         state.remove(item)
-        state.can_reach_region = lambda name, player: name == UPSTREAM
+        state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     for destination in (UPSTREAM, 'REGION_RAINBOW_ROUTE/ROOM_1_12'):
-        assert world.multiworld.get_entrance(f'{OWNER} -> {destination}', 1).access_rule(state)
-    for location in world.multiworld.get_region(OWNER, 1).locations:
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
+    for location in world.multiworld.get_region(format_region_label(OWNER), 1).locations:
         assert location.access_rule(state)
     area = world.multiworld.get_entrance(
-        'REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04', 1)
+        format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER', 'REGION_CABBAGE_CAVERN/ROOM_3_04'), 1)
     assert area.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Cabbage Cavern - Area Key'), prevent_sweep=True)
     assert area.access_rule(state)

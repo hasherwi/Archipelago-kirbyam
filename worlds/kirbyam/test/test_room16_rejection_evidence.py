@@ -25,7 +25,7 @@ def test_only_intentional_source_or_option_exclusion_is_reported(ability, advanc
     raw = policy(1, pool=['Beam'] if ability == 'Normal' else [ability],
                  weight=100 if ability == 'Normal' else 0).policy
     mw = world(raw, advanced=advanced, accessibility=accessibility)
-    result = evidence(mw, 1, [], ['Room 4-16'], [])
+    result = evidence(mw, 1, [], ['Mustard Mountain - Room 16'], [])
     excluded = ability not in {'Bomb', 'UFO'} | ({'Crash', 'Magic'} if advanced else set())
     assert (result is not None) is excluded
     if result:
@@ -35,20 +35,20 @@ def test_only_intentional_source_or_option_exclusion_is_reported(ability, advanc
 
 @pytest.mark.parametrize('pool,weight', [(['Bomb', 'Beam'], 0), (['Bomb'], 50), (['Bomb'], 100)])
 def test_mixed_failable_sources_are_not_guaranteed(pool, weight):
-    assert evidence(world(policy(2, pool=pool, weight=weight).policy), 1, [], ['Room 4-16'], [])
+    assert evidence(world(policy(2, pool=pool, weight=weight).policy), 1, [], ['Mustard Mountain - Room 16'], [])
 
 
 @pytest.mark.parametrize('change', ['missing_policy', 'wrong_mode', 'disabled', 'multiple_players',
                                    'other_infeasible', 'unfilled', 'full_placement', 'unknown_accessibility'])
 def test_incomplete_or_broader_failures_are_not_classified(change):
     mw = world(policy(1, pool=['Beam']).policy)
-    unfilled, infeasible, placed = [], ['Room 4-16'], []
+    unfilled, infeasible, placed = [], ['Mustard Mountain - Room 16'], []
     if change == 'missing_policy': mw.worlds[1]._enemy_copy_ability_policy = None
     elif change == 'wrong_mode': mw.worlds[1].options.ability_randomization_mode.value = 2
     elif change == 'disabled': mw.worlds[1].options.room_sanity.value = 0
     elif change == 'multiple_players': mw.players = 2
     elif change == 'other_infeasible': infeasible.append('Other check')
-    elif change == 'unfilled': unfilled.append('Room 4-16')
+    elif change == 'unfilled': unfilled.append('Mustard Mountain - Room 16')
     elif change == 'full_placement': placed.append('Other check')
     elif change == 'unknown_accessibility': mw.worlds[1].options.accessibility.value = 1
     assert evidence(mw, 1, unfilled, infeasible, placed) is None
@@ -56,12 +56,12 @@ def test_incomplete_or_broader_failures_are_not_classified(change):
 
 def test_minimal_placement_diagnostics_do_not_emit_room16_only_proof():
     assert evidence(world(policy(1, pool=['Beam']).policy, accessibility=2),
-                    1, [], ['Room 4-16'], ['Other check']) is None
+                    1, [], ['Mustard Mountain - Room 16'], ['Other check']) is None
 
 
 def test_exact_replay_emits_actual_policy_but_still_rejects(monkeypatch, tmp_path, caplog):
     caplog.set_level(logging.INFO)
-    mw = replay_rejected_fuzz_case(monkeypatch, tmp_path, 95, inventory_unreachable=('Room 4-16',))
+    mw = replay_rejected_fuzz_case(monkeypatch, tmp_path, 95, inventory_unreachable=('Mustard Mountain - Room 16',))
     from ..generation_logging import TERMINAL_REJECTION as prefix
     messages = [record.getMessage() for record in caplog.records if record.getMessage().startswith(prefix)]
     assert len(messages) == 1
@@ -83,7 +83,7 @@ def test_exact_new_fuzz_replays_cover_source_and_advanced_exclusions(monkeypatch
     monkeypatch.setattr(replay, 'FIXTURES', Path(__file__).parent / 'data/room16_source_rejections')
     monkeypatch.setitem(replay.FUZZ_CASES, case, (seed, digest))
     caplog.set_level(logging.INFO)
-    mw = replay.replay_rejected_fuzz_case(monkeypatch, tmp_path, case, inventory_unreachable=('Room 4-16',))
+    mw = replay.replay_rejected_fuzz_case(monkeypatch, tmp_path, case, inventory_unreachable=('Mustard Mountain - Room 16',))
     from ..generation_logging import TERMINAL_REJECTION as prefix
     messages = [r.getMessage() for r in caplog.records if r.getMessage().startswith(prefix)]
     assert len(messages) == 1

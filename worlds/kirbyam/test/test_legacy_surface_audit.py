@@ -125,7 +125,7 @@ def test_obstacle_fallback_cli_distinguishes_catalog_mapping_from_approval(
     report = output.read_text(encoding="utf-8")
     pending = report.split("## Declared Normal alternative", 1)[0]
     assert "no exact overlay (125)" in pending
-    assert "Cabbage Cavern Map - Big Chest (3960200)" not in pending
+    assert "Cabbage Cavern Goal Room - Big Chest (3960200)" not in pending
     assert "| exit | Pinned retail tile port | 8 |" in pending
     assert "| exit | Reviewed non-tile/parallel record | 3 |" in pending
     assert "| exit | Single retail tile candidate | 87 |" in pending
@@ -182,7 +182,7 @@ def test_generated_location_scope_skips_are_audited_without_claiming_normal(
 
     from .. import traversal_rules
     from ..conditional_routes import CANDY_FUSE
-    from ..data import data
+    from ..data import data, format_entrance_label
     from .test_cutter_progression import _generate
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
@@ -270,7 +270,7 @@ def test_diagnostic_only_chocolate_closure_refuses_otherwise_beatable_archive(
 
     def omit_legacy_fallback(world: Any) -> None:
         original_install(world)
-        check = world.multiworld.get_location("Cabbage Cavern 3-06 - Spray Paint #12 Chest", world.player)
+        check = world.multiworld.get_location("Cabbage Cavern Room 06 - Small Chest", world.player)
         assert check.address == 3960511
         check.access_rule = lambda state: False
 
@@ -293,7 +293,7 @@ def test_diagnostic_only_chocolate_closure_refuses_otherwise_beatable_archive(
                    accessibility="minimal")
     with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError) as rejection:
         _generate(monkeypatch, tmp_path, 1062, [options])
-    assert "unfilled=[]; unavailable even with all inventory=['Cabbage Cavern 3-06 - Spray Paint #12 Chest']" in (
+    assert "unfilled=[]; unavailable even with all inventory=['Cabbage Cavern Room 06 - Small Chest']" in (
         str(rejection.value)
     )
     assert "reachable from placed progression=[]" in str(rejection.value)
@@ -308,7 +308,7 @@ def test_overlaid_surfaces_never_invoke_pending_ability_gate_at_runtime(
 ) -> None:
     from BaseClasses import CollectionState
 
-    from ..data import data
+    from ..data import data, format_entrance_label
     from .test_cutter_progression import _generate
 
     out = tmp_path / f"m{mode}-g{gating}"
@@ -346,7 +346,7 @@ def test_overlaid_surfaces_never_invoke_pending_ability_gate_at_runtime(
         spot: Any
         if kind == "exit":
             try:
-                spot = mw.get_entrance(f"{region_key} -> {target}", 1)
+                spot = mw.get_entrance(format_entrance_label(region_key, target), 1)
             except KeyError:
                 continue
         else:

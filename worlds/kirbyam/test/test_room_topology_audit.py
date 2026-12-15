@@ -4,17 +4,20 @@ from collections import Counter
 from test.general import setup_solo_multiworld
 
 from .. import KirbyAmWorld
+from ..data import format_region_label
 from ..tools.audit_room_topology import CIRCLE, MAIN, build_inventory
 
 
 def test_room_inventory_matches_generated_regions_and_edges():
     report = build_inventory()
     world = setup_solo_multiworld(KirbyAmWorld, seed=914)
-    assert set(report["nodes"]) == {region.name for region in world.regions}
+    assert {format_region_label(node) for node in report["nodes"]} == {region.name for region in world.regions}
     actual = Counter((region.name, exit.connected_region.name)
                      for region in world.regions for exit in region.exits
                      if not exit.name.endswith("(Phone L)"))
-    assert actual == Counter((row["from_region"], row["to_region"]) for row in report["edges"])
+    expected = Counter((format_region_label(row["from_region"]), format_region_label(row["to_region"]))
+                       for row in report["edges"])
+    assert actual == expected
 
 
 def test_summary_and_check_sinks_do_not_count_as_native_crossings():

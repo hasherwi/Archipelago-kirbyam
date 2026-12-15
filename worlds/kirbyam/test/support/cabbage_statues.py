@@ -1,4 +1,5 @@
 """Expected independent statue permission for legacy Doo rule integration tests."""
+from ...data import format_region_label
 from ...enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ...traversal import SourcePolicy
 
@@ -7,7 +8,7 @@ PROVIDERS = frozenset({'Beam', 'Smash', 'Fire', 'Missile', 'Parasol', 'Spark', '
 
 def statue_alternative_available(world, state):
     """Known Hub2 route, using actual runtime assignment rather than the Doo grant."""
-    if not state.can_reach_region('REGION_CABBAGE_CAVERN/ROOM_3_HUB_2', world.player):
+    if not state.can_reach_region(format_region_label('REGION_CABBAGE_CAVERN/ROOM_3_HUB_2'), world.player):
         return False
     policy = SourcePolicy(world._enemy_copy_ability_policy,
                           bool(world.options.ability_randomization_statues.value))

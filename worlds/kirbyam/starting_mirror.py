@@ -4,7 +4,7 @@ from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING
 
 from .area_keys import area_key_entrance_area_ids
-from .data import data
+from .data import data, format_entrance_key, format_entrance_label
 from .items import pool_start_counts, unmatched_placement_claims
 from .mirror_access_data import (
     STARTING_MIRROR_CATALOG_ITEM,
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 CENTRAL_CIRCLE = STARTING_MIRROR_CONFIG["from_region"]
-STARTING_MIRROR_ENTRANCE = STARTING_MIRROR_EDGE
+STARTING_MIRROR_ENTRANCE = format_entrance_key(STARTING_MIRROR_EDGE)
 STARTING_MIRROR_ITEM = STARTING_MIRROR_CATALOG_ITEM.label
 STARTING_MIRROR_ITEM_ID = STARTING_MIRROR_CATALOG_ITEM.item_id
 STARTING_MIRROR_MASK_BIT = STARTING_MIRROR_CONFIG["native_unlock_bit"]
@@ -41,7 +41,7 @@ def starting_mirror_candidates(area_keys_enabled: bool) -> dict[str, str]:
     candidates = {STARTING_MIRROR_ITEM: STARTING_MIRROR_ENTRANCE}
     keyed_edges = area_key_entrance_area_ids() if area_keys_enabled else {}
     for target, rule in data.regions[CENTRAL_CIRCLE].exit_requirements.items():
-        edge = f"{CENTRAL_CIRCLE} -> {target}"
+        edge = format_entrance_label(CENTRAL_CIRCLE, target)
         item = rule.get("item") if isinstance(rule, dict) else None
         if (isinstance(item, str) and item.endswith(" - Hub Connection") and edge not in keyed_edges):
             candidates[item] = edge

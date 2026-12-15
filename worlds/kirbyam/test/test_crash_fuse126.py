@@ -11,6 +11,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .support import source_policy as permission_probe
+from ..data import format_entrance_label, format_region_label
 from ..traversal import Position, Route, SourcePolicy
 from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world as _make_world
@@ -111,8 +112,8 @@ def test_actual_world_binding(monkeypatch, gating, area_keys, room_sanity):
     monkeypatch.setattr(KirbyAmWorld, 'generate_early', generated_policy)
     world = make_world(1, gating, area_keys=area_keys, room_sanity=room_sanity)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state) is (not gating)
     item = world.create_item('Crash Ability')
     assert item.classification == (ItemClassification.progression if gating else ItemClassification.useful)
@@ -122,11 +123,11 @@ def test_actual_world_binding(monkeypatch, gating, area_keys, room_sanity):
         state.remove(item)
         assert not target.access_rule(state)
         state.collect(item, prevent_sweep=True)
-    state.can_reach_region = lambda name, player: name == 'REGION_RAINBOW_ROUTE/ROOM_1_31'
+    state.can_reach_region = lambda name, player: name == format_region_label('REGION_RAINBOW_ROUTE/ROOM_1_31')
     assert not has_graph_access(world, state, graph())
     if gating:
         assert not target.access_rule(state)
-    assert all(location.access_rule(state) for location in world.multiworld.get_region(OWNER, 1).locations)
+    assert all(location.access_rule(state) for location in world.multiworld.get_region(format_region_label(OWNER), 1).locations)
 
 
 @pytest.mark.parametrize('gating,area_keys,health', [(1, 0, 100), (1, 1, 500), (0, 0, 100)])
@@ -181,8 +182,8 @@ def test_mixed_nonprovider_target_stays_closed_after_permission_collection(monke
     monkeypatch.setattr(KirbyAmWorld, 'generate_early', generated_policy)
     world = make_world(2, 1, accessibility='minimal')
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     for name in ('Crash Ability', 'Sword Ability'):
         state.collect(world.create_item(name), prevent_sweep=True)
         assert not target.access_rule(state)

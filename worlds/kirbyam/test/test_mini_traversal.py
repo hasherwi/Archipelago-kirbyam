@@ -9,6 +9,7 @@ import pytest
 from BaseClasses import Entrance, Location, CollectionState, MultiWorld
 
 from .. import KirbyAmWorld
+from ..data import format_entrance_label
 from ..mini_traversal import mini_routes
 from ..traversal import SourcePolicy
 from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
@@ -43,7 +44,8 @@ def test_all_reviewed_branches_and_bypasses(mode: int, gating: bool) -> None:
     for row, graph in mini_routes():
         target: Entrance | Location
         if row["exit"]:
-            target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+            from ..data import format_entrance_label
+            target = world.multiworld.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
         else:
             from ..data import data
             target = world.multiworld.get_location(data.locations[row["location"]].label, 1)
@@ -92,7 +94,7 @@ def test_mustard_5_arrivals_preserve_normal_chest_alternative(
     right_entry: bool,
     room_sanity: bool,
 ) -> None:
-    from ..data import LocationCategory, data
+    from ..data import LocationCategory, data, format_entrance_label, format_region_label
 
     world = make_world(mode, gating, room_sanity=room_sanity)
     mw = world.multiworld
@@ -100,13 +102,13 @@ def test_mustard_5_arrivals_preserve_normal_chest_alternative(
     right = base + "__LOGIC__RIGHT_ENTRY"
     lower = "REGION_MUSTARD_MOUNTAIN/ROOM_4_06"
     upper = "REGION_MUSTARD_MOUNTAIN/ROOM_4_09"
-    left_region, right_region = (mw.get_region(name, 1) for name in (base, right))
+    left_region, right_region = (mw.get_region(format_region_label(name), 1) for name in (base, right))
     # Isolate the two native arrivals. A trip through the rest of the world must
     # not supply the independent right-side entry in the left-only negative case.
     for region in (left_region, right_region):
         for entrance in region.entrances:
             assert entrance.parent_region is not None
-            if entrance.parent_region.name not in (base, right):
+            if entrance.parent_region.name not in (format_region_label(base), format_region_label(right)):
                 entrance.access_rule = lambda state: False
     menu = mw.get_region("Menu", 1)
     for exit_ in menu.exits:
@@ -119,10 +121,10 @@ def test_mustard_5_arrivals_preserve_normal_chest_alternative(
     chest = mw.get_location(data.locations["MINOR_CHEST_MUSTARD_MOUNTAIN_4_05"].label, 1)
     assert chest.parent_region is right_region
     assert chest.can_reach(state) == (right_entry or not gating)
-    for region in (left_region, right_region):
+    for raw_name, region in ((base, left_region), (right, right_region)):
         if region.can_reach(state):
-            assert mw.get_entrance(f"{region.name} -> {upper}", 1).can_reach(state)
-            assert mw.get_entrance(f"{region.name} -> {lower}", 1).can_reach(state) == (not gating)
+            assert mw.get_entrance(format_entrance_label(raw_name, upper), 1).can_reach(state)
+            assert mw.get_entrance(format_entrance_label(raw_name, lower), 1).can_reach(state) == (not gating)
     room_checks = [data.locations[key] for key in data.regions[base + "__ROOM_CHECK"].locations
                    if data.locations[key].category == LocationCategory.ROOM_SANITY]
     assert len(room_checks) == 1
@@ -130,7 +132,7 @@ def test_mustard_5_arrivals_preserve_normal_chest_alternative(
         assert mw.get_location(room_checks[0].label, 1).can_reach(state)
     state.collect(world.create_item("Mini Ability"), prevent_sweep=True)
     assert chest.can_reach(state)
-    assert all(mw.get_entrance(f"{name} -> {lower}", 1).can_reach(state) for name in (base, right))
+    assert all(mw.get_entrance(format_entrance_label(name, lower), 1).can_reach(state) for name in (base, right))
 
 
 def test_mustard_5_native_entries_and_local_sources_are_not_merged() -> None:
@@ -219,8 +221,8 @@ def test_installed_mustard_cross_side_recovery_does_not_gate_ordinary_upper_exit
     state = CollectionState(world.multiworld)
     state.collect(world.create_item("Mini Ability"), prevent_sweep=True)
     base = "REGION_MUSTARD_MOUNTAIN/ROOM_4_05"
-    cross = world.multiworld.get_entrance(base + " -> " + base + "__LOGIC__RIGHT_ENTRY", 1)
-    upper = world.multiworld.get_entrance(base + " -> REGION_MUSTARD_MOUNTAIN/ROOM_4_09", 1)
+    cross = world.multiworld.get_entrance(format_entrance_label(base, base + "__LOGIC__RIGHT_ENTRY"), 1)
+    upper = world.multiworld.get_entrance(format_entrance_label(base, "REGION_MUSTARD_MOUNTAIN/ROOM_4_09"), 1)
     assert cross.access_rule(state)
     with patch.object(SourcePolicy, "dropped_star_grant", return_value=Grant(frozenset())):
         assert not cross.access_rule(state)

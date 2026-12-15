@@ -15,7 +15,7 @@ from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
 from ..completion import MANIFEST, PHYSICAL_KEYS, REQUIRED_ITEMS, ROOM_REGIONS
-from ..data import LocationCategory, data, load_json_data
+from ..data import LocationCategory, data, format_region_label, load_json_data
 from ..options import Goal
 from ..rules import set_rules
 from ..vitality import VITALITY_ITEM_IDS
@@ -71,7 +71,7 @@ class _CompletionState(_FakeState):
             {item.label for item in REQUIRED_ITEMS} | {"Defeat Dark Meta Knight (Dimension Mirror)"},
             {data.locations[key].label for key in PHYSICAL_KEYS},
         )
-        self.regions = {region for group in ROOM_REGIONS for region in group}
+        self.regions = {format_region_label(region) for group in ROOM_REGIONS for region in group}
 
     def can_reach_region(self, name: str, _player: int) -> bool:
         return name in self.regions
@@ -93,9 +93,10 @@ def test_every_required_obligation_gates_goal_independently() -> None:
         assert not rule(state), label
         state._reachable_locations.add(label)
     for group in ROOM_REGIONS:
-        state.regions.difference_update(group)
+        formatted = {format_region_label(region) for region in group}
+        state.regions.difference_update(formatted)
         assert not rule(state), group
-        state.regions.update(group)
+        state.regions.update(formatted)
     # Reaching maximum HP / collecting every upgrade cannot replace one chest.
     for item in data.items.values():
         if "Vitality" in item.tags:
@@ -124,7 +125,7 @@ def test_all_55_health_ranges_generate_completable_graph_without_vitality(
     for key in PHYSICAL_KEYS:
         assert state.can_reach_location(data.locations[key].label, 1), key
     for group in ROOM_REGIONS:
-        assert any(state.can_reach_region(region, 1) for region in group), group
+        assert any(state.can_reach_region(format_region_label(region), 1) for region in group), group
     assert goal.can_reach(state)
     assert mw.completion_condition[1](state)
     assert all(item.classification & ItemClassification.progression for item in REQUIRED_ITEMS)

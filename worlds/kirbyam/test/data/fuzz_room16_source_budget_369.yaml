@@ -22,7 +22,7 @@ Kirby & The Amazing Mirror:
   trap_fill_percentage: 11
   exclude_trap_types:
   - Bomb Trap
-  - Narcolepsy
+  - Narcolepsy Trap
   - Life Down Trap
   - Random Teleport Trap
   - Health Down Trap

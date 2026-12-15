@@ -9,6 +9,7 @@ import pytest
 from BaseClasses import CollectionState
 from .. import traversal
 from ..check_accessibility import KirbyAmCheckAccessibilityError
+from ..data import format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..peg_traversal import PEG_ROUTES, short_peg_graphs
 from ..traversal import SourcePolicy, TraversalGraph, ability_permission
@@ -120,7 +121,7 @@ def test_cabbage_active_cap_probe(
                            for pos in result.positions)
     if seed == 105100 and mode == keys == 1:
         chest = next(loc for loc in original.get_locations(1) if loc.address == CHECK)
-        assert chest.item is not None and chest.item.name == "UFO Ability"
+        assert chest.item is not None and chest.item.name == "Energy Drink"
         graph_ids = _candidate_graphs(row, bool(keys))  # type: ignore[no-untyped-call]
         evaluate = TraversalGraph.evaluate
 
@@ -150,7 +151,7 @@ def test_cabbage_active_cap_probe(
             error: type[Exception]
             if mode == 2 and weight == 100:
                 error, message = (KirbyAmCheckAccessibilityError,
-                                  r"unavailable even with all inventory=\['Cabbage Cavern 3-09 - Small Chest'\]")
+                                  r"unavailable even with all inventory=\['Cabbage Cavern Room 09 - Small Chest'\]")
             elif mode == 2:
                 error, message = ValueError, f"No reviewed source witness for {TARGET} in mode 2"
             else:
@@ -242,20 +243,20 @@ def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(
                    for pos in carried.positions)
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == CHECK)
         state, _, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
-        assert chest.can_reach(state) and state.can_reach_region(feeder, 1)
+        assert chest.can_reach(state) and state.can_reach_region(format_region_label(feeder), 1)
         if keys:
             no_key = state.copy()
             key = "Cabbage Cavern - Area Key"
             assert no_key.has(key, 1)
             while no_key.has(key, 1):
                 no_key.remove(world.create_item(key))
-            assert not no_key.can_reach_region(feeder, 1) and not chest.can_reach(no_key)
+            assert not no_key.can_reach_region(format_region_label(feeder), 1) and not chest.can_reach(no_key)
         simulated = SimpleNamespace(has=lambda name, player: name == permission,
-                                    can_reach_region=lambda name, player: name == feeder)
+                                    can_reach_region=lambda name, player: name == format_region_label(feeder))
         assert chest.access_rule(cast(CollectionState, simulated))
-        simulated.can_reach_region = lambda name, player: name == target_side
+        simulated.can_reach_region = lambda name, player: name == format_region_label(target_side)
         assert not chest.access_rule(cast(CollectionState, simulated))
-        simulated.can_reach_region = lambda name, player: name == feeder
+        simulated.can_reach_region = lambda name, player: name == format_region_label(feeder)
         simulated.has = lambda *args: False
         assert chest.access_rule(cast(CollectionState, simulated)) is not bool(gating)
         for wrong in (policy(1, pool=["Fire"]), policy(2, pool=["Burning"]), policy(2, pool=["Burning"], weight=100)):
@@ -264,5 +265,5 @@ def test_short_fixed_burning_branch_is_independent_in_generator_and_tracker(
         with monkeypatch.context() as cut:
             cut.setattr(chest, "access_rule", lambda _: False)
             independent, checks, _ = _swept_state(multiworld)  # type: ignore[no-untyped-call]
-            assert independent.can_reach_region(feeder, 1)
+            assert independent.can_reach_region(format_region_label(feeder), 1)
             assert CHECK not in checks

@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from .. import phone_traversal as p
+from ..data import format_region_label
 from .test_traversal import policy
 
 
@@ -86,9 +87,12 @@ def test_missing_or_inconsistent_policy_does_not_publish_or_install():
 
 def test_only_declared_146_edge_is_installed_and_source_is_independent():
     # Source acquisition is on the pre-rope143 side, not the target or Chalk.
-    assert p.SOURCE_REGION == 'REGION_RAINBOW_ROUTE/ROOM_1_42'
-    assert p.ENTRANCE == ('REGION_MOONLIGHT_MANSION/ROOM_2_18 -> '
-                          'REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT')
+    from ..data import format_entrance_label, format_region_label
+    assert p.SOURCE_REGION == format_region_label('REGION_RAINBOW_ROUTE/ROOM_1_42')
+    assert p.ENTRANCE == format_entrance_label(
+        'REGION_MOONLIGHT_MANSION/ROOM_2_18',
+        'REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT',
+    )
     w, edge,*_=world()
     p.install_phone_rules(w)  # fixture rejects every other entrance name
     assert edge.access_rule(state({p.PHONE,p.EAST_HUB,p.MOONLIGHT_KEY}))
@@ -307,7 +311,11 @@ def test_seed_respects_excluded_locations_with_useful_batteries():
 
 def test_phone_cooperation_contract_describes_the_exact_reviewed_scope():
     contract = p._charge_data().witness
-    assert contract.source_region == p.SOURCE_REGION == "REGION_RAINBOW_ROUTE/ROOM_1_42"
+    assert (
+        format_region_label(contract.source_region)
+        == p.SOURCE_REGION
+        == format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_42")
+    )
     assert (contract.source_key, contract.ability) == ("SIR_KIBBLE", "Cutter")
     assert dict(contract.options) == {
         "ability_randomization_mode": 0, "ability_gating": 0,

@@ -46,24 +46,26 @@ def test_prefix_packet_provenance_and_bounds():
 def test_installed_entrance_requires_independent_access(monkeypatch):
     from BaseClasses import CollectionState
     from .. import rules
+    from ..data import format_entrance_label, format_region_label
     from .test_mini_traversal import make_world
     world=make_world(0,1,area_keys=0)
-    entrance=world.multiworld.get_entrance('REGION_RAINBOW_ROUTE/ROOM_1_34 -> REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST',1)
+    entrance=world.multiworld.get_entrance(format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_34', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST'),1)
     state=CollectionState(world.multiworld)
     monkeypatch.setattr(rules,'_allow_pending_ability_gate',lambda *a:pytest.fail('pending fallback'))
     monkeypatch.setattr(state,'can_reach_region',lambda name,player:False)
     assert not entrance.access_rule(state)
-    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==ACCESS)
+    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==format_region_label(ACCESS))
     assert entrance.access_rule(state)
 
 def test_destination_key_and_other_room34_exits_remain(monkeypatch):
     from BaseClasses import CollectionState
     from ..area_keys import AREA_KEY_LABEL_BY_AREA_ID
+    from ..data import format_entrance_label, format_region_label
     from .test_mini_traversal import make_world
     world=make_world(0,1,area_keys=1)
     state=CollectionState(world.multiworld)
-    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==ACCESS)
-    entrance=world.multiworld.get_entrance('REGION_RAINBOW_ROUTE/ROOM_1_34 -> REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST',1)
+    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==format_region_label(ACCESS))
+    entrance=world.multiworld.get_entrance(format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_34', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST'),1)
     assert not entrance.access_rule(state)
     state.collect(world.create_item(AREA_KEY_LABEL_BY_AREA_ID[4]),prevent_sweep=True)
     assert entrance.access_rule(state)
@@ -117,6 +119,7 @@ def test_room15_prefix_reuses_finite_payloads_without_copy_grant(mode,pool,weigh
 def test_room15_native_prefix_and_destination_key(monkeypatch):
     from BaseClasses import CollectionState
     from ..area_keys import AREA_KEY_LABEL_BY_AREA_ID
+    from ..data import format_entrance_label, format_region_label
     from .test_mini_traversal import make_world
     evidence=json.loads((ROOT/'dev-docs/normal534-room15-acceptance.json').read_text())
     assert len(evidence['cases'])==6
@@ -129,8 +132,8 @@ def test_room15_native_prefix_and_destination_key(monkeypatch):
             assert row['minimum_hp']==0 and row['endpoint']['room']==590
     world=make_world(0,1,area_keys=1)
     state=CollectionState(world.multiworld)
-    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==ACCESS)
-    entrance=world.multiworld.get_entrance('REGION_RAINBOW_ROUTE/ROOM_1_34 -> REGION_MUSTARD_MOUNTAIN/ROOM_4_15',1)
+    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==format_region_label(ACCESS))
+    entrance=world.multiworld.get_entrance(format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_34', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_15'),1)
     assert not entrance.access_rule(state)
     state.collect(world.create_item(AREA_KEY_LABEL_BY_AREA_ID[4]),prevent_sweep=True)
     assert entrance.access_rule(state)

@@ -11,7 +11,7 @@ from Options import Accessibility
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..area_keys import area_key_entrance_area_ids
-from ..data import data
+from ..data import data, format_entrance_key, format_entrance_label, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import Position, SourcePolicy, compile_traversal_graph
 from ..traversal_data import _validate_target, graph_items, room_traversal_graph, room_traversal_targets
@@ -58,22 +58,22 @@ def test_always_installed_optional_source_rule(monkeypatch, mode, pool, weight, 
         _ability_gating_enabled=lambda: gating, _area_keys_enabled=lambda: area_keys,
         options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=statues),
                                 accessibility=Accessibility(Accessibility.option_full)),
-        multiworld=SimpleNamespace(get_entrance=lambda name, player: target if name == EDGE else None,
+        multiworld=SimpleNamespace(get_entrance=lambda name, player: target if name == format_entrance_key(EDGE) else None,
                                    get_region=lambda name, player: name,
                                    register_indirect_condition=lambda region, edge: indirect.append((region, edge))),
     )
     rules.install_extra_traversal_rules(world)
-    assert indirect == [(UPSTREAM, target)]
+    assert indirect == [(format_region_label(UPSTREAM), target)]
     accessible, owned = set(), set()
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned,
                             can_reach_region=lambda name, player: name in accessible)
     for invalid in (OWNER, HORIZONTAL, SOURCE_ROOM, DESTINATION, 'REGION_RAINBOW_ROUTE/ROOM_1_40'):
-        accessible.add(invalid)
+        accessible.add(format_region_label(invalid))
     assert not target.access_rule(state)
     owned.update(f'{name} Ability' for name in GATEABLE_ENEMY_COPY_ABILITIES)
     owned.add('Beam Ability')
     assert not target.access_rule(state)  # Every permission still does not supply independent544 access.
-    accessible.add(UPSTREAM)
+    accessible.add(format_region_label(UPSTREAM))
     assert target.access_rule(state) is supported
     owned.clear()
     assert target.access_rule(state) is (supported and not gating)
@@ -103,11 +103,11 @@ def test_actual_normalized_edge_preserves_corridors_checks_keys_and_classificati
                        ability_randomization_statues=statues, room_sanity=int(not disabled),
                        ability_randomization_no_ability_weight=weight)
     mw = world.multiworld
-    target = mw.get_entrance(EDGE, 1)
-    assert target.parent_region.name == OWNER and target.connected_region.name == DESTINATION
-    assert EDGE not in area_key_entrance_area_ids()  # Native537 is Rainbow39, not Mustard/native539.
+    target = mw.get_entrance(format_entrance_key(EDGE), 1)
+    assert target.parent_region.name == format_region_label(OWNER) and target.connected_region.name == format_region_label(DESTINATION)
+    assert format_entrance_key(EDGE) not in area_key_entrance_area_ids()  # Native537 is Rainbow39, not Mustard/native539.
     state = CollectionState(mw)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert target.access_rule(state) is (supported and not gating)
     beam = world.create_item('Beam Ability')
     assert beam.classification == ItemClassification.progression
@@ -118,10 +118,10 @@ def test_actual_normalized_edge_preserves_corridors_checks_keys_and_classificati
     assert HORIZONTAL not in data.regions[OWNER].exits and RIGHT539 not in data.regions[OWNER].exits
     assert OWNER not in data.regions[HORIZONTAL].exits and OWNER not in data.regions[DESTINATION].exits
     for destination in ('REGION_RAINBOW_ROUTE/ROOM_1_35', SOURCE_ROOM):
-        assert mw.get_entrance(f'{OWNER} -> {destination}', 1).access_rule(state)
-    assert mw.get_entrance(f'{DESTINATION} -> {HORIZONTAL}', 1).access_rule(state)
-    assert mw.get_entrance(f'{HORIZONTAL} -> {DESTINATION}', 1).access_rule(state)
-    right = mw.get_entrance(f'{HORIZONTAL} -> {RIGHT539}', 1)
+        assert mw.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
+    assert mw.get_entrance(format_entrance_label(DESTINATION, HORIZONTAL), 1).access_rule(state)
+    assert mw.get_entrance(format_entrance_label(HORIZONTAL, DESTINATION), 1).access_rule(state)
+    right = mw.get_entrance(format_entrance_label(HORIZONTAL, RIGHT539), 1)
     assert right.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Mustard Mountain - Area Key'), prevent_sweep=True)
     assert right.access_rule(state)
@@ -129,11 +129,11 @@ def test_actual_normalized_edge_preserves_corridors_checks_keys_and_classificati
     assert len(checks) == int(not disabled)
     if checks:
         visit = OWNER + '__ROOM_CHECK'
-        assert checks[0].parent_region.name == visit and checks[0].access_rule(state)
+        assert checks[0].parent_region.name == format_region_label(visit) and checks[0].access_rule(state)
         for compartment in (OWNER, HORIZONTAL):
-            assert mw.get_entrance(f'{compartment} -> {visit}', 1).access_rule(state)
-        assert not mw.get_region(visit, 1).exits
-    assert not mw.get_region(HORIZONTAL, 1).locations
+            assert mw.get_entrance(format_entrance_label(compartment, visit), 1).access_rule(state)
+        assert not mw.get_region(format_region_label(visit), 1).exits
+    assert not mw.get_region(format_region_label(HORIZONTAL), 1).locations
 
 
 @pytest.mark.parametrize('gating', [False, True])
@@ -224,17 +224,17 @@ def test_collection_state_cannot_bootstrap544_from_new_connection(independent):
     # and deliberately add its strongest possible circular dependency.
     for region in mw.get_regions(1):
         for exit_ in region.exits:
-            if exit_.name != EDGE:
+            if exit_.name != format_entrance_key(EDGE):
                 exit_.access_rule = lambda state: False
     menu = mw.get_region('Menu', 1)
-    menu.connect(mw.get_region(OWNER, 1), 'test initial vertical')
-    mw.get_region(DESTINATION, 1).connect(mw.get_region(UPSTREAM, 1), 'test circular544')
+    menu.connect(mw.get_region(format_region_label(OWNER), 1), 'test initial vertical')
+    mw.get_region(format_region_label(DESTINATION), 1).connect(mw.get_region(format_region_label(UPSTREAM), 1), 'test circular544')
     if independent:
-        menu.connect(mw.get_region(UPSTREAM, 1), 'test independent544')
+        menu.connect(mw.get_region(format_region_label(UPSTREAM), 1), 'test independent544')
     state = CollectionState(mw)
-    assert state.can_reach_region(OWNER, 1)
-    assert state.can_reach_region(UPSTREAM, 1) is independent
-    assert state.can_reach_region(DESTINATION, 1) is independent
+    assert state.can_reach_region(format_region_label(OWNER), 1)
+    assert state.can_reach_region(format_region_label(UPSTREAM), 1) is independent
+    assert state.can_reach_region(format_region_label(DESTINATION), 1) is independent
 
 
 @pytest.mark.parametrize('mode,gating,area_keys,disabled', [(0, 1, 0, False), (1, 1, 1, False), (2, 0, 1, True)])
@@ -272,13 +272,13 @@ def test_full_generation_accessibility_with_optional_supported_or_unsupported_so
         # This exact historical Beam fixture has no qualified Foley source.
         # #1099 must reject RoomSanity output, independently of the Beam edge.
         with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError,
-                           match=r"unavailable even with all inventory=\['Room 4-16'\]"):
+                           match=r"unavailable even with all inventory=\['Mustard Mountain - Room 16'\]"):
             generate_archive_from_fixture(player, tmp_path / 'out', seed=538)
         mw, = validated
         audit = audit_local_checks(mw, 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == ('Room 4-16',)
-        assert audit.progression_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == ('Mustard Mountain - Room 16',)
+        assert audit.progression_unreachable == ('Mustard Mountain - Room 16',)
         assert not generated
         assert not tuple((tmp_path / 'out').glob('*.zip'))
         raw = mw.worlds[1]._enemy_copy_ability_policy
@@ -291,11 +291,11 @@ def test_full_generation_accessibility_with_optional_supported_or_unsupported_so
         assert not mw.get_unfilled_locations()
         assert mw.can_beat_game() and mw.fulfills_accessibility()
     state = CollectionState(mw)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     supported = SourcePolicy(raw).grant('WADDLE_DOO', lambda _: True).guaranteed == frozenset({'Beam'})
-    assert mw.get_entrance(EDGE, 1).access_rule(state) is (supported and not gating)
+    assert mw.get_entrance(format_entrance_key(EDGE), 1).access_rule(state) is (supported and not gating)
     state.collect(mw.worlds[1].create_item('Beam Ability'), prevent_sweep=True)
-    assert mw.get_entrance(EDGE, 1).access_rule(state) is supported
+    assert mw.get_entrance(format_entrance_key(EDGE), 1).access_rule(state) is supported
     if mode == 0:
         assert supported
     elif mode == 2:
@@ -309,16 +309,16 @@ def test_real_upstream_mini_permission_and_mustard_key_remain_required():
     for item in data.items.values():
         if item.label not in {'Mini Ability', 'Mustard Mountain - Area Key'}:
             state.collect(world.create_item(item.label), prevent_sweep=True)
-    target = mw.get_entrance(EDGE, 1)
-    assert not state.can_reach_region(UPSTREAM, 1) and not target.access_rule(state)
+    target = mw.get_entrance(format_entrance_key(EDGE), 1)
+    assert not state.can_reach_region(format_region_label(UPSTREAM), 1) and not target.access_rule(state)
     key = world.create_item('Mustard Mountain - Area Key')
     state.collect(key, prevent_sweep=True)
-    assert not state.can_reach_region(UPSTREAM, 1) and not target.access_rule(state)
+    assert not state.can_reach_region(format_region_label(UPSTREAM), 1) and not target.access_rule(state)
     mini = world.create_item('Mini Ability')
     state.collect(mini, prevent_sweep=True)
-    assert state.can_reach_region(UPSTREAM, 1) and target.access_rule(state)
+    assert state.can_reach_region(format_region_label(UPSTREAM), 1) and target.access_rule(state)
     state.remove(key)
-    assert not state.can_reach_region(UPSTREAM, 1) and not target.access_rule(state)
+    assert not state.can_reach_region(format_region_label(UPSTREAM), 1) and not target.access_rule(state)
     state.collect(key, prevent_sweep=True)
     state.remove(mini)
-    assert not state.can_reach_region(UPSTREAM, 1) and not target.access_rule(state)
+    assert not state.can_reach_region(format_region_label(UPSTREAM), 1) and not target.access_rule(state)

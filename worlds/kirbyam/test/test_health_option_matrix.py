@@ -89,7 +89,7 @@ def test_health_pool_percentages_and_modifiers(health_pool_profile, quiet_pool_l
         if minimum == 1:
             assert "Health Down Trap" not in trap_names, context
         if no_lives:
-            assert "1 Up" not in filler_names, context
+            assert "1-Up" not in filler_names, context
 
 
 def test_trap_rounding_at_every_percentage():
@@ -161,9 +161,9 @@ def test_health_cross_option_archive_generation(monkeypatch, tmp_path, health_ar
         assert not (len(guaranteed) == 1 and guaranteed <= {'Bomb', 'UFO'})
         audit = audit_local_checks(validated[0], 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == audit.progression_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == audit.progression_unreachable == ('Mustard Mountain - Room 16',)
         assert str(caught.value).splitlines()[-1] == (
-            "Player 1 (Health Matrix): unfilled=[]; unavailable even with all inventory=['Room 4-16']; "
+            "Player 1 (Health Matrix): unfilled=[]; unavailable even with all inventory=['Mustard Mountain - Room 16']; "
             "unreachable from placed progression=[]")
         assert not tuple((tmp_path / 'rejected').glob('*.zip'))
         vitality = _vitality_item_codes()

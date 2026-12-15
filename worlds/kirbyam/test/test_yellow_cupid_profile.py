@@ -8,7 +8,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..data import data
+from ..data import data, format_region_label
 from ..traversal import Placement, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph
 from .support.source_policy import keep_historical_room16_assignment, set_rule_test_policy
@@ -49,11 +49,11 @@ def test_seed14_cupid_profile_works_with_or_without_gating(room_sanity: int, abi
     world = make_world(room_sanity=room_sanity, ability_gating=ability_gating)
     target = world.multiworld.get_location(data.locations[LOCATION].label, 1)
     state = CollectionState(world.multiworld)
-    setattr(state, "can_reach_region", lambda name, player: name == OWNER)
+    setattr(state, "can_reach_region", lambda name, player: name == format_region_label(OWNER))
     for item in ("Cupid Ability", "Phone a Friend", "UFO Ability"):
         state.collect(world.create_item(item), prevent_sweep=True)
     assert not target.access_rule(state)
-    setattr(state, "can_reach_region", lambda name, player: name == SOURCE_514)
+    setattr(state, "can_reach_region", lambda name, player: name == format_region_label(SOURCE_514))
     assert target.access_rule(state)
     for item in ("Cupid Ability", "Phone a Friend", "UFO Ability"):
         state.remove(world.create_item(item))
@@ -65,7 +65,7 @@ def test_seed14_cupid_profile_works_with_or_without_gating(room_sanity: int, abi
         state.collect(world.create_item("Cupid Ability"), prevent_sweep=True)
         assert target.access_rule(state)
     room_checks = [loc for loc in world.multiworld.get_locations(1)
-                   if loc.parent_region is not None and loc.parent_region.name == OWNER
+                   if loc.parent_region is not None and loc.parent_region.name == format_region_label(OWNER)
                    and (getattr(loc, "key", None) or "").startswith("ROOM_")]
     assert len(room_checks) == room_sanity
     assert all(loc.access_rule(state) for loc in room_checks)
@@ -121,7 +121,7 @@ def test_general_cupid_and_statue_witnesses_without_pin_fallback(
     cupie_grant = SourcePolicy(resolver.policy, mode == 2).grant("CUPIE", lambda _: True).guaranteed
     cupie_guaranteed = mode == 0 or cupie_grant == {"Cupid"}
     s513 = CollectionState(mw)
-    setattr(s513, "can_reach_region", lambda name, player: name == SOURCE_513)
+    setattr(s513, "can_reach_region", lambda name, player: name == format_region_label(SOURCE_513))
     assert target.access_rule(s513) is (cupie_guaranteed and not gating)
     if gating:
         s513.collect(world.create_item("Cupid Ability"), prevent_sweep=True)
@@ -131,7 +131,7 @@ def test_general_cupid_and_statue_witnesses_without_pin_fallback(
     g_copy = room_traversal_graph(TARGET, "copy_room_statues", bool(area_keys))
     items_copy = graph_items(g_copy) | {"Cupid Ability"}
     scopy = CollectionState(mw)
-    setattr(scopy, "can_reach_region", lambda name, player: name == COPY_ROOM)
+    setattr(scopy, "can_reach_region", lambda name, player: name == format_region_label(COPY_ROOM))
     for item in items_copy:
         scopy.collect(world.create_item(item), prevent_sweep=True)
     assert target.access_rule(scopy)
@@ -152,7 +152,7 @@ def test_fail_closed_when_cupid_ufo_and_copy_room_are_unavailable(monkeypatch: p
     state = CollectionState(mw)
     setattr(state, "can_reach_region", lambda *args: True)
     for item in mw.itempool:
-        if item.name != "Copy Ability Room Access":
+        if item.name != "Copy Ability Room":
             state.collect(item, prevent_sweep=True)
     assert not target.access_rule(state)
 

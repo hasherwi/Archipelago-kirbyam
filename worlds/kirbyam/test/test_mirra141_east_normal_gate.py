@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from ..data import format_region_label
 from ..traversal_data import room_traversal_graph, graph_items, has_graph_access
 from .test_traversal import policy
 
@@ -69,7 +70,9 @@ def test_top_access_is_independent():
     graph = room_traversal_graph(TARGET, 'normal_east_entry')
     world = SimpleNamespace(player=1)
     for accessible in (False, True):
-        state = SimpleNamespace(can_reach_region=lambda name, player: accessible and name == OWNER and player == 1)
+        state = SimpleNamespace(
+            can_reach_region=lambda name, player: accessible and name == format_region_label(OWNER) and player == 1,
+        )
         assert has_graph_access(world, state, graph) == accessible
 
 
@@ -77,11 +80,12 @@ def test_top_access_is_independent():
 def test_installed_rule_preserves_destination_key(monkeypatch, keys):
     from BaseClasses import CollectionState
     from .. import rules
+    from ..data import format_entrance_label, format_region_label
     from .test_mini_traversal import make_world
     world = make_world(0, 1, area_keys=int(keys))
-    entrance = world.multiworld.get_entrance(OWNER + ' -> REGION_MOONLIGHT_MANSION/ROOM_2_16', 1)
+    entrance = world.multiworld.get_entrance(format_entrance_label(OWNER, 'REGION_MOONLIGHT_MANSION/ROOM_2_16'), 1)
     state = CollectionState(world.multiworld)
-    monkeypatch.setattr(state, 'can_reach_region', lambda name, player: name == OWNER)
+    monkeypatch.setattr(state, 'can_reach_region', lambda name, player: name == format_region_label(OWNER))
     monkeypatch.setattr(rules, '_allow_pending_ability_gate', lambda *a: pytest.fail('pending fallback'))
     assert entrance.access_rule(state) is (not keys)
     if keys:

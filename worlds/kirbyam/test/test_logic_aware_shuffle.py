@@ -8,6 +8,7 @@ import pytest
 
 from .. import KirbyAmWorld
 from ..ability_randomization import build_enemy_copy_ability_policy
+from ..data import format_entrance_label
 from ..enemy_ability_data import ABILITY_SOURCES, ABILITY_NAME_TO_ID
 from ..enemy_ability_runtime_patch import (
     MAX_SHUFFLE_SOURCE_SWAPS, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS,
@@ -731,8 +732,10 @@ def test_expanded_fuzz_493_historical_east_hammer_707(tmp_path, monkeypatch, cap
         assert graph.evaluate(SourcePolicy.for_world(kirby, kirby._enemy_copy_ability_policy),
                               owned, False, advanced_logic=False).reaches(next(iter(graph.required_targets)))
         # Source access must not be derived from the very entrance repaired.
-        name = ("REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL"
-                " -> REGION_MOONLIGHT_MANSION/ROOM_2_13")
+        name = format_entrance_label(
+            "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
+            "REGION_MOONLIGHT_MANSION/ROOM_2_13",
+        )
         with monkeypatch.context() as no_destination:
             no_destination.setattr(world.get_entrance(name, 1), "access_rule", lambda _: False)
             pre_target, _, _ = _swept_state(world)
@@ -1170,9 +1173,9 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
         # The proposed carrier does not bootstrap from the prize. Separate
         # test: removing the only untyped lower n606 ingress loses the source.
         target_entrance = multiworld.get_entrance(
-            "REGION_RADISH_RUINS/ROOM_8_03 -> REGION_RADISH_RUINS/ROOM_8_CHEST_1", 1)
+            format_entrance_label("REGION_RADISH_RUINS/ROOM_8_03", "REGION_RADISH_RUINS/ROOM_8_CHEST_1"), 1)
         inlet = multiworld.get_entrance(
-            "REGION_RADISH_RUINS/ROOM_8_03 -> REGION_RADISH_RUINS/ROOM_8_08", 1)
+            format_entrance_label("REGION_RADISH_RUINS/ROOM_8_03", "REGION_RADISH_RUINS/ROOM_8_08"), 1)
         with monkeypatch.context() as cut:
             cut.setattr(target_entrance, "access_rule", lambda _: False)
             pre_peg, _, _ = _swept_state(multiworld)
@@ -1229,7 +1232,7 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
     with pytest.raises(KirbyAmCheckAccessibilityError) as failure:
         generate_archive_from_fixture(player, tmp_path / "missing_parasol", seed=replay["seed"],
                                       player_filename=player.name)
-    assert ("unavailable even with all inventory=['Cabbage Cavern 3-06 - Spray Paint #12 Chest']"
+    assert ("unavailable even with all inventory=['Cabbage Cavern Room 06 - Small Chest']"
             in str(failure.value))
     assert not list((tmp_path / "missing_parasol").rglob("*.zip"))
 
@@ -1299,7 +1302,7 @@ def test_post_selection_chocolate_repair_preserves_supported_raw_rosters(
     from .test_cutter_progression import _generate
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
-    source = "Cabbage Cavern 3-06 - Spray Paint #12 Chest"
+    source = "Cabbage Cavern Room 06 - Small Chest"
     row = next(r for r in traversal_rules.extra_traversal_targets() if r["id"] == "bomb_517_chocolate")
     opts = dict(ability_randomization_mode=1, ability_randomization_statues=statues,
                 ability_randomization_no_ability_weight=weight, ability_randomization_minibosses=1,

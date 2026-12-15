@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any, Callable
 
-from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, load_json_data
+from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, format_entrance_label, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
 from .generation_logging import log_generation_diagnostic
 from .items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME, ABILITY_UNLOCK_NAME_BY_ITEM_ID
@@ -256,7 +256,7 @@ def _entity_exists_predicate(world: Any, kind: str, value: Any) -> bool:
         return False
     try:
         name = (data.locations[value].label if kind == "check_exists"
-                else f"{value['from_region']} -> {value['to_region']}")
+                else format_entrance_label(value['from_region'], value['to_region']))
         lookup(name, world.player)
     except KeyError:
         return False
@@ -381,7 +381,7 @@ def _install_unbacked_extra_rules(world: Any, target_id: str, location_key: str)
             else:
                 add_rule(yellow, lambda state: False)
         if row.get("new_connection") or row.get("fail_closed"):
-            target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
+            target = world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
             add_rule(target, lambda state: False)
 
 
@@ -393,7 +393,7 @@ def _or_access_rule(primary: Callable[[Any], bool], secondary: Callable[[Any], b
 
 def _resolve_extra_target(world: Any, row: dict[str, Any]) -> Any:
     if row.get("exit"):
-        return world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
+        return world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
     try:
         return world.multiworld.get_location(data.locations[row["location"]].label, world.player)
     except KeyError:
@@ -424,7 +424,7 @@ def install_extra_traversal_rules(world: Any) -> None:
         applies = target_applies(row, policy)
         if not applies and not profile_graphs:
             if row.get("fail_closed"):
-                target = world.multiworld.get_entrance(f"{row['region']} -> {row['exit']}", world.player)
+                target = world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
                 add_rule(target, lambda state: False)
             continue
         target = _resolve_extra_target(world, row)

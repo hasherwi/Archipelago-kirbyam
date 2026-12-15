@@ -30,7 +30,7 @@ def test_protocol_requires_native_layout_and_explicit_capability() -> None:
     assert protocol.copy_room_slot_version({"copy_ability_room_protocol_version": 2}) == 2
     invalid_slots: tuple[dict[str, Any], ...] = (
         {"copy_ability_room_protocol_version": True}, {"copy_ability_room_protocol_version": 1},
-        {"copy_ability_room_protocol_version": 3}, {"unique_items": ["Copy Ability Room Access"]},
+        {"copy_ability_room_protocol_version": 3}, {"unique_items": ["Copy Ability Room"]},
         {"copy_ability_room_protocol_version": 2, "shared_save_protocol_version": 1},
     )
     for slot in invalid_slots:

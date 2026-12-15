@@ -11,6 +11,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
+from ..data import format_entrance_label, format_region_label
 from ..traversal import Position, SourcePolicy, compile_traversal_graph
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .support.source_policy import set_rule_test_policy
@@ -72,11 +73,11 @@ def test_source_permission_and_entry_required_at_both_logic_levels(
     state = CollectionState(world.multiworld)
     while state.has('Ice Ability', 1):
         state.remove(world.create_item('Ice Ability'))
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     state.collect(world.create_item('Ice Ability'), prevent_sweep=True)
-    edge = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    edge = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert not edge.access_rule(state)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     # Native Bomb remains its independent ordinary alternative.
     expected = bool(qualifies)
     assert edge.access_rule(state) is (expected or (mode == 0 and not gating))

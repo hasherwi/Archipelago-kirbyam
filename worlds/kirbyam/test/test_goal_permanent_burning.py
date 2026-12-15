@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from .. import traversal_rules as rules
+from ..data import format_region_label
 from ..traversal import Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .support.historical_graphs import historical_main_compiled, historical_main_raw
@@ -135,7 +137,7 @@ def test_independent_source_access_cannot_bootstrap_chest(monkeypatch: pytest.Mo
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned,
                             can_reach_region=lambda region, player: region in access)
     assert not chest.access_rule(state)  # The permission/source item set does not grant source-region reachability.
-    access.add('REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE')
+    access.add(format_region_label('REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE'))
     assert chest.access_rule(state)
     state.base_rule = False
     assert not chest.access_rule(state)

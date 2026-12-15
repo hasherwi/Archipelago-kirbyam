@@ -9,7 +9,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..data import data, load_json_data
+from ..data import data, format_entrance_label, format_region_label, load_json_data
 from ..phone_return import compile_phone_return, phone_return
 
 
@@ -66,15 +66,17 @@ def make_world():
 def test_runtime_installs_only_conservative_one_way_sources():
     mw = make_world()
     sources = {edge.parent_region.name for edge in mw.get_entrances(1) if edge.name.endswith("(Phone L)")}
-    assert sources == set(phone_return().sources)
+    assert sources == {format_region_label(source) for source in phone_return().sources}
     for source in sources:
         edge = mw.get_entrance(f"{source} -> Central Circle (Phone L)", 1)
-        assert edge.connected_region is mw.get_region(HUB, 1)
+        assert edge.connected_region is mw.get_region(format_region_label(HUB), 1)
         assert not any(edge.name.endswith("(Phone L)") for edge in edge.connected_region.exits)
-    assert sources.isdisjoint({"Menu", "REGION_GAME_START", "REGION_COPY_ABILITY_ROOM/MAIN",
-                               "REGION_MOONLIGHT_MANSION/ROOM_2_BOSS", HUB,
-                               HUB + "_UPPER_PLATFORMS"})
-    assert all(not name.endswith(("__ROOM_CHECK", "/MAIN")) for name in sources)
+    excluded = {"Menu", *(format_region_label(r) for r in (
+        "REGION_GAME_START", "REGION_COPY_ABILITY_ROOM/MAIN", "REGION_MOONLIGHT_MANSION/ROOM_2_BOSS",
+        HUB, HUB + "_UPPER_PLATFORMS",
+    ))}
+    assert sources.isdisjoint(excluded)
+    assert all(not name.endswith((" (Room Check)", " (Main)")) for name in sources)
 
 
 @pytest.mark.parametrize("source", [DRY, WET])
@@ -84,33 +86,33 @@ def test_isolated_arrival_can_return_with_no_items_but_cannot_open_locked_mirror
     menu = mw.get_region("Menu", 1)
     start = mw.get_entrance("Start Game", 1)
     start.access_rule = lambda _: False
-    origin = mw.get_region(source, 1)
+    origin = mw.get_region(format_region_label(source), 1)
     menu.connect(origin, "Test isolated arrival")
     origin.exits = [edge for edge in origin.exits if edge.name.endswith("(Phone L)")]
     state = CollectionState(mw)
     assert origin.can_reach(state)
-    assert mw.get_region(HUB, 1).can_reach(state)
+    assert mw.get_region(format_region_label(HUB), 1).can_reach(state)
     for dest in (MOON_HUB, "REGION_RAINBOW_ROUTE/ROOM_1_01", "REGION_COPY_ABILITY_ROOM/MAIN"):
-        gate = mw.get_entrance(f"{HUB} -> {dest}", 1)
+        gate = mw.get_entrance(format_entrance_label(HUB, dest), 1)
         assert not gate.access_rule(state)
     name = data.regions[HUB].exit_requirements[MOON_HUB]["item"]
     state.collect(world.create_item(name), prevent_sweep=True)
     state.collect(world.create_item("Moonlight Mansion - Area Key"), prevent_sweep=True)
-    assert mw.get_entrance(f"{HUB} -> {MOON_HUB}", 1).can_reach(state)
+    assert mw.get_entrance(format_entrance_label(HUB, MOON_HUB), 1).can_reach(state)
     origin.exits[0].access_rule = lambda _: False
-    assert not mw.get_region(HUB, 1).can_reach(CollectionState(mw))
+    assert not mw.get_region(format_region_label(HUB), 1).can_reach(CollectionState(mw))
 
 
 @pytest.mark.parametrize("source", ["REGION_COPY_ABILITY_ROOM/MAIN", "REGION_MOONLIGHT_MANSION/ROOM_2_BOSS"])
 def test_isolated_ineligible_room_cannot_use_phone_return(source):
     mw = make_world()
     mw.get_entrance("Start Game", 1).access_rule = lambda _: False
-    room = mw.get_region(source, 1)
+    room = mw.get_region(format_region_label(source), 1)
     room.exits = [edge for edge in room.exits if edge.name.endswith("(Phone L)")]
     mw.get_region("Menu", 1).connect(room, "Test isolated ineligible arrival")
     state = CollectionState(mw)
     assert room.can_reach(state)
-    assert not mw.get_region(HUB, 1).can_reach(state)
+    assert not mw.get_region(format_region_label(HUB), 1).can_reach(state)
 
 
 @pytest.mark.parametrize(("seed", "keys", "random_start"), [(1197, 0, 0), (773, 1, 1)])

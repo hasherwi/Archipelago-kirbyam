@@ -139,12 +139,13 @@ def test_radish_environmental_target_needs_no_unlock_or_randomized_source(mode: 
 @pytest.mark.parametrize("gating", [0, 1])
 def test_installed_radish_rule_needs_parent_access_but_no_ability_items(mode: int, gating: int) -> None:
     from BaseClasses import CollectionState
-    from ..data import data
+    from ..data import data, format_entrance_label
     from .test_mini_traversal import make_world
     world = make_world(mode, gating)  # type: ignore[no-untyped-call]
     state = CollectionState(world.multiworld)
     target = world.multiworld.get_location(data.locations["MINOR_CHEST_MUSIC_NOTE_04"].label, 1)
     assert target.access_rule(state)
     assert not target.can_reach(state)  # The local witness does not grant access to Radish Ruins.
-    exit_ = world.multiworld.get_entrance("REGION_RADISH_RUINS/ROOM_8_22 -> REGION_RADISH_RUINS/ROOM_8_23", 1)
+    exit_ = world.multiworld.get_entrance(
+        format_entrance_label("REGION_RADISH_RUINS/ROOM_8_22", "REGION_RADISH_RUINS/ROOM_8_23"), 1)
     assert exit_.access_rule(state)

@@ -8,7 +8,7 @@ import pytest
 from BaseClasses import CollectionState
 
 from .. import traversal_rules as rules
-from ..data import data
+from ..data import data, format_region_label
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_room228_statues import ACCESS, AREA_KEY, BONKERS_REGION, CONNECTION, PERMISSION, SOURCE_REGION
@@ -143,7 +143,7 @@ def test_generic229_access_never_supplies_equipment_or_the_left_arrival(
     rules.install_extra_traversal_rules(world)
     owned = {ACCESS, CONNECTION, AREA_KEY, PERMISSION}
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
+                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
     assert location.access_rule(state) is (access in {SOURCE_REGION, BONKERS_REGION})
     owned.remove(PERMISSION)
     assert not location.access_rule(state)
@@ -159,8 +159,11 @@ def test_generic229_access_never_supplies_equipment_or_the_left_arrival(
         multiworld=SimpleNamespace(get_location=lambda name, player: std_location,
                                    get_region=lambda name, player: name))
     rules.install_extra_traversal_rules(std_world)
-    std_state = SimpleNamespace(base=True, has=lambda name, player: name in {ACCESS, CONNECTION, AREA_KEY, PERMISSION},
-                                can_reach_region=lambda name, player: name == access)
+    std_state = SimpleNamespace(
+        base=True,
+        has=lambda name, player: name in {ACCESS, CONNECTION, AREA_KEY, PERMISSION},
+        can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
+    )
     assert std_location.access_rule(std_state) is (access == BONKERS_REGION)
 
 
@@ -171,8 +174,8 @@ def test_actual229_location_cannot_unlock_its_own_copy_room_source(withheld: str
     for region in mw.regions:
         region.exits.clear()
     menu = mw.get_region("Menu", 1)
-    menu.connect(mw.get_region(OWNER, 1))
-    menu.connect(mw.get_region(SOURCE_REGION, 1))
+    menu.connect(mw.get_region(format_region_label(OWNER), 1))
+    menu.connect(mw.get_region(format_region_label(SOURCE_REGION), 1))
     target = mw.get_location(data.locations[LOCATION].label, 1)
     state = CollectionState(mw)
     for name in {ACCESS, CONNECTION, AREA_KEY, PERMISSION}:

@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 
 import pytest
+from ..data import format_region_label
 from ..traversal import Node, Position, Route, reachable_positions, compile_traversal_graph
 from ..traversal_data import room_traversal_graph
 from ..traversal_rules import target_graphs, graph_succeeds
@@ -72,6 +73,8 @@ def test_installed_fire_or_needs_option_source_and_independent_access(monkeypatc
                           accessibility=NS(value=2)),
                multiworld=NS(get_location=lambda *args: target))
     rules.install_extra_traversal_rules(world)
-    state = NS(has=lambda item, player: item == 'Fire Ability',
-               can_reach_region=lambda region, player: access and region == 'REGION_OLIVE_OCEAN/ROOM_6_14')
+    state = NS(
+        has=lambda item, player: item == 'Fire Ability',
+        can_reach_region=lambda region, player: access and region == format_region_label('REGION_OLIVE_OCEAN/ROOM_6_14'),
+    )
     assert target.access_rule(state) is expected

@@ -12,7 +12,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from ..ability_randomization import build_enemy_copy_ability_policy
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
 from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes
 from ..traversal import CAPABILITY_ABILITIES, Grant, SourcePolicy
@@ -229,7 +229,7 @@ def test_mustard_410_fixed_wheelie_smash_is_an_independent_local_source(monkeypa
         state, checks, goal = _swept_state(multiworld)
         assert checks == frozenset(decoded["locations"][1]) and goal and 3960597 in checks
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960597)
-        assert chest.parent_region.name == "REGION_MUSTARD_MOUNTAIN/ROOM_4_10"
+        assert chest.parent_region.name == format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_10")
         policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
         assert policy.grant("WHEELIE", lambda _: True, native_room=316).guaranteed == {"Smash"}
         crossed = isolated.evaluate(policy, frozenset({permission}), bool(gating), advanced_logic=False)
@@ -303,7 +303,7 @@ def test_real_local_fuse_rule_needs_fire_permission_and_retains_ordinary_paths(v
     world = vanilla_world
     state = CollectionState(world.multiworld)
     source, destination = FUSE_BINDINGS['fuse_126']
-    entrance = world.multiworld.get_entrance(f'{source} -> {destination}', 1)
+    entrance = world.multiworld.get_entrance(format_entrance_label(source, destination), 1)
     with patch.object(state, 'can_reach_region', return_value=False):
         assert not entrance.access_rule(state)
         state.collect(world.create_item('Fire Ability'), prevent_sweep=True)
@@ -315,7 +315,7 @@ def test_real_local_fuse_rule_needs_fire_permission_and_retains_ordinary_paths(v
         ('REGION_OLIVE_OCEAN/ROOM_6_16', 'REGION_OLIVE_OCEAN/ROOM_6_17'),
         ('REGION_RADISH_RUINS/ROOM_8_16', 'REGION_RADISH_RUINS/ROOM_8_17'),
     ):
-        assert world.multiworld.get_entrance(f'{source} -> {destination}', 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(source, destination), 1).access_rule(state)
 
 
 def test_joint_static_validation_rejects_bad_actual_assignment_without_rewriting() -> None:
@@ -351,7 +351,7 @@ def test_installed_fuse_carry_limit_uses_real_options_and_independent_source_acc
                            ability_randomization_statues=False)
         state = CollectionState(world.multiworld)
         source, destination = FUSE_BINDINGS[target]
-        entrance = world.multiworld.get_entrance(f"{source} -> {destination}", 1)
+        entrance = world.multiworld.get_entrance(format_entrance_label(source, destination), 1)
         for name in graph_items(near_graph) | graph_items(far_graph):
             state.collect(world.create_item(name), prevent_sweep=True)
         with patch.object(traversal_rules, "has_graph_access",

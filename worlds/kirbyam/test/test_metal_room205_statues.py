@@ -7,7 +7,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .. import enemy_ability_data, traversal, traversal_rules as rules
-from ..data import data
+from ..data import data, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
@@ -154,9 +154,9 @@ def test_one_target_ors_reviewed_source_access_alternatives_and_preserves_base_r
     rules.install_extra_traversal_rules(world)
     owned = set(CONNECTIONS | KEYS | PERMISSION)
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
+                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
     assert target.access_rule(state) is (access in {CENTRAL, RAINBOW, HUB})
-    assert indirect == {CENTRAL, RAINBOW, HUB, OUTER}
+    assert indirect == {format_region_label(region) for region in (CENTRAL, RAINBOW, HUB, OUTER)}
     owned.clear()
     owned.add("Hammer Ability")
     assert target.access_rule(state) is (access == OUTER)
@@ -171,8 +171,11 @@ def test_one_target_ors_reviewed_source_access_alternatives_and_preserves_base_r
         multiworld=SimpleNamespace(get_entrance=lambda name, player: std_target, get_region=lambda name, player: name,
                                    register_indirect_condition=lambda name, entrance: None))
     rules.install_extra_traversal_rules(std_world)
-    std_state = SimpleNamespace(base=True, has=lambda name, player: name in set(CONNECTIONS | KEYS | PERMISSION),
-                                can_reach_region=lambda name, player: name == access)
+    std_state = SimpleNamespace(
+        base=True,
+        has=lambda name, player: name in set(CONNECTIONS | KEYS | PERMISSION),
+        can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
+    )
     assert not std_target.access_rule(std_state)
 
 
@@ -185,10 +188,10 @@ def test_actual_ap_source_permission_and_connection_do_not_unlock_their_own_top_
     mw = world.multiworld
     for region in mw.regions:
         region.exits = [edge for edge in region.exits
-                        if region.name == OUTER and edge.connected_region.name == TOP]
+                        if region.name == format_region_label(OUTER) and edge.connected_region.name == format_region_label(TOP)]
     menu = mw.get_region("Menu", 1)
-    menu.connect(mw.get_region(OUTER, 1))
-    menu.connect(mw.get_region(CENTRAL, 1))
+    menu.connect(mw.get_region(format_region_label(OUTER), 1))
+    menu.connect(mw.get_region(format_region_label(CENTRAL), 1))
     target = mw.get_location(data.locations[MINOR23].label, 1)
     state = CollectionState(mw)
     for name in CONNECTIONS | KEYS | PERMISSION | {"Hammer Ability"}:

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ..data import load_json_data
+from ..data import format_region_label, load_json_data
 from ..traversal_data import room_traversal_graph, graph_items, has_graph_access
 from .test_traversal import policy
 
@@ -38,7 +38,9 @@ def test_location_rule_keeps_independent_access():
     graph = room_traversal_graph(TARGET, 'normal_entry')
     world = SimpleNamespace(player=1)
     for accessible in (False, True):
-        state = SimpleNamespace(can_reach_region=lambda name, player: accessible and name == OWNER and player == 1)
+        state = SimpleNamespace(
+            can_reach_region=lambda name, player: accessible and name == format_region_label(OWNER) and player == 1,
+        )
         assert has_graph_access(world, state, graph) == accessible
 
 

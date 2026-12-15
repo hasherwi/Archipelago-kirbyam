@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from .. import traversal_rules as rules
+from ..data import format_region_label
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .support.historical_graphs import historical_main_compiled
@@ -161,17 +162,17 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
                             can_reach_region=lambda name, player: name in access)
     assert not installed.access_rule(state)
     for region in (CENTRAL, TARGETS[target][1]):
-        access.add(region)
+        access.add(format_region_label(region))
         assert installed.access_rule(state)
         access.clear()
-    access.add(CENTRAL)
+    access.add(format_region_label(CENTRAL))
     owned.remove("Burning Ability")
     assert not installed.access_rule(state)
     owned.add("Burning Ability")
     state.base = False
     assert not installed.access_rule(state)
     if "exit" in row:
-        assert {CENTRAL, TARGETS[target][1]} <= set(indirect)
+        assert {format_region_label(CENTRAL), format_region_label(TARGETS[target][1])} <= set(indirect)
     else:
         assert not indirect
     if target in {"metal_141_left_forward", "metal_141_right_forward"}:
@@ -192,7 +193,7 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
         state.base = True
         for region in (CENTRAL, TARGETS[target][1]):
             access.clear()
-            access.add(region)
+            access.add(format_region_label(region))
             assert not standard_installed.access_rule(state)
 
 
@@ -241,7 +242,7 @@ def test_actual_ap_destination_cannot_bootstrap_its_own_source_path(
     monkeypatch: pytest.MonkeyPatch, target: str, missing_kind: str,
 ) -> None:
     from BaseClasses import CollectionState, ItemClassification
-    from ..data import data
+    from ..data import data, format_entrance_label, format_region_label
     from .support.source_policy import keep_historical_room16_assignment
     from .test_mini_traversal import make_world
 
@@ -254,7 +255,7 @@ def test_actual_ap_destination_cannot_bootstrap_its_own_source_path(
     mw = world.multiworld
     row = row_for(target)
     if row.get("exit"):
-        entrance = mw.get_entrance(f"{row['region']} -> {row['exit']}", 1)
+        entrance = mw.get_entrance(format_entrance_label(row["region"], row["exit"]), 1)
         destination = row["exit"]
         check = next(loc for loc in mw.get_locations(1) if loc.address == 3961020)
     else:
@@ -264,20 +265,20 @@ def test_actual_ap_destination_cannot_bootstrap_its_own_source_path(
     for region in mw.get_regions(1):
         region.exits.clear()
     menu = mw.get_region("Menu", 1)
-    menu.connect(mw.get_region(row["region"], 1))
+    menu.connect(mw.get_region(format_region_label(row["region"]), 1))
     assert check.parent_region is not None
     if entrance is not None:
-        mw.get_region(row["region"], 1).exits.append(entrance)
-        mw.get_region(destination, 1).connect(check.parent_region)
+        mw.get_region(format_region_label(row["region"]), 1).exits.append(entrance)
+        mw.get_region(format_region_label(destination), 1).connect(check.parent_region)
     missing = "Burning Ability" if missing_kind == "permission" else (
         "Rainbow Route East - Hub Connection" if "141" in target else "Moonlight Mansion - Hub Connection")
     if missing_kind == "source_access":
         # The source region is only reachable after the gated destination.
-        locked_source = check.parent_region.connect(mw.get_region(CENTRAL, 1))
+        locked_source = check.parent_region.connect(mw.get_region(format_region_label(CENTRAL), 1))
         if entrance is None:
             locked_source.access_rule = check.access_rule
     else:
-        menu.connect(mw.get_region(CENTRAL, 1))
+        menu.connect(mw.get_region(format_region_label(CENTRAL), 1))
     state = CollectionState(mw)
     owned = graph_items(room_traversal_graph(target, "central_statues", True)) | PERMISSION
     for name in owned - ({missing} if missing_kind != "source_access" else set()):
@@ -292,7 +293,7 @@ def test_actual_ap_destination_cannot_bootstrap_its_own_source_path(
         assert check not in state.advancements and not state.has(missing, 1)
     assert not check.can_reach(state)
     if missing_kind == "source_access":
-        menu.connect(mw.get_region(CENTRAL, 1))
+        menu.connect(mw.get_region(format_region_label(CENTRAL), 1))
         replacement = CollectionState(mw)
         for name in owned:
             replacement.collect(world.create_item(name), prevent_sweep=True)

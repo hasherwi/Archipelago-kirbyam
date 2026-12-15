@@ -21,7 +21,7 @@ def test_every_catalog_item_has_stable_explicit_identity():
     ("item_id", True, "explicit item_id"),
     ("item_id", 0, "explicit item_id"),
     ("item_id", 3860001, "Duplicate KirbyAM item_id"),
-    ("label", "1 Up", "Duplicate KirbyAM item label"),
+    ("label", "1-Up", "Duplicate KirbyAM item label"),
     ("label", "", "Invalid label"),
     ("classification", None, "invalid classification"),
     ("classification", "unknown", "Unknown classification"),

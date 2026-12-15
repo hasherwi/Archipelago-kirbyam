@@ -12,6 +12,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
+from ..data import format_region_label
 from ..traversal import STANDARD_CARRY_LIMIT, Grant, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph
 from ..master_source import CENTRAL_REGION
@@ -68,7 +69,7 @@ def test_exact_fixed_hot_head_wheel_route_matches_generator_and_tracker(monkeypa
     assert 3960567 in locations
 
     local = room_traversal_graph(RACE["id"], "local_fixed_hot_head_wheel")
-    assert local.access_region == LOCAL_SOURCE_REGION == "REGION_RAINBOW_ROUTE/ROOM_1_07"
+    assert format_region_label(local.access_region) == LOCAL_SOURCE_REGION == format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_07")
     assert not RACE.get("enforce_standard_carry_limit") and not graph_items(local)
     source, = local.placements
     assert (source.identity, source.source_key, source.renewable) == ("0x088B7144", "HOT_HEAD", False)
@@ -111,7 +112,7 @@ def test_exact_fixed_hot_head_wheel_route_matches_generator_and_tracker(monkeypa
         with monkeypatch.context() as isolated:
             isolated.setattr(SourcePolicy, "grant", hot_head_only)
             assert entrance.access_rule(probe(owned))
-            assert not entrance.access_rule(probe(owned, RACE["region"]))
+            assert not entrance.access_rule(probe(owned, format_region_label(RACE["region"])))
             assert entrance.access_rule(probe(frozenset())) is not bool(gating)
             isolated.setattr(SourcePolicy, "grant", lambda *args, **kwargs: Grant(frozenset()))
             assert not entrance.access_rule(probe(owned))
@@ -149,7 +150,7 @@ def test_970_needs_its_item_even_with_all_physical_switches_and_other_items() ->
                        ability_randomization_no_ability_weight=100)
     state = CollectionState(world.multiworld)
     for name in world.item_name_to_id:
-        if name != "Copy Ability Room Access":
+        if name != "Copy Ability Room":
             state.collect(world.create_item(name), prevent_sweep=True)
     graph = wheel_graph(True)
     from ..traversal_data import has_graph_access
@@ -161,7 +162,7 @@ def test_970_needs_its_item_even_with_all_physical_switches_and_other_items() ->
         assert not has_graph_access(world, state, graph)
         target = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
         assert not target.access_rule(state)
-        state.collect(world.create_item("Copy Ability Room Access"), prevent_sweep=True)
+        state.collect(world.create_item("Copy Ability Room"), prevent_sweep=True)
         assert has_graph_access(world, state, graph)
         assert target.access_rule(state)
 
@@ -203,7 +204,7 @@ def test_wheel_and_mini_archive_accessibility(
     if room_sanity and mode == 1:
         # Shuffled with 100% no-ability weight retains the finite-source refusal.
         reason = "100% no-ability weight"
-        with pytest.raises(KirbyAmRoom16SourceError, match=f"Room 4-16, but .*{reason}"):
+        with pytest.raises(KirbyAmRoom16SourceError, match=f"Room 16, but .*{reason}"):
             generate_archive_from_fixture(player, tmp_path / "output", seed=seed)
         assert not validated
         assert not tuple((tmp_path / "output").glob("*.zip"))
@@ -227,7 +228,7 @@ def test_all_indirect_source_regions_are_registered() -> None:
     world = make_world(0, True)
     entrance = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
     expected = {world.multiworld.get_region(name, 1)
-                for name in (LOCAL_SOURCE_REGION, CENTRAL_REGION, COPY_ROOM_REGION)}
+                for name in (LOCAL_SOURCE_REGION, format_region_label(CENTRAL_REGION), COPY_ROOM_REGION)}
     assert all(entrance in world.multiworld.indirect_connections.get(region, set()) for region in expected)
 
 
@@ -241,9 +242,9 @@ def test_missile_alternative_requires_advanced_and_independent_source_side():
         world = make_world(0, False, advanced_logic=advanced, area_keys=1)
         state = CollectionState(world.multiworld)
         entrance = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
-        with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == witness.access_region):
+        with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == format_region_label(witness.access_region)):
             assert entrance.access_rule(state) is advanced
-        with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == RACE["region"]):
+        with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == format_region_label(RACE["region"])):
             assert not entrance.access_rule(state)
         with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == LOCAL_SOURCE_REGION):
             assert entrance.access_rule(state)  # Existing Wheel alternative stays Standard.
@@ -258,7 +259,7 @@ def test_missile_gating_requires_permission_in_supported_profiles(mode, advanced
     world = make_world(mode, True, advanced_logic=advanced, area_keys=keys)
     state = CollectionState(world.multiworld)
     entrance = world.multiworld.get_entrance(RACE_ENTRANCE, 1)
-    with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == missile_graph().access_region):
+    with patch.object(state, "can_reach_region", side_effect=lambda n, _: n == format_region_label(missile_graph().access_region)):
         assert not entrance.access_rule(state)
         state.collect(world.create_item("Missile Ability"), prevent_sweep=True)
         assert entrance.access_rule(state) is expected_with_permission
@@ -290,7 +291,7 @@ def test_copy_room_wheel_access_and_carry_limit_are_distinct(mode: int) -> None:
         "advanced_logic": 0,
     }).worlds[1]
     rebuilt = reconstruct(json.loads(json.dumps(generated.fill_slot_data()))).worlds[1]
-    copy_access = "Copy Ability Room Access"
+    copy_access = "Copy Ability Room"
     permission = "Wheel Ability"
     east = "Rainbow Route East - Hub Connection"
     long = wheel_graph(True)

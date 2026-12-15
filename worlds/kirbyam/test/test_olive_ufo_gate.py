@@ -8,6 +8,7 @@ import pytest
 
 from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
+from ..data import format_region_label
 from ..traversal import Node, Position, Route, compile_traversal_graph, reachable_positions
 from ..traversal_data import has_graph_access, load_room_traversal, room_traversal_graph, room_traversal_targets
 from .test_traversal import policy
@@ -98,10 +99,10 @@ def test_entry_requires_independent_known831_arrival():
     g = graph()
     assert g.unavailable_reason is None
     world = SimpleNamespace(player=1)
-    state = SimpleNamespace(can_reach_region=lambda name, _: name == g.access_region)
+    state = SimpleNamespace(can_reach_region=lambda name, _: name == format_region_label(g.access_region))
     assert has_graph_access(world, state, g)
     for region in ('REGION_OLIVE_OCEAN/ROOM_6_12', 'REGION_OLIVE_OCEAN/ROOM_6_GOAL_2'):
-        state.can_reach_region = lambda name, _, region=region: name == region
+        state.can_reach_region = lambda name, _, region=region: name == format_region_label(region)
         assert not has_graph_access(world, state, g)
 
 
@@ -151,11 +152,11 @@ def test_real_world_conditional_binding_under_explicit_entry_qualification(monke
     target = world.multiworld.get_location(label, 1)
     assert target.address == 3960523
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == graph().access_region
+    state.can_reach_region = lambda name, player: name == format_region_label(graph().access_region)
     assert target.access_rule(state) is (not gating)
     state.collect(item, prevent_sweep=True)
     assert target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == row()['region']
+    state.can_reach_region = lambda name, player: name == format_region_label(row()['region'])
     assert not target.access_rule(state)
 
 

@@ -269,10 +269,13 @@ def compute_location_rows() -> tuple[tuple[str, ...], tuple[LocationRow, ...]]:
         adv_sets = _dedupe_sorted(adv_candidates)
         _verify_minimal(adv_solver, name, adv_sets)
 
+        from worlds.kirbyam.data import data as kirby_data
+
         parent = std_solver.locs[name].parent_region
         if parent is None:
             raise AssertionError(f"Location {name!r} has no parent region")
-        wiki_url = wikirby_url_for_location(parent.name, by_ap)
+        loc_key = cast(str, getattr(std_solver.locs[name], "key"))
+        wiki_url = wikirby_url_for_location(kirby_data.locations[loc_key].parent_region, by_ap)
         rows.append(LocationRow(
             name=name,
             wiki_url=wiki_url,
@@ -299,7 +302,7 @@ _RAINBOW_HUBS: frozenset[str] = frozenset({
     "Rainbow Route South - Hub Connection",
     "Rainbow Route West - Hub Connection",
 })
-_RAINBOW_ENTRIES: frozenset[str] = _RAINBOW_HUBS | {"Room 1-01 Mirror - Hub Connection"}
+_RAINBOW_ENTRIES: frozenset[str] = _RAINBOW_HUBS | {"Rainbow Route Room 01 - Hub Connection"}
 _CABBAGE_ENTRIES: frozenset[str] = _RAINBOW_HUBS | {
     "Cabbage Cavern East - Hub Connection",
     "Cabbage Cavern West - Hub Connection",
@@ -345,7 +348,7 @@ SHORTHAND_GROUPS: tuple[ShorthandGroup, ...] = (
             "`Rainbow Route North - Hub Connection`, "
             "`Rainbow Route South - Hub Connection`, "
             "`Rainbow Route West - Hub Connection`, "
-            "`Room 1-01 Mirror - Hub Connection`"
+            "`Rainbow Route Room 01 - Hub Connection`"
         ),
     ),
     ShorthandGroup(
@@ -357,7 +360,7 @@ SHORTHAND_GROUPS: tuple[ShorthandGroup, ...] = (
             "`Rainbow Route North - Hub Connection`, "
             "`Rainbow Route South - Hub Connection`, "
             "`Rainbow Route West - Hub Connection`, "
-            "`Room 1-01 Mirror - Hub Connection`"
+            "`Rainbow Route Room 01 - Hub Connection`"
         ),
     ),
     ShorthandGroup(

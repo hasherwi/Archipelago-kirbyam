@@ -4,6 +4,7 @@ from copy import deepcopy
 import pytest
 from BaseClasses import CollectionState
 from ..conditional_routes import Room16TimerContract as timer
+from ..data import data, format_entrance_label, format_region_label
 from ..rom import KirbyAmPatchExtension, write_tokens
 from ..traversal import SourcePolicy
 from ..traversal_data import has_graph_access
@@ -74,14 +75,14 @@ def test_tracker_restores_patch_without_inventing_it_for_old_slots(rooms):
     slot = world.fill_slot_data()
     rebuilt = reconstruct(slot)
     assert rebuilt.worlds[1]._enemy_copy_ability_policy == world._enemy_copy_ability_policy
-    assert rebuilt.get_all_state().can_reach_region('REGION_MUSTARD_MOUNTAIN/ROOM_4_16', 1)
+    assert rebuilt.get_all_state().can_reach_region(format_region_label('REGION_MUSTARD_MOUNTAIN/ROOM_4_16'), 1)
     state = CollectionState(rebuilt)
     assert not has_graph_access(rebuilt.worlds[1], state, timer.graph())
     old = deepcopy(slot)
     del old['enemy_copy_ability_policy'][timer.POLICY_KEY]
     historical = reconstruct(old)
     assert timer.POLICY_KEY not in historical.worlds[1]._enemy_copy_ability_policy
-    assert not historical.get_all_state().can_reach_region('REGION_MUSTARD_MOUNTAIN/ROOM_4_16', 1)
+    assert not historical.get_all_state().can_reach_region(format_region_label('REGION_MUSTARD_MOUNTAIN/ROOM_4_16'), 1)
 
 
 
@@ -124,7 +125,7 @@ def test_seed176_bomb_statue_and_foley_hammer_match_generator_and_tracker(tmp_pa
         assert witness in mode_scoped_graphs(row, resolver, area_keys=bool(keys))
         assert static_room16_witness(resolver)
         state = multiworld.get_all_state()
-        entrance = multiworld.get_entrance(f"{owner} -> {destination}", 1)
+        entrance = multiworld.get_entrance(format_entrance_label(owner, destination), 1)
         assert entrance.can_reach(state)
         owned = items | {"Bomb Ability"}
         assert graph_succeeds(witness, resolver, owned, bool(gating), retries=False, advanced=False)
@@ -146,7 +147,7 @@ def test_seed176_bomb_statue_and_foley_hammer_match_generator_and_tracker(tmp_pa
             assert has_graph_access(world, independent, witness) and independent.has(north, 1)
             assert not entrance.can_reach(independent)
         if rooms:
-            assert multiworld.get_location("Room 4-16", 1).can_reach(state)
+            assert multiworld.get_location("Mustard Mountain - Room 16", 1).can_reach(state)
 
     # Both RoomSanity-off profiles are the canonical Foley-Hammer seed; the
     # additional RoomSanity-on case independently checks the visit location.
@@ -225,15 +226,16 @@ def test_stock_ufo_statue_generation_and_tracker(tmp_path, monkeypatch, seed, ga
         actual, checks, goal = _swept_state(multiworld)
         assert (checks, goal) == expected
         state = multiworld.get_all_state()
-        entrance = multiworld.get_entrance(f"{owner} -> {destination}", 1)
+        entrance = multiworld.get_entrance(format_entrance_label(owner, destination), 1)
         assert entrance.can_reach(state)
         if rooms:
-            assert multiworld.get_location("Room 4-16", 1).can_reach(actual)
+            assert multiworld.get_location("Mustard Mountain - Room 16", 1).can_reach(actual)
         rule = witness_access_rule(world, resolver, (witness,), bool(gating), retries=False, advanced=False)
         assert rule(SimpleNamespace(has=lambda item, _: item in owned,
-                                    can_reach_region=lambda region, _: region == witness.access_region))
+                                    can_reach_region=lambda region, _: region == format_region_label(witness.access_region)))
         assert not rule(SimpleNamespace(has=lambda item, _: item in owned,
-                                        can_reach_region=lambda region, _: region in {owner, destination}))
+                                        can_reach_region=lambda region, _: region in {
+                                            format_region_label(owner), format_region_label(destination)}))
         trace = witness.evaluate(resolver, owned, bool(gating), advanced_logic=False)
         assert any(p.node == terminal and p.carried_room_transitions == 2 for p in trace.positions)
         assert trace.reaches(landing)
@@ -356,7 +358,7 @@ def test_qualified_mode2_stock_fire_archive(tmp_path, monkeypatch, gating, keys,
         world = multiworld.worlds[1]
         assert json.dumps(world._enemy_copy_ability_policy, sort_keys=True) == json.dumps(raw, sort_keys=True)
         entrance = multiworld.get_entrance(
-            "REGION_MUSTARD_MOUNTAIN/ROOM_4_15 -> REGION_MUSTARD_MOUNTAIN/ROOM_4_16", 1)
+            format_entrance_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_15", "REGION_MUSTARD_MOUNTAIN/ROOM_4_16"), 1)
         assert entrance.can_reach(state) and has_graph_access(world, state, witness)
         assert not entrance.access_rule(CollectionState(multiworld))
         with monkeypatch.context() as cut:
@@ -364,7 +366,7 @@ def test_qualified_mode2_stock_fire_archive(tmp_path, monkeypatch, gating, keys,
             independent, _, _ = _swept_state(multiworld)
             assert has_graph_access(world, independent, witness) and not entrance.can_reach(independent)
         if rooms:
-            assert multiworld.get_location("Room 4-16", 1).can_reach(state)
+            assert multiworld.get_location("Mustard Mountain - Room 16", 1).can_reach(state)
 
     if weight == 100 and gating:
         from .. import conditional_routes
@@ -455,12 +457,14 @@ def test_mode2_native_timing_generation_and_tracker_matrix(
     assert timer.timer_bytes(raw) == bytes(2)
     assert _gate_words(archive, timer.ROM_OFFSET, 2) == {1: 0}
     expected = frozenset(decoded["locations"][1])
+    room16_region = format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_16")
+    room16_location = data.locations["ROOM_SANITY_4_16"].label
     for multiworld in (original, _rebuild_filled_archive(decoded, original)):
         state, checked, won = _swept_state(multiworld)
         assert (checked, won) == (expected, True)
-        assert state.can_reach_region("REGION_MUSTARD_MOUNTAIN/ROOM_4_16", 1)
+        assert state.can_reach_region(room16_region, 1)
         if room_sanity:
-            assert multiworld.get_location("Room 4-16", 1).can_reach(state)
+            assert multiworld.get_location(room16_location, 1).can_reach(state)
 
 
 def test_mode2_two_player_multiworld_native_room16_parity(tmp_path, monkeypatch):
@@ -482,19 +486,21 @@ def test_mode2_two_player_multiworld_native_room16_parity(tmp_path, monkeypatch)
     original, decoded, archive = _generate(monkeypatch, tmp_path, 4162, [p1, p2])
     tokens = _gate_words(archive, timer.ROM_OFFSET, 2)
     orig_state = original.get_all_state()
+    room16_region = format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_16")
+    room16_location = data.locations["ROOM_SANITY_4_16"].label
     for player in (1, 2):
         slot = json.loads(json.dumps(decoded["slot_data"][player]))
         raw = slot["enemy_copy_ability_policy"]
         assert type(raw[timer.POLICY_KEY]) is int and raw[timer.POLICY_KEY] == 0
         assert timer.timer_bytes(raw) == bytes(2)
         assert tokens[player] == 0
-        assert orig_state.can_reach_region("REGION_MUSTARD_MOUNTAIN/ROOM_4_16", player)
-        assert original.get_location("Room 4-16", player).can_reach(orig_state)
+        assert orig_state.can_reach_region(room16_region, player)
+        assert original.get_location(room16_location, player).can_reach(orig_state)
         tracker = reconstruct(slot)
         assert tracker.worlds[1]._enemy_copy_ability_policy == original.worlds[player]._enemy_copy_ability_policy
         tracker_state = tracker.get_all_state()
-        assert tracker_state.can_reach_region("REGION_MUSTARD_MOUNTAIN/ROOM_4_16", 1)
-        assert tracker.get_location("Room 4-16", 1).can_reach(tracker_state)
+        assert tracker_state.can_reach_region(room16_region, 1)
+        assert tracker.get_location(room16_location, 1).can_reach(tracker_state)
 
 
 def test_mode2_live_statue_narrowed_pool_fails_closed():
@@ -516,4 +522,6 @@ def test_mode2_live_statue_narrowed_pool_fails_closed():
             _enemy_copy_ability_policy=narrow,
         )},
     )
-    assert _room16_source_rejection_evidence(mw, 1, [], ["Room 4-16"], []) is not None
+    assert _room16_source_rejection_evidence(
+        mw, 1, [], [data.locations["ROOM_SANITY_4_16"].label], [],
+    ) is not None

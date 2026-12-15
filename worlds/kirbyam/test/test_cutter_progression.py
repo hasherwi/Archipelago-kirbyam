@@ -179,21 +179,21 @@ def test_generated_seed_matrix(
 
         monkeypatch.setattr(check_accessibility, "validate_all_checks", capture_validation)
         with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError,
-                           match=r"unavailable even with all inventory=\['Room 4-16'\]"):
+                           match=r"unavailable even with all inventory=\['Mustard Mountain - Room 16'\]"):
             _generate(monkeypatch, tmp_path, seed, [options])
         mw, = validated
         audit = audit_local_checks(mw, 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == ('Mustard Mountain - Room 16',)
         # The stricter cannon-source preflight changes the accepted Shuffle
         # candidate and normal fill. This gating-on seed no longer strands
         # the Cabbage or Olive checks, but still must refuse Room16.
-        minimal_strands = {(1, 0): ('Peppermint Palace 7-09 - Small Chest',
-                  'Peppermint Palace 7-10 - Small Chest #2',
-                  'Room 4-16'),
-         (2, 1): ('Room 4-16',)}
-        expected_placed = minimal_strands.get((mode, gating), ('Room 4-16',)) if (
-            accessibility == 'minimal') else ('Room 4-16',)
+        minimal_strands = {(1, 0): ('Peppermint Palace Room 09 - Small Chest #1',
+                  'Peppermint Palace Room 10 - Small Chest #2',
+                  'Mustard Mountain - Room 16'),
+         (2, 1): ('Mustard Mountain - Room 16',)}
+        expected_placed = minimal_strands.get((mode, gating), ('Mustard Mountain - Room 16',)) if (
+            accessibility == 'minimal') else ('Mustard Mountain - Room 16',)
         assert audit.progression_unreachable == expected_placed, repr(audit.progression_unreachable)
         assert not tuple((tmp_path / "output").glob("*.zip"))
         world = mw.worlds[1]

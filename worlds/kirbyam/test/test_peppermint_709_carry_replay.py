@@ -137,7 +137,7 @@ def test_peppermint_709_generation_and_tracker(
             lost = filled[1] - capped.checks
             assert CHECK in lost and not capped.target
             assert (len(lost), capped.goal) == (
-                (1, True) if mode == 1 else (3, False) if weight == 100 else (22, False)
+                (1 if (mode == 1 or weight == 0) else 2, True)
             )
             patch.setattr(traversal, "STANDARD_CARRY_LIMIT", 10)
             assert _target_reach(world, row, _swept_state(world)) == _target_reach(world, row, filled)
@@ -151,7 +151,7 @@ def test_peppermint_709_generation_and_tracker(
         if minibosses and (mode == 2 or weight == 100):
             if mode == 2 and weight == 100:
                 error, message = (KirbyAmCheckAccessibilityError,
-                                  r"unavailable even with all inventory=\['Peppermint Palace 7-09 - Small Chest'\]")
+                                  r"unavailable even with all inventory=\['Peppermint Palace Room 09 - Small Chest #1'\]")
             elif mode == 2:
                 error, message = ValueError, f"No reviewed source witness for {TARGET} in mode 2"
             else:

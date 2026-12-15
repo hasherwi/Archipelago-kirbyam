@@ -9,7 +9,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..data import data, load_json_data
+from ..data import data, format_region_label, load_json_data
 from ..tools import enumerate_minor_chests as extractor
 
 KEY = "MINOR_CHEST_SPRAY_PAINT_11"
@@ -22,13 +22,13 @@ ROOM_2_05 = "REGION_MOONLIGHT_MANSION/ROOM_2_05"
 def test_spray_paint_11_native_identity_and_lower_compartment() -> None:
     chest = data.locations[KEY]
     assert chest.location_id == 3960510
-    assert chest.label == "Moonlight Mansion 2-07-LOWER - Spray Paint #11 Chest"
+    assert chest.label == "Moonlight Mansion Room 07 - Small Chest"
     assert chest.source_rom_offset == 0x008BD1B0
     assert chest.parent_region == LOWER
     assert [region.name for region in data.regions.values() if KEY in region.locations] == [LOWER]
 
     locations = cast(dict[str, Any], load_json_data("locations.json"))
-    assert locations[KEY]["label"] == "Moonlight Mansion 2-07-LOWER - Spray Paint #11 Chest"
+    assert locations[KEY]["label"] == "Moonlight Mansion Room 07 - Small Chest"
     assert locations[KEY]["parent_region"] == LOWER
     assert locations[KEY]["source_rom_offset"] == "0x008BD1B0"
 
@@ -136,16 +136,16 @@ def test_upper_left_access_does_not_put_spray_paint_11_in_logic(room_sanity: int
         "Mustard Mountain - Area Key",
         "Peppermint Palace - Area Key",
         "Cabbage Cavern Center - Hub Connection",
-        "Moonlight Mansion 2-11 - Lever Wall",
+        "Moonlight Mansion Room 11 - Lever Wall",
     ]
     reported = state_with(reported_inventory)
-    assert mw.get_region(UPPER_LEFT, 1).can_reach(reported)
-    assert not mw.get_region(LOWER, 1).can_reach(reported)
+    assert mw.get_region(format_region_label(UPPER_LEFT), 1).can_reach(reported)
+    assert not mw.get_region(format_region_label(LOWER), 1).can_reach(reported)
     assert not chest.can_reach(reported)
 
     # Full pool without Olive Ocean access still reaches 2-07 Lower via Room 2-01's metal-block route.
     via_metal = state_with([item.name for item in mw.itempool if "Olive" not in item.name])
-    assert mw.get_region(LOWER, 1).can_reach(via_metal)
+    assert mw.get_region(format_region_label(LOWER), 1).can_reach(via_metal)
     assert chest.can_reach(via_metal)
 
     # Full pool without metal-breaking abilities still reaches 2-07 Lower via the Olive Ocean 6-13 backdoor.
@@ -159,7 +159,7 @@ def test_upper_left_access_does_not_put_spray_paint_11_in_logic(room_sanity: int
         "UFO Ability",
     }
     via_olive_backdoor = state_with([item.name for item in mw.itempool if item.name not in metal_abilities])
-    assert mw.get_region(LOWER, 1).can_reach(via_olive_backdoor)
+    assert mw.get_region(format_region_label(LOWER), 1).can_reach(via_olive_backdoor)
     assert chest.can_reach(via_olive_backdoor)
 
     # Removing both Olive Ocean access and metal-breaking abilities still reaches 2-07 Upper-Left,
@@ -170,6 +170,6 @@ def test_upper_left_access_does_not_put_spray_paint_11_in_logic(room_sanity: int
             for item in mw.itempool
             if "Olive" not in item.name and item.name not in metal_abilities
         ])
-        assert mw.get_region(UPPER_LEFT, 1).can_reach(neither)
-        assert not mw.get_region(LOWER, 1).can_reach(neither)
+        assert mw.get_region(format_region_label(UPPER_LEFT), 1).can_reach(neither)
+        assert not mw.get_region(format_region_label(LOWER), 1).can_reach(neither)
         assert not chest.can_reach(neither)

@@ -3,8 +3,8 @@
   seed: 474145501
   stranded_checks: 368
   locked_placements:
-    3961115: 3860413
-    3960205: 3860409
+    3961189: 3860413
+    3961122: 3860409
   player_yaml:
     game: Kirby & The Amazing Mirror
     requires:
@@ -35,7 +35,7 @@
       - Battery Drain Trap
       - Life Wipeout Trap
       - Bomb Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       no_extra_lives: 'true'
       enemy_health_multiplier: 74
       death_link: 'true'
@@ -70,7 +70,7 @@
         Kirby & The Amazing Mirror:
           maximum_health: random-range-1-5
 '232':
-  seed: 691349187
+  seed: 691349215
   stranded_checks: 1
   locked_placements:
     3960567: 3860104
@@ -129,9 +129,9 @@
           maximum_health: random-range-7-10
 '303':
   seed: 586392987
-  stranded_checks: 1
+  stranded_checks: 19
   locked_placements:
-    3960597: 3860408
+    3960604: 3860047
   player_yaml:
     game: Kirby & The Amazing Mirror
     requires:
@@ -155,7 +155,7 @@
       enable_traps: 'false'
       trap_fill_percentage: 51
       exclude_trap_types:
-      - Narcolepsy
+      - Narcolepsy Trap
       - Hub Teleport Trap
       - Life Down Trap
       - Bomb Trap
@@ -196,8 +196,8 @@
           maximum_health: random-range-9-10
 
 '242':
-  seed: 103107661
-  stranded_checks: 20
+  seed: 103107674
+  stranded_checks: 24
   player_yaml:
     description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
     game: Kirby & The Amazing Mirror
@@ -309,7 +309,7 @@
         Kirby & The Amazing Mirror:
           maximum_health: random-range-10-10
 '394':
-  seed: 485503996
+  seed: 485504024
   stranded_checks: 3
   player_yaml:
     description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
@@ -335,7 +335,7 @@
       trap_fill_percentage: 52
       exclude_trap_types:
       - Bomb Trap
-      - Narcolepsy
+      - Narcolepsy Trap
       - Life Down Trap
       no_extra_lives: 'true'
       enemy_health_multiplier: 304
@@ -425,8 +425,8 @@
         Kirby & The Amazing Mirror:
           maximum_health: random-range-10-10
 '490':
-  seed: 262923665
-  stranded_checks: 34
+  seed: 262923668
+  stranded_checks: 35
   player_yaml:
     description: Kirby & The Amazing Mirror Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.6.2
     game: Kirby & The Amazing Mirror
@@ -450,7 +450,7 @@
       enable_traps: 'false'
       trap_fill_percentage: 60
       exclude_trap_types:
-      - Narcolepsy
+      - Narcolepsy Trap
       - Life Wipeout Trap
       - Life Down Trap
       - Random Teleport Trap

@@ -283,8 +283,9 @@ def test_placed_unlock_classification_matches_supported_access(
         gate = (mw.get_entrance(RACE_ENTRANCE, 1) if ability == "Missile"
                 else mw.get_location(data.locations[location_key].label, 1))
 
+        from ..data import format_region_label
         state = CollectionState(mw)
-        state.can_reach_region = lambda region, player: region == graph.access_region
+        state.can_reach_region = lambda region, player: region == format_region_label(graph.access_region)
         assert gate.access_rule(state) is (not gating)
         item = world.create_item(name)
         assert item.advancement is bool(gating)
