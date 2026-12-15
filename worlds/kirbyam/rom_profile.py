@@ -195,6 +195,15 @@ class TitleBadgeCallbackSpec:
 
 
 @dataclass(frozen=True)
+class TitleBadgeReadySpec:
+    """TitleStruct readiness word predicate used by ap_title_badge_main."""
+
+    offset: int
+    mask: int
+    invert: bool
+
+
+@dataclass(frozen=True)
 class CopyRoomCallSpec:
     """One native save/state call family wrapped by the Copy Room guards."""
 
@@ -297,6 +306,7 @@ class RomProfile:
     world_statue_hook_groups: tuple[HookGroupSpec, ...]
     file_selector_edits: tuple[FileSelectorEditSpec, ...]
     title_badge_callbacks: tuple[TitleBadgeCallbackSpec, ...]
+    title_badge_ready: TitleBadgeReadySpec
     copy_room_native_calls: tuple[CopyRoomCallSpec, ...]
     battery_sites: tuple[BatterySiteSpec, ...]
     area_object_spawn_sites: tuple[AreaObjectSpawnSpec, ...]
@@ -634,6 +644,18 @@ def _parse_ram_and_functions(
     ram_transport = _parse_int_mapping(raw["ram_transport"], section="ram_transport")
     for name, addr in ram_transport.items():
         _require_range(addr, _EWRAM_START, _EWRAM_END, field=f"ram_transport.{name}", align=4)
+    if "title_badge_state" not in ram_transport:
+        raise ValueError(f"{source}: ram_transport.title_badge_state is required")
+    title_badge_state = ram_transport["title_badge_state"]
+    if title_badge_state + 8 > _EWRAM_END:
+        raise ValueError(
+            f"{source}: ram_transport.title_badge_state 0x{title_badge_state:08X} + 8 exceeds EWRAM"
+        )
+    if "perf_cache" in ram_transport and title_badge_state < ram_transport["perf_cache"] + 0x200:
+        raise ValueError(
+            f"{source}: ram_transport.title_badge_state (0x{title_badge_state:08X}) overlaps "
+            f"perf_cache window (0x{ram_transport['perf_cache']:08X}..0x{ram_transport['perf_cache'] + 0x1FF:08X})"
+        )
 
     ram_native_raw = raw["ram_native"]
     ram_ewram = _parse_int_mapping(ram_native_raw["ewram"], section="ram_native.ewram")
@@ -986,6 +1008,49 @@ def parse_rom_profile(
         tuple(cb.native_function for cb in title_badge_callbacks),
         rom_functions, label="title_badge", source=source,
     )
+    for cb in title_badge_callbacks:
+        _require_range(
+            linker.rom_base + cb.offset, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_hooks.title_badge_callbacks.{cb.symbol}", align=4,
+        )
+    expected_title_pairs = {
+        ("ap_title_badge_main", "title_screen_main"),
+        ("ap_title_badge_destroy", "title_screen_destroy"),
+    }
+    actual_title_pairs = {(cb.symbol, cb.native_function) for cb in title_badge_callbacks}
+    if not expected_title_pairs <= actual_title_pairs:
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_callbacks must bind ap_title_badge_main->title_screen_main "
+            f"and ap_title_badge_destroy->title_screen_destroy"
+        )
+
+    raw_ready = rom_hooks.get("title_badge_ready")
+    if not isinstance(raw_ready, Mapping):
+        raise ValueError(f"{source}: rom_hooks.title_badge_ready must be a JSON object")
+    ready_offset = parse_hex_int(
+        raw_ready["offset"], field="rom_hooks.title_badge_ready.offset"
+    )
+    if ready_offset < 0 or (ready_offset % 4) != 0:
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_ready.offset 0x{ready_offset:X} must be >= 0 and 4-byte aligned"
+        )
+    ready_mask = parse_hex_int(
+        raw_ready["mask"], field="rom_hooks.title_badge_ready.mask"
+    )
+    if not (1 <= ready_mask <= 0xFFFFFFFF):
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_ready.mask 0x{ready_mask:X} must be in 1..0xFFFFFFFF"
+        )
+    ready_invert = raw_ready.get("invert")
+    if not isinstance(ready_invert, bool):
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_ready.invert must be bool, got {type(ready_invert).__name__}"
+        )
+    title_badge_ready = TitleBadgeReadySpec(
+        offset=ready_offset,
+        mask=ready_mask,
+        invert=ready_invert,
+    )
 
     copy_room_native_calls = tuple(
         CopyRoomCallSpec(
@@ -1060,6 +1125,7 @@ def parse_rom_profile(
         world_statue_hook_groups=world_statue_hook_groups,
         file_selector_edits=file_selector_edits,
         title_badge_callbacks=title_badge_callbacks,
+        title_badge_ready=title_badge_ready,
         copy_room_native_calls=copy_room_native_calls,
         battery_sites=battery_sites,
         area_object_spawn_sites=area_object_spawn_sites,
