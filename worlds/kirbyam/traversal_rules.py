@@ -103,9 +103,16 @@ def register_witness_dependencies(world: Any, entrance: Any, graphs: tuple[Trave
         world.multiworld.register_indirect_condition(world.multiworld.get_region(name, world.player), entrance)
 
 
-def target_uses_standard_carry_limit(row: dict[str, Any], *, advanced: bool) -> bool:
+def target_uses_standard_carry_limit(
+    row: dict[str, Any], *, advanced: bool, policy: SourcePolicy | None = None,
+) -> bool:
     """Apply the carry limit only where Standard source coverage has been reviewed."""
-    return not advanced and row.get("enforce_standard_carry_limit", False)
+    if advanced:
+        return False
+    if row.get("enforce_standard_carry_limit", False):
+        return True
+    modes = row.get("enforce_standard_carry_limit_modes", ())
+    return policy is not None and policy.mode in modes
 
 
 def target_applies(row: dict[str, Any], policy: SourcePolicy) -> bool:
@@ -133,9 +140,10 @@ def reviewed_renewable_witness(row: dict[str, Any], policy: SourcePolicy, *, adv
         return False
     for name in witnesses:
         graph = room_traversal_graph(row["id"], name)
+        carry = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
         if graph_succeeds(
             graph, policy, graph_items(graph), False, retries=True,
-            advanced=advanced, enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced),
+            advanced=advanced, enforce_carry_limit=carry,
         ):
             return True
     return False
@@ -320,10 +328,22 @@ def static_room16_witness(policy: SourcePolicy, *, advanced: bool = False) -> bo
     if Room16TimerContract.enabled(policy):
         return graph_succeeds(Room16TimerContract.graph(), policy, frozenset(), False, retries=False)
     row = room_traversal_target("switch_533_room16")
-    graphs = mode_scoped_graphs(row, policy)
+    mode_graphs = mode_scoped_graphs(row, policy)
+    if any(
+        graph_succeeds(
+            graph, policy, graph_items(graph), False,
+            retries=(policy.mode == 2 and bool(policy.statue_mask)
+                     and any(placement.renewable for placement in graph.placements)),
+        )
+        for graph in mode_graphs
+    ):
+        return True
     if target_applies(row, policy):
-        graphs += target_graphs(row, False, advanced=advanced)
-    return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False) for graph in graphs)
+        return any(
+            graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
+            for graph in target_graphs(row, False, advanced=advanced)
+        )
+    return False
 
 
 def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
@@ -335,10 +355,11 @@ def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> boo
     """
     return all(
         not target_applies(row, policy) or not row.get("required_for_generation", True)
-        or any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
-                              advanced=advanced,
-                              enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced))
-               for graph in target_graphs(row, False, advanced=advanced))
+        or any(graph_succeeds(
+            graph, policy, graph_items(graph), False, retries=False,
+            advanced=advanced,
+            enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced, policy=policy),
+        ) for graph in target_graphs(row, False, advanced=advanced))
         or reviewed_renewable_witness(row, policy, advanced=advanced)
         for row in extra_traversal_targets()
     )
@@ -411,7 +432,7 @@ def install_extra_traversal_rules(world: Any) -> None:
             continue
         graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
                    if applies else ()) + profile_graphs)
-        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
+        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
         required_items = witness_items(graphs)
         if (requires_all_traversal_witnesses(world) and row.get("required_for_generation", True)
                 and not any(graph_succeeds(graph, policy, required_items, gating, retries=True,

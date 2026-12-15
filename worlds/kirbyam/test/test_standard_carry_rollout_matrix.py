@@ -238,17 +238,21 @@ def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight,
 
     baseline = tmp_path / "baseline"
     baseline.mkdir()
-    generate_and_replay(monkeypatch, baseline, cap=False)
+    with monkeypatch.context() as patch:
+        patch.setitem(row, "enforce_standard_carry_limit_modes", [])
+        generate_and_replay(patch, baseline, cap=False)
 
     capped = tmp_path / "capped"
     capped.mkdir()
     with monkeypatch.context() as patch:
         patch.setitem(row, "enforce_standard_carry_limit", True)
+        generate_and_replay(patch, capped, cap=True)
         if needs_long_carry:
+            capped_no_master = tmp_path / "capped_no_master"
+            capped_no_master.mkdir()
+            patch.delitem(row["graphs"], "central_master")
             with pytest.raises(KirbyAmCheckAccessibilityError) as error:
-                _generate(patch, capped, seed, [options])
+                _generate(patch, capped_no_master, seed, [options])
             assert ("unavailable even with all inventory=['Candy Constellation Chest Room 1 - Big Chest']; "
                     "unreachable from placed progression=[]") in str(error.value)
-            assert not list(capped.glob("output/*.zip"))
-        else:
-            generate_and_replay(patch, capped, cap=True)
+            assert not list(capped_no_master.glob("output/*.zip"))

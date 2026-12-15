@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from BaseClasses import CollectionState, ItemClassification
+from BaseClasses import CollectionState, Item, ItemClassification
 
 from .. import traversal_rules as rules
 from ..data import data, format_entrance_label, format_region_label
@@ -125,9 +125,10 @@ def test_suffix_requires_continuous_burning_and_never_reexports_state(ability: s
     assert any(p.node == END and p.equipped == "Burning" for p in result.positions) is (ability == "Burning")
 
 
+@pytest.mark.parametrize("advanced", [0, 1])
 @pytest.mark.parametrize("access", [CENTRAL, CABBAGE, None])
 def test_one_installed_target_ors_access_alternatives_and_keeps_base_rule(
-    monkeypatch: pytest.MonkeyPatch, access: str | None,
+    monkeypatch: pytest.MonkeyPatch, advanced: int, access: str | None,
 ) -> None:
     simulate_burning_gating(monkeypatch)
     row = target_row()
@@ -140,7 +141,8 @@ def test_one_installed_target_ors_access_alternatives_and_keeps_base_rule(
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy={"mode": 0},
         _ability_gating_enabled=lambda: True, _area_keys_enabled=lambda: True,
-        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=advanced)),
         multiworld=SimpleNamespace(
             get_entrance=lambda name, player: target, get_region=lambda name, player: name,
             register_indirect_condition=lambda name, entrance: indirect.append(name),
@@ -148,20 +150,31 @@ def test_one_installed_target_ors_access_alternatives_and_keeps_base_rule(
     )
     rules.install_extra_traversal_rules(world)
     owned = set(CONNECTIONS | KEYS | PERMISSION)
-    state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
-    assert target.access_rule(state) is (access is not None)
-    assert set(indirect) == {format_region_label(region) for region in (CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_04")}
-    owned.remove("Burning Ability")
-    assert not target.access_rule(state)
-    owned.add("Burning Ability")
+    state = SimpleNamespace(
+        base=True,
+        has=lambda name, player: name in owned,
+        can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
+    )
+    assert target.access_rule(state) is (access is not None and bool(advanced))
+    assert set(indirect) == {format_region_label(r) for r in (CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_04")}
+    if advanced:
+        owned.remove("Burning Ability")
+        assert not target.access_rule(state)
+        owned.add("Burning Ability")
+    else:
+        owned.add("Post-clear Central return available")
+        assert target.access_rule(state) is (access == CENTRAL)
+        owned.remove("Post-clear Central return available")
     state.base = False
     assert not target.access_rule(state)
 
 
-def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("advanced", [0, 1])
+def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(
+    monkeypatch: pytest.MonkeyPatch, advanced: int,
+) -> None:
     simulate_burning_gating(monkeypatch)
-    world = make_world(0, 1)  # type: ignore[no-untyped-call]
+    world = make_world(0, 1, advanced_logic=advanced)  # type: ignore[no-untyped-call]
     multiworld = world.multiworld
     menu = multiworld.get_region("Menu", 1)
     menu.exits.clear()
@@ -181,7 +194,12 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(monkeypatch:
     assert not target.can_reach(state) and not state.can_reach_region(format_region_label(EXIT), 1)
     assert downstream not in state.advancements and not state.has("Burning Ability", 1)
     state.collect(world.create_item("Burning Ability"), prevent_sweep=True)
-    assert target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)
+    assert (target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)) is bool(advanced)
+    if not advanced:
+        from BaseClasses import Item
+        state.collect(Item("Post-clear Central return available", ItemClassification.progression, None, 1),
+                      prevent_sweep=True)
+        assert target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)
     state.remove(world.create_item("Moonlight Mansion - Hub Connection"))
     assert not target.can_reach(state)
 

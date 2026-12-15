@@ -237,6 +237,7 @@ def _omit_gsheet_playtest_routes(monkeypatch):
     from copy import deepcopy
     from .support.gsheet_playtest_history import _ADDED_ADVANCED, _ADDED_GRAPHS, _RESTORED_TARGET_FIELDS
     from .. import traversal_rules
+    from ..traversal_data import room_traversal_targets
     from ..traversal_rules import extra_traversal_targets
 
     added_permission_routes = {
@@ -261,7 +262,7 @@ def _omit_gsheet_playtest_routes(monkeypatch):
     }
     monkeypatch.setattr(traversal_rules, "_progression_permissions", lambda: (filtered_routes, filtered_items))
 
-    for row in extra_traversal_targets():
+    for row in (*extra_traversal_targets(), *room_traversal_targets("peg")):
         target = row["id"]
         for witness in _ADDED_GRAPHS.get(target, ()):
             if witness in row["graphs"]:
@@ -746,6 +747,7 @@ def test_expanded_fuzz_493_historical_east_hammer_707(tmp_path, monkeypatch, cap
 def test_unresolved_post_exchange_search_is_not_certified_as_a_shortage(
     tmp_path, monkeypatch, caplog, shuffle_roster_replay,
 ):
+    _omit_gsheet_playtest_routes(monkeypatch)
     from .. import logic_aware_shuffle
 
     # Force the preferred trade list and the extra search budget to miss the
@@ -1238,6 +1240,7 @@ def test_hosted_fuzz_387_tracks_finite_chocolate_parasol(tmp_path, monkeypatch, 
 
 
 def test_archived_fuzz_399_requires_both_local_rainbow_witnesses(tmp_path, monkeypatch, shuffle_roster_replay):
+    _omit_gsheet_playtest_routes(monkeypatch)
     from .. import logic_aware_shuffle
     from ..traversal_data import has_graph_access, room_traversal_graph, room_traversal_targets
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state

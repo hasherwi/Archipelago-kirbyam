@@ -11342,6 +11342,124 @@
             ]
           }
         ]
+      },
+      {
+        "integrated_sha256": "c81689c6687e865ca88b5acd012c025e391bfb4eb373ed2096d4368371edef58",
+        "previous_sha256": "94c9454602fa18c686ce9ede4edbf7265e8f42f82fb5de6bbf3e0af64ea744e2",
+        "reverse_slices": [
+          {
+            "start": 40,
+            "stop": 42,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_08\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_08\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT\"}"
+            ]
+          },
+          {
+            "start": 105,
+            "stop": 108,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"GOAL_GAME_3_GOAL\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"MAJOR_CHEST_CABBAGE_CAVERN\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"GOAL_GAME_3_GOAL\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"MAJOR_CHEST_CABBAGE_CAVERN\"}"
+            ]
+          },
+          {
+            "start": 553,
+            "stop": 555,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_4_GOAL_2\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_4_GOAL_2\"}"
+            ]
+          },
+          {
+            "start": 659,
+            "stop": 661,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"GOAL_GAME_6_GOAL_2\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"GOAL_GAME_6_GOAL_2\"}"
+            ]
+          },
+          {
+            "start": 714,
+            "stop": 717,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"any\":[\"can_fly\",\"can_climb\"]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"any\":[\"can_fly\",\"can_climb\"]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"any\":[\"can_fly\",\"can_climb\"]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"all\":[\"can_break_block\",{\"any\":[\"can_fly\",\"can_climb\"]}]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"all\":[\"can_break_block\",{\"any\":[\"can_fly\",\"can_climb\"]}]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"all\":[\"can_break_block\",{\"any\":[\"can_fly\",\"can_climb\"]}]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY\"}"
+            ]
+          },
+          {
+            "start": 788,
+            "stop": 790,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"GOAL_GAME_7_GOAL_1\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"GOAL_GAME_7_GOAL_1\"}"
+            ]
+          },
+          {
+            "start": 1138,
+            "stop": 1140,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_1\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_1\"}"
+            ]
+          },
+          {
+            "start": 1142,
+            "stop": 1144,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_2\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":\"can_break_floating_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":\"can_break_floating_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_2\"}"
+            ]
+          },
+          {
+            "start": 1146,
+            "stop": 1148,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_3\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_3\"}"
+            ]
+          }
+        ]
       }
     ]
   },

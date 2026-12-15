@@ -126,8 +126,9 @@ def test_exact_fixed_hot_head_wheel_route_matches_generator_and_tracker(monkeypa
     for wrong in (policy(0), policy(1, pool=["Fire"]), policy(1, pool=["Wheel"], weight=100),
                   policy(2, pool=["Wheel"])):
         assert not local.evaluate(wrong, owned, bool(gating), allow_documented_retries=True).reaches("chest")
-    assert wheel_graph(False).evaluate(policy(0), owned, bool(gating),
-                                      advanced_logic=False).reaches("chest")
+    assert wheel_graph(False).evaluate(
+        policy(0), owned, bool(gating), advanced_logic=False
+    ).reaches("chest")
 
 
 def test_only_audited_return_resets_room_and_retains_wheel() -> None:
@@ -324,7 +325,7 @@ def test_copy_room_wheel_access_and_carry_limit_are_distinct(mode: int) -> None:
                 can_reach_region=lambda name, player: (
                     name == COPY_ROOM_REGION and state.can_reach_region(name, player)),
             )
-            assert entrance.access_rule(only_copy_room) is can_race
+            assert entrance.access_rule(only_copy_room) is (can_race and mode != 0)
 
         # The production Wheel wrapper does not yet opt into this cutoff.
         # Exercise the actual recorded graph with the Standard evaluator and no new routes.

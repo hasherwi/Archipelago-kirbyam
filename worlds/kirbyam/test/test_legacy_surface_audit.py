@@ -31,7 +31,7 @@ def test_saved_audit_matches_normalized_surfaces_without_declaring_completion() 
     assert not record['complete']
     assert record['counts'] == {'installed_witness': 31, 'lever_item': 9, 'normal_movement': 224,
                                 'declared_normal_alternative': 5,
-                                'unresolved_action_context': 145}
+                                'unresolved_action_context': 125}
     assert record['policy_fallback_targets'] == []
     assert 'switch_533_room16' not in record['policy_fallback_targets']
 
@@ -124,22 +124,19 @@ def test_obstacle_fallback_cli_distinguishes_catalog_mapping_from_approval(
     main()
     report = output.read_text(encoding="utf-8")
     pending = report.split("## Declared Normal alternative", 1)[0]
-    assert "no exact overlay (145)" in pending
-    assert "Cabbage Cavern Goal Room - Big Chest (3960200)" in pending
-    assert "| exit | Pinned retail tile port | 11 |" in pending
-    assert "| exit | Reviewed non-tile/parallel record | 10 |" in pending
-    assert "| exit | Single retail tile candidate | 89 |" in pending
+    assert "no exact overlay (125)" in pending
+    assert "Cabbage Cavern Goal Room - Big Chest (3960200)" not in pending
+    assert "| exit | Pinned retail tile port | 8 |" in pending
+    assert "| exit | Reviewed non-tile/parallel record | 3 |" in pending
+    assert "| exit | Single retail tile candidate | 87 |" in pending
     assert "| exit | Multiple retail tile candidates | 2 |" in pending
     assert "| exit | Same native room; no directed port reviewed here | 24 |" in pending
-    assert "| location | Chest template | 1 |" in pending
-    assert "| location | Goal Game door | 8 |" in pending
-    cabbage_goal, = [line for line in pending.splitlines() if "(3960705)" in line]
-    assert "Goal bit 5" in cabbage_goal and "n981 (3, 74)" in cabbage_goal
-    assert "(2, 28)" in cabbage_goal and "(3, 28)" in cabbage_goal
-    assert "Chest template" not in cabbage_goal
-    cabbage_map, = [line for line in pending.splitlines() if "(3960200)" in line]
-    assert "Chest template 0x088CAD10 at (184, 80) px; native flag 59" in cabbage_map
-    assert "Goal bit" not in cabbage_map
+    assert "| location | Chest template |" not in pending
+    assert "| location | Goal Game door | 1 |" in pending
+    moonlight_goal, = [line for line in pending.splitlines() if "(3960704)" in line]
+    assert "Goal bit 4" in moonlight_goal and "n981 (3, 73)" in moonlight_goal
+    assert "Chest template" not in moonlight_goal
+    assert "(3960705)" not in pending
     assert "n512 → n529" in pending and "(23, 18) → (24, 3); ordinary-529-directional-topology.md" in pending
     assert "single tile candidate; not a verified physical port" in pending
     assert "declared normal alternative" in report.lower() and "no physical proof claimed" in report
@@ -185,7 +182,7 @@ def test_generated_location_scope_skips_are_audited_without_claiming_normal(
 
     from .. import traversal_rules
     from ..conditional_routes import CANDY_FUSE
-    from ..data import data
+    from ..data import data, format_entrance_label
     from .test_cutter_progression import _generate
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
@@ -299,6 +296,67 @@ def test_diagnostic_only_chocolate_closure_refuses_otherwise_beatable_archive(
     assert "unfilled=[]; unavailable even with all inventory=['Cabbage Cavern Room 06 - Small Chest']" in (
         str(rejection.value)
     )
-    assert "unreachable from placed progression=[]" in str(rejection.value)
+    assert "reachable from placed progression=[]" in str(rejection.value)
     assert checked_goal == [True]
     assert not list((tmp_path / "output").glob("*.zip"))
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+@pytest.mark.parametrize("gating", [0, 1])
+def test_overlaid_surfaces_never_invoke_pending_ability_gate_at_runtime(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: int, gating: int,
+) -> None:
+    from BaseClasses import CollectionState
+
+    from ..data import data, format_entrance_label
+    from .test_cutter_progression import _generate
+
+    out = tmp_path / f"m{mode}-g{gating}"
+    out.mkdir()
+    mw, _, _ = _generate(monkeypatch, out, 1062, [{
+        "ability_randomization_mode": mode,
+        "ability_randomization_no_ability_weight": 55,
+        "ability_randomization_statues": 1,
+        "ability_gating": gating,
+        "area_keys": 0,
+        "random_starting_mirror": 0,
+        "room_sanity": 1,
+        "goal": 1,
+        "advanced_logic": 0,
+        "minimum_health": 6,
+        "maximum_health": 6,
+        "enemy_health_multiplier": 100,
+        "accessibility": "minimal",
+    }])
+
+    calls: list[str] = []
+
+    def spy_pending_gate(_state: Any, _player: int, name: str) -> bool:
+        calls.append(name)
+        return False
+
+    monkeypatch.setattr(rules, "_allow_pending_ability_gate", spy_pending_gate)
+
+    state = CollectionState(mw)
+    setattr(state, "can_reach_region", lambda *_args, **_kwargs: True)
+    setattr(state, "can_reach_location", lambda *_args, **_kwargs: True)
+    overlaid = rules._overlaid_surface_identities()
+    checked = 0
+    for region_key, kind, target in sorted(overlaid):
+        spot: Any
+        if kind == "exit":
+            try:
+                spot = mw.get_entrance(format_entrance_label(region_key, target), 1)
+            except KeyError:
+                continue
+        else:
+            label = data.locations[target].label
+            try:
+                spot = mw.get_location(label, 1)
+            except KeyError:
+                continue
+        spot.access_rule(state)
+        checked += 1
+
+    assert checked >= 26
+    assert calls == []

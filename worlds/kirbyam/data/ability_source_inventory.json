@@ -17148,8 +17148,10 @@
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_04_SUB",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        512
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17191,8 +17193,10 @@
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_08_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        501
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17216,22 +17220,28 @@
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_10_LEFT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        509
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_10_LOWER_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        509
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        509
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17255,15 +17265,19 @@
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_12_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        528
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_12_UPPER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        528
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17278,8 +17292,10 @@
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        513
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17303,15 +17319,19 @@
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        515
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_CABBAGE_CAVERN/ROOM_3_15_UPPER_ENTRY",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        515
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17794,8 +17814,10 @@
     {
       "region": "REGION_CARROT_CASTLE/ROOM_5_13_UPPER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        734
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17909,8 +17931,10 @@
     {
       "region": "REGION_COPY_ABILITY_ROOM/MAIN",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        970
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17925,29 +17949,37 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_LEFT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        708
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        708
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        708
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_01_UPPER_PLATFORM",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        708
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17971,15 +18003,19 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_02_ENTRY",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        740
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_02_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        740
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -17994,8 +18030,10 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_03_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        706
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18010,15 +18048,19 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_04_FROM_2_07",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        707
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        707
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18033,15 +18075,19 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_05_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        702
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_05_UPPER_LEDGE",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        702
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18056,8 +18102,10 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        709
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18072,8 +18120,10 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        709
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18088,8 +18138,10 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_08_BOMB_ROOM",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        704
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18122,15 +18174,19 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        743
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        743
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18145,8 +18201,10 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_12_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        180
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18170,8 +18228,10 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_14_UPPER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        741
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18222,15 +18282,19 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        146
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_18_UPPER_LEFT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        146
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18290,22 +18354,28 @@
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_BOTTOM_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        148
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        148
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        148
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18509,8 +18579,10 @@
     {
       "region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_17_LEFT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        317
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -18633,8 +18705,10 @@
     {
       "region": "REGION_OLIVE_OCEAN/ROOM_6_05_SUBROOM",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        133
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19567,8 +19641,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_03_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        107
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19601,22 +19677,28 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        108
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        108
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        108
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19694,8 +19776,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        507
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19719,8 +19803,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_15_LOWER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        127
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19735,15 +19821,19 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_16_MID",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        504
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_16_UPPER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        504
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19767,8 +19857,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        173
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19828,8 +19920,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        117
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19853,8 +19947,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_26_UPPER_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        139
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19869,15 +19965,19 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        532
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        532
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19937,8 +20037,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_33_LEFT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        570
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -19962,8 +20064,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_36_HORIZONTAL",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        538
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -20023,8 +20127,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        141
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -20057,8 +20163,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_42_CUT",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        143
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -20073,8 +20181,10 @@
     {
       "region": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        801
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
@@ -20152,22 +20262,28 @@
     {
       "region": "REGION_TUTORIAL/ROOM_0_01",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        803
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_TUTORIAL/ROOM_0_02",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        804
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     },
     {
       "region": "REGION_TUTORIAL/ROOM_0_03",
       "parent_region": null,
-      "native_rooms": [],
-      "mapping_evidence": "unresolved",
+      "native_rooms": [
+        805
+      ],
+      "mapping_evidence": "reconciled_room_topology_alias",
       "compartment_placement_membership": "unresolved; use separately reviewed physical source bindings"
     }
   ],

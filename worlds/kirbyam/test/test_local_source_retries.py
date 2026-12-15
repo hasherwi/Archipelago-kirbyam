@@ -116,8 +116,8 @@ def test_live_fixed_statue_local_retry_archive(
     seed = 8100 + weight + int(gating) * 2 + int(area_keys)
     archive = generate_archive_from_fixture(player, tmp_path / 'output', seed=seed)
     decoded = load_multidata_from_archive(archive)
-    assert validated  # Final accessibility is retained with the explicit timer patch.
-    assert decoded['slot_data'][1]['enemy_copy_ability_policy']['room16_switch_timer_frames'] == 600
+    assert validated  # Final accessibility is retained with native timing and fixed stock statue Fire.
+    assert decoded['slot_data'][1]['enemy_copy_ability_policy']['room16_switch_timer_frames'] == 0
     assert decoded['locations'][1]
     starts = decoded['precollected_items'][1]
     stone_count = sum(item[0] == 3860108 and item[1] == 1

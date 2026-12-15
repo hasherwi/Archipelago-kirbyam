@@ -321,6 +321,14 @@ def _conditional_activation_valid(
                 and isinstance(values, dict) and set(values) == {"room16_switch_timer_frames"}
                 and type(values["room16_switch_timer_frames"]) is int
                 and values["room16_switch_timer_frames"] == 0)
+    if keys == {"live_statue_modes", "source_policy_values"}:
+        values = condition["source_policy_values"]
+        return (profile["contract"] == "mustard_room_4_16_live_statue"
+                and row["id"] == "switch_533_room16" and bool(row.get("exit"))
+                and condition["live_statue_modes"] == [2]
+                and isinstance(values, dict) and set(values) == {"room16_switch_timer_frames"}
+                and type(values["room16_switch_timer_frames"]) is int
+                and values["room16_switch_timer_frames"] == 0)
     if keys == {"source_region", "live_statue", "fixture_options"}:
         loc_key = row.get("location")
         location = data.locations.get(loc_key) if isinstance(loc_key, str) else None
@@ -367,9 +375,23 @@ def _validate_conditional_witness(
                 or placements[0].get("inventory_id") != condition["live_statue"]["inventory_id"]
                 or placements[0].get("source_key") != condition["live_statue"]["source_key"]
                 or placements[0].get("renewable") is not True
+                or not placements[0].get("renewable_evidence")
                 or not placements[0].get("retry_evidence")):
             raise ValueError(f"Invalid conditional statue witness for {row['id']}")
         graph = compile_room_graph(raw_graph, {}, require_inventory=True)
+    elif "live_statue_modes" in condition:
+        placements = raw_graph.get("sources") if isinstance(raw_graph, dict) else None
+        if (not isinstance(placements, list) or len(placements) != 1 or not isinstance(placements[0], dict)
+                or placements[0].get("renewable") is not True
+                or not placements[0].get("renewable_evidence")
+                or not placements[0].get("retry_evidence")):
+            raise ValueError(f"Invalid conditional live statue witness for {row['id']}")
+        graph = compile_room_graph(raw_graph, {}, graph_parts=graph_parts, require_inventory=True)
+        compile_room_graph(raw_graph, {}, area_keys=True, graph_parts=graph_parts, require_inventory=True)
+        if graph.requires_fixed_grant or graph.access_region in {row["region"], row.get("exit")}:
+            raise ValueError(
+                f"Mode-scoped live statue route needs independent access and non-fixed source for {row['id']}"
+            )
     elif "fixed_source_modes" in condition:
         graph = compile_room_graph(raw_graph, {}, graph_parts=graph_parts, require_inventory=True)
         compile_room_graph(raw_graph, {}, area_keys=True, graph_parts=graph_parts, require_inventory=True)
@@ -641,6 +663,16 @@ def _validate_target(row: Mapping[str, Any]) -> None:
     _validate_scoped_sources(row)
     if not isinstance(row.get("enforce_standard_carry_limit", False), bool):
         raise ValueError("enforce_standard_carry_limit must be a boolean")
+    if "enforce_standard_carry_limit_modes" in row:
+        modes = row["enforce_standard_carry_limit_modes"]
+        if (not isinstance(modes, list) or not modes
+                or any(type(mode) is not int or mode not in {0, 1, 2} for mode in modes)
+                or len(set(modes)) != len(modes)):
+            raise ValueError("enforce_standard_carry_limit_modes must list unique mode integers")
+        if row.get("enforce_standard_carry_limit"):
+            raise ValueError(
+                "enforce_standard_carry_limit and enforce_standard_carry_limit_modes are mutually exclusive"
+            )
     if not isinstance(row.get("required_for_generation", True), bool):
         raise ValueError("required_for_generation must be a boolean")
     if not row.get("required_for_generation", True) and not row.get("optional_route_evidence"):
@@ -750,6 +782,7 @@ def room16_source_exclusion(policy: SourcePolicy, *, advanced: bool) -> str | No
             or row.get("region") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_15"
             or row.get("exit") != "REGION_MUSTARD_MOUNTAIN/ROOM_4_16" or row.get("native_room") != 533
             or "requires_any_guaranteed_source" in row or row.get("enforce_standard_carry_limit")
+            or row.get("enforce_standard_carry_limit_modes")
             or row.get("renewable_applicability_graphs")):
         raise ValueError("Room16 source proof target changed")
     condition = row.get("requires_guaranteed_source")

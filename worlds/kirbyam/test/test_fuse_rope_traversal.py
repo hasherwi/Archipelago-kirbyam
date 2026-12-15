@@ -15,6 +15,7 @@ from ..ability_randomization import build_enemy_copy_ability_policy
 from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
 from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes
+from ..master_source import CENTRAL_RETURN_EVENT
 from ..traversal import CAPABILITY_ABILITIES, Grant, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from ..traversal_rules import graph_succeeds, static_extra_witness
@@ -113,8 +114,18 @@ def test_olive_chest_does_not_invent_a_behind_rope_kibble_source() -> None:
         graph = room_traversal_graph(row['id'], witness)
         rooms = {n.key: n.room for n in graph.nodes}
         assert not any(p.source_key == 'SIR_KIBBLE' and rooms[p.node] == 553 for p in graph.placements)
-        assert not graph_succeeds(replace(graph, placements=()), SourcePolicy({'mode': 0}),
-                                  graph_items(graph) | {'Sword Ability', 'Cutter Ability'}, True, retries=True)
+        if witness == 'central_master':
+            with pytest.raises(ValueError, match='Central Master'):
+                graph_succeeds(replace(graph, placements=()), SourcePolicy({'mode': 0}),
+                               graph_items(graph) | {'Sword Ability', 'Cutter Ability'}, True, retries=True)
+            assert not graph_succeeds(
+                graph, SourcePolicy({'mode': 0}),
+                (graph_items(graph) | {'Sword Ability', 'Cutter Ability'}) - {CENTRAL_RETURN_EVENT},
+                True, retries=True,
+            )
+        else:
+            assert not graph_succeeds(replace(graph, placements=()), SourcePolicy({'mode': 0}),
+                                      graph_items(graph) | {'Sword Ability', 'Cutter Ability'}, True, retries=True)
     sword = room_traversal_graph(row['id'], 'sword_811')
     assert [(p.identity, p.source_key, p.node) for p in sword.placements] == [
         ('0x088CC904', 'SWORD_KNIGHT', '811'),

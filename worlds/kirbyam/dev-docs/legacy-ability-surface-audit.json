@@ -7,7 +7,7 @@
     "installed_witness": 31,
     "lever_item": 9,
     "normal_movement": 224,
-    "unresolved_action_context": 145
+    "unresolved_action_context": 125
   },
   "surfaces": [
     {
@@ -292,36 +292,13 @@
     {
       "owner": "REGION_CABBAGE_CAVERN/ROOM_3_09",
       "kind": "exit",
-      "target": "REGION_CABBAGE_CAVERN/ROOM_3_08",
-      "requirement": "can_break_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_CABBAGE_CAVERN/ROOM_3_09",
-      "kind": "exit",
       "target": "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT",
-      "requirement": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
         {
           "token": "can_fly",
           "category": "normal_movement"
-        },
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
         }
       ],
       "installed_targets": []
@@ -742,18 +719,9 @@
       "owner": "REGION_CABBAGE_CAVERN/ROOM_3_GOAL",
       "kind": "exit",
       "target": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "requirement": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        },
         {
           "token": "can_fly",
           "category": "normal_movement"
@@ -765,18 +733,9 @@
       "owner": "REGION_CABBAGE_CAVERN/ROOM_3_GOAL",
       "kind": "location",
       "target": "GOAL_GAME_3_GOAL",
-      "requirement": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        },
         {
           "token": "can_fly",
           "category": "normal_movement"
@@ -788,21 +747,12 @@
       "owner": "REGION_CABBAGE_CAVERN/ROOM_3_GOAL",
       "kind": "location",
       "target": "MAJOR_CHEST_CABBAGE_CAVERN",
-      "requirement": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
         {
           "token": "can_fly",
           "category": "normal_movement"
-        },
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
         }
       ],
       "installed_targets": []
@@ -2577,34 +2527,6 @@
       "installed_targets": []
     },
     {
-      "owner": "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2",
-      "kind": "exit",
-      "target": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "requirement": "can_break_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2",
-      "kind": "location",
-      "target": "GOAL_GAME_4_GOAL_2",
-      "requirement": "can_break_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
       "owner": "REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP",
       "kind": "exit",
       "target": "REGION_CANDY_CONSTELLATION/ROOM_9_06",
@@ -3199,21 +3121,12 @@
       "owner": "REGION_OLIVE_OCEAN/ROOM_6_GOAL_2",
       "kind": "exit",
       "target": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "requirement": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
         {
           "token": "can_fly",
           "category": "normal_movement"
-        },
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
         }
       ],
       "installed_targets": []
@@ -3222,21 +3135,12 @@
       "owner": "REGION_OLIVE_OCEAN/ROOM_6_GOAL_2",
       "kind": "location",
       "target": "GOAL_GAME_6_GOAL_2",
-      "requirement": {
-        "all": [
-          "can_fly",
-          "can_break_block"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
         {
           "token": "can_fly",
           "category": "normal_movement"
-        },
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
         }
       ],
       "installed_targets": []
@@ -3484,22 +3388,13 @@
       "kind": "exit",
       "target": "REGION_PEPPERMINT_PALACE/ROOM_7_10",
       "requirement": {
-        "all": [
-          "can_break_block",
-          {
-            "any": [
-              "can_fly",
-              "can_climb"
-            ]
-          }
+        "any": [
+          "can_fly",
+          "can_climb"
         ]
       },
       "room_sanity": false,
       "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        },
         {
           "token": "can_fly",
           "category": "normal_movement"
@@ -3516,22 +3411,13 @@
       "kind": "exit",
       "target": "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP",
       "requirement": {
-        "all": [
-          "can_break_block",
-          {
-            "any": [
-              "can_fly",
-              "can_climb"
-            ]
-          }
+        "any": [
+          "can_fly",
+          "can_climb"
         ]
       },
       "room_sanity": false,
       "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        },
         {
           "token": "can_fly",
           "category": "normal_movement"
@@ -3548,22 +3434,13 @@
       "kind": "exit",
       "target": "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY",
       "requirement": {
-        "all": [
-          "can_break_block",
-          {
-            "any": [
-              "can_fly",
-              "can_climb"
-            ]
-          }
+        "any": [
+          "can_fly",
+          "can_climb"
         ]
       },
       "room_sanity": false,
       "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        },
         {
           "token": "can_fly",
           "category": "normal_movement"
@@ -3648,18 +3525,9 @@
       "owner": "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1",
       "kind": "exit",
       "target": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "requirement": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        },
         {
           "token": "can_fly",
           "category": "normal_movement"
@@ -3671,18 +3539,9 @@
       "owner": "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1",
       "kind": "location",
       "target": "GOAL_GAME_7_GOAL_1",
-      "requirement": {
-        "all": [
-          "can_break_block",
-          "can_fly"
-        ]
-      },
+      "requirement": "can_fly",
       "room_sanity": false,
       "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        },
         {
           "token": "can_fly",
           "category": "normal_movement"
@@ -5130,90 +4989,6 @@
         {
           "token": "can_fly",
           "category": "normal_movement"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1",
-      "kind": "exit",
-      "target": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "requirement": "can_break_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1",
-      "kind": "location",
-      "target": "GOAL_GAME_1_GOAL_1",
-      "requirement": "can_break_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2",
-      "kind": "exit",
-      "target": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "requirement": "can_break_floating_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_floating_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2",
-      "kind": "location",
-      "target": "GOAL_GAME_1_GOAL_2",
-      "requirement": "can_break_floating_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_floating_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3",
-      "kind": "exit",
-      "target": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
-      "requirement": "can_break_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
-        }
-      ],
-      "installed_targets": []
-    },
-    {
-      "owner": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3",
-      "kind": "location",
-      "target": "GOAL_GAME_1_GOAL_3",
-      "requirement": "can_break_block",
-      "room_sanity": false,
-      "tokens": [
-        {
-          "token": "can_break_block",
-          "category": "unresolved_action_context"
         }
       ],
       "installed_targets": []

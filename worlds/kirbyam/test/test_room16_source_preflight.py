@@ -77,18 +77,24 @@ def test_only_admitted_profiles_are_eligible(advanced, ability, eligible):
     assert static_room16_witness(policy(1, pool=[ability]), advanced=advanced) is eligible
 
 
+@pytest.mark.parametrize("statues", [0, 1])
 @pytest.mark.parametrize("accessibility", ["full", "minimal"])
 @pytest.mark.parametrize("room_sanity", [0, 1])
 @pytest.mark.parametrize("goal", ["dark_mind", "full_completion"])
 @pytest.mark.parametrize("gating", [0, 1])
-def test_live_timer_patch_preserves_full_completion(accessibility, room_sanity, goal, gating):
+def test_live_timer_patch_preserves_full_completion(statues, accessibility, room_sanity, goal, gating):
     from ..conditional_routes import Room16TimerContract as timer
-    world = make_world(2, gating, goal=goal, room_sanity=room_sanity, accessibility=accessibility)
+    world = make_world(2, gating, goal=goal, room_sanity=room_sanity, accessibility=accessibility,
+                       ability_randomization_statues=statues)
     raw = world._enemy_copy_ability_policy
-    assert raw[timer.POLICY_KEY] == timer.TIMER_FRAMES
-    assert timer.timer_bytes(raw) == timer.TIMER_FRAMES.to_bytes(2, "little")
-    assert not SourcePolicy(raw).grant("FOLEY", lambda _: True).guaranteed
-    assert static_room16_witness(SourcePolicy(raw))
+    assert raw[timer.POLICY_KEY] == 0
+    assert timer.timer_bytes(raw) == bytes(2)
+    legacy = timer.configure_legacy_timer_policy(raw)
+    assert legacy[timer.POLICY_KEY] == timer.TIMER_FRAMES
+    assert timer.timer_bytes(legacy) == timer.TIMER_FRAMES.to_bytes(2, "little")
+    assert static_room16_witness(SourcePolicy(legacy, bool(statues)))
+    assert not SourcePolicy(raw, bool(statues)).grant("FOLEY", lambda _: True).guaranteed
+    assert static_room16_witness(SourcePolicy(raw, bool(statues)))
     world.create_items()
     state = world.multiworld.get_all_state()
     assert state.can_reach_region(format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_16"), 1)

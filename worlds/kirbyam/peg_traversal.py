@@ -12,7 +12,7 @@ from functools import lru_cache
 from typing import Any
 
 from .data import SPECIAL_ROUTE_PROFILES, data, format_entrance_label
-from .traversal import SourcePolicy, TraversalGraph
+from .traversal import SourcePolicy, TraversalGraph, graph_is_advanced_only
 from .traversal_rules import (
     advanced_traversal_enabled, graph_succeeds, register_witness_dependencies,
     target_uses_standard_carry_limit, witness_access_rule, witness_items,
@@ -91,16 +91,26 @@ def peg_graph(row: dict[str, Any]) -> TraversalGraph:
     return room_traversal_graph(row["id"], "local")
 
 
-def peg_witness_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalGraph, ...]:
+def peg_witness_graphs(
+    row: dict[str, Any], area_keys: bool, *, advanced: bool = True,
+) -> tuple[TraversalGraph, ...]:
     """Pair the option-independent local route with the option-scoped carry witnesses."""
-    return (peg_graph(row), *carry_graphs(row, area_keys))
+    graphs = (peg_graph(row), *carry_graphs(row, area_keys))
+    if advanced:
+        return graphs
+    explicit = {
+        room_traversal_graph(row["id"], name, area_keys)
+        for name in row.get("advanced_graphs", ())
+        if name in row.get("graphs", ())
+    }
+    return tuple(graph for graph in graphs if graph not in explicit and not graph_is_advanced_only(graph))
 
 
 def assignment_has_peg_witness(
     row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False, area_keys: bool = False,
 ) -> bool:
-    carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
-    graphs = peg_witness_graphs(row, area_keys)
+    carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
+    graphs = peg_witness_graphs(row, area_keys, advanced=advanced)
     return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
                               advanced=advanced, enforce_carry_limit=carry_limited)
                for graph in graphs)
@@ -116,8 +126,8 @@ def install_peg_rules(world: Any) -> None:
     gating = world._ability_gating_enabled()
     advanced = advanced_traversal_enabled(world)
     for row in PEG_ROUTES:
-        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced)
-        graphs = peg_witness_graphs(row, world._area_keys_enabled())
+        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
+        graphs = peg_witness_graphs(row, world._area_keys_enabled(), advanced=advanced)
         all_items = witness_items(graphs)
         if requires_all_traversal_witnesses(world) and not any(
             graph_succeeds(graph, policy, all_items, gating, retries=True,

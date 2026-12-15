@@ -4,7 +4,7 @@ from copy import deepcopy
 import pytest
 from BaseClasses import CollectionState
 from ..conditional_routes import Room16TimerContract as timer
-from ..data import format_entrance_label, format_region_label
+from ..data import data, format_entrance_label, format_region_label
 from ..rom import KirbyAmPatchExtension, write_tokens
 from ..traversal import SourcePolicy
 from ..traversal_data import has_graph_access
@@ -18,14 +18,18 @@ from .test_universal_tracker import reconstruct
 def test_no_ability_grant_is_changed_and_historical_slots_remain_closed():
     raw = policy(2, pool=['Beam', 'Bomb'], weight=55).policy
     patched = timer.configure_policy(raw)
-    assert patched == {**raw, timer.POLICY_KEY: timer.TIMER_FRAMES}
+    assert patched == {**raw, timer.POLICY_KEY: 0}
+    legacy = timer.configure_legacy_timer_policy(raw)
+    assert legacy == {**raw, timer.POLICY_KEY: timer.TIMER_FRAMES}
     for source in ('FOLEY', 'HOT_HEAD', 'WADDLE_DEE'):
         assert SourcePolicy(raw).grant(source, lambda _: True) == SourcePolicy(patched).grant(source, lambda _: True)
     assert not static_room16_witness(SourcePolicy(raw))
     assert static_room16_witness(SourcePolicy(patched))
+    assert static_room16_witness(SourcePolicy(legacy))
     for mode in (0, 1):
         original = policy(mode).policy
         assert timer.configure_policy(original) is original
+        assert timer.configure_legacy_timer_policy(original) is original
         assert timer.timer_bytes(original) == bytes(2)
     assert not timer.graph().placements
     assert not any(r.opens for r in timer.graph().routes)
@@ -48,7 +52,15 @@ def test_exact_rom_timer_token_and_base_guard(mode):
     patch = _DummyPatch()
     write_tokens(world, patch)
     values = [payload for _, address, payload in patch.token_writes if address == timer.ROM_OFFSET]
-    assert values == [(600 if mode == 2 else 0).to_bytes(2, 'little')]
+    assert values == [bytes(2)]
+    if mode == 2:
+        legacy_world = _make_world(mode)
+        legacy_world._enemy_copy_ability_policy = timer.configure_legacy_timer_policy(
+            legacy_world._enemy_copy_ability_policy)
+        legacy_patch = _DummyPatch()
+        write_tokens(legacy_world, legacy_patch)
+        legacy_values = [payload for _, address, payload in legacy_patch.token_writes if address == timer.ROM_OFFSET]
+        assert legacy_values == [timer.TIMER_FRAMES.to_bytes(2, 'little')]
     rom = bytearray(timer.ROM_OFFSET + 2)
     assert KirbyAmPatchExtension.validate_room16_timer_base(None, bytes(rom)) == bytes(rom)
     rom[-1] = 1
@@ -372,9 +384,12 @@ def test_qualified_mode2_stock_fire_archive(tmp_path, monkeypatch, gating, keys,
         assert not list(omitted.rglob("*.zip"))
 
 
-@pytest.mark.parametrize("case", ["ready", "missing_hub", "from_pool_only", "missing_key",
-                                "missing_fire", "statues_live", "plando", "foreign_plando",
-                                "scaled_enemy_hp", "wrong_mode", "legacy"])
+@pytest.mark.parametrize(
+    "case",
+    ["ready", "missing_hub", "from_pool_only", "missing_key",
+     "missing_fire", "statues_live", "plando", "foreign_plando",
+     "scaled_enemy_hp", "wrong_mode", "legacy"],
+)
 def test_stock_fire_selector_defaults_to_unmodified_fallback(case):
     from types import SimpleNamespace
 
@@ -406,6 +421,107 @@ def test_stock_fire_selector_defaults_to_unmodified_fallback(case):
     world.multiworld = SimpleNamespace(worlds={1: world, 2: foreign})
     raw = policy(1 if case == "wrong_mode" else 2).policy
     if case != "legacy":
-        raw = timer.configure_policy(raw)
+        raw = timer.configure_legacy_timer_policy(raw)
     assert timer.select_stock_fire(world, raw) == (
         {**raw, timer.POLICY_KEY: 0} if case in ("ready", "scaled_enemy_hp") else raw)
+
+
+@pytest.mark.parametrize("statues,goal,room_sanity,accessibility,gating,area_keys,weight", [
+    (0, "dark_mind", 1, "full", 1, 1, 0),
+    (0, "full_completion", 0, "minimal", 0, 0, 0),
+    (1, "dark_mind", 1, "full", 1, 1, 100),
+    (1, "full_completion", 1, "minimal", 1, 0, 55),
+    (1, "full_completion", 0, "full", 0, 1, 0),
+])
+def test_mode2_native_timing_generation_and_tracker_matrix(
+    tmp_path, monkeypatch, statues, goal, room_sanity, accessibility, gating, area_keys, weight,
+):
+    from .test_cutter_progression import _gate_words, _generate
+    from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    options = dict(
+        random_starting_mirror=0,
+        advanced_logic=0,
+        ability_randomization_mode=2,
+        ability_randomization_statues=statues,
+        ability_randomization_no_ability_weight=weight,
+        ability_gating=gating,
+        area_keys=area_keys,
+        room_sanity=room_sanity,
+        goal=goal,
+        accessibility=accessibility,
+    )
+    original, decoded, archive = _generate(monkeypatch, tmp_path, 4160 + statues, [options])
+    raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
+    assert type(raw[timer.POLICY_KEY]) is int and raw[timer.POLICY_KEY] == 0
+    assert timer.timer_bytes(raw) == bytes(2)
+    assert _gate_words(archive, timer.ROM_OFFSET, 2) == {1: 0}
+    expected = frozenset(decoded["locations"][1])
+    room16_region = format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_16")
+    room16_location = data.locations["ROOM_SANITY_4_16"].label
+    for multiworld in (original, _rebuild_filled_archive(decoded, original)):
+        state, checked, won = _swept_state(multiworld)
+        assert (checked, won) == (expected, True)
+        assert state.can_reach_region(room16_region, 1)
+        if room_sanity:
+            assert multiworld.get_location(room16_location, 1).can_reach(state)
+
+
+def test_mode2_two_player_multiworld_native_room16_parity(tmp_path, monkeypatch):
+    import json
+    from .test_cutter_progression import _gate_words, _generate
+
+    p1 = dict(
+        random_starting_mirror=0, advanced_logic=0,
+        ability_randomization_mode=2, ability_randomization_statues=1,
+        ability_randomization_no_ability_weight=55, ability_gating=1,
+        area_keys=1, room_sanity=1, goal="full_completion", accessibility="full",
+    )
+    p2 = dict(
+        random_starting_mirror=0, advanced_logic=0,
+        ability_randomization_mode=2, ability_randomization_statues=0,
+        ability_randomization_no_ability_weight=0, ability_gating=1,
+        area_keys=0, room_sanity=1, goal="dark_mind", accessibility="minimal",
+    )
+    original, decoded, archive = _generate(monkeypatch, tmp_path, 4162, [p1, p2])
+    tokens = _gate_words(archive, timer.ROM_OFFSET, 2)
+    orig_state = original.get_all_state()
+    room16_region = format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_16")
+    room16_location = data.locations["ROOM_SANITY_4_16"].label
+    for player in (1, 2):
+        slot = json.loads(json.dumps(decoded["slot_data"][player]))
+        raw = slot["enemy_copy_ability_policy"]
+        assert type(raw[timer.POLICY_KEY]) is int and raw[timer.POLICY_KEY] == 0
+        assert timer.timer_bytes(raw) == bytes(2)
+        assert tokens[player] == 0
+        assert orig_state.can_reach_region(room16_region, player)
+        assert original.get_location(room16_location, player).can_reach(orig_state)
+        tracker = reconstruct(slot)
+        assert tracker.worlds[1]._enemy_copy_ability_policy == original.worlds[player]._enemy_copy_ability_policy
+        tracker_state = tracker.get_all_state()
+        assert tracker_state.can_reach_region(room16_region, 1)
+        assert tracker.get_location(room16_location, 1).can_reach(tracker_state)
+
+
+def test_mode2_live_statue_narrowed_pool_fails_closed():
+    from ..check_accessibility import _room16_source_rejection_evidence
+    from types import SimpleNamespace
+
+    narrow = timer.configure_policy(policy(2, statues=True, pool=["Sword"], weight=0).policy)
+    assert narrow[timer.POLICY_KEY] == 0
+    assert not static_room16_witness(SourcePolicy(narrow, True))
+    mw = SimpleNamespace(
+        players=1, seed=4169,
+        worlds={1: SimpleNamespace(
+            options=SimpleNamespace(
+                room_sanity=SimpleNamespace(value=1),
+                accessibility=SimpleNamespace(value=0),
+                advanced_logic=SimpleNamespace(value=0),
+                ability_randomization_mode=SimpleNamespace(value=2),
+            ),
+            _enemy_copy_ability_policy=narrow,
+        )},
+    )
+    assert _room16_source_rejection_evidence(
+        mw, 1, [], [data.locations["ROOM_SANITY_4_16"].label], [],
+    ) is not None

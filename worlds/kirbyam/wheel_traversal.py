@@ -23,7 +23,7 @@ from .traversal_data import (
 )
 from .traversal_rules import (
     advanced_traversal_enabled, fixed_source_profile_enabled, graph_succeeds, register_witness_dependencies,
-    witness_access_rule, witness_items,
+    target_uses_standard_carry_limit, witness_access_rule, witness_items,
 )
 
 RACE = room_traversal_targets("wheel")[0]
@@ -41,9 +41,11 @@ COPY_ROOM_REGION = format_region_label(str(wheel_graph(True).access_region))
 assert len(HUB_SWITCH_LABELS) == 15
 
 
-def static_wheel_witness(policy: SourcePolicy) -> bool:
+def static_wheel_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
+    carry_limited = target_uses_standard_carry_limit(RACE, advanced=advanced, policy=policy)
     return any(
-        graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
+        graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
+                       advanced=advanced, enforce_carry_limit=carry_limited)
         for graph in (room_traversal_graph(RACE["id"], witness) for witness in RACE["graphs"])
     )
 
@@ -68,6 +70,8 @@ def install_wheel_rules(world: Any) -> None:
     if not isinstance(raw, dict):
         return
     policy = SourcePolicy.for_world(world, raw)
+    advanced = advanced_traversal_enabled(world)
+    carry_limited = target_uses_standard_carry_limit(RACE, advanced=advanced, policy=policy)
     graphs = tuple(room_traversal_graph(RACE["id"], witness, world._area_keys_enabled()) for witness in RACE["graphs"])
     if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
         graphs += active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy)
@@ -76,7 +80,9 @@ def install_wheel_rules(world: Any) -> None:
     gating = world._ability_gating_enabled()
     all_items = witness_items(graphs)
     if requires_all_traversal_witnesses(world) and not any(
-        graph_succeeds(graph, policy, all_items, gating, retries=True) for graph in graphs
+        graph_succeeds(graph, policy, all_items, gating, retries=True,
+                       advanced=advanced, enforce_carry_limit=carry_limited)
+        for graph in graphs
     ):
         raise ValueError(
             "No reviewed Wheel source witness for these options; "
@@ -84,5 +90,6 @@ def install_wheel_rules(world: Any) -> None:
         )
 
     entrance = world.multiworld.get_entrance(RACE_ENTRANCE, world.player)
-    add_rule(entrance, witness_access_rule(world, policy, graphs, gating, retries=True))
+    add_rule(entrance, witness_access_rule(world, policy, graphs, gating, retries=True,
+                                           advanced=advanced, enforce_carry_limit=carry_limited))
     register_witness_dependencies(world, entrance, graphs)
