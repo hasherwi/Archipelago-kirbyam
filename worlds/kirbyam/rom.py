@@ -13,9 +13,10 @@ patch is applied, so all native table consumers see the same per-seed values.
 """
 
 import hashlib
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -329,6 +330,87 @@ def _initial_ability_gate_mask(world: "KirbyAmWorld") -> int:
     return runtime_ability_mask(getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
 
 
+@dataclass(frozen=True)
+class BaseAbiCheck:
+    """One declarative base-patch byte precondition checked before seed token writes."""
+
+    offset_for_profile: Callable[[RomProfile], int]
+    expected: bytes
+    error_message: str
+
+
+_BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
+    "production_phone_disabled": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("phone_config"),
+        expected=PHONE_DISABLED_CONFIG,
+        error_message=(
+            "KirbyAM production Phone must remain disabled with the exact APPHN01 marker and zero enable word; "
+            "rebuild the base patch and regenerate the seed"
+        ),
+    ),
+    "area_keys": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.linker.area_keys_config_offset,
+        expected=AREA_KEYS_CONFIG_ON.to_bytes(4, "little"),
+        error_message="Area Keys config marker missing from base patch; rebuild the base patch",
+    ),
+    "room16_timer": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.room16_switch_timer_offset,
+        expected=bytes(2),
+        error_message="Room16 native switch timer differs from the expected base",
+    ),
+    "enemy_source": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("enemy_source_config"),
+        expected=ENEMY_SOURCE_CONFIG_LEGACY.to_bytes(4, "little") + bytes(32),
+        error_message="Enemy source config marker missing from base patch; rebuild the base patch",
+    ),
+    "statue_seed": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("world_statue_config"),
+        expected=STATUE_CONFIG_EMPTY,
+        error_message="Statue assignment marker missing from base patch; rebuild the base patch",
+    ),
+    "room_visit_art": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("visit_room_art_config"),
+        expected=ROOM_VISIT_ART_CORE_ONLY,
+        error_message="RoomSanity reward sprite config missing from base patch; rebuild the base patch",
+    ),
+    "candy912_fuse": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("candy912_config"),
+        expected=candy912_fuse.STOCK_CONFIG,
+        error_message="Candy 9-12 fuse marker missing from base patch; rebuild the base patch",
+    ),
+    "retain_ability": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("retain_ability_config"),
+        expected=RETAIN_ABILITY_CONFIG_OFF,
+        error_message="Retain Ability on Hit config marker missing from base patch; rebuild the base patch",
+    ),
+    "area_boss_goal": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("area_boss_goal_config"),
+        expected=AREA_BOSS_GOAL_CONFIG_OFF,
+        error_message="Area Boss goal config marker missing from base patch; rebuild the base patch",
+    ),
+    "reward_art": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("reward_art_config"),
+        expected=REWARD_ART_CONFIG_EMPTY,
+        error_message="Location reward art config missing from base patch; rebuild the base patch",
+    ),
+}
+
+
+def _validate_base_abi(rom: bytes, check_name: str) -> bytes:
+    spec = _BASE_ABI_CHECKS[check_name]
+    profile = _resolve_rom_profile(rom)
+    offset = spec.offset_for_profile(profile)
+    if rom[offset:offset + len(spec.expected)] != spec.expected:
+        raise ValueError(spec.error_message)
+    return rom
+
+
+def _validate_all_base_abi(rom: bytes, check_names: Sequence[str]) -> bytes:
+    for check_name in check_names:
+        _validate_base_abi(rom, check_name)
+    return rom
+
+
 class KirbyAmPatchExtension(APPatchExtension):
     """KirbyAM-specific AP procedure steps used while applying `.apkirbyam`."""
 
@@ -382,15 +464,7 @@ class KirbyAmPatchExtension(APPatchExtension):
     @staticmethod
     def validate_production_phone_disabled(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject noncanonical Phone artifacts without repairing or enabling them."""
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("phone_config")
-        expected = PHONE_DISABLED_CONFIG
-        if rom[offset:offset + len(expected)] != expected:
-            raise ValueError(
-                "KirbyAM production Phone must remain disabled with the exact APPHN01 marker and zero enable word; "
-                "rebuild the base patch and regenerate the seed"
-            )
-        return rom
+        return _validate_base_abi(rom, "production_phone_disabled")
 
     @staticmethod
     def validate_phone_seed_config(caller: APProcedurePatch, rom: bytes) -> bytes:
@@ -411,82 +485,44 @@ class KirbyAmPatchExtension(APPatchExtension):
     @staticmethod
     def validate_area_keys_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject stale base patches before per-seed tokens conceal their ABI."""
-        profile = _resolve_rom_profile(rom)
-        offset = profile.linker.area_keys_config_offset
-        expected = AREA_KEYS_CONFIG_ON.to_bytes(4, "little")
-        if rom[offset:offset + 4] != expected:
-            raise ValueError("Area Keys config marker missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "area_keys")
 
     @staticmethod
     def validate_room16_timer_base(caller: APProcedurePatch, rom: bytes) -> bytes:
-        profile = _resolve_rom_profile(rom)
-        offset = profile.room16_switch_timer_offset
-        if rom[offset:offset + 2] != bytes(2):
-            raise ValueError("Room16 native switch timer differs from the expected base")
-        return rom
+        return _validate_base_abi(rom, "room16_timer")
 
     @staticmethod
     def validate_enemy_source_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Require the native source-policy ABI before applying seed tokens."""
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("enemy_source_config")
-        expected = ENEMY_SOURCE_CONFIG_LEGACY.to_bytes(4, "little") + bytes(32)
-        if rom[offset:offset + 36] != expected:
-            raise ValueError("Enemy source config marker missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "enemy_source")
 
     @staticmethod
     def validate_statue_seed_base(caller: APProcedurePatch, rom: bytes) -> bytes:
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("world_statue_config")
-        if rom[offset:offset + len(STATUE_CONFIG_EMPTY)] != STATUE_CONFIG_EMPTY:
-            raise ValueError("Statue assignment marker missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "statue_seed")
 
     @staticmethod
     def validate_room_visit_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """A new seed token must not conceal a base lacking the native art hook."""
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("visit_room_art_config")
-        if rom[offset:offset + 4] != ROOM_VISIT_ART_CORE_ONLY:
-            raise ValueError("RoomSanity reward sprite config missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "room_visit_art")
 
     @staticmethod
     def validate_candy912_fuse_base(caller: APProcedurePatch, rom: bytes) -> bytes:
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("candy912_config")
-        if rom[offset:offset + 4] != candy912_fuse.STOCK_CONFIG:
-            raise ValueError("Candy 9-12 fuse marker missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "candy912_fuse")
 
     @staticmethod
     def validate_retain_ability_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject stale base patches lacking the Retain Ability on Hit ABI."""
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("retain_ability_config")
-        if rom[offset:offset + 4] != RETAIN_ABILITY_CONFIG_OFF:
-            raise ValueError("Retain Ability on Hit config marker missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "retain_ability")
 
     @staticmethod
     def validate_area_boss_goal_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject stale base patches lacking the Area Boss Goal ABI."""
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("area_boss_goal_config")
-        if rom[offset:offset + 4] != AREA_BOSS_GOAL_CONFIG_OFF:
-            raise ValueError("Area Boss goal config marker missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "area_boss_goal")
 
     @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
-        profile = _resolve_rom_profile(rom)
-        offset = profile.extension_offset("reward_art_config")
-        if rom[offset:offset + len(REWARD_ART_CONFIG_EMPTY)] != REWARD_ART_CONFIG_EMPTY:
-            raise ValueError("Location reward art config missing from base patch; rebuild the base patch")
-        return rom
+        return _validate_base_abi(rom, "reward_art")
 
     @staticmethod
     def finalize_health_header(caller: APProcedurePatch, rom: bytes) -> bytes:

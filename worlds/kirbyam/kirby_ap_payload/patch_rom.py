@@ -24,7 +24,7 @@ import struct
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence, Set as AbstractSet
 from datetime import datetime
 from pathlib import Path
 from typing import Any, TextIO, TYPE_CHECKING, cast
@@ -3060,6 +3060,92 @@ def build_engine_optimization_writes(
     return writes
 
 
+def merge_non_overlapping_writes(
+    write_groups: Sequence[tuple[str, Mapping[int, bytes]]],
+    *,
+    allowed_overlaps: AbstractSet[tuple[str, str, int, int]] = frozenset(),
+) -> dict[int, bytes]:
+    """Merge disjoint ROM write groups, failing closed on unexpected span collisions."""
+    merged: dict[int, bytes] = {}
+    spans: list[tuple[int, int, str, bytes]] = []
+    for label, group in write_groups:
+        for offset, data in sorted(group.items()):
+            end = offset + len(data)
+            for prev_start, prev_end, prev_label, prev_data in spans:
+                overlap_start = max(offset, prev_start)
+                overlap_end = min(end, prev_end)
+                if overlap_start >= overlap_end:
+                    continue
+                prev_slice = prev_data[overlap_start - prev_start:overlap_end - prev_start]
+                curr_slice = data[overlap_start - offset:overlap_end - offset]
+                if prev_slice == curr_slice:
+                    continue
+                if (prev_label, label, overlap_start, overlap_end) in allowed_overlaps:
+                    continue
+                raise ValueError(
+                    f"Overlapping ROM writes between {prev_label} and {label}: "
+                    f"0x{overlap_start:06X}..0x{overlap_end:06X}"
+                )
+            spans.append((offset, end, label, data))
+            merged[offset] = data
+    return merged
+
+
+def apply_extension_writes(
+    rom: bytearray,
+    writes: Mapping[int, bytes],
+    board_writes: Mapping[int, bytes],
+    chest_writes: Mapping[int, bytes],
+    switch_writes: Mapping[int, bytes],
+    visit_writes: Mapping[int, bytes],
+    boss_writes: Mapping[int, bytes],
+    collectible_writes: Mapping[int, bytes],
+    custom_statue_writes: Mapping[int, bytes],
+    starting_mirror_writes: Mapping[int, bytes],
+    statue_writes: Mapping[int, bytes],
+    title_writes: Mapping[int, bytes],
+    profile: Any,
+) -> None:
+    rom_base = profile.linker.rom_base
+    area_key_off = profile.linker.extension_slots["area_key_art_table"] - rom_base
+    shard_anim_off = profile.linker.extension_slots["shard_anim_table"] - rom_base
+    collectible_art_off = profile.linker.extension_slots["collectible_art_table"] - rom_base
+    collectible_groups: list[tuple[str, Mapping[int, bytes]]] = []
+    for offset, payload in collectible_writes.items():
+        if offset == shard_anim_off:
+            collectible_groups.append(("collectible_writes:shard_anim_table", {offset: payload}))
+        elif offset == area_key_off:
+            collectible_groups.append(("collectible_writes:area_key_art_table", {offset: payload}))
+        elif offset == collectible_art_off:
+            collectible_groups.append(("collectible_writes:collectible_art_table", {offset: payload}))
+        else:
+            collectible_groups.append((f"collectible_writes:0x{offset:06X}", {offset: payload}))
+    # Retain compatibility with the legacy 8-byte tick-39 overlap at
+    # area_key_art_table until clean ROMs are available to rebuild all patches.
+    legacy_shard_overlap = frozenset({
+        ("collectible_writes:shard_anim_table", "collectible_writes:area_key_art_table",
+         area_key_off, area_key_off + 8),
+    })
+    merged = merge_non_overlapping_writes(
+        [
+            ("writes", writes),
+            ("board_writes", board_writes),
+            ("chest_writes", chest_writes),
+            ("switch_writes", switch_writes),
+            ("visit_writes", visit_writes),
+            ("boss_writes", boss_writes),
+            *collectible_groups,
+            ("custom_statue_writes", custom_statue_writes),
+            ("starting_mirror_writes", starting_mirror_writes),
+            ("statue_writes", statue_writes),
+            ("title_writes", title_writes),
+        ],
+        allowed_overlaps=legacy_shard_overlap,
+    )
+    for offset, replacement in merged.items():
+        rom[offset:offset + len(replacement)] = replacement
+
+
 def apply_color_extension(
     rom: bytearray,
     elf_path: Path,
@@ -3165,12 +3251,11 @@ def apply_color_extension(
     start = statue_offset - collectible_offset
     if start < 0 or collectible_table[start:start + len(statue_table)] != statue_table:
         raise SystemExit("World statue art does not match the shared collectible tile table")
-    for offset, replacement in {
-        **writes, **board_writes, **chest_writes, **switch_writes, **visit_writes, **boss_writes,
-        **collectible_writes, **build_custom_statue_art_extension(extension, profile),
-        **starting_mirror_writes, **statue_writes, **title_writes,
-    }.items():
-        rom[offset:offset + len(replacement)] = replacement
+    apply_extension_writes(
+        rom, writes, board_writes, chest_writes, switch_writes, visit_writes, boss_writes,
+        collectible_writes, build_custom_statue_art_extension(extension, profile),
+        starting_mirror_writes, statue_writes, title_writes, profile,
+    )
 
 
 def main() -> None:

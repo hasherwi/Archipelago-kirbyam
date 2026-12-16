@@ -602,3 +602,27 @@ def test_broken_rom_patch_cannot_replace_good_build_or_install(
     with pytest.raises(SystemExit, match=re.escape(patch_member)):
         install_apworld(candidate, installed)
     assert_previous_package_untouched(installed.parent, previous)
+
+
+def test_discover_required_package_paths_includes_client_modules_and_skips_excluded_or_symlinks(
+    package_source: Path,
+) -> None:
+    from ..build import discover_required_package_paths
+
+    discovered = set(discover_required_package_paths(package_source))
+    for member in ("client_state.py", "client_commands.py", "client_polling.py", "client_delivery.py"):
+        assert member in discovered
+
+    (package_source / "util.py").write_text("# dev-only excluded top-level file\n", encoding="utf-8")
+    target = package_source / "extra_real.py"
+    target.write_text("VALUE = 1\n", encoding="utf-8")
+    try:
+        (package_source / "extra_link.py").symlink_to(target)
+    except (NotImplementedError, OSError):
+        pytest.skip("symlinks are not available")
+
+    updated = set(discover_required_package_paths(package_source))
+    assert "extra_real.py" in updated
+    assert "extra_link.py" not in updated
+    assert "util.py" not in updated
+

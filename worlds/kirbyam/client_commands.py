@@ -1,0 +1,457 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from .area_boss_goal import (
+    AREA_BOSS_NAMES,
+    LEGACY_HIDDEN_BOSS_GOAL_OPTION,
+    area_boss_dark_mind_mode,
+    configured_area_boss_key,
+    required_area_boss_count,
+    required_goal_room_count,
+)
+from .enemy_ability_data import (
+    ABILITY_NAME_TO_ID,
+    resolve_slot_gateable_abilities,
+    validate_slot_ability_gates,
+)
+from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
+from .locations import BOSS_DEFEAT_LOCATION_IDS, GOAL_GAME_LOCATION_IDS
+from .options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
+
+REGENERATE_SEED_MESSAGE = (
+    "KirbyAM: This seed is not compatible with this client. "
+    "Regenerate the seed and ROM patch; game writes are paused."
+)
+
+
+def _resolve_client_cls(client_cls: type[Any] | None) -> type[Any]:
+    if client_cls is not None:
+        return client_cls
+    from .client import KirbyAmClient
+
+    return KirbyAmClient
+
+
+def acknowledged_area_boss_count(ctx: Any) -> int:
+    """Count distinct canonical area defeats acknowledged for this slot, not items or raw bits."""
+    checked_locations = getattr(ctx, "checked_locations", None)
+    if not isinstance(checked_locations, set):
+        return 0
+    return len(BOSS_DEFEAT_LOCATION_IDS & checked_locations)
+
+
+def acknowledged_goal_game_count(ctx: Any) -> int:
+    """Count distinct Goal Game clears acknowledged for this slot."""
+    checked_locations = getattr(ctx, "checked_locations", None)
+    if not isinstance(checked_locations, set):
+        return 0
+    return len(GOAL_GAME_LOCATION_IDS & checked_locations)
+
+
+def _handle_goal_reveal(
+    processor: Any,
+    slot_data: dict[str, Any],
+    *,
+    arguments: tuple[str, ...],
+    dark_mind_followup: bool,
+    client_cls: type[Any],
+) -> bool:
+    if arguments != ("reveal",):
+        processor.output("Usage: /goal (use /goal reveal only for a hidden target).")
+        return False
+    if not client_cls._server_session_ready(processor.ctx):
+        processor.output("Spoiler unavailable: waiting for the current KirbyAM slot to connect.")
+        return False
+    key = configured_area_boss_key(slot_data)
+    boss = AREA_BOSS_NAMES[key] if key is not None else None
+    if boss is None:
+        processor.output("Boss target unavailable: missing or unsupported in slot data.")
+        return False
+    suffix = ", then defeat Dark Mind." if dark_mind_followup else "."
+    processor.output(f"Goal: Defeat {boss}{suffix}")
+    return True
+
+
+def _format_full_completion_status(ctx: Any, client_cls: type[Any]) -> str | None:
+    from .completion import PHYSICAL_CHECK_NAMES, PHYSICAL_IDS
+
+    checked = client_cls._synced_server_checks(ctx)
+    if checked is None or not (PHYSICAL_IDS <= ctx.server_locations):
+        return None
+    missing = sorted(
+        (PHYSICAL_CHECK_NAMES[location] for location in PHYSICAL_IDS - checked),
+        key=str.casefold,
+    )
+    message = f"{len(PHYSICAL_IDS) - len(missing)}/{len(PHYSICAL_IDS)} checks done."
+    if len(missing) > 10:
+        message += f" Have you checked {missing[0]}?"
+    elif missing:
+        message += " Here's what's left: " + ", ".join(missing)
+    return message
+
+
+def _format_boss_count_description(
+    processor: Any,
+    slot_data: dict[str, Any],
+    *,
+    dark_mind_followup: bool,
+) -> str | None:
+    count = required_area_boss_count(slot_data)
+    if count is None:
+        processor.output("Goal unavailable: required_area_bosses must be an integer from 1 to 8 in slot data.")
+        return None
+    noun = "boss" if count == 1 else "bosses"
+    if dark_mind_followup:
+        handler = getattr(processor.ctx, "client_handler", None)
+        defeated = bin(getattr(handler, "_observed_area_boss_defeats", 0)).count("1")
+        return (
+            f"Defeat any {count} distinct area {noun}, then defeat Dark Mind. "
+            f"Bosses defeated: {defeated}/{count}."
+        )
+    defeated = acknowledged_area_boss_count(processor.ctx)
+    return f"Defeat any {count} distinct area {noun}. Bosses defeated: {defeated}/{count}."
+
+
+def _format_goal_description(
+    processor: Any,
+    goal: int,
+    slot_data: dict[str, Any],
+    *,
+    dark_mind_followup: bool,
+) -> str | None:
+    if goal == Goal.option_dark_mind:
+        return "Defeat Dark Mind."
+    if goal == Goal.option_full_completion:
+        return (
+            "100% Game Completion: explore all 272 native rooms, open every chest, "
+            "activate all levers and Big Switches, obtain all shards and native unlocks, "
+            "and finish Dark Mind. Vitality ownership and Goal Games are not required."
+        )
+    if goal == Goal.option_defeat_any_area_boss:
+        return (
+            "Defeat any one area boss, then defeat Dark Mind."
+            if dark_mind_followup
+            else "Defeat any one area boss."
+        )
+    if goal == Goal.option_defeat_area_boss:
+        key = configured_area_boss_key(slot_data)
+        boss = AREA_BOSS_NAMES[key] if key is not None else None
+        if boss is None:
+            processor.output("Goal: Defeat the configured area boss; target missing or unsupported in slot data.")
+            return None
+        return f"Defeat {boss}, then defeat Dark Mind." if dark_mind_followup else f"Defeat {boss}."
+    if goal == Goal.option_defeat_area_boss_count:
+        return _format_boss_count_description(
+            processor, slot_data, dark_mind_followup=dark_mind_followup
+        )
+    if goal == Goal.option_clear_goal_rooms:
+        count = required_goal_room_count(slot_data)
+        if count is None:
+            processor.output("Goal unavailable: required_goal_rooms must be an integer from 1 to 16 in slot data.")
+            return None
+        noun = "room" if count == 1 else "rooms"
+        cleared = acknowledged_goal_game_count(processor.ctx)
+        return f"Clear any {count} distinct goal {noun}. Goal rooms cleared: {cleared}/{count}."
+    processor.output("Goal unavailable: unsupported or malformed KirbyAM goal data.")
+    return None
+
+
+def _handle_goal_command(
+    processor: Any,
+    arguments: tuple[str, ...],
+    *,
+    client_cls: type[Any],
+) -> bool:
+    if getattr(processor.ctx, "game", None) != client_cls.game:
+        processor.output("Goal unavailable: no KirbyAM slot is active.")
+        return False
+
+    slot_data = getattr(processor.ctx, "slot_data", None)
+    if not isinstance(slot_data, dict) or "goal" not in slot_data:
+        processor.output("Goal unavailable: waiting for KirbyAM slot data from the server.")
+        return False
+
+    goal = slot_data["goal"]
+    if type(goal) is not int:
+        processor.output("Goal unavailable: unsupported or malformed KirbyAM goal data.")
+        return False
+    if goal == LEGACY_HIDDEN_BOSS_GOAL_OPTION:
+        processor.output(REGENERATE_SEED_MESSAGE)
+        return False
+
+    hidden_boss = (
+        goal == Goal.option_defeat_area_boss
+        and slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True
+    )
+    dark_mind_followup = area_boss_dark_mind_mode(goal, slot_data.get("require_dark_mind"))
+    if arguments:
+        if not hidden_boss:
+            processor.output("Usage: /goal (use /goal reveal only for a hidden target).")
+            return False
+        return _handle_goal_reveal(
+            processor,
+            slot_data,
+            arguments=arguments,
+            dark_mind_followup=dark_mind_followup,
+            client_cls=client_cls,
+        )
+    if hidden_boss:
+        suffix = ", then defeat Dark Mind" if dark_mind_followup else ""
+        processor.output(
+            f"Goal: Defeat the randomly selected hidden area boss{suffix}. "
+            "Use /goal reveal to see which boss (spoiler)."
+        )
+        return True
+    if goal == Goal.option_full_completion:
+        status_message = _format_full_completion_status(processor.ctx, client_cls)
+        if status_message is not None:
+            processor.output(status_message)
+            return True
+
+    description = _format_goal_description(
+        processor, goal, slot_data, dark_mind_followup=dark_mind_followup
+    )
+    if description is None:
+        return False
+    processor.output(f"Goal: {description}")
+    return True
+
+
+def _resolve_server_locations(ctx: Any) -> set[int] | None:
+    server_locations = getattr(ctx, "server_locations", None)
+    if isinstance(server_locations, set):
+        return server_locations
+    missing_locations = getattr(ctx, "missing_locations", None)
+    checked_locations = getattr(ctx, "checked_locations", None)
+    if isinstance(missing_locations, set) and isinstance(checked_locations, set):
+        return missing_locations | checked_locations
+    return None
+
+
+def _resolve_active_location_labels(
+    ctx: Any,
+    slot_locations: dict[Any, Any],
+) -> dict[int, str] | None:
+    server_locations = _resolve_server_locations(ctx)
+    if not server_locations:
+        return None
+
+    location_names_lookup = getattr(ctx, "location_names", None)
+    try:
+        location_names = location_names_lookup[ctx.game] if location_names_lookup is not None else {}
+    except (KeyError, TypeError):
+        location_names = {}
+
+    active_labels: dict[int, str] = {}
+    for location_meta in slot_locations.values():
+        if not isinstance(location_meta, dict):
+            continue
+        location_id = location_meta.get("location_id")
+        label = location_meta.get("label")
+        if isinstance(location_id, int) and location_id in server_locations and isinstance(label, str):
+            active_labels[location_id] = label
+
+    if not active_labels:
+        for location_id in server_locations:
+            if location_id < 0:
+                continue
+            label = location_names.get(location_id)
+            if isinstance(label, str):
+                active_labels[location_id] = label
+
+    return active_labels or None
+
+
+def _handle_locations_command(
+    processor: Any,
+    fallback: Callable[[Any], bool],
+    *,
+    client_cls: type[Any],
+) -> bool:
+    if getattr(processor.ctx, "game", None) != client_cls.game:
+        return fallback(processor)
+
+    slot_data = getattr(processor.ctx, "slot_data", None)
+    slot_locations = slot_data.get("locations") if isinstance(slot_data, dict) else None
+    if not isinstance(slot_locations, dict):
+        return fallback(processor)
+
+    active_labels = _resolve_active_location_labels(processor.ctx, slot_locations)
+    if not active_labels:
+        return fallback(processor)
+
+    processor.output(f"Active Locations for {processor.ctx.game}")
+    for location_id in sorted(active_labels):
+        processor.output(active_labels[location_id])
+    return True
+
+
+def _handle_abilities_command(processor: Any, *, client_cls: type[Any]) -> bool:
+    if getattr(processor.ctx, "game", None) != client_cls.game:
+        return False
+
+    slot_data = getattr(processor.ctx, "slot_data", None)
+    try:
+        validate_slot_ability_gates(slot_data if isinstance(slot_data, dict) else {})
+    except ValueError:
+        processor.output("Unlocked abilities unavailable: waiting for valid KirbyAM slot data from the server.")
+        return True
+    assert isinstance(slot_data, dict)
+    ability_gating_enabled = slot_data["ability_gating"]
+    gateable_abilities = resolve_slot_gateable_abilities(slot_data["ability_gateable_abilities"])
+
+    # Wait is an internal native state, not a player-facing copy ability.
+    all_abilities = set(ABILITY_NAME_TO_ID) - {"Wait"}
+    unlocked_abilities = all_abilities.copy()
+    if ability_gating_enabled:
+        unlocked_abilities.difference_update(gateable_abilities)
+
+    for item in getattr(processor.ctx, "items_received", ()):
+        item_id = client_cls._coerce_u32(getattr(item, "item", None))
+        if item_id is None:
+            continue
+        ability_name = ABILITY_UNLOCK_NAME_BY_ITEM_ID.get(item_id)
+        if ability_name is not None and ability_name in all_abilities:
+            unlocked_abilities.add(ability_name)
+
+    processor.output(f"Unlocked Abilities for {client_cls.game}")
+    if unlocked_abilities:
+        for ability_name in sorted(unlocked_abilities):
+            processor.output(ability_name)
+    else:
+        processor.output("None")
+    return True
+
+
+def _handle_receipt_command(
+    processor: Any,
+    decision: str,
+    *,
+    client_cls: type[Any],
+) -> bool:
+    client = getattr(processor.ctx, "client_handler", None)
+    if not isinstance(client, client_cls) or not client._receipt_blocked:
+        processor.output("No interrupted KirbyAM receipt awaits resolution.")
+        return False
+    if decision not in ("received", "retry"):
+        processor.output(
+            "Restart the ROM from its native save first. Use /receipt received if the effect "
+            "already happened, or /receipt retry to apply it (which can duplicate an uncertain effect)."
+        )
+        return False
+    client._receipt_resolution = (*client._receipt_blocked, decision)
+    processor.output("Receipt decision queued; delivery resumes only with an empty mailbox.")
+    return True
+
+
+def build_kirbyam_command_processor(
+    base_command_processor: type[Any],
+    *,
+    client_cls: type[Any] | None = None,
+) -> type[Any]:
+    """Wrap *base_command_processor* with KirbyAM's slash commands and safe fallbacks."""
+    _base_toggle_text = getattr(
+        base_command_processor,
+        "_kirbyam_original__cmd_toggle_text",
+        getattr(base_command_processor, "_cmd_toggle_text", None),
+    )
+    _base_missing = getattr(
+        base_command_processor,
+        "_kirbyam_original__cmd_missing",
+        getattr(base_command_processor, "_cmd_missing", None),
+    )
+    _base_locations = getattr(
+        base_command_processor,
+        "_kirbyam_original__cmd_locations",
+        getattr(base_command_processor, "_cmd_locations", None),
+    )
+
+    def _fallback_locations(processor: Any) -> bool:
+        return bool(_base_locations(processor)) if callable(_base_locations) else False
+
+    def _cmd_missing(self: Any, *filter_words: str) -> Any:
+        """List missing checks, optionally filtered by a location name."""
+        resolved = _resolve_client_cls(client_cls)
+        if getattr(self.ctx, "game", None) == resolved.game and filter_words:
+            return _base_missing(self, " ".join(filter_words))
+        return _base_missing(self, *filter_words)
+
+    def _cmd_toggle_text(self: Any, category: str | None = None, toggle: str | None = None) -> Any:
+        """Sets types of incoming messages to forward to the emulator."""
+        from worlds._bizhawk.context import TextCategory, logger
+
+        resolved = _resolve_client_cls(client_cls)
+        if (
+            getattr(self.ctx, "game", None) == resolved.game
+            and category is not None
+            and toggle is not None
+            and toggle.lower() in ("off", "false")
+            and category.lower() in {value.value for value in TextCategory if value != TextCategory.ALL}
+            and category.lower() not in self.ctx.text_passthrough_categories
+        ):
+            logger.info(f"Currently Showing Categories: {', '.join(self.ctx.text_passthrough_categories)}")
+            return None
+        return _base_toggle_text(self, category, toggle)
+
+    def _cmd_goal(self: Any, *arguments: str) -> bool:
+        """Show your victory condition. Use /goal reveal to spoil a hidden target."""
+        return _handle_goal_command(self, arguments, client_cls=_resolve_client_cls(client_cls))
+
+    def _cmd_locations(self: Any) -> bool:
+        """List active location names for the current KirbyAM seed when available."""
+        return _handle_locations_command(
+            self, _fallback_locations, client_cls=_resolve_client_cls(client_cls)
+        )
+
+    def _cmd_abilities(self: Any) -> bool:
+        """List abilities currently unlocked for the KirbyAM slot."""
+        return _handle_abilities_command(self, client_cls=_resolve_client_cls(client_cls))
+
+    def _cmd_receipt(self: Any, decision: str = "") -> bool:
+        """Resolve an interrupted consumable: /receipt received or /receipt retry."""
+        return _handle_receipt_command(self, decision, client_cls=_resolve_client_cls(client_cls))
+
+    return type(
+        "KirbyAmCommandProcessor",
+        (base_command_processor,),
+        {
+            "_cmd_locations": _cmd_locations,
+            "_cmd_goal": _cmd_goal,
+            "_cmd_abilities": _cmd_abilities,
+            "_cmd_receipt": _cmd_receipt,
+            "_cmd_toggle_text": _cmd_toggle_text,
+            "_cmd_missing": _cmd_missing,
+            "_kirbyam_original__cmd_locations": _base_locations,
+            "_kirbyam_original__cmd_missing": _base_missing,
+            "_is_kirbyam_wrapper": True,
+        },
+    )
+
+
+def patch_kirbyam_command_processor(
+    base_command_processor: type[Any],
+    *,
+    client_cls: type[Any] | None = None,
+) -> type[Any]:
+    """Patch *base_command_processor* in-place with KirbyAM's command handlers."""
+    if getattr(base_command_processor, "_kirbyam_runtime_patched", False):
+        return base_command_processor
+
+    wrapped_command_processor = build_kirbyam_command_processor(
+        base_command_processor, client_cls=client_cls
+    )
+    for attr_name, attr_value in wrapped_command_processor.__dict__.items():
+        if attr_name in {"__dict__", "__doc__", "__module__", "__weakref__"}:
+            continue
+        if attr_name == "_is_kirbyam_wrapper":
+            continue
+        if hasattr(base_command_processor, attr_name):
+            original_attr_name = f"_kirbyam_original_{attr_name}"
+            if not hasattr(base_command_processor, original_attr_name):
+                setattr(base_command_processor, original_attr_name, getattr(base_command_processor, attr_name))
+        setattr(base_command_processor, attr_name, attr_value)
+
+    setattr(base_command_processor, "_kirbyam_runtime_patched", True)
+    return base_command_processor

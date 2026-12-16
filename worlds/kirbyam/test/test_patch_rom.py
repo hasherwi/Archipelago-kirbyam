@@ -616,3 +616,36 @@ def test_goal_callbacks_validate_only_extension_code(name: str) -> None:
     for target in (0x02000000, 0x0815DC00, 0x0900FFD4, 0x09010000):
         with pytest.raises(SystemExit, match="callback outside extension"):
             patch_rom.validate_payload_targets({name: target}, 0x0815DC00, 0x0815F688)
+
+
+def test_merge_non_overlapping_writes_checks_conflicts_and_whitelisted_overlaps() -> None:
+    merged = patch_rom.merge_non_overlapping_writes([
+        ("first", {0x100: b"\x01\x02\x03\x04"}),
+        ("same", {0x102: b"\x03\x04\x05"}),
+        ("disjoint", {0x200: b"\xAA\xBB"}),
+    ])
+    assert merged == {
+        0x100: b"\x01\x02\x03\x04",
+        0x102: b"\x03\x04\x05",
+        0x200: b"\xAA\xBB",
+    }
+
+    with pytest.raises(ValueError, match=r"first and conflict: 0x000102\.\.0x000104"):
+        patch_rom.merge_non_overlapping_writes([
+            ("first", {0x100: b"\x01\x02\x03\x04"}),
+            ("conflict", {0x102: b"\xFF\x04"}),
+        ])
+
+    allowed = frozenset({("first", "conflict", 0x102, 0x104)})
+    permitted = patch_rom.merge_non_overlapping_writes(
+        [("first", {0x100: b"\x01\x02\x03\x04"}), ("conflict", {0x102: b"\xFF\x04"})],
+        allowed_overlaps=allowed,
+    )
+    assert permitted == {0x100: b"\x01\x02\x03\x04", 0x102: b"\xFF\x04"}
+
+    with pytest.raises(ValueError, match=r"first and conflict: 0x000101\.\.0x000104"):
+        patch_rom.merge_non_overlapping_writes(
+            [("first", {0x100: b"\x01\x02\x03\x04"}), ("conflict", {0x101: b"\xEE\xFF\x04"})],
+            allowed_overlaps=allowed,
+        )
+

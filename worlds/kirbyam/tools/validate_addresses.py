@@ -111,15 +111,20 @@ class AddressValidator:
             return False
 
     def load_client_code(self) -> bool:
-        """Load client.py and companion *_protocol.py module sources."""
+        """Load client.py, client_*.py, and companion *_protocol.py module sources."""
         try:
-            sources = [self.client_file, *sorted(self.repo_root.glob("*_protocol.py"))]
+            companion_client = sorted(self.repo_root.glob("client_*.py"))
+            protocol_modules = sorted(self.repo_root.glob("*_protocol.py"))
+            sources = [self.client_file, *companion_client, *protocol_modules]
             parts: list[str] = []
             for src_path in sources:
                 parts.append(src_path.read_text(encoding="utf-8"))
             self.client_code = "\n".join(parts)
             client_bytes = self.client_file.stat().st_size
-            print(f"✓ Loaded client.py ({client_bytes} bytes) + {len(sources) - 1} protocol module(s)")
+            print(
+                f"✓ Loaded client.py ({client_bytes} bytes) + "
+                f"{len(companion_client)} client helper(s) + {len(protocol_modules)} protocol module(s)"
+            )
             return True
         except Exception as exc:
             print(f"✗ Failed to load client/protocol sources: {exc}")

@@ -601,30 +601,81 @@ def _parse_address_catalog(raw: object) -> tuple[dict[str, int], dict[str, int],
     return transport, native, normalized_rom
 
 
-def _init() -> None:  # noqa: C901
+def _load_addresses_into(catalog: KirbyAmData) -> None:
     transport, native, rom = _parse_address_catalog(load_json_data("addresses.json"))
-    data.transport_ram_addresses.update(transport)
-    data.native_ram_addresses.update(native)
-    data.ram_addresses.update(transport)
-    data.ram_addresses.update(native)
-    data.rom_addresses.update(rom)
+    catalog.transport_ram_addresses.update(transport)
+    catalog.native_ram_addresses.update(native)
+    catalog.ram_addresses.update(transport)
+    catalog.ram_addresses.update(native)
+    catalog.rom_addresses.update(rom)
 
-    (
-        data.items,
-        data.item_key_to_id,
-        data.available_trap_item_labels,
-    ) = _parse_item_catalog(load_json_data("items.json"))
 
-    # Each authored physical check declares its stable AP ID, category and owner.
-    # Room Sanity comes from room topology instead.
+def _parse_default_item_id(catalog: KirbyAmData, default_item_raw: Any) -> int | None:
+    if not isinstance(default_item_raw, (int, str)):
+        return None
+    if isinstance(default_item_raw, str) and default_item_raw in catalog.item_key_to_id:
+        return catalog.item_key_to_id[default_item_raw]
+    try:
+        return _parse_int(default_item_raw)
+    except Exception:
+        return None
+
+
+def _parse_optional_bit_index(raw: Any) -> int | None:
+    if raw in (None, "", "null"):
+        return None
+    try:
+        return _parse_int(raw)
+    except Exception:
+        return None
+
+
+def _parse_location_entry(
+    catalog: KirbyAmData,
+    loc_key: Any,
+    attrs: Any,
+    *,
+    source: str,
+) -> LocationData:
+    context = f"KirbyAM location {loc_key!r} in {source}"
+    if not isinstance(loc_key, str) or not loc_key or loc_key != loc_key.strip() or not isinstance(attrs, dict):
+        raise ValueError(f"Invalid {context}: expected a nonempty key and a row object")
+
+    location_id = attrs.get("location_id")
+    if type(location_id) is not int or location_id <= 0:
+        raise ValueError(f"{context} requires an explicit positive integer location_id, got {location_id!r}")
+    category_name = attrs.get("category")
+    if not isinstance(category_name, str) or category_name not in LocationCategory.__members__:
+        raise ValueError(f"{context} requires a valid named category, got {category_name!r}")
+    category = LocationCategory[category_name]
+    parent_region = attrs.get("parent_region")
+    if not isinstance(parent_region, str) or not parent_region or parent_region != parent_region.strip():
+        raise ValueError(f"{context} requires an explicit parent_region, got {parent_region!r}")
+
+    source_rom_offset_raw = attrs.get("source_rom_offset")
+    source_rom_offset = (
+        _parse_int(source_rom_offset_raw) if source_rom_offset_raw not in (None, "", "null") else None
+    )
+    return LocationData(
+        name=loc_key,
+        label=attrs.get("label", loc_key),
+        parent_region=parent_region,
+        default_item=_parse_default_item_id(catalog, attrs.get("default_item")),
+        bit_index=_parse_optional_bit_index(attrs.get("bit_index")),
+        location_id=location_id,
+        category=category,
+        tags=frozenset(attrs.get("tags", [])),
+        source_rom_offset=source_rom_offset,
+        big_switch_event=_parse_big_switch_event(loc_key, category, attrs),
+    )
+
+
+def _load_locations_into(catalog: KirbyAmData, authored_rooms: dict[str, Any]) -> dict[str, Any]:
     locations_json = load_json_data("locations.json")
     if not isinstance(locations_json, dict) or not locations_json:
         raise ValueError("locations.json must be a nonempty JSON object mapping location keys to attributes")
 
     merged_locations_json: dict[str, Any] = dict(locations_json)
-    # Build Room Sanity locations from room topology metadata.
-    rooms_payload = _maybe_load_json_data("regions/rooms.json")
-    authored_rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
     room_sanity_locations = _load_room_sanity_locations_from_room_subareas(authored_rooms)
     duplicate_room_sanity = set(merged_locations_json.keys()) & set(room_sanity_locations.keys())
     if duplicate_room_sanity:
@@ -634,98 +685,35 @@ def _init() -> None:  # noqa: C901
             f"Keep them only in regions/rooms.json metadata: {dup_list}"
         )
     merged_locations_json.update(room_sanity_locations)
-
     for loc_key, attrs in merged_locations_json.items():
         source = "locations.json" if loc_key in locations_json else "regions/rooms.json"
-        context = f"KirbyAM location {loc_key!r} in {source}"
-        if not isinstance(loc_key, str) or not loc_key or loc_key != loc_key.strip() or not isinstance(attrs, dict):
-            raise ValueError(f"Invalid {context}: expected a nonempty key and a row object")
+        catalog.locations[loc_key] = _parse_location_entry(catalog, loc_key, attrs, source=source)
+    return locations_json
 
-        location_id = attrs.get("location_id")
-        if type(location_id) is not int or location_id <= 0:
-            raise ValueError(f"{context} requires an explicit positive integer location_id, got {location_id!r}")
-        category_name = attrs.get("category")
-        if not isinstance(category_name, str) or category_name not in LocationCategory.__members__:
-            raise ValueError(f"{context} requires a valid named category, got {category_name!r}")
-        category = LocationCategory[category_name]
-        parent_region = attrs.get("parent_region")
-        if not isinstance(parent_region, str) or not parent_region or parent_region != parent_region.strip():
-            raise ValueError(f"{context} requires an explicit parent_region, got {parent_region!r}")
 
-        label = attrs.get("label", loc_key)
-        tags = frozenset(attrs.get("tags", []))
-
-        # default_item can be:
-        #   - a numeric item_id
-        #   - a string item key from items.json
-        #   - missing/None
-        default_item_raw = attrs.get("default_item")
-        default_item_id: int | None = None
-        if isinstance(default_item_raw, int) or isinstance(default_item_raw, str):
-            if isinstance(default_item_raw, str) and default_item_raw in data.item_key_to_id:
-                default_item_id = data.item_key_to_id[default_item_raw]
-            else:
-                try:
-                    default_item_id = _parse_int(default_item_raw)
-                except Exception:
-                    default_item_id = None
-
-        # Optional bit index for RAM bitfield based location checks.
-        bit_index_raw = attrs.get("bit_index")
-        bit_index: int | None = None
-        if bit_index_raw not in (None, "", "null"):
-            try:
-                bit_index = _parse_int(bit_index_raw)
-            except Exception:
-                bit_index = None
-
-        source_rom_offset_raw = attrs.get("source_rom_offset")
-        source_rom_offset: int | None = None
-        if source_rom_offset_raw not in (None, "", "null"):
-            source_rom_offset = _parse_int(source_rom_offset_raw)
-
-        data.locations[loc_key] = LocationData(
-            name=loc_key,
-            label=label,
-            parent_region=parent_region,
-            default_item=default_item_id,
-            bit_index=bit_index,
-            location_id=location_id,
-            category=category,
-            tags=tags,
-            source_rom_offset=source_rom_offset,
-            big_switch_event=_parse_big_switch_event(loc_key, category, attrs),
-        )
-
-    # Load/merge region json files from data/regions/*.json
-    # Expected minimal shape:
-    #   { "REGION_NAME": { "exits":[...], "locations":[loc_key...], "events":[...] } }
-    region_json_list: list[dict[str, Any]] = []
+def _load_merged_region_defs(authored_rooms: dict[str, Any]) -> dict[str, Any]:
+    merged_regions: dict[str, Any] = {}
     for file in _list_data_files("regions"):
-        # Skip nested dirs / non-json content defensively
         if not isinstance(file, str) or not file.lower().endswith(".json"):
             continue
-
         try:
             region_subset = authored_rooms if file == "rooms.json" else load_json_data("regions/" + file)
         except FileNotFoundError:
             continue
-
-        if isinstance(region_subset, dict):
-            region_json_list.append(region_subset)
-
-    merged_regions: dict[str, Any] = {}
-    for subset in region_json_list:
-        for region_name, region_def in subset.items():
+        if not isinstance(region_subset, dict):
+            continue
+        for region_name, region_def in region_subset.items():
             if region_name in merged_regions:
                 raise ValueError(f"Region [{region_name}] was defined multiple times")
             merged_regions[region_name] = region_def
+    return merged_regions
 
-    # Build reusable logical room-subregion metadata so room-sanity can stay bound
-    # to the canonical room while transition logic can target split sections.
+
+def _collect_logical_subregions(
+    merged_regions: dict[str, Any],
+) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[tuple[str, str], str]]:
     logical_subregions_by_parent: dict[str, dict[str, dict[str, Any]]] = {}
     logical_region_names: dict[tuple[str, str], str] = {}
-
     for region_name, region_def in merged_regions.items():
         if not isinstance(region_name, str) or not isinstance(region_def, dict):
             continue
@@ -736,155 +724,151 @@ def _init() -> None:  # noqa: C901
             raise TypeError(
                 f"Region [{region_name}] logical_subregions must be an object mapping keys to definitions"
             )
-
         parent_subregions: dict[str, dict[str, Any]] = {}
         for logical_key, logical_def in logical_subregions_raw.items():
             if not isinstance(logical_key, str) or not logical_key:
-                raise TypeError(
-                    f"Region [{region_name}] logical_subregions keys must be non-empty strings"
-                )
+                raise TypeError(f"Region [{region_name}] logical_subregions keys must be non-empty strings")
             if not isinstance(logical_def, dict):
-                raise TypeError(
-                    f"Region [{region_name}] logical_subregion [{logical_key}] must be an object"
-                )
-
+                raise TypeError(f"Region [{region_name}] logical_subregion [{logical_key}] must be an object")
             parent_subregions[logical_key] = logical_def
             logical_region_names[(region_name, logical_key)] = _logical_subregion_region_name(region_name, logical_key)
-
         logical_subregions_by_parent[region_name] = parent_subregions
+    return logical_subregions_by_parent, logical_region_names
 
-    # Create region objects, and claim locations
-    claimed_locations: set[str] = set()
 
-    for region_name, region_def in merged_regions.items():
-        if not isinstance(region_def, dict):
+def _apply_region_exits(
+    region: RegionData,
+    region_name: str,
+    logical_exit_overrides: dict[str, Any],
+    logical_region_names: dict[tuple[str, str], str],
+    exits_raw: list[Any],
+    exit_requirements: dict[str, Any],
+) -> None:
+    exit_destinations: set[str] = set()
+    for exit_name in exits_raw:
+        if not isinstance(exit_name, str):
             continue
-
-        region = RegionData(region_name)
-        traversal = region_def.get("traversal", {})
-        if not isinstance(traversal, dict):
-            raise TypeError(f"Region [{region_name}] traversal must be an object")
-        region.traversal = traversal
-
-        # Exits
-        logical_exit_overrides = region_def.get("logical_exit_overrides", {})
-        if not isinstance(logical_exit_overrides, dict):
-            raise TypeError(
-                "Region [%s] logical_exit_overrides must be an object mapping "
-                "destination rooms to logical subregion keys"
-                % region_name
-            )
-
-        exits_raw, exit_requirements = normalize_region_exits(region_name, region_def)
-
-        if region_name in authored_rooms:
-            room_meta = _room_visit_metadata(region_def)
-            visit_bit_raw = room_meta.get("bit_index") if room_meta is not None else None
-            data.authored_rooms[region_name] = AuthoredRoom(
-                region_def.get("label") or format_room_region_label(region_name),
-                tuple(exits_raw),
-                region_name.split("/")[0] if "/" in region_name else "",
-                room_meta.get("location_id") if room_meta is not None else None,
-                _parse_int(visit_bit_raw) if visit_bit_raw is not None else None,
-            )
-
-        exit_destinations: set[str] = set()
-        for exit_name in exits_raw:
-            if not isinstance(exit_name, str):
-                continue
-            exit_destinations.add(exit_name)
-
-            overridden_exit = exit_name
-            override_target = logical_exit_overrides.get(exit_name)
-            if override_target is not None:
-                if not isinstance(override_target, str) or not override_target:
-                    raise TypeError(
-                        "logical_exit_overrides values must be non-empty strings "
-                        f"(region={region_name}, destination={exit_name})"
-                    )
-                logical_region_name = logical_region_names.get((exit_name, override_target))
-                if logical_region_name is None:
-                    raise ValueError(
-                        "logical_exit_overrides references undefined logical subregion "
-                        f"[{override_target}] on destination room [{exit_name}]"
-                    )
-                overridden_exit = logical_region_name
-
-            region.exits.append(overridden_exit)
-            requirement = exit_requirements.get(exit_name)
-            if requirement is not None:
-                region.exit_requirements[overridden_exit] = requirement
-
-        for override_destination in logical_exit_overrides:
-            if not isinstance(override_destination, str) or not override_destination:
+        exit_destinations.add(exit_name)
+        overridden_exit = exit_name
+        override_target = logical_exit_overrides.get(exit_name)
+        if override_target is not None:
+            if not isinstance(override_target, str) or not override_target:
                 raise TypeError(
-                    f"Region [{region_name}] logical_exit_overrides keys must be non-empty strings"
+                    "logical_exit_overrides values must be non-empty strings "
+                    f"(region={region_name}, destination={exit_name})"
                 )
-            if override_destination not in exit_destinations:
+            logical_region_name = logical_region_names.get((exit_name, override_target))
+            if logical_region_name is None:
                 raise ValueError(
-                    "logical_exit_overrides references destination not present in exits "
-                    f"(region={region_name}, destination={override_destination})"
+                    "logical_exit_overrides references undefined logical subregion "
+                    f"[{override_target}] on destination room [{exit_name}]"
                 )
+            overridden_exit = logical_region_name
+        region.exits.append(overridden_exit)
+        if (requirement := exit_requirements.get(exit_name)) is not None:
+            region.exit_requirements[overridden_exit] = requirement
 
-        # New compact room definitions may claim locations directly and attach
-        # requirements. The legacy parent_region-derived path remains the fallback.
-        locations_raw = region_def.get("locations")
-        if isinstance(locations_raw, dict):
-            for loc_key, requirement in locations_raw.items():
-                if loc_key == "room_sanity":
-                    continue
-                if not isinstance(loc_key, str) or not loc_key:
-                    raise TypeError(f"Region [{region_name}] location keys must be non-empty strings")
-                if loc_key not in data.locations:
-                    raise ValueError(f"Region [{region_name}] references unknown location key [{loc_key}]")
-                _validate_logic_requirement(
-                    requirement,
-                    context=f"Region [{region_name}] location [{loc_key}]",
-                )
+    for override_destination in logical_exit_overrides:
+        if not isinstance(override_destination, str) or not override_destination:
+            raise TypeError(f"Region [{region_name}] logical_exit_overrides keys must be non-empty strings")
+        if override_destination not in exit_destinations:
+            raise ValueError(
+                "logical_exit_overrides references destination not present in exits "
+                f"(region={region_name}, destination={override_destination})"
+            )
+
+
+def _claim_region_direct_locations(
+    catalog: KirbyAmData,
+    region: RegionData,
+    region_name: str,
+    locations_raw: Any,
+    claimed_locations: set[str],
+) -> None:
+    if not isinstance(locations_raw, dict):
+        return
+    for loc_key, requirement in locations_raw.items():
+        if loc_key == "room_sanity":
+            continue
+        if not isinstance(loc_key, str) or not loc_key:
+            raise TypeError(f"Region [{region_name}] location keys must be non-empty strings")
+        if loc_key not in catalog.locations:
+            raise ValueError(f"Region [{region_name}] references unknown location key [{loc_key}]")
+        _validate_logic_requirement(requirement, context=f"Region [{region_name}] location [{loc_key}]")
+        region.locations.append(loc_key)
+        claimed_locations.add(loc_key)
+        if requirement is not None:
+            region.location_requirements[loc_key] = requirement
+
+
+def _build_authored_region(
+    catalog: KirbyAmData,
+    region_name: str,
+    region_def: dict[str, Any],
+    authored_rooms: dict[str, Any],
+    logical_region_names: dict[tuple[str, str], str],
+    claimed_locations: set[str],
+) -> None:
+    region = RegionData(region_name)
+    traversal = region_def.get("traversal", {})
+    if not isinstance(traversal, dict):
+        raise TypeError(f"Region [{region_name}] traversal must be an object")
+    region.traversal = traversal
+
+    logical_exit_overrides = region_def.get("logical_exit_overrides", {})
+    if not isinstance(logical_exit_overrides, dict):
+        raise TypeError(
+            "Region [%s] logical_exit_overrides must be an object mapping "
+            "destination rooms to logical subregion keys"
+            % region_name
+        )
+    exits_raw, exit_requirements = normalize_region_exits(region_name, region_def)
+    if region_name in authored_rooms:
+        room_meta = _room_visit_metadata(region_def)
+        visit_bit_raw = room_meta.get("bit_index") if room_meta is not None else None
+        catalog.authored_rooms[region_name] = AuthoredRoom(
+            region_def.get("label") or format_room_region_label(region_name),
+            tuple(exits_raw),
+            region_name.split("/")[0] if "/" in region_name else "",
+            room_meta.get("location_id") if room_meta is not None else None,
+            _parse_int(visit_bit_raw) if visit_bit_raw is not None else None,
+        )
+    _apply_region_exits(
+        region, region_name, logical_exit_overrides, logical_region_names, exits_raw, exit_requirements
+    )
+    _claim_region_direct_locations(catalog, region, region_name, region_def.get("locations"), claimed_locations)
+    for ev in region_def.get("events", []):
+        if isinstance(ev, str):
+            region.events.append(EventData(ev, region_name))
+    catalog.regions[region_name] = region
+
+
+def _claim_locations_from_parent_regions(catalog: KirbyAmData, claimed_locations: set[str]) -> None:
+    locations_by_parent_region: dict[str, list[str]] = {}
+    for loc_key, loc in catalog.locations.items():
+        if loc.category == LocationCategory.ROOM_SANITY or loc.parent_region not in catalog.regions:
+            continue
+        locations_by_parent_region.setdefault(loc.parent_region, []).append(loc_key)
+    for region_name, loc_keys in sorted(locations_by_parent_region.items()):
+        region = catalog.regions[region_name]
+        for loc_key in sorted(
+            loc_keys,
+            key=lambda key: (
+                catalog.locations[key].bit_index if catalog.locations[key].bit_index is not None else -1,
+                key,
+            ),
+        ):
+            if loc_key not in claimed_locations:
                 region.locations.append(loc_key)
                 claimed_locations.add(loc_key)
-                if requirement is not None:
-                    region.location_requirements[loc_key] = requirement
 
-        # Events (strings)
-        for ev in region_def.get("events", []):
-            if isinstance(ev, str):
-                region.events.append(EventData(ev, region_name))
 
-        data.regions[region_name] = region
-
-    def claim_locations_from_parent_regions() -> None:
-        # Claim locations from their parent_region metadata in locations.json.
-        # Direct rooms are available immediately; logical subregions become
-        # available after the synthetic-region pass below.
-        locations_by_parent_region: dict[str, list[str]] = {}
-        for loc_key, loc in data.locations.items():
-            if loc.category == LocationCategory.ROOM_SANITY:
-                continue
-            if loc.parent_region not in data.regions:
-                continue
-            locations_by_parent_region.setdefault(loc.parent_region, []).append(loc_key)
-
-        for region_name, loc_keys in sorted(locations_by_parent_region.items()):
-            region = data.regions[region_name]
-            for loc_key in sorted(
-                loc_keys,
-                key=lambda key: (
-                    data.locations[key].bit_index if data.locations[key].bit_index is not None else -1,
-                    key,
-                ),
-            ):
-                if loc_key in claimed_locations:
-                    continue
-                region.locations.append(loc_key)
-                claimed_locations.add(loc_key)
-
-    claim_locations_from_parent_regions()
-
-    for region in data.regions.values():
-        region.locations.sort()
-
-    # Create synthetic logical room-subregions referenced by logical_exit_overrides.
+def _register_logical_subregions(
+    catalog: KirbyAmData,
+    logical_subregions_by_parent: dict[str, dict[str, dict[str, Any]]],
+    logical_region_names: dict[tuple[str, str], str],
+    claimed_locations: set[str],
+) -> None:
     for parent_region_name, logical_subregions in logical_subregions_by_parent.items():
         for logical_key, logical_def in logical_subregions.items():
             logical_region_name = logical_region_names[(parent_region_name, logical_key)]
@@ -895,7 +879,6 @@ def _init() -> None:  # noqa: C901
             logical_region.traversal = traversal
 
             exits_raw, exit_requirements = normalize_region_exits(logical_region_name, logical_def)
-
             for exit_name in exits_raw:
                 if isinstance(exit_name, str):
                     logical_region.exits.append(exit_name)
@@ -907,17 +890,15 @@ def _init() -> None:  # noqa: C901
                 raise TypeError(
                     f"Logical subregion [{logical_key}] on [{parent_region_name}] locations must be a list"
                 )
-
             for loc_key in locations_raw:
                 if not isinstance(loc_key, str):
                     continue
-                if loc_key not in data.locations:
+                if loc_key not in catalog.locations:
                     raise ValueError(
                         f"Logical subregion [{logical_region_name}] references unknown location key [{loc_key}]"
                     )
                 logical_region.locations.append(loc_key)
                 claimed_locations.add(loc_key)
-
             logical_region.locations.sort()
 
             events_raw = logical_def.get("events", [])
@@ -925,31 +906,24 @@ def _init() -> None:  # noqa: C901
                 raise TypeError(
                     f"Logical subregion [{logical_key}] on [{parent_region_name}] events must be a list"
                 )
-
             for ev in events_raw:
                 if isinstance(ev, str):
                     logical_region.events.append(EventData(ev, logical_region_name))
+            catalog.regions[logical_region_name] = logical_region
 
-            data.regions[logical_region_name] = logical_region
 
-    for loc_key in locations_json:
-        parent = data.locations[loc_key].parent_region
-        if parent not in data.regions:
-            raise ValueError(
-                f"KirbyAM location {loc_key!r} in locations.json references unknown parent_region {parent!r}"
-            )
-    claim_locations_from_parent_regions()
-
-    # Auto-claim generated room-sanity locations by their parent region.
-    # This keeps data integrity checks complete while runtime region creation can
-    # still option-gate these locations off.
+def _attach_room_sanity_regions(
+    catalog: KirbyAmData,
+    merged_regions: dict[str, Any],
+    logical_subregions_by_parent: dict[str, dict[str, dict[str, Any]]],
+    logical_region_names: dict[tuple[str, str], str],
+    claimed_locations: set[str],
+) -> None:
     room_sanity_by_region: dict[str, list[str]] = {}
-    for loc_key, loc in data.locations.items():
-        if loc.category != LocationCategory.ROOM_SANITY:
+    for loc_key, loc in catalog.locations.items():
+        if loc.category != LocationCategory.ROOM_SANITY or loc_key in claimed_locations:
             continue
-        if loc_key in claimed_locations:
-            continue
-        if loc.parent_region not in data.regions:
+        if loc.parent_region not in catalog.regions:
             raise ValueError(
                 f"Room-sanity location [{loc_key}] references missing parent region [{loc.parent_region}]"
             )
@@ -957,33 +931,63 @@ def _init() -> None:  # noqa: C901
 
     visit_aliases = _load_room_visit_aliases(room_sanity_by_region.keys(), merged_regions)
     for region_name, loc_keys in sorted(room_sanity_by_region.items()):
-        region = data.regions[region_name]
+        region = catalog.regions[region_name]
         extra = visit_aliases.get(region_name, [])
         if region_name in logical_subregions_by_parent or extra:
-            # A visit to any compartment sets the same native physical-room bit.
-            # Put the singleton check in a sink: never connect compartments to
-            # the canonical room, whose exits could permit unintended traversal.
+            # Put the singleton visit check in a sink so compartment exits never leak traversal.
             check_region_name = f"{region_name}__ROOM_CHECK"
-            if check_region_name in data.regions:
+            if check_region_name in catalog.regions:
                 raise ValueError(f"Duplicate room-check region [{check_region_name}]")
             region = RegionData(check_region_name)
-            data.regions[check_region_name] = region
+            catalog.regions[check_region_name] = region
             sources = [region_name, *(
                 logical_region_names[(region_name, key)]
                 for key in logical_subregions_by_parent.get(region_name, {})
             ), *extra]
             for source in sources:
-                if check_region_name not in data.regions[source].exits:
-                    data.regions[source].exits.append(check_region_name)
+                if check_region_name not in catalog.regions[source].exits:
+                    catalog.regions[source].exits.append(check_region_name)
         for loc_key in sorted(
             loc_keys,
             key=lambda key: (
-                data.locations[key].bit_index if data.locations[key].bit_index is not None else -1,
+                catalog.locations[key].bit_index if catalog.locations[key].bit_index is not None else -1,
                 key,
             ),
         ):
             region.locations.append(loc_key)
             claimed_locations.add(loc_key)
+
+
+def _init() -> None:
+    _load_addresses_into(data)
+    data.items, data.item_key_to_id, data.available_trap_item_labels = _parse_item_catalog(load_json_data("items.json"))
+    rooms_payload = _maybe_load_json_data("regions/rooms.json")
+    authored_rooms = rooms_payload if isinstance(rooms_payload, dict) else {}
+    locations_json = _load_locations_into(data, authored_rooms)
+
+    merged_regions = _load_merged_region_defs(authored_rooms)
+    logical_subregions_by_parent, logical_region_names = _collect_logical_subregions(merged_regions)
+    claimed_locations: set[str] = set()
+    for region_name, region_def in merged_regions.items():
+        if isinstance(region_def, dict):
+            _build_authored_region(
+                data, region_name, region_def, authored_rooms, logical_region_names, claimed_locations
+            )
+
+    _claim_locations_from_parent_regions(data, claimed_locations)
+    for region in data.regions.values():
+        region.locations.sort()
+    _register_logical_subregions(data, logical_subregions_by_parent, logical_region_names, claimed_locations)
+    for loc_key in locations_json:
+        parent = data.locations[loc_key].parent_region
+        if parent not in data.regions:
+            raise ValueError(
+                f"KirbyAM location {loc_key!r} in locations.json references unknown parent_region {parent!r}"
+            )
+    _claim_locations_from_parent_regions(data, claimed_locations)
+    _attach_room_sanity_regions(
+        data, merged_regions, logical_subregions_by_parent, logical_region_names, claimed_locations
+    )
     _validate_region_exits(data.regions)
     _bind_check_events(data)
     validate_check_placement(data)

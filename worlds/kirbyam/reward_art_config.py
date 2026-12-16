@@ -53,19 +53,6 @@ def reward_art_location_key(location: LocationData) -> int | None:
     return (namespace << 24) | index
 
 
-def _minor_chest_offset_map(profile: RomProfile) -> dict[int, int]:
-    default_base = DEFAULT_ROM_PROFILE.linker.rom_base
-    target_base = profile.linker.rom_base
-    return {
-        canonical_ptr - default_base: regional_ptr - target_base
-        for canonical_ptr, regional_ptr in zip(
-            DEFAULT_ROM_PROFILE.minor_chest_source_ptrs,
-            profile.minor_chest_source_ptrs,
-            strict=True,
-        )
-    }
-
-
 def relocate_reward_art_config(config_bytes: bytes, profile: RomProfile) -> bytes:
     """Translate canonical USA minor-chest reward-art keys onto *profile* and keep entries sorted."""
     if profile.base_region == DEFAULT_ROM_PROFILE.region:
@@ -79,14 +66,13 @@ def relocate_reward_art_config(config_bytes: bytes, profile: RomProfile) -> byte
         return config_bytes
 
     minor_namespace = int(LocationCategory.MINOR_CHEST)
-    offset_map = _minor_chest_offset_map(profile)
     relocated: list[tuple[int, int]] = []
     for index in range(count):
         key = struct.unpack_from("<I", config_bytes, 8 + 4 * index)[0]
         variant = config_bytes[REWARD_ART_CONFIG_VARIANT_OFFSET + index]
         if (key >> 24) == minor_namespace:
             canonical_offset = key & 0x00FFFFFF
-            regional_offset = offset_map.get(canonical_offset)
+            regional_offset = profile.minor_chest_offset_to_regional(canonical_offset)
             if regional_offset is None:
                 raise ValueError(
                     f"Unmapped minor-chest reward art offset 0x{canonical_offset:06X} "

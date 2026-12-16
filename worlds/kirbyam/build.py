@@ -330,99 +330,19 @@ def run_patch_roms(
 
 # The APWorld is a runtime package, not a copy of the checkout. Native
 # build sources, tests, release tools and playtest evidence stay in Git.
-_REQUIRED_PACKAGE_PATHS = (
-    "__init__.py",
-    "ability_randomization.py",
-    "ability_source_inventory.py",
-    "area_boss_goal.py",
-    "area_keys.py",
-    "check_accessibility.py",
-    "client.py",
-    "client_types.py",
-    "color_registry.py",
-    "colors.py",
-    "completion.py",
-    "conditional_routes.py",
-    "copy_room_protocol.py",
-    "data.py",
-    "enemy_ability_data.py",
-    "enemy_ability_runtime_patch.py",
-    "enemy_health_scaling.py",
-    "generated_hub_switch_contract.py",
-    "generation_logging.py",
-    "goal_game_protocol.py",
-    "goal_reporting_data.py",
-    "groups.py",
-    "health.py",
-    "hub_protocol.py",
-    "item_pool_policy.py",
-    "items.py",
-    "locations.py",
-    "logic_aware_shuffle.py",
-    "master_source.py",
-    "mgba_launcher.py",
-    "mgba_transport.py",
-    "mini_traversal.py",
-    "mirror_access_data.py",
-    "options.py",
-    "peg_traversal.py",
-    "phone_protocol.py",
-    "phone_return.py",
-    "phone_traversal.py",
-    "random_teleport.py",
-    "receipt_sounds.py",
-    "receipt_visuals.py",
-    "receipts.py",
-    "regions.py",
-    "retain_ability.py",
-    "reward_art_config.py",
-    "reward_art_types.py",
-    "rom.py",
-    "rom_profile.py",
-    "rules.py",
-    "runtime_session.py",
-    "sanity_check.py",
-    "starting_mirror.py",
-    "tracker.py",
-    "traversal.py",
-    "traversal_data.py",
-    "traversal_rules.py",
-    "vitality.py",
-    "wheel_traversal.py",
+_EXCLUDED_TOP_LEVEL_PY = frozenset({"build.py"})
+_EXCLUDED_DATA_JSONS = frozenset({
+    "goal_game_doors.json",
+    "hub_switch_contract.json",
+    "item_id_reservations.json",
+    "minor_chest_manifest.json",
+    "native_address_policy.json",
+})
+_STATIC_PACKAGE_FILES = (
     "archipelago.json",
     "LICENSE",
     "CHANGELOG.md",
     "AI_DISCLOSURE.md",
-    "data/base_patch_us.bsdiff4",
-    "data/base_patch_eu.bsdiff4",
-    "data/base_patch_us-vc.bsdiff4",
-    "data/base_patch_eu-vc.bsdiff4",
-    "data/base_patch_jp-rev1.bsdiff4",
-    "data/abilities.json",
-    "data/ability_source_inventory.json",
-    "data/addresses.json",
-    "data/chest_recovery.json",
-    "data/colors.json",
-    "data/deathlink_flavor_text.json",
-    "data/enemies.json",
-    "data/full_completion.json",
-    "data/goal_logic.json",
-    "data/item_pool_policy.json",
-    "data/items.json",
-    "data/locations.json",
-    "data/mirror_access.json",
-    "data/phone_logic.json",
-    "data/phone_return.json",
-    "data/regions/areas.json",
-    "data/regions/rooms.json",
-    "rom_profiles/us.json",
-    "rom_profiles/eu.json",
-    "rom_profiles/us-vc.json",
-    "rom_profiles/eu-vc.json",
-    "rom_profiles/jp-rev1.json",
-    "data/room_requirements.json",
-    "data/traversal_capabilities.json",
-    "data/traversal_source_scopes.json",
     "docs/en_Kirby & The Amazing Mirror.md",
     "docs/setup_en.md",
     "docs/universal-tracker.md",
@@ -432,6 +352,31 @@ _REQUIRED_PACKAGE_PATHS = (
     "kirby_ap_payload/__init__.py",
     "kirby_ap_payload/thumb_branch.py",
 )
+
+
+def _regular_files(directory: Path, pattern: str, *, exclude: frozenset[str] = frozenset()) -> list[Path]:
+    if not directory.is_dir():
+        return []
+    return [
+        path for path in sorted(directory.glob(pattern))
+        if not path.is_symlink() and path.is_file() and path.name not in exclude
+    ]
+
+
+def discover_required_package_paths(world_root: Path) -> tuple[str, ...]:
+    """Derive the packaged APWorld runtime file inventory from world directory contents."""
+    members: list[str] = list(_STATIC_PACKAGE_FILES)
+    members.extend(path.name for path in _regular_files(world_root, "*.py", exclude=_EXCLUDED_TOP_LEVEL_PY))
+    for region in discover_rom_regions(world_root):
+        members.append(f"rom_profiles/{region}.json")
+        members.append(f"data/base_patch_{region}.bsdiff4")
+    data_dir = world_root / "data"
+    members.extend(f"data/{path.name}" for path in _regular_files(data_dir, "*.json", exclude=_EXCLUDED_DATA_JSONS))
+    members.extend(f"data/regions/{path.name}" for path in _regular_files(data_dir / "regions", "*.json"))
+    return tuple(sorted(set(members)))
+
+
+_REQUIRED_PACKAGE_PATHS = discover_required_package_paths(Path(__file__).resolve().parent)
 _REQUIRED_PATCH_PATHS = tuple(
     path for path in _REQUIRED_PACKAGE_PATHS if path.startswith("data/base_patch_") and path.endswith(".bsdiff4")
 )

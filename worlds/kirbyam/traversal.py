@@ -413,7 +413,556 @@ def _validate_central_master_witness(nodes: list[Node], routes: list[Route],
             raise ValueError("Central Master requires exact carrier items, equipment and charged-wave action")
 
 
-def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
+_PROJECTILE_HIT_CAPABILITIES = frozenset({
+    "frozen_enemy_hit",
+    "metal_throw",
+    "bomb_110_upper_normal_spit",
+    "mirra_117_upper_payload",
+    "mirra_117_lower_payload",
+    "normal_534_twister_payload",
+    "normal_534_dee_payload",
+})
+_TIMED_OPEN_CAPABILITIES = frozenset({
+    "fuse",
+    "switch_533_crash_viewport",
+    "switch_310_crash_viewport",
+    "switch_825_ufo_top_charge",
+    "switch_825_fire_breath",
+    "switch_310_cupid_up_left_q0",
+    "switch_533_magic_meta_knight",
+    "switch_310_cutter_five_roof_returns",
+    "switch_310_kibble_cutter_roof_returns",
+})
+_MIRRA117_ACTIONS = {
+    "mirra_117_upper_payload": ("arrival", "ladder", "0x088B9904"),
+    "mirra_117_lower_payload": ("ladder", "corridor", "0x088B9874"),
+    "mirra_117_normal_clearance": ("corridor", "cleared", None),
+}
+_NORMAL534_ACTIONS = {
+    "normal_534_twister_payload": ("rainbow34", "lower_payload", "0x088B59B4"),
+    "normal_534_dee_payload": ("lower_payload", "lower_clear", "0x088B596C"),
+}
+_EXACT_MIRRA_ROUTES = {
+    "mirra_141_top_normal_puff": (
+        Route(
+            "mirra_141_top_mustard:arrival",
+            "mirra_141_top_mustard:cleared",
+            capability="mirra_141_top_normal_puff",
+            required_equipment=frozenset({"Normal"}),
+        ),
+        "Mirra141 Normal puff is an exact top-compartment clearance",
+    ),
+    "mirra_141_east_normal_puff": (
+        Route(
+            "mirra_141_east_moonlight:arrival",
+            "mirra_141_east_moonlight:cleared",
+            capability="mirra_141_east_normal_puff",
+            required_equipment=frozenset({"Normal"}),
+        ),
+        "Mirra141 Normal puff is an exact east-compartment clearance",
+    ),
+    "mirra_811_normal_puff": (
+        Route(
+            "mirra_811_olive:arrival",
+            "mirra_811_olive:cleared",
+            capability="mirra_811_normal_puff",
+            required_equipment=frozenset({"Normal"}),
+        ),
+        "Mirra811 requires its exact right-side Normal sequence",
+    ),
+    "normal_815_vitality_sequence": (
+        Route(
+            "normal_815_vitality:arrival",
+            "normal_815_vitality:chest",
+            capability="normal_815_vitality_sequence",
+            required_equipment=frozenset({"Normal"}),
+        ),
+        "Normal815 requires its exact unconsumed-block and timed-puff sequence",
+    ),
+}
+
+
+def _validate_route_lifetimes(route_list: list[Route], lifetimes: frozenset[str]) -> None:
+    for route in route_list:
+        if (
+            not isinstance(route.loses_equipment, bool)
+            or not isinstance(route.ends_lifetimes, frozenset)
+            or not isinstance(route.revives_lifetimes, frozenset)
+            or not isinstance(route.activates_lifetimes, frozenset)
+            or not (route.ends_lifetimes | route.revives_lifetimes | route.activates_lifetimes) <= lifetimes
+            or route.ends_lifetimes & (route.revives_lifetimes | route.activates_lifetimes)
+        ):
+            raise ValueError("Invalid source lifetime or equipment-loss effect")
+        if route.revives_lifetimes and not route.resets_room_instance:
+            raise ValueError("Source lifetime revival requires an explicit room-instance reset")
+
+
+def _group_placement_objects(placement_list: list[Placement]) -> dict[str, list[Placement]]:
+    objects: dict[str, list[Placement]] = defaultdict(list)
+    for source in placement_list:
+        if source.source_choices and (
+            not isinstance(source.source_choices, tuple)
+            or source.source_key not in source.source_choices
+            or len(set(source.source_choices)) != len(source.source_choices)
+            or any(key not in _SOURCE_BY_KEY and key not in _STATUE_DEFAULTS for key in source.source_choices)
+        ):
+            raise ValueError("Fixed native source choices require distinct valid keys")
+        identity = source.identity or f"{source.node}:{source.source_key}"
+        objects[identity].append(source)
+    if any(len({source.lifetime for source in candidates}) > 1 for candidates in objects.values()):
+        raise ValueError("One physical source cannot have conflicting output lifetimes")
+    return objects
+
+
+def _collect_traversal_objects(
+    node_list: list[Node],
+    route_list: list[Route],
+    placement_list: list[Placement],
+) -> tuple[frozenset[str], dict[str, Node], dict[str, list[Placement]], dict[str, int]]:
+    lifetimes = frozenset(source.lifetime for source in placement_list if source.lifetime is not None)
+    if any(not isinstance(key, str) or not key.strip() for key in lifetimes):
+        raise ValueError("Source lifetime must be a nonempty identity")
+    _validate_route_lifetimes(route_list, lifetimes)
+    objects = _group_placement_objects(placement_list)
+    node_by_key = {node.key: node for node in node_list}
+    if len(node_by_key) != len(node_list):
+        raise ValueError("Duplicate traversal compartment")
+
+    lifetime_rooms: dict[str, int] = {}
+    for source in placement_list:
+        if source.node not in node_by_key:
+            raise ValueError(f"Unknown source compartment: {source.node}")
+        if source.lifetime is not None:
+            room = node_by_key[source.node].room
+            if source.lifetime in lifetime_rooms and lifetime_rooms[source.lifetime] != room:
+                raise ValueError("Generated output lifetime cannot span native rooms")
+            lifetime_rooms[source.lifetime] = room
+    return lifetimes, node_by_key, objects, lifetime_rooms
+
+
+def _validate_exact_bomb_route(route: Route) -> None:
+    if route.capability == "bomb_138_green_normal_lower_slide" and (
+        route.required_equipment != frozenset({"Normal"})
+        or route.opens is not None
+        or route.room_transition
+        or route.items
+        or route.recover_dropped_ability
+        or route.source != "bomb_138_green:normal_lower_slide"
+        or route.target != "bomb_138_green:normal_chest"
+    ):
+        raise ValueError("Green138 Normal slide is an exact chest-only local action")
+    if route.capability == "bomb_617_normal_puff_slide" and (
+        route.required_equipment != frozenset({"Normal"})
+        or route.opens is not None
+        or route.room_transition
+        or route.items
+        or route.recover_dropped_ability
+        or route.source != "bomb_617_radish_map:arrival"
+        or route.target != "bomb_617_radish_map:chest"
+    ):
+        raise ValueError("Radish617 Normal puff/slide is an exact chest-only local action")
+
+
+def _validate_exact_room_route(route: Route) -> None:
+    _validate_exact_bomb_route(route)
+    if route.capability in _EXACT_MIRRA_ROUTES:
+        expected_route, error_message = _EXACT_MIRRA_ROUTES[route.capability]
+        if route != expected_route:
+            raise ValueError(error_message)
+    if route.capability in _MIRRA117_ACTIONS:
+        start, end, payload = _MIRRA117_ACTIONS[route.capability]
+        if route != Route(
+            "mirra_117_carrot:" + start,
+            "mirra_117_carrot:" + end,
+            capability=route.capability,
+            uses_object=payload,
+            required_equipment=frozenset({"Normal"}),
+        ):
+            raise ValueError("Mirra117 requires its exact finite Normal sequence")
+    if route.capability in _NORMAL534_ACTIONS:
+        start, end, payload = _NORMAL534_ACTIONS[route.capability]
+        if route != Route(
+            "normal_534_mustard_entry:" + start,
+            "normal_534_mustard_entry:" + end,
+            capability=route.capability,
+            uses_object=payload,
+            required_equipment=frozenset({"Normal"}),
+        ):
+            raise ValueError("Normal534 requires its exact finite payload sequence")
+
+
+def _validate_route_object_target(route: Route, objects: dict[str, list[Placement]]) -> None:
+    if route.uses_object is None:
+        return
+    if not isinstance(route.uses_object, str) or not route.uses_object.strip():
+        raise ValueError("Route object identity must be a nonempty string")
+    candidates = objects.get(route.uses_object, ())
+    if len(set(candidates)) > 1:
+        raise ValueError("Conflicting physical source identity for projectile target")
+    if not candidates or candidates[0].identity is None or candidates[0].node != route.source:
+        raise ValueError("Route object must be a physical source in its launch compartment")
+    if route.capability == "bomb_110_upper_normal_spit" and (
+        candidates[0].source_key != "SWORD_KNIGHT" or candidates[0].identity != "0x088B74CC"
+    ):
+        raise ValueError("Normal110 spit needs its original finite Sword Knight payload")
+    if route.capability == "metal_throw":
+        target_source = _SOURCE_BY_KEY.get(candidates[0].source_key)
+        if target_source is None or not target_source.can_be_swallowed:
+            raise ValueError("Throw target must be a reviewed eligible enemy, not a statue or ineligible source")
+    if candidates[0].renewable:
+        raise ValueError("Projectile target needs a one-use physical placement")
+
+
+def _validate_route_mechanic_rules(route: Route, node_by_key: dict[str, Node]) -> None:
+    same_room = not route.room_transition and node_by_key[route.source].room == node_by_key[route.target].room
+    if route.capability == "heave_ho_pull":
+        if route.water_state != "dry":
+            raise ValueError("Heave-Ho pulling needs a dry Normal suction approach")
+        if route.opens is not None:
+            raise ValueError("Heave-Ho pulling does not model a persistent opens event")
+        if not same_room:
+            raise ValueError("Heave-Ho pulling must be a local mechanism sequence")
+    if route.capability in {"metal", "metal_throw"} and not same_room:
+        raise ValueError("A metal attack sequence must remain in its native room")
+    if route.capability == "ordinary_block_hit":
+        if route.opens is not None:
+            raise ValueError("Atomic ordinary-block carrier cannot have a persistent opens event")
+        if not same_room:
+            raise ValueError("An ordinary-block attack sequence must remain in its native room")
+    if route.capability == "underwater_block_hit" and route.water_state != "swimming":
+        raise ValueError("An underwater block hit needs swimming attack state")
+
+
+def _validate_route_capability_rules(route: Route, node_by_key: dict[str, Node]) -> None:
+    _validate_route_mechanic_rules(route, node_by_key)
+    is_projectile = route.capability in _PROJECTILE_HIT_CAPABILITIES
+    if is_projectile != (route.uses_object is not None):
+        raise ValueError("A projectile hit needs a physical target object and no unrelated capability")
+    if is_projectile and route.opens is not None:
+        raise ValueError("Projectile hit cannot have a persistent opens event")
+    if route.capability in {"bomb_110_upper_normal_spit", "bomb_110_room9_underwater_normal_spray"}:
+        if route.required_equipment != frozenset({"Normal"}):
+            raise ValueError("Normal110 actions require actual Normal equipment")
+        if route.opens is not None or route.room_transition:
+            raise ValueError("Normal110 actions are atomic local sequences without persistent opens")
+    _validate_exact_room_route(route)
+    if route.capability in _TIMED_OPEN_CAPABILITIES and route.opens is not None:
+        raise ValueError(
+            "Timed fuse ignition cannot have a persistent opens event"
+            if route.capability == "fuse"
+            else "Timed switch attack cannot have a persistent opens event"
+        )
+    if route.allowed_abilities is not None and (
+        not route.allowed_abilities
+        or not route.allowed_abilities <= CAPABILITY_ABILITIES.get(route.capability or "", frozenset())
+    ):
+        raise ValueError("Allowed abilities must narrow the route capability providers")
+
+
+def _validate_route_header(
+    route: Route,
+    node_by_key: dict[str, Node],
+    lifetime_rooms: dict[str, int],
+) -> None:
+    if route.source not in node_by_key or route.target not in node_by_key:
+        raise ValueError(f"Unknown traversal endpoint: {route}")
+    if any(
+        lifetime_rooms[key] != node_by_key[route.target].room
+        for key in route.activates_lifetimes | route.revives_lifetimes
+    ):
+        raise ValueError("Generated activation or revival must enter its native room")
+    if route.capability is not None and route.capability not in CAPABILITY_ABILITIES:
+        raise ValueError(f"Unknown traversal capability: {route.capability}")
+    if route.capability is not None and route.capability in ROOM_SCOPED_CAPABILITIES:
+        native_room = ROOM_SCOPED_CAPABILITIES[route.capability]
+        medium = ROOM_SCOPED_ATTACK_WATER_STATES[route.capability]
+        if (
+            node_by_key[route.source].room != native_room
+            or node_by_key[route.target].room != native_room
+            or route.water_state != medium
+        ):
+            raise ValueError(f"Room-scoped attack witness requires its native room and {medium} attack pose")
+    attack_provider("Normal", route.water_state)
+    if route.movement is not None and route.movement not in MOVEMENT_RESTRICTIONS:
+        raise ValueError(f"Unknown traversal movement: {route.movement}")
+    if (
+        route.movement is not None
+        and route.required_equipment is not None
+        and route.required_equipment & MOVEMENT_RESTRICTIONS[route.movement]
+    ):
+        raise ValueError("Required equipment conflicts with traversal movement")
+    if route.required_equipment is not None and (
+        not isinstance(route.required_equipment, frozenset)
+        or not route.required_equipment
+        or not route.required_equipment <= _NATIVE_EQUIPMENT
+    ):
+        raise ValueError("Required equipment must be a nonempty set of native ability names")
+
+
+def _validate_route_contract(
+    route: Route,
+    node_by_key: dict[str, Node],
+    lifetime_rooms: dict[str, int],
+    objects: dict[str, list[Placement]],
+) -> None:
+    _validate_route_header(route, node_by_key, lifetime_rooms)
+    _validate_route_capability_rules(route, node_by_key)
+    _validate_route_object_target(route, objects)
+    transitions = route.room_transition or node_by_key[route.source].room != node_by_key[route.target].room
+    if route.revives_lifetimes and not transitions:
+        raise ValueError("Source lifetime revival requires an actual room-reset transition")
+    if route.resets_room_instance and route.preserves_room_instance:
+        raise ValueError("A room instance cannot be both reset and preserved")
+    if route.opens and transitions:
+        raise ValueError("Open a room-local peg before taking the room transition")
+    if route.recover_dropped_ability and transitions:
+        raise ValueError("Drop/recovery must be an audited local sequence, not a room transition")
+
+
+def _validate_traversal_inputs(
+    node_list: list[Node],
+    route_list: list[Route],
+    placement_list: list[Placement],
+    start_list: list[Position],
+) -> tuple[
+    frozenset[str],
+    dict[str, Node],
+    dict[str, list[Placement]],
+    dict[str, list[Route]],
+    dict[str, list[Placement]],
+]:
+    lifetimes, node_by_key, objects, lifetime_rooms = _collect_traversal_objects(
+        node_list, route_list, placement_list
+    )
+    _validate_central_master_witness(node_list, route_list, placement_list, start_list)
+    outgoing: dict[str, list[Route]] = defaultdict(list)
+    sources: dict[str, list[Placement]] = defaultdict(list)
+    for route in route_list:
+        _validate_route_contract(route, node_by_key, lifetime_rooms, objects)
+        outgoing[route.source].append(route)
+    for source in placement_list:
+        if source.node not in node_by_key:
+            raise ValueError(f"Unknown source compartment: {source.node}")
+        sources[source.node].append(source)
+    return lifetimes, node_by_key, objects, outgoing, sources
+
+
+def _grant_at(
+    policy: SourcePolicy,
+    key: str,
+    native_grants: tuple[str, ...],
+    room: int | None,
+    allow: Callable[[str], bool],
+) -> Grant:
+    if room == COPY_ABILITY_ROOM:
+        return policy.grant(key, allow, native_grants, native_room=room)
+    return policy.grant(key, allow, native_grants) if native_grants else policy.grant(key, allow)
+
+
+def _grants_for_source(
+    source: Placement,
+    node_by_key: dict[str, Node],
+    policy: SourcePolicy,
+    permitted: Callable[[str], bool],
+    grants: dict[tuple[str, tuple[str, ...], int | None], Grant],
+    raw_grants: dict[tuple[str, tuple[str, ...], int | None], Grant],
+) -> tuple[Grant, Grant]:
+    source_room: int | None = COPY_ABILITY_ROOM if node_by_key[source.node].room == COPY_ABILITY_ROOM else None
+    if source.source_choices:
+        return (
+            policy.grant_choice(source.source_choices, permitted),
+            policy.grant_choice(source.source_choices, lambda _: True),
+        )
+    cache_key = (source.source_key, source.native_grants, source_room)
+    if cache_key not in grants:
+        grants[cache_key] = _grant_at(policy, *cache_key, permitted)
+    if cache_key not in raw_grants:
+        raw_grants[cache_key] = _grant_at(policy, *cache_key, lambda _: True)
+    return grants[cache_key], raw_grants[cache_key]
+
+
+def _expand_source_acquisitions(
+    position: Position,
+    sources_here: list[Placement],
+    node_by_key: dict[str, Node],
+    policy: SourcePolicy,
+    owned: frozenset[str],
+    permitted: Callable[[str], bool],
+    grants: dict[tuple[str, tuple[str, ...], int | None], Grant],
+    raw_grants: dict[tuple[str, tuple[str, ...], int | None], Grant],
+    allow_documented_retries: bool,
+    queue: deque[Position],
+    assumptions: set[str],
+) -> None:
+    for source in sources_here:
+        if source.source_key == CENTRAL_MASTER_SOURCE and position.equipped != "Normal":
+            continue
+        if not source.requirements <= owned:
+            continue
+        if source.lifetime is not None and source.lifetime not in position.active:
+            continue
+        identity = source.identity or f"{source.node}:{source.source_key}"
+        if identity in position.consumed:
+            continue
+        consumed = position.consumed if source.renewable else position.consumed | {identity}
+        grant, raw_grant = _grants_for_source(source, node_by_key, policy, permitted, grants, raw_grants)
+        bounded = not raw_grant.can_fail and grant.abilities == raw_grant.abilities
+        abilities = grant.guaranteed if bounded else frozenset()
+        if (
+            allow_documented_retries
+            and source.renewable
+            and source.retry_evidence
+            and grant.randomized
+            and grant.abilities
+        ):
+            abilities = grant.abilities
+            assumptions.add(source.retry_evidence)
+        for granted_ability in abilities:
+            queue.append(
+                Position(position.node, granted_ability, position.opened, consumed, position.expired, position.active)
+            )
+        if bounded and not grant.can_fail and grant.abilities and not abilities:
+            queue.append(
+                Position(position.node, grant.abilities, position.opened, consumed, position.expired, position.active)
+            )
+
+
+def _route_capability_preconditions_met(
+    position: Position,
+    route: Route,
+    *,
+    already_open: bool,
+    advanced_logic: bool,
+    carry_limited: bool,
+    stale: bool,
+) -> bool:
+    if not route.capability or already_open:
+        return True
+    abilities = CAPABILITY_ABILITIES[route.capability] if route.allowed_abilities is None else route.allowed_abilities
+    # Swimming Hammer is the spin, not the dry Hammer Flip used by our fuse witnesses.
+    if route.water_state == "swimming" and route.capability == "fuse":
+        return False
+    attacks = frozenset(attack_provider(ability, route.water_state) for ability in position.equipment_outcomes)
+    if not attacks or not attacks <= abilities:
+        return False
+    if not advanced_logic and attacks & ADVANCED_ONLY_ABILITIES:
+        return False
+    return not (carry_limited and stale and attacks - {"Normal"})
+
+
+def _route_preconditions_met(
+    position: Position,
+    route: Route,
+    owned: frozenset[str],
+    objects: dict[str, list[Placement]],
+    policy: SourcePolicy,
+    permitted: Callable[[str], bool],
+    *,
+    advanced_logic: bool,
+    carry_limited: bool,
+    stale: bool,
+) -> bool:
+    equipment = position.equipment_outcomes
+    if not route.items <= owned:
+        return False
+    if route.movement is not None and equipment & MOVEMENT_RESTRICTIONS[route.movement]:
+        return False
+    if route.required_equipment is not None and (
+        not equipment
+        or not equipment <= route.required_equipment
+        or (not advanced_logic and bool(equipment & ADVANCED_ONLY_ABILITIES))
+        or (carry_limited and stale and bool(equipment - {"Normal"}))
+    ):
+        return False
+    already_open = route.opens is not None and route.opens in position.opened
+    if not _route_capability_preconditions_met(
+        position, route, already_open=already_open, advanced_logic=advanced_logic,
+        carry_limited=carry_limited, stale=stale,
+    ):
+        return False
+    if not already_open and route.uses_object is not None:
+        target = objects[route.uses_object][0]
+        if (
+            route.uses_object in position.consumed
+            or (target.lifetime is not None and target.lifetime not in position.active)
+            or not target.requirements <= owned
+        ):
+            return False
+    if route.recover_dropped_ability and not all(
+        previous in policy.dropped_star_grant(previous, permitted).guaranteed for previous in equipment
+    ):
+        return False
+    return True
+
+
+def _strip_equipment_names(ability: str | frozenset[str], to_strip: frozenset[str]) -> str | frozenset[str]:
+    if isinstance(ability, str):
+        return "Normal" if ability in to_strip else ability
+    if ability & to_strip:
+        return (ability - to_strip) | {"Normal"}
+    return ability
+
+
+def _reset_consumed_on_transition(
+    consumed: frozenset[str],
+    route: Route,
+    node_by_key: dict[str, Node],
+    objects: dict[str, list[Placement]],
+) -> frozenset[str]:
+    return frozenset(
+        identity for identity in consumed
+        if identity not in objects
+        or any(node_by_key[src.node].room != node_by_key[route.target].room for src in objects[identity])
+        or not all(src.room_reset_respawns for src in objects[identity])
+        or (
+            objects[identity][0].lifetime is not None
+            and objects[identity][0].lifetime not in route.revives_lifetimes
+        )
+    )
+
+
+def _apply_route_transition(
+    position: Position,
+    route: Route,
+    node_by_key: dict[str, Node],
+    objects: dict[str, list[Placement]],
+    *,
+    carry_limited: bool,
+) -> Position:
+    opened = position.opened | {route.opens} if route.opens else position.opened
+    already_open = route.opens is not None and route.opens in position.opened
+    ability = position.equipped
+    if route.capability and not already_open:
+        spent = CAPABILITY_CONSUMED_ABILITIES.get(route.capability, frozenset())
+        if spent:
+            ability = _strip_equipment_names(ability, spent)
+
+    consumed = (
+        position.consumed | {route.uses_object}
+        if route.uses_object is not None and not already_open
+        else position.consumed
+    )
+    active = position.active
+    crosses_room = node_by_key[position.node].room != node_by_key[route.target].room
+    if route.room_transition or crosses_room:
+        if not route.preserves_room_instance:
+            opened = frozenset()
+            active = frozenset()
+        if route.resets_room_instance:
+            consumed = _reset_consumed_on_transition(consumed, route, node_by_key, objects)
+            active = frozenset()
+        ability = _strip_equipment_names(ability, frozenset({"Mini"}))
+    if route.loses_equipment:
+        ability = "Normal"
+    expired = (position.expired | route.ends_lifetimes) - route.revives_lifetimes
+    active = (active - route.ends_lifetimes - route.revives_lifetimes) | (route.activates_lifetimes - expired)
+    carry = 0
+    if carry_limited and ability not in ("Normal", frozenset({"Normal"})):
+        carry = min(STANDARD_CARRY_LIMIT + 1, position.carried_room_transitions + crosses_room)
+    return Position(route.target, ability, opened, consumed, expired, active, carry)
+
+
+def reachable_positions(
     nodes: Iterable[Node],
     routes: Iterable[Route],
     placements: Iterable[Placement],
@@ -422,7 +971,9 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
     owned: frozenset[str] = frozenset(),
     gating: bool = True,
     allow_documented_retries: bool = False,
-    *, advanced_logic: bool = True, enforce_carry_limit: bool | None = None,
+    *,
+    advanced_logic: bool = True,
+    enforce_carry_limit: bool | None = None,
 ) -> TraversalResult:
     """Compute a finite fixed point without consulting AP region reachability.
 
@@ -438,233 +989,22 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
     placement_list = list(placements)
     route_list = list(routes)
     start_list = list(starts)
-    lifetimes = frozenset(source.lifetime for source in placement_list if source.lifetime is not None)
-    if any(not isinstance(key, str) or not key.strip() for key in lifetimes):
-        raise ValueError('Source lifetime must be a nonempty identity')
-    for route in route_list:
-        if (not isinstance(route.loses_equipment, bool)
-                or not isinstance(route.ends_lifetimes, frozenset)
-                or not isinstance(route.revives_lifetimes, frozenset)
-                or not isinstance(route.activates_lifetimes, frozenset)
-                or not (route.ends_lifetimes | route.revives_lifetimes | route.activates_lifetimes) <= lifetimes
-                or route.ends_lifetimes & (route.revives_lifetimes | route.activates_lifetimes)):
-            raise ValueError('Invalid source lifetime or equipment-loss effect')
-        if route.revives_lifetimes and not route.resets_room_instance:
-            raise ValueError('Source lifetime revival requires an explicit room-instance reset')
-    _validate_central_master_witness(node_list, route_list, placement_list, start_list)
-    objects: dict[str, list[Placement]] = defaultdict(list)
-    for source in placement_list:
-        if source.source_choices and (
-            not isinstance(source.source_choices, tuple)
-            or source.source_key not in source.source_choices
-            or len(set(source.source_choices)) != len(source.source_choices)
-            or any(key not in _SOURCE_BY_KEY and key not in _STATUE_DEFAULTS for key in source.source_choices)
-        ):
-            raise ValueError('Fixed native source choices require distinct valid keys')
-        identity = source.identity or f"{source.node}:{source.source_key}"
-        objects[identity].append(source)
-    if any(len({source.lifetime for source in candidates}) > 1 for candidates in objects.values()):
-        raise ValueError("One physical source cannot have conflicting output lifetimes")
-    node_by_key = {node.key: node for node in node_list}
-    if len(node_by_key) != len(node_list):
-        raise ValueError("Duplicate traversal compartment")
-    lifetime_rooms: dict[str, int] = {}
-    for source in placement_list:
-        if source.node not in node_by_key:
-            raise ValueError(f"Unknown source compartment: {source.node}")
-        if source.lifetime is not None:
-            room = node_by_key[source.node].room
-            if source.lifetime in lifetime_rooms and lifetime_rooms[source.lifetime] != room:
-                raise ValueError("Generated output lifetime cannot span native rooms")
-            lifetime_rooms[source.lifetime] = room
-    outgoing: dict[str, list[Route]] = defaultdict(list)
-    sources: dict[str, list[Placement]] = defaultdict(list)
-    for route in route_list:
-        if route.source not in node_by_key or route.target not in node_by_key:
-            raise ValueError(f"Unknown traversal endpoint: {route}")
-        if any(lifetime_rooms[key] != node_by_key[route.target].room
-               for key in route.activates_lifetimes | route.revives_lifetimes):
-            raise ValueError("Generated activation or revival must enter its native room")
-        if route.capability is not None and route.capability not in CAPABILITY_ABILITIES:
-            raise ValueError(f"Unknown traversal capability: {route.capability}")
-        if route.capability is not None and route.capability in ROOM_SCOPED_CAPABILITIES:
-            native_room = ROOM_SCOPED_CAPABILITIES[route.capability]
-            medium = ROOM_SCOPED_ATTACK_WATER_STATES[route.capability]
-            if (node_by_key[route.source].room != native_room
-                    or node_by_key[route.target].room != native_room or route.water_state != medium):
-                raise ValueError(f"Room-scoped attack witness requires its native room and {medium} attack pose")
-        attack_provider("Normal", route.water_state)
-        if route.movement is not None and route.movement not in MOVEMENT_RESTRICTIONS:
-            raise ValueError(f"Unknown traversal movement: {route.movement}")
-        if (route.movement is not None and route.required_equipment is not None
-                and route.required_equipment & MOVEMENT_RESTRICTIONS[route.movement]):
-            raise ValueError("Required equipment conflicts with traversal movement")
-        if route.required_equipment is not None and (
-            not isinstance(route.required_equipment, frozenset) or not route.required_equipment
-            or not route.required_equipment <= _NATIVE_EQUIPMENT
-        ):
-            raise ValueError("Required equipment must be a nonempty set of native ability names")
-        if route.capability == "heave_ho_pull":
-            if route.water_state != "dry":
-                raise ValueError("Heave-Ho pulling needs a dry Normal suction approach")
-            if route.opens is not None:
-                raise ValueError("Heave-Ho pulling does not model a persistent opens event")
-            if route.room_transition or node_by_key[route.source].room != node_by_key[route.target].room:
-                raise ValueError("Heave-Ho pulling must be a local mechanism sequence")
-        if route.capability in {"metal", "metal_throw"} and (
-            route.room_transition or node_by_key[route.source].room != node_by_key[route.target].room
-        ):
-            raise ValueError("A metal attack sequence must remain in its native room")
-        if route.capability == "ordinary_block_hit":
-            if route.opens is not None:
-                raise ValueError("Atomic ordinary-block carrier cannot have a persistent opens event")
-            if route.room_transition or node_by_key[route.source].room != node_by_key[route.target].room:
-                raise ValueError("An ordinary-block attack sequence must remain in its native room")
-        if route.capability == "underwater_block_hit" and route.water_state != "swimming":
-            raise ValueError("An underwater block hit needs swimming attack state")
-        if (route.capability in {"frozen_enemy_hit", "metal_throw", "bomb_110_upper_normal_spit",
-                                 "mirra_117_upper_payload", "mirra_117_lower_payload",
-                                 "normal_534_twister_payload", "normal_534_dee_payload"}) != (
-            route.uses_object is not None
-        ):
-            raise ValueError("A projectile hit needs a physical target object and no unrelated capability")
-        if route.capability in {"frozen_enemy_hit", "metal_throw", "bomb_110_upper_normal_spit",
-                                "mirra_117_upper_payload", "mirra_117_lower_payload",
-                                "normal_534_twister_payload", "normal_534_dee_payload"} \
-                and route.opens is not None:
-            raise ValueError("Projectile hit cannot have a persistent opens event")
-        if route.capability in {"bomb_110_upper_normal_spit", "bomb_110_room9_underwater_normal_spray"}:
-            if route.required_equipment != frozenset({"Normal"}):
-                raise ValueError("Normal110 actions require actual Normal equipment")
-            if route.opens is not None or route.room_transition:
-                raise ValueError("Normal110 actions are atomic local sequences without persistent opens")
-        if route.capability == "bomb_138_green_normal_lower_slide":
-            if (route.required_equipment != frozenset({"Normal"}) or route.opens is not None
-                    or route.room_transition or route.items or route.recover_dropped_ability
-                    or route.source != "bomb_138_green:normal_lower_slide"
-                    or route.target != "bomb_138_green:normal_chest"):
-                raise ValueError("Green138 Normal slide is an exact chest-only local action")
-        if route.capability == "bomb_617_normal_puff_slide":
-            if (route.required_equipment != frozenset({"Normal"}) or route.opens is not None
-                    or route.room_transition or route.items or route.recover_dropped_ability
-                    or route.source != "bomb_617_radish_map:arrival"
-                    or route.target != "bomb_617_radish_map:chest"):
-                raise ValueError("Radish617 Normal puff/slide is an exact chest-only local action")
-        if route.capability == "mirra_141_top_normal_puff" and route != Route(
-            "mirra_141_top_mustard:arrival", "mirra_141_top_mustard:cleared",
-            capability="mirra_141_top_normal_puff", required_equipment=frozenset({"Normal"}),
-        ):
-            raise ValueError("Mirra141 Normal puff is an exact top-compartment clearance")
-        if route.capability == "mirra_141_east_normal_puff" and route != Route(
-            "mirra_141_east_moonlight:arrival", "mirra_141_east_moonlight:cleared",
-            capability="mirra_141_east_normal_puff", required_equipment=frozenset({"Normal"}),
-        ):
-            raise ValueError("Mirra141 Normal puff is an exact east-compartment clearance")
-        if route.capability == "mirra_811_normal_puff" and route != Route(
-            "mirra_811_olive:arrival", "mirra_811_olive:cleared",
-            capability="mirra_811_normal_puff", required_equipment=frozenset({"Normal"}),
-        ):
-            raise ValueError("Mirra811 requires its exact right-side Normal sequence")
-        mirra117_actions = {
-            "mirra_117_upper_payload": ("arrival", "ladder", "0x088B9904"),
-            "mirra_117_lower_payload": ("ladder", "corridor", "0x088B9874"),
-            "mirra_117_normal_clearance": ("corridor", "cleared", None),
-        }
-        if route.capability in mirra117_actions:
-            start, end, payload = mirra117_actions[route.capability]
-            if route != Route("mirra_117_carrot:" + start, "mirra_117_carrot:" + end,
-                              capability=route.capability, uses_object=payload,
-                              required_equipment=frozenset({"Normal"})):
-                raise ValueError("Mirra117 requires its exact finite Normal sequence")
-        if route.capability == "normal_815_vitality_sequence":
-            if route != Route("normal_815_vitality:arrival", "normal_815_vitality:chest",
-                              capability=route.capability, required_equipment=frozenset({"Normal"})):
-                raise ValueError("Normal815 requires its exact unconsumed-block and timed-puff sequence")
-        normal534_actions = {
-            "normal_534_twister_payload": ("rainbow34", "lower_payload", "0x088B59B4"),
-            "normal_534_dee_payload": ("lower_payload", "lower_clear", "0x088B596C"),
-        }
-        if route.capability in normal534_actions:
-            start, end, payload = normal534_actions[route.capability]
-            if route != Route("normal_534_mustard_entry:" + start, "normal_534_mustard_entry:" + end,
-                              capability=route.capability, uses_object=payload,
-                              required_equipment=frozenset({"Normal"})):
-                raise ValueError("Normal534 requires its exact finite payload sequence")
-        if route.uses_object is not None:
-            if not isinstance(route.uses_object, str) or not route.uses_object.strip():
-                raise ValueError("Route object identity must be a nonempty string")
-            candidates = objects.get(route.uses_object, ())
-            if len(set(candidates)) > 1:
-                raise ValueError("Conflicting physical source identity for projectile target")
-            if not candidates or candidates[0].identity is None or candidates[0].node != route.source:
-                raise ValueError("Route object must be a physical source in its launch compartment")
-            if route.capability == "bomb_110_upper_normal_spit" and (
-                candidates[0].source_key != "SWORD_KNIGHT" or candidates[0].identity != "0x088B74CC"
-            ):
-                raise ValueError("Normal110 spit needs its original finite Sword Knight payload")
-            if route.capability == "metal_throw":
-                target_source = _SOURCE_BY_KEY.get(candidates[0].source_key)
-                if target_source is None or not target_source.can_be_swallowed:
-                    raise ValueError(
-                        "Throw target must be a reviewed eligible enemy, not a statue or ineligible source")
-            if candidates[0].renewable:
-                raise ValueError("Projectile target needs a one-use physical placement")
-        # Native cannon_fuse.c regrows the fuse after its timed pause; ignition
-        # cannot grant a persistent room-local opened event. The Crash533 and
-        # Magic533 gates close during the witnessed Normal crossing. UFO825 also uses
-        # a timed crossing, never a persistent switch-open event. Cupid310 likewise
-        # crosses a closing gate; its embedded arrow does not keep the slot high.
-        # Cutter310 setup cycles the gate and crosses after its final return.
-        if (route.capability in {"fuse", "switch_533_crash_viewport", "switch_310_crash_viewport",
-                                 "switch_825_ufo_top_charge", "switch_825_fire_breath", "switch_310_cupid_up_left_q0",
-                                 "switch_533_magic_meta_knight", "switch_310_cutter_five_roof_returns",
-                                 "switch_310_kibble_cutter_roof_returns"}
-                and route.opens is not None):
-            raise ValueError("Timed fuse ignition cannot have a persistent opens event"
-                             if route.capability == "fuse"
-                             else "Timed switch attack cannot have a persistent opens event")
-        if route.allowed_abilities is not None and (
-            not route.allowed_abilities
-            or not route.allowed_abilities <= CAPABILITY_ABILITIES.get(route.capability or "", frozenset())
-        ):
-            raise ValueError("Allowed abilities must narrow the route capability providers")
-        transitions = route.room_transition or node_by_key[route.source].room != node_by_key[route.target].room
-        if route.revives_lifetimes and not transitions:
-            raise ValueError("Source lifetime revival requires an actual room-reset transition")
-        if route.resets_room_instance and route.preserves_room_instance:
-            raise ValueError("A room instance cannot be both reset and preserved")
-        if route.opens and transitions:
-            raise ValueError("Open a room-local peg before taking the room transition")
-        if route.recover_dropped_ability and transitions:
-            raise ValueError("Drop/recovery must be an audited local sequence, not a room transition")
-        outgoing[route.source].append(route)
-    for source in placement_list:
-        if source.node not in node_by_key:
-            raise ValueError(f"Unknown source compartment: {source.node}")
-        sources[source.node].append(source)
+    lifetimes, node_by_key, objects, outgoing, sources = _validate_traversal_inputs(
+        node_list, route_list, placement_list, start_list
+    )
+
     queue = deque(start_list)
     visited: set[Position] = set()
     assumptions: set[str] = set()
     grants: dict[tuple[str, tuple[str, ...], int | None], Grant] = {}
     raw_grants: dict[tuple[str, tuple[str, ...], int | None], Grant] = {}
     expanded_sources: set[tuple[str, frozenset[str], frozenset[str], frozenset[str], frozenset[str]]] = set()
+    carry_limited = (not advanced_logic) if enforce_carry_limit is None else enforce_carry_limit
 
     def permitted(ability: str) -> bool:
-        return ability_permission(ability, owned, gating,
-                                  getattr(policy, "gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
-
-    def grant_at(key: str, native_grants: tuple[str, ...], room: int | None,
-                 allow: Callable[[str], bool]) -> Grant:
-        if room == COPY_ABILITY_ROOM:
-            return policy.grant(key, allow, native_grants, native_room=room)
-        return policy.grant(key, allow, native_grants) if native_grants else policy.grant(key, allow)
-
-    def source_grant(key: str, native_grants: tuple[str, ...], room: int | None) -> Grant:
-        # Cache eligibility and the location-dependent Copy Ability Room exception.
-        cache_key = (key, native_grants, room)
-        if cache_key not in grants:
-            grants[cache_key] = grant_at(key, native_grants, room, permitted)
-        return grants[cache_key]
+        return ability_permission(
+            ability, owned, gating, getattr(policy, "gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES)
+        )
 
     while queue:
         position = queue.popleft()
@@ -673,170 +1013,28 @@ def reachable_positions(  # noqa: C901 - explicit finite-state transfer cases
         if position.node not in node_by_key:
             raise ValueError(f"Unknown starting compartment: {position.node}")
         if not (position.expired | position.active) <= lifetimes or position.expired & position.active:
-            raise ValueError('Unknown or conflicting source lifetime state')
+            raise ValueError("Unknown or conflicting source lifetime state")
         visited.add(position)
-        # Dropping is possible, but a dropped star is NOT a free initial source.
         if position.equipped != "Normal":
-            queue.append(Position(
-                position.node, "Normal", position.opened, position.consumed, position.expired, position.active,
-            ))
-        # Acquiring a source replaces equipment; its successors depend only on
-        # this physical phase and the fixed policy/permissions, not what is held.
-        # Keep both phase sets: finite source use and opened barriers must never
-        # be merged. Route, drop and recovery expansion still uses every Position.
+            queue.append(
+                Position(position.node, "Normal", position.opened, position.consumed, position.expired, position.active)
+            )
         source_phase = (position.node, position.opened, position.consumed, position.expired, position.active)
         if source_phase not in expanded_sources:
             expanded_sources.add(source_phase)
-            for source in sources[position.node]:
-                if source.source_key == CENTRAL_MASTER_SOURCE and position.equipped != "Normal":
-                    continue  # The admitted Normal prefix makes phase deduplication safe.
-                if not source.requirements <= owned:
-                    continue
-                if source.lifetime is not None and source.lifetime not in position.active:
-                    continue
-                identity = source.identity or f"{source.node}:{source.source_key}"
-                if identity in position.consumed:
-                    continue
-                consumed = position.consumed if source.renewable else position.consumed | {identity}
-                source_room: int | None = (
-                    COPY_ABILITY_ROOM if node_by_key[source.node].room == COPY_ABILITY_ROOM else None
-                )
-                grant = (policy.grant_choice(source.source_choices, permitted) if source.source_choices
-                         else source_grant(source.source_key, source.native_grants, source_room))
-                # Ownership-filtered live pools can expand on later unlocks.
-                # A finite guarantee must survive that expansion; renewable
-                # documented retries below retain the actual runtime pool.
-                raw_key = (source.source_key, source.native_grants, source_room)
-                if source.source_choices:
-                    raw_grant = policy.grant_choice(source.source_choices, lambda _: True)
-                else:
-                    if raw_key not in raw_grants:
-                        raw_grants[raw_key] = grant_at(
-                            source.source_key, source.native_grants, source_room, lambda _: True,
-                        )
-                    raw_grant = raw_grants[raw_key]
-                bounded = not raw_grant.can_fail and grant.abilities == raw_grant.abilities
-                abilities = grant.guaranteed if bounded else frozenset()
-                if (allow_documented_retries and source.renewable and source.retry_evidence
-                        and grant.randomized and grant.abilities):
-                    abilities = grant.abilities
-                    assumptions.add(source.retry_evidence)
-                for granted_ability in abilities:
-                    queue.append(Position(
-                        position.node, granted_ability, position.opened, consumed, position.expired, position.active,
-                    ))
-                if bounded and not grant.can_fail and grant.abilities and not abilities:
-                    # Player receives one of these, not all of them. Retain the
-                    # uncertainty: a subsequent edge must work for EVERY outcome.
-                    queue.append(Position(
-                        position.node, grant.abilities, position.opened, consumed, position.expired, position.active,
-                    ))
-        equipment = position.equipment_outcomes
-        carry_limited = (not advanced_logic) if enforce_carry_limit is None else enforce_carry_limit
+            _expand_source_acquisitions(
+                position, sources[position.node], node_by_key, policy, owned, permitted,
+                grants, raw_grants, allow_documented_retries, queue, assumptions,
+            )
         stale = position.carried_room_transitions > STANDARD_CARRY_LIMIT
         for route in outgoing[position.node]:
-            if not route.items <= owned:
-                continue
-            if route.movement is not None and equipment & MOVEMENT_RESTRICTIONS[route.movement]:
-                continue
-            if route.required_equipment is not None and (
-                not equipment or not equipment <= route.required_equipment
-                or (not advanced_logic and bool(equipment & ADVANCED_ONLY_ABILITIES))
-                or (carry_limited and stale and bool(equipment - {"Normal"}))
+            if _route_preconditions_met(
+                position, route, owned, objects, policy, permitted,
+                advanced_logic=advanced_logic, carry_limited=carry_limited, stale=stale,
             ):
-                continue
-            opened = position.opened
-            already_open = route.opens is not None and route.opens in opened
-            if route.capability and not already_open:
-                abilities = (
-                    CAPABILITY_ABILITIES[route.capability]
-                    if route.allowed_abilities is None else route.allowed_abilities
+                queue.append(
+                    _apply_route_transition(position, route, node_by_key, objects, carry_limited=carry_limited)
                 )
-                # Swimming Hammer is the spin, not the dry Hammer Flip used
-                # by our fuse witnesses. No underwater ignition is reviewed.
-                if route.water_state == "swimming" and route.capability == "fuse":
-                    continue
-                attacks = frozenset(attack_provider(ability, route.water_state)
-                                    for ability in position.equipment_outcomes)
-                if not attacks or not attacks <= abilities:
-                    continue
-                if (not advanced_logic and attacks & ADVANCED_ONLY_ABILITIES) or (
-                    carry_limited and stale and attacks - {"Normal"}
-                ):
-                    continue
-            if not already_open and route.uses_object is not None:
-                if (route.uses_object in position.consumed
-                        or (objects[route.uses_object][0].lifetime is not None
-                            and objects[route.uses_object][0].lifetime not in position.active)
-                        or not objects[route.uses_object][0].requirements <= owned):
-                    continue
-            if route.recover_dropped_ability:
-                if not all(
-                    previous in policy.dropped_star_grant(previous, permitted).guaranteed
-                    for previous in position.equipment_outcomes
-                ):
-                    continue
-            if route.opens:
-                opened |= {route.opens}
-            ability = position.equipped
-            if route.capability and not already_open:
-                spent = CAPABILITY_CONSUMED_ABILITIES.get(route.capability, frozenset())
-                if isinstance(ability, str):
-                    if ability in spent:
-                        ability = "Normal"
-                elif ability & spent:
-                    ability = (ability - spent) | {"Normal"}
-            consumed = position.consumed
-            active = position.active
-            if route.uses_object is not None and not already_open:
-                consumed |= {route.uses_object}
-            if route.room_transition or node_by_key[position.node].room != node_by_key[route.target].room:
-                # A transition always clears Mini, but need not recreate the
-                # room instance. Unknown lifetime loses credit for opened pegs
-                # WITHOUT granting a free source respawn.
-                if not route.preserves_room_instance:
-                    opened = frozenset()
-                    # Unknown room retention cannot preserve credit for a
-                    # live encounter output. Held equipment is independent.
-                    active = frozenset()
-                if route.resets_room_instance:
-                    # A room reset can recreate ordinary placements, but is
-                    # not evidence that a consumed generated output returns.
-                    # Retain its use until this particular lifetime has an
-                    # explicit revival contract, even if it was never marked
-                    # expired (e.g. swallowed before the controller died).
-                    # Only the destination room resets. Remote or unresolved
-                    # identities retain consumption; resetting elsewhere cannot
-                    # manufacture another finite acquisition on a return trip.
-                    consumed = frozenset(
-                        identity for identity in consumed
-                        if identity not in objects
-                        or any(node_by_key[source.node].room != node_by_key[route.target].room
-                               for source in objects[identity])
-                        or not all(source.room_reset_respawns for source in objects[identity])
-                        or (objects[identity][0].lifetime is not None
-                            and objects[identity][0].lifetime not in route.revives_lifetimes)
-                    )
-                    active = frozenset()
-                if ability == "Mini":
-                    ability = "Normal"
-                elif isinstance(ability, frozenset) and "Mini" in ability:
-                    ability = (ability - {"Mini"}) | {"Normal"}
-            if route.loses_equipment:
-                ability = "Normal"
-            # Clearing finite room-instance uses never revives an encounter by
-            # itself. Revival is a separately evidenced reset effect.
-            expired = (position.expired | route.ends_lifetimes) - route.revives_lifetimes
-            # A revived controller is eligible to activate again, not already spawned.
-            active = ((active - route.ends_lifetimes - route.revives_lifetimes)
-                      | (route.activates_lifetimes - expired))
-            carry = 0
-            if carry_limited and ability not in ("Normal", frozenset({"Normal"})):
-                # Cap at one past the limit so directed cycles stay finite.
-                # Same-room mirrors may reset room objects, but add no carry.
-                carry = min(STANDARD_CARRY_LIMIT + 1, position.carried_room_transitions
-                            + (node_by_key[position.node].room != node_by_key[route.target].room))
-            queue.append(Position(route.target, ability, opened, consumed, expired, active, carry))
     return TraversalResult(frozenset(visited), frozenset(assumptions))
 
 
