@@ -649,3 +649,38 @@ def test_merge_non_overlapping_writes_checks_conflicts_and_whitelisted_overlaps(
             allowed_overlaps=allowed,
         )
 
+
+def test_apply_extension_writes_overlays_subslots_over_base_extension() -> None:
+    profile = patch_rom.DEFAULT_PROFILE
+    ext_off = profile.linker.extension_offset
+    rom_base = profile.linker.rom_base
+    area_key_off = profile.linker.extension_slots["area_key_art_table"] - rom_base
+    shard_anim_off = profile.linker.extension_slots["shard_anim_table"] - rom_base
+    board_off = shard_anim_off - 0x400
+    rom = bytearray(ext_off + 0x10000)
+
+    writes = {
+        ext_off: b"\x00" * 0x10000,
+        0x100: b"\x11\x22\x33\x44",
+    }
+    board_writes = {board_off: b"BOARD123"}
+    shard_payload = b"S" * ((area_key_off + 8) - shard_anim_off)
+    area_key_payload = b"K" * 16
+    collectible_writes = {
+        shard_anim_off: shard_payload,
+        area_key_off: area_key_payload,
+    }
+    patch_rom.apply_extension_writes(
+        rom, writes, board_writes, {}, {}, {}, {},
+        collectible_writes, {}, {}, {}, {}, profile,
+    )
+    assert rom[0x100:0x104] == b"\x11\x22\x33\x44"
+    assert rom[board_off:board_off + 8] == b"BOARD123"
+    assert rom[area_key_off:area_key_off + 16] == area_key_payload
+    assert rom[shard_anim_off:area_key_off] == shard_payload[:area_key_off - shard_anim_off]
+
+    with pytest.raises(ValueError, match="Overlapping ROM writes between board_writes and custom_statue_writes"):
+        patch_rom.apply_extension_writes(
+            rom, writes, board_writes, {}, {}, {}, {},
+            collectible_writes, {board_off + 2: b"CLASH"}, {}, {}, {}, profile,
+        )

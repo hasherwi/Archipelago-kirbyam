@@ -3106,6 +3106,11 @@ def apply_extension_writes(
     title_writes: Mapping[int, bytes],
     profile: Any,
 ) -> None:
+    ext_offset = profile.linker.extension_offset
+    base_ext = writes.get(ext_offset)
+    color_hook_writes = {
+        offset: payload for offset, payload in writes.items() if offset != ext_offset
+    }
     rom_base = profile.linker.rom_base
     area_key_off = profile.linker.extension_slots["area_key_art_table"] - rom_base
     shard_anim_off = profile.linker.extension_slots["shard_anim_table"] - rom_base
@@ -3128,7 +3133,7 @@ def apply_extension_writes(
     })
     merged = merge_non_overlapping_writes(
         [
-            ("writes", writes),
+            ("color_hooks", color_hook_writes),
             ("board_writes", board_writes),
             ("chest_writes", chest_writes),
             ("switch_writes", switch_writes),
@@ -3142,6 +3147,8 @@ def apply_extension_writes(
         ],
         allowed_overlaps=legacy_shard_overlap,
     )
+    if base_ext is not None:
+        rom[ext_offset:ext_offset + len(base_ext)] = base_ext
     for offset, replacement in merged.items():
         rom[offset:offset + len(replacement)] = replacement
 

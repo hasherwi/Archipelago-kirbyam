@@ -3,21 +3,22 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .area_boss_goal import (
-    AREA_BOSS_NAMES,
-    LEGACY_HIDDEN_BOSS_GOAL_OPTION,
-    area_boss_dark_mind_mode,
-    configured_area_boss_key,
-    required_area_boss_count,
-    required_goal_room_count,
-)
+from .area_boss_goal import area_boss_dark_mind_mode
 from .enemy_ability_data import (
     ABILITY_NAME_TO_ID,
     resolve_slot_gateable_abilities,
     validate_slot_ability_gates,
 )
+from .goal_reporting_data import (
+    AREA_BOSS_NAMES,
+    BOSS_DEFEAT_LOCATION_IDS,
+    GOAL_GAME_LOCATION_IDS,
+    LEGACY_HIDDEN_BOSS_GOAL_OPTION,
+    configured_area_boss_key,
+    required_area_boss_count,
+    required_goal_room_count,
+)
 from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
-from .locations import BOSS_DEFEAT_LOCATION_IDS, GOAL_GAME_LOCATION_IDS
 from .options import Goal, RANDOM_AREA_BOSS_SLOT_KEY
 
 REGENERATE_SEED_MESSAGE = (

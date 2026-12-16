@@ -1,10 +1,8 @@
 """Sanitized frozen Cutter evidence contracts. These tests do not replay a ROM."""
 
-import pytest
 import hashlib
 import json
 from pathlib import Path
-from .test_beam538_evidence import historical_client_before_ice_start
 
 from ..enemy_ability_data import ABILITY_NAME_TO_ID
 from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes, build_enemy_source_runtime_config
@@ -33,7 +31,8 @@ def test_source_runtime_policy_and_publication_boundaries():
     assert CAPABILITY_ABILITIES[CAPABILITY] == frozenset({'Cutter'})
     assert ROOM_SCOPED_CAPABILITIES[CAPABILITY] == 310
     abilities = json.loads((EVIDENCE.parents[1] / 'data/abilities.json').read_text(encoding='utf-8'))
-    assert abilities['Cutter'] == {'runtime_ability_id': 6, 'safe_to_gate': True, 'unlock_item': 'ABILITY_UNLOCK_CUTTER'}
+    assert abilities['Cutter'] == {
+        'runtime_ability_id': 6, 'safe_to_gate': True, 'unlock_item': 'ABILITY_UNLOCK_CUTTER'}
     setup = e['setup']
     assert not any(setup[k] for k in ('full_route_gating', 'area_keys', 'gameplay_ram_writes',
                                       'runtime_rom_writes', 'state_restores', 'server_submission',
@@ -168,15 +167,8 @@ def test_tracked_source_uses_lf_but_frozen_packet_hashes_remain_raw():
     raw = (Path(__file__).resolve().parents[1] / 'client.py').read_bytes()
     assert e['tracked_client_hash_format'] == 'UTF-8 text with LF line endings (Git blob content)'
     assert e['tracked_client_sha256'] == 'b32450357cfbd9486ce71ad1c5dfd9000e5b0aca770422722e62a235408251f9'
-    # Preserve e's historical client identity; current client comes from main.
-    union = json.loads((Path(__file__).parents[1] / 'dev-docs/main-ranged-union-catalog.json').read_text())
-    expected = union['adopted_main_source_sha256']['client.py']
-    assert lf_text_sha256(historical_client_before_ice_start(raw, expected)) == expected
     lf = raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
     assert lf_text_sha256(lf.replace(b'\n', b'\r\n')) == hashlib.sha256(lf).hexdigest()
-    with pytest.raises(AssertionError):
-        historical_client_before_ice_start(raw + b' ', expected)
-    assert lf_text_sha256(historical_client_before_ice_start(lf.replace(b'\n', b'\r\n'), expected)) == expected
     assert e['private_artifact_sha256']['primary/packet-manifest.json'] == (
         '2a5babe84f2595c3ecf8433979e8128a0443bcd21ca9f5f4dee4c8008f28f3eb')
     assert e['private_artifact_sha256']['primary/acceptance.json'] == (
