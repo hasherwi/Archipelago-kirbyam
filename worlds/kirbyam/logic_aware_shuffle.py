@@ -56,6 +56,8 @@ class KirbyAmShuffleRosterError(ValueError):
 
 @dataclass(frozen=True)
 class Constraint:
+    """One source-planning requirement compiled from a room traversal target."""
+
     name: str
     source_keys: frozenset[str]
     wanted: frozenset[str]
@@ -156,7 +158,12 @@ def _constraints(initial: SourcePolicy, require_all: bool, room16: bool, area_ke
 
 
 def _optimistic_graph_reaches(graph: TraversalGraph, equipment: set[str]) -> bool:
-    """Borrow every supported ability everywhere; ignore lifetime and carry limits."""
+    """Borrow every supported ability everywhere; ignore lifetime and carry limits.
+
+    Because this strictly overestimates concrete reachability on fixed multisets,
+    failing under ``_graph_roster_cut`` / ``_shared_roster_cut`` is a sound
+    impossibility certificate with zero false positives.
+    """
     usable = equipment - ADVANCED_ONLY_ABILITIES
 
     def can_equip(route: Route) -> bool:
@@ -372,16 +379,22 @@ def _missing_statue_exchanges(
 
 @dataclass(frozen=True)
 class Assignment:
+    """Repair search candidate tracking current grants, origins, swaps, and statue reservations."""
+
+    # ``origins`` tracks which initial slot key now occupies each current key so
+    # ``SHUFFLE_STATUE_RESERVATIONS`` can be emitted pre-swap as resolved by the runtime patcher.
     grants: dict[str, str]
     origins: dict[str, str]
     swaps: tuple[tuple[str, str], ...] = ()
     reserves: dict[str, str] = field(default_factory=dict)
 
     def policy(self, base: dict[str, Any]) -> dict[str, Any]:
+        """Serialize non-empty swaps and statue reservations onto *base* policy."""
         return {**base, **({SHUFFLE_SOURCE_SWAPS: self.swaps} if self.swaps else {}),
                 **({SHUFFLE_STATUE_RESERVATIONS: self.reserves} if self.reserves else {})}
 
     def swap(self, first: str, second: str) -> Assignment:
+        """Return a new assignment with *first* and *second* grants and origins exchanged."""
         return Assignment(
             {**self.grants, first: self.grants[second], second: self.grants[first]},
             {**self.origins, first: self.origins[second], second: self.origins[first]},
@@ -406,6 +419,7 @@ class Assignment:
         return rebuilt if len(rebuilt.swaps) < len(self.swaps) else self
 
     def reserve(self, key: str, ability: str) -> Assignment:
+        """Return a new assignment reserving *ability* at *key*'s original statue slot."""
         # A reservation changes the initial roster choice, before the recorded
         # swaps. Trace the slot back through any moves already in the plan.
         return Assignment({**self.grants, key: ability}, self.origins, self.swaps,
@@ -814,6 +828,13 @@ class _ShuffleSearch:
             candidate_limit_reached=self.remaining <= 0)
 
     def run(self) -> dict[str, Any]:
+        # 6-phase bounded repair escalation (deterministic tie-breaking via SHA-256):
+        # 1) Primary same-pool DFS (_MAX_CANDIDATES=640, <=32 swaps);
+        # 2) repair_closest best-first rescue (<=3 gaps, compacts swaps if at cap);
+        # 3) statue-reservation DFS (when include_statues & no_ability_weight==100);
+        # 4) try_shortage_exchanges (1 enemy<->statue swap after proven enemy cut);
+        # 5) try_missing_statue_exchanges (1 gap fallback, or retry_base_routes);
+        # 6) repair_chocolate_post_selection using remaining budget.
         selected = self.search(self.start, self.failures, reserve=False)
         self.primary_evaluated = _MAX_CANDIDATES - self.remaining
         if (selected is None and self.require_all and not self.fallback and not self.reserve_pool

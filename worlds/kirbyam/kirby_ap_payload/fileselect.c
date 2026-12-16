@@ -1,3 +1,4 @@
+/* Single-file selector palette muting hook for unselected save slots. */
 #include <stdint.h>
 #include "generated_rom_symbols.h"
 

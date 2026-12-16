@@ -110,6 +110,7 @@ METAL_BREAKING_ABILITIES = CAPABILITY_ABILITIES["metal"] | CAPABILITY_ABILITIES[
 
 
 def attack_provider(ability: str, water_state: str) -> str | None:
+    """Map carried *ability* and *water_state* (``dry``/``swimming``) to the effective attack provider."""
     if water_state not in {"dry", "swimming"}:
         raise ValueError(f"Unknown traversal water state: {water_state}")
     if water_state == "swimming" and ability == "Mini":
@@ -158,6 +159,7 @@ class Grant:
 
     @property
     def guaranteed(self) -> frozenset[str]:
+        """Return *abilities* iff deterministic singleton (``not can_fail`` and size 1)."""
         if self.can_fail or len(self.abilities) != 1:
             return frozenset()
         return self.abilities
@@ -186,11 +188,13 @@ class SourcePolicy:
 
     @classmethod
     def for_world(cls, world: Any, policy: dict[str, Any]) -> SourcePolicy:
+        """Construct a ``SourcePolicy`` bound to *world*'s statue toggle and gateable abilities."""
         return cls(policy, bool(world.options.ability_randomization_statues.value),
                    gateable_abilities=getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
 
     def grant(self, key: str, permitted: Callable[[str], bool],
               native_grants: tuple[str, ...] = (), *, native_room: int | None = None) -> Grant:
+        """Resolve possible/guaranteed ``Grant`` outcomes for source *key* matching ROM behavior."""
         if key == CENTRAL_MASTER_SOURCE:
             # Conditional output only. Physical Normal contact and availability
             # are enforced by the bounded witness, not ordinary permission RNG.
@@ -277,6 +281,8 @@ def ability_permission(ability: str, owned: frozenset[str], gating: bool,
 
 @dataclass(frozen=True)
 class Node:
+    """Physical compartment node inside a native room."""
+
     key: str
     room: int
 
@@ -339,7 +345,11 @@ class Placement:
 
 @dataclass(frozen=True)
 class Position:
+    """Immutable BFS search state tracking node, equipment, object lifetimes, and carry count."""
+
     node: str
+    # A frozenset represents unknown-at-runtime native outcomes (e.g. phase grants);
+    # transitions must satisfy all outcomes simultaneously.
     equipped: str | frozenset[str] = "Normal"
     opened: frozenset[str] = frozenset()
     consumed: frozenset[str] = frozenset()
@@ -349,15 +359,19 @@ class Position:
 
     @property
     def equipment_outcomes(self) -> frozenset[str]:
+        """Normalize *equipped* (single ability or set of outcomes) into a ``frozenset``."""
         return frozenset({self.equipped}) if isinstance(self.equipped, str) else self.equipped
 
 
 @dataclass(frozen=True)
 class TraversalResult:
+    """Fixed-point result of ``reachable_positions``, including any retry assumptions used."""
+
     positions: frozenset[Position]
     retry_assumptions: frozenset[str]
 
     def reaches(self, node: str) -> bool:
+        """Return True iff *node* appears in any reached ``Position``."""
         return any(position.node == node for position in self.positions)
 
 
@@ -805,6 +819,8 @@ def _expand_source_acquisitions(
         if identity in position.consumed:
             continue
         consumed = position.consumed if source.renewable else position.consumed | {identity}
+        # Require both permitted grant and raw grant to agree so permission filtering
+        # cannot collapse a multi-outcome native source into a fake guarantee.
         grant, raw_grant = _grants_for_source(source, node_by_key, policy, permitted, grants, raw_grants)
         bounded = not raw_grant.can_fail and grant.abilities == raw_grant.abilities
         abilities = grant.guaranteed if bounded else frozenset()
@@ -944,6 +960,8 @@ def _apply_route_transition(
     )
     active = position.active
     crosses_room = node_by_key[position.node].room != node_by_key[route.target].room
+    # Room transitions clear local pegs/lifetimes unless preserves_room_instance is set;
+    # resets_room_instance also respawns room-resettable consumed placements.
     if route.room_transition or crosses_room:
         if not route.preserves_room_instance:
             opened = frozenset()
@@ -957,6 +975,7 @@ def _apply_route_transition(
     expired = (position.expired | route.ends_lifetimes) - route.revives_lifetimes
     active = (active - route.ends_lifetimes - route.revives_lifetimes) | (route.activates_lifetimes - expired)
     carry = 0
+    # Clamp carry count at STANDARD_CARRY_LIMIT + 1 to keep the BFS state space finite.
     if carry_limited and ability not in ("Normal", frozenset({"Normal"})):
         carry = min(STANDARD_CARRY_LIMIT + 1, position.carried_room_transitions + crosses_room)
     return Position(route.target, ability, opened, consumed, expired, active, carry)
@@ -998,6 +1017,8 @@ def reachable_positions(
     assumptions: set[str] = set()
     grants: dict[tuple[str, tuple[str, ...], int | None], Grant] = {}
     raw_grants: dict[tuple[str, tuple[str, ...], int | None], Grant] = {}
+    # Source expansion keys omit equipped/carry because acquiring a source overwrites
+    # equipment and resets carry to 0 (Central Master requires Normal at entry).
     expanded_sources: set[tuple[str, frozenset[str], frozenset[str], frozenset[str], frozenset[str]]] = set()
     carry_limited = (not advanced_logic) if enforce_carry_limit is None else enforce_carry_limit
 
@@ -1026,6 +1047,7 @@ def reachable_positions(
                 position, sources[position.node], node_by_key, policy, owned, permitted,
                 grants, raw_grants, allow_documented_retries, queue, assumptions,
             )
+        # Stale positions cannot act with or require non-Normal abilities, though Normal remains usable.
         stale = position.carried_room_transitions > STANDARD_CARRY_LIMIT
         for route in outgoing[position.node]:
             if _route_preconditions_met(
@@ -1064,6 +1086,7 @@ class TraversalGraph:
     def evaluate(self, policy: SourcePolicy, owned: frozenset[str], gating: bool,
                  allow_documented_retries: bool = False, *, advanced_logic: bool = True,
                  enforce_carry_limit: bool | None = None) -> TraversalResult:
+        """Validate Central Master invariants and evaluate reachable positions under *policy*."""
         if _has_central_master(self.placements, self.routes):
             profile = _resolve_central_master_profile(self.nodes)
             if (self.access_region != CENTRAL_REGION or self.requires_all_hub_switches

@@ -2,12 +2,8 @@
 
 Kirby & The Amazing Mirror location definitions.
 
-This module is intentionally "Kirby-first": AP location IDs come directly from
-worlds/kirbyam/data.py (which loads worlds/kirbyam/data/locations.json).
-
-At this stage, we only model AP-facing IDs. If/when ROM/RAM pointers are needed
-for BizHawk or patching, add explicit fields (e.g., rom_address/ram_address) to
-LocationData in data.py and thread them through here.
+AP location IDs, categories, and ROM/RAM metadata come from ``worlds/kirbyam/data.py``
+(loading ``data/locations.json`` plus RoomSanity rooms from ``data/regions/rooms.json``).
 """
 
 from __future__ import annotations
@@ -28,6 +24,8 @@ def location_enabled(location: LocationData, *, room_sanity: bool, minor_chests:
 
 
 class KirbyAmLocation(Location):
+    """Archipelago Location subclass carrying the catalog key and vanilla item ID."""
+
     game: str = "Kirby & The Amazing Mirror"
 
     # Convenience fields used by KirbyAmWorld.create_items()

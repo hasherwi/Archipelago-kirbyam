@@ -1,3 +1,5 @@
+"""Item and location name groups derived from KirbyAM catalog tags and regions."""
+
 from collections.abc import Iterable, Mapping, Set as AbstractSet
 
 from .data import LocationCategory, data
@@ -17,6 +19,7 @@ def resolve_item_group(
     *aliases: str,
     default: Iterable[str] = (),
 ) -> AbstractSet[str]:
+    """Return the first matching item group among *canonical* and *aliases*, or *default*."""
     for group_name in (canonical, *aliases):
         if group_name in item_name_groups:
             return item_name_groups[group_name]
@@ -89,6 +92,7 @@ for region_name, region_data in data.regions.items():
         _location_key_to_area_group.setdefault(loc_key, area_group)
 
 for location in data.locations.values():
+    # Addressless goal events are excluded so location_name_groups only holds datapackage IDs.
     if location.category == LocationCategory.GOAL:
         continue
 

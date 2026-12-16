@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class PhoneCooperationWitness:
+    """Published room/policy witness required to cooperate with a phone-call route."""
+
     hub_connection: str
     area_key: str
     source_region: str
@@ -39,6 +41,8 @@ class PhoneCooperationWitness:
 
 @dataclass(frozen=True)
 class PhoneAlternativeCheck:
+    """Fallback location check reachable through the same phone route."""
+
     check: str
     region: str
     native_room: int
@@ -47,6 +51,8 @@ class PhoneAlternativeCheck:
 
 @dataclass(frozen=True)
 class PhoneChargeData:
+    """Logical descriptors linking a phone item, battery, pocket check, and witnesses."""
+
     phone: str
     battery: str
     main: str
@@ -454,6 +460,7 @@ _HEAVE_HO_HAMMER_PAYLOADS: tuple[dict[str, Any], ...] = (
 
 @cache
 def heave_ho_hammer_graphs(area_keys: bool) -> tuple[TraversalGraph, ...]:
+    """Return compiled traversal graphs for Heave-Ho phone-boost Hammer routes."""
     from .traversal_data import _room_catalog, compile_room_graph
 
     _, source_sets, _ = _room_catalog()
@@ -464,6 +471,7 @@ def heave_ho_hammer_graphs(area_keys: bool) -> tuple[TraversalGraph, ...]:
 
 
 def install_phone_rules(world: Any) -> None:
+    """Validate phone shuffle options and attach phone access rules to world regions."""
     from worlds.generic.Rules import add_rule
     from .traversal import SourcePolicy
     from .traversal_data import graph_access_regions

@@ -1,3 +1,4 @@
+/* Native Phone battery capacity & charge/spend gating for P1 Kirby (+0xDC). */
 #include "battery.h"
 /* Player 1 Kirby struct (gKirbys[0]) and its native battery counter (+0xDC). */
 #define LOCAL_KIRBY KIRBY_EWRAM_KIRBYS

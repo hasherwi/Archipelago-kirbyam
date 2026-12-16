@@ -79,6 +79,7 @@ COPY_ABILITY_ROOM = 970
 
 
 def build_statue_seed_config(mode: int, enabled: bool, writes: dict[int, int]) -> bytes:
+    """Encode the 28-byte world-statue ROM extension slot for *mode* and *writes*."""
     if not enabled or not mode:
         return STATUE_CONFIG_EMPTY
     if mode not in (1, 2):
@@ -162,6 +163,7 @@ def _build_statue_assignments(policy: dict[str, Any]) -> dict[str, str]:
 
 
 def _is_source_enabled(source: AbilitySource, policy: dict[str, Any]) -> bool:
+    # Keep Minny fixed to preserve vanilla Mini corridor access.
     if source.key == "MINNY":
         return False
     if source.kind == "miniboss" and not bool(policy.get("ability_randomization_minibosses", True)):
@@ -269,6 +271,9 @@ def shuffled_source_grants(policy: dict[str, Any], include_statues: bool) -> dic
 
 def _resolved_shuffle_grants(policy: dict[str, Any], enemies: list[AbilitySource],
                              include_statues: bool) -> dict[str, str]:
+    # Repair transforms apply in fixed order (validated mutually exclusive where required):
+    # 1) base enemies + optional ROOM16_FOLEY_SWAP, 2) base statues + SHUFFLE_STATUE_RESERVATIONS,
+    # 3) SHUFFLE_POOL_EXCHANGE across enemy/statue pools, 4) same-pool SHUFFLE_SOURCE_SWAPS.
     enemy_grants = _base_enemy_assignments(policy, enemies)
     statue_grants: dict[str, str] = {}
     if include_statues:
@@ -328,7 +333,7 @@ ENEMY_SOURCE_CONFIG_LEGACY = 0x41534500
 
 
 def build_enemy_source_runtime_config(policy: dict[str, Any]) -> bytes:
-    """Encode the same eligible source set used by static table generation."""
+    """Encode the 36-byte eligible source ABI (u32 magic + 8x u32 256-bit bitmap)."""
     words = [0] * 8
     sources, _ = _included_randomizable_sources(policy)
     if int(policy.get("mode", AbilityRandomizationMode.option_off)) == AbilityRandomizationMode.option_off:

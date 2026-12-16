@@ -53,6 +53,7 @@ class ExtensionSlotBounds:
 
     @property
     def end_offset(self) -> int:
+        """Exclusive zero-based ROM file offset ending this extension slot."""
         return self.start_offset + self.capacity
 
 ROM_PROFILES_DIR = Path(__file__).resolve().parent / "rom_profiles"
@@ -143,46 +144,57 @@ class LinkerLayout:
 
     @property
     def payload_rom_addr(self) -> int:
+        """GBA ROM bus address where the compiled C/ASM payload begins."""
         return self.rom_base + self.payload_offset
 
     @property
     def ap_config_offset(self) -> int:
+        """Zero-based ROM file offset of the seed AP config block."""
         return self.ap_config_addr - self.rom_base
 
     @property
     def area_keys_config_offset(self) -> int:
+        """ROM file offset of the Area Keys configuration word."""
         return self.ap_config_offset
 
     @property
     def minny_config_offset(self) -> int:
+        """ROM file offset of the Minny/Phone/palette config word."""
         return self.ap_config_offset + 0x04
 
     @property
     def health_config_addr(self) -> int:
+        """GBA ROM bus address of the Vitality health-range config word."""
         return self.ap_config_addr + 0x08
 
     @property
     def health_config_offset(self) -> int:
+        """ROM file offset of the Vitality health-range config word."""
         return self.ap_config_offset + 0x08
 
     @property
     def starting_color_config_addr(self) -> int:
+        """GBA ROM bus address of the starting Kirby color config word."""
         return self.ap_config_addr + 0x0C
 
     @property
     def starting_color_config_offset(self) -> int:
+        """ROM file offset of the starting Kirby color config word."""
         return self.ap_config_offset + 0x0C
 
     @property
     def ability_gate_mask_config_offset(self) -> int:
+        """ROM file offset of the seed ability-gate bitmask word."""
         return self.ap_config_offset + 0x10
 
     @property
     def statue_allowed_mask_config_offset(self) -> int:
+        """ROM file offset of the seed Copy-Room statue-allowed bitmask word."""
         return self.ap_config_offset + 0x14
 
     @property
     def auth_token_offset(self) -> int:
+        """Zero-based ROM file offset of the 16-byte per-seed auth token."""
         return self.auth_token_addr - self.rom_base
 
     def extension_slot_addr(self, name: str) -> int:
@@ -433,10 +445,12 @@ class RomProfile:
 
     @property
     def enemy_ability_table_base_offset(self) -> int:
+        """Zero-based ROM file offset of the enemy copy-ability table base."""
         return self.table_offset("enemy_ability_table_base_offset")
 
     @property
     def statue_ability_table_offsets(self) -> tuple[int, ...]:
+        """ROM file offsets of the Copy-Room statue ability tables."""
         return tuple(
             parse_hex_int(entry, field=f"rom_tables.statue_ability_table_offsets[{idx}]")
             for idx, entry in enumerate(self.rom_tables["statue_ability_table_offsets"])
@@ -444,18 +458,22 @@ class RomProfile:
 
     @property
     def room16_switch_timer_offset(self) -> int:
+        """ROM file offset of the Room 16 switch-timer instruction/data word."""
         return self.table_offset("room16_switch_timer_offset")
 
     @property
     def room_props_offset(self) -> int:
+        """ROM file offset of ``gRoomProps`` for this ROM region."""
         return self.table_offset("room_props_offset")
 
     @property
     def main_hook_offset(self) -> int:
+        """ROM file offset of the primary payload BL hook in ``AgbMain``/task loop."""
         return self.hook_int("main_hook_offset")
 
     @property
     def kirby_task_callback(self) -> int:
+        """Thumb-bit bus address of ``kirby_task_main`` for active-gameplay checks."""
         return self.thumb_fn("kirby_task_main")
 
     def extension_slot_bounds(self) -> dict[str, ExtensionSlotBounds]:
@@ -498,6 +516,7 @@ class RomProfile:
         return _minor_chest_offset_to_canonical_map(self.region).get(offset)
 
     def enemy_health_table_offsets(self) -> EnemyHealthTableOffsets:
+        """Return all ROM file offsets required for per-seed enemy health scaling."""
         return EnemyHealthTableOffsets(
             boss_health=self.table_offset("boss_health_table_offset"),
             dark_mind_form1_health=self.table_offset("dark_mind_form1_health_table_offset"),

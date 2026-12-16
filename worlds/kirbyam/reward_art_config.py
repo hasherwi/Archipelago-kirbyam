@@ -11,7 +11,11 @@ from .reward_art_types import RewardArt, reward_art_for_item
 from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile
 
 
-# Fixed append-only ROM window reserved by kirby_ap_payload/linker.ld.
+# Fixed 0xA00-byte append-only ROM window reserved by kirby_ap_payload/linker.ld:
+#   [0..4)     "ARV3" magic
+#   [4..8)     little-endian u32 entry count (0..510)
+#   [8..2048)  sorted u32 location keys ((namespace << 24) | bit_or_offset)
+#   [2048..)   parallel u8 RewardArt enum variants
 REWARD_ART_CONFIG_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("reward_art_config")
 REWARD_ART_CONFIG_SIZE = 0xA00
 REWARD_ART_CONFIG_MAGIC = b"ARV3"

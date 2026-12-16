@@ -71,6 +71,7 @@ TRACKER_SCHEMA_VERSION = 3
 TRACKER_TRAP_CATALOG_VERSION = 3
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
+# Retained optional for schema-3 seeds generated before these options were added.
 _OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities", "retain_ability_on_hit"}
 # Only options that also appear as the same setting in the public slot. Resolved
 # runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
@@ -105,6 +106,7 @@ def validate_tracker_option_binding(
     slot_data: Mapping[str, object], options: Mapping[str, object], *, active_ids: Set[int] | None = None,
 ) -> None:
     """Keep the live client and Tracker bound to the same generated graph."""
+    # active_ids is retained for external caller signature compatibility.
     validate_tracker_goal_binding(slot_data, options)
     for name in _MIRRORED_GRAPH_OPTIONS:
         if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
@@ -142,6 +144,7 @@ def validate_seed_start_contract(slot_data: Mapping[str, object],
 
 
 def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
+    """Validate ``slot_data['tracker']`` schema, option bindings, policy, and start contract."""
     tracker = slot_data.get("tracker")
     if (not isinstance(tracker, dict)
             or type(version := tracker.get("version")) is not int or version != TRACKER_SCHEMA_VERSION):
@@ -192,6 +195,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
 
 
 def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[str, Any]:
+    """Serialize rolled options, resolved starting grants, and precollected items for UT."""
     # Keep resolved Option values separate from client fields, and encode
     # sets in a stable JSON form without changing their generation semantics.
     options = {}
@@ -214,6 +218,7 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
 
 
 def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> None:
+    """Rehydrate *world* options and resolved starting state from *slot_data* without RNG."""
     tracker = validate_tracker_data(slot_data)
     world._random_starting_ability_items = tuple(tracker.get("random_starting_ability_items", ()))
     for name, option_type in KirbyAmOptions.type_hints.items():

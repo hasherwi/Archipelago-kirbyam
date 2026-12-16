@@ -59,5 +59,6 @@ def _load_mirror_access():
     return keys, by_area, forced, start, start_edge, start_item, reward
 
 
+# Validated Area Key and starting mirror bindings shared by area_keys, starting_mirror, and rules.
 (AREA_KEY_CONFIG, AREA_KEY_ITEMS, FORCED_ROUTE_KEYS, STARTING_MIRROR_CONFIG,
  STARTING_MIRROR_EDGE, STARTING_MIRROR_CATALOG_ITEM, TUTORIAL_REWARD_LOCATION) = _load_mirror_access()

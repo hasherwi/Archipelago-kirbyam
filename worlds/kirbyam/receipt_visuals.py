@@ -33,6 +33,7 @@ BUS = "System Bus"
 
 
 def visual_for_remote_receipt(item: object, local_slot: int) -> int:
+    """Return non-zero ``RewardArt + 1`` opcode for live remote items, or ``0`` if ineligible."""
     location = getattr(item, "location", None)
     finder = getattr(item, "player", None)
     flags = getattr(item, "flags", None)
@@ -77,10 +78,12 @@ class ReceiptVisuals:
         self.custom_statue_art_supported: bool | None = None
 
     def matches(self, socket: object, session: tuple[Any, ...]) -> bool:
+        """Return True if *socket* and *session* still match the established baseline."""
         return (socket is not None and self.socket is socket and self.session == session
                 and not getattr(socket, "closed", True))
 
     def baseline(self, socket: object, session: tuple[Any, ...], history: list[Any]) -> None:
+        """Reset visual tracking and establish a baseline at the end of *history*."""
         revision = self.revision + 1
         self._reset_state()
         self.revision = revision
@@ -89,6 +92,7 @@ class ReceiptVisuals:
 
     def packet(self, socket: object, session: tuple[Any, ...], history: list[Any], start: int,
                packet_length: int, cursor: int | None, local_slot: int) -> None:
+        """Record live-appended remote items from a ReceivedItems packet for popup art."""
         # Ignore initial history and index-zero rewrites from Sync. The first
         # append to an already established *empty* list may legitimately be zero.
         ends_at_history_end = start >= 0 and start + packet_length == len(history)
@@ -113,6 +117,7 @@ class ReceiptVisuals:
                 self.live[index] = item, art
 
     def acknowledge(self, index: int, item: object, *, first: bool) -> None:
+        """Promote a witnessed live item at *index* to the visual queue on first ACK."""
         for older in tuple(self.live):
             if older < index:
                 self.live.pop(older)
@@ -143,6 +148,7 @@ class ReceiptVisuals:
         frame_addr: int,
         session_current: Callable[[], bool],
     ) -> None:
+        """Probe ROM visual support, retire finished visual tokens, and dispatch the next popup."""
         revision = self.revision
 
         def current() -> bool:

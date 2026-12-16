@@ -23,6 +23,7 @@ BANK_F_RGB888 = tuple(tuple((v << 3) | (v >> 2) for v in _rgb(c)) for c in BANK_
 
 
 def key_tiles(path: Path) -> bytes:
+    """Downsample and quantize one 1600x1600 source grid into GBA 4bpp 16x16 OBJ tiles."""
     with Image.open(path) as source:
         if source.mode != "RGBA" or source.size != (1600, 1600):
             raise ValueError(f"Unexpected source sprite geometry: {path.name}")
@@ -45,6 +46,7 @@ def key_tiles(path: Path) -> bytes:
 
 
 def build_table() -> bytes:
+    """Pack all 10 Area Key sprites behind the ``APKEY01`` header and active bitmask."""
     tiles = [key_tiles(ART_DIR / filename) for filename in ASSET_NAMES]
     if not all(any(image) for image in tiles) or len(set(tiles)) != len(ASSET_NAMES):
         raise ValueError("Area Key assets must be visibly distinct and nonempty")

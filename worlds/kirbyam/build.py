@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-build_kirbyam_apworld.py
+build.py
 
 Runs the Kirby AM patch build (calls kirby_ap_payload/patch_rom.py), then packages this
 world folder into kirbyam.apworld in-place (inside worlds/kirbyam).
@@ -66,6 +66,7 @@ def _augment_toolchain_path(base_env: Mapping[str, str]) -> dict[str, str]:
 
 
 def load_json(path: Path) -> dict[str, Any]:
+    """Load and parse JSON object metadata (e.g. ``archipelago.json``) from *path*."""
     try:
         with path.open("r", encoding="utf-8") as f:
             return cast(dict[str, Any], json.load(f))
@@ -595,6 +596,7 @@ def build_apworld_in_place(
 
 
 def get_default_install_path(world_name: str) -> Path | None:
+    """Return the Windows Archipelago ``custom_worlds`` destination, or ``None`` on other OSes."""
     if os.name != "nt":
         return None
 
@@ -613,6 +615,7 @@ def install_apworld(apworld_path: Path, install_path: Path) -> None:
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse command-line options for building and optionally installing ``kirbyam.apworld``."""
     p = argparse.ArgumentParser(description="Build kirbyam.apworld in-place inside worlds/kirbyam/")
     p.add_argument("--world", default=DEFAULT_WORLD_NAME, help="World folder name (must be lowercase).")
     p.add_argument(
@@ -913,6 +916,7 @@ def _prepare_args_for_patch(args: argparse.Namespace, world_root: Path) -> argpa
 
 
 def main() -> None:
+    """Run regional payload patch generation, package ``.apworld``, and optionally install it."""
     args = parse_args()
     world_name = args.world
 
@@ -932,7 +936,7 @@ def main() -> None:
     if not manifest_path.exists():
         raise SystemExit(f"Missing manifest: {manifest_path}")
 
-    # 2) Run patch_rom.py for each selected region (build payload + generate base_patch_<region>.bsdiff4)
+    # Build regional C/ASM payloads and base_patch_<region>.bsdiff4 artifacts unless skipped.
     if not args.skip_patch:
         regions = getattr(args, "regions", discover_rom_regions(world_root))
         default_rom = args.rom if isinstance(args.rom, str) else None
@@ -946,7 +950,7 @@ def main() -> None:
     else:
         print("Skipping patch_rom.py (--skip-patch)")
 
-    # 3) Build .apworld in-place
+    # Package worlds/<world>/ into <world>.apworld in-place.
     apworld_path = build_apworld_in_place(world_root, world_name, int(args.apcontainer_version))
 
     install_path: Path | None

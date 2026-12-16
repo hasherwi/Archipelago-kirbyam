@@ -33,6 +33,7 @@ def stone_carry_graph(row: dict[str, Any], area_keys: bool, statue_room: bool = 
 
 @lru_cache(maxsize=None)
 def short_peg_graphs(target_id: str, area_keys: bool) -> tuple[TraversalGraph, ...]:
+    """Compile optional short peg carry witnesses and fixed-source alternatives for *target_id*."""
     record = SPECIAL_ROUTE_PROFILES["short_peg_witnesses"].get(target_id)
     if record is None:
         return ()
@@ -83,11 +84,13 @@ def short_peg_graphs(target_id: str, area_keys: bool) -> tuple[TraversalGraph, .
 
 
 def carry_graphs(row: dict[str, Any], area_keys: bool) -> tuple[TraversalGraph, ...]:
+    """Return all non-``local`` carry witnesses plus ``short_peg_graphs`` for *row*."""
     return tuple(room_traversal_graph(row["id"], name, area_keys)
                  for name in row["graphs"] if name != "local") + short_peg_graphs(row["id"], area_keys)
 
 
 def peg_graph(row: dict[str, Any]) -> TraversalGraph:
+    """Return the local (same-room) traversal witness for peg target *row*."""
     return room_traversal_graph(row["id"], "local")
 
 
@@ -109,6 +112,7 @@ def peg_witness_graphs(
 def assignment_has_peg_witness(
     row: dict[str, Any], policy: SourcePolicy, *, advanced: bool = False, area_keys: bool = False,
 ) -> bool:
+    """Return True if *policy* statically satisfies at least one peg witness for *row*."""
     carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
     graphs = peg_witness_graphs(row, area_keys, advanced=advanced)
     return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
@@ -117,6 +121,7 @@ def assignment_has_peg_witness(
 
 
 def install_peg_rules(world: Any) -> None:
+    """Install source-backed peg access rules and exit dependencies across ``PEG_ROUTES``."""
     from worlds.generic.Rules import add_rule
 
     raw_policy = getattr(world, "_enemy_copy_ability_policy", None)

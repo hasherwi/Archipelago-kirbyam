@@ -489,6 +489,7 @@ class KirbyAmPatchExtension(APPatchExtension):
 
     @staticmethod
     def validate_room16_timer_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Room 16 switch-timer ABI."""
         return _validate_base_abi(rom, "room16_timer")
 
     @staticmethod
@@ -498,6 +499,7 @@ class KirbyAmPatchExtension(APPatchExtension):
 
     @staticmethod
     def validate_statue_seed_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the statue-room seed ABI."""
         return _validate_base_abi(rom, "statue_seed")
 
     @staticmethod
@@ -507,6 +509,7 @@ class KirbyAmPatchExtension(APPatchExtension):
 
     @staticmethod
     def validate_candy912_fuse_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Candy room 912 fuse hook."""
         return _validate_base_abi(rom, "candy912_fuse")
 
     @staticmethod
@@ -595,14 +598,17 @@ def _install_base_rom(destination: Path, selected: Path, contents: bytes) -> Non
 
 
 class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
+    """AP procedure patch container producing a seeded KirbyAM ``.gba`` ROM."""
+
     game = "Kirby & The Amazing Mirror"
-    # Calculated with PowerShell Command:
-    # Get-FileHash "D:\\...\\Kirby & The Amazing Mirror (USA).gba" -Algorithm MD5
-    hash = DEFAULT_ROM_PROFILE.provenance.md5  # md5 hash of base USA rom
+    hash = DEFAULT_ROM_PROFILE.provenance.md5  # MD5 digest of the canonical USA base ROM
     hashes: tuple[str, ...] = supported_rom_md5s()
     patch_file_ending = ".apkirbyam"
     result_file_ending = ".gba"
 
+    # Execution order matters: apply the regional bsdiff base first, verify every
+    # base ABI marker before seed mutations can mask missing hooks, scale HP tables
+    # and apply per-seed tokens, finalize header checksums, and re-verify Phone last.
     procedure = [
         ("apply_regional_base_patch", []),
         # Reject the base before later tokens can conceal a bad Phone config.
@@ -624,6 +630,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
     ]
 
     def read_contents(self, opened_zipfile: ZipFile) -> dict[str, Any]:
+        """Load the patch manifest and require an exact match against ``procedure``."""
         manifest = super().read_contents(opened_zipfile)
         expected = [[step, args] for step, args in type(self).procedure]
         if manifest.get("procedure") != expected:
@@ -632,6 +639,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
 
     @classmethod
     def get_source_data(cls) -> bytes:
+        """Read, hash-validate, and optionally prompt for a supported regional base ROM."""
         import settings
         import Utils
 
@@ -676,6 +684,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
 
 def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
                  filled_locations: Iterable["Location"] = ()) -> None:
+    """Serialize all per-seed ROM writes, auth token, and enemy HP multipliers into *patch*."""
     from .phone_traversal import validate_phone_profile
     validate_phone_profile(world, require_policy=True)
     config = PHONE_ENABLED_CONFIG

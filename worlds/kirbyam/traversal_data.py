@@ -115,6 +115,8 @@ def _expand_room_source_sets(
 
 
 def _bind_inventory_source_identities(sources: list[Any]) -> None:
+    # Exclusive generation groups map every alternative inventory_id onto one
+    # shared consumption identity so mutually exclusive spawns cannot double-count supply.
     physical_identities: dict[str, str] = {}
     identity_placements: dict[str, str] = {}
     prototype_instance_modes: dict[str, bool] = {}
@@ -289,6 +291,10 @@ def _validate_live_statue_carry(graph: TraversalGraph, ability: str, *, target: 
 def _conditional_activation_valid(
     row: Mapping[str, Any], profile: Mapping[str, Any], condition: Mapping[str, Any], verify_grant: Any,
 ) -> bool:
+    # Validate the 7 admitted conditional activation schemas:
+    # (1) missing-source minor check fallback, (2) source-policy key/mode override,
+    # (3) fixed-source mode scope, (4) Room 16 stock fire policy, (5) Room 16 live statue,
+    # (6) exact live-statue fixture profile, (7) exact SHA-pinned source fixture profile.
     keys = set(condition)
     if keys == {"physical_minor_check", "reviewed_source"}:
         return (
@@ -546,6 +552,7 @@ def _validate_source_condition(condition: Any) -> None:
 
 
 def _validate_normal_target_invariants(row: Mapping[str, Any]) -> None:
+    """Pin exact compartment topology for atomic Normal-capability targets (normal_815, normal_534)."""
     if row.get("id") == "normal_815_vitality":
         owner = "REGION_OLIVE_OCEAN/ROOM_6_CHEST_1"
         prefix = "normal_815_vitality:"
@@ -601,6 +608,7 @@ def _validate_normal_target_invariants(row: Mapping[str, Any]) -> None:
 
 
 def _validate_mirra_and_master_invariants(row: Mapping[str, Any]) -> None:
+    """Pin exact compartment topology for bespoke Mirra puff and Central Master routes."""
     from .master_source import MASTER719_CAPABILITY
 
     if any(route.get("capability") == MASTER719_CAPABILITY
@@ -707,11 +715,13 @@ def room_traversal_target(target_id: str) -> dict[str, Any]:
 
 
 def room_traversal_targets(kind: str) -> tuple[dict[str, Any], ...]:
+    """Return all validated room traversal target rows of category *kind*."""
     return tuple(row for row in _room_catalog()[0] if row["kind"] == kind)
 
 
 @lru_cache(maxsize=None)
 def room_traversal_graph(target_id: str, witness: str, area_keys: bool = False) -> TraversalGraph:
+    """Compile and cache named *witness* on room traversal *target_id*."""
     row = room_traversal_target(target_id)
     _, source_sets, graph_parts = _room_catalog()
     return compile_room_graph(row["graphs"][witness], source_sets, area_keys=area_keys, graph_parts=graph_parts,

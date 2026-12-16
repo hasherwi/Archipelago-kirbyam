@@ -12,6 +12,7 @@ OUTPUT = Path(__file__).with_name("statue_logo.h")
 
 
 def render() -> str:
+    """Quantize Archipelago's icon into a 16x16 4bpp ``statue_logo.h`` C array."""
     original = Image.open(SOURCE).convert("RGBA")
     colors = [(*original.getpixel(point)[:3], index) for point, index in
               (((256, 57), 12), ((100, 135), 4), ((405, 135), 13),

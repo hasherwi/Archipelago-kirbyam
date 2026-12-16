@@ -1,3 +1,5 @@
+"""Fenced mailbox item-delivery protocol, receipt journal integration, and burst loop."""
+
 from __future__ import annotations
 
 import asyncio
@@ -75,6 +77,11 @@ class DeliveryContext:
     counter_addr: int | None
     id_addr: int
     player_addr: int
+
+
+# --------------------------
+# Session handshake and mailbox state snapshot
+# --------------------------
 
 
 def _session_signature(client: Any, ctx: Any) -> tuple[Any, Any]:
@@ -163,6 +170,11 @@ def _reconcile_rom_counter(client: Any, ctx: Any, snapshot: MailboxSnapshot) -> 
     if rom_count is not None:
         _update_counter_ahead_status(client, ctx, rom_count)
     return counter_regressed
+
+
+# --------------------------
+# Counter reconciliation and receipt journaling
+# --------------------------
 
 
 def _update_counter_ahead_status(client: Any, ctx: Any, rom_count: int) -> None:
@@ -324,6 +336,11 @@ async def _maybe_rewind_history(
     client._delivery_retry_not_before = 0.0
     client._delivery_payload_stall_warned = False
     await client._persist_u32(ctx, "delivered_item_index", client._delivered_item_index)
+
+
+# --------------------------
+# Timeout diagnostics and un-redeliverable item skipping
+# --------------------------
 
 
 def _compute_timeout_reason(
@@ -585,6 +602,11 @@ async def _skip_malformed_or_acked_item(
     return False, False, item_fields
 
 
+# --------------------------
+# Special transient items and progress fencing
+# --------------------------
+
+
 async def _prepare_teleport_offer(
     client: Any,
     ctx: Any,
@@ -734,6 +756,11 @@ async def _write_progress_offer(
     if not _offer_still_current(client, ctx, dctx, delivery_index, item_obj, check_history_ready=True):
         return False, progress_fence
     return True, progress_fence
+
+
+# --------------------------
+# Precollect fast-advance and mailbox offer assembly
+# --------------------------
 
 
 async def _run_fast_precollect_advance(
@@ -927,6 +954,11 @@ async def _dispatch_offer_write(
     return True, []
 
 
+# --------------------------
+# Delivery step orchestration
+# --------------------------
+
+
 async def _open_delivery_step(client: Any, ctx: Any) -> DeliveryContext | None:
     if not await client._start_inventory_cursor_ready(ctx) or not client._prepare_receipts(ctx):
         return None
@@ -991,6 +1023,11 @@ async def deliver_items_step(
         allow_new_writes=allow_new_writes, allow_starting_abilities=allow_starting_abilities,
     )
     return made_progress or offered, snapshot.current_frame, mailbox_acked
+
+
+# --------------------------
+# Bounded gameplay burst delivery
+# --------------------------
 
 
 def _has_delivery_backlog(client: Any, ctx: Any) -> bool:

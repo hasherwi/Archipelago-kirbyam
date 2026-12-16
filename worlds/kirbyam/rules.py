@@ -4,27 +4,19 @@
 
 """Logic rules for Kirby & The Amazing Mirror.
 
-This implementation is intentionally minimal while the world data model and
-client/ROM integration are still in flux.
-
-Current rules:
-    - Access to the area graph starts from REGION_GAME_START, which feeds Rainbow
-      Route; area-to-area hub exits require the corresponding Hub Connection item.
-    - Access to the Dimension Mirror region from Rainbow Route requires collecting
-            all 8 Mirror Shards (implemented as 8 progression items).
-        - Within the Dimension Mirror:
-            * Defeat Dark Meta Knight (Dimension Mirror) is an event available once
-                the region is entered (no additional items required beyond the shards gate).
-            * Defeat Dark Mind goal location requires: all 8 shards + DMK event.
-        - Completion conditions:
-            * Dark Mind: collect Defeat Dark Mind.
-            * Defeat Any Area Boss: collect Defeat Any Area Boss.
-            * Defeat Area Boss: collect Defeat Area Boss after the selected boss
-              defeat location becomes reachable.
-
-Goals are locked addressless AP events for generation. The client sends
-CLIENT_GOAL after the selected runtime predicate passes; full completion also
-requires acknowledgements for its physical checks.
+Installs completion conditions and region/location access predicates in ``set_rules``:
+    - Starting mirror and directed Area Key entrance gates.
+    - Dimension Mirror ingress gates (8 Mirror Shards by default, or Area Boss
+      defeats when ``goal`` is an Area Boss mode with ``require_dark_mind``).
+    - Compact room requirements (Normal movement tokens, Lever Walls, and
+      non-overlaid room/location prerequisites, with ability tokens stripped on
+      surfaces owned by source-backed traversal overlays).
+    - Post-clear Central Master Sword return rule and specialized traversal
+      overlays in fixed order: Mini, Peg, Wheel, Extra Targets (plus Phone
+      alternative switches), and Phone cooperation / Heave-Ho Hammer.
+    - Completion condition over the selected locked goal event across all 6
+      supported goal modes (Dark Mind, 100% Completion, Clear Goal Rooms,
+      Defeat Any Area Boss, Defeat Area Boss, and Defeat a Number of Area Bosses).
 """
 
 from __future__ import annotations
@@ -227,6 +219,7 @@ def can_complete_dark_mind_sequence(
 
 
 def install_central_return_rule(world: KirbyAmWorld) -> None:
+    """Gate ``CENTRAL_RETURN_EVENT`` on ``can_complete_dark_mind_sequence``."""
     from .master_source import CENTRAL_RETURN_EVENT
 
     # Missing declared event is a schema defect, not an optional goal.
@@ -381,6 +374,7 @@ def _compile_goal_requirements(world: KirbyAmWorld, goal_value: int):
 
 
 def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
+    """Install all completion, gate, room, and traversal overlay rules for *world*."""
     # Completion condition
     selected_goal = require_supported_goal(world.options.goal.value)
     goal_label = _GOAL_LOCATION_LABELS[selected_goal]
@@ -388,6 +382,8 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
     bosses_are_events = area_boss_dark_mind_mode(selected_goal, _require_dark_mind_option(world))
     shard_gate_rule = _dimension_mirror_gate_rule(world, selected_goal)
 
+    # Forbid random placement of Mirror Shards on fillable BOSS_DEFEAT checks
+    # so vanilla boss shard locking stays unambiguous.
     item_name_groups = getattr(world, "item_name_groups", {})
     shard_items = resolve_item_group(item_name_groups, "Shards", default=_SHARD_ITEM_LABELS)
     get_locations = getattr(world.multiworld, "get_locations", None)
@@ -447,8 +443,8 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
             applied_area_key_gates,
         )
 
-    # Preserve the shard requirement on every graph ingress into the Dimension
-    # Mirror, not just the coarse Rainbow Route /MAIN edge.
+    # Gate every ingress into the Dimension Mirror on either the 8 Mirror Shards
+    # or the Area Boss objective (when require_dark_mind is active).
     dimension_mirror_gates = dimension_mirror_entrance_names()
     if not dimension_mirror_gates:
         raise ValueError(
@@ -466,6 +462,8 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
             ) from exc
         add_rule(entrance, shard_gate_rule)
         if bosses_are_events:
+            # Area Boss events live in boss parent regions; register indirect links
+            # so AP re-evaluates Dimension Mirror access when a boss becomes reachable.
             for boss_region_name in _BOSS_PARENT_REGIONS:
                 world.multiworld.register_indirect_condition(
                     world.multiworld.get_region(boss_region_name, world.player),
@@ -480,6 +478,8 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
     )
 
     # Apply compact room-edge and location requirements after region creation.
+    # For overlaid surfaces, strip legacy/pending ability tokens while keeping
+    # orthogonal Lever Wall and Hub Connection terms intact before add_rule.
     overlaid_surfaces = (_overlaid_surface_identities()
                          if isinstance(getattr(world, "_enemy_copy_ability_policy", None), dict)
                          else frozenset())
@@ -542,6 +542,8 @@ def set_rules(world: KirbyAmWorld) -> None:  # noqa: C901
         applied_room_requirements,
     )
 
+    # Install source-backed traversal overlays in fixed order (Phone switch
+    # alternatives are folded inside install_extra_traversal_rules).
     install_central_return_rule(world)
 
     from .mini_traversal import install_mini_rules

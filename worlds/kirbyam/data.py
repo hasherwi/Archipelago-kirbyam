@@ -1,8 +1,8 @@
 """
-Pulls data from JSON files in worlds/kirbyam/data/ into classes.
+Pulls static game data from JSON files in ``worlds/kirbyam/data/`` into typed models.
 
-This module is intentionally "Kirby-first" and avoids Pokemon Emerald assumptions.
-Authored AP identities and region ownership are validated before use.
+All authored AP identities, item/location catalogs, and region ownership are
+validated at import time when the singleton ``data`` container initializes.
 """
 from __future__ import annotations
 
@@ -89,6 +89,7 @@ _NUMERIC_ROOM_CODE_PATTERN = re.compile(r"^(\d+)(?:_(.+))?$")
 
 
 def load_json_data(data_name: str) -> list[Any] | dict[str, Any]:
+    """Load and parse UTF-8-SIG JSON from ``worlds/kirbyam/data/<data_name>``."""
     raw = pkgutil.get_data(__name__, "data/" + data_name)
     if raw is None:
         raise FileNotFoundError(f"Missing data file: worlds/kirbyam/data/{data_name}")
@@ -399,6 +400,8 @@ def normalize_gba_rom_address(value: int) -> int:
 
 
 class LocationCategory(IntEnum):
+    """Location check families; integer values are ABI-coupled to ``reward_art_config``."""
+
     SHARD = 0
     GOAL = 1
     BOSS_DEFEAT = 2
@@ -414,6 +417,8 @@ class LocationCategory(IntEnum):
 
 
 class ItemData(NamedTuple):
+    """Validated ``items.json`` item definition."""
+
     label: str
     item_id: int
     classification: ItemClassification
@@ -423,10 +428,8 @@ class ItemData(NamedTuple):
 
 
 class LocationData(NamedTuple):
-    """
-    "address" here is an AP location address/ID (the thing sent in LocationChecks), not a ROM pointer.
-    If you later need ROM pointers, add a separate field like rom_address/ram_address.
-    """
+    """Validated location record linking an AP ``location_id`` to category and optional ROM offset."""
+
     name: str
     label: str
     parent_region: str
@@ -443,6 +446,8 @@ class LocationData(NamedTuple):
 
 
 class EventData(NamedTuple):
+    """Addressless region progression event, optionally tied to a Big Switch check."""
+
     name: str
     parent_region: str
     source_check: str | None = None
@@ -450,6 +455,8 @@ class EventData(NamedTuple):
 
 @dataclass
 class RegionData:
+    """Normalized region graph definition loaded from ``data/regions/*.json``."""
+
     name: str
     exits: list[str]
     exit_requirements: dict[str, Any]
@@ -478,6 +485,7 @@ class AuthoredRoom(NamedTuple):
     visit_bit_index: int | None
 
     def slot_data(self) -> dict[str, Any]:
+        """Serialize physical room fields exposed to client/tracker ``slot_data``."""
         return {
             "label": self.label,
             "exits": list(self.exits),
@@ -974,6 +982,7 @@ def _init() -> None:
                 data, region_name, region_def, authored_rooms, logical_region_names, claimed_locations
             )
 
+    # Pass 1: attach locations whose parent_region is a top-level authored region.
     _claim_locations_from_parent_regions(data, claimed_locations)
     for region in data.regions.values():
         region.locations.sort()
@@ -984,6 +993,7 @@ def _init() -> None:
             raise ValueError(
                 f"KirbyAM location {loc_key!r} in locations.json references unknown parent_region {parent!r}"
             )
+    # Pass 2: attach locations whose parent_region is a __LOGIC__ subregion created above.
     _claim_locations_from_parent_regions(data, claimed_locations)
     _attach_room_sanity_regions(
         data, merged_regions, logical_subregions_by_parent, logical_region_names, claimed_locations
@@ -1088,5 +1098,6 @@ def validate_check_placement(catalog: KirbyAmData) -> None:
         formatted_region_owners[formatted] = region_name
 
 
+# Eager import-time initialization ensures every consumer shares one validated immutable catalog.
 data = KirbyAmData()
 _init()

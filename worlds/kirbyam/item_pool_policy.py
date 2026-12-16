@@ -10,6 +10,8 @@ from .data import LocationCategory, data, load_json_data
 
 @dataclass(frozen=True)
 class ItemPoolPolicy:
+    """Validated pool weights, conditional exclusions, and vanilla shard bindings."""
+
     weighted_filler: tuple[tuple[int, int], ...]
     filler_exclusions: Mapping[str, frozenset[int]]
     trap_exclusions: Mapping[str, frozenset[int]]
@@ -18,28 +20,34 @@ class ItemPoolPolicy:
 
     @property
     def filler_labels(self) -> tuple[str, ...]:
+        """Catalog labels for all configured filler items in policy order."""
         return tuple(data.items[code].label for code, _ in self.weighted_filler)
 
     @property
     def filler_weights_by_label(self) -> dict[str, int]:
+        """Mapping from filler label to positive generation weight."""
         return {data.items[code].label: weight for code, weight in self.weighted_filler}
 
     @property
     def shard_codes(self) -> tuple[int, ...]:
+        """Ordered AP item IDs for the eight vanilla Mirror Shards."""
         return tuple(code for _, code in self.vanilla_boss_shards)
 
     @property
     def shard_labels(self) -> tuple[str, ...]:
+        """Ordered item labels for the eight vanilla Mirror Shards."""
         return tuple(data.items[code].label for code in self.shard_codes)
 
     @property
     def weighted_item_codes(self) -> frozenset[int]:
+        """Item IDs excluded from fixed non-filler construction (filler and traps)."""
         return frozenset(code for code, _ in self.weighted_filler) | frozenset(
             code for code, item in data.items.items() if item.classification == ItemClassification.trap
         )
 
     def filler_for(self, *, maximum_health_is_one: bool,
                    no_extra_lives: bool) -> tuple[tuple[str, ...], tuple[int, ...]]:
+        """Return active filler ``(labels, weights)`` filtered by health/extra-life options."""
         excluded = self._active_exclusions(
             self.filler_exclusions, maximum_health_is_one=maximum_health_is_one, no_extra_lives=no_extra_lives,
         )
@@ -51,6 +59,7 @@ class ItemPoolPolicy:
 
     def traps_for(self, *, minimum_health_is_one: bool, no_extra_lives: bool,
                   player_excluded_labels: set[str]) -> tuple[str, ...]:
+        """Return eligible trap labels in catalog order after option and YAML exclusions."""
         excluded = self._active_exclusions(
             self.trap_exclusions, minimum_health_is_one=minimum_health_is_one, no_extra_lives=no_extra_lives,
         )
@@ -94,6 +103,7 @@ def _exclusions(raw: object, fields: set[str], valid_ids: set[int] | frozenset[i
 
 
 def parse_item_pool_policy(raw: object) -> ItemPoolPolicy:
+    """Validate schema-1 ``item_pool_policy.json`` and construct an immutable policy."""
     if not isinstance(raw, dict) or type(raw.get("schema")) is not int or raw["schema"] != 1 or raw.keys() != {
         "schema", "weighted_filler", "filler_exclusions", "trap_exclusions",
         "pool_exclusions", "vanilla_boss_shards",

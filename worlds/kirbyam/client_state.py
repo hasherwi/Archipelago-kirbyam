@@ -1,3 +1,5 @@
+"""Grouped mutable client state containers and attribute-forwarding descriptors."""
+
 from __future__ import annotations
 
 from collections import deque
@@ -95,6 +97,7 @@ class ClientSessionState:
     debug_logging_enabled: bool = False
 
     def reset_reconnect_baselines(self) -> None:
+        """Reset volatile emulator-handshake baselines when reconnecting to a slot."""
         self.curated_color_rom_confirmed = None
         self.last_runtime_gate_reason = None
         self.last_local_alive_state = None
@@ -139,6 +142,7 @@ class ClientDeliveryState:
     delivery_timeout_last_reason: str = ""
 
     def reset_reconnect_baselines(self) -> None:
+        """Clear connection-scoped delivery counters and cached bitfields on reconnect."""
         self.delivery_counter_ahead_fallback_active = False
         self.delivery_counter_ahead_resume_logged = False
         self.delivery_timeout_total = 0
@@ -200,6 +204,7 @@ class ClientPollState:
     challenge_runtime_config_revalidate_counter: int = 0
 
     def reset_reconnect_baselines(self) -> None:
+        """Reset all WRAM polling baselines, cached buffers, and config signatures."""
         self.last_native_room_id = None
         self.last_sent_room_update_native_room_id = None
         self.room_transition_color_last_native_room_id = None
@@ -235,12 +240,15 @@ class ClientPollState:
 
 
 def session_field(name: str) -> StateField[Any]:
+    """Bind a descriptor attribute to ``client._session.<name>``."""
     return StateField("_session", name, ClientSessionState)
 
 
 def delivery_field(name: str) -> StateField[Any]:
+    """Bind a descriptor attribute to ``client._delivery.<name>``."""
     return StateField("_delivery", name, ClientDeliveryState)
 
 
 def poll_field(name: str) -> StateField[Any]:
+    """Bind a descriptor attribute to ``client._poll.<name>``."""
     return StateField("_poll", name, ClientPollState)

@@ -1,4 +1,13 @@
 # mypy: ignore-errors
+"""BizHawk and mGBA client integration for Kirby & The Amazing Mirror.
+
+``KirbyAmClient`` coordinates emulator attachment, ROM/slot validation,
+fenced WRAM reads/writes (via :mod:`.runtime_session`), mailbox item delivery
+(:mod:`.client_delivery`), polling/deduplication (:mod:`.client_polling`),
+receipt journaling (:mod:`.receipts`), and chat command status helpers
+(:mod:`.client_commands`), with connection-scoped state held in containers
+defined in :mod:`.client_state`.
+"""
 # TODO(typing): keep mypy enabled for CI overall while this legacy client module
 # is incrementally migrated from dynamic AP/BizHawk structures to strict types.
 
@@ -383,6 +392,8 @@ def _is_exact_minor_chest_location(loc) -> bool:
 
 
 class KirbyAmClient(BizHawkClient):
+    """Archipelago BizHawk/mGBA client handling KirbyAM ROM validation, polling, and delivery."""
+
     game = "Kirby & The Amazing Mirror"
     system = "GBA"
     patch_suffix = ".apkirbyam"
@@ -502,6 +513,7 @@ class KirbyAmClient(BizHawkClient):
         self._delivery = ClientDeliveryState()
 
     def initialize_client(self) -> None:
+        """Reset per-session state containers and precompute location/bitfield lookup tables."""
         old_journal = getattr(self, "_receipt_journal", None)
         if old_journal is not None:
             old_journal.close()
@@ -533,7 +545,7 @@ class KirbyAmClient(BizHawkClient):
             for location_id in location_ids
         }
 
-        # Major chest bitfield -> location IDs (MAJOR_CHEST category; polled from major_chest_flags)
+        # Map chest bitfield -> location IDs (MAP_CHEST category; polled from major_chest_flags)
         # Bit N corresponds to area ID N in enum AreaId (e.g. bit 3 = AREA_CABBAGE_CAVERN).
         self._major_chest_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.MAP_CHEST)
 
@@ -1417,6 +1429,10 @@ class KirbyAmClient(BizHawkClient):
             self._receipt_failure(f"receipt journal unavailable ({exc})")
             return False
 
+    # --------------------------
+    # ROM profile and receipt helpers
+    # --------------------------
+
     def _active_rom_profile(self, ctx: Any = None) -> RomProfile:
         candidate = getattr(ctx, "kirbyam_rom_profile", None)
         if isinstance(candidate, RomProfile):
@@ -1676,8 +1692,12 @@ class KirbyAmClient(BizHawkClient):
                 exc_info=True,
             )
 
+    # --------------------------
+    # ROM validation, authentication, and main watcher loop
+    # --------------------------
+
     async def validate_rom(self, ctx: "BizHawkClientContext") -> bool:
-        """Validate ROM is Kirby & The Amazing Mirror and initialize client."""
+        """Validate ROM header/profile match, bind RomProfile, and initialize client state."""
         async def _fail(reason: str, popup_message: str | None = None) -> bool:
             if popup_message is not None and getattr(self, "_last_validation_failure_reason", None) != reason:
                 await self._display_client_message(ctx, popup_message)
@@ -1831,10 +1851,7 @@ class KirbyAmClient(BizHawkClient):
         return True
 
     async def set_auth(self, ctx: "BizHawkClientContext") -> None:
-        """
-        Read the per-seed auth token from ROM and use it to authenticate.
-        Requires addresses.json to define rom.gArchipelagoInfo (16 bytes).
-        """
+        """Read the per-seed 16-byte auth token at the active RomProfile offset and set ``ctx.auth``."""
         import base64
         from worlds._bizhawk.context import AuthStatus
 
@@ -1980,7 +1997,7 @@ class KirbyAmClient(BizHawkClient):
             return False
 
     async def game_watcher(self, ctx: "BizHawkClientContext") -> None:
-        """Main watcher loop: polls locations, delivers items, reports goal."""
+        """Main emulator watcher tick: sync config, poll checks, deliver items, and report goals."""
 
         # Only run when connected and slot_data is ready
         if not self._server_session_ready(ctx):
@@ -2214,6 +2231,10 @@ class KirbyAmClient(BizHawkClient):
             return
         finally:
             runtime.active_poll.reset(token)
+
+    # --------------------------
+    # Runtime configuration and gameplay mode sync
+    # --------------------------
 
     async def _sync_death_link_setting(self, ctx: "BizHawkClientContext") -> None:
         """Mirror slot_data death_link into AP DeathLink tag state with de-dupe."""
@@ -2695,6 +2716,10 @@ class KirbyAmClient(BizHawkClient):
             (no_extra_lives_addr, no_extra_lives.to_bytes(4, "little"), "System Bus"),
         ])
         self._last_challenge_runtime_config_signature = signature
+
+    # --------------------------
+    # DeathLink synchronization
+    # --------------------------
 
     def _load_death_link_flavor_templates(self) -> list[str]:
         """Load outgoing DeathLink flavor text templates from data file."""
@@ -4951,6 +4976,7 @@ class KirbyAmClient(BizHawkClient):
         self._goal_reported = True
 
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
+        """Handle AP server packets (Connected, ReceivedItems, RoomUpdate) and update client state."""
         if cmd == "Connected":
             self._received_item_history = None
             self._goal_reported = False

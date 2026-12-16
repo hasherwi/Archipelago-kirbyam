@@ -1,7 +1,13 @@
 .syntax unified
 .thumb
 
-/* Regional native Thumb addresses & displaced-prologue resume targets. */
+/*
+ * Thumb-1 entry hooks and long-branch trampolines into primary (.text) and
+ * extended (.aphub / .apcolors) C payload handlers. All ASM entry wrappers
+ * must preserve caller-live registers, flags, and 4-byte SP alignment
+ * required by displaced prologues/callsites.
+ * Regional native Thumb addresses & displaced-prologue resume targets:
+ */
 .include "generated_rom_symbols.inc"
 
 .global ap_hook_entry

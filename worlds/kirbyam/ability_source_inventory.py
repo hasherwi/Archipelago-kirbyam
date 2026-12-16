@@ -105,6 +105,7 @@ def _validate_encounter_links(payload: Mapping[str, Any], records: Mapping[str, 
 
 @lru_cache(maxsize=1)
 def source_inventory() -> Mapping[str, Mapping[str, Any]]:
+    """Load, audit, and index all physical ability sources by ``id``."""
     payload = _inventory_payload()
     records = (payload['placements'] + payload['generated_statue_slots']
                + payload.get('spawner_outputs', []) + payload.get('encounter_sources', []))

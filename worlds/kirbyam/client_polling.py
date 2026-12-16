@@ -1,3 +1,5 @@
+"""WRAM bitfield check decoding, resend deduplication, and event ring cursor math."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence, Set as AbstractSet
@@ -67,6 +69,7 @@ class EventRingWindow:
 
     @property
     def sequences(self) -> range:
+        """Half-open ``range(start, end)`` of unread ring sequence numbers."""
         return range(self.start, self.end)
 
 

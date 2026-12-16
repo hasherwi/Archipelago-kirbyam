@@ -1,3 +1,5 @@
+"""Pure status/diagnostic formatting helpers for KirbyAM client chat commands."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
