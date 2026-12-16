@@ -90,7 +90,7 @@ def launch_mgba_client(*args: str) -> None:
 # Opt-in component: do not take over .apkirbyam's existing BizHawk association.
 components.append(Component("KirbyAM mGBA Client", func=launch_mgba_client,
                             component_type=Type.CLIENT,
-                            description="Connect KirbyAM through standalone mGBA (candidate integration)."))
+                            description="Connect KirbyAM through standalone mGBA."))
 
 
 class KirbyAmWebWorld(WebWorld):

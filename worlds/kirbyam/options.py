@@ -437,7 +437,7 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     If you start from the generated weighted template, replace the entire
     `starting_kirby_color` weight mapping with that one line.
 
-    Set to `random_color_per_room` to randomize Kirby's color everytime you enter a new room.
+    Set to `random_color_per_room` to randomize Kirby's color every time you enter a new room.
     """
         % kirby_color_names_for_docs()
     )

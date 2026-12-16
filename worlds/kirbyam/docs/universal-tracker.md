@@ -65,7 +65,7 @@ upstream UT tests. Without an installed `worlds.tracker`, the latter are skipped
 With the pinned upstream source installed they execute actual `TrackerCore`
 initialization, `Generate`/`Main` generation, slot JSON serialization, YAML-less
 regeneration, progression-sphere comparisons, received-item history, checked
-location filtering and reconnect/replay. Source cases cover all four goals,
+location filtering and reconnect/replay. Source cases cover all six goals (five in `test_universal_tracker.py` plus `clear_goal_rooms` in `test_v1_goals.py`),
 Area Keys on/off, RoomSanity on/off, ability policies off/shuffled/live-random,
 resolved random options, graph topology and incremental progression inventories.
 
