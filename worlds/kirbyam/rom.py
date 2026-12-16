@@ -73,7 +73,13 @@ from .phone_protocol import (
 from .retain_ability import (
     RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET, retain_ability_config_bytes,
 )
-from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
+from .reward_art_config import (
+    REWARD_ART_CONFIG_EMPTY,
+    REWARD_ART_CONFIG_ROM_OFFSET,
+    REWARD_ART_CONFIG_SIZE,
+    build_reward_art_config,
+    relocate_reward_art_config,
+)
 from .rom_profile import (
     DEFAULT_ROM_PROFILE,
     RomProfile,
@@ -308,6 +314,8 @@ def _apply_relocated_token(
         return
     if token_type == APTokenTypes.WRITE:
         dst = _translate_canonical_offset(offset, len(data_bytes), profile)
+        if offset == REWARD_ART_CONFIG_ROM_OFFSET and len(data_bytes) == REWARD_ART_CONFIG_SIZE:
+            data_bytes = relocate_reward_art_config(data_bytes, profile)
         rom_data[dst:dst + len(data_bytes)] = data_bytes
         return
     raise ValueError(f"Unknown token type {token_type}")

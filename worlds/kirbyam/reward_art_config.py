@@ -8,7 +8,7 @@ from .data import LocationCategory, LocationData, data
 from .generated_hub_switch_contract import HUB_SWITCH_RUNTIME_AP_BIT_BY_LOCATION_KEY
 from .locations import KirbyAmLocation
 from .reward_art_types import RewardArt, reward_art_for_item
-from .rom_profile import DEFAULT_ROM_PROFILE
+from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile
 
 
 # Fixed append-only ROM window reserved by kirby_ap_payload/linker.ld.
@@ -51,6 +51,57 @@ def reward_art_location_key(location: LocationData) -> int | None:
         return None
     namespace = _CATEGORY_NAMESPACE_OVERRIDES.get(location.category, int(location.category))
     return (namespace << 24) | index
+
+
+def _minor_chest_offset_map(profile: RomProfile) -> dict[int, int]:
+    default_base = DEFAULT_ROM_PROFILE.linker.rom_base
+    target_base = profile.linker.rom_base
+    return {
+        canonical_ptr - default_base: regional_ptr - target_base
+        for canonical_ptr, regional_ptr in zip(
+            DEFAULT_ROM_PROFILE.minor_chest_source_ptrs,
+            profile.minor_chest_source_ptrs,
+            strict=True,
+        )
+    }
+
+
+def relocate_reward_art_config(config_bytes: bytes, profile: RomProfile) -> bytes:
+    """Translate canonical USA minor-chest reward-art keys onto *profile* and keep entries sorted."""
+    if profile.base_region == DEFAULT_ROM_PROFILE.region:
+        return config_bytes
+    if len(config_bytes) != REWARD_ART_CONFIG_SIZE or config_bytes[:4] != REWARD_ART_CONFIG_MAGIC:
+        raise ValueError("Invalid KirbyAM reward art config table")
+    count = struct.unpack_from("<I", config_bytes, 4)[0]
+    if not 0 <= count <= REWARD_ART_CONFIG_MAX_KEYS:
+        raise ValueError(f"Invalid KirbyAM reward art key count: {count}")
+    if count == 0:
+        return config_bytes
+
+    minor_namespace = int(LocationCategory.MINOR_CHEST)
+    offset_map = _minor_chest_offset_map(profile)
+    relocated: list[tuple[int, int]] = []
+    for index in range(count):
+        key = struct.unpack_from("<I", config_bytes, 8 + 4 * index)[0]
+        variant = config_bytes[REWARD_ART_CONFIG_VARIANT_OFFSET + index]
+        if (key >> 24) == minor_namespace:
+            canonical_offset = key & 0x00FFFFFF
+            regional_offset = offset_map.get(canonical_offset)
+            if regional_offset is None:
+                raise ValueError(
+                    f"Unmapped minor-chest reward art offset 0x{canonical_offset:06X} "
+                    f"for region {profile.region!r}"
+                )
+            key = (minor_namespace << 24) | regional_offset
+        relocated.append((key, variant))
+
+    relocated.sort(key=lambda entry: entry[0])
+    buffer = bytearray(REWARD_ART_CONFIG_EMPTY)
+    struct.pack_into("<I", buffer, 4, len(relocated))
+    for index, (key, variant) in enumerate(relocated):
+        struct.pack_into("<I", buffer, 8 + 4 * index, key)
+        buffer[REWARD_ART_CONFIG_VARIANT_OFFSET + index] = variant
+    return bytes(buffer)
 
 
 def build_reward_art_config(locations: Iterable[Location]) -> bytes:

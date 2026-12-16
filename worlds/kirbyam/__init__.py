@@ -167,6 +167,7 @@ class KirbyAmWorld(World):
     _pool_plando_counts: "PoolPlandoCounts | None" = None
     _deferred_tutorial_candidates: frozenset[str] = frozenset()
     _pool_plando_baseline: "PoolPlandoBaseline | None" = None
+    _validated_random_starting_ability_candidates: list[str] | None = None
 
     # Generation stages
     # Keep the historical public test-facing views derived from the policy.
@@ -418,11 +419,10 @@ class KirbyAmWorld(World):
         validate_tracker_data(slot_data)
         return slot_data
 
-    def _grant_random_starting_abilities(self) -> None:
+    def _resolve_random_starting_ability_candidates(self) -> list[str]:
         count = self.options.random_starting_abilities.value
-        self._random_starting_ability_items: tuple[str, ...] = ()
         if not count:
-            return  # Preserve the generation RNG stream when the option is disabled.
+            return []
         if not self._ability_gating_enabled():
             raise OptionError(f"KirbyAM ({self.player_name}): random_starting_abilities requires ability_gating.")
         reserved = {name for name, quantity in self.options.start_inventory.value.items() if quantity > 0}
@@ -436,6 +436,16 @@ class KirbyAmWorld(World):
                 f"but only {len(candidates)} distinct unlocks remain after explicit starting inventory "
                 "(including pooled starts) and pool-backed plando."
             )
+        return candidates
+
+    def _grant_random_starting_abilities(self) -> None:
+        count = self.options.random_starting_abilities.value
+        self._random_starting_ability_items: tuple[str, ...] = ()
+        if not count:
+            return  # Preserve the generation RNG stream when the option is disabled.
+        candidates = self._validated_random_starting_ability_candidates
+        if candidates is None:
+            candidates = self._resolve_random_starting_ability_candidates()
         self._random_starting_ability_items = tuple(self.random.sample(candidates, count))
         for name in self._random_starting_ability_items:
             self.push_precollected(self.create_item(name))
@@ -456,6 +466,7 @@ class KirbyAmWorld(World):
             validate_generation_options(self.options, self.player_name)
             validate_phone_profile(self)
             self._health_range()
+            self._validated_random_starting_ability_candidates = self._resolve_random_starting_ability_candidates()
         # Track generation start
         self._generation_start_time = time.time()
         log_generation_start(
@@ -621,16 +632,22 @@ class KirbyAmWorld(World):
                     self.push_precollected(self.create_item(RAINBOW_ROUTE_AREA_KEY_LABEL))
 
             if self._start_with_all_maps_enabled():
+                explicit_starting = getattr(getattr(self.options, "start_inventory", None), "value", {})
+                from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
                 map_items = [
                     item for item in kirby_data.items.values()
                     if "Maps" in item.tags
                 ]
+                precollected_maps = 0
                 for map_item in map_items:
-                    self.push_precollected(self.create_item(map_item.label))
+                    from_pool.pop(map_item.label, None)
+                    if explicit_starting.get(map_item.label, 0) <= 0:
+                        self.push_precollected(self.create_item(map_item.label))
+                        precollected_maps += 1
                 logger.info(
                     "[P%s] start_with_all_maps: precollected %s map item(s)",
                     self.player,
-                    len(map_items),
+                    precollected_maps,
                 )
 
             self._grant_random_starting_abilities()
@@ -1145,6 +1162,40 @@ class KirbyAmWorld(World):
         if any(world._pool_plando_counts for world in worlds):
             worlds[0]._pool_plando_baseline = capture_pool_plando_baseline(multiworld, cls.game)
 
+    def _count_early_reachable_checks(self, state: CollectionState) -> int:
+        player_locations = self.multiworld.get_locations(self.player)
+        state.sweep_for_advancements(locations=player_locations)
+        count = sum(
+            1 for location in player_locations
+            if location.address is not None and location.can_reach(state)
+        )
+        if getattr(self, "_starting_mirror_placeholder", None) is None:
+            return count
+
+        from .starting_mirror import TUTORIAL_WORLD_MAP_NAME, starting_mirror_candidates
+
+        tutorial_location = self.get_location(TUTORIAL_WORLD_MAP_NAME)
+        if not tutorial_location.can_reach(state):
+            return count
+
+        candidates = starting_mirror_candidates(True)
+        eligible = [name for name in candidates if name not in self.options.non_local_items.value]
+        configured_from_pool = pool_start_counts(self)
+        draw_candidates = [name for name in eligible if not configured_from_pool.get(name, 0)] or eligible
+        if not draw_candidates:
+            return count
+
+        candidate_counts: list[int] = []
+        for candidate in draw_candidates:
+            candidate_state = state.copy()
+            candidate_state.collect(self.create_item(candidate), prevent_sweep=True)
+            candidate_state.sweep_for_advancements(locations=player_locations)
+            candidate_counts.append(sum(
+                1 for location in player_locations
+                if location.address is not None and location.can_reach(candidate_state)
+            ))
+        return min(candidate_counts)
+
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():
             return
@@ -1156,13 +1207,7 @@ class KirbyAmWorld(World):
         # progression state) are part of the same graph used by fill.  Sweep
         # them before counting checks so the fallback decision cannot drift
         # from Archipelago's actual CollectionState semantics.
-        state.sweep_for_advancements(locations=self.multiworld.get_locations(self.player))
-        early_reachable_checks = [
-            location
-            for location in self.multiworld.get_locations(self.player)
-            if location.address is not None and location.can_reach(state)
-        ]
-        early_reachable_check_count = len(early_reachable_checks)
+        early_reachable_check_count = self._count_early_reachable_checks(state)
         self._early_reachable_check_count = early_reachable_check_count
 
         if early_reachable_check_count >= EARLY_REACHABLE_CHECK_THRESHOLD:

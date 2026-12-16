@@ -10046,6 +10046,426 @@
               ]
             }
           ]
+        },
+        {
+          "reason": "Fix v1.0.0 client bugs: /locations recursion, denied Area Key ROM read, EU/JP minor-chest ring pointers, mGBA base ROM CRC32 detection, burst spin & post-ACK safety checks, receipt error recovery, goal session reset, and trap display names.",
+          "previous_sha256": "0eb241fdaf6a17da04de298be8ebe600ef841189fc0735def6cf9f049dde9952",
+          "integrated_sha256": "efac838eae2b6beb243698f24478edd2cfdfa5077b0107ba85ab58cb161d81a0",
+          "reverse_slices": [
+            {
+              "start": 13,
+              "stop": 14,
+              "current": [
+                "from functools import lru_cache\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 26,
+              "stop": 28,
+              "current": [
+                "    RANDOM_TELEPORT_CONNECTION_BITS, RANDOM_TELEPORT_EPOCH_ADDR, RANDOM_TELEPORT_ITEM_ID, RANDOM_TELEPORT_ITEM_NAME,\n",
+                "    RANDOM_TELEPORT_NONCE_ADDR, RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET, teleport_nonce,\n"
+              ],
+              "main": [
+                "    RANDOM_TELEPORT_CONNECTION_BITS, RANDOM_TELEPORT_EPOCH_ADDR, RANDOM_TELEPORT_ITEM_ID, RANDOM_TELEPORT_NONCE_ADDR,\n",
+                "    RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET, teleport_nonce,\n"
+              ]
+            },
+            {
+              "start": 30,
+              "stop": 31,
+              "current": [
+                "    CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, NARCOLEPSY_ITEM_NAME, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET,\n"
+              ],
+              "main": [
+                "    CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET,\n"
+              ]
+            },
+            {
+              "start": 38,
+              "stop": 39,
+              "current": [
+                "    all_rom_profiles,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 40,
+              "stop": 41,
+              "current": [
+                "    load_rom_profile,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 107,
+              "stop": 134,
+              "current": [
+                "_SUPPORTED_ROM_CRC32S_LOWER = frozenset(\n",
+                "    profile.provenance.crc32.lower().zfill(8) for profile in all_rom_profiles()\n",
+                ")\n",
+                "\n",
+                "\n",
+                "def _is_unpatched_base_rom_hash(rom_hash: object) -> bool:\n",
+                "    if not isinstance(rom_hash, str):\n",
+                "        return False\n",
+                "    normalized = rom_hash.strip().lower()\n",
+                "    if normalized in _SUPPORTED_ROM_MD5S_LOWER:\n",
+                "        return True\n",
+                "    return 1 <= len(normalized) <= 8 and normalized.zfill(8) in _SUPPORTED_ROM_CRC32S_LOWER\n",
+                "\n",
+                "\n",
+                "@lru_cache(maxsize=16)\n",
+                "def _regional_minor_chest_source_ptr_to_canonical(region: str) -> dict[int, int]:\n",
+                "    profile = load_rom_profile(region)\n",
+                "    if profile.base_region == DEFAULT_ROM_PROFILE.region:\n",
+                "        return {}\n",
+                "    return {\n",
+                "        normalize_gba_rom_address(regional_ptr): normalize_gba_rom_address(canonical_ptr)\n",
+                "        for regional_ptr, canonical_ptr in zip(\n",
+                "            profile.minor_chest_source_ptrs,\n",
+                "            DEFAULT_ROM_PROFILE.minor_chest_source_ptrs,\n",
+                "            strict=True,\n",
+                "        )\n",
+                "    }\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 390,
+              "stop": 390,
+              "current": [],
+              "main": [
+                "    _base_cls = base_command_processor\n"
+              ]
+            },
+            {
+              "start": 399,
+              "stop": 407,
+              "current": [
+                "\n",
+                "    _base_locations = getattr(\n",
+                "        base_command_processor, \"_kirbyam_original__cmd_locations\",\n",
+                "        getattr(base_command_processor, \"_cmd_locations\", None),\n",
+                "    )\n",
+                "\n",
+                "    def _fallback_locations(processor) -> bool:\n",
+                "        return bool(_base_locations(processor)) if callable(_base_locations) else False\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 536,
+              "stop": 537,
+              "current": [
+                "            return _fallback_locations(self)\n"
+              ],
+              "main": [
+                "            return _base_cls._cmd_locations(self)\n"
+              ]
+            },
+            {
+              "start": 541,
+              "stop": 542,
+              "current": [
+                "            return _fallback_locations(self)\n"
+              ],
+              "main": [
+                "            return _base_cls._cmd_locations(self)\n"
+              ]
+            },
+            {
+              "start": 553,
+              "stop": 554,
+              "current": [
+                "            return _fallback_locations(self)\n"
+              ],
+              "main": [
+                "            return _base_cls._cmd_locations(self)\n"
+              ]
+            },
+            {
+              "start": 578,
+              "stop": 579,
+              "current": [
+                "            return _fallback_locations(self)\n"
+              ],
+              "main": [
+                "            return _base_cls._cmd_locations(self)\n"
+              ]
+            },
+            {
+              "start": 645,
+              "stop": 646,
+              "current": [
+                "            \"_kirbyam_original__cmd_locations\": _base_locations,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1711,
+              "stop": 1715,
+              "current": [
+                "    def _clear_transient_receipt_error(self) -> None:\n",
+                "        if self._receipt_error and self._receipt_error.startswith(\"receipt journal unavailable\"):\n",
+                "            self._receipt_error = None\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1736,
+              "stop": 1737,
+              "current": [
+                "                self._receipt_error = None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1740,
+              "stop": 1741,
+              "current": [
+                "            self._clear_transient_receipt_error()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1748,
+              "stop": 1749,
+              "current": [
+                "            self._clear_transient_receipt_error()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1768,
+              "stop": 1769,
+              "current": [
+                "            self._clear_transient_receipt_error()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2042,
+              "stop": 2043,
+              "current": [
+                "        if _is_unpatched_base_rom_hash(rom_hash):\n"
+              ],
+              "main": [
+                "        if isinstance(rom_hash, str) and rom_hash.lower() in _SUPPORTED_ROM_MD5S_LOWER:\n"
+              ]
+            },
+            {
+              "start": 2770,
+              "stop": 2771,
+              "current": [
+                "                        (room_props_addr + _ROOM_PROPS_DOORS_IDX_OFFSET, 2, \"ROM\"),\n"
+              ],
+              "main": [
+                "                        (room_props_addr + _ROOM_PROPS_DOORS_IDX_OFFSET, 2, \"System Bus\"),\n"
+              ]
+            },
+            {
+              "start": 3730,
+              "stop": 3734,
+              "current": [
+                "        if save_id > 2:\n",
+                "            return None\n",
+                "        if defeats is None:\n",
+                "            self._observed_area_boss_defeats = 0\n"
+              ],
+              "main": [
+                "        if save_id > 2 or defeats is None:\n"
+              ]
+            },
+            {
+              "start": 4079,
+              "stop": 4082,
+              "current": [
+                "        profile = self._active_rom_profile(ctx)\n",
+                "        regional_to_canonical = _regional_minor_chest_source_ptr_to_canonical(profile.region)\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 4089,
+              "stop": 4091,
+              "current": [
+                "                canonical_ptr = regional_to_canonical.get(source_ptr, source_ptr)\n",
+                "                location_id = self._minor_chest_location_id_by_source_ptr.get(canonical_ptr)\n"
+              ],
+              "main": [
+                "                location_id = self._minor_chest_location_id_by_source_ptr.get(source_ptr)\n"
+              ]
+            },
+            {
+              "start": 5115,
+              "stop": 5116,
+              "current": [
+                "        self._receipt_error = None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5152,
+              "stop": 5155,
+              "current": [
+                "        made_progress, current_frame, mailbox_acked = await self._deliver_items_step(\n",
+                "            ctx, allow_new_writes=True, offer_after_ack=False,\n",
+                "        )\n"
+              ],
+              "main": [
+                "        made_progress, current_frame, mailbox_acked = await self._deliver_items_step(ctx, allow_new_writes=True)\n"
+              ]
+            },
+            {
+              "start": 5183,
+              "stop": 5184,
+              "current": [
+                "                    await self._deliver_items_step(ctx, allow_new_writes=False, offer_after_ack=False)\n"
+              ],
+              "main": [
+                "                    await self._deliver_items_step(ctx, allow_new_writes=False)\n"
+              ]
+            },
+            {
+              "start": 5189,
+              "stop": 5190,
+              "current": [
+                "                    ctx, allow_new_writes=True, offer_after_ack=False,\n"
+              ],
+              "main": [
+                "                    ctx, allow_new_writes=True,\n"
+              ]
+            },
+            {
+              "start": 5204,
+              "stop": 5208,
+              "current": [
+                "                subframe_polls += 1\n",
+                "                if subframe_polls > _DELIVERY_BURST_MAX_SUBFRAME_POLLS:\n",
+                "                    break\n",
+                "                await asyncio.sleep(_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS)\n"
+              ],
+              "main": [
+                "                if elapsed_frames == 0:\n",
+                "                    subframe_polls += 1\n",
+                "                    if subframe_polls > _DELIVERY_BURST_MAX_SUBFRAME_POLLS:\n",
+                "                        break\n",
+                "                    await asyncio.sleep(_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS)\n"
+              ]
+            },
+            {
+              "start": 5210,
+              "stop": 5211,
+              "current": [
+                "                    ctx, allow_new_writes=True, offer_after_ack=False,\n"
+              ],
+              "main": [
+                "                    ctx, allow_new_writes=True,\n"
+              ]
+            },
+            {
+              "start": 5223,
+              "stop": 5231,
+              "current": [
+                "    async def _deliver_items_step(\n",
+                "        self,\n",
+                "        ctx: KirbyAmBizHawkClientContext,\n",
+                "        allow_new_writes: bool = True,\n",
+                "        *,\n",
+                "        allow_starting_abilities: bool = False,\n",
+                "        offer_after_ack: bool = True,\n",
+                "    ) -> tuple[bool, int | None, bool]:\n"
+              ],
+              "main": [
+                "    async def _deliver_items_step(self, ctx: KirbyAmBizHawkClientContext, allow_new_writes: bool = True,\n",
+                "                                  *, allow_starting_abilities: bool = False) -> tuple[bool, int | None, bool]:\n"
+              ]
+            },
+            {
+              "start": 5399,
+              "stop": 5400,
+              "current": [
+                "            self._receipt_error = None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5407,
+              "stop": 5414,
+              "current": [
+                "            delivered_fields = (\n",
+                "                self._extract_delivery_item_fields(ctx.items_received[delivered_index])\n",
+                "                if delivered_index < len(ctx.items_received) else None\n",
+                "            )\n",
+                "            delivered_is_trap = delivered_fields is not None and self._is_trap_item(delivered_fields[0])\n",
+                "            if (rom_received_count is None or not offer_after_ack or delivered_is_trap\n",
+                "                    or (self._death_link_enabled is True and self._incoming_death_link_pending)):\n"
+              ],
+              "main": [
+                "            if rom_received_count is None:\n"
+              ]
+            },
+            {
+              "start": 5701,
+              "stop": 5702,
+              "current": [
+                "                        (NARCOLEPSY_ROM_MARKER_OFFSET, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ITEM_NAME)\n"
+              ],
+              "main": [
+                "                        (NARCOLEPSY_ROM_MARKER_OFFSET, NARCOLEPSY_ROM_MARKER, \"Narcolepsy\")\n"
+              ]
+            },
+            {
+              "start": 5703,
+              "stop": 5704,
+              "current": [
+                "                        (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ITEM_NAME)\n"
+              ],
+              "main": [
+                "                        (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, \"Random Teleport\")\n"
+              ]
+            },
+            {
+              "start": 5850,
+              "stop": 5851,
+              "current": [
+                "            self._receipt_error = None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 6117,
+              "stop": 6117,
+              "current": [],
+              "main": [
+                "            await self._display_client_message(ctx, \"Goal complete\")\n"
+              ]
+            },
+            {
+              "start": 6119,
+              "stop": 6120,
+              "current": [
+                "            await self._display_client_message(ctx, \"Goal complete\")\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 6125,
+              "stop": 6130,
+              "current": [
+                "            self._goal_reported = False\n",
+                "            self._native_goal_signal_seen = False\n",
+                "            self._goal_target_trace_logged = False\n",
+                "            self._dark_mind_ready_notified_scope = None\n",
+                "            self._observed_area_boss_defeats = 0\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },

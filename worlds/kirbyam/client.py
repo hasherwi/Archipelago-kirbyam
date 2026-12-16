@@ -11,6 +11,7 @@ import time
 import json
 import sqlite3
 from collections import deque
+from functools import lru_cache
 from struct import unpack_from
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
@@ -23,11 +24,11 @@ from worlds._bizhawk.client import BizHawkClient
 from . import runtime_session as runtime
 from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, AREA_NAME_BY_ID
 from .random_teleport import (
-    RANDOM_TELEPORT_CONNECTION_BITS, RANDOM_TELEPORT_EPOCH_ADDR, RANDOM_TELEPORT_ITEM_ID, RANDOM_TELEPORT_NONCE_ADDR,
-    RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET, teleport_nonce,
+    RANDOM_TELEPORT_CONNECTION_BITS, RANDOM_TELEPORT_EPOCH_ADDR, RANDOM_TELEPORT_ITEM_ID, RANDOM_TELEPORT_ITEM_NAME,
+    RANDOM_TELEPORT_NONCE_ADDR, RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET, teleport_nonce,
 )
 from .receipts import (
-    CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET,
+    CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, NARCOLEPSY_ITEM_NAME, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET,
     ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,
 )
 from .receipt_sounds import ReceiptSounds
@@ -35,7 +36,9 @@ from .receipt_visuals import ReceiptVisuals
 from .rom_profile import (
     DEFAULT_ROM_PROFILE,
     RomProfile,
+    all_rom_profiles,
     game_code_requires_software_version_check,
+    load_rom_profile,
     load_rom_profile_by_game_code,
     supported_rom_md5s,
 )
@@ -102,6 +105,33 @@ _CHEST_RECOVERY_RECORDS = load_json_data("chest_recovery.json")["records"]
 EXPECTED_ROM_GAME_CODE = DEFAULT_ROM_PROFILE.provenance.game_code.lower()
 EXPECTED_ROM_MAKER_CODE = DEFAULT_ROM_PROFILE.provenance.maker_code
 _SUPPORTED_ROM_MD5S_LOWER = frozenset(md5.lower() for md5 in supported_rom_md5s())
+_SUPPORTED_ROM_CRC32S_LOWER = frozenset(
+    profile.provenance.crc32.lower().zfill(8) for profile in all_rom_profiles()
+)
+
+
+def _is_unpatched_base_rom_hash(rom_hash: object) -> bool:
+    if not isinstance(rom_hash, str):
+        return False
+    normalized = rom_hash.strip().lower()
+    if normalized in _SUPPORTED_ROM_MD5S_LOWER:
+        return True
+    return 1 <= len(normalized) <= 8 and normalized.zfill(8) in _SUPPORTED_ROM_CRC32S_LOWER
+
+
+@lru_cache(maxsize=16)
+def _regional_minor_chest_source_ptr_to_canonical(region: str) -> dict[int, int]:
+    profile = load_rom_profile(region)
+    if profile.base_region == DEFAULT_ROM_PROFILE.region:
+        return {}
+    return {
+        normalize_gba_rom_address(regional_ptr): normalize_gba_rom_address(canonical_ptr)
+        for regional_ptr, canonical_ptr in zip(
+            profile.minor_chest_source_ptrs,
+            DEFAULT_ROM_PROFILE.minor_chest_source_ptrs,
+            strict=True,
+        )
+    }
 _AUTH_TOKEN_SIZE = 16
 _START_INVENTORY_HISTORY_BIT = 1 << 31
 _BOSS_MIRROR_TABLE_PROBE_BYTES = 32
@@ -358,7 +388,6 @@ def _acknowledged_goal_game_count(ctx: KirbyAmBizHawkClientContext) -> int:
 
 
 def _build_kirbyam_command_processor(base_command_processor: type) -> type:
-    _base_cls = base_command_processor
     _base_toggle_text = getattr(
         base_command_processor, "_kirbyam_original__cmd_toggle_text",
         getattr(base_command_processor, "_cmd_toggle_text", None),
@@ -368,6 +397,14 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
         base_command_processor, "_kirbyam_original__cmd_missing",
         getattr(base_command_processor, "_cmd_missing", None),
     )
+
+    _base_locations = getattr(
+        base_command_processor, "_kirbyam_original__cmd_locations",
+        getattr(base_command_processor, "_cmd_locations", None),
+    )
+
+    def _fallback_locations(processor) -> bool:
+        return bool(_base_locations(processor)) if callable(_base_locations) else False
 
     def _cmd_missing(self, *filter_words: str) -> bool:
         """List missing checks, optionally filtered by a location name."""
@@ -497,12 +534,12 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
     def _cmd_locations(self) -> bool:
         """List active location names for the current KirbyAM seed when available."""
         if getattr(self.ctx, "game", None) != KirbyAmClient.game:
-            return _base_cls._cmd_locations(self)
+            return _fallback_locations(self)
 
         slot_data = getattr(self.ctx, "slot_data", None)
         slot_locations = slot_data.get("locations") if isinstance(slot_data, dict) else None
         if not isinstance(slot_locations, dict):
-            return _base_cls._cmd_locations(self)
+            return _fallback_locations(self)
 
         server_locations = getattr(self.ctx, "server_locations", None)
         if not isinstance(server_locations, set):
@@ -514,7 +551,7 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
                 server_locations = None
 
         if not server_locations:
-            return _base_cls._cmd_locations(self)
+            return _fallback_locations(self)
 
         location_names_lookup = getattr(self.ctx, "location_names", None)
         try:
@@ -539,7 +576,7 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
                     active_location_labels[location_id] = label
 
         if not active_location_labels:
-            return _base_cls._cmd_locations(self)
+            return _fallback_locations(self)
 
         self.output(f"Active Locations for {self.ctx.game}")
         for location_id in sorted(active_location_labels):
@@ -606,6 +643,7 @@ def _build_kirbyam_command_processor(base_command_processor: type) -> type:
             "_cmd_receipt": _cmd_receipt,
             "_cmd_toggle_text": _cmd_toggle_text,
             "_cmd_missing": _cmd_missing,
+            "_kirbyam_original__cmd_locations": _base_locations,
             "_kirbyam_original__cmd_missing": _base_missing,
             "_is_kirbyam_wrapper": True,
         },
@@ -1671,6 +1709,10 @@ class KirbyAmClient(BizHawkClient):
             self._log_client("error", "KirbyAM: item delivery paused: %s", message)
             self._receipt_error = message
 
+    def _clear_transient_receipt_error(self) -> None:
+        if self._receipt_error and self._receipt_error.startswith("receipt journal unavailable"):
+            self._receipt_error = None
+
     def _prepare_receipts(self, ctx):
         # Only a validated ROM supplies the identity needed for durable receipts.
         auth = getattr(self, "_health_rom_auth", None)
@@ -1692,9 +1734,11 @@ class KirbyAmClient(BizHawkClient):
                     self._acknowledged_non_redeliverable_indices.clear()
                     self._receipt_visuals = ReceiptVisuals()
                 self._receipt_active = self._receipt_blocked = self._receipt_resolution = None
+                self._receipt_error = None
                 self._receipt_sounds = ReceiptSounds()
                 self._receipt_journal = ReceiptJournal(Utils.user_path("kirbyam", "receipts.sqlite3"), scope)
                 self._receipt_scope = scope
+            self._clear_transient_receipt_error()
             return True
         except (OSError, sqlite3.Error, ValueError) as exc:
             self._receipt_failure(f"receipt journal unavailable ({exc}); restore access before continuing")
@@ -1702,6 +1746,7 @@ class KirbyAmClient(BizHawkClient):
 
     def _receipts_ready(self, flag):
         if self._receipt_journal is None:
+            self._clear_transient_receipt_error()
             return True
         try:
             pending = self._receipt_journal.pending()
@@ -1721,6 +1766,7 @@ class KirbyAmClient(BizHawkClient):
                                       "or /receipt retry. Receipt: " + unresolved[0])
                 return False
             self._receipt_blocked = None
+            self._clear_transient_receipt_error()
             return True
         except (OSError, sqlite3.Error, ValueError) as exc:
             self._receipt_failure(f"receipt journal unavailable ({exc})")
@@ -1994,7 +2040,7 @@ class KirbyAmClient(BizHawkClient):
             return False
 
         rom_hash = getattr(ctx, "rom_hash", None)
-        if isinstance(rom_hash, str) and rom_hash.lower() in _SUPPORTED_ROM_MD5S_LOWER:
+        if _is_unpatched_base_rom_hash(rom_hash):
             self._log_client(
                 "error",
                 "You appear to be running an unpatched Kirby & The Amazing Mirror ROM. "
@@ -2722,7 +2768,7 @@ class KirbyAmClient(BizHawkClient):
                 room_props_addr = self._room_props_rom_base(ctx) + destination_room * _ROOM_PROPS_STRIDE
                 try:
                     doors_idx_raw = (await runtime.read(ctx.bizhawk_ctx, [
-                        (room_props_addr + _ROOM_PROPS_DOORS_IDX_OFFSET, 2, "System Bus"),
+                        (room_props_addr + _ROOM_PROPS_DOORS_IDX_OFFSET, 2, "ROM"),
                     ]))[0]
                 except (bizhawk.RequestFailedError, bizhawk.ConnectorError, bizhawk.SyncError, TypeError, AttributeError):
                     continue
@@ -3682,7 +3728,10 @@ class KirbyAmClient(BizHawkClient):
             return None
         save_id = int.from_bytes(record[1], "little")
         defeats = saved_area_boss_defeats(record[0], auth)
-        if save_id > 2 or defeats is None:
+        if save_id > 2:
+            return None
+        if defeats is None:
+            self._observed_area_boss_defeats = 0
             return None
         self._observed_area_boss_defeats = defeats
         return defeats, save_id
@@ -4028,6 +4077,9 @@ class KirbyAmClient(BizHawkClient):
         if len(raw_counter) != 4 or len(raw_ring) != _MINOR_CHEST_EVENT_RING_READ_WIDTH:
             return
 
+        profile = self._active_rom_profile(ctx)
+        regional_to_canonical = _regional_minor_chest_source_ptr_to_canonical(profile.region)
+
         def collect_exact_checked_locations(first_sequence: int, last_sequence_exclusive: int) -> set[int]:
             exact_checked_locations_local: set[int] = set()
             for sequence in range(first_sequence, last_sequence_exclusive):
@@ -4035,7 +4087,8 @@ class KirbyAmClient(BizHawkClient):
                 offset = slot_index * 4
                 source_ptr_raw = self._u32_le(raw_ring[offset:offset + 4])
                 source_ptr = normalize_gba_rom_address(source_ptr_raw)
-                location_id = self._minor_chest_location_id_by_source_ptr.get(source_ptr)
+                canonical_ptr = regional_to_canonical.get(source_ptr, source_ptr)
+                location_id = self._minor_chest_location_id_by_source_ptr.get(canonical_ptr)
                 if location_id is None:
                     if source_ptr not in self._logged_unknown_minor_chest_source_ptrs:
                         self._log_verbose(
@@ -5060,6 +5113,7 @@ class KirbyAmClient(BizHawkClient):
         self._delivery_timeout_streak = 0
         self._delivery_retry_not_before = 0.0
         self._delivery_payload_stall_warned = False
+        self._receipt_error = None
         await self._persist_u32(ctx, "delivered_item_index", self._delivered_item_index)
         self._log_verbose(
             "info",
@@ -5096,7 +5150,9 @@ class KirbyAmClient(BizHawkClient):
             return
 
         burst_start = time.monotonic()
-        made_progress, current_frame, mailbox_acked = await self._deliver_items_step(ctx, allow_new_writes=True)
+        made_progress, current_frame, mailbox_acked = await self._deliver_items_step(
+            ctx, allow_new_writes=True, offer_after_ack=False,
+        )
         mailbox_burst_items = 1 if mailbox_acked else 0
         any_progress = made_progress or mailbox_acked
         subframe_polls = 0
@@ -5125,13 +5181,13 @@ class KirbyAmClient(BizHawkClient):
             gameplay_active, _reason, _ai_state = await self._runtime_gameplay_state(ctx)
             if not gameplay_active or (self._death_link_enabled is True and self._incoming_death_link_pending):
                 if self._delivery_pending:
-                    await self._deliver_items_step(ctx, allow_new_writes=False)
+                    await self._deliver_items_step(ctx, allow_new_writes=False, offer_after_ack=False)
                 break
 
             if self._delivery_pending:
                 offer_frame = self._delivery_pending_frame
                 made_progress, current_frame, mailbox_acked = await self._deliver_items_step(
-                    ctx, allow_new_writes=True,
+                    ctx, allow_new_writes=True, offer_after_ack=False,
                 )
                 any_progress = any_progress or made_progress or mailbox_acked
                 if mailbox_acked:
@@ -5146,14 +5202,13 @@ class KirbyAmClient(BizHawkClient):
                 elapsed_frames = (current_frame - offer_frame) & 0xFFFFFFFF
                 if elapsed_frames >= _DELIVERY_BURST_MAX_STALL_FRAMES:
                     break
-                if elapsed_frames == 0:
-                    subframe_polls += 1
-                    if subframe_polls > _DELIVERY_BURST_MAX_SUBFRAME_POLLS:
-                        break
-                    await asyncio.sleep(_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS)
+                subframe_polls += 1
+                if subframe_polls > _DELIVERY_BURST_MAX_SUBFRAME_POLLS:
+                    break
+                await asyncio.sleep(_DELIVERY_BURST_SUBFRAME_SLEEP_SECONDS)
             else:
                 made_progress, current_frame, mailbox_acked = await self._deliver_items_step(
-                    ctx, allow_new_writes=True,
+                    ctx, allow_new_writes=True, offer_after_ack=False,
                 )
                 any_progress = any_progress or made_progress or mailbox_acked
                 if mailbox_acked:
@@ -5166,8 +5221,14 @@ class KirbyAmClient(BizHawkClient):
             if isinstance(watcher_event, asyncio.Event):
                 watcher_event.set()
 
-    async def _deliver_items_step(self, ctx: KirbyAmBizHawkClientContext, allow_new_writes: bool = True,
-                                  *, allow_starting_abilities: bool = False) -> tuple[bool, int | None, bool]:
+    async def _deliver_items_step(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        allow_new_writes: bool = True,
+        *,
+        allow_starting_abilities: bool = False,
+        offer_after_ack: bool = True,
+    ) -> tuple[bool, int | None, bool]:
         """
         Execute one poll/offer step of the mailbox delivery protocol.
 
@@ -5336,6 +5397,7 @@ class KirbyAmClient(BizHawkClient):
             self._delivery_retry_not_before = 0.0
             self._delivery_payload_stall_warned = False
             self._hook_heartbeat_stale_ticks = 0
+            self._receipt_error = None
             await self._persist_u32(ctx, "delivered_item_index", self._delivered_item_index)
             self._record_acknowledged_non_redeliverable_index(ctx, delivered_index)
             await self._emit_receive_notification(ctx, delivered_index)
@@ -5343,7 +5405,13 @@ class KirbyAmClient(BizHawkClient):
                               delivered_index, rom_received_count)
             made_progress = True
             mailbox_acked = True
-            if rom_received_count is None:
+            delivered_fields = (
+                self._extract_delivery_item_fields(ctx.items_received[delivered_index])
+                if delivered_index < len(ctx.items_received) else None
+            )
+            delivered_is_trap = delivered_fields is not None and self._is_trap_item(delivered_fields[0])
+            if (rom_received_count is None or not offer_after_ack or delivered_is_trap
+                    or (self._death_link_enabled is True and self._incoming_death_link_pending)):
                 return made_progress, current_frame, mailbox_acked
 
         if rom_received_count is not None:
@@ -5631,9 +5699,9 @@ class KirbyAmClient(BizHawkClient):
                         return made_progress, current_frame, mailbox_acked  # Keep history order; do not reserve or consume this receipt yet.
                 else:
                     marker_offset, expected_marker, name = (
-                        (NARCOLEPSY_ROM_MARKER_OFFSET, NARCOLEPSY_ROM_MARKER, "Narcolepsy")
+                        (NARCOLEPSY_ROM_MARKER_OFFSET, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ITEM_NAME)
                         if item_id == NARCOLEPSY_ITEM_ID else
-                        (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, "Random Teleport")
+                        (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ITEM_NAME)
                     )
                     marker, = await runtime.read(ctx.bizhawk_ctx, [
                         (marker_offset, len(expected_marker), "ROM"),
@@ -5780,6 +5848,7 @@ class KirbyAmClient(BizHawkClient):
             self._delivery_pending_frame = current_frame
             self._delivery_pending_time = time.monotonic()  # Record monotonic time for timeout fallback
             self._delivery_pending_item_index = self._delivered_item_index
+            self._receipt_error = None
             return True, current_frame, mailbox_acked
         return made_progress, current_frame, mailbox_acked
 
@@ -6046,14 +6115,19 @@ class KirbyAmClient(BizHawkClient):
             self._log_verbose(
                 "info", "KirbyAM: goal complete; sending CLIENT_GOAL (goal_option=%s)", slot_goal,
             )
-            await self._display_client_message(ctx, "Goal complete")
             await runtime.send_msgs(ctx, [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             ctx.finished_game = True
+            await self._display_client_message(ctx, "Goal complete")
         self._goal_reported = True
 
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
         if cmd == "Connected":
             self._received_item_history = None
+            self._goal_reported = False
+            self._native_goal_signal_seen = False
+            self._goal_target_trace_logged = False
+            self._dark_mind_ready_notified_scope = None
+            self._observed_area_boss_defeats = 0
             slot = getattr(ctx, "slot_data", None)
             server_locations = getattr(ctx, "server_locations", None)
             active_ids = server_locations if isinstance(server_locations, set) else None

@@ -797,3 +797,20 @@ def test_partial_overlap_cannot_exhaust_all_tutorial_hubs(tmp_path):
     chest = mw.get_location(TUTORIAL_WORLD_MAP_NAME, 1)
     assert chest.locked and chest.item.name in candidates
     assert not mw.get_unfilled_locations()
+
+
+def test_deferred_plando_does_not_precollect_moonlight_key_or_crash_area_key_plando(tmp_path):
+    plan = (
+        "  plando_items:\n"
+        f"    - item: {STARTING_MIRROR_ITEM}\n"
+        "      location: Rainbow Route - Central Circle\n"
+        "      force: true\n"
+        "    - item: Moonlight Mansion - Area Key\n"
+        "      location: Rainbow Route - Room 01\n"
+        "      force: true\n"
+    )
+    mw = generate_from_player_yamls(tmp_path, 526, _player_yaml("Deferred Area Key", plan))
+    assert "Moonlight Mansion - Area Key" not in {item.name for item in mw.precollected_items[1]}
+    assert mw.get_location("Rainbow Route - Room 01", 1).item.name == "Moonlight Mansion - Area Key"
+    assert _owned_locations(mw, "Moonlight Mansion - Area Key", 1) == [(1, "Rainbow Route - Room 01")]
+    assert not mw.get_unfilled_locations()

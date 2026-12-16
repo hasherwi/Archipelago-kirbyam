@@ -6282,3 +6282,80 @@ async def test_completely_random_ability_rng_resets_only_for_roll_policy(mock_bi
         if change in {"unlock", "ownership_drift"}:
             unlock = addr("ability_unlock_mask_runtime")
             assert unlock in writes and bool(int.from_bytes(memory[unlock], "little")) == (change == "unlock")
+
+
+def test_patched_command_processor_locations_fallback_does_not_recurse(mock_bizhawk_context):
+    from ..client import _patch_kirbyam_command_processor
+
+    calls = []
+
+    class DummyCommandProcessor:
+        def __init__(self, ctx):
+            self.ctx = ctx
+
+        def _cmd_locations(self):
+            calls.append(self.ctx.game)
+            return True
+
+        def _cmd_missing(self, *_args):
+            return True
+
+        def _cmd_toggle_text(self, *_args):
+            return True
+
+        def output(self, _text):
+            return None
+
+    patched = _patch_kirbyam_command_processor(DummyCommandProcessor)
+    proc = patched(mock_bizhawk_context)
+
+    mock_bizhawk_context.game = "Other Game"
+    assert proc._cmd_locations() is True
+
+    mock_bizhawk_context.game = KirbyAmClient.game
+    mock_bizhawk_context.slot_data = None
+    assert proc._cmd_locations() is True
+
+    mock_bizhawk_context.slot_data = {"locations": {}}
+    mock_bizhawk_context.server_locations = set()
+    assert proc._cmd_locations() is True
+    assert calls == ["Other Game", KirbyAmClient.game, KirbyAmClient.game]
+
+
+@pytest.mark.asyncio
+async def test_connected_resets_goal_reported_and_goal_displays_after_send(mock_bizhawk_context):
+    from NetUtils import ClientStatus
+
+    client = KirbyAmClient()
+    client.initialize_client()
+    mock_bizhawk_context.slot_data.update(goal=0)
+    mock_bizhawk_context.finished_game = False
+
+    with patch.object(client, "_native_goal_signal_active", AsyncMock(return_value=True)), \
+         patch.object(client, "_display_client_message", AsyncMock()) as display, \
+         patch.object(mock_bizhawk_context, "send_msgs", AsyncMock(side_effect=RuntimeError("socket lost"))):
+        with pytest.raises(RuntimeError, match="socket lost"):
+            await client._maybe_report_goal(mock_bizhawk_context)
+    display.assert_not_awaited()
+    assert mock_bizhawk_context.finished_game is False
+    assert client._goal_reported is False
+
+    with patch.object(client, "_native_goal_signal_active", AsyncMock(return_value=True)), \
+         patch.object(client, "_display_client_message", AsyncMock()) as display, \
+         patch.object(mock_bizhawk_context, "send_msgs", AsyncMock()) as send_msgs:
+        await client._maybe_report_goal(mock_bizhawk_context)
+    send_msgs.assert_awaited_once_with([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+    display.assert_awaited_once_with(mock_bizhawk_context, "Goal complete")
+    assert client._goal_reported is True
+
+    mock_bizhawk_context.finished_game = False
+    client.on_package(mock_bizhawk_context, "Connected", {})
+    assert client._goal_reported is False
+    assert client._native_goal_signal_seen is False
+
+    with patch.object(client, "_native_goal_signal_active", AsyncMock(return_value=True)), \
+         patch.object(client, "_display_client_message", AsyncMock()) as display, \
+         patch.object(mock_bizhawk_context, "send_msgs", AsyncMock()) as send_msgs:
+        await client._maybe_report_goal(mock_bizhawk_context)
+    send_msgs.assert_awaited_once()
+    assert client._goal_reported is True

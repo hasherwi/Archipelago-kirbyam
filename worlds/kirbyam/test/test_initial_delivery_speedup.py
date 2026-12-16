@@ -719,3 +719,129 @@ async def test_burst_aborts_on_poll_expired_rom_swap(
 
     assert box.offers == [data.item_key_to_id["SHARD_1"]]
     assert not ctx.watcher_event.is_set()
+
+
+@pytest.mark.asyncio
+async def test_burst_sleeps_and_bounds_polls_when_stalled_on_elapsed_frame_one(
+    mock_bizhawk_context: Any, tmp_path: Any, monkeypatch: Any,
+) -> None:
+    monkeypatch.setattr("worlds.kirbyam.client.Utils.user_path", lambda *args: str(tmp_path / "receipts.sqlite3"))
+    ctx = mock_bizhawk_context
+    client, box = _setup_client(ctx, tmp_path)
+    box.auto_consume = False
+    box.set_u32("delivered_vitality_item_bits", 1 << 31)
+
+    hub_teleport = data.item_key_to_id["TRAP_HUB_TELEPORT"]
+    ctx.items_received = [
+        NetworkItem(hub_teleport, 3960566, 1),
+        NetworkItem(data.item_key_to_id["SHARD_1"], 3960567, 1),
+    ]
+
+    read_orig = box.read
+
+    async def frozen_after_offer(read_ctx: Any, requests: list[tuple[int, int, str]]) -> list[bytes]:
+        if box.flag_one_writes:
+            offer_frame = client._delivery_pending_frame or 1
+            box.set_u32("frame_counter", offer_frame + 1)
+            box.set_u32("hook_heartbeat", offer_frame + 1)
+            return [box.memory.get(addr, bytes(size))[:size] for addr, size, _domain in requests]
+        return await read_orig(read_ctx, requests)
+
+    poll = RuntimePoll(ctx, ctx._kirby_connected_slot, ctx.bizhawk_ctx, ctx.bizhawk_ctx.streams, None)
+    token = active_poll.set(poll)
+    try:
+        with (
+            patch.object(client, "_runtime_gameplay_state", AsyncMock(return_value=(True, "gameplay_active", 300))),
+            patch("worlds.kirbyam.client.asyncio.sleep", new_callable=AsyncMock) as sleep_mock,
+            patch("worlds.kirbyam.client.bizhawk.read", side_effect=frozen_after_offer),
+            patch("worlds.kirbyam.client.bizhawk.write", side_effect=box.write),
+            patch("worlds.kirbyam.client.bizhawk.guarded_write", side_effect=box.guarded_write),
+            patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock),
+        ):
+            await client._deliver_items(ctx, burst=True)
+    finally:
+        active_poll.reset(token)
+
+    assert box.offers == [hub_teleport]
+    assert sleep_mock.await_count >= 1
+    assert box.read_calls <= client_module._DELIVERY_BURST_MAX_SUBFRAME_POLLS + 4
+
+
+@pytest.mark.asyncio
+async def test_burst_rechecks_gameplay_after_bomb_trap_ack_before_offering_next_item(
+    mock_bizhawk_context: Any, tmp_path: Any, monkeypatch: Any,
+) -> None:
+    monkeypatch.setattr("worlds.kirbyam.client.Utils.user_path", lambda *args: str(tmp_path / "receipts.sqlite3"))
+    ctx = mock_bizhawk_context
+    client, box = _setup_client(ctx, tmp_path)
+    box.set_u32("delivered_vitality_item_bits", 1 << 31)
+
+    bomb_trap = data.item_key_to_id["TRAP_BOMB"]
+    max_tomato = data.item_key_to_id["MAX_TOMATO"]
+    ctx.items_received = [
+        NetworkItem(bomb_trap, 3960566, 1),
+        NetworkItem(max_tomato, 3960567, 1),
+    ]
+
+    orig_consume = box.consume
+
+    def consume_with_bomb_damage() -> None:
+        item_id = box.u32("incoming_item_id")
+        orig_consume()
+        if item_id == bomb_trap:
+            box.memory[_req_addr(client._native_addr("kirby_hp_native"))] = bytes([0])
+
+    monkeypatch.setattr(box, "consume", consume_with_bomb_damage)
+
+    poll = RuntimePoll(ctx, ctx._kirby_connected_slot, ctx.bizhawk_ctx, ctx.bizhawk_ctx.streams, None)
+    token = active_poll.set(poll)
+    try:
+        with (
+            patch("worlds.kirbyam.client.bizhawk.read", side_effect=box.read),
+            patch("worlds.kirbyam.client.bizhawk.write", side_effect=box.write),
+            patch("worlds.kirbyam.client.bizhawk.guarded_write", side_effect=box.guarded_write),
+            patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock),
+        ):
+            await client._deliver_items(ctx, burst=True)
+            await client._deliver_items(ctx, burst=True)
+    finally:
+        active_poll.reset(token)
+
+    assert box.offers == [bomb_trap]
+    assert box.applied == [bomb_trap]
+    assert client._delivered_item_index == 1
+
+
+@pytest.mark.asyncio
+async def test_receipt_error_clears_after_transient_sqlite_recovery(
+    mock_bizhawk_context: Any, tmp_path: Any, monkeypatch: Any,
+) -> None:
+    monkeypatch.setattr("worlds.kirbyam.client.Utils.user_path", lambda *args: str(tmp_path / "receipts.sqlite3"))
+    ctx = mock_bizhawk_context
+    client, box = _setup_client(ctx, tmp_path)
+    shard = data.item_key_to_id["SHARD_1"]
+    ctx.items_received = [NetworkItem(shard, 3960566, 1)]
+    box.set_u32("delivered_vitality_item_bits", 1 << 31)
+
+    with patch.object(ReceiptJournal, "pending", side_effect=sqlite3.OperationalError("database is locked")), \
+         patch("worlds.kirbyam.client.bizhawk.read", side_effect=box.read):
+        await client._deliver_items(ctx)
+    assert client._receipt_error is not None
+    assert "receipt journal unavailable" in client._receipt_error
+    assert box.offers == []
+
+    poll = RuntimePoll(ctx, ctx._kirby_connected_slot, ctx.bizhawk_ctx, ctx.bizhawk_ctx.streams, None)
+    token = active_poll.set(poll)
+    try:
+        with (
+            patch("worlds.kirbyam.client.bizhawk.read", side_effect=box.read),
+            patch("worlds.kirbyam.client.bizhawk.write", side_effect=box.write),
+            patch("worlds.kirbyam.client.bizhawk.guarded_write", side_effect=box.guarded_write),
+            patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock),
+        ):
+            await client._deliver_items(ctx, burst=True)
+    finally:
+        active_poll.reset(token)
+
+    assert client._receipt_error is None
+    assert box.offers == [shard]

@@ -174,3 +174,33 @@ def test_raw_plando_reserves_only_possible_starting_unlocks(tmp_path, count, res
     archive, = (tmp_path / "output").glob("*.zip")
     starting = load_multidata_from_archive(archive)["precollected_items"][1]
     assert Counter(code for code in starting if code in CODES) == dict.fromkeys(CODES, 1)
+
+
+def test_invalid_random_starting_abilities_fails_before_source_planning():
+    with pytest.raises(OptionError, match="requires ability_gating"):
+        setup_multiworld(
+            KirbyAmWorld,
+            seed=773,
+            steps=("generate_early",),
+            options={
+                "ability_gating": 0,
+                "random_starting_abilities": 1,
+                "room_sanity": 1,
+                "ability_randomization_mode": 2,
+                "ability_randomization_no_ability_weight": 100,
+            },
+        )
+
+
+def test_start_with_all_maps_deduplicates_explicit_start_inventory():
+    multiworld = setup_multiworld(
+        KirbyAmWorld,
+        seed=773,
+        steps=("generate_early",),
+        options={
+            "start_with_all_maps": 1,
+            "start_inventory": {"Rainbow Route - Map": 1},
+        },
+    )
+    rainbow_map_count = sum(1 for item in multiworld.precollected_items[1] if item.name == "Rainbow Route - Map")
+    assert rainbow_map_count == 1

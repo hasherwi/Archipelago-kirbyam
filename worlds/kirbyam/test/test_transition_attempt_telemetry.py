@@ -33,10 +33,11 @@ async def test_transition_event_logs_allowed_and_denied_fields(mock_bizhawk_cont
     client._room_area_id_by_doors_idx = {77: 1}
 
     async def read(_ctx: Any, requests: Any) -> list[bytes]:
-        address, size, _domain = requests[0]
+        address, size, domain = requests[0]
         if address == 0x0203B130:
             return [0x54524E31.to_bytes(4, "little"), (8).to_bytes(4, "little")]
         if address == 0x009331AC + destination_room * 0x28 + 0x24:
+            assert domain == "ROM"
             return [(77).to_bytes(2, "little")]
         sequence = ((address - ring_addr) // 12)
         if sequence == 5 % 8:
@@ -92,10 +93,11 @@ async def test_missing_area_key_shows_destination_specific_bizhawk_notice(mock_b
     async def read(_ctx: Any, requests: Any) -> list[bytes]:
         if len(requests) == 2:
             return [0x54524E31.to_bytes(4, "little"), (1).to_bytes(4, "little")]
-        address, size, _domain = requests[0]
+        address, size, domain = requests[0]
         if address == ring_addr + 12:
             return [_event(1, 0x0100, destination_room, 1, False, 2)]
         if address == 0x009331AC + destination_room * 0x28 + 0x24:
+            assert domain == "ROM"
             return [(77).to_bytes(2, "little")]
         return [bytes(size)]
 
@@ -132,12 +134,13 @@ async def test_denied_then_allowed_retry_logs_both_and_notifies_only_on_denial(
     async def read(_ctx: Any, requests: Any) -> list[bytes]:
         if len(requests) == 2:
             return [0x54524E31.to_bytes(4, "little"), (2).to_bytes(4, "little")]
-        address, size, _domain = requests[0]
+        address, size, domain = requests[0]
         if address == ring_addr + 12:
             return [_event(1, 0x0100, destination_room, 1, False, 2)]
         if address == ring_addr + 24:
             return [_event(2, 0x0100, destination_room, 1, True, 3)]
         if address == room_props_addr:
+            assert domain == "ROM"
             return [(77).to_bytes(2, "little")]
         return [bytes(size)]
 

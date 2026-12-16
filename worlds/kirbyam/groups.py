@@ -41,12 +41,31 @@ _LOCATION_GROUP_MAPS: dict[str, set[str]] = {
 }
 
 _LOCATION_CATEGORY_TO_GROUP_NAME = {
-    LocationCategory.MAP_CHEST: "Major Chests",
-    LocationCategory.HUB_SWITCH: "Hub Switches",
+    LocationCategory.MAP_CHEST: "Big Chests",
+    LocationCategory.VITALITY_CHEST: "Big Chests",
+    LocationCategory.SOUND_PLAYER_CHEST: "Big Chests",
+    LocationCategory.HUB_SWITCH: "Big Switches",
     LocationCategory.LEVER: "Levers",
     LocationCategory.GOAL_GAME: "Goal Games",
-    LocationCategory.MINOR_CHEST: "Minor Chests",
+    LocationCategory.MINOR_CHEST: "Small Chests",
+    LocationCategory.BOSS_DEFEAT: "Bosses",
     LocationCategory.AREA_VISIT: "Area First Visits",
+    LocationCategory.ROOM_SANITY: "Room Sanity",
+}
+
+_REGION_PREFIX_TO_AREA_GROUP: dict[str, str] = {
+    "REGION_GAME_START": "0. Game Start",
+    "REGION_TUTORIAL": "0. Game Start",
+    "REGION_RAINBOW_ROUTE": "1. Rainbow Route",
+    "REGION_MOONLIGHT_MANSION": "2. Moonlight Mansion",
+    "REGION_CABBAGE_CAVERN": "3. Cabbage Cavern",
+    "REGION_MUSTARD_MOUNTAIN": "4. Mustard Mountain",
+    "REGION_CARROT_CASTLE": "5. Carrot Castle",
+    "REGION_OLIVE_OCEAN": "6. Olive Ocean",
+    "REGION_PEPPERMINT_PALACE": "7. Peppermint Palace",
+    "REGION_RADISH_RUINS": "8. Radish Ruins",
+    "REGION_CANDY_CONSTELLATION": "9. Candy Constellation",
+    "REGION_DIMENSION_MIRROR": "10. Dimension Mirror",
 }
 
 # Pre-create category groups and map/area groups so they are always present during build.
@@ -55,20 +74,35 @@ LOCATION_GROUPS: dict[str, set[str]] = {group_name: set() for group_name in _LOC
 for group_name in _LOCATION_GROUP_MAPS.keys():
     LOCATION_GROUPS.setdefault(group_name, set())
 
-# Build reverse lookup: map tag -> area group(s)
+# Build reverse lookup: map tag -> area group(s), plus region ownership -> area group
 _map_tag_to_area: dict[str, set[str]] = {}
 for area_name, tags in _LOCATION_GROUP_MAPS.items():
     for t in tags:
         _map_tag_to_area.setdefault(t, set()).add(area_name)
 
+_location_key_to_area_group: dict[str, str] = {}
+for region_name, region_data in data.regions.items():
+    area_group = _REGION_PREFIX_TO_AREA_GROUP.get(region_name.split("/", 1)[0])
+    if area_group is None:
+        continue
+    for loc_key in region_data.locations:
+        _location_key_to_area_group.setdefault(loc_key, area_group)
+
 for location in data.locations.values():
     if location.category == LocationCategory.GOAL:
         continue
 
-    # Category groups (tolerant of incomplete category coverage)
+    # Category groups
     category_group = _LOCATION_CATEGORY_TO_GROUP_NAME.get(location.category)
     if category_group is not None:
         LOCATION_GROUPS[category_group].add(location.label)
+
+    # Region-derived area group (covers Bosses, Small Chests, RoomSanity, Tutorial, etc.)
+    region_area = _location_key_to_area_group.get(location.name)
+    if region_area is None and location.parent_region:
+        region_area = _REGION_PREFIX_TO_AREA_GROUP.get(location.parent_region.split("/", 1)[0])
+    if region_area is not None:
+        LOCATION_GROUPS[region_area].add(location.label)
 
     # Tag groups + map/area groups
     for tag in location.tags:
