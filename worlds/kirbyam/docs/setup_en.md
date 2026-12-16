@@ -2,7 +2,7 @@
 
 ## Required Software
 
-- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases). KirbyAM requires Archipelago 0.6.8 or later. This source fork bundles Archipelago 0.6.8.
+- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases). KirbyAM requires Archipelago 0.6.8 or later.
 - A USA (`AGB-B8KE`) retail or Virtual Console, European (`AGB-B8KP`) retail or Virtual Console, or Japanese Rev 1 (`AGB-B8KJ`, rev 1) *Kirby & The Amazing Mirror* ROM. The Archipelago community cannot provide this.
 - [BizHawk](https://tasvideos.org/BizHawk/ReleaseHistory) 2.7 or later
 - Alternatively, standalone [mGBA](https://mgba.io/downloads.html) with scripting support; see the setup below.
@@ -59,36 +59,6 @@ A specifically configured area boss is named right away. For a randomly chosen a
 This command only displays information; it does not change progress or report completion. It is also listed in `/help`.
 If you want to avoid a random area-boss spoiler, don't inspect or share the local saved client log:
 its troubleshooting details can identify the boss even before you use `/goal reveal`.
-
-For a shorter multi-boss seed, use:
-
-```yaml
-Kirby & The Amazing Mirror:
-  goal: defeat_area_boss_count
-  required_area_bosses: 3
-```
-
-The count can be 1–8 (default 3). Defeat any N distinct area bosses; repeats count once and
-Master Hand + Crazy Hand count together as one. This is an alternative victory condition: other goals ignore the count.
-By default (`require_dark_mind: true`), defeating the required area bosses grants all remaining Mirror Shards and you finish by defeating Dark Mind. With `require_dark_mind: false`, `/goal` displays, for example, `"Defeat any 3 distinct area bosses."`.
-For a Goal-Game victory condition, set `goal: clear_goal_rooms` and `required_goal_rooms` (`1`–`16`, default `8`). All 16 Goal Game checks stay in the item pool, and Shards remain randomized per `shards` (`require_dark_mind` does not apply).
-
-**Count-goal seeds require the updated KirbyAM APWorld/client on the player's machine.** Older clients treat this
-unknown goal as Dark Mind; the framework's minimum-client-version check does not enforce the KirbyAM plugin update.
-Older seeds using the retired standalone hidden-boss goal (value 3) must be regenerated. Use the current area-boss
-goal with a randomized target instead.
-
-For development and troubleshooting internals, see the [KirbyAM developer guide](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/dev-docs/_start-here.md).
-
-Before playing a count-goal seed, install the APWorld containing this feature on each player's machine,
-restart the client, connect to the intended slot and run `/goal`. It must show the configured number of
-distinct area bosses. An unknown command, a Dark Mind requirement or unavailable goal data means the
-client/slot setup needs correcting before play. Updating only the generator or server does not update
-the player's client. A successful server connection alone does not establish compatibility.
-
-**Custom sprite artwork by Aarcayne Art.** Area Keys and the Copy Ability Room
-unlock display their own key sprites. With Area Keys enabled, Kirby already owns the Rainbow Route key when
-the game starts; the other eight keys remain randomized.
 
 ## Connecting to a Server
 
