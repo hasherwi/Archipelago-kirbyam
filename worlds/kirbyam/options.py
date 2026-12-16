@@ -337,7 +337,8 @@ class ExcludeTrapTypes(OptionSet):
     Down and Life Wipeout, and minimum health of 1 still removes Health Down. If no trap types
     remain, eligible slots get ordinary filler instead, even with Trap Fill Percentage at 100.
 
-    Traps which can be excluded are: Bomb Trap, Random Teleport Trap, Hub Teleport Trap, Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Narcolepsy Trap.
+    Traps which can be excluded are: Bomb Trap, Random Teleport Trap, Hub Teleport Trap,
+    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Narcolepsy Trap.
 
     Formatting to exclude traps ["Bomb Trap", "Narcolepsy Trap"]
     """
@@ -384,7 +385,7 @@ class MinimumHealth(Range):
 class MaximumHealth(Range):
     """
     Kirby's HP capacity after receiving every Vitality Counter in the item pool.
-    The pool contains Maximum Health minus Minimum Health counters (0 to 9). 
+    The pool contains Maximum Health minus Minimum Health counters (0 to 9).
     Equal values disable upgrades.
 
     Minimum value is 1, maximum value is 10, and default is 10.
@@ -507,7 +508,8 @@ class KirbyAmDeathLink(DeathLink):
 class RandomStartingMirror(DefaultOnToggle):
     """Place a random usable Central Circle connection in `Tutorial - Big Chest`.
 
-    The original one-way mirror to Rainbow Route Room 01 requires its own Hub Connection item (`Rainbow Route Room 01 - Hub Connection`).
+    The original one-way mirror to Rainbow Route Room 01 requires its own Hub Connection item
+    (`Rainbow Route Room 01 - Hub Connection`).
     The tutorial reward can be that item or another equally weighted eligible connection.
     """
     display_name = "Random Starting Mirror"

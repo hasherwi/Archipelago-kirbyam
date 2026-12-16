@@ -477,57 +477,6 @@
       ]
     },
     {
-      "source_native_room": 174,
-      "destination_native_room": 173,
-      "arrivals": [
-        {
-          "spawn_arguments": [
-            30,
-            11
-          ],
-          "strict": {
-            "cells": 296,
-            "other_arrival_count": 0,
-            "exits": [
-              172
-            ]
-          },
-          "optimistic": {
-            "cells": 574,
-            "other_arrival_count": 1,
-            "exits": [
-              172,
-              175,
-              508
-            ]
-          }
-        },
-        {
-          "spawn_arguments": [
-            30,
-            16
-          ],
-          "strict": {
-            "cells": 254,
-            "other_arrival_count": 0,
-            "exits": [
-              175,
-              508
-            ]
-          },
-          "optimistic": {
-            "cells": 574,
-            "other_arrival_count": 1,
-            "exits": [
-              172,
-              175,
-              508
-            ]
-          }
-        }
-      ]
-    },
-    {
       "source_native_room": 175,
       "destination_native_room": 176,
       "arrivals": [

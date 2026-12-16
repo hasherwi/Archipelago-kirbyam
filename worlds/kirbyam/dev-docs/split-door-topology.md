@@ -11,6 +11,11 @@ by generation.
   trigger (76,7) lands at (4,9) in 1-03 lower, whose exit heads to 1-06.
   The [room layout](https://wikirby.com/wiki/Rainbow_Route_-_Room_3)
   distinguishes the two one-way corridors. Neither port creates a return.
+- Rainbow 1-17 (174) has two left-edge doors into 1-18 (173). The upper
+  trigger (1,10) lands at (30,11) in `ROOM_1_18_UPPER`, whose strict
+  exit heads to 1-20 (native 172). The lower trigger (1,15) lands at
+  (30,16) in `ROOM_1_18`, whose strict exits head to 1-19 (native 175)
+  and Cabbage Cavern - Room 11 (native 508).
 - Moonlight 2-20 (149) enters Goal Room 2 (148) through either the ordinary
   mirror (2,18) to (59,13), or the bottom current at x=0–1 and y=26–29 to
   (60,19). Keep all eight current cells, not just one representative tile.
