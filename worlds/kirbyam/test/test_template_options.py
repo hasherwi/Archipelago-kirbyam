@@ -94,7 +94,7 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "starting_kirby_color: random" in content
             assert "replace the entire" in content
             assert "weight mapping" in content
-            assert "applied before Kirby's first gameplay palette loads" in content
+            assert "Pink is the in-game default." in content
             assert "after the first room transition" not in content
             assert requires_game_version == KirbyAmWorld.world_version.as_simple_string()
 
