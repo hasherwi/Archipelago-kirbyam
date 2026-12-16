@@ -5939,6 +5939,7 @@
     "REGION_RAINBOW_ROUTE/ROOM_1_17": {
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_18",
+        "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER",
         "REGION_RAINBOW_ROUTE/ROOM_1_16"
       ],
       "label": "Rainbow Route - Room 17",

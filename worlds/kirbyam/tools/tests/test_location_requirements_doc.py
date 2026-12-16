@@ -221,6 +221,56 @@ class TestLocationRequirementsDoc(unittest.TestCase):
         self.assertTrue(all("Wheel Ability" in s for s in lower_106.standard_sets))
         self.assertTrue(any("Missile Ability" in s and "Wheel Ability" not in s for s in lower_106.advanced_sets))
 
+        expected_hubs = tuple(sorted(
+            (frozenset({hub}) for hub in tool.SHORTHAND_BY_NAME["Any Rainbow Route Hub"].items),
+            key=lambda s: (len(s), tuple(sorted(s))),
+        ))
+        for room_name in ("Rainbow Route - Room 20", "Rainbow Route - Room 21"):
+            room_row = self.by_name[room_name]
+            self.assertEqual(room_row.standard_sets, expected_hubs, room_name)
+            self.assertEqual(room_row.advanced_sets, expected_hubs, room_name)
+            self.assertFalse(any("Carrot Castle - Area Key" in s for s in room_row.standard_sets), room_name)
+
+        radish_boss = self.by_name["Radish Ruins - Boss Room"]
+        self.assertTrue(any(
+            "Carrot Castle - Area Key" in s and "Cabbage Cavern - Area Key" not in s
+            for s in radish_boss.standard_sets
+        ))
+        radish_room_1 = self.by_name["Radish Ruins - Room 01"]
+        self.assertTrue(all(
+            {"Cabbage Cavern - Area Key", "Radish Ruins - Area Key"} <= s
+            for s in radish_room_1.standard_sets
+        ))
+
+        moonlight_5 = self.by_name["Moonlight Mansion - Room 05"]
+        self.assertTrue(any(
+            "Peppermint Palace - Area Key" in s and "Cabbage Cavern - Area Key" not in s
+            for s in moonlight_5.standard_sets
+        ))
+        olive_13 = self.by_name["Olive Ocean - Room 13"]
+        self.assertTrue(any(
+            "Peppermint Palace - Area Key" in s and "Cabbage Cavern - Area Key" not in s
+            for s in olive_13.standard_sets
+        ))
+        carrot_6 = self.by_name["Carrot Castle - Room 06"]
+        self.assertTrue(all(
+            {"Carrot Castle - Area Key", "Radish Ruins - Area Key"} <= s
+            for s in carrot_6.standard_sets
+        ))
+
+    def test_area_key_column_matches_truly_mandatory_area_keys(self) -> None:
+        std_solver = tool.LogicReachability(advanced_logic=False)
+        adv_solver = tool.LogicReachability(advanced_logic=True)
+        std_nec = std_solver.necessary_items()
+        adv_nec = adv_solver.necessary_items()
+        for row in self.rows:
+            shown_keys, _, _ = tool.split_common_area_keys(row)
+            mandatory_keys = frozenset(
+                item for item in (std_nec[row.name] & adv_nec[row.name])
+                if item.endswith(" - Area Key")
+            )
+            self.assertEqual(shown_keys, mandatory_keys, row.name)
+
 
 if __name__ == "__main__":
     unittest.main()

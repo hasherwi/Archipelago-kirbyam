@@ -198,6 +198,32 @@ def minimal_sufficient_sets(
     return _dedupe_sorted(solutions)
 
 
+def _route_sets_with_area_key_alternatives(
+    solver: LogicReachability, loc_name: str, necessary: frozenset[str],
+) -> tuple[frozenset[str], ...]:
+    """Return shortest routes plus shortest bypasses for any non-mandatory Area Key."""
+    candidates = list(minimal_sufficient_sets(solver, loc_name, necessary))
+    while candidates:
+        common_optional_keys = sorted(
+            item
+            for item in frozenset.intersection(*candidates)
+            if item.endswith(" - Area Key") and item not in necessary
+        )
+        if not common_optional_keys:
+            break
+        added = False
+        for key in common_optional_keys:
+            bypasses = minimal_sufficient_sets(
+                solver, loc_name, necessary, forbidden=frozenset({key}),
+            )
+            if bypasses:
+                candidates.extend(bypasses)
+                added = True
+        if not added:
+            break
+    return _dedupe_sorted(candidates)
+
+
 def _dedupe_sorted(sets: Iterable[frozenset[str]]) -> tuple[frozenset[str], ...]:
     unique = {frozenset(s) for s in sets}
     minimal = [s for s in unique if not any(other < s for other in unique)]
@@ -250,10 +276,10 @@ def compute_location_rows() -> tuple[tuple[str, ...], tuple[LocationRow, ...]]:
 
     rows: list[LocationRow] = []
     for name in sorted(std_solver.locs):
-        std_sets = minimal_sufficient_sets(std_solver, name, std_nec[name])
+        std_sets = _route_sets_with_area_key_alternatives(std_solver, name, std_nec[name])
         _verify_minimal(std_solver, name, std_sets)
 
-        adv_candidates = list(minimal_sufficient_sets(adv_solver, name, adv_nec[name]))
+        adv_candidates = list(_route_sets_with_area_key_alternatives(adv_solver, name, adv_nec[name]))
         for dropped in sorted(std_nec[name] - adv_nec[name]):
             adv_candidates.extend(
                 minimal_sufficient_sets(adv_solver, name, adv_nec[name], forbidden=frozenset({dropped}))
@@ -712,7 +738,8 @@ def render_doc(precollected: Sequence[str], rows: Sequence[LocationRow]) -> str:
         "- **Columns:**",
         "  - **Area Key(s):** `<Area> - Area Key` items required by *every* route in both Standard and Advanced "
         "Logic (`None` if none is universally required; route-specific Area Keys appear inside individual routes).",
-        "  - **Standard Logic:** Additional items required from Central Circle under Standard Logic. Lines "
+        "  - **Standard Logic:** Additional items required from Central Circle under Standard Logic, showing "
+        "shortest (fewest-item) routes plus shortest bypasses for any non-mandatory Area Key. Lines "
         "stacked vertically in a cell are all required (`AND`), and **— or —** separates alternative routes.",
         "  - **Advanced Logic:** Only the additional (or shorter) routes unlocked by Advanced Logic without "
         "repeating Standard Logic routes (`*Same as Standard*` when none are added).",

@@ -11460,6 +11460,20 @@
             ]
           }
         ]
+      },
+      {
+        "integrated_sha256": "13069b039b56a7289e6a45ee949ec1e649588fdf08dbc6a917feda31f0fb0b18",
+        "previous_sha256": "c81689c6687e865ca88b5acd012c025e391bfb4eb373ed2096d4368371edef58",
+        "reverse_slices": [
+          {
+            "start": 995,
+            "stop": 996,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER\"}"
+            ],
+            "main": []
+          }
+        ]
       }
     ]
   },
