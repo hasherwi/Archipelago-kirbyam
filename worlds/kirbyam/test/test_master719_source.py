@@ -189,17 +189,20 @@ def test_master_does_not_enter_pool_permissions_or_other_targets() -> None:
     new_rows = [row['id'] for row in rows if any(
         source.source_key == CENTRAL_MASTER_SOURCE
         for graph in traversal_rules.target_graphs(row, True) for source in graph.placements)]
-    assert len(new_rows) == 12 and set(new_rows) == {
-        'bomb_517_chocolate', 'bomb_719_room13', 'switch_310_mustard_map',
+    assert len(new_rows) == 19 and set(new_rows) == {
+        'bomb_402_candy_chest', 'bomb_517_chocolate', 'bomb_719_room13', 'switch_310_mustard_map',
+        'fuse_126', 'fuse_827',
         'metal_141_left_forward', 'metal_141_right_forward', 'metal_141_left_reverse',
+        'metal_205_to_209_top', 'metal_216_chest', 'metal_228_chest',
         'metal_707_to_712', 'metal_708_forward', 'metal_708_743_main', 'metal_708_743_dead_end',
-        'rope_143_23_14', 'rope_227_20_12',
+        'rope_143_23_14', 'rope_227_20_12', 'rope_228_11_21',
     }
     standard_pegs = [row['id'] for row in room_traversal_targets('peg') if any(
         source.source_key == CENTRAL_MASTER_SOURCE
         for graph in peg_witness_graphs(row, True, advanced=False) for source in graph.placements)]
-    assert len(standard_pegs) == 5 and set(standard_pegs) == {
-        'peg_411_4_3', 'peg_401_28_30', 'peg_513_4_7', 'peg_527_18_13', 'peg_527_56_16',
+    assert len(standard_pegs) == 7 and set(standard_pegs) == {
+        'peg_204_62_4', 'peg_411_4_3', 'peg_401_28_30',
+        'peg_513_4_7', 'peg_527_18_13', 'peg_527_56_16', 'peg_605_12_24',
     }
     all_master = [row['id'] for row in (*rows, *room_traversal_targets('peg')) if any(
         source.source_key == CENTRAL_MASTER_SOURCE

@@ -33,6 +33,19 @@ def _emulate_legacy_room_statues(monkeypatch):
     monkeypatch.setattr(SourcePolicy, 'grant', historical_grant)
 
 
+def _emulate_legacy_hub_carry_count(monkeypatch):
+    from dataclasses import replace
+    from .. import data as kirby_data, master_source, traversal
+
+    monkeypatch.setattr(kirby_data, "HUB_CARRY_ROOMS", frozenset())
+    monkeypatch.setattr(traversal, "HUB_CARRY_ROOMS", frozenset())
+    monkeypatch.setitem(
+        master_source.CENTRAL_MASTER_PROFILES,
+        "bomb_719_room13",
+        replace(master_source.CENTRAL_MASTER_PROFILES["bomb_719_room13"], enforce_carry_limit=False),
+    )
+
+
 @pytest.mark.parametrize(
     'historical_statues,cap,attempts,winning_seed',
     [
@@ -126,7 +139,7 @@ def test_room16_prerequisite_short_circuits_without_reordering_candidates(monkey
     ("fixture", "seed", "initial_policy_seed", "weight", "completion", "natural_policy_seed"),
     [
         ("369", 89287592, 6697895001130690181, 83, False, 39282560134454757),
-        ("497", 353521934, 16414413953470095692, 96, True, 7017083540016299060),
+        ("497", 353521934, 16414413953470095692, 96, True, 3452358345543503525),
     ],
     ids=["CI-369-room-sanity", "CI-497-full-completion"],
 )
@@ -151,10 +164,11 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
 
     _omit_later_east_statue_witness(monkeypatch)
     if historical_statues:
-        # Retain the exact CI repair regressions under the grant semantics
-        # that exhausted the natural stream. Production fixed statues are
-        # separately required to use their first natural qualifying policy.
+        # Replay the former grant and hub-carry rules only for historical CI
+        # repair regressions. Production fixed statues must use their first
+        # natural qualifying policy.
         _emulate_legacy_room_statues(monkeypatch)
+        _emulate_legacy_hub_carry_count(monkeypatch)
     select = kirby.select_source_assignment
     validate = check_accessibility.validate_all_checks
     audited = []
@@ -197,8 +211,9 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
         assert ROOM16_FOLEY_SWAP not in policy
         assert policy['seed'] == natural_policy_seed
         if fixture == "497":
-            # The old winner still qualifies for Room16, but its only Olive
-            # cannon witness exceeds the Standard carry limit.
+            # Both old (5719372416106836257) and current (3452358345543503525)
+            # now pass fuse_827 in Standard once hub-to-hub transitions are exempt,
+            # whereas old still failed under legacy hub-counted carry limits.
             old = SourcePolicy({**policy, 'seed': 5719372416106836257}, True)
             current = SourcePolicy(policy, True)
             olive, = [row for row in room_traversal_targets('fuse') if row['id'] == 'fuse_827']
@@ -209,8 +224,11 @@ def test_exact_high_weight_room16_seed_uses_reviewed_source(
                                           retries=False, advanced=unlimited) for graph in graphs)
 
             assert static_room16_witness(old) and olive_source(old, unlimited=True)
-            assert not olive_source(old) and not static_extra_witness(old)
+            assert olive_source(old) and static_extra_witness(old)
             assert olive_source(current) and static_extra_witness(current)
+            with monkeypatch.context() as legacy:
+                _emulate_legacy_hub_carry_count(legacy)
+                assert not olive_source(old) and not static_extra_witness(old)
         assert world.early_items[1].get("Stone Ability", 0) == 0
         return
 

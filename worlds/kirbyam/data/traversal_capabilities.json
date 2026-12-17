@@ -2,7 +2,8 @@
   "schema": 1,
   "logic_tiers": {
     "standard_max_carried_room_transitions": 3,
-    "advanced_only_abilities": ["Crash", "Magic"]
+    "advanced_only_abilities": ["Crash", "Magic"],
+    "hub_rooms": [190, 191, 192, 193, 194, 290, 291, 390, 490, 590, 591, 592, 690, 790, 801, 890, 970]
   },
   "movement_restrictions": {
     "ladder": ["UFO"],

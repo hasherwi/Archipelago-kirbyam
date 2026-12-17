@@ -19,23 +19,32 @@ from ..traversal_data import graph_items, is_advanced_witness, room_traversal_gr
 from .test_traversal import policy
 
 STANDARD_CENTRAL_MASTER = (
+    'bomb_402_candy_chest',
     'bomb_517_chocolate',
     'bomb_719_room13',
     'switch_310_mustard_map',
     'metal_141_left_forward',
     'metal_141_right_forward',
     'metal_141_left_reverse',
+    'metal_205_to_209_top',
+    'metal_216_chest',
+    'metal_228_chest',
     'metal_707_to_712',
     'metal_708_forward',
     'metal_708_743_main',
     'metal_708_743_dead_end',
+    'peg_204_62_4',
     'peg_411_4_3',
     'peg_401_28_30',
     'peg_513_4_7',
     'peg_527_18_13',
     'peg_527_56_16',
+    'peg_605_12_24',
     'rope_143_23_14',
     'rope_227_20_12',
+    'rope_228_11_21',
+    'fuse_126',
+    'fuse_827',
 )
 
 ADVANCED_CENTRAL_MASTER = (
@@ -44,25 +53,16 @@ ADVANCED_CENTRAL_MASTER = (
     'metal_537_beginning_notes',
     'metal_742_sparerib',
     'metal_742_lower_to_warp',
-    'metal_205_to_209_top',
-    'metal_228_chest',
     'metal_229_left1up',
-    'metal_216_chest',
-    'peg_204_62_4',
     'peg_510_7_7',
-    'peg_605_12_24',
     'peg_149_35_18',
     'peg_221_41_12',
     'peg_816_26_3',
-    'rope_228_11_21',
     'rope_217_6_5',
     'rope_316_35_5',
     'rope_553_26_7',
-    'fuse_126',
-    'fuse_827',
     'fuse_502',
     'fuse_323',
-    'bomb_402_candy_chest',
 )
 
 SHORT_CARRIER_METALS = (

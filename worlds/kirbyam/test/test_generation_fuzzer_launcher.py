@@ -930,15 +930,16 @@ def test_fixed_shuffle_roster_requires_reconstructed_cut(tmp_path: Path, mutatio
         monkeypatch.delitem(goal1["graphs"], "local_ufo")
         monkeypatch.delitem(goal1["graphs"], "short_sparky_throw")
         top = next(row for row in room_traversal_targets("metal") if row["id"] == "metal_205_to_209_top")
-        monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_ufo")
-        monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_missile")
-        monkeypatch.delitem(top["graphs"], "short_fixed_bonkers_smash")
+        for witness in (
+            "short_fixed_bonkers_ufo", "short_fixed_bonkers_missile", "short_fixed_bonkers_smash",
+            "central_statues", "rainbow190_statues", "peppermint290_statues", "central_master",
+        ):
+            monkeypatch.delitem(top["graphs"], witness)
         spray = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_221_41_12")
         monkeypatch.delitem(spray["graphs"], "short_ordinary_ufo_stone")
         candy = next(row for row in room_traversal_targets("peg") if row["id"] == "peg_401_28_30")
-        monkeypatch.delitem(candy["graphs"], "hub_490_east_hammer")
-        monkeypatch.delitem(candy["graphs"], "lower_401_fixed_cupie_hammer")
-        monkeypatch.delitem(candy["graphs"], "central_master")
+        for witness in ("hub_490_east_hammer", "lower_401_fixed_cupie_hammer", "carry", "central_master"):
+            monkeypatch.delitem(candy["graphs"], witness)
     weight, case, seed, policy_seed = (
         (65, 141, 313799105, 8307571545629204188) if old_burning else
         (61, 493, 361512893, 6511953855151131244) if old_missile else

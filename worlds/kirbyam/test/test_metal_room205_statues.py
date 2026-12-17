@@ -81,7 +81,7 @@ def test_statue_outcomes_and_retry_do_not_promote_a_mixed_finite_source(
     row["graphs"] = {name: row["graphs"][name] for name in WITNESSES}
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     assert rules.target_applies(row, resolver)
-    assert rules.static_extra_witness(resolver) is (finite and mode != 0)
+    assert rules.static_extra_witness(resolver) is finite
     assert rules.static_extra_witness(resolver, advanced=True) is finite
 
 
@@ -176,7 +176,7 @@ def test_one_target_ors_reviewed_source_access_alternatives_and_preserves_base_r
         has=lambda name, player: name in set(CONNECTIONS | KEYS | PERMISSION),
         can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
     )
-    assert not std_target.access_rule(std_state)
+    assert std_target.access_rule(std_state) is (access in {CENTRAL, RAINBOW, HUB})
 
 
 @pytest.mark.parametrize("withheld", ["Stone Ability", "Rainbow Route East - Hub Connection"])
@@ -235,7 +235,9 @@ def test_unsupported_assignment_is_rejected_or_closed_never_legacy_fallback(
 ) -> None:
     from Options import Accessibility
 
-    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (metal_row(),))
+    row = dict(metal_row())
+    row["graphs"] = {name: graph for name, graph in row["graphs"].items() if name != "central_master"}
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     resolver = policy(1, statues=True, minibosses=True, pool=["Burning"])  # type: ignore[no-untyped-call]
     assert not rules.static_extra_witness(resolver)
     target = SimpleNamespace(access_rule=lambda state: True)

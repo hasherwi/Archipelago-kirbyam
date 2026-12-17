@@ -175,7 +175,7 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
         assert {format_region_label(CENTRAL), format_region_label(TARGETS[target][1])} <= set(indirect)
     else:
         assert not indirect
-    if target in {"metal_141_left_forward", "metal_141_right_forward"}:
+    if target in {"metal_141_left_forward", "metal_141_right_forward", "metal_742_sparerib", "metal_742_lower_to_warp"}:
         standard_installed = SimpleNamespace(access_rule=lambda s: s.base)
         standard_world = SimpleNamespace(
             player=1, _enemy_copy_ability_policy=resolver.policy,
@@ -189,12 +189,16 @@ def test_one_installed_row_ors_independent_hub_access_and_preserves_base_rule(
                 register_indirect_condition=lambda name, entrance: None,
             ),
         )
-        rules.install_extra_traversal_rules(standard_world)
+        with monkeypatch.context() as patch:
+            if "742" in target:
+                patch.setitem(row, "enforce_standard_carry_limit", True)
+            rules.install_extra_traversal_rules(standard_world)
         state.base = True
+        expected_standard = "141" in target
         for region in (CENTRAL, TARGETS[target][1]):
             access.clear()
             access.add(format_region_label(region))
-            assert not standard_installed.access_rule(state)
+            assert standard_installed.access_rule(state) is expected_standard
 
 
 def test_reverse_alternative_is_a_pre_bank_destination_bypass_not_a_reverse_attack() -> None:

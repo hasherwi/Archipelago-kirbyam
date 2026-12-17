@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from .data import SPECIAL_ROUTE_PROFILES
+from .data import SPECIAL_ROUTE_PROFILES, counts_as_carry_transition
 
 _PROFILE = SPECIAL_ROUTE_PROFILES["central_master_carrot_5_13"]
 
@@ -45,9 +45,9 @@ class CentralMasterProfile:
 
     @property
     def carry_transitions(self) -> int:
-        """Count distinct room transitions required to carry Master to the target."""
+        """Count gameplay room transitions required to carry Master to the target (hub-to-hub excluded)."""
         return sum(
-            prev_room != next_room
+            counts_as_carry_transition(prev_room, next_room)
             for (_, prev_room), (_, next_room) in zip(self.ordered_compartments, self.ordered_compartments[1:])
         )
 
@@ -89,8 +89,6 @@ def _build_central_master_profiles() -> dict[str, CentralMasterProfile]:
                 (CARROT_KEY,) if i == 2 else () for i in range(step_count_719)
             ),
             capability_step=step_count_719 - 1,
-            # Legacy Standard-tier Carrot witness predates the 3-transition carry limit.
-            enforce_carry_limit=False,
         )
     }
     for target_id, raw in SPECIAL_ROUTE_PROFILES.get("central_master_routes", {}).items():

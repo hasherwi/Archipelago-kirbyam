@@ -155,16 +155,14 @@ def test_one_installed_target_ors_access_alternatives_and_keeps_base_rule(
         has=lambda name, player: name in owned,
         can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
     )
-    assert target.access_rule(state) is (access is not None and bool(advanced))
+    assert target.access_rule(state) is (access is not None)
     assert set(indirect) == {format_region_label(r) for r in (CENTRAL, CABBAGE, "REGION_MOONLIGHT_MANSION/ROOM_2_04")}
-    if advanced:
-        owned.remove("Burning Ability")
-        assert not target.access_rule(state)
-        owned.add("Burning Ability")
-    else:
-        owned.add("Post-clear Central return available")
-        assert target.access_rule(state) is (access == CENTRAL)
-        owned.remove("Post-clear Central return available")
+    owned.remove("Burning Ability")
+    assert not target.access_rule(state)
+    owned.add("Post-clear Central return available")
+    assert target.access_rule(state) is (access == CENTRAL)
+    owned.remove("Post-clear Central return available")
+    owned.add("Burning Ability")
     state.base = False
     assert not target.access_rule(state)
 
@@ -194,12 +192,12 @@ def test_actual_ap_permission_and_hub_item_cannot_unlock_themselves(
     assert not target.can_reach(state) and not state.can_reach_region(format_region_label(EXIT), 1)
     assert downstream not in state.advancements and not state.has("Burning Ability", 1)
     state.collect(world.create_item("Burning Ability"), prevent_sweep=True)
-    assert (target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)) is bool(advanced)
-    if not advanced:
-        from BaseClasses import Item
-        state.collect(Item("Post-clear Central return available", ItemClassification.progression, None, 1),
-                      prevent_sweep=True)
-        assert target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)
+    assert target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)
+    state.remove(world.create_item("Burning Ability"))
+    assert not target.can_reach(state)
+    state.collect(Item("Post-clear Central return available", ItemClassification.progression, None, 1),
+                  prevent_sweep=True)
+    assert target.can_reach(state) and state.can_reach_region(format_region_label(EXIT), 1)
     state.remove(world.create_item("Moonlight Mansion - Hub Connection"))
     assert not target.can_reach(state)
 

@@ -195,7 +195,7 @@ def test_standard_carry_rollout_matrix(monkeypatch, tmp_path, caplog, replay, in
             assert "Carrot Castle Room 13 - Small Chest #1" in report["stranded_by_placed_progression"]
 
 
-@pytest.mark.parametrize("mode,weight,keys,statues,needs_long_carry", [
+@pytest.mark.parametrize("mode,weight,keys,statues,verify_fixed_hub_carry", [
     pytest.param(0, 0, 0, 0, False, id="off"),
     pytest.param(1, 0, 1, 0, False, id="shuffle-fixed"),
     pytest.param(1, 100, 0, 1, False, id="shuffle-100-randomized-statues"),
@@ -203,7 +203,7 @@ def test_standard_carry_rollout_matrix(monkeypatch, tmp_path, caplog, replay, in
     pytest.param(2, 100, 0, 1, False, id="random-100-live"),
     pytest.param(2, 100, 1, 0, True, id="random-100-fixed"),
 ])
-def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight, keys, statues, needs_long_carry):
+def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight, keys, statues, verify_fixed_hub_carry):
     row, = (row for row in PEG_ROUTES if row["id"] == "peg_401_28_30")
     assert not row.get("enforce_standard_carry_limit")
     options = _wheel_options(mode, weight, keys, statues)
@@ -247,12 +247,17 @@ def test_candy_sound_player_carry_candidate(monkeypatch, tmp_path, mode, weight,
     with monkeypatch.context() as patch:
         patch.setitem(row, "enforce_standard_carry_limit", True)
         generate_and_replay(patch, capped, cap=True)
-        if needs_long_carry:
+        if verify_fixed_hub_carry:
             capped_no_master = tmp_path / "capped_no_master"
             capped_no_master.mkdir()
             patch.delitem(row["graphs"], "central_master")
+            generate_and_replay(patch, capped_no_master, cap=True)
+
+            capped_no_hub_carry = tmp_path / "capped_no_hub_carry"
+            capped_no_hub_carry.mkdir()
+            patch.delitem(row["graphs"], "carry")
             with pytest.raises(KirbyAmCheckAccessibilityError) as error:
-                _generate(patch, capped_no_master, seed, [options])
+                _generate(patch, capped_no_hub_carry, seed, [options])
             assert ("unavailable even with all inventory=['Candy Constellation Chest Room 1 - Big Chest']; "
                     "unreachable from placed progression=[]") in str(error.value)
-            assert not list(capped_no_master.glob("output/*.zip"))
+            assert not list(capped_no_hub_carry.glob("output/*.zip"))

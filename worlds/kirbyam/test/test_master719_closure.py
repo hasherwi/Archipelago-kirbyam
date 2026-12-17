@@ -274,15 +274,15 @@ def test_minimal_goal_semantics_do_not_disable_final_placed_check_guard(
 @pytest.mark.parametrize('mode,statues', [(0, False), (1, False), (1, True), (2, False), (2, True)])
 @pytest.mark.parametrize('cycle', [None, 'shard'])
 def test_ordinary_source_policy_does_not_change_clear_fixed_point(mode: int, statues: bool, cycle: str | None) -> None:
-    f = fixture(source_mode=mode, statues=statues, cycle=cycle, advanced_logic=(mode == 0))
+    f = fixture(source_mode=mode, statues=statues, cycle=cycle)
     state = f.sweep()
     assert state.has(CENTRAL_RETURN_EVENT, 1) == (cycle is None)
     assert f.target.can_reach(state) == (cycle is None)
     if mode == 0 and cycle is None:
-        std_f = fixture(source_mode=0, statues=False, cycle=None, advanced_logic=False)
-        std_state = std_f.sweep()
-        assert std_state.has(CENTRAL_RETURN_EVENT, 1)
-        assert not std_f.target.can_reach(std_state)
+        adv_f = fixture(source_mode=0, statues=False, cycle=None, advanced_logic=True)
+        adv_state = adv_f.sweep()
+        assert adv_state.has(CENTRAL_RETURN_EVENT, 1)
+        assert adv_f.target.can_reach(adv_state)
 
 
 def test_hypothetical_source_feasibility_never_populates_actual_collection_state() -> None:

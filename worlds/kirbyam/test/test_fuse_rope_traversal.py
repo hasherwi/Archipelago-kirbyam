@@ -369,7 +369,7 @@ def test_installed_fuse_carry_limit_uses_real_options_and_independent_source_acc
                           side_effect=lambda w, s, graph: graph is far_graph):
             assert not entrance.access_rule(state)
             state.collect(world.create_item("Burning Ability"), prevent_sweep=True)
-            assert entrance.access_rule(state) is advanced
+            assert entrance.access_rule(state)
             state.remove(world.create_item("Burning Ability"))
         with patch.object(traversal_rules, "has_graph_access",
                           side_effect=lambda w, s, graph: graph is near_graph):

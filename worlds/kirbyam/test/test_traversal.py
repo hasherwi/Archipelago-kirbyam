@@ -369,6 +369,17 @@ def test_json_capability_catalog_rejects_invalid_facts(invalid):
         load_capability_catalog(payload)
 
 
+@pytest.mark.parametrize("bad_hubs", [[], [-1], [801, 801], [True], "801", None])
+def test_logic_tiers_rejects_invalid_hub_rooms(bad_hubs):
+    from ..data import load_json_data
+    from ..traversal import _load_logic_tiers
+
+    tiers = dict(load_json_data("traversal_capabilities.json")["logic_tiers"])
+    tiers["hub_rooms"] = bad_hubs
+    with pytest.raises(ValueError):
+        _load_logic_tiers(tiers)
+
+
 @pytest.mark.parametrize("mode", [0, 1, 2])
 @pytest.mark.parametrize("crossings", [3, 4])
 def test_standard_carry_limit_counts_native_rooms_in_every_mode(mode, crossings):
