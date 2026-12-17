@@ -28,11 +28,11 @@ clear it.
 3. As this is a custom world, you will need to generate the multiworld locally. To do this, place your YAML files in the `Players` folder.
 4. Once this is done select open next to the `Generate` option within the Archipelago Launcher. This will open a terminal and take a few moments to generate the multiworld.
 5. If there are no issues you'll see a new `.zip` file within the `output` folder of your Archipelago directory. You can take that file and upload it to [Archipelago](https://archipelago.gg/uploads) to host your world.
-6. Your host, will send you a link to your room, find your name and click the `Download Patch File` text in the same row. After the download is complete you should see your patch file will have the `.apkirbyam` file extension.
-6. In the Archipelago Launcher, select the "Open Patch" option and select your patch file.
-7. If this is your first time patching, you will be prompted to locate your vanilla ROM.
-8. A patched `.gba` file will be created in the same place as the patch file.
-9. On your first time opening a patch with BizHawk Client, you will also be asked to locate `EmuHawk.exe` in your BizHawk install.
+6. Your host will send you a link to your room; find your name and click the `Download Patch File` text in the same row. After the download is complete you should see your patch file will have the `.apkirbyam` file extension.
+7. In the Archipelago Launcher, select the "Open Patch" option and select your patch file.
+8. If this is your first time patching, you will be prompted to locate your vanilla ROM.
+9. A patched `.gba` file will be created in the same place as the patch file.
+10. On your first time opening a patch with BizHawk Client, you will also be asked to locate `EmuHawk.exe` in your BizHawk install.
 
 At the title screen, choose File 1 to start or continue your game. Files 2 and 3 are disabled, but any saves in them are left intact.
 
@@ -88,7 +88,7 @@ Healthy startup indicators:
 - BizHawk Client recognizes Kirby & The Amazing Mirror without repeated disconnect spam.
 
 First troubleshooting checks:
-- Confirm BizHawk is running a Kirby & The Amazing Mirror USA (`AGB-B8KE`) or European (`AGB-B8KP`) retail or Virtual Console GBA ROM before launching the connector.
+- Confirm BizHawk is running a Kirby & The Amazing Mirror USA (`AGB-B8KE`) retail or Virtual Console, European (`AGB-B8KP`) retail or Virtual Console, or Japanese Rev 1 (`AGB-B8KJ`, rev 1) GBA ROM before launching the connector.
 - If the BizHawk Client says no handler was found, make sure you opened the patched KirbyAM ROM rather than the clean base ROM.
 - If the Lua Console reports the wrong ROM/system, reload the correct ROM and rerun `connector_bizhawk_generic.lua`
 - If the connector starts but the BizHawk Client does not attach, verify the Lua Console window remains open.
@@ -133,8 +133,10 @@ and emulator connector running as described above; the tracker does not replace 
 Check the pack's release notes and manifest for current requirements. At the time of writing,
 pack v0.3.1 declares PopTracker 0.25.9 as its minimum and 0.36.0 as its target version; it does not
 publish an APWorld version compatibility range. These declarations are not a guarantee that every
-APWorld/pack combination has been tested. For tracker problems, use the pack's GitHub issues or
-the Kirby & The Amazing Mirror thread on the Archipelago Discord, as directed by its README.
+APWorld/pack combination has been tested. Because KirbyAM v1.0.0 standardized display names while
+preserving numeric item and location IDs, check the pack's releases for v1.0.0 compatibility.
+For tracker problems, use the pack's GitHub issues or the Kirby & The Amazing Mirror thread on the
+Archipelago Discord, as directed by its README.
 
 ## Standalone mGBA
 
@@ -204,7 +206,7 @@ or every launcher/export GUI workflow.
 If `base64`/`json` cannot be found, check the three Lua files are together. A missing
 Scripting menu means the build lacks the required interface. A version mismatch
 means the wrong connector was loaded. Wrong ROM/patch metadata errors require the
-correct freshly patched USA or European ROM. If disconnected, unpause emulation, close the old
+correct freshly patched USA, European, or Japanese Rev 1 ROM. If disconnected, unpause emulation, close the old
 script/client connection, then reload the script and reconnect. Do not open router
 ports: the emulator interface is local only, on 127.0.0.1 ports 43055–43059.
 

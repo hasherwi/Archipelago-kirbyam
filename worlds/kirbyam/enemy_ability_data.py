@@ -20,6 +20,7 @@ def enemy_ability_table_base_offset(profile: RomProfile = DEFAULT_ROM_PROFILE) -
 
 def translate_enemy_ability_address(address: int, profile: RomProfile = DEFAULT_ROM_PROFILE) -> int:
     """Translate a canonical USA enemy ability table offset to *profile*."""
+    # Native Object2 records occupy 24 (0x18) bytes each across 256 enemy types.
     index, remainder = divmod(address - ENEMY_ABILITY_TABLE_BASE_OFFSET, 24)
     if remainder or not 0 <= index < 256:
         raise ValueError(f"Unverified enemy source table address: {address:#x}")
@@ -28,6 +29,8 @@ def translate_enemy_ability_address(address: int, profile: RomProfile = DEFAULT_
 
 @dataclass(frozen=True)
 class AbilitySource:
+    """Validated ROM-patchable enemy, miniboss, or boss-spawned copy-ability source."""
+
     key: str
     addresses: tuple[int, ...]
     default_ability_name: str
@@ -259,6 +262,7 @@ for source_key, raw_entry in _ENEMY_DATA.items():  # noqa: C901
                 raise ValueError(f"Runtime source and encounter output audit disagree: {source_key}")
             ENCOUNTER_OUTPUT_COPY_AUDITS[output.native_type] = (source_key, output)
     if kind in {"boss", "encounter_output"}:
+        # Boss and encounter_output rows are copy-audit metadata only and cannot be patched in ROM.
         if {"addresses", "default_ability", "can_be_swallowed"} & raw_entry.keys():
             raise ValueError(f"Catalog-only audits must not define runtime ability patches: {source_key}")
         continue

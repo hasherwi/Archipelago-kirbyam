@@ -41,6 +41,8 @@ ABILITY_UNLOCK_ITEM_LABEL_BY_NAME = {name: data.items[item_id].label
 
 
 class KirbyAmItem(Item):
+    """Archipelago Item subclass carrying catalog ``tags`` and pool-refill tracking."""
+
     game: str = "Kirby & The Amazing Mirror"
     tags: frozenset[str]
     random_pool_refill: bool = False
@@ -74,9 +76,15 @@ def get_item_classification(item_code: int) -> ItemClassification:
 
 
 def pool_start_counts(world: "World") -> dict[str, int]:
+    """Return configured ``start_inventory_from_pool`` item counts for *world*."""
     return getattr(getattr(world.options, "start_inventory_from_pool", None), "value", {})
 
 
+# 3-stage plando & Item Link accounting:
+# 1) stage_generate_basic calls capture_pool_plando and capture_pool_plando_baseline
+#    before Item Link mutates pools;
+# 2) stage_pre_fill runs _proven_off_pool_items (bipartite capacity matching via
+#    unmatched_placement_claims) and verify_pool_plando against that baseline.
 def raw_pool_plando_requests(blocks: "Iterable[PlandoItem]") -> set[str]:
     """Possible pool requests before AP has resolved target locations or counts."""
     names: set[str] = set()
@@ -126,7 +134,11 @@ def unmatched_placement_claims(
     demand: Counter[_Claim],
     capacity: list[tuple[int, set[_Claim]]],
 ) -> Counter[_Claim]:
-    """Match claims to slots; a distinct claim may use each slot group once."""
+    """Match *demand* claims against *capacity* ``[(slot_count, eligible_claims)]``.
+
+    Uses BFS augmenting paths so a distinct claim occupies at most one slot in
+    any capacity group; returns a ``Counter`` of unplaceable claim counts.
+    """
     allocations: list[set[_Claim]] = [set() for _ in capacity]
     unmatched: Counter[_Claim] = Counter()
     for key, copies in sorted(demand.items()):
@@ -176,12 +188,15 @@ def placed_and_pooled_item_count(multiworld: "MultiWorld", game: str) -> int:
 
 @dataclass(frozen=True)
 class PoolPlandoBaseline:
+    """Pre-Item-Link snapshot used to detect synthesized or displaced plando items."""
+
     item_count: int
     occupied: frozenset["Location"]
     existing_items: tuple[KirbyAmItem, ...]
 
 
 def capture_pool_plando_baseline(multiworld: "MultiWorld", game: str) -> PoolPlandoBaseline:
+    """Capture baseline item counts, filled locations, and live item identity references."""
     filled = frozenset(multiworld.get_filled_locations())
     # Hold references: AP can remove items during Link or pooled starts, and
     # their identities must not be reused by newly created plando items.

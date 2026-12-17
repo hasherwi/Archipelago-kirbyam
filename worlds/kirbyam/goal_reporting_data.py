@@ -32,6 +32,8 @@ _SIMPLE_REQUIREMENTS = frozenset({
 
 @dataclass(frozen=True)
 class GoalDefinition:
+    """Authored logic clauses and reported location ID for one goal mode."""
+
     label: str
     clauses: tuple[GoalClause, ...]
     location_id: int
@@ -39,12 +41,16 @@ class GoalDefinition:
 
 @dataclass(frozen=True)
 class AreaBossTarget:
+    """Location key and display name for one selectable ConfiguredAreaBoss target."""
+
     location_key: str
     name: str
 
 
 @dataclass(frozen=True)
 class GoalCatalog:
+    """Validated read-only catalog of goal modes, Dark Mind event, and area bosses."""
+
     modes: Mapping[int, GoalDefinition]
     dark_mind_event: str
     dark_mind_event_region: str
@@ -52,6 +58,7 @@ class GoalCatalog:
     area_boss_targets: Mapping[int, AreaBossTarget]
 
     def reporting_ids(self) -> dict[int, int]:
+        """Return a fresh ``goal_option -> location_id`` mapping for client reporting."""
         return {mode: goal.location_id for mode, goal in self.modes.items() if goal.location_id is not None}
 
 
@@ -97,6 +104,7 @@ def _parse_area_boss_targets(targets: object) -> dict[int, AreaBossTarget]:
 
 
 def parse_goal_catalog(payload: object) -> GoalCatalog:
+    """Validate raw ``goal_logic.json`` data and build the immutable ``GoalCatalog``."""
     if not isinstance(payload, dict) or type(payload.get("schema")) is not int or payload["schema"] != 1:
         raise ValueError("Unsupported Kirby goal logic schema")
     goals = payload.get("goals")
@@ -149,15 +157,18 @@ CONFIGURED_AREA_BOSS_KEY = "goal_configured_area_boss_key"
 
 
 def configured_area_boss_target(value: object) -> AreaBossTarget | None:
+    """Resolve a ``ConfiguredAreaBoss`` option integer to its ``AreaBossTarget``."""
     return GOAL_CATALOG.area_boss_targets.get(value) if type(value) is int else None
 
 
 def configured_area_boss_key(slot_data: Mapping[str, object]) -> str | None:
+    """Extract and validate the configured area boss location key from *slot_data*."""
     key = slot_data.get(CONFIGURED_AREA_BOSS_KEY)
     return key if isinstance(key, str) and key in AREA_BOSS_NAMES else None
 
 
 def required_area_boss_count(slot_data: Mapping[str, object]) -> int | None:
+    """Extract and range-check ``required_area_bosses`` from *slot_data*."""
     count = slot_data.get("required_area_bosses")
     if type(count) is int and RequiredAreaBosses.range_start <= count <= RequiredAreaBosses.range_end:
         return count
@@ -165,6 +176,7 @@ def required_area_boss_count(slot_data: Mapping[str, object]) -> int | None:
 
 
 def required_goal_room_count(slot_data: Mapping[str, object]) -> int | None:
+    """Extract and range-check ``required_goal_rooms`` from *slot_data*."""
     count = slot_data.get("required_goal_rooms")
     if type(count) is int and RequiredGoalRooms.range_start <= count <= RequiredGoalRooms.range_end:
         return count

@@ -1,3 +1,4 @@
+/* Native damage-hook support for the Retain Ability on Hit seed option. */
 #include <stdint.h>
 
 #include "generated_rom_symbols.h"

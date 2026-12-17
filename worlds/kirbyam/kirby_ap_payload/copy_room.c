@@ -1,3 +1,4 @@
+/* Seed-authenticated Copy Room, Phone, Goal Game, and native-save progress sync. */
 #include "copy_room.h"
 #include "battery.h"
 #include "perf_cache.h"

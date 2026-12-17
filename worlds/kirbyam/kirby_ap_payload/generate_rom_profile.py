@@ -311,6 +311,7 @@ def write_generated_files(
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
+    """Parse CLI arguments for generating or verifying regional C/ASM/LD ROM headers."""
     parser = argparse.ArgumentParser(
         description="Generate C/ASM/LD headers from a KirbyAM regional ROM profile."
     )
@@ -334,6 +335,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Generate or check ``generated_rom_*`` files for the selected regional profile."""
     ns = parse_args(sys.argv[1:] if argv is None else argv)
     rom_profile = _load_rom_profile_module()
     profile = rom_profile.load_rom_profile(ns.region)

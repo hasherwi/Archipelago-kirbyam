@@ -16,6 +16,7 @@ GOAL_RECORD_ADDRESS = DEFAULT_ROM_PROFILE.ewram_addr("world_props_auth_record")
 
 
 def goal_slot_version(slot: dict[str, Any]) -> int:
+    """Validate Goal Game and underlying Copy Room protocol versions from *slot*."""
     version = slot.get('goal_game_protocol_version')
     if type(version) is not int or version != GOAL_PROTOCOL_VERSION:
         raise ValueError('unsupported Goal Game protocol; regenerate seed and patch')
@@ -24,6 +25,7 @@ def goal_slot_version(slot: dict[str, Any]) -> int:
 
 
 async def poll_goal_games(ctx: Any) -> set[int] | None:
+    """Read, fence-validate, and submit cleared Goal Game room checks from WRAM."""
     slot = getattr(ctx, 'slot_data', None)
     if not isinstance(slot, dict):
         return None

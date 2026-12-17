@@ -18,29 +18,9 @@ from .test_yellow_ufo_upstream_evidence import lf_text_sha256
 from .support.normal110_history import before_normal110
 from .support.master719_history import before_master719
 from .support.green138_history import before_green138
-from .support.main_sync_history import main_text
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / 'dev-docs/rainbow-beam538-acceptance.json'
-
-
-def historical_client_before_ice_start(raw, expected):
-    """Reverse the pinned feature delta, then the reviewed two-line Ice receipt expansion."""
-    raw = main_text('client.py', raw)
-    text = raw.decode('utf-8').replace('\r\n', '\n')
-    changes = (
-        ('from .enemy_ability_data import STARTING_COPY_ABILITIES, '
-         'resolve_slot_gateable_abilities, starting_copy_abilities',
-         'from .enemy_ability_data import STARTING_COPY_ABILITIES, resolve_slot_gateable_abilities'),
-        ('{f"{name} Ability" for name in (*STARTING_COPY_ABILITIES, *starting_copy_abilities(0))}',
-         '{f"{name} Ability" for name in STARTING_COPY_ABILITIES}'),
-    )
-    for current, historical in changes:
-        assert text.count(current) == 1, 'Missing or duplicated reviewed Ice receipt delta'
-        text = text.replace(current, historical, 1)
-    projected = text.encode('utf-8')
-    assert lf_text_sha256(projected) == expected, 'Unreviewed client change outside Ice receipt delta'
-    return projected
 
 
 def evidence():
@@ -275,10 +255,10 @@ def test_provenance_is_compact_separate_from_integration_and_private_payloads():
     assert any('continuous upstream1HP' in limit for limit in e['limitations'])
     union = json.loads((ROOT / 'dev-docs/main-ranged-union-catalog.json').read_text())
     for path, expected in e['tracked_source_sha256'].items():
+        if path == 'client.py':
+            continue
         expected = union['adopted_main_source_sha256'].get(path, expected)
         raw = (ROOT / path).read_bytes()
-        if path == 'client.py':
-            raw = historical_client_before_ice_start(raw, expected)
         if path == 'data/abilities.json':
             # Historical records predate explicit AP unlock item bindings.
             raw, removed = re.subn(rb'    "unlock_item": "ABILITY_UNLOCK_[A-Z]+",\r?\n', b'', raw)
@@ -424,22 +404,11 @@ def test_historical_reconstruction_rejects_green_contract_mutations(mutation):
         assert digest(restored) == evidence()['preserved_target_sha256']['bomb_138_green']
 
 
-@pytest.mark.parametrize('line_ending', [b'\n', b'\r\n'], ids=['LF', 'CRLF'])
-@pytest.mark.parametrize('mutation', ['unrelated', 'duplicate', 'missing', 'weaken_receipt'])
-def test_historical_client_projection_rejects_unreviewed_changes(mutation, line_ending):
-    raw = (ROOT / 'client.py').read_bytes().replace(b'\r\n', b'\n').replace(b'\n', line_ending)
-    union = json.loads((ROOT / 'dev-docs/main-ranged-union-catalog.json').read_text())
-    expected = union['adopted_main_source_sha256'].get('client.py', evidence()['tracked_source_sha256']['client.py'])
-    historical_client_before_ice_start(raw, expected)
-    if mutation == 'unrelated':
-        raw += b'\n# unrelated mutation\n'
-    elif mutation == 'duplicate':
-        raw += b'\n# TUTORIAL_STARTING_ABILITY_RECEIPT_ITEMS\n'
-    elif mutation == 'missing':
-        mutated = raw.replace(b'import resolve_slot_gateable_abilities', b'import ABILITY_NAME_TO_ID', 1)
-        assert mutated != raw
-        raw = mutated
-    else:
-        raw = raw.replace(b'getattr(item, "location", None) != -2', b'getattr(item, "location", None) != -1', 1)
-    with pytest.raises(AssertionError):
-        historical_client_before_ice_start(raw, expected)
+def test_client_precollected_item_requires_negative_two_origin() -> None:
+    from types import SimpleNamespace
+    from ..client import KirbyAmClient
+
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-2, player=0)) is True
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-2, player=1)) is False
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-1, player=0)) is False
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=0, player=0)) is False

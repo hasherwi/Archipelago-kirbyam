@@ -78,6 +78,7 @@ def _off(mapping: dict[str, Any], key: str) -> int:
 
 
 def shard_anim_rows(profile: Any = DEFAULT_PROFILE) -> tuple[tuple[int, int, int], ...]:
+    """Return ``(tile, count, delay)`` rows for the Mirror Shard animation script."""
     return tuple(
         (int(row[0]), int(row[1]), int(row[2]))
         for row in profile.rom_assets["boss_shard_script"]["rows"]
@@ -85,6 +86,7 @@ def shard_anim_rows(profile: Any = DEFAULT_PROFILE) -> tuple[tuple[int, int, int
 
 
 def shard_anim_script(profile: Any = DEFAULT_PROFILE) -> bytes:
+    """Pack the native animation bytecode table for the spinning Mirror Shard sprite."""
     rows = shard_anim_rows(profile)
     return struct.pack(
         "<49i",
@@ -101,6 +103,7 @@ def shard_anim_script(profile: Any = DEFAULT_PROFILE) -> bytes:
 
 
 def aura_script(profile: Any = DEFAULT_PROFILE) -> bytes:
+    """Pack the native animation bytecode table for the shard's backing aura sprite."""
     aura_tile = int(profile.rom_assets["collectible_scripts"]["aura_tile_index"])
     return struct.pack(
         "<45i",
@@ -116,6 +119,7 @@ def aura_script(profile: Any = DEFAULT_PROFILE) -> bytes:
 
 
 def retail_region_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int], str]:
+    """Return expected ``(offset, size) -> sha256`` hashes for retail collectible art regions."""
     media_base = profile.asset_int("media_tiles_offset")
     shard_base = profile.asset_int("shard_tiles_offset")
     palette_base = profile.asset_int("palette_base_offset")
@@ -128,6 +132,7 @@ def retail_region_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int]
 
 
 def anim_retail_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int], str]:
+    """Return expected ``(offset, size) -> sha256`` hashes for retail aura/shard animation tables."""
     cs = profile.rom_assets["collectible_scripts"]
     hashes = profile.rom_assets["retail_hashes"]
     return {
@@ -141,6 +146,7 @@ def anim_retail_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int], 
 
 
 def access_art_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int], str]:
+    """Return expected ``(offset, size) -> sha256`` hashes for retail Phone/Switch/Lever sprites."""
     palette_base = profile.asset_int("palette_base_offset")
     hashes = profile.rom_assets["retail_hashes"]
     return {
@@ -154,6 +160,7 @@ def access_art_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int], s
 
 
 def access_art_metadata(profile: Any = DEFAULT_PROFILE) -> dict[int, bytes]:
+    """Return expected ROM bytes for retail Hub Switch and Lever OAM/script metadata."""
     cs = profile.rom_assets["collectible_scripts"]
     return {
         _off(cs, "switch_script_offset"): struct.pack(
@@ -170,6 +177,7 @@ def access_art_metadata(profile: Any = DEFAULT_PROFILE) -> dict[int, bytes]:
 
 
 def statue_source_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int], str]:
+    """Return expected ``(offset, size) -> sha256`` hashes for retail copy-statue tiles and palettes."""
     palette_base = profile.asset_int("palette_base_offset")
     statue_base = profile.asset_int("statue_tiles_offset")
     hashes = profile.rom_assets["retail_hashes"]
@@ -180,6 +188,7 @@ def statue_source_hashes(profile: Any = DEFAULT_PROFILE) -> dict[tuple[int, int]
 
 
 def statue_metadata(profile: Any = DEFAULT_PROFILE) -> dict[int, bytes]:
+    """Return expected ROM animation, ability, and script tables for retail copy statues."""
     sa = profile.rom_assets["statue_art"]
     tile_base = int(sa["script_tile_base"])
     return {
@@ -549,6 +558,7 @@ def build_shard_animation(
     *,
     profile: Any = DEFAULT_PROFILE,
 ) -> bytes:
+    """Render and pack pre-composited 32x32 shard-with-aura frames for the ROM extension."""
     ext_offset = profile.linker.extension_offset
     anim_offset = (
         profile.linker.extension_slots["shard_anim_table"] - profile.linker.rom_base
@@ -610,6 +620,7 @@ def build_shard_animation(
 
 
 def synthetic_access_assets(*, profile: Any = DEFAULT_PROFILE) -> dict[int, bytes]:
+    """Generate deterministic test-ROM asset bytes matching ``access_art_hashes``."""
     lever_pal = profile.asset_int("palette_base_offset") + 159 * 32
     scratch = {
         offset: hashlib.shake_256(f"KirbyAM synthetic access sprite {offset:x}".encode()).digest(
@@ -701,6 +712,7 @@ def _access_art(rom: bytes | bytearray, *, profile: Any = DEFAULT_PROFILE) -> tu
 
 
 def synthetic_statue_assets(*, profile: Any = DEFAULT_PROFILE) -> dict[int, bytes]:
+    """Generate deterministic test-ROM asset bytes matching ``statue_source_hashes``."""
     scratch = {
         offset: hashlib.shake_256(f"KirbyAM synthetic statue sprite {offset:x}".encode()).digest(
             size

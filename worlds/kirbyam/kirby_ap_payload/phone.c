@@ -1,9 +1,10 @@
+/* Phone-a-Friend ownership & initiation gating (.apcopyinfo extension).
+ * Base ROM keeps enabled=0; rom.py enables it per seed via PHONE_CONFIG_OFFSET. */
 #include "phone.h"
 #include "phone_runtime_logic.h"
 #define U32(a) (*(volatile uint32_t *)(a))
 #define U16(a) (*(volatile uint16_t *)(a))
 #define U8(a) (*(volatile uint8_t *)(a))
-/* Production activation remains zero pending route/CPU acceptance. */
 __attribute__((used,section(".apphoneinfo")))
 const struct { char marker[8]; uint32_t enabled; } gApPhoneConfig = {"APPHN01", 0u};
 AP_COPY_EXT uint32_t ap_phone_owned(void) {

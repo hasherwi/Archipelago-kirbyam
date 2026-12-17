@@ -1,3 +1,4 @@
+/* Goal Game room entry/start/completion hooks and authenticated reward recording. */
 #include "copy_room.h"
 #include "goal_game_runtime_logic.h"
 #include "battery.h"

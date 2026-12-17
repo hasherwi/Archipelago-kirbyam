@@ -53,7 +53,7 @@ Every enabled Kirby check must be reachable in a generated seed, including when
 the same bounded search for full and minimal; it does not force individual
 grants. During AP's restrictive fill, Kirby requests full reachability for
 Minimal slots whose goal can finish without every check, including Dark Mind,
-area-boss goals and Capture the Flag. The existing Standard Shuffle guard
+area-boss goals, and Clear a Number of Goal Rooms. The existing Standard Shuffle guard
 also covers Minimal slots with the 100% Completion goal. Kirby restores the selected option before
 balancing, validation and output. Other worlds keep their accessibility settings.
 Nothing is moved to starting inventory to break a placement cycle.

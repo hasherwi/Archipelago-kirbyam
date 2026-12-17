@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from . import KirbyAmWorld
 
 
+# Temporary debug events in region JSON are kept out of live multiworld graphs.
 _DEBUG_EVENT_PREFIX = "EVENT_DEBUG_"
 
 
@@ -28,6 +29,7 @@ def _populate_region(
     enable_minor_chests: bool,
     bosses_are_events: bool,
 ) -> None:
+    # Populate real checks before event locations so event source_check lookups always resolve.
     for loc_key in region_data.locations:
         loc_meta = data.locations[loc_key]
         if not location_enabled(loc_meta, room_sanity=room_sanity, minor_chests=enable_minor_chests):
@@ -64,9 +66,12 @@ def _populate_region(
 
 
 def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
-    """
-    Create Regions from JSON, add event Locations, and connect Regions via exits.
-    Returns a name -> Region mapping for convenience.
+    """Build AP regions, exits, checks, events, and synthetic travel connections.
+
+    Populates regions from JSON (converting ``BOSS_DEFEAT`` checks into locked
+    events when ``area_boss_dark_mind_mode`` is active), connects authored exits,
+    adds synthetic ``/ROOM_* -> /MAIN`` edges for Area First Visit tracking,
+    attaches Phone ``L`` return edges to Central Circle, and links ``Menu -> Tutorial``.
     """
     regions: dict[str, Region] = {}
     regions_by_key: dict[str, Region] = {}

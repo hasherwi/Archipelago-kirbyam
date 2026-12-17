@@ -15,6 +15,7 @@ NATIVE_COLORS = (0x5EA0, 0x7E80, 0x00D2, 0x01B8, 0x02FE, 0x08BF, 0x025F, 0x0000,
 
 
 def palette_index(pixel: tuple[int, int, int, int]) -> int:
+    """Map an RGBA pixel onto the nearest native OBJ bank F color index."""
     r, g, b, a = pixel
     h, s, v = rgb_to_hsv(r / 255, g / 255, b / 255)
     if a == 0:
@@ -37,6 +38,7 @@ def palette_index(pixel: tuple[int, int, int, int]) -> int:
 
 
 def art_array(name: str, size: str, section: str, indexes: list[int], width: int) -> str:
+    """Format palette indexes as a 4bpp GBA OBJ C array in *section*."""
     # GBA OBJ 1D layout: 8x8 tiles in row-major order, low nibble first.
     data = bytes(
         indexes[width * y + x] | indexes[width * y + x + 1] << 4
@@ -51,6 +53,7 @@ def art_array(name: str, size: str, section: str, indexes: list[int], width: int
 
 
 def main() -> None:
+    """Regenerate ``chest_reward_art.h`` and the GBA palette preview PNG."""
     Image = import_module("PIL.Image")  # Optional, for regenerating developer assets only.
     art = Image.open(SOURCE).convert("RGBA")
     if art.size != (16, 16):

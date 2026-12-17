@@ -13,6 +13,7 @@ from .traversal_rules import graph_succeeds, register_witness_dependencies, witn
 
 @lru_cache(maxsize=1)
 def mini_routes() -> tuple[tuple[dict[str, Any], TraversalGraph], ...]:
+    """Return cached ``(target_row, local_graph)`` pairs for all ``mini`` targets."""
     return tuple((row, room_traversal_graph(row["id"], "local"))
                  for row in room_traversal_targets("mini"))
 
@@ -26,6 +27,7 @@ def validate_mini_sources(policy_data: dict[str, Any], include_statues: bool) ->
 
 
 def install_mini_rules(world: Any) -> None:
+    """Install fixed-Minny access rules and dependencies for all ``mini`` targets."""
     from worlds.generic.Rules import add_rule
 
     raw_policy = getattr(world, "_enemy_copy_ability_policy", None)

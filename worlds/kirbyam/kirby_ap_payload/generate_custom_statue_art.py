@@ -13,6 +13,7 @@ NAMES = ("Sleep", "Cook", "UFO", "Magic", "Mini", "Crash", "Question")
 
 
 def pack() -> bytes:
+    """Quantize custom ability-statue PNGs to bank F 4bpp tiles prefixed by ``APSTA01``."""
     colors = [tuple(v * 255 / 31 for v in _rgb(c)) for c in BANK_F]
     frames = []
     for name in NAMES:

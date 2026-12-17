@@ -1,4 +1,4 @@
-\# Kirby \& The Amazing Mirror
+# Kirby & The Amazing Mirror
 
 
 
@@ -40,9 +40,9 @@ Locations in which items can be found:
 See the [location requirements reference](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/location-requirements.md) for a full table of item requirements from Central Circle under Standard Logic and Advanced Logic.
 Items that can be shuffled:
 - All Mirror Shards
-- All Maps, Sound Player, Spray Paints, Music Notes
+- All Maps, Sound Player, Spray Paints, Music Sheets
 - All Vitality Counters (`Vitality Counter #1`–`#9`)
-- All Hub Connections, Area Keys, and Lever Walls, and Copy Ability Room
+- All Hub Connections, Area Keys, Lever Walls, Copy Ability Room, and Phone a Friend
 - All Copy Ability Unlocks (Optional)
 - All consumable items (`1-Up`, `Small Food`, `Energy Drink`, `Hunk of Meat`, `Cell Phone Battery`, `Max Tomato`, `Invincibility Candy`)
 - Optional traps (`Health Down Trap`, `Life Down Trap`, `Bomb Trap`, `Battery Drain Trap`, `Life Wipeout Trap`, `Hub Teleport Trap`, `Narcolepsy Trap`, `Random Teleport Trap`)
@@ -62,7 +62,7 @@ KirbyAM supports the standard Archipelago common options for item and location c
 - `item_links`: configure linked/shared item pools across players.
 - `plando_items`: explicitly plan item placement.
 
-Use exact item/location names from this world (or the item groups listed above) when configuring these fields.
+Use exact item/location names from this world—or item groups such as `Abilities`, `AreaKeys`, `HubConnections`, `Levers`, `Maps`, `MusicSheet`, `Shards`, `SprayPaint`, `Trap`, `Vitality`, `Filler`, `Progression`, and `Useful`—when configuring these fields.
 
 
 
@@ -117,7 +117,7 @@ Enter `/goal` in the connected client to see your seed's victory condition or pr
 
 
 
-\# Can I play offline?
+## Can I play offline?
 
 
 
@@ -131,4 +131,4 @@ you're playing a multiworld game, the client will sync your game with the server
 
 
 
-\[jiangzhengwenjz](https://github.com/jiangzhengwenjz) and other contributors — creators of the \[Kirby \& The Amazing Mirror disassembly](https://github.com/jiangzhengwenjz/katam), which was instrumental in understanding ROM internals for this integration.
+[jiangzhengwenjz](https://github.com/jiangzhengwenjz) and other contributors — creators of the [Kirby & The Amazing Mirror disassembly](https://github.com/jiangzhengwenjz/katam), which was instrumental in understanding ROM internals for this integration.

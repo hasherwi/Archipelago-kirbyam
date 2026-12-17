@@ -380,3 +380,26 @@ def test_clear_goal_rooms_generation_tracker_and_client(tmp_path: Path) -> None:
     asyncio.run(client._maybe_report_goal(ctx))
     assert ctx.finished_game is True
     ctx.send_msgs.assert_awaited_once_with([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+
+
+@pytest.mark.asyncio
+async def test_switching_to_empty_save_clears_observed_area_boss_defeats() -> None:
+    ctx = _make_client_context(
+        Goal.option_defeat_area_boss_count,
+        set(),
+        set(),
+        require_dark_mind=True,
+        required_area_bosses=3,
+    )
+    client = KirbyAmClient()
+    client.initialize_client()
+    client._health_rom_auth = ROM_AUTH
+    client._observed_area_boss_defeats = (1 << 0) | (1 << 4)
+
+    async def mock_guarded(_emu, _reads, _guards):
+        return [bytes(20), bytes(2)]
+
+    with patch("worlds.kirbyam.client.runtime.guarded_read", side_effect=mock_guarded):
+        assert await client._read_authenticated_area_boss_defeats(ctx) is None
+
+    assert client._observed_area_boss_defeats == 0

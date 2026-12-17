@@ -24,7 +24,7 @@ import struct
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence, Set as AbstractSet
 from datetime import datetime
 from pathlib import Path
 from typing import Any, TextIO, TYPE_CHECKING, cast
@@ -397,20 +397,25 @@ def validate_mini_star_callsite(
 # Logging (tee stdout/stderr)
 # ----------------------------
 class Tee:
+    """Stream mirror forwarding writes and flushes to multiple text outputs."""
+
     def __init__(self, *streams: Any) -> None:
         self.streams = streams
 
     def write(self, data: str) -> None:
+        """Write *data* to every wrapped stream and flush immediately."""
         for s in self.streams:
             s.write(data)
             s.flush()
 
     def flush(self) -> None:
+        """Flush every wrapped stream."""
         for s in self.streams:
             s.flush()
 
 
 def get_fixed_patch_out(region: str = "us") -> Path:
+    """Return the fixed output path ``worlds/kirbyam/data/base_patch_<region>.bsdiff4``."""
     # patch_rom.py is in .../worlds/kirbyam/kirby_ap_payload/
     # world root is .../worlds/kirbyam
     world_root = Path(__file__).resolve().parent.parent
@@ -418,12 +423,14 @@ def get_fixed_patch_out(region: str = "us") -> Path:
 
 
 def get_log_path() -> Path:
+    """Return the build log path next to ``patch_rom.py``."""
     # Create the log file next to this script (same directory)
     script_dir = Path(__file__).resolve().parent
     return script_dir / "patch_rom.log"
 
 
 def setup_logging() -> Path:
+    """Append a run banner to ``patch_rom.log``, tee stdout/stderr, and return the log path."""
     log_path = get_log_path()
     # Append to preserve prior runs
     log_f = log_path.open("a", encoding="utf-8", newline="\n")
@@ -537,6 +544,7 @@ def _find_arm_binutil(tool_name: str) -> str:
 
 
 def thumb_bl_bytes(src_rom_addr: int, dst_rom_addr: int) -> bytes:
+    """Encode a 4-byte Thumb-1 BL instruction branching from *src_rom_addr* to *dst_rom_addr*."""
     return shared_thumb_bl_bytes(src_rom_addr, dst_rom_addr)
 
 
@@ -859,6 +867,7 @@ def discover_thumb_bl_callsites_to_targets(
 
 
 def resolve_elf_symbol_address(elf_path: str | Path, symbol_name: str) -> int:
+    """Resolve the absolute address of *symbol_name* from *elf_path* via ``arm-none-eabi-nm``."""
     nm = _find_arm_binutil("arm-none-eabi-nm")
     try:
         result = subprocess.run(
@@ -887,6 +896,7 @@ def resolve_elf_symbol_address(elf_path: str | Path, symbol_name: str) -> int:
 
 
 def require_bsdiff4() -> Any:
+    """Import and return ``bsdiff4`` or exit with installation guidance."""
     try:
         import bsdiff4  # type: ignore[import-untyped]
         return bsdiff4
@@ -977,6 +987,7 @@ def resolve_rom_path_from_file(payload_dir: Path, region: str = "us") -> tuple[s
 
 
 def safe_unlink(path: str) -> None:
+    """Remove an intermediary file if present, warning rather than failing on OS errors."""
     try:
         os.remove(path)
         print("Deleted intermediary ROM:", path)
@@ -1013,6 +1024,7 @@ def _pid_is_running(pid: int) -> bool:
 
 
 def acquire_run_lock(lock_path: Path) -> None:
+    """Acquire an exclusive PID lock file, reclaiming stale locks from exited runs."""
     try:
         # O_EXCL guarantees only one patch_rom.py run can hold the lock at a time.
         fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -1039,6 +1051,7 @@ def acquire_run_lock(lock_path: Path) -> None:
 
 
 def release_run_lock(lock_path: Path) -> None:
+    """Release *lock_path* if present without raising on missing files."""
     try:
         lock_path.unlink()
     except FileNotFoundError:
@@ -1062,6 +1075,7 @@ def _bsdiff_worker(
 
 
 def generate_bsdiff_with_timeout(in_path: str, intermediary_rom: str, patch_path: str) -> None:
+    """Compute a bsdiff4 patch in an isolated worker process with timeout protection."""
     with tempfile.TemporaryDirectory(prefix="kirbyam-bsdiff-") as tmpdir:
         tmpdir_path = Path(tmpdir)
         local_in = tmpdir_path / "clean_base.gba"
@@ -1116,6 +1130,7 @@ def generate_bsdiff_with_timeout(in_path: str, intermediary_rom: str, patch_path
 
 
 def md5_file(path: str, chunk_size: int = 1024 * 1024) -> str:
+    """Compute lowercase hexadecimal MD5 digest of *path* in streaming chunks."""
     h = hashlib.md5()
     with open(path, "rb") as f:
         while True:
@@ -1127,6 +1142,7 @@ def md5_file(path: str, chunk_size: int = 1024 * 1024) -> str:
 
 
 def get_rom_size_warning(rom_size: int, expected_size: int = EXPECTED_BASE_ROM_SIZE) -> str | None:
+    """Return a warning message if *rom_size* differs from *expected_size*, else ``None``."""
     if rom_size == expected_size:
         return None
     return f"Warning: ROM size is {rom_size:#x}, expected {expected_size:#x}. Proceeding anyway."
@@ -1196,6 +1212,7 @@ def hash_debug_report(
     source_type: str,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Print computed vs. expected base ROM MD5 diagnostics without modifying files."""
     print("")
     print("=== HASH DEBUG (BASE ROM) ===")
     print("Source type:", source_type)
@@ -1250,6 +1267,7 @@ def hash_debug_report(
 
 
 def parse_args(argv: list[str]) -> dict[str, Any]:
+    """Parse ``patch_rom.py`` CLI arguments into a normalized options dictionary."""
     available_regions = available_rom_profiles() or ("us",)
     parser = argparse.ArgumentParser(
         prog=os.path.basename(argv[0]),
@@ -1297,6 +1315,7 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
 
 
 def ensure_patch_output_dir_exists(patch_path: str) -> None:
+    """Fail if the output patch's parent directory does not already exist."""
     patch_out_dir = Path(patch_path).resolve().parent
     if not patch_out_dir.exists():
         raise SystemExit(
@@ -1306,6 +1325,7 @@ def ensure_patch_output_dir_exists(patch_path: str) -> None:
 
 
 def load_payload_and_validate(profile: Any = DEFAULT_PROFILE) -> tuple[bytes, Path]:
+    """Read compiled ``payload.bin``, enforce size/marker bounds, and locate ``payload.elf``."""
     try:
         with open("payload.bin", "rb") as f:
             payload = f.read()
@@ -1335,6 +1355,7 @@ def resolve_payload_hook_targets(
     payload_elf_path: Path,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[str, int]:
+    """Resolve all C/ASM hook entry addresses from ``payload.elf``."""
     targets = {
         "goal_transition_target": resolve_elf_symbol_address(payload_elf_path, "ap_goal_transition_entry"),
         "goal_start_target": resolve_elf_symbol_address(payload_elf_path, "ap_goal_start_callback"),
@@ -1459,6 +1480,7 @@ def validate_payload_targets(
     payload_rom_end: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Ensure every resolved ELF hook symbol lies within its permitted ROM/extension region."""
     ext_start = profile.linker.extension_addr
     ext_copy_room = profile.linker.extension_slots["copy_room_info"]
     for name, target in hook_targets.items():
@@ -1481,6 +1503,7 @@ def build_goal_game_writes(
     targets: dict[str, int],
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Validate Goal Game callbacks and doorway callsite, returning replacement ROM writes."""
     writes = {}
     rom_base = profile.linker.rom_base
     ext_start = profile.linker.extension_addr
@@ -1536,6 +1559,7 @@ def build_title_badge_writes(
     targets: dict[str, int],
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Patch title-screen task callback pointers to render the AP badge."""
     writes = {}
     code_start = profile.linker.extension_addr + 0x30
     code_end = profile.linker.extension_slots["candy912_config"]
@@ -1553,6 +1577,7 @@ def build_file_selector_writes(
     draw_target: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Patch single-file selector edits and palette-muting draw callsites."""
     writes = {}
     rom_base = profile.linker.rom_base
     draw_fn = profile.fn("file_select_draw")
@@ -1581,6 +1606,7 @@ def build_battery_writes(
     targets: dict[str, int],
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Validate battery hook callsites and encode Thumb BL branches into trampolines."""
     writes = {}
     rom_base = profile.linker.rom_base
     payload_start = profile.linker.payload_rom_addr
@@ -1684,6 +1710,7 @@ def build_area_object_writes(
     targets: dict[str, int],
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Validate and encode Area Key object spawn, task, and door-decoration hook writes."""
     writes = {}
     rom_base = profile.linker.rom_base
     decoration_fn = profile.fn("area_door_decoration")
@@ -1739,6 +1766,7 @@ def build_payload_hook_bl_bytes(
     rom_base: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[str, bytes]:
+    """Encode Thumb BL patch byte sequences for the fixed primary payload hooks."""
     return {
         "main_hook_bl_bytes": thumb_bl_bytes(
             rom_base + profile.hook_int("main_hook_offset"),
@@ -1796,6 +1824,7 @@ def load_rom_and_validate(
     in_path: str,
     profile: Any = DEFAULT_PROFILE,
 ) -> tuple[bytearray, bool]:
+    """Read the input base ROM and warn if its size differs from the regional expectation."""
     try:
         with open(in_path, "rb") as f:
             rom = bytearray(f.read())
@@ -1812,6 +1841,7 @@ def validate_hub_unlock_callback_table(
     rom: bytes | bytearray,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Verify the native hub-switch unlock callback pointer table matches *profile*."""
     start = profile.table_offset("hub_unlock_callbacks")
     expected = b"".join(value.to_bytes(4, "little") for value in profile.hub_unlock_callbacks())
     if bytes(rom[start:start + len(expected)]) != expected:
@@ -1822,6 +1852,7 @@ def validate_candy_room_table(
     rom: bytes | bytearray,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Verify the native Candy exclusion room ID table matches *profile*."""
     start = profile.table_offset("candy_exclusion_rooms")
     room_ids = profile.rom_tables["candy_exclusion_room_ids"]
     expected = b"".join(int(room).to_bytes(2, "little") for room in room_ids)
@@ -1852,6 +1883,7 @@ def validate_rom_callsite_instructions(
     rom: bytes | bytearray,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[str, bytes]:
+    """Verify every hooked retail callsite instruction and return their expected BL bytes."""
     validate_hub_unlock_callback_table(rom, profile)
     rom_base = profile.linker.rom_base
     boss_offset = profile.hook_int("boss_collect_shard_call_offset")
@@ -2012,6 +2044,7 @@ def discover_area_key_callsites(
     rom_base: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> tuple[list[int], list[int], list[int], list[int]]:
+    """Discover all special-door, button, explicit-door, and warp-star transition callsites."""
     special_door_state_callsites = discover_required_callsites(
         rom,
         rom_base,
@@ -2110,6 +2143,7 @@ def discover_runtime_callsites(
     hook_targets: dict[str, int],
     profile: Any = DEFAULT_PROFILE,
 ) -> tuple[dict[int, bytes], list[int], list[int]]:
+    """Scan *rom* for boss-already-owned and copy-ability transition BL callsites."""
     _GBA_ROM_CODE_START = 0xC0
     payload_offset = profile.linker.payload_offset
     scan_end = min(payload_offset, len(rom) - 3)
@@ -2329,6 +2363,7 @@ def patch_rom_with_payload(
     rom_base: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Embed ``payload.bin`` into *rom* and rewrite all validated hooks and runtime callsites."""
     payload_offset = profile.linker.payload_offset
     payload_legacy_offset = profile.linker.payload_legacy_offset
     validate_expected_instruction_sequence(
@@ -2453,6 +2488,7 @@ def print_patch_summary(
     mirror_shard_callback_pointers: list[int],
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Log resolved payload offsets, callsite counts, and hook target addresses."""
     print("Intermediary patched ROM written:", INTERMEDIARY_ROM)
     print("ROM profile region:", profile.region)
     print("Payload inserted at file offset:", hex(profile.linker.payload_offset))
@@ -2708,6 +2744,7 @@ def build_world_statue_hooks(
     targets: dict[str, int],
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Patch world-statue construction, residency, and draw calls to payload hooks."""
     # Cover construction, residency reload, and both ordinary and paused rendering.
     rom_base = profile.linker.rom_base
     writes: dict[int, bytes] = {}
@@ -2749,6 +2786,7 @@ def build_big_switch_reward_art_hook(
     target: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Redirect Big Switch dispatch so custom hub-switch reward art pops up."""
     rom_base = profile.linker.rom_base
     callsite = profile.hook_int("big_switch_reward_art_callsite")
     expected = thumb_bl_bytes(rom_base + callsite, profile.fn("small_switch_dispatch"))
@@ -2762,6 +2800,7 @@ def build_room_visit_reward_art_hook(
     target: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Redirect room-visit recording to display reward art on first-entry checks."""
     rom_base = profile.linker.rom_base
     callsite = profile.hook_int("room_visit_reward_art_callsite")
     expected = thumb_bl_bytes(rom_base + callsite, profile.fn("record_room_visit"))
@@ -2775,6 +2814,7 @@ def build_boss_shard_art_hooks(
     targets: dict[str, int],
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Validate boss shard animation script and redirect boss shard spawn/draw calls."""
     rom_base = profile.linker.rom_base
     offset = _parse_hex_int(
         profile.rom_assets["boss_shard_script"]["offset"],
@@ -2799,6 +2839,7 @@ def build_collectible_art_extension(
     extension: bytes,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Build collectible, shard-animation, and Area Key art tables for the ROM extension."""
     spec = importlib.util.spec_from_file_location(
         "kirby_collectible_art", Path(__file__).with_name("collectible_art.py"))
     assert spec is not None and spec.loader is not None
@@ -2826,6 +2867,7 @@ def build_custom_statue_art_extension(
     extension: bytes,
     profile: Any = DEFAULT_PROFILE,
 ) -> dict[int, bytes]:
+    """Pack curated custom ability-statue sprites into their reserved extension slot."""
     table = Path(__file__).with_name("custom_statue_art.bin").read_bytes()
     if len(table) != len(CUSTOM_STATUE_ART_MARKER) + 7 * 128 or not table.startswith(CUSTOM_STATUE_ART_MARKER):
         raise SystemExit("Invalid custom statue sprite table")
@@ -2904,6 +2946,7 @@ def apply_candy912_fuse_hook(
     target: int,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Hook Bomb Block attack chain callsite to link the Candy room 9-12 fuse."""
     offset = profile.hook_int("bomb_attack_chain_call_offset")
     callsite = profile.linker.rom_base + offset
     validate_expected_instruction_sequence(
@@ -3060,11 +3103,106 @@ def build_engine_optimization_writes(
     return writes
 
 
+def merge_non_overlapping_writes(
+    write_groups: Sequence[tuple[str, Mapping[int, bytes]]],
+    *,
+    allowed_overlaps: AbstractSet[tuple[str, str, int, int]] = frozenset(),
+) -> dict[int, bytes]:
+    """Merge disjoint ROM write groups, failing closed on unexpected span collisions."""
+    merged: dict[int, bytes] = {}
+    spans: list[tuple[int, int, str, bytes]] = []
+    for label, group in write_groups:
+        for offset, data in sorted(group.items()):
+            end = offset + len(data)
+            for prev_start, prev_end, prev_label, prev_data in spans:
+                overlap_start = max(offset, prev_start)
+                overlap_end = min(end, prev_end)
+                if overlap_start >= overlap_end:
+                    continue
+                prev_slice = prev_data[overlap_start - prev_start:overlap_end - prev_start]
+                curr_slice = data[overlap_start - offset:overlap_end - offset]
+                if prev_slice == curr_slice:
+                    continue
+                if (prev_label, label, overlap_start, overlap_end) in allowed_overlaps:
+                    continue
+                raise ValueError(
+                    f"Overlapping ROM writes between {prev_label} and {label}: "
+                    f"0x{overlap_start:06X}..0x{overlap_end:06X}"
+                )
+            spans.append((offset, end, label, data))
+            merged[offset] = data
+    return merged
+
+
+def apply_extension_writes(
+    rom: bytearray,
+    writes: Mapping[int, bytes],
+    board_writes: Mapping[int, bytes],
+    chest_writes: Mapping[int, bytes],
+    switch_writes: Mapping[int, bytes],
+    visit_writes: Mapping[int, bytes],
+    boss_writes: Mapping[int, bytes],
+    collectible_writes: Mapping[int, bytes],
+    custom_statue_writes: Mapping[int, bytes],
+    starting_mirror_writes: Mapping[int, bytes],
+    statue_writes: Mapping[int, bytes],
+    title_writes: Mapping[int, bytes],
+    profile: Any,
+) -> None:
+    """Write the base ROM extension image and overlay non-overlapping sub-slot writes."""
+    ext_offset = profile.linker.extension_offset
+    base_ext = writes.get(ext_offset)
+    color_hook_writes = {
+        offset: payload for offset, payload in writes.items() if offset != ext_offset
+    }
+    rom_base = profile.linker.rom_base
+    area_key_off = profile.linker.extension_slots["area_key_art_table"] - rom_base
+    shard_anim_off = profile.linker.extension_slots["shard_anim_table"] - rom_base
+    collectible_art_off = profile.linker.extension_slots["collectible_art_table"] - rom_base
+    collectible_groups: list[tuple[str, Mapping[int, bytes]]] = []
+    for offset, payload in collectible_writes.items():
+        if offset == shard_anim_off:
+            collectible_groups.append(("collectible_writes:shard_anim_table", {offset: payload}))
+        elif offset == area_key_off:
+            collectible_groups.append(("collectible_writes:area_key_art_table", {offset: payload}))
+        elif offset == collectible_art_off:
+            collectible_groups.append(("collectible_writes:collectible_art_table", {offset: payload}))
+        else:
+            collectible_groups.append((f"collectible_writes:0x{offset:06X}", {offset: payload}))
+    # Retain compatibility with the legacy 8-byte tick-39 overlap at
+    # area_key_art_table until clean ROMs are available to rebuild all patches.
+    legacy_shard_overlap = frozenset({
+        ("collectible_writes:shard_anim_table", "collectible_writes:area_key_art_table",
+         area_key_off, area_key_off + 8),
+    })
+    merged = merge_non_overlapping_writes(
+        [
+            ("color_hooks", color_hook_writes),
+            ("board_writes", board_writes),
+            ("chest_writes", chest_writes),
+            ("switch_writes", switch_writes),
+            ("visit_writes", visit_writes),
+            ("boss_writes", boss_writes),
+            *collectible_groups,
+            ("custom_statue_writes", custom_statue_writes),
+            ("starting_mirror_writes", starting_mirror_writes),
+            ("statue_writes", statue_writes),
+            ("title_writes", title_writes),
+        ],
+        allowed_overlaps=legacy_shard_overlap,
+    )
+    if base_ext is not None:
+        rom[ext_offset:ext_offset + len(base_ext)] = base_ext
+    for offset, replacement in merged.items():
+        rom[offset:offset + len(replacement)] = replacement
+
+
 def apply_color_extension(
     rom: bytearray,
     elf_path: Path,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
+    """Verify art/sound native contracts and write the 64 KiB ROM extension tables and hooks."""
     # This module also supports callers that import patch_rom.py by filename.
     import importlib.util
     spec = importlib.util.spec_from_file_location(
@@ -3165,15 +3303,15 @@ def apply_color_extension(
     start = statue_offset - collectible_offset
     if start < 0 or collectible_table[start:start + len(statue_table)] != statue_table:
         raise SystemExit("World statue art does not match the shared collectible tile table")
-    for offset, replacement in {
-        **writes, **board_writes, **chest_writes, **switch_writes, **visit_writes, **boss_writes,
-        **collectible_writes, **build_custom_statue_art_extension(extension, profile),
-        **starting_mirror_writes, **statue_writes, **title_writes,
-    }.items():
-        rom[offset:offset + len(replacement)] = replacement
+    apply_extension_writes(
+        rom, writes, board_writes, chest_writes, switch_writes, visit_writes, boss_writes,
+        collectible_writes, build_custom_statue_art_extension(extension, profile),
+        starting_mirror_writes, statue_writes, title_writes, profile,
+    )
 
 
 def main() -> None:
+    """Build native payload, patch the base ROM, and emit ``base_patch_<region>.bsdiff4``."""
     log_path = setup_logging()
     print(f"Logging to: {log_path}")
 

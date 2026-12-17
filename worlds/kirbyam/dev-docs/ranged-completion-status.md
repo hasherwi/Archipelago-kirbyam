@@ -1,10 +1,12 @@
 # Ranged completion status
 
-PR #1052 remains **partial**. The bounded routes have real source-aware logic,
-but three targets skip their extra rule outside reviewed guaranteed source
-assignments. Relevant physical outcomes also remain unadjudicated. Neither a
-large test count nor a machine inventory certifies every move against every
-surface, current-generator acceptance, or native gameplay completion.
+PR #1052 remains **partial** in physical completion scope. All three former
+target-wide policy-fallback targets (`bomb_517_chocolate`, `switch_310_mustard_map`,
+and `bomb_733_yellow`) are now resolved in `dev-docs/ranged-completion-scope.json`
+(`policy_fallback_targets: []`, PRs #1188 and #1213), while relevant physical
+outcomes remain unadjudicated. Neither a large test count nor a machine inventory
+certifies every move against every surface, current-generator acceptance, or
+native gameplay completion.
 
 ## Reproduce the current status
 
@@ -45,20 +47,20 @@ not every seed, option combination or accepted generation. Internal singleton,
 mixed Beam/Spark and failure-bearing Beam diagnostics are explicitly separate.
 There is **no public custom-whitelist option**.
 
-## Known source-policy gaps
+## Resolved source-policy gaps
 
-| Target | Exact bounded surface | Fallback scope |
+| Target | Exact bounded surface | Former fallback scope (now resolved) |
 | --- | --- | --- |
-| `bomb_517_chocolate` | Cabbage Chocolate Paint | Outside its ten reviewed Doo assignments |
-| `bomb_733_yellow` | Carrot Yellow Paint | Outside guaranteed Sparky→UFO |
-| `switch_310_mustard_map` | Mustard map only | Outside Twister→UFO/Crash/Cupid/Cutter |
+| `bomb_517_chocolate` | Cabbage Chocolate Paint | Outside its ten reviewed Doo assignments (resolved in PR #1188) |
+| `bomb_733_yellow` | Carrot Yellow Paint | Outside guaranteed Sparky→UFO (resolved in PR #1213) |
+| `switch_310_mustard_map` | Mustard map only | Outside Twister→UFO/Crash/Cupid/Cutter (resolved in PR #1188) |
 
-Native Twister→Tornado and Sparky→Spark already leave the 310 and 733 rules
-unapplied. The three full live-pool weight profiles and the passive-excluded
-live profile skip all three. The older base rule remaining permissive is a
-coverage gap, not evidence that every such
-room is physically impossible. Do not replace this gap with blanket fail-closed
-restrictions or assume helper abilities provide a solution.
+Historically, native Twister→Tornado and Sparky→Spark left the 310 and 733 rules
+unapplied, and the three full live-pool weight profiles and the passive-excluded
+live profile skipped all three. All three targets are now resolved with generalized
+source-backed routes and zero remaining target-wide fallbacks in
+`dev-docs/ranged-completion-scope.json`. Do not replace remaining physical coverage
+work with blanket fail-closed restrictions or assume helper abilities provide a solution.
 
 Two raw `can_hit_far_switch` strings remain, at 310 and 533. The 310 rule acquires
 constraints under supported source assignments above. The 533 edge now fails
@@ -166,4 +168,4 @@ proposed fresh15/repeat16 are unrun.
 Existing null 22→23/23→24 rules, Paint01 peg, RoomSanity and 200→BOSS stay
 unchanged. Right-side 217/225 ingress to the 221 left bay is not proved. No
 new target, source-policy binding or generic Normal ability gate is added.
-Current counts are 57 targets/147 witnesses/three target-wide fallbacks.
+Current counts are 57 targets/147 witnesses/zero target-wide fallbacks.

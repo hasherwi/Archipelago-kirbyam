@@ -11,6 +11,7 @@ PREVIEW = ROOT.parent / "dev-docs" / "trap_reward_art_gba.png"
 
 
 def palette_index(pixel: tuple[int, int, int, int]) -> int:
+    """Map an RGBA trap-sprite pixel onto bank F using red/black brightness thresholds."""
     # Stretch the source's near-black reds for native 5-bit visibility; leaving
     # bank F alone keeps coincident generic art and other stock sprites correct.
     r, _g, _b, a = pixel
@@ -26,6 +27,7 @@ def palette_index(pixel: tuple[int, int, int, int]) -> int:
 
 
 def main() -> None:
+    """Regenerate ``trap_reward_art.h`` and its GBA palette preview PNG."""
     from generate_chest_reward_art import NATIVE_COLORS  # Same native OBJ bank F.
 
     Image = import_module("PIL.Image")
