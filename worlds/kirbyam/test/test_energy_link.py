@@ -394,4 +394,3 @@ async def test_battery_drain_trap_offer_before_ack_blocks_auto_withdraw(energy_l
     clock[0] += BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS + 0.1
     await client.game_watcher(ctx)
     assert len(_sent_packets(ctx, "Set")) == 1
-

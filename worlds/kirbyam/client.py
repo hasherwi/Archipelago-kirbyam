@@ -3502,6 +3502,72 @@ class KirbyAmClient(BizHawkClient):
         session.knockback_link_last_applied_at = now
         await self._display_client_message(ctx, f"Knockback Link from {source}")
 
+    async def _write_energy_link_battery_count(
+        self,
+        ctx: "BizHawkClientContext",
+        *,
+        battery_addr: int,
+        battery_proxy_addr: int,
+        battery_guards: list[tuple[int, bytes, str]],
+        new_count: int,
+    ) -> bool:
+        clamped_proxy = min(max(0, new_count), BATTERY_MAX_SAFE_COUNT)
+        writes = [
+            (battery_addr + 12, new_count.to_bytes(4, "little"), "System Bus"),
+            (battery_proxy_addr, bytes([clamped_proxy]), "System Bus"),
+        ]
+        return bool(await runtime.guarded_write(ctx.bizhawk_ctx, writes, battery_guards))
+
+    async def _process_energy_link_manual_command(
+        self,
+        ctx: "BizHawkClientContext",
+        *,
+        team: int,
+        bat_count: int,
+        battery_addr: int,
+        battery_proxy_addr: int,
+        battery_guards: list[tuple[int, bytes, str]],
+    ) -> bool:
+        session = self._session
+        verb, amount = session.energy_link_manual_commands[0]
+        if verb == "deposit":
+            actual = min(amount, bat_count)
+            if actual <= 0:
+                session.energy_link_manual_commands.popleft()
+                return True
+            new_count = bat_count - actual
+            if not await self._write_energy_link_battery_count(
+                ctx,
+                battery_addr=battery_addr,
+                battery_proxy_addr=battery_proxy_addr,
+                battery_guards=battery_guards,
+                new_count=new_count,
+            ):
+                return True
+            session.energy_link_manual_commands.popleft()
+            session.energy_link_last_observed_battery = new_count
+            session.energy_link_request_seq += 1
+            req_id = f"dep-{session.energy_link_request_seq}"
+            await runtime.send_msgs(ctx, [build_energy_deposit_packet(team, actual, request_id=req_id)])
+            await self._display_client_message(ctx, f"EnergyLink: deposited {actual} charge(s)")
+            return True
+        if verb == "withdraw":
+            if session.energy_link_pending_withdraw_requests:
+                return True
+            room = max(0, BATTERY_STANDARD_CAPACITY - bat_count)
+            pool = self._current_energy_link_pool(ctx)
+            affordable = (pool // ENERGY_LINK_CHARGE_COST) if pool is not None else 0
+            charges = min(amount, room, affordable)
+            session.energy_link_manual_commands.popleft()
+            if charges > 0:
+                session.energy_link_request_seq += 1
+                req_id = f"wd-{session.energy_link_request_seq}"
+                session.energy_link_pending_withdraw_requests[req_id] = charges
+                await runtime.send_msgs(ctx, [build_energy_withdraw_packet(team, charges, request_id=req_id)])
+            return True
+        session.energy_link_manual_commands.popleft()
+        return False
+
     async def _poll_energy_link(self, ctx: "BizHawkClientContext") -> None:
         session = self._session
         team = int(getattr(ctx, "team", 0) or 0)
@@ -3544,64 +3610,45 @@ class KirbyAmClient(BizHawkClient):
             (battery_proxy_addr, proxy_raw, "System Bus"),
         ]
 
-        async def _write_battery_count(new_count: int) -> bool:
-            clamped_proxy = min(max(0, new_count), BATTERY_MAX_SAFE_COUNT)
-            writes = [
-                (battery_addr + 12, new_count.to_bytes(4, "little"), "System Bus"),
-                (battery_proxy_addr, bytes([clamped_proxy]), "System Bus"),
-            ]
-            return await runtime.guarded_write(ctx.bizhawk_ctx, writes, battery_guards)
-
         if session.energy_link_queued_grants > 0:
             headroom = max(0, BATTERY_MAX_SAFE_COUNT - bat.count)
             grant = min(session.energy_link_queued_grants, headroom)
             if grant <= 0:
                 return
             new_count = bat.count + grant
-            if not await _write_battery_count(new_count):
+            if not await self._write_energy_link_battery_count(
+                ctx,
+                battery_addr=battery_addr,
+                battery_proxy_addr=battery_proxy_addr,
+                battery_guards=battery_guards,
+                new_count=new_count,
+            ):
                 return
             session.energy_link_queued_grants -= grant
             session.energy_link_last_observed_battery = new_count
             await self._display_client_message(ctx, f"EnergyLink: +{grant} battery charge(s)")
             return
 
-        if session.energy_link_manual_commands:
-            verb, amount = session.energy_link_manual_commands[0]
-            if verb == "deposit":
-                actual = min(amount, bat.count)
-                if actual <= 0:
-                    session.energy_link_manual_commands.popleft()
-                    return
-                new_count = bat.count - actual
-                if not await _write_battery_count(new_count):
-                    return
-                session.energy_link_manual_commands.popleft()
-                session.energy_link_last_observed_battery = new_count
-                session.energy_link_request_seq += 1
-                req_id = f"dep-{session.energy_link_request_seq}"
-                await runtime.send_msgs(ctx, [build_energy_deposit_packet(team, actual, request_id=req_id)])
-                await self._display_client_message(ctx, f"EnergyLink: deposited {actual} charge(s)")
-                return
-            if verb == "withdraw":
-                if session.energy_link_pending_withdraw_requests:
-                    return
-                room = max(0, BATTERY_STANDARD_CAPACITY - bat.count)
-                pool = self._current_energy_link_pool(ctx)
-                affordable = (pool // ENERGY_LINK_CHARGE_COST) if pool is not None else 0
-                charges = min(amount, room, affordable)
-                session.energy_link_manual_commands.popleft()
-                if charges > 0:
-                    session.energy_link_request_seq += 1
-                    req_id = f"wd-{session.energy_link_request_seq}"
-                    session.energy_link_pending_withdraw_requests[req_id] = charges
-                    await runtime.send_msgs(ctx, [build_energy_withdraw_packet(team, charges, request_id=req_id)])
-                return
-            session.energy_link_manual_commands.popleft()
+        if session.energy_link_manual_commands and await self._process_energy_link_manual_command(
+            ctx,
+            team=team,
+            bat_count=bat.count,
+            battery_addr=battery_addr,
+            battery_proxy_addr=battery_proxy_addr,
+            battery_guards=battery_guards,
+        ):
+            return
 
         if bat.count > BATTERY_STANDARD_CAPACITY:
             excess = bat.count - BATTERY_STANDARD_CAPACITY
             new_count = BATTERY_STANDARD_CAPACITY
-            if not await _write_battery_count(new_count):
+            if not await self._write_energy_link_battery_count(
+                ctx,
+                battery_addr=battery_addr,
+                battery_proxy_addr=battery_proxy_addr,
+                battery_guards=battery_guards,
+                new_count=new_count,
+            ):
                 return
             session.energy_link_last_observed_battery = new_count
             session.energy_link_request_seq += 1

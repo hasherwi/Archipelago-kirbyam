@@ -12,7 +12,7 @@ import math
 import struct
 from collections import deque
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeGuard
 
 # --------------------------
 # Shared native Kirby struct & transport constants
@@ -92,7 +92,7 @@ KNOCKBACK_LINK_MAX_VY = 0x240
 KIRBY_HURT_ANIMATION_INDICES: frozenset[int] = frozenset({39, 123, 124, 125})
 
 
-def _is_finite_number(value: object) -> bool:
+def _is_finite_number(value: object) -> TypeGuard[int | float]:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
     return math.isfinite(float(value))
@@ -100,7 +100,7 @@ def _is_finite_number(value: object) -> bool:
 
 def _parse_event_time(value: object, *, default: float | None = None) -> float | None:
     if _is_finite_number(value):
-        return float(value)  # type: ignore[arg-type]
+        return float(value)
     if isinstance(value, str):
         try:
             parsed = float(value)

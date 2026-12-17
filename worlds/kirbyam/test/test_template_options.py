@@ -121,7 +121,9 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             longer_section = content.split("# Make the game longer #", 1)[1].split("# Make the game harder #", 1)[0]
             assert "room_sanity:" in longer_section
 
-            harder_section = content.split("# Make the game harder #", 1)[1].split("# Make the game more random #", 1)[0]
+            harder_section = (
+                content.split("# Make the game harder #", 1)[1].split("# Make the game more random #", 1)[0]
+            )
             assert "death_link:" not in harder_section
 
             assert "# Make the game more interactive #" in content

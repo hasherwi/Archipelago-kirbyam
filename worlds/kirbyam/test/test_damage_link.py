@@ -4,14 +4,13 @@ from __future__ import annotations
 from collections import deque
 from contextlib import ExitStack
 import struct
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from NetUtils import NetworkItem
 
 from ..client_commands import build_kirbyam_command_processor
 from ..client_links import (
-    DAMAGE_LINK_MAX_BUFFERED_POINTS,
     DAMAGE_LINK_MAX_INCOMING_PACKET_POINTS,
     DAMAGE_LINK_TAG,
     DAMAGE_POINTS_PER_HP,
@@ -22,7 +21,6 @@ from ..client_links import (
     KIRBY_STRUCT_SNAPSHOT_SIZE,
     KIRBY_UNK5C_IFRAME_VALUE,
     KIRBY_UNK5C_OFFSET,
-    KIRBY_UNK62_OFFSET,
     KIRBY_UNK62_PENDING_DOORWAY,
     KIRBY_UNKC_CANDY_MASK,
     KIRBY_UNKC_OFFSET,
@@ -307,10 +305,15 @@ def damage_link_session(mock_bizhawk_context):
         for name in unrelated:
             stack.enter_context(patch.object(client, name, new_callable=AsyncMock))
         stack.enter_context(patch.object(client, "_health_protocol_ready", AsyncMock(return_value=True)))
-        stack.enter_context(patch("worlds.kirbyam.client.bizhawk.read", side_effect=_patch_physics_read(box, kirbys_addr)))
+        stack.enter_context(
+            patch("worlds.kirbyam.client.bizhawk.read", side_effect=_patch_physics_read(box, kirbys_addr))
+        )
         stack.enter_context(patch("worlds.kirbyam.client.bizhawk.write", side_effect=box.write))
         stack.enter_context(
-            patch("worlds.kirbyam.client.bizhawk.guarded_write", side_effect=_patch_physics_guarded_write(box, kirbys_addr))
+            patch(
+                "worlds.kirbyam.client.bizhawk.guarded_write",
+                side_effect=_patch_physics_guarded_write(box, kirbys_addr),
+            )
         )
         stack.enter_context(patch("worlds.kirbyam.client.bizhawk.display_message", display))
         yield client, ctx, box, kirbys_addr, hp_addr, display
@@ -562,4 +565,3 @@ async def test_trap_offer_before_ack_race_does_not_leak_damage_link(damage_link_
     with patch.object(client, "_deliver_items", side_effect=deliver_then_bomb_kill):
         await client.game_watcher(ctx)
     assert not _sent_damage_packets(ctx)
-
