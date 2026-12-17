@@ -8,6 +8,11 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Bug Fixes`
 - `### Internal Changes`
 
+## Unreleased
+
+### Improvements
+- **Sleep Trap Rename:** Renamed `Narcolepsy Trap` to `Sleep Trap` across options, items, docs, and internal runtime symbols (Issue #1227; PR #1231).
+
 ## v1.0.0
 
 ### New Features
