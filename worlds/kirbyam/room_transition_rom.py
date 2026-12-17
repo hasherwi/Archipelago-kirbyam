@@ -6,7 +6,7 @@ from collections.abc import Sequence
 import struct
 from typing import Any
 
-from .rom_profile import RomProfile
+from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile
 from .room_randomizer import PortalDef, portals_by_id
 
 ROOM_TRANSITIONS_FILE = "room_transitions.json"
@@ -148,6 +148,10 @@ def pack_room_rando_config(
     return bytes(buf)
 
 
+ROOM_RANDO_CONFIG_OFF: bytes = pack_room_rando_config(False, ())
+ROOM_RANDO_CONFIG_ROM_OFFSET: int = DEFAULT_ROM_PROFILE.extension_offset("room_rando_config")
+
+
 def _read_ptr(rom: bytes | bytearray, offset: int, rom_base: int) -> int:
     addr = struct.unpack_from("<I", rom, offset)[0]
     rel = addr - rom_base
@@ -206,6 +210,9 @@ def apply_room_transitions_to_rom(
     # synchronized cleanly in a single pass per room without double-rewrites.
     reassigned_by_room: dict[int, list[tuple[PortalDef, int, int, int]]] = defaultdict(list)
     cannon_overrides: list[tuple[int, int, int, int, int]] = []
+    room_dest_portal_counts: dict[tuple[int, int], int] = defaultdict(int)
+    for portal in pby_id.values():
+        room_dest_portal_counts[(portal.source_native_room, portal.vanilla_dest_native_room)] += 1
 
     for src_id, arrival_id in sorted(assignments_raw.items()):
         src_portal = pby_id[str(src_id)]
@@ -243,9 +250,9 @@ def apply_room_transitions_to_rom(
                         struct.pack_into("<HBB", buf, cur + 8, new_dest, new_sx & 0xFF, new_sy & 0xFF)
                         matched += 1
                 cur += sz
-            if matched == 0:
+            if matched < len(trigger_set):
                 raise ValueError(
-                    f"Failed to match SpecialTile records for portal {src_id} in room {src_room}"
+                    f"Matched {matched}/{len(trigger_set)} SpecialTile records for portal {src_id} in room {src_room}"
                 )
 
         elif src_portal.kind in ("warp_star", "fuse_cannon"):
@@ -317,7 +324,7 @@ def apply_room_transitions_to_rom(
             if kind == 2 and ccur not in patched_offsets:
                 cdest, csx, csy = struct.unpack_from("<HBB", buf, ccur + 4)
                 replacement = by_vanilla_triple.get((cdest, csx, csy))
-                if replacement is None:
+                if replacement is None and room_dest_portal_counts.get((src_room, cdest), 0) == 1:
                     dest_matches = by_vanilla_dest.get(cdest, ())
                     if len(dest_matches) == 1:
                         replacement = dest_matches[0]

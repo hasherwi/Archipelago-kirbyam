@@ -174,7 +174,7 @@
     },
     "BOSS_DEFEAT_1": {
       "category": "BOSS_DEFEAT",
-      "label": "Mustard Mountain - Boss Defeat",
+      "label": "Defeat Kracko",
       "location_id": 3960000,
       "tags": [
         "Boss"
@@ -182,7 +182,7 @@
     },
     "BOSS_DEFEAT_2": {
       "category": "BOSS_DEFEAT",
-      "label": "Moonlight Mansion - Boss Defeat",
+      "label": "Defeat King Golem",
       "location_id": 3960001,
       "tags": [
         "Boss"
@@ -190,7 +190,7 @@
     },
     "BOSS_DEFEAT_3": {
       "category": "BOSS_DEFEAT",
-      "label": "Candy Constellation - Boss Defeat",
+      "label": "Defeat Master Hand and Crazy Hand",
       "location_id": 3960002,
       "tags": [
         "Boss"
@@ -198,7 +198,7 @@
     },
     "BOSS_DEFEAT_4": {
       "category": "BOSS_DEFEAT",
-      "label": "Olive Ocean - Boss Defeat",
+      "label": "Defeat Gobbler",
       "location_id": 3960003,
       "tags": [
         "Boss"
@@ -206,7 +206,7 @@
     },
     "BOSS_DEFEAT_5": {
       "category": "BOSS_DEFEAT",
-      "label": "Peppermint Palace - Boss Defeat",
+      "label": "Defeat Wiz",
       "location_id": 3960004,
       "tags": [
         "Boss"
@@ -214,7 +214,7 @@
     },
     "BOSS_DEFEAT_6": {
       "category": "BOSS_DEFEAT",
-      "label": "Cabbage Cavern - Boss Defeat",
+      "label": "Defeat Moley",
       "location_id": 3960005,
       "tags": [
         "Boss"
@@ -222,7 +222,7 @@
     },
     "BOSS_DEFEAT_7": {
       "category": "BOSS_DEFEAT",
-      "label": "Carrot Castle - Boss Defeat",
+      "label": "Defeat Mega Titan",
       "location_id": 3960006,
       "tags": [
         "Boss"
@@ -230,7 +230,7 @@
     },
     "BOSS_DEFEAT_8": {
       "category": "BOSS_DEFEAT",
-      "label": "Radish Ruins - Boss Defeat",
+      "label": "Defeat Dark Meta Knight",
       "location_id": 3960007,
       "tags": [
         "Boss"
@@ -425,6 +425,15 @@
         "MAP_CANDY_CONSTELLATION"
       ]
     },
+    "GOAL_GOAL_ROOM_COUNT": {
+      "category": "GOAL",
+      "label": "Clear a Number of Goal Rooms",
+      "location_id": 3960014,
+      "tags": [
+        "Goal",
+        "MAP_RAINBOW_ROUTE"
+      ]
+    },
     "HUB_SWITCH_CABBAGE_CAVERN_CENTER": {
       "category": "HUB_SWITCH",
       "label": "Cabbage Cavern Center - Big Switch",
@@ -562,7 +571,7 @@
     },
     "LEVER_CARROT_CASTLE_5_12": {
       "category": "LEVER",
-      "label": "Carrot Castle 5-05 - Lever",
+      "label": "Carrot Castle - Lever",
       "location_id": 3960417,
       "tags": [
         "Lever",
@@ -571,7 +580,7 @@
     },
     "LEVER_MOONLIGHT_MANSION_2_11": {
       "category": "LEVER",
-      "label": "Moonlight Mansion 2-11 - Lever",
+      "label": "Moonlight Mansion - Lever",
       "location_id": 3960415,
       "tags": [
         "Lever",
@@ -580,7 +589,7 @@
     },
     "LEVER_OLIVE_OCEAN_6_13": {
       "category": "LEVER",
-      "label": "Olive Ocean 6-13 - Lever",
+      "label": "Olive Ocean - Lever",
       "location_id": 3960416,
       "tags": [
         "Lever",
@@ -589,7 +598,7 @@
     },
     "LEVER_RADISH_RUINS_8_12": {
       "category": "LEVER",
-      "label": "Radish Ruins 8-12 - Lever",
+      "label": "Radish Ruins - Lever",
       "location_id": 3960418,
       "tags": [
         "Lever",
@@ -598,7 +607,7 @@
     },
     "MAJOR_CHEST_CABBAGE_CAVERN": {
       "category": "MAP_CHEST",
-      "label": "Cabbage Cavern Map - Big Chest",
+      "label": "Cabbage Cavern Goal Room - Big Chest",
       "location_id": 3960200,
       "tags": [
         "BigChest",
@@ -607,7 +616,7 @@
     },
     "MAJOR_CHEST_CANDY_CONSTELLATION": {
       "category": "MAP_CHEST",
-      "label": "Candy Constellation Map - Big Chest",
+      "label": "Candy Constellation Chest Room 3 - Big Chest",
       "location_id": 3960208,
       "tags": [
         "BigChest",
@@ -616,7 +625,7 @@
     },
     "MAJOR_CHEST_CARROT_CASTLE": {
       "category": "MAP_CHEST",
-      "label": "Carrot Castle Map - Big Chest",
+      "label": "Carrot Castle Chest Room 2 - Big Chest",
       "location_id": 3960206,
       "tags": [
         "BigChest",
@@ -625,7 +634,7 @@
     },
     "MAJOR_CHEST_MOONLIGHT_MANSION": {
       "category": "MAP_CHEST",
-      "label": "Moonlight Mansion Map - Big Chest",
+      "label": "Moonlight Mansion Entry Room - Big Chest",
       "location_id": 3960204,
       "tags": [
         "BigChest",
@@ -634,7 +643,7 @@
     },
     "MAJOR_CHEST_MUSTARD_MOUNTAIN": {
       "category": "MAP_CHEST",
-      "label": "Mustard Mountain Map - Big Chest",
+      "label": "Mustard Mountain Chest Room - Big Chest",
       "location_id": 3960205,
       "tags": [
         "BigChest",
@@ -643,7 +652,7 @@
     },
     "MAJOR_CHEST_OLIVE_OCEAN": {
       "category": "MAP_CHEST",
-      "label": "Olive Ocean Map - Big Chest",
+      "label": "Olive Ocean Chest Room 2 - Big Chest",
       "location_id": 3960201,
       "tags": [
         "BigChest",
@@ -652,7 +661,7 @@
     },
     "MAJOR_CHEST_PEPPERMINT_PALACE": {
       "category": "MAP_CHEST",
-      "label": "Peppermint Palace Map - Big Chest",
+      "label": "Peppermint Palace Chest Room - Big Chest",
       "location_id": 3960202,
       "tags": [
         "BigChest",
@@ -661,7 +670,7 @@
     },
     "MAJOR_CHEST_RADISH_RUINS": {
       "category": "MAP_CHEST",
-      "label": "Radish Ruins Map - Big Chest",
+      "label": "Radish Ruins Chest Room 2 - Big Chest",
       "location_id": 3960207,
       "tags": [
         "BigChest",
@@ -670,7 +679,7 @@
     },
     "MAJOR_CHEST_RAINBOW_ROUTE": {
       "category": "MAP_CHEST",
-      "label": "Rainbow Route Map - Big Chest",
+      "label": "Rainbow Route Hub Room (East) - Big Chest",
       "location_id": 3960203,
       "tags": [
         "BigChest",
@@ -679,7 +688,7 @@
     },
     "MAJOR_CHEST_WORLD_MAP": {
       "category": "MAP_CHEST",
-      "label": "Tutorial World Map - Big Chest",
+      "label": "Tutorial - Big Chest",
       "location_id": 3960209,
       "tags": [
         "BigChest"
@@ -687,7 +696,7 @@
     },
     "MINOR_CHEST_CABBAGE_CAVERN_3_09": {
       "category": "MINOR_CHEST",
-      "label": "Cabbage Cavern 3-09 - Small Chest",
+      "label": "Cabbage Cavern Room 09 - Small Chest",
       "location_id": 3960576,
       "tags": [
         "ExactEventLocation",
@@ -697,7 +706,7 @@
     },
     "MINOR_CHEST_CABBAGE_CAVERN_3_15": {
       "category": "MINOR_CHEST",
-      "label": "Cabbage Cavern 3-15 - Small Chest",
+      "label": "Cabbage Cavern Room 15 - Small Chest",
       "location_id": 3960577,
       "tags": [
         "ExactEventLocation",
@@ -707,7 +716,7 @@
     },
     "MINOR_CHEST_CABBAGE_CAVERN_3_GOAL_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Cabbage Cavern Goal - Small Chest #1",
+      "label": "Cabbage Cavern Goal Room - Small Chest",
       "location_id": 3960600,
       "tags": [
         "ExactEventLocation",
@@ -717,7 +726,7 @@
     },
     "MINOR_CHEST_CANDY_CONSTELLATION_9_03_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Candy Constellation 9-03 - Small Chest #1",
+      "label": "Candy Constellation Room 03 - Small Chest",
       "location_id": 3960599,
       "tags": [
         "ExactEventLocation",
@@ -727,7 +736,7 @@
     },
     "MINOR_CHEST_CANDY_CONSTELLATION_9_10_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Candy Constellation 9-10 - Small Chest #1",
+      "label": "Candy Constellation Room 10 - Small Chest",
       "location_id": 3960598,
       "tags": [
         "ExactEventLocation",
@@ -737,7 +746,7 @@
     },
     "MINOR_CHEST_CANDY_CONSTELLATION_9_12": {
       "category": "MINOR_CHEST",
-      "label": "Candy Constellation 9-12 - Small Chest",
+      "label": "Candy Constellation Room 12 - Small Chest",
       "location_id": 3960575,
       "tags": [
         "ExactEventLocation",
@@ -747,7 +756,7 @@
     },
     "MINOR_CHEST_CARROT_CASTLE_5_07_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Carrot Castle 5-07 - Small Chest #1",
+      "label": "Carrot Castle Room 07 - Small Chest",
       "location_id": 3960605,
       "tags": [
         "ExactEventLocation",
@@ -757,7 +766,7 @@
     },
     "MINOR_CHEST_CARROT_CASTLE_5_13_OBJECT_02": {
       "category": "MINOR_CHEST",
-      "label": "Carrot Castle 5-13 - Small Chest #2",
+      "label": "Carrot Castle Room 13 - Small Chest #1",
       "location_id": 3960606,
       "tags": [
         "ExactEventLocation",
@@ -767,7 +776,7 @@
     },
     "MINOR_CHEST_MOONLIGHT_MANSION_2_15_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Moonlight Mansion 2-15 - Small Chest #1",
+      "label": "Moonlight Mansion Room 15 - Small Chest",
       "location_id": 3960585,
       "tags": [
         "ExactEventLocation",
@@ -777,7 +786,7 @@
     },
     "MINOR_CHEST_MOONLIGHT_MANSION_2_20": {
       "category": "MINOR_CHEST",
-      "label": "Moonlight Mansion 2-20 - Small Chest",
+      "label": "Moonlight Mansion Room 20 - Small Chest",
       "location_id": 3960569,
       "tags": [
         "ExactEventLocation",
@@ -787,7 +796,7 @@
     },
     "MINOR_CHEST_MOONLIGHT_MANSION_2_GOAL_2_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Moonlight Mansion Goal 2 - Small Chest #1",
+      "label": "Moonlight Mansion Goal Room 2 - Small Chest #1",
       "location_id": 3960584,
       "tags": [
         "ExactEventLocation",
@@ -797,7 +806,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_01": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route 1-39 - Music Sheet #1 Chest",
+      "label": "Rainbow Route Room 39 - Small Chest",
       "location_id": 3960514,
       "tags": [
         "ExactEventLocation",
@@ -808,7 +817,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_02": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-06 - Music Sheet #2 Chest",
+      "label": "Peppermint Palace Room 06 - Small Chest #3",
       "location_id": 3960515,
       "tags": [
         "ExactEventLocation",
@@ -819,7 +828,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_03": {
       "category": "MINOR_CHEST",
-      "label": "Cabbage Cavern 3-12 - Music Sheet #3 Chest",
+      "label": "Cabbage Cavern Room 12 - Small Chest",
       "location_id": 3960516,
       "tags": [
         "ExactEventLocation",
@@ -830,7 +839,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_04": {
       "category": "MINOR_CHEST",
-      "label": "Radish Ruins 8-22 - Music Sheet #4 Chest",
+      "label": "Radish Ruins Room 22 - Small Chest #2",
       "location_id": 3960517,
       "tags": [
         "ExactEventLocation",
@@ -841,7 +850,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_05": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-08 - Music Sheet #5 Chest",
+      "label": "Peppermint Palace Room 08 - Small Chest",
       "location_id": 3960518,
       "tags": [
         "ExactEventLocation",
@@ -852,7 +861,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_06": {
       "category": "MINOR_CHEST",
-      "label": "Carrot Castle 5-13 Upper - Music Sheet #6 Chest",
+      "label": "Carrot Castle Room 13 - Small Chest #2",
       "location_id": 3960519,
       "tags": [
         "ExactEventLocation",
@@ -863,7 +872,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_07": {
       "category": "MINOR_CHEST",
-      "label": "Candy Constellation 9-16 - Music Sheet #7 Chest",
+      "label": "Candy Constellation Room 16 - Small Chest",
       "location_id": 3960520,
       "tags": [
         "ExactEventLocation",
@@ -874,7 +883,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_08": {
       "category": "MINOR_CHEST",
-      "label": "Moonlight Mansion 2-17 - Music Sheet #8 Chest",
+      "label": "Moonlight Mansion Room 17 - Small Chest",
       "location_id": 3960521,
       "tags": [
         "ExactEventLocation",
@@ -885,7 +894,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_09": {
       "category": "MINOR_CHEST",
-      "label": "Cabbage Cavern 3-05 - Music Sheet #9 Chest",
+      "label": "Cabbage Cavern Room 05 - Small Chest",
       "location_id": 3960522,
       "tags": [
         "ExactEventLocation",
@@ -896,7 +905,7 @@
     },
     "MINOR_CHEST_MUSIC_NOTE_10": {
       "category": "MINOR_CHEST",
-      "label": "Olive Ocean 6-GOAL-2 - Music Sheet #10 Chest",
+      "label": "Olive Ocean Goal Room 2 - Small Chest",
       "location_id": 3960523,
       "tags": [
         "ExactEventLocation",
@@ -907,7 +916,7 @@
     },
     "MINOR_CHEST_MUSTARD_MOUNTAIN_4_05": {
       "category": "MINOR_CHEST",
-      "label": "Mustard Mountain 4-05 - Small Chest",
+      "label": "Mustard Mountain Room 05 - Small Chest",
       "location_id": 3960573,
       "tags": [
         "ExactEventLocation",
@@ -917,7 +926,7 @@
     },
     "MINOR_CHEST_MUSTARD_MOUNTAIN_4_10_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Mustard Mountain 4-10 - Small Chest #1",
+      "label": "Mustard Mountain Room 10 - Small Chest",
       "location_id": 3960597,
       "tags": [
         "ExactEventLocation",
@@ -927,7 +936,7 @@
     },
     "MINOR_CHEST_MUSTARD_MOUNTAIN_4_11": {
       "category": "MINOR_CHEST",
-      "label": "Mustard Mountain 4-11 - Small Chest",
+      "label": "Mustard Mountain Room 11 - Small Chest",
       "location_id": 3960574,
       "tags": [
         "ExactEventLocation",
@@ -937,7 +946,7 @@
     },
     "MINOR_CHEST_OLIVE_OCEAN_6_03_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Olive Ocean 6-03 - Small Chest #1",
+      "label": "Olive Ocean Room 03 - Small Chest",
       "location_id": 3960602,
       "tags": [
         "ExactEventLocation",
@@ -947,7 +956,7 @@
     },
     "MINOR_CHEST_OLIVE_OCEAN_6_09_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Olive Ocean 6-09 - Small Chest #1",
+      "label": "Olive Ocean Room 09 - Small Chest",
       "location_id": 3960601,
       "tags": [
         "ExactEventLocation",
@@ -957,7 +966,7 @@
     },
     "MINOR_CHEST_OLIVE_OCEAN_6_16": {
       "category": "MINOR_CHEST",
-      "label": "Olive Ocean 6-16 - Small Chest",
+      "label": "Olive Ocean Room 16 - Small Chest",
       "location_id": 3960578,
       "tags": [
         "ExactEventLocation",
@@ -967,7 +976,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_02": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-02 - Small Chest",
+      "label": "Peppermint Palace Room 02 - Small Chest #1",
       "location_id": 3960570,
       "tags": [
         "ExactEventLocation",
@@ -977,7 +986,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_02_OBJECT_02": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-02 - Small Chest #2",
+      "label": "Peppermint Palace Room 02 - Small Chest #2",
       "location_id": 3960586,
       "tags": [
         "ExactEventLocation",
@@ -987,7 +996,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_06_OBJECT_02": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-06 - Small Chest #2",
+      "label": "Peppermint Palace Room 06 - Small Chest #1",
       "location_id": 3960590,
       "tags": [
         "ExactEventLocation",
@@ -997,7 +1006,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_06_OBJECT_03": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-06 - Small Chest #3",
+      "label": "Peppermint Palace Room 06 - Small Chest #2",
       "location_id": 3960591,
       "tags": [
         "ExactEventLocation",
@@ -1007,7 +1016,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_09": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-09 - Small Chest",
+      "label": "Peppermint Palace Room 09 - Small Chest #1",
       "location_id": 3960571,
       "tags": [
         "ExactEventLocation",
@@ -1017,7 +1026,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_09_OBJECT_02": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-09 - Small Chest #2",
+      "label": "Peppermint Palace Room 09 - Small Chest #2",
       "location_id": 3960592,
       "tags": [
         "ExactEventLocation",
@@ -1027,7 +1036,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_02": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-10 - Small Chest #2",
+      "label": "Peppermint Palace Room 10 - Small Chest #1",
       "location_id": 3960593,
       "tags": [
         "ExactEventLocation",
@@ -1037,7 +1046,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_03": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-10 - Small Chest #3",
+      "label": "Peppermint Palace Room 10 - Small Chest #2",
       "location_id": 3960594,
       "tags": [
         "ExactEventLocation",
@@ -1047,7 +1056,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_13_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-13 - Small Chest #1",
+      "label": "Peppermint Palace Room 13 - Small Chest",
       "location_id": 3960589,
       "tags": [
         "ExactEventLocation",
@@ -1057,7 +1066,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_14_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-14 - Small Chest #1",
+      "label": "Peppermint Palace Room 14 - Small Chest",
       "location_id": 3960595,
       "tags": [
         "ExactEventLocation",
@@ -1067,7 +1076,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_19": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-19 - Small Chest",
+      "label": "Peppermint Palace Room 19 - Small Chest",
       "location_id": 3960572,
       "tags": [
         "ExactEventLocation",
@@ -1077,7 +1086,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_CHEST_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace Chest - Small Chest #1",
+      "label": "Peppermint Palace Chest Room - Small Chest #1",
       "location_id": 3960587,
       "tags": [
         "ExactEventLocation",
@@ -1087,7 +1096,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_CHEST_OBJECT_02": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace Chest - Small Chest #2",
+      "label": "Peppermint Palace Chest Room - Small Chest #2",
       "location_id": 3960588,
       "tags": [
         "ExactEventLocation",
@@ -1097,7 +1106,7 @@
     },
     "MINOR_CHEST_PEPPERMINT_PALACE_7_GOAL_2_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace Goal 2 - Small Chest #1",
+      "label": "Peppermint Palace Goal Room 2 - Small Chest",
       "location_id": 3960596,
       "tags": [
         "ExactEventLocation",
@@ -1107,7 +1116,7 @@
     },
     "MINOR_CHEST_RADISH_RUINS_8_07_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Radish Ruins 8-07 - Small Chest #1",
+      "label": "Radish Ruins Room 07 - Small Chest",
       "location_id": 3960603,
       "tags": [
         "ExactEventLocation",
@@ -1117,7 +1126,7 @@
     },
     "MINOR_CHEST_RADISH_RUINS_8_11": {
       "category": "MINOR_CHEST",
-      "label": "Radish Ruins 8-11 - Small Chest",
+      "label": "Radish Ruins Room 11 - Small Chest",
       "location_id": 3960579,
       "tags": [
         "ExactEventLocation",
@@ -1127,7 +1136,7 @@
     },
     "MINOR_CHEST_RADISH_RUINS_8_22_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Radish Ruins 8-22 - Small Chest #1",
+      "label": "Radish Ruins Room 22 - Small Chest #1",
       "location_id": 3960604,
       "tags": [
         "ExactEventLocation",
@@ -1137,7 +1146,7 @@
     },
     "MINOR_CHEST_RAINBOW_ROUTE_1_02": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route 1-02 - Small Chest",
+      "label": "Rainbow Route Room 02 - Small Chest",
       "location_id": 3960566,
       "tags": [
         "ExactEventLocation",
@@ -1147,7 +1156,7 @@
     },
     "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route 1-06 (Lower) - Small Chest",
+      "label": "Rainbow Route Room 06 (Lower) - Small Chest",
       "location_id": 3960567,
       "tags": [
         "ExactEventLocation",
@@ -1157,7 +1166,7 @@
     },
     "MINOR_CHEST_RAINBOW_ROUTE_1_18_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route 1-18 - Small Chest #1",
+      "label": "Rainbow Route Room 18 - Small Chest",
       "location_id": 3960582,
       "tags": [
         "ExactEventLocation",
@@ -1167,7 +1176,7 @@
     },
     "MINOR_CHEST_RAINBOW_ROUTE_1_33_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route 1-33 - Small Chest #1",
+      "label": "Rainbow Route Room 33 - Small Chest",
       "location_id": 3960580,
       "tags": [
         "ExactEventLocation",
@@ -1177,7 +1186,7 @@
     },
     "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_1_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route Goal 1 - Small Chest #1",
+      "label": "Rainbow Route Goal Room 1 - Small Chest",
       "location_id": 3960581,
       "tags": [
         "ExactEventLocation",
@@ -1187,7 +1196,7 @@
     },
     "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route Goal 2 - Small Chest #1",
+      "label": "Rainbow Route Goal Room 2 - Small Chest",
       "location_id": 3960583,
       "tags": [
         "ExactEventLocation",
@@ -1197,7 +1206,7 @@
     },
     "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_3": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route Goal 3 - Small Chest",
+      "label": "Rainbow Route Goal Room 3 - Small Chest",
       "location_id": 3960568,
       "tags": [
         "ExactEventLocation",
@@ -1207,7 +1216,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_01": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-22 - Spray Paint #1 Chest",
+      "label": "Peppermint Palace Room 22 - Small Chest",
       "location_id": 3960500,
       "tags": [
         "ExactEventLocation",
@@ -1218,7 +1227,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_02": {
       "category": "MINOR_CHEST",
-      "label": "Carrot Castle 5-16 - Spray Paint #2 Chest",
+      "label": "Carrot Castle Room 16 - Small Chest",
       "location_id": 3960501,
       "tags": [
         "ExactEventLocation",
@@ -1229,7 +1238,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_03": {
       "category": "MINOR_CHEST",
-      "label": "Candy Constellation 9-02 - Spray Paint #3 Chest",
+      "label": "Candy Constellation Room 02 - Small Chest",
       "location_id": 3960502,
       "tags": [
         "ExactEventLocation",
@@ -1240,7 +1249,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_04": {
       "category": "MINOR_CHEST",
-      "label": "Rainbow Route 1-28 - Spray Paint #4 Chest",
+      "label": "Rainbow Route Room 28 - Small Chest",
       "location_id": 3960503,
       "tags": [
         "ExactEventLocation",
@@ -1251,7 +1260,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_05": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-05 - Spray Paint #5 Chest",
+      "label": "Peppermint Palace Room 05 - Small Chest",
       "location_id": 3960504,
       "tags": [
         "ExactEventLocation",
@@ -1262,7 +1271,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_06": {
       "category": "MINOR_CHEST",
-      "label": "Candy Constellation 9-Chest 2 - Spray Paint #6 Chest",
+      "label": "Candy Constellation Chest Room 2 - Small Chest",
       "location_id": 3960505,
       "tags": [
         "ExactEventLocation",
@@ -1273,7 +1282,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_07": {
       "category": "MINOR_CHEST",
-      "label": "Olive Ocean 6-06 - Spray Paint #7 Chest",
+      "label": "Olive Ocean Room 06 - Small Chest",
       "location_id": 3960506,
       "tags": [
         "ExactEventLocation",
@@ -1284,7 +1293,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_08": {
       "category": "MINOR_CHEST",
-      "label": "Cabbage Cavern 3-14 - Spray Paint #8 Chest",
+      "label": "Cabbage Cavern Room 14 - Small Chest",
       "location_id": 3960507,
       "tags": [
         "ExactEventLocation",
@@ -1295,7 +1304,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_09": {
       "category": "MINOR_CHEST",
-      "label": "Peppermint Palace 7-10 - Spray Paint #9 Chest",
+      "label": "Peppermint Palace Room 10 - Small Chest #3",
       "location_id": 3960508,
       "tags": [
         "ExactEventLocation",
@@ -1306,7 +1315,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_10": {
       "category": "MINOR_CHEST",
-      "label": "Radish Ruins 8-GOAL-1 - Spray Paint #10 Chest",
+      "label": "Radish Ruins Goal Room 1 - Small Chest",
       "location_id": 3960509,
       "tags": [
         "ExactEventLocation",
@@ -1317,7 +1326,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_11": {
       "category": "MINOR_CHEST",
-      "label": "Moonlight Mansion 2-07-LOWER - Spray Paint #11 Chest",
+      "label": "Moonlight Mansion Room 07 - Small Chest",
       "location_id": 3960510,
       "tags": [
         "ExactEventLocation",
@@ -1328,7 +1337,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_12": {
       "category": "MINOR_CHEST",
-      "label": "Cabbage Cavern 3-06 - Spray Paint #12 Chest",
+      "label": "Cabbage Cavern Room 06 - Small Chest",
       "location_id": 3960511,
       "tags": [
         "ExactEventLocation",
@@ -1339,7 +1348,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_13": {
       "category": "MINOR_CHEST",
-      "label": "Mustard Mountain 4-GOAL-2 - Spray Paint #13 Chest",
+      "label": "Mustard Mountain Goal Room 2 - Small Chest",
       "location_id": 3960512,
       "tags": [
         "ExactEventLocation",
@@ -1350,7 +1359,7 @@
     },
     "MINOR_CHEST_SPRAY_PAINT_14": {
       "category": "MINOR_CHEST",
-      "label": "Moonlight Mansion 2-GOAL-2 - Spray Paint #14 Chest",
+      "label": "Moonlight Mansion Goal Room 2 - Small Chest #2",
       "location_id": 3960513,
       "tags": [
         "ExactEventLocation",
@@ -1361,7 +1370,7 @@
     },
     "ROOM_SANITY_1_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-01",
+      "label": "Rainbow Route - Room 01",
       "location_id": 3961012,
       "tags": [
         "RoomSanity"
@@ -1369,7 +1378,7 @@
     },
     "ROOM_SANITY_1_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-02",
+      "label": "Rainbow Route - Room 02",
       "location_id": 3961015,
       "tags": [
         "RoomSanity"
@@ -1377,7 +1386,7 @@
     },
     "ROOM_SANITY_1_03_UPPER": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-03_UPPER",
+      "label": "Rainbow Route - Room 03",
       "location_id": 3961016,
       "tags": [
         "RoomSanity"
@@ -1385,7 +1394,7 @@
     },
     "ROOM_SANITY_1_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-04",
+      "label": "Rainbow Route - Room 04",
       "location_id": 3961014,
       "tags": [
         "RoomSanity"
@@ -1393,7 +1402,7 @@
     },
     "ROOM_SANITY_1_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-05",
+      "label": "Rainbow Route - Room 05",
       "location_id": 3961013,
       "tags": [
         "RoomSanity"
@@ -1401,7 +1410,7 @@
     },
     "ROOM_SANITY_1_06_UPPER": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-06_UPPER",
+      "label": "Rainbow Route - Room 06",
       "location_id": 3961017,
       "tags": [
         "RoomSanity"
@@ -1409,7 +1418,7 @@
     },
     "ROOM_SANITY_1_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-07",
+      "label": "Rainbow Route - Room 07",
       "location_id": 3961019,
       "tags": [
         "RoomSanity"
@@ -1417,7 +1426,7 @@
     },
     "ROOM_SANITY_1_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-08",
+      "label": "Rainbow Route - Room 08",
       "location_id": 3961018,
       "tags": [
         "RoomSanity"
@@ -1425,7 +1434,7 @@
     },
     "ROOM_SANITY_1_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-09",
+      "label": "Rainbow Route - Room 09",
       "location_id": 3961029,
       "tags": [
         "RoomSanity"
@@ -1433,7 +1442,7 @@
     },
     "ROOM_SANITY_1_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-10",
+      "label": "Rainbow Route - Room 10",
       "location_id": 3961030,
       "tags": [
         "RoomSanity"
@@ -1441,7 +1450,7 @@
     },
     "ROOM_SANITY_1_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-11",
+      "label": "Rainbow Route - Room 11",
       "location_id": 3961032,
       "tags": [
         "RoomSanity"
@@ -1449,7 +1458,7 @@
     },
     "ROOM_SANITY_1_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-12",
+      "label": "Rainbow Route - Room 12",
       "location_id": 3961031,
       "tags": [
         "RoomSanity"
@@ -1457,7 +1466,7 @@
     },
     "ROOM_SANITY_1_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-13",
+      "label": "Rainbow Route - Room 13",
       "location_id": 3961028,
       "tags": [
         "RoomSanity"
@@ -1465,7 +1474,7 @@
     },
     "ROOM_SANITY_1_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-14",
+      "label": "Rainbow Route - Room 14",
       "location_id": 3961025,
       "tags": [
         "RoomSanity"
@@ -1473,7 +1482,7 @@
     },
     "ROOM_SANITY_1_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-15",
+      "label": "Rainbow Route - Room 15",
       "location_id": 3961023,
       "tags": [
         "RoomSanity"
@@ -1481,7 +1490,7 @@
     },
     "ROOM_SANITY_1_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-16",
+      "label": "Rainbow Route - Room 16",
       "location_id": 3961027,
       "tags": [
         "RoomSanity"
@@ -1489,7 +1498,7 @@
     },
     "ROOM_SANITY_1_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-17",
+      "label": "Rainbow Route - Room 17",
       "location_id": 3961044,
       "tags": [
         "RoomSanity"
@@ -1497,7 +1506,7 @@
     },
     "ROOM_SANITY_1_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-18",
+      "label": "Rainbow Route - Room 18",
       "location_id": 3961043,
       "tags": [
         "RoomSanity"
@@ -1505,7 +1514,7 @@
     },
     "ROOM_SANITY_1_19": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-19",
+      "label": "Rainbow Route - Room 19",
       "location_id": 3961045,
       "tags": [
         "RoomSanity"
@@ -1513,7 +1522,7 @@
     },
     "ROOM_SANITY_1_20": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-20",
+      "label": "Rainbow Route - Room 20",
       "location_id": 3961042,
       "tags": [
         "RoomSanity"
@@ -1521,7 +1530,7 @@
     },
     "ROOM_SANITY_1_21": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-21",
+      "label": "Rainbow Route - Room 21",
       "location_id": 3961041,
       "tags": [
         "RoomSanity"
@@ -1529,7 +1538,7 @@
     },
     "ROOM_SANITY_1_22": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-22",
+      "label": "Rainbow Route - Room 22",
       "location_id": 3961038,
       "tags": [
         "RoomSanity"
@@ -1537,7 +1546,7 @@
     },
     "ROOM_SANITY_1_23": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-23",
+      "label": "Rainbow Route - Room 23",
       "location_id": 3961037,
       "tags": [
         "RoomSanity"
@@ -1545,7 +1554,7 @@
     },
     "ROOM_SANITY_1_24": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-24",
+      "label": "Rainbow Route - Room 24",
       "location_id": 3961036,
       "tags": [
         "RoomSanity"
@@ -1553,7 +1562,7 @@
     },
     "ROOM_SANITY_1_25": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-25",
+      "label": "Rainbow Route - Room 25",
       "location_id": 3961035,
       "tags": [
         "RoomSanity"
@@ -1561,7 +1570,7 @@
     },
     "ROOM_SANITY_1_26": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-26",
+      "label": "Rainbow Route - Room 26",
       "location_id": 3961040,
       "tags": [
         "RoomSanity"
@@ -1569,7 +1578,7 @@
     },
     "ROOM_SANITY_1_27": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-27",
+      "label": "Rainbow Route - Room 27",
       "location_id": 3961001,
       "tags": [
         "RoomSanity"
@@ -1577,7 +1586,7 @@
     },
     "ROOM_SANITY_1_28": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-28",
+      "label": "Rainbow Route - Room 28",
       "location_id": 3961039,
       "tags": [
         "RoomSanity"
@@ -1585,7 +1594,7 @@
     },
     "ROOM_SANITY_1_29": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-29",
+      "label": "Rainbow Route - Room 29",
       "location_id": 3961048,
       "tags": [
         "RoomSanity"
@@ -1593,7 +1602,7 @@
     },
     "ROOM_SANITY_1_30": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-30",
+      "label": "Rainbow Route - Room 30",
       "location_id": 3961010,
       "tags": [
         "RoomSanity"
@@ -1601,7 +1610,7 @@
     },
     "ROOM_SANITY_1_31": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-31",
+      "label": "Rainbow Route - Room 31",
       "location_id": 3961024,
       "tags": [
         "RoomSanity"
@@ -1609,7 +1618,7 @@
     },
     "ROOM_SANITY_1_32": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-32",
+      "label": "Rainbow Route - Room 32",
       "location_id": 3961034,
       "tags": [
         "RoomSanity"
@@ -1617,7 +1626,7 @@
     },
     "ROOM_SANITY_1_33": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-33",
+      "label": "Rainbow Route - Room 33",
       "location_id": 3961009,
       "tags": [
         "RoomSanity"
@@ -1625,7 +1634,7 @@
     },
     "ROOM_SANITY_1_34": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-34",
+      "label": "Rainbow Route - Room 34",
       "location_id": 3961002,
       "tags": [
         "RoomSanity"
@@ -1633,7 +1642,7 @@
     },
     "ROOM_SANITY_1_35": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-35",
+      "label": "Rainbow Route - Room 35",
       "location_id": 3961003,
       "tags": [
         "RoomSanity"
@@ -1641,7 +1650,7 @@
     },
     "ROOM_SANITY_1_36_VERTICAL": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-36_VERTICAL",
+      "label": "Rainbow Route - Room 36",
       "location_id": 3961006,
       "tags": [
         "RoomSanity"
@@ -1649,7 +1658,7 @@
     },
     "ROOM_SANITY_1_37": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-37",
+      "label": "Rainbow Route - Room 37",
       "location_id": 3961007,
       "tags": [
         "RoomSanity"
@@ -1657,7 +1666,7 @@
     },
     "ROOM_SANITY_1_38": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-38",
+      "label": "Rainbow Route - Room 38",
       "location_id": 3961004,
       "tags": [
         "RoomSanity"
@@ -1665,7 +1674,7 @@
     },
     "ROOM_SANITY_1_39": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-39",
+      "label": "Rainbow Route - Room 39",
       "location_id": 3961005,
       "tags": [
         "RoomSanity"
@@ -1673,7 +1682,7 @@
     },
     "ROOM_SANITY_1_40": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-40",
+      "label": "Rainbow Route - Room 40",
       "location_id": 3961008,
       "tags": [
         "RoomSanity"
@@ -1681,7 +1690,7 @@
     },
     "ROOM_SANITY_1_41": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-41",
+      "label": "Rainbow Route - Room 41",
       "location_id": 3961020,
       "tags": [
         "RoomSanity"
@@ -1689,7 +1698,7 @@
     },
     "ROOM_SANITY_1_42": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-42",
+      "label": "Rainbow Route - Room 42",
       "location_id": 3961021,
       "tags": [
         "RoomSanity"
@@ -1697,7 +1706,7 @@
     },
     "ROOM_SANITY_1_CENTRAL_CIRCLE": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-CENTRAL_CIRCLE",
+      "label": "Rainbow Route - Central Circle",
       "location_id": 3961000,
       "tags": [
         "RoomSanity"
@@ -1705,7 +1714,7 @@
     },
     "ROOM_SANITY_1_GOAL_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-GOAL_1",
+      "label": "Rainbow Route - Goal Room 1",
       "location_id": 3961033,
       "tags": [
         "RoomSanity"
@@ -1713,7 +1722,7 @@
     },
     "ROOM_SANITY_1_GOAL_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-GOAL_2",
+      "label": "Rainbow Route - Goal Room 2",
       "location_id": 3961046,
       "tags": [
         "RoomSanity"
@@ -1721,7 +1730,7 @@
     },
     "ROOM_SANITY_1_GOAL_3": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-GOAL_3",
+      "label": "Rainbow Route - Goal Room 3",
       "location_id": 3961047,
       "tags": [
         "RoomSanity"
@@ -1729,7 +1738,7 @@
     },
     "ROOM_SANITY_1_HUB_1": {
       "category": "ROOM_SANITY",
-      "label": "Area 1 - Hub Room 1",
+      "label": "Rainbow Route - Hub Room - East",
       "location_id": 3961022,
       "tags": [
         "RoomSanity"
@@ -1737,7 +1746,7 @@
     },
     "ROOM_SANITY_1_HUB_2": {
       "category": "ROOM_SANITY",
-      "label": "Area 1 - Hub Room 2",
+      "label": "Rainbow Route - Hub Room - South",
       "location_id": 3961026,
       "tags": [
         "RoomSanity"
@@ -1745,7 +1754,7 @@
     },
     "ROOM_SANITY_1_HUB_3": {
       "category": "ROOM_SANITY",
-      "label": "Area 1 - Hub Room 3",
+      "label": "Rainbow Route - Hub Room - West",
       "location_id": 3961049,
       "tags": [
         "RoomSanity"
@@ -1753,7 +1762,7 @@
     },
     "ROOM_SANITY_1_HUB_4": {
       "category": "ROOM_SANITY",
-      "label": "Area 1 - Hub Room 4",
+      "label": "Rainbow Route - Hub Room - North",
       "location_id": 3961011,
       "tags": [
         "RoomSanity"
@@ -1761,7 +1770,7 @@
     },
     "ROOM_SANITY_1_WARP": {
       "category": "ROOM_SANITY",
-      "label": "Room 1-WARP",
+      "label": "Rainbow Route - Warp Room",
       "location_id": 3961257,
       "tags": [
         "RoomSanity"
@@ -1769,7 +1778,7 @@
     },
     "ROOM_SANITY_2_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-01",
+      "label": "Moonlight Mansion - Room 01",
       "location_id": 3961062,
       "tags": [
         "RoomSanity"
@@ -1777,7 +1786,7 @@
     },
     "ROOM_SANITY_2_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-02",
+      "label": "Moonlight Mansion - Room 02",
       "location_id": 3961067,
       "tags": [
         "RoomSanity"
@@ -1785,7 +1794,7 @@
     },
     "ROOM_SANITY_2_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-03",
+      "label": "Moonlight Mansion - Room 03",
       "location_id": 3961060,
       "tags": [
         "RoomSanity"
@@ -1793,7 +1802,7 @@
     },
     "ROOM_SANITY_2_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-04",
+      "label": "Moonlight Mansion - Room 04",
       "location_id": 3961061,
       "tags": [
         "RoomSanity"
@@ -1801,7 +1810,7 @@
     },
     "ROOM_SANITY_2_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-05",
+      "label": "Moonlight Mansion - Room 05",
       "location_id": 3961071,
       "tags": [
         "RoomSanity"
@@ -1809,7 +1818,7 @@
     },
     "ROOM_SANITY_2_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-06",
+      "label": "Moonlight Mansion - Room 06",
       "location_id": 3961073,
       "tags": [
         "RoomSanity"
@@ -1817,7 +1826,7 @@
     },
     "ROOM_SANITY_2_07_UPPER_LEFT": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-07_UPPER_LEFT",
+      "label": "Moonlight Mansion - Room 07",
       "location_id": 3961063,
       "tags": [
         "RoomSanity"
@@ -1825,7 +1834,7 @@
     },
     "ROOM_SANITY_2_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-08",
+      "label": "Moonlight Mansion - Room 08",
       "location_id": 3961059,
       "tags": [
         "RoomSanity"
@@ -1833,7 +1842,7 @@
     },
     "ROOM_SANITY_2_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-09",
+      "label": "Moonlight Mansion - Room 09",
       "location_id": 3961065,
       "tags": [
         "RoomSanity"
@@ -1841,7 +1850,7 @@
     },
     "ROOM_SANITY_2_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-10",
+      "label": "Moonlight Mansion - Room 10",
       "location_id": 3961058,
       "tags": [
         "RoomSanity"
@@ -1849,7 +1858,7 @@
     },
     "ROOM_SANITY_2_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-11",
+      "label": "Moonlight Mansion - Room 11",
       "location_id": 3961072,
       "tags": [
         "RoomSanity"
@@ -1857,7 +1866,7 @@
     },
     "ROOM_SANITY_2_12_LEFT": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-12_LEFT",
+      "label": "Moonlight Mansion - Room 12",
       "location_id": 3961050,
       "tags": [
         "RoomSanity"
@@ -1865,7 +1874,7 @@
     },
     "ROOM_SANITY_2_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-13",
+      "label": "Moonlight Mansion - Room 13",
       "location_id": 3961066,
       "tags": [
         "RoomSanity"
@@ -1873,7 +1882,7 @@
     },
     "ROOM_SANITY_2_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-14",
+      "label": "Moonlight Mansion - Room 14",
       "location_id": 3961068,
       "tags": [
         "RoomSanity"
@@ -1881,7 +1890,7 @@
     },
     "ROOM_SANITY_2_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-15",
+      "label": "Moonlight Mansion - Room 15",
       "location_id": 3961069,
       "tags": [
         "RoomSanity"
@@ -1889,7 +1898,7 @@
     },
     "ROOM_SANITY_2_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-16",
+      "label": "Moonlight Mansion - Room 16",
       "location_id": 3961051,
       "tags": [
         "RoomSanity"
@@ -1897,7 +1906,7 @@
     },
     "ROOM_SANITY_2_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-17",
+      "label": "Moonlight Mansion - Room 17",
       "location_id": 3961052,
       "tags": [
         "RoomSanity"
@@ -1905,7 +1914,7 @@
     },
     "ROOM_SANITY_2_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-18",
+      "label": "Moonlight Mansion - Room 18",
       "location_id": 3961053,
       "tags": [
         "RoomSanity"
@@ -1913,7 +1922,7 @@
     },
     "ROOM_SANITY_2_19": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-19",
+      "label": "Moonlight Mansion - Room 19",
       "location_id": 3961054,
       "tags": [
         "RoomSanity"
@@ -1921,7 +1930,7 @@
     },
     "ROOM_SANITY_2_20": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-20",
+      "label": "Moonlight Mansion - Room 20",
       "location_id": 3961056,
       "tags": [
         "RoomSanity"
@@ -1929,7 +1938,7 @@
     },
     "ROOM_SANITY_2_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 2 - Boss Room",
+      "label": "Moonlight Mansion - Boss Room",
       "location_id": 3961064,
       "tags": [
         "RoomSanity"
@@ -1937,7 +1946,7 @@
     },
     "ROOM_SANITY_2_ENTRY": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-ENTRY",
+      "label": "Moonlight Mansion - Entry Room",
       "location_id": 3961057,
       "tags": [
         "RoomSanity"
@@ -1945,7 +1954,7 @@
     },
     "ROOM_SANITY_2_GOAL_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-GOAL_1",
+      "label": "Moonlight Mansion - Goal Room 1",
       "location_id": 3961074,
       "tags": [
         "RoomSanity"
@@ -1953,7 +1962,7 @@
     },
     "ROOM_SANITY_2_GOAL_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-GOAL_2",
+      "label": "Moonlight Mansion - Goal Room 2",
       "location_id": 3961055,
       "tags": [
         "RoomSanity"
@@ -1961,7 +1970,7 @@
     },
     "ROOM_SANITY_2_HUB": {
       "category": "ROOM_SANITY",
-      "label": "Area 2 - Hub Room",
+      "label": "Moonlight Mansion - Hub Room",
       "location_id": 3961070,
       "tags": [
         "CoreLandmark",
@@ -1970,7 +1979,7 @@
     },
     "ROOM_SANITY_2_WARP": {
       "category": "ROOM_SANITY",
-      "label": "Room 2-WARP",
+      "label": "Moonlight Mansion - Warp Room",
       "location_id": 3961258,
       "tags": [
         "RoomSanity"
@@ -1978,7 +1987,7 @@
     },
     "ROOM_SANITY_3_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-01",
+      "label": "Cabbage Cavern - Room 01",
       "location_id": 3961088,
       "tags": [
         "RoomSanity"
@@ -1986,7 +1995,7 @@
     },
     "ROOM_SANITY_3_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-02",
+      "label": "Cabbage Cavern - Room 02",
       "location_id": 3961091,
       "tags": [
         "RoomSanity"
@@ -1994,7 +2003,7 @@
     },
     "ROOM_SANITY_3_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-03",
+      "label": "Cabbage Cavern - Room 03",
       "location_id": 3961090,
       "tags": [
         "RoomSanity"
@@ -2002,7 +2011,7 @@
     },
     "ROOM_SANITY_3_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-04",
+      "label": "Cabbage Cavern - Room 04",
       "location_id": 3961083,
       "tags": [
         "RoomSanity"
@@ -2010,7 +2019,7 @@
     },
     "ROOM_SANITY_3_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-05",
+      "label": "Cabbage Cavern - Room 05",
       "location_id": 3961082,
       "tags": [
         "RoomSanity"
@@ -2018,7 +2027,7 @@
     },
     "ROOM_SANITY_3_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-06",
+      "label": "Cabbage Cavern - Room 06",
       "location_id": 3961087,
       "tags": [
         "RoomSanity"
@@ -2026,7 +2035,7 @@
     },
     "ROOM_SANITY_3_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-07",
+      "label": "Cabbage Cavern - Room 07",
       "location_id": 3961085,
       "tags": [
         "RoomSanity"
@@ -2034,7 +2043,7 @@
     },
     "ROOM_SANITY_3_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-08",
+      "label": "Cabbage Cavern - Room 08",
       "location_id": 3961081,
       "tags": [
         "RoomSanity"
@@ -2042,7 +2051,7 @@
     },
     "ROOM_SANITY_3_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-09",
+      "label": "Cabbage Cavern - Room 09",
       "location_id": 3961078,
       "tags": [
         "RoomSanity"
@@ -2050,7 +2059,7 @@
     },
     "ROOM_SANITY_3_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-10",
+      "label": "Cabbage Cavern - Room 10",
       "location_id": 3961077,
       "tags": [
         "RoomSanity"
@@ -2058,7 +2067,7 @@
     },
     "ROOM_SANITY_3_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-11",
+      "label": "Cabbage Cavern - Room 11",
       "location_id": 3961076,
       "tags": [
         "RoomSanity"
@@ -2066,7 +2075,7 @@
     },
     "ROOM_SANITY_3_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-12",
+      "label": "Cabbage Cavern - Room 12",
       "location_id": 3961080,
       "tags": [
         "RoomSanity"
@@ -2074,7 +2083,7 @@
     },
     "ROOM_SANITY_3_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-13",
+      "label": "Cabbage Cavern - Room 13",
       "location_id": 3961084,
       "tags": [
         "RoomSanity"
@@ -2082,7 +2091,7 @@
     },
     "ROOM_SANITY_3_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-14",
+      "label": "Cabbage Cavern - Room 14",
       "location_id": 3961089,
       "tags": [
         "RoomSanity"
@@ -2090,7 +2099,7 @@
     },
     "ROOM_SANITY_3_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-15",
+      "label": "Cabbage Cavern - Room 15",
       "location_id": 3961086,
       "tags": [
         "RoomSanity"
@@ -2098,7 +2107,7 @@
     },
     "ROOM_SANITY_3_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-16",
+      "label": "Cabbage Cavern - Room 16",
       "location_id": 3961075,
       "tags": [
         "RoomSanity"
@@ -2106,7 +2115,7 @@
     },
     "ROOM_SANITY_3_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 3 - Boss Room",
+      "label": "Cabbage Cavern - Boss Room",
       "location_id": 3961079,
       "tags": [
         "RoomSanity"
@@ -2114,7 +2123,7 @@
     },
     "ROOM_SANITY_3_GOAL": {
       "category": "ROOM_SANITY",
-      "label": "Room 3-GOAL",
+      "label": "Cabbage Cavern - Goal Room",
       "location_id": 3961092,
       "tags": [
         "RoomSanity"
@@ -2122,7 +2131,7 @@
     },
     "ROOM_SANITY_3_HUB_1": {
       "category": "ROOM_SANITY",
-      "label": "Area 3 - Hub Room 1",
+      "label": "Cabbage Cavern - Hub Room - East",
       "location_id": 3961094,
       "tags": [
         "CoreLandmark",
@@ -2131,7 +2140,7 @@
     },
     "ROOM_SANITY_3_HUB_2": {
       "category": "ROOM_SANITY",
-      "label": "Area 3 - Hub Room 2",
+      "label": "Cabbage Cavern - Hub Room - Center",
       "location_id": 3961093,
       "tags": [
         "RoomSanity"
@@ -2139,7 +2148,7 @@
     },
     "ROOM_SANITY_3_HUB_3": {
       "category": "ROOM_SANITY",
-      "label": "Area 3 - Hub Room 3",
+      "label": "Cabbage Cavern - Hub Room - West",
       "location_id": 3961095,
       "tags": [
         "RoomSanity"
@@ -2147,7 +2156,7 @@
     },
     "ROOM_SANITY_4_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-01",
+      "label": "Mustard Mountain - Room 01",
       "location_id": 3961097,
       "tags": [
         "RoomSanity"
@@ -2155,7 +2164,7 @@
     },
     "ROOM_SANITY_4_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-02",
+      "label": "Mustard Mountain - Room 02",
       "location_id": 3961098,
       "tags": [
         "RoomSanity"
@@ -2163,7 +2172,7 @@
     },
     "ROOM_SANITY_4_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-03",
+      "label": "Mustard Mountain - Room 03",
       "location_id": 3961099,
       "tags": [
         "RoomSanity"
@@ -2171,7 +2180,7 @@
     },
     "ROOM_SANITY_4_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-04",
+      "label": "Mustard Mountain - Room 04",
       "location_id": 3961105,
       "tags": [
         "RoomSanity"
@@ -2179,7 +2188,7 @@
     },
     "ROOM_SANITY_4_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-05",
+      "label": "Mustard Mountain - Room 05",
       "location_id": 3961113,
       "tags": [
         "RoomSanity"
@@ -2187,7 +2196,7 @@
     },
     "ROOM_SANITY_4_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-06",
+      "label": "Mustard Mountain - Room 06",
       "location_id": 3961100,
       "tags": [
         "RoomSanity"
@@ -2195,7 +2204,7 @@
     },
     "ROOM_SANITY_4_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-07",
+      "label": "Mustard Mountain - Room 07",
       "location_id": 3961101,
       "tags": [
         "RoomSanity"
@@ -2203,7 +2212,7 @@
     },
     "ROOM_SANITY_4_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-08",
+      "label": "Mustard Mountain - Room 08",
       "location_id": 3961102,
       "tags": [
         "RoomSanity"
@@ -2211,7 +2220,7 @@
     },
     "ROOM_SANITY_4_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-09",
+      "label": "Mustard Mountain - Room 09",
       "location_id": 3961106,
       "tags": [
         "RoomSanity"
@@ -2219,7 +2228,7 @@
     },
     "ROOM_SANITY_4_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-10",
+      "label": "Mustard Mountain - Room 10",
       "location_id": 3961111,
       "tags": [
         "RoomSanity"
@@ -2227,7 +2236,7 @@
     },
     "ROOM_SANITY_4_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-11",
+      "label": "Mustard Mountain - Room 11",
       "location_id": 3961114,
       "tags": [
         "RoomSanity"
@@ -2235,7 +2244,7 @@
     },
     "ROOM_SANITY_4_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-12",
+      "label": "Mustard Mountain - Room 12",
       "location_id": 3961110,
       "tags": [
         "RoomSanity"
@@ -2243,7 +2252,7 @@
     },
     "ROOM_SANITY_4_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-13",
+      "label": "Mustard Mountain - Room 13",
       "location_id": 3961115,
       "tags": [
         "RoomSanity"
@@ -2251,7 +2260,7 @@
     },
     "ROOM_SANITY_4_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-14",
+      "label": "Mustard Mountain - Room 14",
       "location_id": 3961104,
       "tags": [
         "RoomSanity"
@@ -2259,7 +2268,7 @@
     },
     "ROOM_SANITY_4_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-15",
+      "label": "Mustard Mountain - Room 15",
       "location_id": 3961096,
       "tags": [
         "RoomSanity"
@@ -2267,7 +2276,7 @@
     },
     "ROOM_SANITY_4_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-16",
+      "label": "Mustard Mountain - Room 16",
       "location_id": 3961117,
       "tags": [
         "RoomSanity"
@@ -2275,7 +2284,7 @@
     },
     "ROOM_SANITY_4_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-17",
+      "label": "Mustard Mountain - Room 17",
       "location_id": 3961112,
       "tags": [
         "RoomSanity"
@@ -2283,7 +2292,7 @@
     },
     "ROOM_SANITY_4_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-18",
+      "label": "Mustard Mountain - Room 18",
       "location_id": 3961108,
       "tags": [
         "RoomSanity"
@@ -2291,7 +2300,7 @@
     },
     "ROOM_SANITY_4_19": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-19",
+      "label": "Mustard Mountain - Room 19",
       "location_id": 3961109,
       "tags": [
         "RoomSanity"
@@ -2299,7 +2308,7 @@
     },
     "ROOM_SANITY_4_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 4 - Boss Room",
+      "label": "Mustard Mountain - Boss Room",
       "location_id": 3961116,
       "tags": [
         "RoomSanity"
@@ -2307,7 +2316,7 @@
     },
     "ROOM_SANITY_4_CHEST": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-CHEST",
+      "label": "Mustard Mountain - Chest Room",
       "location_id": 3961107,
       "tags": [
         "RoomSanity"
@@ -2315,7 +2324,7 @@
     },
     "ROOM_SANITY_4_GOAL_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-GOAL_1",
+      "label": "Mustard Mountain - Goal Room 1",
       "location_id": 3961103,
       "tags": [
         "RoomSanity"
@@ -2323,7 +2332,7 @@
     },
     "ROOM_SANITY_4_GOAL_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-GOAL_2",
+      "label": "Mustard Mountain - Goal Room 2",
       "location_id": 3961118,
       "tags": [
         "RoomSanity"
@@ -2331,7 +2340,7 @@
     },
     "ROOM_SANITY_4_HUB": {
       "category": "ROOM_SANITY",
-      "label": "Area 4 - Hub Room",
+      "label": "Mustard Mountain - Hub Room",
       "location_id": 3961119,
       "tags": [
         "CoreLandmark",
@@ -2340,7 +2349,7 @@
     },
     "ROOM_SANITY_4_WARP": {
       "category": "ROOM_SANITY",
-      "label": "Room 4-WARP",
+      "label": "Mustard Mountain - Warp Room",
       "location_id": 3961259,
       "tags": [
         "RoomSanity"
@@ -2348,7 +2357,7 @@
     },
     "ROOM_SANITY_5_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-01",
+      "label": "Carrot Castle - Room 01",
       "location_id": 3961124,
       "tags": [
         "RoomSanity"
@@ -2356,7 +2365,7 @@
     },
     "ROOM_SANITY_5_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-02",
+      "label": "Carrot Castle - Room 02",
       "location_id": 3961122,
       "tags": [
         "RoomSanity"
@@ -2364,7 +2373,7 @@
     },
     "ROOM_SANITY_5_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-03",
+      "label": "Carrot Castle - Room 03",
       "location_id": 3961123,
       "tags": [
         "RoomSanity"
@@ -2372,7 +2381,7 @@
     },
     "ROOM_SANITY_5_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-04",
+      "label": "Carrot Castle - Room 04",
       "location_id": 3961121,
       "tags": [
         "RoomSanity"
@@ -2380,7 +2389,7 @@
     },
     "ROOM_SANITY_5_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-05",
+      "label": "Carrot Castle - Room 05",
       "location_id": 3961125,
       "tags": [
         "RoomSanity"
@@ -2388,7 +2397,7 @@
     },
     "ROOM_SANITY_5_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-06",
+      "label": "Carrot Castle - Room 06",
       "location_id": 3961120,
       "tags": [
         "RoomSanity"
@@ -2396,7 +2405,7 @@
     },
     "ROOM_SANITY_5_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-07",
+      "label": "Carrot Castle - Room 07",
       "location_id": 3961131,
       "tags": [
         "RoomSanity"
@@ -2404,7 +2413,7 @@
     },
     "ROOM_SANITY_5_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-08",
+      "label": "Carrot Castle - Room 08",
       "location_id": 3961128,
       "tags": [
         "RoomSanity"
@@ -2412,7 +2421,7 @@
     },
     "ROOM_SANITY_5_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-09",
+      "label": "Carrot Castle - Room 09",
       "location_id": 3961135,
       "tags": [
         "RoomSanity"
@@ -2420,7 +2429,7 @@
     },
     "ROOM_SANITY_5_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-10",
+      "label": "Carrot Castle - Room 10",
       "location_id": 3961136,
       "tags": [
         "RoomSanity"
@@ -2428,7 +2437,7 @@
     },
     "ROOM_SANITY_5_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-11",
+      "label": "Carrot Castle - Room 11",
       "location_id": 3961137,
       "tags": [
         "RoomSanity"
@@ -2436,7 +2445,7 @@
     },
     "ROOM_SANITY_5_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-12",
+      "label": "Carrot Castle - Room 12",
       "location_id": 3961127,
       "tags": [
         "RoomSanity"
@@ -2444,7 +2453,7 @@
     },
     "ROOM_SANITY_5_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-13",
+      "label": "Carrot Castle - Room 13",
       "location_id": 3961134,
       "tags": [
         "RoomSanity"
@@ -2452,7 +2461,7 @@
     },
     "ROOM_SANITY_5_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-14",
+      "label": "Carrot Castle - Room 14",
       "location_id": 3961140,
       "tags": [
         "RoomSanity"
@@ -2460,7 +2469,7 @@
     },
     "ROOM_SANITY_5_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-15",
+      "label": "Carrot Castle - Room 15",
       "location_id": 3961141,
       "tags": [
         "RoomSanity"
@@ -2468,7 +2477,7 @@
     },
     "ROOM_SANITY_5_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-16",
+      "label": "Carrot Castle - Room 16",
       "location_id": 3961133,
       "tags": [
         "RoomSanity"
@@ -2476,7 +2485,7 @@
     },
     "ROOM_SANITY_5_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-17",
+      "label": "Carrot Castle - Room 17",
       "location_id": 3961130,
       "tags": [
         "RoomSanity"
@@ -2484,7 +2493,7 @@
     },
     "ROOM_SANITY_5_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-18",
+      "label": "Carrot Castle - Room 18",
       "location_id": 3961129,
       "tags": [
         "RoomSanity"
@@ -2492,7 +2501,7 @@
     },
     "ROOM_SANITY_5_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 5 - Boss Room",
+      "label": "Carrot Castle - Boss Room",
       "location_id": 3961138,
       "tags": [
         "RoomSanity"
@@ -2500,7 +2509,7 @@
     },
     "ROOM_SANITY_5_CHEST_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-CHEST_1",
+      "label": "Carrot Castle - Chest Room 1",
       "location_id": 3961139,
       "tags": [
         "RoomSanity"
@@ -2508,7 +2517,7 @@
     },
     "ROOM_SANITY_5_CHEST_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-CHEST_2",
+      "label": "Carrot Castle - Chest Room 2",
       "location_id": 3961132,
       "tags": [
         "RoomSanity"
@@ -2516,7 +2525,7 @@
     },
     "ROOM_SANITY_5_HUB": {
       "category": "ROOM_SANITY",
-      "label": "Area 5 - Hub Room",
+      "label": "Carrot Castle - Hub Room",
       "location_id": 3961126,
       "tags": [
         "CoreLandmark",
@@ -2525,7 +2534,7 @@
     },
     "ROOM_SANITY_5_WARP": {
       "category": "ROOM_SANITY",
-      "label": "Room 5-WARP",
+      "label": "Carrot Castle - Warp Room",
       "location_id": 3961260,
       "tags": [
         "RoomSanity"
@@ -2533,7 +2542,7 @@
     },
     "ROOM_SANITY_6_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-01",
+      "label": "Olive Ocean - Room 01",
       "location_id": 3961142,
       "tags": [
         "RoomSanity"
@@ -2541,7 +2550,7 @@
     },
     "ROOM_SANITY_6_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-02",
+      "label": "Olive Ocean - Room 02",
       "location_id": 3961143,
       "tags": [
         "RoomSanity"
@@ -2549,7 +2558,7 @@
     },
     "ROOM_SANITY_6_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-03",
+      "label": "Olive Ocean - Room 03",
       "location_id": 3961156,
       "tags": [
         "RoomSanity"
@@ -2557,7 +2566,7 @@
     },
     "ROOM_SANITY_6_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-04",
+      "label": "Olive Ocean - Room 04",
       "location_id": 3961144,
       "tags": [
         "RoomSanity"
@@ -2565,7 +2574,7 @@
     },
     "ROOM_SANITY_6_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-05",
+      "label": "Olive Ocean - Room 05",
       "location_id": 3961145,
       "tags": [
         "RoomSanity"
@@ -2573,7 +2582,7 @@
     },
     "ROOM_SANITY_6_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-06",
+      "label": "Olive Ocean - Room 06",
       "location_id": 3961146,
       "tags": [
         "RoomSanity"
@@ -2581,7 +2590,7 @@
     },
     "ROOM_SANITY_6_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-07",
+      "label": "Olive Ocean - Room 07",
       "location_id": 3961157,
       "tags": [
         "RoomSanity"
@@ -2589,7 +2598,7 @@
     },
     "ROOM_SANITY_6_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-08",
+      "label": "Olive Ocean - Room 08",
       "location_id": 3961158,
       "tags": [
         "RoomSanity"
@@ -2597,7 +2606,7 @@
     },
     "ROOM_SANITY_6_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-09",
+      "label": "Olive Ocean - Room 09",
       "location_id": 3961153,
       "tags": [
         "RoomSanity"
@@ -2605,7 +2614,7 @@
     },
     "ROOM_SANITY_6_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-10",
+      "label": "Olive Ocean - Room 10",
       "location_id": 3961150,
       "tags": [
         "RoomSanity"
@@ -2613,7 +2622,7 @@
     },
     "ROOM_SANITY_6_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-11",
+      "label": "Olive Ocean - Room 11",
       "location_id": 3961159,
       "tags": [
         "RoomSanity"
@@ -2621,7 +2630,7 @@
     },
     "ROOM_SANITY_6_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-12",
+      "label": "Olive Ocean - Room 12",
       "location_id": 3961151,
       "tags": [
         "RoomSanity"
@@ -2629,7 +2638,7 @@
     },
     "ROOM_SANITY_6_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-13",
+      "label": "Olive Ocean - Room 13",
       "location_id": 3961154,
       "tags": [
         "RoomSanity"
@@ -2637,7 +2646,7 @@
     },
     "ROOM_SANITY_6_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-14",
+      "label": "Olive Ocean - Room 14",
       "location_id": 3961161,
       "tags": [
         "RoomSanity"
@@ -2645,7 +2654,7 @@
     },
     "ROOM_SANITY_6_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-15",
+      "label": "Olive Ocean - Room 15",
       "location_id": 3961148,
       "tags": [
         "RoomSanity"
@@ -2653,7 +2662,7 @@
     },
     "ROOM_SANITY_6_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-16",
+      "label": "Olive Ocean - Room 16",
       "location_id": 3961149,
       "tags": [
         "RoomSanity"
@@ -2661,7 +2670,7 @@
     },
     "ROOM_SANITY_6_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-17",
+      "label": "Olive Ocean - Room 17",
       "location_id": 3961162,
       "tags": [
         "RoomSanity"
@@ -2669,7 +2678,7 @@
     },
     "ROOM_SANITY_6_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-18",
+      "label": "Olive Ocean - Room 18",
       "location_id": 3961160,
       "tags": [
         "RoomSanity"
@@ -2677,7 +2686,7 @@
     },
     "ROOM_SANITY_6_19": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-19",
+      "label": "Olive Ocean - Room 19",
       "location_id": 3961166,
       "tags": [
         "RoomSanity"
@@ -2685,7 +2694,7 @@
     },
     "ROOM_SANITY_6_20": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-20",
+      "label": "Olive Ocean - Room 20",
       "location_id": 3961165,
       "tags": [
         "RoomSanity"
@@ -2693,7 +2702,7 @@
     },
     "ROOM_SANITY_6_21": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-21",
+      "label": "Olive Ocean - Room 21",
       "location_id": 3961168,
       "tags": [
         "RoomSanity"
@@ -2701,7 +2710,7 @@
     },
     "ROOM_SANITY_6_22": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-22",
+      "label": "Olive Ocean - Room 22",
       "location_id": 3961169,
       "tags": [
         "RoomSanity"
@@ -2709,7 +2718,7 @@
     },
     "ROOM_SANITY_6_23": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-23",
+      "label": "Olive Ocean - Room 23",
       "location_id": 3961164,
       "tags": [
         "RoomSanity"
@@ -2717,7 +2726,7 @@
     },
     "ROOM_SANITY_6_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 6 - Boss Room",
+      "label": "Olive Ocean - Boss Room",
       "location_id": 3961170,
       "tags": [
         "RoomSanity"
@@ -2725,7 +2734,7 @@
     },
     "ROOM_SANITY_6_CHEST_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-CHEST_1",
+      "label": "Olive Ocean - Chest Room 1",
       "location_id": 3961152,
       "tags": [
         "RoomSanity"
@@ -2733,7 +2742,7 @@
     },
     "ROOM_SANITY_6_CHEST_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-CHEST_2",
+      "label": "Olive Ocean - Chest Room 2",
       "location_id": 3961167,
       "tags": [
         "RoomSanity"
@@ -2741,7 +2750,7 @@
     },
     "ROOM_SANITY_6_GOAL_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-GOAL_1",
+      "label": "Olive Ocean - Goal Room 1",
       "location_id": 3961147,
       "tags": [
         "RoomSanity"
@@ -2749,7 +2758,7 @@
     },
     "ROOM_SANITY_6_GOAL_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 6-GOAL_2",
+      "label": "Olive Ocean - Goal Room 2",
       "location_id": 3961155,
       "tags": [
         "RoomSanity"
@@ -2757,7 +2766,7 @@
     },
     "ROOM_SANITY_6_HUB": {
       "category": "ROOM_SANITY",
-      "label": "Area 6 - Hub Room",
+      "label": "Olive Ocean - Hub Room",
       "location_id": 3961163,
       "tags": [
         "CoreLandmark",
@@ -2766,7 +2775,7 @@
     },
     "ROOM_SANITY_7_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-01",
+      "label": "Peppermint Palace - Room 01",
       "location_id": 3961180,
       "tags": [
         "RoomSanity"
@@ -2774,7 +2783,7 @@
     },
     "ROOM_SANITY_7_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-02",
+      "label": "Peppermint Palace - Room 02",
       "location_id": 3961172,
       "tags": [
         "RoomSanity"
@@ -2782,7 +2791,7 @@
     },
     "ROOM_SANITY_7_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-03",
+      "label": "Peppermint Palace - Room 03",
       "location_id": 3961177,
       "tags": [
         "RoomSanity"
@@ -2790,7 +2799,7 @@
     },
     "ROOM_SANITY_7_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-04",
+      "label": "Peppermint Palace - Room 04",
       "location_id": 3961196,
       "tags": [
         "RoomSanity"
@@ -2798,7 +2807,7 @@
     },
     "ROOM_SANITY_7_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-05",
+      "label": "Peppermint Palace - Room 05",
       "location_id": 3961179,
       "tags": [
         "RoomSanity"
@@ -2806,7 +2815,7 @@
     },
     "ROOM_SANITY_7_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-06",
+      "label": "Peppermint Palace - Room 06",
       "location_id": 3961183,
       "tags": [
         "RoomSanity"
@@ -2814,7 +2823,7 @@
     },
     "ROOM_SANITY_7_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-07",
+      "label": "Peppermint Palace - Room 07",
       "location_id": 3961175,
       "tags": [
         "RoomSanity"
@@ -2822,7 +2831,7 @@
     },
     "ROOM_SANITY_7_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-08",
+      "label": "Peppermint Palace - Room 08",
       "location_id": 3961176,
       "tags": [
         "RoomSanity"
@@ -2830,7 +2839,7 @@
     },
     "ROOM_SANITY_7_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-09",
+      "label": "Peppermint Palace - Room 09",
       "location_id": 3961184,
       "tags": [
         "RoomSanity"
@@ -2838,7 +2847,7 @@
     },
     "ROOM_SANITY_7_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-10",
+      "label": "Peppermint Palace - Room 10",
       "location_id": 3961185,
       "tags": [
         "RoomSanity"
@@ -2846,7 +2855,7 @@
     },
     "ROOM_SANITY_7_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-11",
+      "label": "Peppermint Palace - Room 11",
       "location_id": 3961173,
       "tags": [
         "RoomSanity"
@@ -2854,7 +2863,7 @@
     },
     "ROOM_SANITY_7_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-12",
+      "label": "Peppermint Palace - Room 12",
       "location_id": 3961174,
       "tags": [
         "RoomSanity"
@@ -2862,7 +2871,7 @@
     },
     "ROOM_SANITY_7_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-13",
+      "label": "Peppermint Palace - Room 13",
       "location_id": 3961182,
       "tags": [
         "RoomSanity"
@@ -2870,7 +2879,7 @@
     },
     "ROOM_SANITY_7_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-14",
+      "label": "Peppermint Palace - Room 14",
       "location_id": 3961187,
       "tags": [
         "RoomSanity"
@@ -2878,7 +2887,7 @@
     },
     "ROOM_SANITY_7_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-15",
+      "label": "Peppermint Palace - Room 15",
       "location_id": 3961199,
       "tags": [
         "RoomSanity"
@@ -2886,7 +2895,7 @@
     },
     "ROOM_SANITY_7_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-16",
+      "label": "Peppermint Palace - Room 16",
       "location_id": 3961186,
       "tags": [
         "RoomSanity"
@@ -2894,7 +2903,7 @@
     },
     "ROOM_SANITY_7_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-17",
+      "label": "Peppermint Palace - Room 17",
       "location_id": 3961190,
       "tags": [
         "RoomSanity"
@@ -2902,7 +2911,7 @@
     },
     "ROOM_SANITY_7_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-18",
+      "label": "Peppermint Palace - Room 18",
       "location_id": 3961189,
       "tags": [
         "RoomSanity"
@@ -2910,7 +2919,7 @@
     },
     "ROOM_SANITY_7_19": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-19",
+      "label": "Peppermint Palace - Room 19",
       "location_id": 3961191,
       "tags": [
         "RoomSanity"
@@ -2918,7 +2927,7 @@
     },
     "ROOM_SANITY_7_20": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-20",
+      "label": "Peppermint Palace - Room 20",
       "location_id": 3961192,
       "tags": [
         "RoomSanity"
@@ -2926,7 +2935,7 @@
     },
     "ROOM_SANITY_7_21": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-21",
+      "label": "Peppermint Palace - Room 21",
       "location_id": 3961197,
       "tags": [
         "RoomSanity"
@@ -2934,7 +2943,7 @@
     },
     "ROOM_SANITY_7_22": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-22",
+      "label": "Peppermint Palace - Room 22",
       "location_id": 3961195,
       "tags": [
         "RoomSanity"
@@ -2942,7 +2951,7 @@
     },
     "ROOM_SANITY_7_23": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-23",
+      "label": "Peppermint Palace - Room 23",
       "location_id": 3961193,
       "tags": [
         "RoomSanity"
@@ -2950,7 +2959,7 @@
     },
     "ROOM_SANITY_7_24": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-24",
+      "label": "Peppermint Palace - Room 24",
       "location_id": 3961171,
       "tags": [
         "RoomSanity"
@@ -2958,7 +2967,7 @@
     },
     "ROOM_SANITY_7_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 7 - Boss Room",
+      "label": "Peppermint Palace - Boss Room",
       "location_id": 3961194,
       "tags": [
         "RoomSanity"
@@ -2966,7 +2975,7 @@
     },
     "ROOM_SANITY_7_CHEST": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-CHEST",
+      "label": "Peppermint Palace - Chest Room",
       "location_id": 3961178,
       "tags": [
         "RoomSanity"
@@ -2974,7 +2983,7 @@
     },
     "ROOM_SANITY_7_GOAL_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-GOAL_1",
+      "label": "Peppermint Palace - Goal Room 1",
       "location_id": 3961181,
       "tags": [
         "RoomSanity"
@@ -2982,7 +2991,7 @@
     },
     "ROOM_SANITY_7_GOAL_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-GOAL_2",
+      "label": "Peppermint Palace - Goal Room 2",
       "location_id": 3961198,
       "tags": [
         "RoomSanity"
@@ -2990,7 +2999,7 @@
     },
     "ROOM_SANITY_7_HUB_1": {
       "category": "ROOM_SANITY",
-      "label": "Area 7 - Hub Room 1",
+      "label": "Peppermint Palace - Hub Room - East",
       "location_id": 3961188,
       "tags": [
         "CoreLandmark",
@@ -2999,7 +3008,7 @@
     },
     "ROOM_SANITY_7_HUB_2": {
       "category": "ROOM_SANITY",
-      "label": "Area 7 - Hub Room 2",
+      "label": "Peppermint Palace - Hub Room - West",
       "location_id": 3961200,
       "tags": [
         "RoomSanity"
@@ -3007,7 +3016,7 @@
     },
     "ROOM_SANITY_7_WARP": {
       "category": "ROOM_SANITY",
-      "label": "Room 7-WARP",
+      "label": "Peppermint Palace - Warp Room",
       "location_id": 3961261,
       "tags": [
         "RoomSanity"
@@ -3015,7 +3024,7 @@
     },
     "ROOM_SANITY_8_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-01",
+      "label": "Radish Ruins - Room 01",
       "location_id": 3961208,
       "tags": [
         "RoomSanity"
@@ -3023,7 +3032,7 @@
     },
     "ROOM_SANITY_8_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-02",
+      "label": "Radish Ruins - Room 02",
       "location_id": 3961209,
       "tags": [
         "RoomSanity"
@@ -3031,7 +3040,7 @@
     },
     "ROOM_SANITY_8_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-03",
+      "label": "Radish Ruins - Room 03",
       "location_id": 3961204,
       "tags": [
         "RoomSanity"
@@ -3039,7 +3048,7 @@
     },
     "ROOM_SANITY_8_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-04",
+      "label": "Radish Ruins - Room 04",
       "location_id": 3961201,
       "tags": [
         "RoomSanity"
@@ -3047,7 +3056,7 @@
     },
     "ROOM_SANITY_8_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-05",
+      "label": "Radish Ruins - Room 05",
       "location_id": 3961207,
       "tags": [
         "RoomSanity"
@@ -3055,7 +3064,7 @@
     },
     "ROOM_SANITY_8_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-06",
+      "label": "Radish Ruins - Room 06",
       "location_id": 3961202,
       "tags": [
         "RoomSanity"
@@ -3063,7 +3072,7 @@
     },
     "ROOM_SANITY_8_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-07",
+      "label": "Radish Ruins - Room 07",
       "location_id": 3961211,
       "tags": [
         "RoomSanity"
@@ -3071,7 +3080,7 @@
     },
     "ROOM_SANITY_8_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-08",
+      "label": "Radish Ruins - Room 08",
       "location_id": 3961205,
       "tags": [
         "RoomSanity"
@@ -3079,7 +3088,7 @@
     },
     "ROOM_SANITY_8_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-09",
+      "label": "Radish Ruins - Room 09",
       "location_id": 3961203,
       "tags": [
         "RoomSanity"
@@ -3087,7 +3096,7 @@
     },
     "ROOM_SANITY_8_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-10",
+      "label": "Radish Ruins - Room 10",
       "location_id": 3961214,
       "tags": [
         "RoomSanity"
@@ -3095,7 +3104,7 @@
     },
     "ROOM_SANITY_8_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-11",
+      "label": "Radish Ruins - Room 11",
       "location_id": 3961212,
       "tags": [
         "RoomSanity"
@@ -3103,7 +3112,7 @@
     },
     "ROOM_SANITY_8_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-12",
+      "label": "Radish Ruins - Room 12",
       "location_id": 3961220,
       "tags": [
         "RoomSanity"
@@ -3111,7 +3120,7 @@
     },
     "ROOM_SANITY_8_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-13",
+      "label": "Radish Ruins - Room 13",
       "location_id": 3961215,
       "tags": [
         "RoomSanity"
@@ -3119,7 +3128,7 @@
     },
     "ROOM_SANITY_8_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-14",
+      "label": "Radish Ruins - Room 14",
       "location_id": 3961217,
       "tags": [
         "RoomSanity"
@@ -3127,7 +3136,7 @@
     },
     "ROOM_SANITY_8_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-15",
+      "label": "Radish Ruins - Room 15",
       "location_id": 3961223,
       "tags": [
         "RoomSanity"
@@ -3135,7 +3144,7 @@
     },
     "ROOM_SANITY_8_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-16",
+      "label": "Radish Ruins - Room 16",
       "location_id": 3961222,
       "tags": [
         "RoomSanity"
@@ -3143,7 +3152,7 @@
     },
     "ROOM_SANITY_8_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-17",
+      "label": "Radish Ruins - Room 17",
       "location_id": 3961224,
       "tags": [
         "RoomSanity"
@@ -3151,7 +3160,7 @@
     },
     "ROOM_SANITY_8_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-18",
+      "label": "Radish Ruins - Room 18",
       "location_id": 3961213,
       "tags": [
         "RoomSanity"
@@ -3159,7 +3168,7 @@
     },
     "ROOM_SANITY_8_19": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-19",
+      "label": "Radish Ruins - Room 19",
       "location_id": 3961216,
       "tags": [
         "RoomSanity"
@@ -3167,7 +3176,7 @@
     },
     "ROOM_SANITY_8_20": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-20",
+      "label": "Radish Ruins - Room 20",
       "location_id": 3961219,
       "tags": [
         "RoomSanity"
@@ -3175,7 +3184,7 @@
     },
     "ROOM_SANITY_8_21": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-21",
+      "label": "Radish Ruins - Room 21",
       "location_id": 3961227,
       "tags": [
         "RoomSanity"
@@ -3183,7 +3192,7 @@
     },
     "ROOM_SANITY_8_22": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-22",
+      "label": "Radish Ruins - Room 22",
       "location_id": 3961226,
       "tags": [
         "RoomSanity"
@@ -3191,7 +3200,7 @@
     },
     "ROOM_SANITY_8_23": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-23",
+      "label": "Radish Ruins - Room 23",
       "location_id": 3961228,
       "tags": [
         "RoomSanity"
@@ -3199,7 +3208,7 @@
     },
     "ROOM_SANITY_8_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 8 - Boss Room",
+      "label": "Radish Ruins - Boss Room",
       "location_id": 3961229,
       "tags": [
         "RoomSanity"
@@ -3207,7 +3216,7 @@
     },
     "ROOM_SANITY_8_CHEST_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-CHEST_1",
+      "label": "Radish Ruins - Chest Room 1",
       "location_id": 3961206,
       "tags": [
         "RoomSanity"
@@ -3215,7 +3224,7 @@
     },
     "ROOM_SANITY_8_CHEST_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-CHEST_2",
+      "label": "Radish Ruins - Chest Room 2",
       "location_id": 3961218,
       "tags": [
         "RoomSanity"
@@ -3223,7 +3232,7 @@
     },
     "ROOM_SANITY_8_GOAL_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-GOAL_1",
+      "label": "Radish Ruins - Goal Room 1",
       "location_id": 3961210,
       "tags": [
         "RoomSanity"
@@ -3231,7 +3240,7 @@
     },
     "ROOM_SANITY_8_GOAL_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 8-GOAL_2",
+      "label": "Radish Ruins - Goal Room 2",
       "location_id": 3961225,
       "tags": [
         "RoomSanity"
@@ -3239,7 +3248,7 @@
     },
     "ROOM_SANITY_8_HUB": {
       "category": "ROOM_SANITY",
-      "label": "Area 8 - Hub Room",
+      "label": "Radish Ruins - Hub Room",
       "location_id": 3961221,
       "tags": [
         "CoreLandmark",
@@ -3248,7 +3257,7 @@
     },
     "ROOM_SANITY_9_01": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-01",
+      "label": "Candy Constellation - Room 01",
       "location_id": 3961234,
       "tags": [
         "RoomSanity"
@@ -3256,7 +3265,7 @@
     },
     "ROOM_SANITY_9_02": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-02",
+      "label": "Candy Constellation - Room 02",
       "location_id": 3961255,
       "tags": [
         "RoomSanity"
@@ -3264,7 +3273,7 @@
     },
     "ROOM_SANITY_9_03": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-03",
+      "label": "Candy Constellation - Room 03",
       "location_id": 3961253,
       "tags": [
         "RoomSanity"
@@ -3272,7 +3281,7 @@
     },
     "ROOM_SANITY_9_04": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-04",
+      "label": "Candy Constellation - Room 04",
       "location_id": 3961239,
       "tags": [
         "RoomSanity"
@@ -3280,7 +3289,7 @@
     },
     "ROOM_SANITY_9_05": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-05",
+      "label": "Candy Constellation - Room 05",
       "location_id": 3961238,
       "tags": [
         "RoomSanity"
@@ -3288,7 +3297,7 @@
     },
     "ROOM_SANITY_9_06": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-06",
+      "label": "Candy Constellation - Room 06",
       "location_id": 3961231,
       "tags": [
         "RoomSanity"
@@ -3296,7 +3305,7 @@
     },
     "ROOM_SANITY_9_07": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-07",
+      "label": "Candy Constellation - Room 07",
       "location_id": 3961237,
       "tags": [
         "RoomSanity"
@@ -3304,7 +3313,7 @@
     },
     "ROOM_SANITY_9_08": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-08",
+      "label": "Candy Constellation - Room 08",
       "location_id": 3961240,
       "tags": [
         "RoomSanity"
@@ -3312,7 +3321,7 @@
     },
     "ROOM_SANITY_9_09": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-09",
+      "label": "Candy Constellation - Room 09",
       "location_id": 3961235,
       "tags": [
         "RoomSanity"
@@ -3320,7 +3329,7 @@
     },
     "ROOM_SANITY_9_10": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-10",
+      "label": "Candy Constellation - Room 10",
       "location_id": 3961246,
       "tags": [
         "RoomSanity"
@@ -3328,7 +3337,7 @@
     },
     "ROOM_SANITY_9_11": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-11",
+      "label": "Candy Constellation - Room 11",
       "location_id": 3961242,
       "tags": [
         "RoomSanity"
@@ -3336,7 +3345,7 @@
     },
     "ROOM_SANITY_9_12": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-12",
+      "label": "Candy Constellation - Room 12",
       "location_id": 3961232,
       "tags": [
         "RoomSanity"
@@ -3344,7 +3353,7 @@
     },
     "ROOM_SANITY_9_13": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-13",
+      "label": "Candy Constellation - Room 13",
       "location_id": 3961247,
       "tags": [
         "RoomSanity"
@@ -3352,7 +3361,7 @@
     },
     "ROOM_SANITY_9_14": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-14",
+      "label": "Candy Constellation - Room 14",
       "location_id": 3961243,
       "tags": [
         "RoomSanity"
@@ -3360,7 +3369,7 @@
     },
     "ROOM_SANITY_9_15": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-15",
+      "label": "Candy Constellation - Room 15",
       "location_id": 3961250,
       "tags": [
         "RoomSanity"
@@ -3368,7 +3377,7 @@
     },
     "ROOM_SANITY_9_16": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-16",
+      "label": "Candy Constellation - Room 16",
       "location_id": 3961252,
       "tags": [
         "RoomSanity"
@@ -3376,7 +3385,7 @@
     },
     "ROOM_SANITY_9_17": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-17",
+      "label": "Candy Constellation - Room 17",
       "location_id": 3961251,
       "tags": [
         "RoomSanity"
@@ -3384,7 +3393,7 @@
     },
     "ROOM_SANITY_9_18": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-18",
+      "label": "Candy Constellation - Room 18",
       "location_id": 3961249,
       "tags": [
         "RoomSanity"
@@ -3392,7 +3401,7 @@
     },
     "ROOM_SANITY_9_19": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-19",
+      "label": "Candy Constellation - Room 19",
       "location_id": 3961244,
       "tags": [
         "RoomSanity"
@@ -3400,7 +3409,7 @@
     },
     "ROOM_SANITY_9_20": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-20",
+      "label": "Candy Constellation - Room 20",
       "location_id": 3961230,
       "tags": [
         "RoomSanity"
@@ -3408,7 +3417,7 @@
     },
     "ROOM_SANITY_9_BOSS": {
       "category": "ROOM_SANITY",
-      "label": "Area 9 - Boss Room",
+      "label": "Candy Constellation - Boss Room",
       "location_id": 3961245,
       "tags": [
         "RoomSanity"
@@ -3416,7 +3425,7 @@
     },
     "ROOM_SANITY_9_CHEST_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-CHEST_1",
+      "label": "Candy Constellation - Chest Room 1",
       "location_id": 3961236,
       "tags": [
         "RoomSanity"
@@ -3424,7 +3433,7 @@
     },
     "ROOM_SANITY_9_CHEST_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-CHEST_2",
+      "label": "Candy Constellation - Chest Room 2",
       "location_id": 3961233,
       "tags": [
         "RoomSanity"
@@ -3432,7 +3441,7 @@
     },
     "ROOM_SANITY_9_CHEST_3": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-CHEST_3",
+      "label": "Candy Constellation - Chest Room 3",
       "location_id": 3961254,
       "tags": [
         "RoomSanity"
@@ -3440,7 +3449,7 @@
     },
     "ROOM_SANITY_9_GOAL_1": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-GOAL_1",
+      "label": "Candy Constellation - Goal Room 1",
       "location_id": 3961241,
       "tags": [
         "RoomSanity"
@@ -3448,7 +3457,7 @@
     },
     "ROOM_SANITY_9_GOAL_2": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-GOAL_2",
+      "label": "Candy Constellation - Goal Room 2",
       "location_id": 3961248,
       "tags": [
         "RoomSanity"
@@ -3456,7 +3465,7 @@
     },
     "ROOM_SANITY_9_HUB": {
       "category": "ROOM_SANITY",
-      "label": "Area 9 - Hub Room",
+      "label": "Candy Constellation - Hub Room",
       "location_id": 3961256,
       "tags": [
         "CoreLandmark",
@@ -3465,7 +3474,7 @@
     },
     "ROOM_SANITY_9_WARP": {
       "category": "ROOM_SANITY",
-      "label": "Room 9-WARP",
+      "label": "Candy Constellation - Warp Room",
       "location_id": 3961262,
       "tags": [
         "RoomSanity"
@@ -3473,7 +3482,7 @@
     },
     "SOUND_PLAYER_CHEST": {
       "category": "SOUND_PLAYER_CHEST",
-      "label": "Candy Constellation Sound Player - Big Chest",
+      "label": "Candy Constellation Chest Room 1 - Big Chest",
       "location_id": 3960304,
       "tags": [
         "BigChest",
@@ -3483,7 +3492,7 @@
     },
     "VITALITY_CHEST_CANDY_CONSTELLATION": {
       "category": "VITALITY_CHEST",
-      "label": "Candy Constellation Vitality - Big Chest",
+      "label": "Candy Constellation Chest Room 2 - Big Chest",
       "location_id": 3960303,
       "tags": [
         "BigChest",
@@ -3493,7 +3502,7 @@
     },
     "VITALITY_CHEST_CARROT_CASTLE": {
       "category": "VITALITY_CHEST",
-      "label": "Carrot Castle Vitality - Big Chest",
+      "label": "Carrot Castle Chest Room 1 - Big Chest",
       "location_id": 3960300,
       "tags": [
         "BigChest",
@@ -3503,7 +3512,7 @@
     },
     "VITALITY_CHEST_OLIVE_OCEAN": {
       "category": "VITALITY_CHEST",
-      "label": "Olive Ocean Vitality - Big Chest",
+      "label": "Olive Ocean Chest Room 1 - Big Chest",
       "location_id": 3960301,
       "tags": [
         "BigChest",
@@ -3513,7 +3522,7 @@
     },
     "VITALITY_CHEST_RADISH_RUINS": {
       "category": "VITALITY_CHEST",
-      "label": "Radish Ruins Vitality - Big Chest",
+      "label": "Radish Ruins Chest Room 1 - Big Chest",
       "location_id": 3960302,
       "tags": [
         "BigChest",
@@ -3537,7 +3546,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_02",
         "REGION_CABBAGE_CAVERN/ROOM_3_03"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_01",
+      "label": "Cabbage Cavern - Room 01",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961088
     },
@@ -3546,7 +3555,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_01",
         "REGION_CABBAGE_CAVERN/ROOM_3_HUB_2"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_02",
+      "label": "Cabbage Cavern - Room 02",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961091
     },
@@ -3556,7 +3565,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_04",
         "REGION_CABBAGE_CAVERN/ROOM_3_03__LOGIC__UPPER_LEFT"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_03",
+      "label": "Cabbage Cavern - Room 03",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961090
     },
@@ -3565,7 +3574,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_13",
         "REGION_CABBAGE_CAVERN/ROOM_3_03"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_04",
+      "label": "Cabbage Cavern - Room 04",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961083
     },
@@ -3574,7 +3583,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_03",
         "REGION_CABBAGE_CAVERN/ROOM_3_05"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_04_SUB",
+      "label": "Cabbage Cavern - Room 04 (Subroom)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3582,7 +3591,7 @@
       "exits": [
         "REGION_CABBAGE_CAVERN/ROOM_3_GOAL"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_05",
+      "label": "Cabbage Cavern - Room 05",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961082
     },
@@ -3591,7 +3600,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_HUB_2",
         "REGION_CABBAGE_CAVERN/ROOM_3_07"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_06",
+      "label": "Cabbage Cavern - Room 06",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961087
     },
@@ -3600,7 +3609,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_06",
         "REGION_CABBAGE_CAVERN/ROOM_3_08_RIGHT"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_07",
+      "label": "Cabbage Cavern - Room 07",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961085
     },
@@ -3610,7 +3619,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_09",
         "REGION_CABBAGE_CAVERN/ROOM_3_13"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_08",
+      "label": "Cabbage Cavern - Room 08",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961081
     },
@@ -3619,7 +3628,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_07",
         "REGION_CABBAGE_CAVERN/ROOM_3_08"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_08_RIGHT",
+      "label": "Cabbage Cavern - Room 08 (Right)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3628,7 +3637,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_08",
         "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_09",
+      "label": "Cabbage Cavern - Room 09",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961078
     },
@@ -3638,7 +3647,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_10_LEFT",
         "REGION_RAINBOW_ROUTE/ROOM_1_15"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_10",
+      "label": "Cabbage Cavern - Room 10",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961077
     },
@@ -3647,7 +3656,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_10",
         "REGION_CABBAGE_CAVERN/ROOM_3_11"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_10_LEFT",
+      "label": "Cabbage Cavern - Room 10 (Left)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3655,7 +3664,7 @@
       "exits": [
         "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_10_LOWER_RIGHT",
+      "label": "Cabbage Cavern - Room 10 (Lower Right)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3664,7 +3673,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_09",
         "REGION_CABBAGE_CAVERN/ROOM_3_10"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT",
+      "label": "Cabbage Cavern - Room 10 (Right)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3673,7 +3682,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_10_LEFT",
         "REGION_CABBAGE_CAVERN/ROOM_3_12_UPPER"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_11",
+      "label": "Cabbage Cavern - Room 11",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961076
     },
@@ -3683,7 +3692,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_13",
         "REGION_CABBAGE_CAVERN/ROOM_3_12_LOWER"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_12",
+      "label": "Cabbage Cavern - Room 12",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961080
     },
@@ -3693,7 +3702,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_14",
         "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_12_LOWER",
+      "label": "Cabbage Cavern - Room 12 (Lower)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3701,7 +3710,7 @@
       "exits": [
         "REGION_CABBAGE_CAVERN/ROOM_3_11"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_12_UPPER",
+      "label": "Cabbage Cavern - Room 12 (Upper)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3712,7 +3721,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_12",
         "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_13",
+      "label": "Cabbage Cavern - Room 13",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961084
     },
@@ -3721,7 +3730,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_13",
         "REGION_CABBAGE_CAVERN/ROOM_3_15__LOGIC__FROM_3_13"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER",
+      "label": "Cabbage Cavern - Room 13 (Lower)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3731,7 +3740,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_15_UPPER_ENTRY",
         "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_14",
+      "label": "Cabbage Cavern - Room 14",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961089
     },
@@ -3740,7 +3749,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER",
         "REGION_CABBAGE_CAVERN/ROOM_3_16"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_15",
+      "label": "Cabbage Cavern - Room 15",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961086
     },
@@ -3749,7 +3758,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_15",
         "REGION_CABBAGE_CAVERN/ROOM_3_15__LOGIC__LOWER_CHEST"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY",
+      "label": "Cabbage Cavern - Room 15 (Lower Entry)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3757,7 +3766,7 @@
       "exits": [
         "REGION_CABBAGE_CAVERN/ROOM_3_15"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_15_UPPER_ENTRY",
+      "label": "Cabbage Cavern - Room 15 (Upper Entry)",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": null
     },
@@ -3765,7 +3774,7 @@
       "exits": [
         "REGION_CABBAGE_CAVERN/ROOM_3_BOSS"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_16",
+      "label": "Cabbage Cavern - Room 16",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961075
     },
@@ -3773,7 +3782,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 3 - Boss Room",
+      "label": "Cabbage Cavern - Boss Room",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961079
     },
@@ -3781,7 +3790,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_CABBAGE_CAVERN/ROOM_3_GOAL",
+      "label": "Cabbage Cavern - Goal Room",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961092
     },
@@ -3792,7 +3801,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_01",
         "REGION_OLIVE_OCEAN/ROOM_6_HUB"
       ],
-      "label": "Area 3 - Hub Room 1",
+      "label": "Cabbage Cavern - Hub Room - East",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961094
     },
@@ -3802,7 +3811,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_06",
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_2"
       ],
-      "label": "Area 3 - Hub Room 2",
+      "label": "Cabbage Cavern - Hub Room - Center",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961093
     },
@@ -3813,7 +3822,7 @@
         "REGION_RADISH_RUINS/ROOM_8_01",
         "REGION_RADISH_RUINS/ROOM_8_HUB"
       ],
-      "label": "Area 3 - Hub Room 3",
+      "label": "Cabbage Cavern - Hub Room - West",
       "parent_region": "REGION_CABBAGE_CAVERN",
       "room_sanity_location_id": 3961095
     },
@@ -3823,7 +3832,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_07",
         "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_2"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_01",
+      "label": "Candy Constellation - Room 01",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961234
     },
@@ -3833,7 +3842,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_03",
         "REGION_CANDY_CONSTELLATION/ROOM_9_04"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_02",
+      "label": "Candy Constellation - Room 02",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961255
     },
@@ -3841,7 +3850,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_02"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_03",
+      "label": "Candy Constellation - Room 03",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961253
     },
@@ -3850,7 +3859,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_02",
         "REGION_CANDY_CONSTELLATION/ROOM_9_05"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_04",
+      "label": "Candy Constellation - Room 04",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961239
     },
@@ -3859,7 +3868,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_04",
         "REGION_CANDY_CONSTELLATION/ROOM_9_06"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_05",
+      "label": "Candy Constellation - Room 05",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961238
     },
@@ -3869,7 +3878,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_07",
         "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_06",
+      "label": "Candy Constellation - Room 06",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961231
     },
@@ -3879,7 +3888,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_06",
         "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_07",
+      "label": "Candy Constellation - Room 07",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961237
     },
@@ -3889,7 +3898,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_10",
         "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_08",
+      "label": "Candy Constellation - Room 08",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961240
     },
@@ -3898,7 +3907,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_08",
         "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_2"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_09",
+      "label": "Candy Constellation - Room 09",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961235
     },
@@ -3908,7 +3917,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_11",
         "REGION_CANDY_CONSTELLATION/ROOM_9_12"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_10",
+      "label": "Candy Constellation - Room 10",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961246
     },
@@ -3916,7 +3925,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_1"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_11",
+      "label": "Candy Constellation - Room 11",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961242
     },
@@ -3925,7 +3934,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_13",
         "REGION_CANDY_CONSTELLATION/ROOM_9_13__LOGIC__UPPER_WARP"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_12",
+      "label": "Candy Constellation - Room 12",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961232
     },
@@ -3933,7 +3942,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_3"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_13",
+      "label": "Candy Constellation - Room 13",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961247
     },
@@ -3941,7 +3950,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_15"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_14",
+      "label": "Candy Constellation - Room 14",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961243
     },
@@ -3950,7 +3959,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_16",
         "REGION_CANDY_CONSTELLATION/ROOM_9_17"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_15",
+      "label": "Candy Constellation - Room 15",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961250
     },
@@ -3958,7 +3967,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_15"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_16",
+      "label": "Candy Constellation - Room 16",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961252
     },
@@ -3966,7 +3975,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_18"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_17",
+      "label": "Candy Constellation - Room 17",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961251
     },
@@ -3974,7 +3983,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_19"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_18",
+      "label": "Candy Constellation - Room 18",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961249
     },
@@ -3982,7 +3991,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_20"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_19",
+      "label": "Candy Constellation - Room 19",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961244
     },
@@ -3990,7 +3999,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_BOSS"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_20",
+      "label": "Candy Constellation - Room 20",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961230
     },
@@ -3998,7 +4007,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 9 - Boss Room",
+      "label": "Candy Constellation - Boss Room",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961245
     },
@@ -4006,7 +4015,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_06"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1",
+      "label": "Candy Constellation - Chest Room 1",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961236
     },
@@ -4015,7 +4024,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_01",
         "REGION_CANDY_CONSTELLATION/ROOM_9_09"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_2",
+      "label": "Candy Constellation - Chest Room 2",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961233
     },
@@ -4023,7 +4032,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_2"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_3",
+      "label": "Candy Constellation - Chest Room 3",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961254
     },
@@ -4031,7 +4040,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_1",
+      "label": "Candy Constellation - Goal Room 1",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961241
     },
@@ -4039,7 +4048,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_2",
+      "label": "Candy Constellation - Goal Room 2",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961248
     },
@@ -4049,7 +4058,7 @@
         "REGION_CANDY_CONSTELLATION/ROOM_9_07",
         "REGION_CANDY_CONSTELLATION/ROOM_9_08"
       ],
-      "label": "Area 9 - Hub Room",
+      "label": "Candy Constellation - Hub Room",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961256
     },
@@ -4057,7 +4066,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_14"
       ],
-      "label": "REGION_CANDY_CONSTELLATION/ROOM_9_WARP",
+      "label": "Candy Constellation - Warp Room",
       "parent_region": "REGION_CANDY_CONSTELLATION",
       "room_sanity_location_id": 3961262
     },
@@ -4067,7 +4076,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_HUB",
         "REGION_CARROT_CASTLE/ROOM_5_03"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_01",
+      "label": "Carrot Castle - Room 01",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961124
     },
@@ -4077,7 +4086,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_01",
         "REGION_CARROT_CASTLE/ROOM_5_03"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_02",
+      "label": "Carrot Castle - Room 02",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961122
     },
@@ -4086,7 +4095,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_01",
         "REGION_CARROT_CASTLE/ROOM_5_04"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_03",
+      "label": "Carrot Castle - Room 03",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961123
     },
@@ -4096,7 +4105,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_01",
         "REGION_PEPPERMINT_PALACE/ROOM_7_04"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_04",
+      "label": "Carrot Castle - Room 04",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961121
     },
@@ -4106,7 +4115,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_07",
         "REGION_CARROT_CASTLE/ROOM_5_05__LOGIC__CHUTE_SIDE"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_05",
+      "label": "Carrot Castle - Room 05",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961125
     },
@@ -4115,7 +4124,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_05",
         "REGION_RADISH_RUINS/ROOM_8_12"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_06",
+      "label": "Carrot Castle - Room 06",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961120
     },
@@ -4125,7 +4134,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_14",
         "REGION_CARROT_CASTLE/ROOM_5_13"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_07",
+      "label": "Carrot Castle - Room 07",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961131
     },
@@ -4133,7 +4142,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_09"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_08",
+      "label": "Carrot Castle - Room 08",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961128
     },
@@ -4141,7 +4150,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_10"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_09",
+      "label": "Carrot Castle - Room 09",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961135
     },
@@ -4150,7 +4159,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_CHEST_1",
         "REGION_CARROT_CASTLE/ROOM_5_11"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_10",
+      "label": "Carrot Castle - Room 10",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961136
     },
@@ -4158,7 +4167,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_12"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_11",
+      "label": "Carrot Castle - Room 11",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961137
     },
@@ -4166,13 +4175,13 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_BOSS"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_12",
+      "label": "Carrot Castle - Room 12",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961127
     },
     "REGION_CARROT_CASTLE/ROOM_5_13": {
       "exits": [],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_13",
+      "label": "Carrot Castle - Room 13",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961134
     },
@@ -4180,7 +4189,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_14"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_13_UPPER",
+      "label": "Carrot Castle - Room 13 (Upper)",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": null
     },
@@ -4189,7 +4198,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_15",
         "REGION_CARROT_CASTLE/ROOM_5_13"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_14",
+      "label": "Carrot Castle - Room 14",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961140
     },
@@ -4198,7 +4207,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_16",
         "REGION_CARROT_CASTLE/ROOM_5_17"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_15",
+      "label": "Carrot Castle - Room 15",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961141
     },
@@ -4206,7 +4215,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_09"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_16",
+      "label": "Carrot Castle - Room 16",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961133
     },
@@ -4214,7 +4223,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_18"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_17",
+      "label": "Carrot Castle - Room 17",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961130
     },
@@ -4222,7 +4231,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_WARP"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_18",
+      "label": "Carrot Castle - Room 18",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961129
     },
@@ -4230,7 +4239,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 5 - Boss Room",
+      "label": "Carrot Castle - Boss Room",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961138
     },
@@ -4238,7 +4247,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_10"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_CHEST_1",
+      "label": "Carrot Castle - Chest Room 1",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961139
     },
@@ -4246,7 +4255,7 @@
       "exits": [
         "REGION_CARROT_CASTLE/ROOM_5_12"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_CHEST_2",
+      "label": "Carrot Castle - Chest Room 2",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961132
     },
@@ -4256,7 +4265,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_05",
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_3"
       ],
-      "label": "Area 5 - Hub Room",
+      "label": "Carrot Castle - Hub Room",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961126
     },
@@ -4265,7 +4274,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_CHEST_2",
         "REGION_PEPPERMINT_PALACE/ROOM_7_04"
       ],
-      "label": "REGION_CARROT_CASTLE/ROOM_5_WARP",
+      "label": "Carrot Castle - Warp Room",
       "parent_region": "REGION_CARROT_CASTLE",
       "room_sanity_location_id": 3961260
     },
@@ -4273,7 +4282,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_COPY_ABILITY_ROOM/MAIN",
+      "label": "Copy Ability Room",
       "parent_region": "REGION_COPY_ABILITY_ROOM",
       "room_sanity_location_id": null
     },
@@ -4282,7 +4291,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_01_UPPER_PLATFORM",
         "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_01",
+      "label": "Moonlight Mansion - Room 01",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961062
     },
@@ -4291,7 +4300,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_11",
         "REGION_MOONLIGHT_MANSION/ROOM_2_01__ROOM_CHECK"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_LEFT",
+      "label": "Moonlight Mansion - Room 01 (Bottom Left)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4301,7 +4310,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_01__LOGIC__RIGHT_TOP",
         "REGION_MOONLIGHT_MANSION/ROOM_2_01__ROOM_CHECK"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_RIGHT",
+      "label": "Moonlight Mansion - Room 01 (Bottom Right)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4312,7 +4321,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_LEFT",
         "REGION_MOONLIGHT_MANSION/ROOM_2_01__ROOM_CHECK"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS",
+      "label": "Moonlight Mansion - Room 01 (Past Metal Blocks)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4322,7 +4331,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_01",
         "REGION_MOONLIGHT_MANSION/ROOM_2_01__ROOM_CHECK"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_01_UPPER_PLATFORM",
+      "label": "Moonlight Mansion - Room 01 (Upper Platform)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4331,7 +4340,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_02_RIGHT",
         "REGION_MOONLIGHT_MANSION/ROOM_2_02_ENTRY"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_02",
+      "label": "Moonlight Mansion - Room 02",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961067
     },
@@ -4340,7 +4349,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_01_UPPER_PLATFORM",
         "REGION_MOONLIGHT_MANSION/ROOM_2_02"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_02_ENTRY",
+      "label": "Moonlight Mansion - Room 02 (Entry)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4349,7 +4358,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_02",
         "REGION_MOONLIGHT_MANSION/ROOM_2_HUB"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_02_RIGHT",
+      "label": "Moonlight Mansion - Room 02 (Right)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4357,7 +4366,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_04"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_03",
+      "label": "Moonlight Mansion - Room 03",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961060
     },
@@ -4366,7 +4375,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_01",
         "REGION_MOONLIGHT_MANSION/ROOM_2_05"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_03_LOWER",
+      "label": "Moonlight Mansion - Room 03 (Lower)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4375,7 +4384,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT",
         "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_04",
+      "label": "Moonlight Mansion - Room 04",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961061
     },
@@ -4383,7 +4392,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_04"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_04_FROM_2_07",
+      "label": "Moonlight Mansion - Room 04 (From Room 07)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4392,7 +4401,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_08",
         "REGION_MOONLIGHT_MANSION/ROOM_2_13"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL",
+      "label": "Moonlight Mansion - Room 04 (Past Switch Wall)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4403,7 +4412,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_03_LOWER",
         "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_05",
+      "label": "Moonlight Mansion - Room 05",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961071
     },
@@ -4412,7 +4421,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_05",
         "REGION_MOONLIGHT_MANSION/ROOM_2_06"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_05_LOWER",
+      "label": "Moonlight Mansion - Room 05 (Lower)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4421,7 +4430,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_05",
         "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_05_UPPER_LEDGE",
+      "label": "Moonlight Mansion - Room 05 (Upper Ledge)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4429,7 +4438,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_06",
+      "label": "Moonlight Mansion - Room 06",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961073
     },
@@ -4437,7 +4446,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_05"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER",
+      "label": "Moonlight Mansion - Room 07 (Lower)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4445,7 +4454,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_04"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT",
+      "label": "Moonlight Mansion - Room 07 (Upper Left)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961063
     },
@@ -4453,7 +4462,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_08"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT",
+      "label": "Moonlight Mansion - Room 07 (Upper Right)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4462,7 +4471,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_09",
         "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_08",
+      "label": "Moonlight Mansion - Room 08",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961059
     },
@@ -4471,7 +4480,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT",
         "REGION_MOONLIGHT_MANSION/ROOM_2_08"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_08_BOMB_ROOM",
+      "label": "Moonlight Mansion - Room 08 (Bomb Room)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4479,7 +4488,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_10"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_09",
+      "label": "Moonlight Mansion - Room 09",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961065
     },
@@ -4487,7 +4496,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_BOSS"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_10",
+      "label": "Moonlight Mansion - Room 10",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961058
     },
@@ -4496,7 +4505,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_LEFT",
         "REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_11",
+      "label": "Moonlight Mansion - Room 11",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961072
     },
@@ -4506,7 +4515,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_11",
         "REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER",
+      "label": "Moonlight Mansion - Room 11 (After Lever)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4514,7 +4523,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_RIGHT"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_11_DEAD_END",
+      "label": "Moonlight Mansion - Room 11 (Dead End)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4522,7 +4531,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_13"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_12_LEFT",
+      "label": "Moonlight Mansion - Room 12 (Left)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961050
     },
@@ -4530,7 +4539,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_11_AFTER_LEVER"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_12_RIGHT",
+      "label": "Moonlight Mansion - Room 12 (Right)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4538,7 +4547,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_14"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_13",
+      "label": "Moonlight Mansion - Room 13",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961066
     },
@@ -4546,7 +4555,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_15"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_14",
+      "label": "Moonlight Mansion - Room 14",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961068
     },
@@ -4554,7 +4563,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_15"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_14_UPPER",
+      "label": "Moonlight Mansion - Room 14 (Upper)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4563,7 +4572,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_14_UPPER",
         "REGION_MOONLIGHT_MANSION/ROOM_2_WARP"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_15",
+      "label": "Moonlight Mansion - Room 15",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961069
     },
@@ -4572,7 +4581,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_18_UPPER_LEFT",
         "REGION_RAINBOW_ROUTE/ROOM_1_41"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_16",
+      "label": "Moonlight Mansion - Room 16",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961051
     },
@@ -4581,7 +4590,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_42",
         "REGION_MOONLIGHT_MANSION/ROOM_2_18"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_17",
+      "label": "Moonlight Mansion - Room 17",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961052
     },
@@ -4592,7 +4601,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_19",
         "REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_18",
+      "label": "Moonlight Mansion - Room 18",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961053
     },
@@ -4601,7 +4610,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_18",
         "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT",
+      "label": "Moonlight Mansion - Room 18 (Bottom Right)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4610,7 +4619,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_16",
         "REGION_MOONLIGHT_MANSION/ROOM_2_18"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_18_UPPER_LEFT",
+      "label": "Moonlight Mansion - Room 18 (Upper Left)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4618,7 +4627,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_RIGHT"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_19",
+      "label": "Moonlight Mansion - Room 19",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961054
     },
@@ -4628,7 +4637,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_BOTTOM_RIGHT",
         "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_20",
+      "label": "Moonlight Mansion - Room 20",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961056
     },
@@ -4636,7 +4645,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 2 - Boss Room",
+      "label": "Moonlight Mansion - Boss Room",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961064
     },
@@ -4644,7 +4653,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_01"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY",
+      "label": "Moonlight Mansion - Entry Room",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961057
     },
@@ -4652,7 +4661,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1",
+      "label": "Moonlight Mansion - Goal Room 1",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961074
     },
@@ -4660,7 +4669,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2",
+      "label": "Moonlight Mansion - Goal Room 2",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961055
     },
@@ -4668,7 +4677,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_BOTTOM_RIGHT",
+      "label": "Moonlight Mansion - Goal Room 2 (Bottom Right)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4676,7 +4685,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_18_BOTTOM_RIGHT"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT",
+      "label": "Moonlight Mansion - Goal Room 2 (Upper Left)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4684,7 +4693,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_20"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_RIGHT",
+      "label": "Moonlight Mansion - Goal Room 2 (Upper Right)",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": null
     },
@@ -4694,7 +4703,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_03",
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 2 - Hub Room",
+      "label": "Moonlight Mansion - Hub Room",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961070
     },
@@ -4702,7 +4711,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_04"
       ],
-      "label": "REGION_MOONLIGHT_MANSION/ROOM_2_WARP",
+      "label": "Moonlight Mansion - Warp Room",
       "parent_region": "REGION_MOONLIGHT_MANSION",
       "room_sanity_location_id": 3961258
     },
@@ -4711,7 +4720,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_36_HORIZONTAL",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_02"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_01",
+      "label": "Mustard Mountain - Room 01",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961097
     },
@@ -4720,7 +4729,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_01",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_03"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_02",
+      "label": "Mustard Mountain - Room 02",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961098
     },
@@ -4729,7 +4738,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_02",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_HUB"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_03",
+      "label": "Mustard Mountain - Room 03",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961099
     },
@@ -4738,7 +4747,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_HUB",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_05"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_04",
+      "label": "Mustard Mountain - Room 04",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961105
     },
@@ -4748,7 +4757,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_09",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_05__LOGIC__RIGHT_ENTRY"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_05",
+      "label": "Mustard Mountain - Room 05",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961113
     },
@@ -4756,7 +4765,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_40"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_06",
+      "label": "Mustard Mountain - Room 06",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961100
     },
@@ -4765,7 +4774,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_41",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_08"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_07",
+      "label": "Mustard Mountain - Room 07",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961101
     },
@@ -4774,7 +4783,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_05",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_1"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_08",
+      "label": "Mustard Mountain - Room 08",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961102
     },
@@ -4782,7 +4791,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_10"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_09",
+      "label": "Mustard Mountain - Room 09",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961106
     },
@@ -4790,7 +4799,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_11"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_10",
+      "label": "Mustard Mountain - Room 10",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961111
     },
@@ -4798,7 +4807,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_12"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_11",
+      "label": "Mustard Mountain - Room 11",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961114
     },
@@ -4807,7 +4816,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_13",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_13__LOGIC__CANNON_LEFT"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_12",
+      "label": "Mustard Mountain - Room 12",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961110
     },
@@ -4815,7 +4824,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_14"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_13",
+      "label": "Mustard Mountain - Room 13",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961115
     },
@@ -4823,7 +4832,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_BOSS"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_14",
+      "label": "Mustard Mountain - Room 14",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961104
     },
@@ -4833,7 +4842,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_16",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_17"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_15",
+      "label": "Mustard Mountain - Room 15",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961096
     },
@@ -4841,7 +4850,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_17_LEFT"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_16",
+      "label": "Mustard Mountain - Room 16",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961117
     },
@@ -4849,7 +4858,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_18"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_17",
+      "label": "Mustard Mountain - Room 17",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961112
     },
@@ -4857,7 +4866,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_18"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_17_LEFT",
+      "label": "Mustard Mountain - Room 17 (Left)",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": null
     },
@@ -4866,7 +4875,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_19",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_18",
+      "label": "Mustard Mountain - Room 18",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961108
     },
@@ -4874,7 +4883,7 @@
       "exits": [
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_19",
+      "label": "Mustard Mountain - Room 19",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961109
     },
@@ -4882,7 +4891,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 4 - Boss Room",
+      "label": "Mustard Mountain - Boss Room",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961116
     },
@@ -4890,7 +4899,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_34"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST",
+      "label": "Mustard Mountain - Chest Room",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961107
     },
@@ -4898,7 +4907,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_1",
+      "label": "Mustard Mountain - Goal Room 1",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961103
     },
@@ -4906,7 +4915,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2",
+      "label": "Mustard Mountain - Goal Room 2",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961118
     },
@@ -4916,7 +4925,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_03",
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_04"
       ],
-      "label": "Area 4 - Hub Room",
+      "label": "Mustard Mountain - Hub Room",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961119
     },
@@ -4924,7 +4933,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_06"
       ],
-      "label": "REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP",
+      "label": "Mustard Mountain - Warp Room",
       "parent_region": "REGION_MUSTARD_MOUNTAIN",
       "room_sanity_location_id": 3961259
     },
@@ -4933,7 +4942,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_HUB_1",
         "REGION_OLIVE_OCEAN/ROOM_6_02"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_01",
+      "label": "Olive Ocean - Room 01",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961142
     },
@@ -4943,7 +4952,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_03",
         "REGION_OLIVE_OCEAN/ROOM_6_04"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_02",
+      "label": "Olive Ocean - Room 02",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961143
     },
@@ -4951,7 +4960,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_02"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_03",
+      "label": "Olive Ocean - Room 03",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961156
     },
@@ -4960,7 +4969,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_05_SUBROOM",
         "REGION_OLIVE_OCEAN/ROOM_6_05"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_04",
+      "label": "Olive Ocean - Room 04",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961144
     },
@@ -4969,7 +4978,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_06",
         "REGION_OLIVE_OCEAN/ROOM_6_07"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_05",
+      "label": "Olive Ocean - Room 05",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961145
     },
@@ -4977,7 +4986,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_07"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_05_SUBROOM",
+      "label": "Olive Ocean - Room 05 (Subroom)",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": null
     },
@@ -4985,7 +4994,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_GOAL_1"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_06",
+      "label": "Olive Ocean - Room 06",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961146
     },
@@ -4994,7 +5003,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_08",
         "REGION_OLIVE_OCEAN/ROOM_6_05"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_07",
+      "label": "Olive Ocean - Room 07",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961157
     },
@@ -5003,7 +5012,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_07",
         "REGION_OLIVE_OCEAN/ROOM_6_09"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_08",
+      "label": "Olive Ocean - Room 08",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961158
     },
@@ -5012,7 +5021,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_08",
         "REGION_OLIVE_OCEAN/ROOM_6_HUB"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_09",
+      "label": "Olive Ocean - Room 09",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961153
     },
@@ -5023,7 +5032,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_15",
         "REGION_OLIVE_OCEAN/ROOM_6_18"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_10",
+      "label": "Olive Ocean - Room 10",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961150
     },
@@ -5032,7 +5041,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_10",
         "REGION_OLIVE_OCEAN/ROOM_6_12"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_11",
+      "label": "Olive Ocean - Room 11",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961159
     },
@@ -5043,7 +5052,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_14",
         "REGION_OLIVE_OCEAN/ROOM_6_17"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_12",
+      "label": "Olive Ocean - Room 12",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961151
     },
@@ -5052,7 +5061,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_12",
         "REGION_MOONLIGHT_MANSION/ROOM_2_12_RIGHT"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_13",
+      "label": "Olive Ocean - Room 13",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961154
     },
@@ -5060,7 +5069,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_GOAL_2"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_14",
+      "label": "Olive Ocean - Room 14",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961161
     },
@@ -5068,7 +5077,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_CHEST_1"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_15",
+      "label": "Olive Ocean - Room 15",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961148
     },
@@ -5076,7 +5085,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_17"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_16",
+      "label": "Olive Ocean - Room 16",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961149
     },
@@ -5085,7 +5094,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_12",
         "REGION_OLIVE_OCEAN/ROOM_6_22"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_17",
+      "label": "Olive Ocean - Room 17",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961162
     },
@@ -5093,7 +5102,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_19"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_18",
+      "label": "Olive Ocean - Room 18",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961160
     },
@@ -5101,7 +5110,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_20"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_19",
+      "label": "Olive Ocean - Room 19",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961166
     },
@@ -5109,7 +5118,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_CHEST_2"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_20",
+      "label": "Olive Ocean - Room 20",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961165
     },
@@ -5117,7 +5126,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_22"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_21",
+      "label": "Olive Ocean - Room 21",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961168
     },
@@ -5125,7 +5134,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_23"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_22",
+      "label": "Olive Ocean - Room 22",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961169
     },
@@ -5133,7 +5142,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_BOSS"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_23",
+      "label": "Olive Ocean - Room 23",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961164
     },
@@ -5141,7 +5150,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 6 - Boss Room",
+      "label": "Olive Ocean - Boss Room",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961170
     },
@@ -5149,7 +5158,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_16"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_CHEST_1",
+      "label": "Olive Ocean - Chest Room 1",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961152
     },
@@ -5157,7 +5166,7 @@
       "exits": [
         "REGION_OLIVE_OCEAN/ROOM_6_21"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_CHEST_2",
+      "label": "Olive Ocean - Chest Room 2",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961167
     },
@@ -5165,7 +5174,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_GOAL_1",
+      "label": "Olive Ocean - Goal Room 1",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961147
     },
@@ -5173,7 +5182,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_OLIVE_OCEAN/ROOM_6_GOAL_2",
+      "label": "Olive Ocean - Goal Room 2",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961155
     },
@@ -5183,7 +5192,7 @@
         "REGION_OLIVE_OCEAN/ROOM_6_09",
         "REGION_OLIVE_OCEAN/ROOM_6_10"
       ],
-      "label": "Area 6 - Hub Room",
+      "label": "Olive Ocean - Hub Room",
       "parent_region": "REGION_OLIVE_OCEAN",
       "room_sanity_location_id": 3961163
     },
@@ -5192,7 +5201,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_04",
         "REGION_PEPPERMINT_PALACE/ROOM_7_02"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_01",
+      "label": "Peppermint Palace - Room 01",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961180
     },
@@ -5201,7 +5210,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_01",
         "REGION_PEPPERMINT_PALACE/ROOM_7_03"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_02",
+      "label": "Peppermint Palace - Room 02",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961172
     },
@@ -5211,7 +5220,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_1",
         "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_03",
+      "label": "Peppermint Palace - Room 03",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961177
     },
@@ -5220,7 +5229,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_04",
         "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_2"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_04",
+      "label": "Peppermint Palace - Room 04",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961196
     },
@@ -5231,7 +5240,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_06",
         "REGION_PEPPERMINT_PALACE/ROOM_7_07"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_05",
+      "label": "Peppermint Palace - Room 05",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961179
     },
@@ -5240,7 +5249,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_05",
         "REGION_PEPPERMINT_PALACE/ROOM_7_12"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_06",
+      "label": "Peppermint Palace - Room 06",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961183
     },
@@ -5252,7 +5261,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_09",
         "REGION_PEPPERMINT_PALACE/ROOM_7_11"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_07",
+      "label": "Peppermint Palace - Room 07",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961175
     },
@@ -5260,7 +5269,7 @@
       "exits": [
         "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_08",
+      "label": "Peppermint Palace - Room 08",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961176
     },
@@ -5270,13 +5279,13 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP",
         "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_09",
+      "label": "Peppermint Palace - Room 09",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961184
     },
     "REGION_PEPPERMINT_PALACE/ROOM_7_10": {
       "exits": [],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_10",
+      "label": "Peppermint Palace - Room 10",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961185
     },
@@ -5285,7 +5294,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_07",
         "REGION_PEPPERMINT_PALACE/ROOM_7_12"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_11",
+      "label": "Peppermint Palace - Room 11",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961173
     },
@@ -5296,7 +5305,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_13",
         "REGION_PEPPERMINT_PALACE/ROOM_7_06__LOGIC__HAPPY_NOTES_ENTRY"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_12",
+      "label": "Peppermint Palace - Room 12",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961174
     },
@@ -5305,7 +5314,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_12",
         "REGION_PEPPERMINT_PALACE/ROOM_7_14"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_13",
+      "label": "Peppermint Palace - Room 13",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961182
     },
@@ -5315,7 +5324,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_15",
         "REGION_PEPPERMINT_PALACE/ROOM_7_16"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_14",
+      "label": "Peppermint Palace - Room 14",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961187
     },
@@ -5324,7 +5333,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_14",
         "REGION_PEPPERMINT_PALACE/ROOM_7_22"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_15",
+      "label": "Peppermint Palace - Room 15",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961199
     },
@@ -5332,7 +5341,7 @@
       "exits": [
         "REGION_PEPPERMINT_PALACE/ROOM_7_17"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_16",
+      "label": "Peppermint Palace - Room 16",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961186
     },
@@ -5341,7 +5350,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_HUB_2",
         "REGION_PEPPERMINT_PALACE/ROOM_7_18"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_17",
+      "label": "Peppermint Palace - Room 17",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961190
     },
@@ -5350,7 +5359,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_17",
         "REGION_PEPPERMINT_PALACE/ROOM_7_19"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_18",
+      "label": "Peppermint Palace - Room 18",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961189
     },
@@ -5359,7 +5368,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_18",
         "REGION_PEPPERMINT_PALACE/ROOM_7_20"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_19",
+      "label": "Peppermint Palace - Room 19",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961191
     },
@@ -5369,7 +5378,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_21",
         "REGION_PEPPERMINT_PALACE/ROOM_7_22"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_20",
+      "label": "Peppermint Palace - Room 20",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961192
     },
@@ -5377,7 +5386,7 @@
       "exits": [
         "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_2"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_21",
+      "label": "Peppermint Palace - Room 21",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961197
     },
@@ -5387,7 +5396,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_20",
         "REGION_PEPPERMINT_PALACE/ROOM_7_23"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_22",
+      "label": "Peppermint Palace - Room 22",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961195
     },
@@ -5395,7 +5404,7 @@
       "exits": [
         "REGION_PEPPERMINT_PALACE/ROOM_7_24"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_23",
+      "label": "Peppermint Palace - Room 23",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961193
     },
@@ -5403,7 +5412,7 @@
       "exits": [
         "REGION_PEPPERMINT_PALACE/ROOM_7_BOSS"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_24",
+      "label": "Peppermint Palace - Room 24",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961171
     },
@@ -5411,7 +5420,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 7 - Boss Room",
+      "label": "Peppermint Palace - Boss Room",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961194
     },
@@ -5419,7 +5428,7 @@
       "exits": [
         "REGION_PEPPERMINT_PALACE/ROOM_7_07__LOGIC__WATER_RETURN"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST",
+      "label": "Peppermint Palace - Chest Room",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961178
     },
@@ -5427,7 +5436,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1",
+      "label": "Peppermint Palace - Goal Room 1",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961181
     },
@@ -5435,7 +5444,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_2",
+      "label": "Peppermint Palace - Goal Room 2",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961198
     },
@@ -5446,7 +5455,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_03",
         "REGION_PEPPERMINT_PALACE/ROOM_7_05"
       ],
-      "label": "Area 7 - Hub Room 1",
+      "label": "Peppermint Palace - Hub Room - East",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961188
     },
@@ -5456,7 +5465,7 @@
         "REGION_PEPPERMINT_PALACE/ROOM_7_04",
         "REGION_PEPPERMINT_PALACE/ROOM_7_17"
       ],
-      "label": "Area 7 - Hub Room 2",
+      "label": "Peppermint Palace - Hub Room - West",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961200
     },
@@ -5464,7 +5473,7 @@
       "exits": [
         "REGION_CANDY_CONSTELLATION/ROOM_9_01"
       ],
-      "label": "REGION_PEPPERMINT_PALACE/ROOM_7_WARP",
+      "label": "Peppermint Palace - Warp Room",
       "parent_region": "REGION_PEPPERMINT_PALACE",
       "room_sanity_location_id": 3961261
     },
@@ -5473,7 +5482,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3",
         "REGION_RADISH_RUINS/ROOM_8_02"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_01",
+      "label": "Radish Ruins - Room 01",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961208
     },
@@ -5481,7 +5490,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_03"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_02",
+      "label": "Radish Ruins - Room 02",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961209
     },
@@ -5491,7 +5500,7 @@
         "REGION_RADISH_RUINS/ROOM_8_04",
         "REGION_RADISH_RUINS/ROOM_8_08"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_03",
+      "label": "Radish Ruins - Room 03",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961204
     },
@@ -5501,7 +5510,7 @@
         "REGION_RADISH_RUINS/ROOM_8_05",
         "REGION_RADISH_RUINS/ROOM_8_07"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_04",
+      "label": "Radish Ruins - Room 04",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961201
     },
@@ -5511,7 +5520,7 @@
         "REGION_RADISH_RUINS/ROOM_8_06",
         "REGION_RADISH_RUINS/ROOM_8_HUB"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_05",
+      "label": "Radish Ruins - Room 05",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961207
     },
@@ -5520,13 +5529,13 @@
         "REGION_RADISH_RUINS/ROOM_8_05",
         "REGION_RADISH_RUINS/ROOM_8_09"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_06",
+      "label": "Radish Ruins - Room 06",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961202
     },
     "REGION_RADISH_RUINS/ROOM_8_07": {
       "exits": [],
-      "label": "REGION_RADISH_RUINS/ROOM_8_07",
+      "label": "Radish Ruins - Room 07",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961211
     },
@@ -5535,13 +5544,13 @@
         "REGION_RADISH_RUINS/ROOM_8_03",
         "REGION_RADISH_RUINS/ROOM_8_09"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_08",
+      "label": "Radish Ruins - Room 08",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961205
     },
     "REGION_RADISH_RUINS/ROOM_8_09": {
       "exits": [],
-      "label": "REGION_RADISH_RUINS/ROOM_8_09",
+      "label": "Radish Ruins - Room 09",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961203
     },
@@ -5550,7 +5559,7 @@
         "REGION_RADISH_RUINS/ROOM_8_HUB",
         "REGION_RADISH_RUINS/ROOM_8_11"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_10",
+      "label": "Radish Ruins - Room 10",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961214
     },
@@ -5560,7 +5569,7 @@
         "REGION_RADISH_RUINS/ROOM_8_12",
         "REGION_RADISH_RUINS/ROOM_8_13"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_11",
+      "label": "Radish Ruins - Room 11",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961212
     },
@@ -5569,7 +5578,7 @@
         "REGION_RADISH_RUINS/ROOM_8_12__LOGIC__CARROT_SIDE",
         "REGION_RADISH_RUINS/ROOM_8_11"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_12",
+      "label": "Radish Ruins - Room 12",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961220
     },
@@ -5578,7 +5587,7 @@
         "REGION_RADISH_RUINS/ROOM_8_14",
         "REGION_RADISH_RUINS/ROOM_8_18"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_13",
+      "label": "Radish Ruins - Room 13",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961215
     },
@@ -5586,7 +5595,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_15"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_14",
+      "label": "Radish Ruins - Room 14",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961217
     },
@@ -5594,7 +5603,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_16"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_15",
+      "label": "Radish Ruins - Room 15",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961223
     },
@@ -5603,7 +5612,7 @@
         "REGION_RADISH_RUINS/ROOM_8_CHEST_2",
         "REGION_RADISH_RUINS/ROOM_8_17"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_16",
+      "label": "Radish Ruins - Room 16",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961222
     },
@@ -5611,7 +5620,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_GOAL_2"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_17",
+      "label": "Radish Ruins - Room 17",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961224
     },
@@ -5619,7 +5628,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_19"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_18",
+      "label": "Radish Ruins - Room 18",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961213
     },
@@ -5627,7 +5636,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_20"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_19",
+      "label": "Radish Ruins - Room 19",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961216
     },
@@ -5635,7 +5644,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_21"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_20",
+      "label": "Radish Ruins - Room 20",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961219
     },
@@ -5643,7 +5652,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_22"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_21",
+      "label": "Radish Ruins - Room 21",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961227
     },
@@ -5651,7 +5660,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_23"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_22",
+      "label": "Radish Ruins - Room 22",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961226
     },
@@ -5659,7 +5668,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_BOSS"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_23",
+      "label": "Radish Ruins - Room 23",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961228
     },
@@ -5667,7 +5676,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "Area 8 - Boss Room",
+      "label": "Radish Ruins - Boss Room",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961229
     },
@@ -5675,7 +5684,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_05"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_CHEST_1",
+      "label": "Radish Ruins - Chest Room 1",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961206
     },
@@ -5683,7 +5692,7 @@
       "exits": [
         "REGION_RADISH_RUINS/ROOM_8_16"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_CHEST_2",
+      "label": "Radish Ruins - Chest Room 2",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961218
     },
@@ -5691,7 +5700,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_GOAL_1",
+      "label": "Radish Ruins - Goal Room 1",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961210
     },
@@ -5699,7 +5708,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_RADISH_RUINS/ROOM_8_GOAL_2",
+      "label": "Radish Ruins - Goal Room 2",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961225
     },
@@ -5709,7 +5718,7 @@
         "REGION_RADISH_RUINS/ROOM_8_05",
         "REGION_RADISH_RUINS/ROOM_8_10"
       ],
-      "label": "Area 8 - Hub Room",
+      "label": "Radish Ruins - Hub Room",
       "parent_region": "REGION_RADISH_RUINS",
       "room_sanity_location_id": 3961221
     },
@@ -5717,7 +5726,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_02"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_01",
+      "label": "Rainbow Route - Room 01",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961012
     },
@@ -5726,7 +5735,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_03_UPPER",
         "REGION_RAINBOW_ROUTE/ROOM_1_03_LOWER"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_02",
+      "label": "Rainbow Route - Room 02",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961015
     },
@@ -5734,7 +5743,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_06_UPPER"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_03_LOWER",
+      "label": "Rainbow Route - Room 03 (Lower)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5742,7 +5751,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_04"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_03_UPPER",
+      "label": "Rainbow Route - Room 03 (Upper)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961016
     },
@@ -5750,7 +5759,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_05"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_04",
+      "label": "Rainbow Route - Room 04",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961014
     },
@@ -5758,7 +5767,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_WARP"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_05",
+      "label": "Rainbow Route - Room 05",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961013
     },
@@ -5766,7 +5775,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
+      "label": "Rainbow Route - Room 06 (Lower Chest)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5777,7 +5786,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
         "REGION_RAINBOW_ROUTE/ROOM_1_08"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID",
+      "label": "Rainbow Route - Room 06 (Lower Middle)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5786,7 +5795,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_07",
         "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_MID"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_RIGHT",
+      "label": "Rainbow Route - Room 06 (Lower Right)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5794,7 +5803,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_05"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_06_UPPER",
+      "label": "Rainbow Route - Room 06 (Upper)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961017
     },
@@ -5803,7 +5812,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1",
         "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_RIGHT"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_07",
+      "label": "Rainbow Route - Room 07",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961019
     },
@@ -5813,7 +5822,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_09",
         "REGION_RAINBOW_ROUTE/ROOM_1_12"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_08",
+      "label": "Rainbow Route - Room 08",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961018
     },
@@ -5822,7 +5831,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_08",
         "REGION_RAINBOW_ROUTE/ROOM_1_10"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_09",
+      "label": "Rainbow Route - Room 09",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961029
     },
@@ -5830,7 +5839,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_11"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_10",
+      "label": "Rainbow Route - Room 10",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961030
     },
@@ -5838,7 +5847,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_11",
+      "label": "Rainbow Route - Room 11",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961032
     },
@@ -5847,7 +5856,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_08",
         "REGION_RAINBOW_ROUTE/ROOM_1_13"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_12",
+      "label": "Rainbow Route - Room 12",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961031
     },
@@ -5857,7 +5866,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_14",
         "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_13",
+      "label": "Rainbow Route - Room 13",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961028
     },
@@ -5866,7 +5875,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_13",
         "REGION_CABBAGE_CAVERN/ROOM_3_04"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER",
+      "label": "Rainbow Route - Room 13 (Lower)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5876,7 +5885,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_2",
         "REGION_RAINBOW_ROUTE/ROOM_1_31"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_14",
+      "label": "Rainbow Route - Room 14",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961025
     },
@@ -5886,7 +5895,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_2",
         "REGION_RAINBOW_ROUTE/ROOM_1_15_LOWER"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_15",
+      "label": "Rainbow Route - Room 15",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961023
     },
@@ -5895,7 +5904,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_10",
         "REGION_RAINBOW_ROUTE/ROOM_1_15"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_15_LOWER",
+      "label": "Rainbow Route - Room 15 (Lower)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5904,7 +5913,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_15",
         "REGION_RAINBOW_ROUTE/ROOM_1_16_MID"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_16",
+      "label": "Rainbow Route - Room 16",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961027
     },
@@ -5914,7 +5923,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_16_UPPER",
         "REGION_RAINBOW_ROUTE/ROOM_1_17"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_16_MID",
+      "label": "Rainbow Route - Room 16 (Middle)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5923,16 +5932,17 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_22",
         "REGION_RAINBOW_ROUTE/ROOM_1_16_MID"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_16_UPPER",
+      "label": "Rainbow Route - Room 16 (Upper)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
     "REGION_RAINBOW_ROUTE/ROOM_1_17": {
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_18",
+        "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER",
         "REGION_RAINBOW_ROUTE/ROOM_1_16"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_17",
+      "label": "Rainbow Route - Room 17",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961044
     },
@@ -5941,7 +5951,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_11",
         "REGION_RAINBOW_ROUTE/ROOM_1_19"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_18",
+      "label": "Rainbow Route - Room 18",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961043
     },
@@ -5950,7 +5960,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_18",
         "REGION_RAINBOW_ROUTE/ROOM_1_20"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER",
+      "label": "Rainbow Route - Room 18 (Upper)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -5958,7 +5968,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_19",
+      "label": "Rainbow Route - Room 19",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961045
     },
@@ -5967,7 +5977,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_21",
         "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_20",
+      "label": "Rainbow Route - Room 20",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961042
     },
@@ -5976,7 +5986,7 @@
         "REGION_CARROT_CASTLE/ROOM_5_01",
         "REGION_RAINBOW_ROUTE/ROOM_1_20"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_21",
+      "label": "Rainbow Route - Room 21",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961041
     },
@@ -5985,7 +5995,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_16_UPPER",
         "REGION_RAINBOW_ROUTE/ROOM_1_23"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_22",
+      "label": "Rainbow Route - Room 22",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961038
     },
@@ -5994,7 +6004,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_24",
         "REGION_RAINBOW_ROUTE/ROOM_1_22"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_23",
+      "label": "Rainbow Route - Room 23",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961037
     },
@@ -6004,7 +6014,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER",
         "REGION_CARROT_CASTLE/ROOM_5_02"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_24",
+      "label": "Rainbow Route - Room 24",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961036
     },
@@ -6013,7 +6023,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_24",
         "REGION_CARROT_CASTLE/ROOM_5_02"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER",
+      "label": "Rainbow Route - Room 24 (Upper)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6022,7 +6032,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_3",
         "REGION_RAINBOW_ROUTE/ROOM_1_26"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_25",
+      "label": "Rainbow Route - Room 25",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961035
     },
@@ -6031,7 +6041,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_26_UPPER_RIGHT",
         "REGION_RAINBOW_ROUTE/ROOM_1_25"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_26",
+      "label": "Rainbow Route - Room 26",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961040
     },
@@ -6040,7 +6050,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_26",
         "REGION_RAINBOW_ROUTE/ROOM_1_27"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_26_UPPER_RIGHT",
+      "label": "Rainbow Route - Room 26 (Upper Right)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6050,7 +6060,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT",
         "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_27",
+      "label": "Rainbow Route - Room 27",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961001
     },
@@ -6059,7 +6069,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_28",
         "REGION_RAINBOW_ROUTE/ROOM_1_27"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT",
+      "label": "Rainbow Route - Room 27 (Upper Left)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6068,7 +6078,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_30",
         "REGION_RAINBOW_ROUTE/ROOM_1_27"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_RIGHT",
+      "label": "Rainbow Route - Room 27 (Upper Right)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6077,7 +6087,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_27",
         "REGION_RAINBOW_ROUTE/ROOM_1_29"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_28",
+      "label": "Rainbow Route - Room 28",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961039
     },
@@ -6085,7 +6095,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_29",
+      "label": "Rainbow Route - Room 29",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961048
     },
@@ -6094,7 +6104,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_33_LEFT",
         "REGION_RAINBOW_ROUTE/ROOM_1_27"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_30",
+      "label": "Rainbow Route - Room 30",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961010
     },
@@ -6102,7 +6112,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_32"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_31",
+      "label": "Rainbow Route - Room 31",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961024
     },
@@ -6110,7 +6120,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_33_LEFT"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_32",
+      "label": "Rainbow Route - Room 32",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961034
     },
@@ -6118,7 +6128,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_33_LEFT"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_33",
+      "label": "Rainbow Route - Room 33",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961009
     },
@@ -6127,7 +6137,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_33",
         "REGION_RAINBOW_ROUTE/ROOM_1_30"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_33_LEFT",
+      "label": "Rainbow Route - Room 33 (Left)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6138,7 +6148,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST",
         "REGION_RAINBOW_ROUTE/ROOM_1_35"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_34",
+      "label": "Rainbow Route - Room 34",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961002
     },
@@ -6147,7 +6157,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_34",
         "REGION_RAINBOW_ROUTE/ROOM_1_36_VERTICAL"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_35",
+      "label": "Rainbow Route - Room 35",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961003
     },
@@ -6156,7 +6166,7 @@
         "REGION_MUSTARD_MOUNTAIN/ROOM_4_01",
         "REGION_RAINBOW_ROUTE/ROOM_1_39"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_36_HORIZONTAL",
+      "label": "Rainbow Route - Room 36 (Horizontal)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6166,7 +6176,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_37",
         "REGION_RAINBOW_ROUTE/ROOM_1_39"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_36_VERTICAL",
+      "label": "Rainbow Route - Room 36 (Vertical)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961006
     },
@@ -6176,7 +6186,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_38",
         "REGION_RAINBOW_ROUTE/ROOM_1_40"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_37",
+      "label": "Rainbow Route - Room 37",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961007
     },
@@ -6185,7 +6195,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_39",
         "REGION_RAINBOW_ROUTE/ROOM_1_37"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_38",
+      "label": "Rainbow Route - Room 38",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961004
     },
@@ -6194,7 +6204,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_38",
         "REGION_RAINBOW_ROUTE/ROOM_1_36_HORIZONTAL"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_39",
+      "label": "Rainbow Route - Room 39",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961005
     },
@@ -6203,7 +6213,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_37",
         "REGION_RAINBOW_ROUTE/ROOM_1_41"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_40",
+      "label": "Rainbow Route - Room 40",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961008
     },
@@ -6213,7 +6223,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_42",
         "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_41",
+      "label": "Rainbow Route - Room 41",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961020
     },
@@ -6224,7 +6234,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_41",
         "REGION_RAINBOW_ROUTE/ROOM_1_41__ROOM_CHECK"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER",
+      "label": "Rainbow Route - Room 41 (Upper)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6234,7 +6244,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1",
         "REGION_RAINBOW_ROUTE/ROOM_1_42_CUT"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_42",
+      "label": "Rainbow Route - Room 42",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961021
     },
@@ -6243,7 +6253,7 @@
         "REGION_MOONLIGHT_MANSION/ROOM_2_17",
         "REGION_RAINBOW_ROUTE/ROOM_1_42"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_42_CUT",
+      "label": "Rainbow Route - Room 42 (Past Rope)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6261,7 +6271,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_2",
         "REGION_CABBAGE_CAVERN/ROOM_3_HUB_3"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
+      "label": "Rainbow Route - Central Circle",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961000
     },
@@ -6271,7 +6281,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_HUB_4",
         "REGION_CANDY_CONSTELLATION/ROOM_9_HUB"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS",
+      "label": "Rainbow Route - Central Circle (Upper Platforms)",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": null
     },
@@ -6279,7 +6289,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1",
+      "label": "Rainbow Route - Goal Room 1",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961033
     },
@@ -6287,7 +6297,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2",
+      "label": "Rainbow Route - Goal Room 2",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961046
     },
@@ -6295,7 +6305,7 @@
       "exits": [
         "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3",
+      "label": "Rainbow Route - Goal Room 3",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961047
     },
@@ -6305,7 +6315,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_42",
         "REGION_RAINBOW_ROUTE/ROOM_1_07"
       ],
-      "label": "Area 1 - Hub Room 1",
+      "label": "Rainbow Route - Hub Room - East",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961022
     },
@@ -6316,7 +6326,7 @@
         "REGION_CABBAGE_CAVERN/ROOM_3_HUB_2",
         "REGION_RAINBOW_ROUTE/ROOM_1_15"
       ],
-      "label": "Area 1 - Hub Room 2",
+      "label": "Rainbow Route - Hub Room - South",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961026
     },
@@ -6327,7 +6337,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER",
         "REGION_RAINBOW_ROUTE/ROOM_1_25"
       ],
-      "label": "Area 1 - Hub Room 3",
+      "label": "Rainbow Route - Hub Room - West",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961049
     },
@@ -6338,7 +6348,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_33",
         "REGION_RAINBOW_ROUTE/ROOM_1_34"
       ],
-      "label": "Area 1 - Hub Room 4",
+      "label": "Rainbow Route - Hub Room - North",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961011
     },
@@ -6346,7 +6356,7 @@
       "exits": [
         "REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY"
       ],
-      "label": "REGION_RAINBOW_ROUTE/ROOM_1_WARP",
+      "label": "Rainbow Route - Warp Room",
       "parent_region": "REGION_RAINBOW_ROUTE",
       "room_sanity_location_id": 3961257
     },
@@ -6354,7 +6364,7 @@
       "exits": [
         "REGION_TUTORIAL/ROOM_0_02"
       ],
-      "label": "REGION_TUTORIAL/ROOM_0_01",
+      "label": "Tutorial - Room 01",
       "parent_region": "REGION_TUTORIAL",
       "room_sanity_location_id": null
     },
@@ -6362,7 +6372,7 @@
       "exits": [
         "REGION_TUTORIAL/ROOM_0_03"
       ],
-      "label": "REGION_TUTORIAL/ROOM_0_02",
+      "label": "Tutorial - Room 02",
       "parent_region": "REGION_TUTORIAL",
       "room_sanity_location_id": null
     },
@@ -6371,7 +6381,7 @@
         "REGION_GAME_START",
         "REGION_TUTORIAL/ROOM_0_02"
       ],
-      "label": "REGION_TUTORIAL/ROOM_0_03",
+      "label": "Tutorial - Room 03",
       "parent_region": "REGION_TUTORIAL",
       "room_sanity_location_id": null
     }
@@ -6384,12 +6394,12 @@
     "Stone"
   ],
   "stake_gated_transitions": [
-    "REGION_CABBAGE_CAVERN/ROOM_3_13 -> REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER",
-    "REGION_CABBAGE_CAVERN/ROOM_3_14 -> REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY",
-    "REGION_CANDY_CONSTELLATION/ROOM_9_06 -> REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1",
-    "REGION_CANDY_CONSTELLATION/ROOM_9_08 -> REGION_CANDY_CONSTELLATION/ROOM_9_09",
-    "REGION_PEPPERMINT_PALACE/ROOM_7_12 -> REGION_PEPPERMINT_PALACE/ROOM_7_06__LOGIC__HAPPY_NOTES_ENTRY",
-    "REGION_RADISH_RUINS/ROOM_8_03 -> REGION_RADISH_RUINS/ROOM_8_CHEST_1"
+    "Cabbage Cavern - Room 13 -> Cabbage Cavern - Room 13 (Lower)",
+    "Cabbage Cavern - Room 14 -> Cabbage Cavern - Room 15 (Lower Entry)",
+    "Candy Constellation - Room 06 -> Candy Constellation - Chest Room 1",
+    "Candy Constellation - Room 08 -> Candy Constellation - Room 09",
+    "Peppermint Palace - Room 12 -> Peppermint Palace - Room 06 (Entry from Room 12)",
+    "Radish Ruins - Room 03 -> Radish Ruins - Chest Room 1"
   ],
   "starting_area_key_bitfield": 0,
   "starting_copy_ability_room_access": false,
@@ -6415,12 +6425,19 @@
       "enemy_health_multiplier": 100,
       "exclude_locations": [],
       "exclude_trap_types": [],
+      "experimental_room_transition_bosses": 0,
+      "experimental_room_transition_cannons": 0,
+      "experimental_room_transition_hub_mirrors": 0,
+      "experimental_room_transition_randomization": 0,
+      "experimental_room_transition_warp_stars": 1,
       "goal": 0,
       "maximum_health": 10,
       "minimum_health": 6,
       "no_extra_lives": 0,
       "random_starting_mirror": 1,
+      "require_dark_mind": 1,
       "required_area_bosses": 3,
+      "required_goal_rooms": 8,
       "retain_ability_on_hit": 0,
       "room_sanity": 0,
       "shards": 2,
@@ -6429,8 +6446,8 @@
       "trap_fill_percentage": 25
     },
     "precollected_items": {},
-    "trap_catalog_version": 2,
-    "version": 2
+    "trap_catalog_version": 3,
+    "version": 3
   },
   "trap_fill_percentage": 25,
   "unique_items": [
@@ -6444,18 +6461,16 @@
     "Candy Constellation - Hub Connection",
     "Candy Constellation - Map",
     "Candy Constellation - Mirror Shard",
-    "Candy Constellation - Vitality Counter",
     "Carrot Castle - Area Key",
     "Carrot Castle - Hub Connection",
     "Carrot Castle - Map",
     "Carrot Castle - Mirror Shard",
-    "Carrot Castle - Vitality Counter",
-    "Carrot Castle 5-05 - Lever Wall",
+    "Carrot Castle Room 05 - Lever Wall",
     "Moonlight Mansion - Area Key",
     "Moonlight Mansion - Hub Connection",
     "Moonlight Mansion - Map",
     "Moonlight Mansion - Mirror Shard",
-    "Moonlight Mansion 2-11 - Lever Wall",
+    "Moonlight Mansion Room 11 - Lever Wall",
     "Music Sheet #1",
     "Music Sheet #10",
     "Music Sheet #2",
@@ -6474,8 +6489,7 @@
     "Olive Ocean - Hub Connection",
     "Olive Ocean - Map",
     "Olive Ocean - Mirror Shard",
-    "Olive Ocean - Vitality Counter",
-    "Olive Ocean 6-13 - Lever Wall",
+    "Olive Ocean Room 13 - Lever Wall",
     "Peppermint Palace - Area Key",
     "Peppermint Palace - Map",
     "Peppermint Palace - Mirror Shard",
@@ -6486,30 +6500,33 @@
     "Radish Ruins - Hub Connection",
     "Radish Ruins - Map",
     "Radish Ruins - Mirror Shard",
-    "Radish Ruins - Vitality Counter",
-    "Radish Ruins 8-12 - Lever Wall",
+    "Radish Ruins Room 12 - Lever Wall",
     "Rainbow Route - Area Key",
     "Rainbow Route - Map",
     "Rainbow Route East - Hub Connection",
     "Rainbow Route North - Hub Connection",
+    "Rainbow Route Room 01 - Hub Connection",
     "Rainbow Route South - Hub Connection",
     "Rainbow Route West - Hub Connection",
-    "Room 1-01 Mirror - Hub Connection",
     "Sound Player",
-    "Spray Paint #1",
-    "Spray Paint #10",
-    "Spray Paint #11",
-    "Spray Paint #12",
-    "Spray Paint #13",
-    "Spray Paint #14",
-    "Spray Paint #2",
-    "Spray Paint #3",
-    "Spray Paint #4",
-    "Spray Paint #5",
-    "Spray Paint #6",
-    "Spray Paint #7",
-    "Spray Paint #8",
-    "Spray Paint #9",
+    "Spray Paint: Carbon",
+    "Spray Paint: Chalk",
+    "Spray Paint: Cherry",
+    "Spray Paint: Chocolate",
+    "Spray Paint: Emerald",
+    "Spray Paint: Grape",
+    "Spray Paint: Green",
+    "Spray Paint: Ocean",
+    "Spray Paint: Orange",
+    "Spray Paint: Pink",
+    "Spray Paint: Red",
+    "Spray Paint: Sapphire",
+    "Spray Paint: Snow",
+    "Spray Paint: Yellow",
+    "Vitality Counter #1",
+    "Vitality Counter #2",
+    "Vitality Counter #3",
+    "Vitality Counter #4",
     "Vitality Counter #5",
     "Vitality Counter #6",
     "Vitality Counter #7",

@@ -13,6 +13,7 @@ from test.general import setup_multiworld
 from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld, traversal_rules as rules
+from ..data import format_entrance_label, format_region_label
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import Node, Position, Route, SourcePolicy, compile_traversal_graph, reachable_positions
 from ..traversal_data import _validate_target, room_traversal_graph, room_traversal_targets
@@ -180,8 +181,10 @@ def test_actual_world_source_permission_options_and_unrelated_exits(
                        ability_randomization_statues=statues, room_sanity=room_sanity, advanced_logic=advanced,
                        ability_randomization_no_ability_weight=weight)
     state = CollectionState(world.multiworld)
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    owner_label = format_region_label(OWNER)
+    upstream_label = format_region_label(UPSTREAM)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
+    state.can_reach_region = lambda name, player: name == upstream_label
     # Native Foley is Bomb; Magic must not replace that original permission.
     native_bomb = mode == 0
     magic_enabled = applies and bool(advanced)
@@ -194,14 +197,14 @@ def test_actual_world_source_permission_options_and_unrelated_exits(
     state.remove(item)
     assert target.access_rule(state) is (not gating and (magic_enabled or native_bomb))
     state.collect(item, prevent_sweep=True)
-    for accessible in (OWNER, 'REGION_RAINBOW_ROUTE/ROOM_1_34'):
+    for accessible in (owner_label, format_region_label('REGION_RAINBOW_ROUTE/ROOM_1_34')):
         state.can_reach_region = lambda name, player, accessible=accessible: name == accessible
         assert not target.access_rule(state)
         for destination in ('REGION_RAINBOW_ROUTE/ROOM_1_34', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_17'):
-            assert world.multiworld.get_entrance(f'{OWNER} -> {destination}', 1).access_rule(state)
-        assert all(location.access_rule(state) for location in world.multiworld.get_region(OWNER, 1).locations)
+            assert world.multiworld.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
+        assert all(location.access_rule(state) for location in world.multiworld.get_region(owner_label, 1).locations)
     if applies or native_bomb:
-        assert target in world.multiworld.indirect_connections[world.multiworld.get_region(UPSTREAM, 1)]
+        assert target in world.multiworld.indirect_connections[world.multiworld.get_region(upstream_label, 1)]
 
 
 def test_five_or_alternatives_preserve_graphs_and_exact_target():
@@ -248,8 +251,10 @@ def test_starting_inventory_reconciles_only_enabled_raw_source_once(monkeypatch,
 
         def without_target(current_world):
             result = create_regions(current_world)
-            target = next(e for e in result[OWNER].exits if e.name == f'{OWNER} -> {EXIT}')
-            result[OWNER].exits.remove(target)
+            owner_label = format_region_label(OWNER)
+            entrance_label = format_entrance_label(OWNER, EXIT)
+            target = next(e for e in result[owner_label].exits if e.name == entrance_label)
+            result[owner_label].exits.remove(target)
             return result
 
         monkeypatch.setattr(regions, 'create_regions', without_target)
@@ -313,8 +318,9 @@ def test_normal_full_pool_seed12_fill_start_inventory_and_accessibility(
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     state = CollectionState(multiworld)
     assert state.count('Magic Ability', 1) == (count if gating else 0)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    target = multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    upstream_label = format_region_label(UPSTREAM)
+    state.can_reach_region = lambda name, player: name == upstream_label
+    target = multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state) is (bool(count) or not gating)
     starting = [i for i in multiworld.precollected_items[1] if i.name == 'Magic Ability']
     assert len(starting) == count

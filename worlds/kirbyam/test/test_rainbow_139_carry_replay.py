@@ -118,7 +118,7 @@ def test_rainbow_diagnose_accepted_sources_and_active_cap(
         if mode == 2:
             if weight == 100:
                 with pytest.raises(KirbyAmCheckAccessibilityError, match=(
-                    r"unavailable even with all inventory=\['Rainbow Route 1-39 - Music Sheet #1 Chest'\]"
+                    r"unavailable even with all inventory=\['Rainbow Route Room 39 - Small Chest'\]"
                 )):
                     _generate(patch, candidate, seed, [options])
             else:

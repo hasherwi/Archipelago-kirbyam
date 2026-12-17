@@ -17,6 +17,7 @@ Keeping all regional offsets in one validated profile allows:
 
 from __future__ import annotations
 
+import copy
 import json
 import pkgutil
 import re
@@ -194,6 +195,15 @@ class TitleBadgeCallbackSpec:
 
 
 @dataclass(frozen=True)
+class TitleBadgeReadySpec:
+    """TitleStruct readiness word predicate used by ap_title_badge_main."""
+
+    offset: int
+    mask: int
+    invert: bool
+
+
+@dataclass(frozen=True)
 class CopyRoomCallSpec:
     """One native save/state call family wrapped by the Copy Room guards."""
 
@@ -296,11 +306,14 @@ class RomProfile:
     world_statue_hook_groups: tuple[HookGroupSpec, ...]
     file_selector_edits: tuple[FileSelectorEditSpec, ...]
     title_badge_callbacks: tuple[TitleBadgeCallbackSpec, ...]
+    title_badge_ready: TitleBadgeReadySpec
     copy_room_native_calls: tuple[CopyRoomCallSpec, ...]
     battery_sites: tuple[BatterySiteSpec, ...]
     area_object_spawn_sites: tuple[AreaObjectSpawnSpec, ...]
     area_object_task_pointers: tuple[AreaObjectTaskPointerSpec, ...]
     hub_teleport_contracts: tuple[HubTeleportContractSpec, ...]
+    inherits: str | None = None
+    base_region: str = ""
 
     def fn(self, name: str) -> int:
         """Return the even (2-byte aligned) GBA bus address of a native function."""
@@ -424,12 +437,11 @@ def available_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, 
     return ()
 
 
-def load_rom_profile(
-    region: str = "usa",
+def _read_raw_profile_dict(
+    region: str,
     *,
     profiles_dir: Path = ROM_PROFILES_DIR,
-) -> RomProfile:
-    """Load and validate ``rom_profiles/<region>.json``."""
+) -> tuple[dict[str, Any], str]:
     normalized = region.strip().lower()
     if not _REGION_NAME_RE.fullmatch(normalized):
         raise ValueError(f"Invalid ROM profile region name: {region!r}")
@@ -463,8 +475,80 @@ def load_rom_profile(
     raw = json.loads(raw_text)
     if not isinstance(raw, dict):
         raise ValueError(f"{source}: profile root must be a JSON object")
+    return raw, source
 
-    return parse_rom_profile(raw, source=source)
+
+def _deep_merge_dicts(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+    """Recursively merge *override* onto *base* (mappings merge; scalars/lists replace)."""
+    merged: dict[str, Any] = {str(k): copy.deepcopy(v) for k, v in base.items()}
+    for key, val in override.items():
+        key_str = str(key)
+        existing = merged.get(key_str)
+        if isinstance(existing, Mapping) and isinstance(val, Mapping):
+            merged[key_str] = _deep_merge_dicts(existing, val)
+        else:
+            merged[key_str] = copy.deepcopy(val)
+    return merged
+
+
+def _parse_inherits_field(raw: Mapping[str, Any], *, source: str) -> str | None:
+    parent = raw.get("inherits")
+    if parent is None:
+        return None
+    if not isinstance(parent, str):
+        raise ValueError(f"{source}: inherits must be a region string, got {type(parent).__name__}")
+    normalized = parent.strip().lower()
+    if not _REGION_NAME_RE.fullmatch(normalized):
+        raise ValueError(f"{source}: invalid inherits region identifier {parent!r}")
+    return normalized
+
+
+def _resolve_raw_profile(
+    region: str,
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+    seen: tuple[str, ...] = (),
+) -> tuple[dict[str, Any], str, str]:
+    normalized = region.strip().lower()
+    if not _REGION_NAME_RE.fullmatch(normalized):
+        raise ValueError(f"Invalid ROM profile region name: {region!r}")
+    if normalized in seen:
+        chain = " -> ".join((*seen, normalized))
+        raise ValueError(f"Circular ROM profile inheritance detected: {chain}")
+
+    raw, source = _read_raw_profile_dict(normalized, profiles_dir=profiles_dir)
+    schema_version = raw.get("schema_version")
+    if schema_version != SUPPORTED_SCHEMA_VERSION:
+        raise ValueError(
+            f"{source}: unsupported schema_version {schema_version!r} "
+            f"(expected {SUPPORTED_SCHEMA_VERSION})"
+        )
+    declared_region = str(raw.get("region", "")).strip().lower()
+    if declared_region != normalized:
+        raise ValueError(
+            f"{source}: profile region {declared_region!r} does not match requested region {normalized!r}"
+        )
+    parent = _parse_inherits_field(raw, source=source)
+    if parent is None:
+        return raw, source, normalized
+
+    parent_raw, _, root_region = _resolve_raw_profile(
+        parent,
+        profiles_dir=profiles_dir,
+        seen=(*seen, normalized),
+    )
+    merged = _deep_merge_dicts(parent_raw, raw)
+    return merged, source, root_region
+
+
+def load_rom_profile(
+    region: str = "us",
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> RomProfile:
+    """Load and validate ``rom_profiles/<region>.json`` (resolving ``inherits``)."""
+    raw, source, root_region = _resolve_raw_profile(region, profiles_dir=profiles_dir)
+    return parse_rom_profile(raw, source=source, base_region=root_region)
 
 
 def _parse_provenance(prov_raw: Mapping[str, Any], *, source: str) -> RomProvenance:
@@ -560,6 +644,18 @@ def _parse_ram_and_functions(
     ram_transport = _parse_int_mapping(raw["ram_transport"], section="ram_transport")
     for name, addr in ram_transport.items():
         _require_range(addr, _EWRAM_START, _EWRAM_END, field=f"ram_transport.{name}", align=4)
+    if "title_badge_state" not in ram_transport:
+        raise ValueError(f"{source}: ram_transport.title_badge_state is required")
+    title_badge_state = ram_transport["title_badge_state"]
+    if title_badge_state + 8 > _EWRAM_END:
+        raise ValueError(
+            f"{source}: ram_transport.title_badge_state 0x{title_badge_state:08X} + 8 exceeds EWRAM"
+        )
+    if "perf_cache" in ram_transport and title_badge_state < ram_transport["perf_cache"] + 0x200:
+        raise ValueError(
+            f"{source}: ram_transport.title_badge_state (0x{title_badge_state:08X}) overlaps "
+            f"perf_cache window (0x{ram_transport['perf_cache']:08X}..0x{ram_transport['perf_cache'] + 0x1FF:08X})"
+        )
 
     ram_native_raw = raw["ram_native"]
     ram_ewram = _parse_int_mapping(ram_native_raw["ewram"], section="ram_native.ewram")
@@ -813,7 +909,12 @@ def _require_known_functions(
             raise ValueError(f"{source}: unknown {label} function {fn_name!r}")
 
 
-def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomProfile:
+def parse_rom_profile(
+    raw: Mapping[str, Any],
+    *,
+    source: str = "<dict>",
+    base_region: str | None = None,
+) -> RomProfile:
     """Parse and validate an in-memory ROM profile dictionary."""
     schema_version = raw.get("schema_version")
     if schema_version != SUPPORTED_SCHEMA_VERSION:
@@ -825,6 +926,12 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
     region = str(raw["region"]).strip().lower()
     if not _REGION_NAME_RE.fullmatch(region):
         raise ValueError(f"{source}: invalid region identifier {region!r}")
+    inherits = _parse_inherits_field(raw, source=source)
+    resolved_base = (
+        base_region
+        if base_region is not None
+        else (inherits if inherits is not None else region)
+    )
     description = str(raw.get("description", "")).strip()
 
     provenance = _parse_provenance(raw["provenance"], source=source)
@@ -834,6 +941,30 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
     rom_tables = dict(raw["rom_tables"])
     rom_hooks = dict(raw["rom_hooks"])
     rom_assets = dict(raw["rom_assets"])
+
+    if "room_rando_config" not in linker.extension_slots:
+        raise ValueError(f"{source}: linker.extension_slots.room_rando_config is required")
+    if "cannon_launch" not in rom_functions:
+        raise ValueError(f"{source}: rom_functions.cannon_launch is required")
+    for table_key in (
+        "solidity_table",
+        "object_table",
+        "completion_table",
+        "foreground_table",
+        "area_map_tilemap_offsets",
+        "area_map_tilemaps",
+    ):
+        if table_key not in rom_tables:
+            raise ValueError(f"{source}: rom_tables.{table_key} is required")
+        table_addr = parse_hex_int(rom_tables[table_key], field=f"rom_tables.{table_key}")
+        _require_range(
+            table_addr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_tables.{table_key}", align=4,
+        )
+    if int(rom_hooks["expected_cannon_launch_callsites"]) <= 0:
+        raise ValueError(
+            f"{source}: rom_hooks.expected_cannon_launch_callsites must be > 0"
+        )
 
     obj2_meta_offset = parse_hex_int(
         rom_tables["object2_metadata_table"], field="rom_tables.object2_metadata_table"
@@ -900,6 +1031,49 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
     _require_known_functions(
         tuple(cb.native_function for cb in title_badge_callbacks),
         rom_functions, label="title_badge", source=source,
+    )
+    for cb in title_badge_callbacks:
+        _require_range(
+            linker.rom_base + cb.offset, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_hooks.title_badge_callbacks.{cb.symbol}", align=4,
+        )
+    expected_title_pairs = {
+        ("ap_title_badge_main", "title_screen_main"),
+        ("ap_title_badge_destroy", "title_screen_destroy"),
+    }
+    actual_title_pairs = {(cb.symbol, cb.native_function) for cb in title_badge_callbacks}
+    if not expected_title_pairs <= actual_title_pairs:
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_callbacks must bind ap_title_badge_main->title_screen_main "
+            f"and ap_title_badge_destroy->title_screen_destroy"
+        )
+
+    raw_ready = rom_hooks.get("title_badge_ready")
+    if not isinstance(raw_ready, Mapping):
+        raise ValueError(f"{source}: rom_hooks.title_badge_ready must be a JSON object")
+    ready_offset = parse_hex_int(
+        raw_ready["offset"], field="rom_hooks.title_badge_ready.offset"
+    )
+    if ready_offset < 0 or (ready_offset % 4) != 0:
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_ready.offset 0x{ready_offset:X} must be >= 0 and 4-byte aligned"
+        )
+    ready_mask = parse_hex_int(
+        raw_ready["mask"], field="rom_hooks.title_badge_ready.mask"
+    )
+    if not (1 <= ready_mask <= 0xFFFFFFFF):
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_ready.mask 0x{ready_mask:X} must be in 1..0xFFFFFFFF"
+        )
+    ready_invert = raw_ready.get("invert")
+    if not isinstance(ready_invert, bool):
+        raise ValueError(
+            f"{source}: rom_hooks.title_badge_ready.invert must be bool, got {type(ready_invert).__name__}"
+        )
+    title_badge_ready = TitleBadgeReadySpec(
+        offset=ready_offset,
+        mask=ready_mask,
+        invert=ready_invert,
     )
 
     copy_room_native_calls = tuple(
@@ -975,23 +1149,33 @@ def parse_rom_profile(raw: Mapping[str, Any], *, source: str = "<dict>") -> RomP
         world_statue_hook_groups=world_statue_hook_groups,
         file_selector_edits=file_selector_edits,
         title_badge_callbacks=title_badge_callbacks,
+        title_badge_ready=title_badge_ready,
         copy_room_native_calls=copy_room_native_calls,
         battery_sites=battery_sites,
         area_object_spawn_sites=area_object_spawn_sites,
         area_object_task_pointers=area_object_task_pointers,
         hub_teleport_contracts=hub_teleport_contracts,
+        inherits=inherits,
+        base_region=resolved_base,
     )
 
 
-DEFAULT_ROM_PROFILE = load_rom_profile("usa")
+DEFAULT_ROM_PROFILE = load_rom_profile("us")
 
 
 def _load_all_profiles_uncached(profiles_dir: Path) -> tuple[RomProfile, ...]:
-    regions = sorted(
-        available_rom_profiles(profiles_dir),
-        key=lambda region: (region != DEFAULT_ROM_PROFILE.region, region),
+    profiles = [
+        load_rom_profile(region, profiles_dir=profiles_dir)
+        for region in available_rom_profiles(profiles_dir)
+    ]
+    profiles.sort(
+        key=lambda profile: (
+            profile.region != DEFAULT_ROM_PROFILE.region,
+            profile.inherits is not None,
+            profile.region,
+        )
     )
-    return tuple(load_rom_profile(region, profiles_dir=profiles_dir) for region in regions)
+    return tuple(profiles)
 
 
 @lru_cache(maxsize=1)
@@ -1000,7 +1184,7 @@ def _default_profiles_cache() -> tuple[RomProfile, ...]:
 
 
 def all_rom_profiles(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[RomProfile, ...]:
-    """Return all validated ROM profiles ordered with the default region (USA) first."""
+    """Return all validated ROM profiles ordered with the default region (us) first."""
     if profiles_dir == ROM_PROFILES_DIR:
         return _default_profiles_cache()
     return _load_all_profiles_uncached(profiles_dir)
@@ -1012,8 +1196,12 @@ def supported_rom_md5s(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]
 
 
 def supported_game_codes(profiles_dir: Path = ROM_PROFILES_DIR) -> tuple[str, ...]:
-    """Return lowercase 4-character GBA game codes for all supported regional profiles."""
-    return tuple(profile.provenance.game_code.lower() for profile in all_rom_profiles(profiles_dir))
+    """Return unique lowercase 4-character GBA game codes for all supported regional profiles."""
+    return tuple(
+        dict.fromkeys(
+            profile.provenance.game_code.lower() for profile in all_rom_profiles(profiles_dir)
+        )
+    )
 
 
 def load_rom_profile_by_md5(
@@ -1031,13 +1219,31 @@ def load_rom_profile_by_md5(
     return None
 
 
+def game_code_requires_software_version_check(
+    game_code: str,
+    *,
+    profiles_dir: Path = ROM_PROFILES_DIR,
+) -> bool:
+    """Return True when matching *game_code* requires a cartridge revision byte check at 0xBC."""
+    normalized_code = game_code.strip().lower()
+    if len(normalized_code) != 4 or not normalized_code.isascii():
+        return False
+    versions = {
+        profile.provenance.software_version
+        for profile in all_rom_profiles(profiles_dir)
+        if profile.provenance.game_code.lower() == normalized_code
+    }
+    return any(version != 0 for version in versions) or len(versions) > 1
+
+
 def load_rom_profile_by_game_code(
     game_code: str,
     maker_code: str | None = None,
     *,
+    software_version: int | None = None,
     profiles_dir: Path = ROM_PROFILES_DIR,
 ) -> RomProfile | None:
-    """Return the regional ROM profile matching GBA *game_code* (and optional *maker_code*)."""
+    """Return the regional ROM profile matching GBA *game_code* (maker and revision if given)."""
     normalized_code = game_code.strip().lower()
     if len(normalized_code) != 4 or not normalized_code.isascii():
         return None
@@ -1045,6 +1251,11 @@ def load_rom_profile_by_game_code(
         if profile.provenance.game_code.lower() != normalized_code:
             continue
         if maker_code is not None and profile.provenance.maker_code != maker_code:
+            continue
+        if (
+            software_version is not None
+            and profile.provenance.software_version != software_version
+        ):
             continue
         return profile
     return None
@@ -1055,7 +1266,7 @@ def detect_rom_profile_from_bytes(
     *,
     profiles_dir: Path = ROM_PROFILES_DIR,
 ) -> RomProfile | None:
-    """Detect a supported regional ROM profile from the cartridge header at 0xAC..0xB2."""
+    """Detect a supported regional ROM profile from the cartridge header (0xAC..0xB2, 0xBC)."""
     if len(rom) < 0xB2:
         return None
     try:
@@ -1063,11 +1274,17 @@ def detect_rom_profile_from_bytes(
         maker_code = rom[0xB0:0xB2].decode("ascii")
     except UnicodeDecodeError:
         return None
-    return load_rom_profile_by_game_code(game_code, maker_code, profiles_dir=profiles_dir)
+    software_version = rom[0xBC] if len(rom) > 0xBC else None
+    return load_rom_profile_by_game_code(
+        game_code,
+        maker_code,
+        software_version=software_version,
+        profiles_dir=profiles_dir,
+    )
 
 
 def active_rom_profile(ctx: Any = None) -> RomProfile:
-    """Return the active regional profile bound to *ctx*, falling back to USA."""
+    """Return the active regional profile bound to *ctx*, falling back to us."""
     candidate = getattr(ctx, "kirbyam_rom_profile", None)
     if isinstance(candidate, RomProfile):
         return candidate

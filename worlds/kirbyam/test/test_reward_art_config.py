@@ -151,16 +151,16 @@ def test_python_tokens_match_native_lookup_abi(tmp_path: Path) -> None:
     token = build_reward_art_config((
         _location("MAJOR_CHEST_WORLD_MAP", item),
         _location("HUB_SWITCH_MOONLIGHT", ForeignItem("Outgoing", ItemClassification.trap, 222, 2)),
-        _location("HUB_SWITCH_RAINBOW_ROUTE_EAST", KirbyAmItem("1 Up", ItemClassification.filler, 3860001, 1)),
+        _location("HUB_SWITCH_RAINBOW_ROUTE_EAST", KirbyAmItem("1-Up", ItemClassification.filler, 3860001, 1)),
         _location("LEVER_MOONLIGHT_MANSION_2_11", KirbyAmItem("Max Tomato", ItemClassification.filler, 3860028, 1)),
-        _location("GOAL_GAME_1_GOAL_2", KirbyAmItem("1 Up", ItemClassification.filler, 3860001, 1)),
+        _location("GOAL_GAME_1_GOAL_2", KirbyAmItem("1-Up", ItemClassification.filler, 3860001, 1)),
         _location("BOSS_DEFEAT_1", KirbyAmItem("Music Sheet #10", ItemClassification.useful, 3860223, 1)),
         _location("BOSS_DEFEAT_2", KirbyAmItem("Phone a Friend", ItemClassification.progression, 3860501, 1)),
         _location("BOSS_DEFEAT_3", KirbyAmItem(
             "Moonlight Mansion - Hub Connection", ItemClassification.progression, 3860402, 1,
         )),
         _location("BOSS_DEFEAT_4", KirbyAmItem(
-            "Moonlight Mansion 2-11 - Lever Wall", ItemClassification.progression, 3860037, 1,
+            "Moonlight Mansion Room 11 - Lever Wall", ItemClassification.progression, 3860037, 1,
         )),
         _location("BOSS_DEFEAT_5", KirbyAmItem("Burning Ability", ItemClassification.progression, 3860103, 1)),
         _location("BOSS_DEFEAT_6", KirbyAmItem("Parasol Ability", ItemClassification.progression, 3860105, 1)),
@@ -236,10 +236,10 @@ def test_same_generated_seed_uses_each_slots_physical_placements(tmp_path: Path)
         "  trap_fill_percentage: 100\n"
         "  plando_items:\n"
         "    - item: Health Down Trap\n"
-        "      location: Tutorial World Map - Big Chest\n"
+        "      location: Tutorial - Big Chest\n"
         "      force: true\n"
         "    - item: Battery Drain Trap\n"
-        "      location: Tutorial World Map - Big Chest\n"
+        "      location: Tutorial - Big Chest\n"
         "      world: Trap Two\n"
         "      force: true\n"
     ))
@@ -251,7 +251,7 @@ def test_same_generated_seed_uses_each_slots_physical_placements(tmp_path: Path)
         "  enable_traps: false\n"
         "  plando_items:\n"
         "    - item: Rainbow Route - Map\n"
-        "      location: Tutorial World Map - Big Chest\n"
+        "      location: Tutorial - Big Chest\n"
         "      force: true\n"
     ))
 
@@ -316,7 +316,7 @@ def test_unknown_local_kirby_item_and_unsupported_item_keep_generic() -> None:
     ))
     ability = _location("BOSS_DEFEAT_3", KirbyAmItem("Sleep Ability", ItemClassification.progression, 3860111, 1))
     copy_room = _location("BOSS_DEFEAT_4", KirbyAmItem(
-        "Copy Ability Room Access", ItemClassification.progression, 3860500, 1,
+        "Copy Ability Room", ItemClassification.progression, 3860500, 1,
     ))
     assert _variants(build_reward_art_config((unknown, area_key, ability, copy_room))) == {
         reward_art_location_key(data.locations["BOSS_DEFEAT_2"]): RewardArt.KEY_MOONLIGHT,
@@ -327,7 +327,7 @@ def test_unknown_local_kirby_item_and_unsupported_item_keep_generic() -> None:
         "Moonlight Mansion - Area Key", ItemClassification.progression, 3860041, 2,
     ))
     outbound_copy_room = _location("BOSS_DEFEAT_4", KirbyAmItem(
-        "Copy Ability Room Access", ItemClassification.progression, 3860500, 2,
+        "Copy Ability Room", ItemClassification.progression, 3860500, 2,
     ))
     assert not _variants(build_reward_art_config((outbound, outbound_copy_room)))
 
@@ -356,7 +356,7 @@ def test_item_catalog_rejects_unknown_or_contextual_art_names(variant) -> None:
 def test_consumable_art_registry_matches_the_seven_native_items() -> None:
     assert {art: data.items[code].label for code, art in KIRBY_NATIVE_ART_BY_ITEM_CODE.items()
             if RewardArt.ONE_UP <= art <= RewardArt.BATTERY} == {
-        RewardArt.ONE_UP: "1 Up",
+        RewardArt.ONE_UP: "1-Up",
         RewardArt.FOOD: "Small Food",
         RewardArt.DRINK: "Energy Drink",
         RewardArt.MEAT: "Hunk of Meat",
@@ -378,8 +378,10 @@ def test_native_art_registry_matches_the_curated_areas_and_complete_item_familie
     for area_index, label in enumerate(areas, 9):
         (code,) = (code for code, art in native.items() if art == area_index)
         assert data.items[code].label == f"{label} - Map"
+    native_color_names = {entry["id"]: entry["name"] for entry in load_json_data("colors.json")["colors"]
+                          if 0 <= entry["id"] < 14}
     for index in range(14):
-        assert data.items[3860200 + index].label == f"Spray Paint #{index + 1}"
+        assert data.items[3860200 + index].label == f"Spray Paint: {native_color_names[index]}"
         assert native[3860200 + index] == 20 + index
     for index in range(10):
         assert data.items[3860214 + index].label == f"Music Sheet #{index + 1}"
@@ -525,7 +527,7 @@ def test_generated_burning_and_sleep_use_their_statue_sprites(tmp_path: Path) ->
         '  random_starting_mirror: false\n'
         '  plando_items:\n'
         '    - item: Burning Ability\n'
-        '      location: Tutorial World Map - Big Chest\n'
+        '      location: Tutorial - Big Chest\n'
         '      force: true\n'
         '    - item: Sleep Ability\n'
         '      location: Rainbow Route - First Visit\n'

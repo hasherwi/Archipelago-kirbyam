@@ -47,10 +47,42 @@ RAINBOW_AREA_KEY_CATALOG_INSERTION = b'''  "AREA_KEY_1": {
   },
 '''
 
+_ITEM_LABEL_RENAMES_1150 = (
+    (b'"label": "1-Up"', b'"label": "1 Up"'),
+    (b'"label": "Narcolepsy Trap"', b'"label": "Narcolepsy"'),
+    (b'"label": "Vitality Counter #1"', b'"label": "Carrot Castle - Vitality Counter"'),
+    (b'"label": "Vitality Counter #2"', b'"label": "Olive Ocean - Vitality Counter"'),
+    (b'"label": "Vitality Counter #3"', b'"label": "Radish Ruins - Vitality Counter"'),
+    (b'"label": "Vitality Counter #4"', b'"label": "Candy Constellation - Vitality Counter"'),
+    (b'"label": "Moonlight Mansion Room 11 - Lever Wall"', b'"label": "Moonlight Mansion 2-11 - Lever Wall"'),
+    (b'"label": "Olive Ocean Room 13 - Lever Wall"', b'"label": "Olive Ocean 6-13 - Lever Wall"'),
+    (b'"label": "Carrot Castle Room 05 - Lever Wall"', b'"label": "Carrot Castle 5-05 - Lever Wall"'),
+    (b'"label": "Radish Ruins Room 12 - Lever Wall"', b'"label": "Radish Ruins 8-12 - Lever Wall"'),
+    (b'"label": "Spray Paint: Pink"', b'"label": "Spray Paint #1"'),
+    (b'"label": "Spray Paint: Yellow"', b'"label": "Spray Paint #2"'),
+    (b'"label": "Spray Paint: Red"', b'"label": "Spray Paint #3"'),
+    (b'"label": "Spray Paint: Green"', b'"label": "Spray Paint #4"'),
+    (b'"label": "Spray Paint: Snow"', b'"label": "Spray Paint #5"'),
+    (b'"label": "Spray Paint: Carbon"', b'"label": "Spray Paint #6"'),
+    (b'"label": "Spray Paint: Ocean"', b'"label": "Spray Paint #7"'),
+    (b'"label": "Spray Paint: Sapphire"', b'"label": "Spray Paint #8"'),
+    (b'"label": "Spray Paint: Grape"', b'"label": "Spray Paint #9"'),
+    (b'"label": "Spray Paint: Emerald"', b'"label": "Spray Paint #10"'),
+    (b'"label": "Spray Paint: Orange"', b'"label": "Spray Paint #11"'),
+    (b'"label": "Spray Paint: Chocolate"', b'"label": "Spray Paint #12"'),
+    (b'"label": "Spray Paint: Cherry"', b'"label": "Spray Paint #13"'),
+    (b'"label": "Spray Paint: Chalk"', b'"label": "Spray Paint #14"'),
+    (b'"label": "Rainbow Route Room 01 - Hub Connection"', b'"label": "Room 1-01 Mirror - Hub Connection"'),
+    (b'"label": "Copy Ability Room"', b'"label": "Copy Ability Room Access"'),
+)
+
 
 def items_before_phone(raw: bytes) -> bytes:
-    """Reverse the reviewed battery classification, then the exact prior catalog additions."""
+    """Reverse the Issue #1150 label renames, battery classification, and prior catalog additions."""
     raw = raw.replace(b'\r\n', b'\n')
+    for current_label, historical_label in _ITEM_LABEL_RENAMES_1150:
+        assert raw.count(current_label) == 1
+        raw = raw.replace(current_label, historical_label, 1)
     # Remove only the later item metadata and verify the immediate historical input.
     raw, receipts = re.subn(rb',\n    "transient_receipt": true(?=[,\n])', b'', raw)
     raw, art = re.subn(rb',\n    "reward_art": "[A-Z0-9_]+"(?=\n)', b'', raw)

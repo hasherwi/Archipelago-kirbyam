@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from .data import data
+from .data import data, format_entrance_label
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import room_traversal_graph, room_traversal_targets
 from .traversal_rules import graph_succeeds, register_witness_dependencies, witness_access_rule, witness_items

@@ -32,15 +32,15 @@ PROFILES_DIR = WORLD_DIR / "rom_profiles"
 def _load_usa_raw() -> dict[str, Any]:
     return cast(
         dict[str, Any],
-        json.loads((PROFILES_DIR / "usa.json").read_text(encoding="utf-8")),
+        json.loads((PROFILES_DIR / "us.json").read_text(encoding="utf-8")),
     )
 
 
 def test_usa_profile_loads_and_matches_expected_inventory() -> None:
-    assert "usa" in rom_profile.available_rom_profiles()
-    profile = rom_profile.load_rom_profile("usa")
+    assert "us" in rom_profile.available_rom_profiles()
+    profile = rom_profile.load_rom_profile("us")
     assert profile.schema_version == rom_profile.SUPPORTED_SCHEMA_VERSION
-    assert profile.region == "usa"
+    assert profile.region == "us"
     assert profile.provenance.game_code == "B8KE"
     assert profile.provenance.expected_rom_size == 0x1000000
     assert profile.linker.payload_offset == 0x0015DB00
@@ -145,7 +145,7 @@ def test_parse_rom_profile_enforces_schema_alignment_and_coupling_invariants() -
 
 
 def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
-    profile = rom_profile.load_rom_profile("usa")
+    profile = rom_profile.load_rom_profile("us")
     rendered = generate_rom_profile.render_all_files(profile)
     assert set(rendered) == {
         "generated_rom_symbols.h",
@@ -157,14 +157,133 @@ def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
     for filename, expected in rendered.items():
         actual = (PAYLOAD_DIR / filename).read_text(encoding="utf-8")
         assert actual == expected, (
-            f"{filename} is out of sync with rom_profiles/usa.json; "
-            "run `python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region usa`"
+            f"{filename} is out of sync with rom_profiles/us.json; "
+            "run `python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region us`"
         )
 
 
 def test_patch_output_path_varies_by_region() -> None:
-    assert patch_rom.get_fixed_patch_out("usa").name == "base_patch_usa.bsdiff4"
+    assert patch_rom.get_fixed_patch_out("us").name == "base_patch_us.bsdiff4"
     assert patch_rom.get_fixed_patch_out("eu").name == "base_patch_eu.bsdiff4"
+    assert patch_rom.get_fixed_patch_out("us-vc").name == "base_patch_us-vc.bsdiff4"
+    assert patch_rom.get_fixed_patch_out("eu-vc").name == "base_patch_eu-vc.bsdiff4"
+    assert patch_rom.get_fixed_patch_out("jp-rev1").name == "base_patch_jp-rev1.bsdiff4"
+
+
+def test_vc_profiles_inherit_retail_layout_and_drive_dummy_validators() -> None:
+    usa = rom_profile.load_rom_profile("us")
+    eu = rom_profile.load_rom_profile("eu")
+    us_vc = rom_profile.load_rom_profile("us-vc")
+    eu_vc = rom_profile.load_rom_profile("eu-vc")
+
+    assert usa.inherits is None
+    assert usa.base_region == "us"
+    assert eu.inherits is None
+    assert eu.base_region == "eu"
+
+    create_dummy = runpy.run_path(str(WORLD_DIR / "tools" / "create_dummy_rom.py"))["build_dummy_rom"]
+    for vc, parent in ((us_vc, usa), (eu_vc, eu)):
+        assert vc.inherits == parent.region
+        assert vc.base_region == parent.region
+        assert vc.linker == parent.linker
+        assert vc.rom_functions == parent.rom_functions
+        assert vc.rom_tables == parent.rom_tables
+        assert vc.rom_hooks == parent.rom_hooks
+        assert vc.rom_assets == parent.rom_assets
+        assert vc.minor_chest_source_ptrs == parent.minor_chest_source_ptrs
+        assert vc.levers == parent.levers
+        assert vc.goal_game_doors == parent.goal_game_doors
+        assert vc.provenance.game_code == parent.provenance.game_code
+        assert vc.provenance.maker_code == parent.provenance.maker_code
+        assert vc.provenance.md5 != parent.provenance.md5
+
+        dummy_vc = create_dummy(vc)
+        blank_ext = bytes(vc.linker.extension_limit)
+        patch_rom.validate_rom_callsite_instructions(dummy_vc, vc)
+        patch_rom.validate_candy_room_table(dummy_vc, vc)
+        patch_rom.validate_receipt_sound_native_contract(dummy_vc, vc)
+        patch_rom.validate_wind_chute_routes(dummy_vc, vc)
+        collectible_art.build_collectible_art_table(dummy_vc, blank_ext, profile=vc)
+        world_statue_assets.build_statue_art_table(dummy_vc, blank_ext, profile=vc)
+        patch_rom.build_hub_teleport_writes(dummy_vc, vc.linker.payload_rom_addr + 0x100, vc)
+
+
+def test_profile_inheritance_rejects_cycles_invalid_parents_and_mismatched_region(
+    tmp_path: Path,
+) -> None:
+    profiles_dir = tmp_path / "rom_profiles"
+    profiles_dir.mkdir()
+    usa_raw = _load_usa_raw()
+    (profiles_dir / "us.json").write_text(json.dumps(usa_raw), encoding="utf-8")
+
+    (profiles_dir / "self-cycle.json").write_text(
+        json.dumps({"schema_version": 1, "region": "self-cycle", "inherits": "self-cycle"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Circular ROM profile inheritance"):
+        rom_profile.load_rom_profile("self-cycle", profiles_dir=profiles_dir)
+
+    (profiles_dir / "loop-a.json").write_text(
+        json.dumps({"schema_version": 1, "region": "loop-a", "inherits": "loop-b"}),
+        encoding="utf-8",
+    )
+    (profiles_dir / "loop-b.json").write_text(
+        json.dumps({"schema_version": 1, "region": "loop-b", "inherits": "loop-a"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Circular ROM profile inheritance"):
+        rom_profile.load_rom_profile("loop-a", profiles_dir=profiles_dir)
+
+    (profiles_dir / "bad-parent.json").write_text(
+        json.dumps({"schema_version": 1, "region": "bad-parent", "inherits": "../usa"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="invalid inherits region identifier"):
+        rom_profile.load_rom_profile("bad-parent", profiles_dir=profiles_dir)
+
+    (profiles_dir / "missing-parent.json").write_text(
+        json.dumps({"schema_version": 1, "region": "missing-parent", "inherits": "jp"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError, match="Unknown ROM profile 'jp'"):
+        rom_profile.load_rom_profile("missing-parent", profiles_dir=profiles_dir)
+
+    (profiles_dir / "wrong-region.json").write_text(
+        json.dumps({"schema_version": 1, "region": "other", "inherits": "us"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="does not match requested region"):
+        rom_profile.load_rom_profile("wrong-region", profiles_dir=profiles_dir)
+
+    (profiles_dir / "bad-child-schema.json").write_text(
+        json.dumps({"schema_version": 999, "region": "bad-child-schema", "inherits": "us"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="unsupported schema_version"):
+        rom_profile.load_rom_profile("bad-child-schema", profiles_dir=profiles_dir)
+
+    # Multi-hop inheritance resolves root base_region cleanly.
+    (profiles_dir / "us-vc.json").write_text(
+        (PROFILES_DIR / "us-vc.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    (profiles_dir / "us-vc-alt.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "region": "us-vc-alt",
+                "inherits": "us-vc",
+                "description": "Two-hop inherited variant.",
+                "provenance": {"md5": "0123456789ABCDEF0123456789ABCDEF"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    multi_hop = rom_profile.load_rom_profile("us-vc-alt", profiles_dir=profiles_dir)
+    assert multi_hop.inherits == "us-vc"
+    assert multi_hop.base_region == "us"
+    assert multi_hop.linker == rom_profile.load_rom_profile("us").linker
+    assert multi_hop.provenance.md5 == "0123456789ABCDEF0123456789ABCDEF"
 
 
 def test_eu_profile_loads_and_drives_codegen_and_dummy_patch() -> None:
@@ -195,6 +314,42 @@ def test_eu_profile_loads_and_drives_codegen_and_dummy_patch() -> None:
     collectible_art.build_collectible_art_table(dummy_eu, blank_ext, profile=eu)
     world_statue_assets.build_statue_art_table(dummy_eu, blank_ext, profile=eu)
     patch_rom.build_hub_teleport_writes(dummy_eu, eu.linker.payload_rom_addr + 0x100, eu)
+
+
+def test_jp_rev1_profile_loads_and_enforces_revision_guard() -> None:
+    jp = rom_profile.load_rom_profile("jp-rev1")
+    assert jp.region == "jp-rev1"
+    assert jp.provenance.game_code == "B8KJ"
+    assert jp.provenance.maker_code == "01"
+    assert jp.provenance.software_version == 1
+    assert jp.linker.payload_offset == 0x0015DA00
+    assert jp.linker.ap_config_addr == 0x0815F588
+    assert jp.linker.auth_token_addr == 0x08F90000
+
+    rendered = generate_rom_profile.render_all_files(jp)
+    assert "AP_PAYLOAD_ADDR = 0x0815DA00;" in rendered["generated_rom_layout.ld"]
+    assert "#define KIRBY_AUTH_TOKEN_ADDR 0x08F90000u" in rendered["generated_rom_symbols.h"]
+    assert rom_profile.game_code_requires_software_version_check("B8KJ") is True
+    assert rom_profile.game_code_requires_software_version_check("B8KE") is False
+    assert rom_profile.game_code_requires_software_version_check("B8KP") is False
+
+    dummy_jp = runpy.run_path(str(WORLD_DIR / "tools" / "create_dummy_rom.py"))["build_dummy_rom"](jp)
+    assert len(dummy_jp) == jp.provenance.expected_rom_size
+    assert dummy_jp[0xBC] == 1
+    assert rom_profile.detect_rom_profile_from_bytes(bytes(dummy_jp)) == jp
+
+    # Japan Rev 0 (0xBC == 0) must be rejected instead of misidentified as jp-rev1.
+    dummy_jp_v0 = bytearray(dummy_jp)
+    dummy_jp_v0[0xBC] = 0
+    assert rom_profile.detect_rom_profile_from_bytes(bytes(dummy_jp_v0)) is None
+
+    blank_ext = bytes(jp.linker.extension_limit)
+    patch_rom.validate_rom_callsite_instructions(dummy_jp, jp)
+    patch_rom.validate_candy_room_table(dummy_jp, jp)
+    patch_rom.validate_receipt_sound_native_contract(dummy_jp, jp)
+    collectible_art.build_collectible_art_table(dummy_jp, blank_ext, profile=jp)
+    world_statue_assets.build_statue_art_table(dummy_jp, blank_ext, profile=jp)
+    patch_rom.build_hub_teleport_writes(dummy_jp, jp.linker.payload_rom_addr + 0x100, jp)
 
 
 def _build_synthetic_shifted_profile() -> Any:
@@ -375,7 +530,7 @@ def test_no_hardcoded_usa_addresses_in_non_generated_payload_sources() -> None:
 def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     """Every runtime world/protocol module derives USA constants from DEFAULT_ROM_PROFILE."""
     from worlds.kirbyam import (
-        capture_the_flag,
+        area_boss_goal,
         client,
         completion,
         conditional_routes,
@@ -411,7 +566,7 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     assert rom.KirbyAmProcedurePatch.hash == p.provenance.md5
 
     assert vitality.HEALTH_CONFIG_OFFSET == p.linker.health_config_offset
-    assert capture_the_flag.BOSS_FLAG_CONFIG_ROM_OFFSET == p.extension_offset("boss_flag_config")
+    assert area_boss_goal.AREA_BOSS_GOAL_CONFIG_ROM_OFFSET == p.extension_offset("area_boss_goal_config")
     assert completion.FULL_COMPLETION_MARKER_OFFSET == p.extension_offset("full_completion_info")
     assert completion.PHYSICAL_SAVE_ADDRESS == p.ewram_addr("world_props_saved_checks")
     assert conditional_routes.CandyFuseContract.ROM_OFFSET == p.extension_offset("candy912_config")
@@ -477,7 +632,7 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     assert client._ROOM_PROPS_ROM_BASE == p.table_offset("room_props_offset")
 
     # enemy_health_scaling.py is Git-blob SHA-pinned in immutable evidence tests;
-    # cross-check that its constants stay aligned with rom_profiles/usa.json.
+    # cross-check that its constants stay aligned with rom_profiles/us.json.
     assert enemy_health_scaling.REGULAR_ENEMY_METER_TABLE_OFFSET == p.table_offset(
         "regular_enemy_meter_table_offset"
     )
@@ -561,9 +716,15 @@ def test_rom_profile_packaged_zip_fallback_uses_package_anchor(
 
     monkeypatch.setattr(rom_profile, "__file__", str(tmp_path / "kirbyam.apworld/kirbyam/rom_profile.py"))
     monkeypatch.setattr(resources, "files", package_only_files)
-    assert {"usa", "eu"} <= set(rom_profile.available_rom_profiles())
-    loaded = rom_profile.load_rom_profile("usa")
+    assert {"us", "eu", "us-vc", "eu-vc", "jp-rev1"} <= set(rom_profile.available_rom_profiles())
+    loaded = rom_profile.load_rom_profile("us")
     assert loaded.provenance == rom_profile.DEFAULT_ROM_PROFILE.provenance
+    loaded_us_vc = rom_profile.load_rom_profile("us-vc")
+    assert loaded_us_vc.inherits == "us"
+    assert loaded_us_vc.linker == loaded.linker
+    loaded_eu_vc = rom_profile.load_rom_profile("eu-vc")
+    assert loaded_eu_vc.inherits == "eu"
+    assert loaded_eu_vc.base_region == "eu"
 
 
 def test_create_dummy_rom_uses_default_profile() -> None:
@@ -590,7 +751,7 @@ def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> N
         0x09000000,
     }
     runtime_modules = (
-        "capture_the_flag.py",
+        "area_boss_goal.py",
         "client.py",
         "completion.py",
         "conditional_routes.py",
@@ -608,6 +769,7 @@ def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> N
         "reward_art_config.py",
         "reward_art_types.py",
         "rom.py",
+        "room_transition_rom.py",
         "traversal.py",
         "vitality.py",
     )

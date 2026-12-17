@@ -31,12 +31,19 @@ def test_transition_portals_schema_and_safety() -> None:
     assert payload["schema"] == 1
     assert payload["rom_sha1"] == "274b102b6d940f46861a92b4e65f89a51815c12c"
     assert payload["eu_sha1"] == "6f478a455383a2a12378f292581dfd7300300700"
+    from worlds.kirbyam.rom_profile import available_rom_profiles, load_rom_profile
+    assert payload.get("verified_rom_sha1s") == {
+        region: load_rom_profile(region).provenance.sha1
+        for region in available_rom_profiles()
+    }
 
     portals = payload["portals"]
     assert len(portals) == 539
 
     by_id = {p["portal_id"]: p for p in portals}
     assert len(by_id) == len(portals), "Duplicate portal_id found"
+    assert by_id["P_174_173"]["vanilla_dest_region"] == "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER"
+    assert by_id["P_174_173_2"]["vanilla_dest_region"] == "REGION_RAINBOW_ROUTE/ROOM_1_18"
 
     counts: dict[str, int] = {}
     for p in portals:

@@ -4,14 +4,13 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from functools import lru_cache
-import json
-from pathlib import Path
 from typing import Any, Iterable, TYPE_CHECKING
 
 from BaseClasses import Region
 
 from .area_keys import AREA_KEY_LABEL_BY_AREA_ID, area_id_from_region_key
-from .data import LocationCategory, data as kirby_data
+from .data import LocationCategory, data as kirby_data, format_region_label, load_json_data
+from .starting_mirror import STARTING_MIRROR_ENTRANCE, STARTING_MIRROR_ITEM
 from .traversal import (
     ADVANCED_ONLY_ABILITIES,
     CAPABILITY_ABILITIES,
@@ -35,8 +34,6 @@ from .traversal_data import (
 
 if TYPE_CHECKING:
     from . import KirbyAmWorld
-
-_SOURCE_INVENTORY_PATH = Path(__file__).resolve().parent / "data" / "ability_source_inventory.json"
 
 # Capabilities tied to specific intra-room physical projectiles/payloads/resets or
 # fixed Central Master chains; never synthesized as arbitrary cross-room carry witnesses.
@@ -110,6 +107,7 @@ class DynamicTraversalBundle:
     graphs_by_target: dict[str, tuple[TraversalGraph, ...]]
     advanced: bool
     area_keys: bool
+    live_room_edges: frozenset[tuple[int, int]] = frozenset()
 
     def graphs_for_target(
         self,
@@ -155,13 +153,24 @@ class DynamicTraversalBundle:
                 enforce_carry_limit=False,
             )
         row = room_traversal_target("switch_533_room16")
-        if self.target_satisfied(row["id"], policy, gating=False, retries=False, enforce_carry_limit=False):
+        if self.target_satisfied(row["id"], policy, gating=False, retries=True, enforce_carry_limit=False):
             return True
-        return any(
-            graph_succeeds(g, policy, graph_items(g), False, retries=False, enforce_carry_limit=False)
-            for g in mode_scoped_graphs(row, policy)
-            if target_applies(row, policy)
-        )
+        if not target_applies(row, policy):
+            return False
+        for g in mode_scoped_graphs(row, policy, area_keys=self.area_keys):
+            if self.live_room_edges and not (
+                _is_single_room_graph(g, row["native_room"])
+                or _vanilla_graph_matches_live(g, self.live_room_edges)
+            ):
+                continue
+            retries = (
+                policy.mode == 2
+                and bool(policy.statue_mask)
+                and any(p.renewable for p in g.placements)
+            )
+            if graph_succeeds(g, policy, graph_items(g), False, retries=retries, enforce_carry_limit=False):
+                return True
+        return False
 
     def has_empty_unconditional_target(
         self,
@@ -233,7 +242,7 @@ def region_native_room_map() -> dict[str, int]:
     """Return mapping from every AP region/subregion name to its native GBA room ID."""
     from .room_randomizer import load_transition_portals
 
-    inv = json.loads(_SOURCE_INVENTORY_PATH.read_text(encoding="utf-8"))
+    inv = load_json_data("ability_source_inventory.json")
     mapping: dict[str, int] = {
         "REGION_COPY_ABILITY_ROOM/MAIN": 970,
         "REGION_DIMENSION_MIRROR/MAIN": 909,
@@ -536,12 +545,17 @@ def build_dynamic_traversal(
     for src in origins:
         origins_by_region[src.region].append(src)
 
+    key_by_name = getattr(world, "_region_key_by_name", {})
+    regions_by_key = getattr(world, "_regions_by_key", None)
+    if not isinstance(regions_by_key, dict):
+        regions_by_key = {key_by_name.get(k, k): v for k, v in regions.items()}
+
     # Build reverse adjacency across the live post-ER graph + live native room edges.
     live_room_edges: set[tuple[int, int]] = set()
     # dst_region -> list[(src_region, items, is_room_transition, intra_cap)]
     rev_adj: dict[str, list[tuple[str, frozenset[str], bool, str | None]]] = defaultdict(list)
 
-    for src_name, src_reg in regions.items():
+    for src_name, src_reg in regions_by_key.items():
         if src_name == "REGION_CENTRAL_RETURN":
             continue
         src_room = nat_map.get(src_name)
@@ -549,8 +563,8 @@ def build_dynamic_traversal(
             dst_reg = ex.connected_region
             if dst_reg is None:
                 continue
-            dst_name = dst_reg.name
-            if dst_name == "REGION_CENTRAL_RETURN" or "__PHONE_RETURN" in ex.name:
+            dst_name = key_by_name.get(dst_reg.name, dst_reg.name)
+            if dst_name == "REGION_CENTRAL_RETURN" or "(Phone L)" in ex.name or "__PHONE_RETURN" in ex.name:
                 continue
             dst_room = nat_map.get(dst_name)
             if src_room is not None and dst_room is not None and src_room != dst_room:
@@ -559,10 +573,11 @@ def build_dynamic_traversal(
             # Only walk reverse BFS over exits whose vanilla/structural gate (before ER) is pure items or open,
             # OR intra-room 'metal' gates (so a carried metal-breaker like Hammer/Burning can chain metal blocks).
             if " [" in ex.name:
-                base_target = ex.name.split(" -> ", 1)[1].rsplit(" [", 1)[0]
-                lookup_key = (src_name, base_target)
+                base_target_label = ex.name.split(" -> ", 1)[1].rsplit(" [", 1)[0]
+                lookup_key = (src_name, key_by_name.get(base_target_label, base_target_label))
             elif " -> " in ex.name:
-                lookup_key = (src_name, ex.name.split(" -> ", 1)[1])
+                target_label = ex.name.split(" -> ", 1)[1]
+                lookup_key = (src_name, key_by_name.get(target_label, target_label))
             else:
                 lookup_key = (src_name, dst_name)
             edge_spec = static_edge_items.get(lookup_key, (frozenset(), None))
@@ -579,8 +594,8 @@ def build_dynamic_traversal(
                         eff_items.add(key_name)
 
             # Random Starting Mirror gates CENTRAL_CIRCLE -> ROOM_1_01 when enabled
-            if world.options.random_starting_mirror.value and ex.name == "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_RAINBOW_ROUTE/ROOM_1_01":
-                eff_items.add("Rainbow Route - Starting Mirror")
+            if world.options.random_starting_mirror.value and ex.name == STARTING_MIRROR_ENTRANCE:
+                eff_items.add(STARTING_MIRROR_ITEM)
 
             is_rt = src_room is not None and dst_room is not None and src_room != dst_room
             rev_adj[dst_name].append((src_name, frozenset(eff_items), is_rt, intra_cap))
@@ -612,7 +627,7 @@ def build_dynamic_traversal(
             if advanced or not sp.advanced_only
         ]
         action_room = nat_map.get(target_reg, target_room)
-        if specs and target_reg in regions:
+        if specs and target_reg in regions_by_key:
             synthesized = _synthesize_carry_graphs(
                 target_region=target_reg,
                 target_room=action_room,
@@ -637,6 +652,7 @@ def build_dynamic_traversal(
         graphs_by_target=graphs_by_target,
         advanced=advanced,
         area_keys=area_keys,
+        live_room_edges=frozenset(live_room_edges),
     )
     world._dynamic_traversal_bundle = bundle  # type: ignore[attr-defined]
     return bundle
@@ -690,7 +706,7 @@ def _synthesize_carry_graphs(
         broken = False
         while cursor != target_region:
             step = next_step.get(cursor)
-            if step is None or len(path_regs) > 32:
+            if step is None or len(path_regs) > carry_limit:
                 broken = True
                 break
             nxt, e_items, is_rt, intra_cap = step
@@ -706,21 +722,45 @@ def _synthesize_carry_graphs(
         if best_hops[orig_reg] == 0 and len(path_regs) == 1:
             continue
 
-        nodes = tuple(
-            Node(f"dyn_{i}", int(nat_map.get(reg_name, target_room)))
-            for i, reg_name in enumerate(path_regs)
-        ) + (Node("dyn_done", target_room),)
-
-        carry_routes = tuple(
-            Route(
-                source=f"dyn_{i}",
-                target=f"dyn_{i + 1}",
-                capability=intra_cap,
-                items=e_items,
-                room_transition=is_rt,
-            )
-            for i, (e_items, is_rt, intra_cap) in enumerate(path_edges)
-        )
+        node_rooms = [int(nat_map.get(reg_name, target_room)) for reg_name in path_regs]
+        nodes_list: list[Node] = [
+            Node(f"dyn_{i}", node_rooms[i])
+            for i in range(len(path_regs))
+        ]
+        carry_routes_list: list[Route] = []
+        for i, (e_items, is_rt, intra_cap) in enumerate(path_edges):
+            if intra_cap is not None and (is_rt or node_rooms[i] != node_rooms[i + 1]):
+                clear_key = f"dyn_{i}_clear"
+                nodes_list.append(Node(clear_key, node_rooms[i]))
+                carry_routes_list.append(
+                    Route(
+                        source=f"dyn_{i}",
+                        target=clear_key,
+                        capability=intra_cap,
+                        room_transition=False,
+                    )
+                )
+                carry_routes_list.append(
+                    Route(
+                        source=clear_key,
+                        target=f"dyn_{i + 1}",
+                        capability=None,
+                        items=e_items,
+                        room_transition=is_rt,
+                    )
+                )
+            else:
+                carry_routes_list.append(
+                    Route(
+                        source=f"dyn_{i}",
+                        target=f"dyn_{i + 1}",
+                        capability=intra_cap,
+                        items=e_items,
+                        room_transition=is_rt,
+                    )
+                )
+        nodes = tuple(nodes_list) + (Node("dyn_done", target_room),)
+        carry_routes = tuple(carry_routes_list)
         needed_path_caps = {cap for _, _, cap in path_edges if cap is not None}
 
         last_node_key = f"dyn_{len(path_regs) - 1}"

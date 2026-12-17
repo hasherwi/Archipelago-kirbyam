@@ -30,14 +30,14 @@ def test_carrot_wall_separates_both_arrival_directions(entry):
     assert not regions[MAIN + '__ROOM_CHECK'].exits
     assert regions[CHUTE].can_reach(state) is (entry == ARRIVAL)
     assert regions[MAIN].can_reach(state) is (entry == HUB)
-    state.collect(world.create_item('Carrot Castle 5-05 - Lever Wall'), prevent_sweep=True)
+    state.collect(world.create_item('Carrot Castle Room 05 - Lever Wall'), prevent_sweep=True)
     assert all(regions[name].can_reach(state) for name in names)
 
 
 def test_carrot_lever_credit_stays_outside_chute_pocket():
     assert not data.regions[CHUTE].events
     assert not data.regions[CHUTE].locations
-    assert any(event.name == 'Activate Lever - Carrot Castle 5-05'
+    assert any(event.name == 'Activate Lever - Carrot Castle Room 05'
                for event in data.regions[MAIN].events)
     assert CHUTE in data.regions[ARRIVAL].exits
     assert MAIN not in data.regions[ARRIVAL].exits

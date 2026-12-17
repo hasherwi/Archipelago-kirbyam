@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from BaseClasses import CollectionState
 
-from ..data import data, load_json_data
+from ..data import data, format_region_label, load_json_data
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_metal_goal2 import simulate_burning_gating
@@ -96,23 +96,24 @@ def test_entry_sides_do_not_grant_lower_source_or_duplicate_room_check(
     multiworld = world.multiworld
     # Isolate this physical room so unrelated external loops cannot mask a bad
     # internal direction. The actual installed traversal rules remain intact.
+    formatted_sides = {format_region_label(side): side for side in SIDES}
     for side in SIDES:
-        region = multiworld.get_region(side, 1)
+        region = multiworld.get_region(format_region_label(side), 1)
         region.exits = [edge for edge in region.exits
-                        if edge.connected_region and edge.connected_region.name in SIDES]
+                        if edge.connected_region and edge.connected_region.name in formatted_sides]
     menu = multiworld.get_region("Menu", 1)
     menu.exits.clear()
-    menu.connect(multiworld.get_region(start, 1))
+    menu.connect(multiworld.get_region(format_region_label(start), 1))
     state = CollectionState(multiworld)
     while state.has("Burning Ability", 1):
         state.remove(world.create_item("Burning Ability"))
-    assert {side for side in SIDES if state.can_reach_region(side, 1)} == without_burning
+    assert {side for side in SIDES if state.can_reach_region(format_region_label(side), 1)} == without_burning
     checks = [location for location in multiworld.get_locations(1) if location.address == 3961020]
-    assert len(checks) == 1 and checks[0].parent_region.name == CHECK
+    assert len(checks) == 1 and checks[0].parent_region.name == format_region_label(CHECK)
     assert checks[0].can_reach(state)
-    assert not multiworld.get_region(CHECK, 1).exits
+    assert not multiworld.get_region(format_region_label(CHECK), 1).exits
     state.collect(world.create_item("Burning Ability"), prevent_sweep=True)
-    assert all(state.can_reach_region(side, 1) for side in SIDES)
+    assert all(state.can_reach_region(format_region_label(side), 1) for side in SIDES)
 
 
 def test_native_incoming_overrides_and_unaccepted_door_boundaries() -> None:
@@ -194,12 +195,12 @@ def test_west_statue_smash_generation_and_tracker(monkeypatch, tmp_path, gating,
             owned = frozenset({"Smash Ability"})
             assert graph.evaluate(policy, owned, bool(gating), advanced_logic=False).reaches(target)
             # Inventory and even the far side cannot bootstrap the west statue.
-            reachable = {LOWER, INNER, EAST}
+            reachable = {format_region_label(region) for region in (LOWER, INNER, EAST)}
             control = SimpleNamespace(has=lambda item, _: item in owned,
                                       can_reach_region=lambda region, _: region in reachable)
             route = witness_access_rule(kirby, policy, (graph,), bool(gating), retries=True, advanced=False)
             assert not route(control)
-            reachable.add(graph.access_region)
+            reachable.add(format_region_label(graph.access_region))
             assert route(control)
             assert graph.evaluate(policy, frozenset(), bool(gating), advanced_logic=False).reaches(target) is (not gating)
             stock = SourcePolicy({"mode": 0})

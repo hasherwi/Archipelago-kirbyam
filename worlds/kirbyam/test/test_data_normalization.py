@@ -26,11 +26,19 @@ def test_normalize_gba_rom_address_passthrough_for_non_mapped_values() -> None:
 @pytest.mark.parametrize(
     "region_key, expected_label",
     [
-        ("REGION_MOONLIGHT_MANSION/ROOM_2_BOSS", "Area 2 - Boss Room"),
-        ("REGION_MOONLIGHT_MANSION/ROOM_2_HUB", "Area 2 - Hub Room"),
-        ("REGION_RAINBOW_ROUTE/ROOM_1_HUB_3", "Area 1 - Hub Room 3"),
-        ("REGION_MOONLIGHT_MANSION/ROOM_2_18", "REGION_MOONLIGHT_MANSION/ROOM_2_18"),
-        ("REGION_MOONLIGHT_MANSION/MAIN", "REGION_MOONLIGHT_MANSION/MAIN"),
+        ("REGION_MOONLIGHT_MANSION/ROOM_2_BOSS", "Moonlight Mansion - Boss Room"),
+        ("REGION_MOONLIGHT_MANSION/ROOM_2_HUB", "Moonlight Mansion - Hub Room"),
+        ("REGION_RAINBOW_ROUTE/ROOM_1_HUB_1", "Rainbow Route - Hub Room - East"),
+        ("REGION_RAINBOW_ROUTE/ROOM_1_HUB_2", "Rainbow Route - Hub Room - South"),
+        ("REGION_RAINBOW_ROUTE/ROOM_1_HUB_3", "Rainbow Route - Hub Room - West"),
+        ("REGION_RAINBOW_ROUTE/ROOM_1_HUB_4", "Rainbow Route - Hub Room - North"),
+        ("REGION_CABBAGE_CAVERN/ROOM_3_HUB_1", "Cabbage Cavern - Hub Room - East"),
+        ("REGION_CABBAGE_CAVERN/ROOM_3_HUB_2", "Cabbage Cavern - Hub Room - Center"),
+        ("REGION_CABBAGE_CAVERN/ROOM_3_HUB_3", "Cabbage Cavern - Hub Room - West"),
+        ("REGION_PEPPERMINT_PALACE/ROOM_7_HUB_1", "Peppermint Palace - Hub Room - East"),
+        ("REGION_PEPPERMINT_PALACE/ROOM_7_HUB_2", "Peppermint Palace - Hub Room - West"),
+        ("REGION_MOONLIGHT_MANSION/ROOM_2_18", "Moonlight Mansion - Room 18"),
+        ("REGION_MOONLIGHT_MANSION/MAIN", "Moonlight Mansion"),
     ],
 )
 def test_format_room_region_label(region_key: str, expected_label: str) -> None:

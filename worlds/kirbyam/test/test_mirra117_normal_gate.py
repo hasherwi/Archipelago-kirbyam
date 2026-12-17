@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
+from ..data import format_region_label
 from ..traversal_data import room_traversal_graph, has_graph_access
 from .test_traversal import policy
 TARGET='mirra_117_carrot'
@@ -36,7 +37,7 @@ def test_access_is_independent_upper_room():
     graph=room_traversal_graph(TARGET,'normal_upper_entry')
     assert graph.access_region==ACCESS
     for allowed in (False,True):
-        state=SimpleNamespace(can_reach_region=lambda name,player:allowed and name==ACCESS)
+        state=SimpleNamespace(can_reach_region=lambda name,player:allowed and name==format_region_label(ACCESS))
         assert has_graph_access(SimpleNamespace(player=1),state,graph)==allowed
 
 def test_native_positive_control_and_deaths():
@@ -57,14 +58,15 @@ def test_native_positive_control_and_deaths():
 def test_installed_rule_preserves_key_and_needs_upper_access(monkeypatch,keys):
     from BaseClasses import CollectionState
     from .. import rules
+    from ..data import format_entrance_label, format_region_label
     from .test_mini_traversal import make_world
     world=make_world(0,1,area_keys=int(keys))
-    entrance=world.multiworld.get_entrance('REGION_RAINBOW_ROUTE/ROOM_1_24 -> REGION_CARROT_CASTLE/ROOM_5_02',1)
+    entrance=world.multiworld.get_entrance(format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_24', 'REGION_CARROT_CASTLE/ROOM_5_02'),1)
     state=CollectionState(world.multiworld)
     monkeypatch.setattr(rules,'_allow_pending_ability_gate',lambda *a:pytest.fail('pending fallback'))
     monkeypatch.setattr(state,'can_reach_region',lambda name,player:False)
     assert not entrance.access_rule(state)
-    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==ACCESS)
+    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==format_region_label(ACCESS))
     assert entrance.access_rule(state) is (not keys)
     if keys:
         state.collect(world.create_item(rules.AREA_KEY_LABEL_BY_AREA_ID[5]),prevent_sweep=True)

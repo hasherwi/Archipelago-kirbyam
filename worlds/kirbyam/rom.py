@@ -27,8 +27,12 @@ import bsdiff4  # type: ignore[import-untyped]
 from settings import get_settings
 from worlds.Files import APPatchExtension, APProcedurePatch, APTokenMixin, APTokenTypes
 
+from .area_boss_goal import (
+    AREA_BOSS_GOAL_CONFIG_OFF,
+    AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,
+    encode_area_boss_goal_config,
+)
 from .conditional_routes import CANDY_FUSE as candy912_fuse
-from .capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET, boss_flag_config
 from .colors import encode_color_config
 from .data import data
 from .enemy_ability_data import (
@@ -71,7 +75,7 @@ from .retain_ability import (
     RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET, retain_ability_config_bytes,
 )
 from .reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET, build_reward_art_config
-from .room_transition_rom import ROOM_TRANSITIONS_FILE, apply_room_transitions_to_rom
+from .room_transition_rom import ROOM_RANDO_CONFIG_OFF, ROOM_TRANSITIONS_FILE, apply_room_transitions_to_rom
 from .rom_profile import (
     DEFAULT_ROM_PROFILE,
     RomProfile,
@@ -126,7 +130,8 @@ def _detect_base_rom_profile(rom: bytes) -> RomProfile:
         profile = detect_rom_profile_from_bytes(rom)
     if profile is None:
         raise ValueError(
-            "Unsupported KirbyAM base ROM; expected a supported North American (B8KE) or European (B8KP) ROM."
+            "Unsupported KirbyAM base ROM; expected a supported North American (B8KE) retail/VC, "
+            "European (B8KP) retail/VC, or Japanese Rev 1 (B8KJ v1) ROM."
         )
     return profile
 
@@ -179,7 +184,7 @@ def _scale_meter_coefficients_at(
 
 def _scale_enemy_health_tables_for_profile(rom: bytes, percent: int, profile: RomProfile) -> bytes:
     """Scale native enemy HP and meter tables at the offsets declared by *profile*."""
-    if profile.region == DEFAULT_ROM_PROFILE.region:
+    if profile.base_region == DEFAULT_ROM_PROFILE.region:
         return scale_enemy_health_tables(rom, percent)
 
     scale_hp_value(1, percent)
@@ -243,7 +248,7 @@ def _scale_enemy_health_tables_for_profile(rom: bytes, percent: int, profile: Ro
 
 def _translate_canonical_offset(offset: int, length: int, profile: RomProfile) -> int:
     """Relocate a canonical USA token span onto *profile*, failing closed on unmapped writes."""
-    if profile.region == DEFAULT_ROM_PROFILE.region:
+    if profile.base_region == DEFAULT_ROM_PROFILE.region:
         return offset
     if length <= 0:
         raise ValueError(f"Token length must be positive when relocating 0x{offset:06X}")
@@ -336,7 +341,13 @@ class KirbyAmPatchExtension(APPatchExtension):
             ) from exc
         patched = bytes(bsdiff4.patch(rom, patch_bytes))
         post_profile = detect_rom_profile_from_bytes(patched)
-        if post_profile != profile:
+        if (
+            post_profile is None
+            or post_profile.base_region != profile.base_region
+            or post_profile.provenance.game_code != profile.provenance.game_code
+            or post_profile.provenance.maker_code != profile.provenance.maker_code
+            or post_profile.provenance.software_version != profile.provenance.software_version
+        ):
             raise ValueError(
                 f"Base patch '{member}' produced an incompatible ROM header for region '{profile.region}'."
             )
@@ -346,7 +357,7 @@ class KirbyAmPatchExtension(APPatchExtension):
     def apply_tokens(caller: APProcedurePatch, rom: bytes, token_file: str) -> bytes:
         """Apply token writes, relocating canonical USA offsets when patching another region."""
         profile = _resolve_rom_profile(rom)
-        if profile.region == DEFAULT_ROM_PROFILE.region:
+        if profile.base_region == DEFAULT_ROM_PROFILE.region:
             return APPatchExtension.apply_tokens(caller, rom, token_file)
 
         token_data = caller.get_file(token_file)
@@ -451,6 +462,24 @@ class KirbyAmPatchExtension(APPatchExtension):
         offset = profile.extension_offset("retain_ability_config")
         if rom[offset:offset + 4] != RETAIN_ABILITY_CONFIG_OFF:
             raise ValueError("Retain Ability on Hit config marker missing from base patch; rebuild the base patch")
+        return rom
+
+    @staticmethod
+    def validate_area_boss_goal_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Area Boss Goal ABI."""
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("area_boss_goal_config")
+        if rom[offset:offset + 4] != AREA_BOSS_GOAL_CONFIG_OFF:
+            raise ValueError("Area Boss goal config marker missing from base patch; rebuild the base patch")
+        return rom
+
+    @staticmethod
+    def validate_room_rando_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Room Transition Randomizer ABI."""
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("room_rando_config")
+        if rom[offset:offset + len(ROOM_RANDO_CONFIG_OFF)] != ROOM_RANDO_CONFIG_OFF:
+            raise ValueError("Room transition config marker missing from base patch; rebuild the base patch")
         return rom
 
     @staticmethod
@@ -570,6 +599,8 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_statue_seed_base", []),
         ("validate_candy912_fuse_base", []),
         ("validate_retain_ability_base", []),
+        ("validate_area_boss_goal_base", []),
+        ("validate_room_rando_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
@@ -633,8 +664,6 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
                  filled_locations: Iterable["Location"] = ()) -> None:
     from .phone_traversal import validate_phone_profile
     validate_phone_profile(world, require_policy=True)
-    from .conditional_routes import YellowCupidContract
-    YellowCupidContract.validate_profile(world)
     config = PHONE_ENABLED_CONFIG
     patch.write_file(PHONE_CONFIG_FILE, config)
     patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, config[8:])
@@ -658,9 +687,25 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
         health_multiplier.to_bytes(2, "little"),
     )
 
-    flag_config = boss_flag_config(getattr(world, "_flag_location_id", None))
-    if flag_config is not None:
-        patch.write_token(APTokenTypes.WRITE, BOSS_FLAG_CONFIG_ROM_OFFSET, flag_config)
+    goal_option = getattr(world.options, "goal", 0)
+    goal_value = int(getattr(goal_option, "value", goal_option))
+    require_dark_mind_opt = getattr(world.options, "require_dark_mind", True)
+    require_dark_mind = bool(getattr(require_dark_mind_opt, "value", require_dark_mind_opt))
+    req_bosses_opt = getattr(world.options, "required_area_bosses", 3)
+    req_bosses = int(getattr(req_bosses_opt, "value", req_bosses_opt))
+    configured_key = getattr(world, "_resolved_configured_area_boss_goal_key", None)
+    if configured_key is None and hasattr(world, "_get_resolved_configured_area_boss_goal_key"):
+        configured_key = world._get_resolved_configured_area_boss_goal_key()
+    patch.write_token(
+        APTokenTypes.WRITE,
+        AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,
+        encode_area_boss_goal_config(
+            goal_value,
+            require_dark_mind=require_dark_mind,
+            configured_boss_key=configured_key,
+            required_area_bosses=req_bosses,
+        ),
+    )
 
     # Only write the auth token if a ROM address has been configured.
     # The injected base patch is expected to reserve 16 bytes for this.

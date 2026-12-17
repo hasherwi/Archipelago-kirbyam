@@ -13,7 +13,7 @@ from .support.source_policy import set_rule_test_policy
 from .support.cabbage_statues import statue_alternative_available, chocolate_policy_applies, finite_doo_graphs
 from .support import source_policy as permission_probe
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import Position, SourcePolicy
 from ..master_source import CENTRAL_RETURN_EVENT
@@ -145,19 +145,19 @@ def test_actual_world_binds_only_chest_and_preserves_progression(
                        ability_randomization_statues=statues, room_sanity=room_sanity,
                        ability_randomization_no_ability_weight=0)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     item = world.create_item('Parasol Ability')
     assert 'Parasol' in GATEABLE_ENEMY_COPY_ABILITIES
     assert item.classification == (ItemClassification.progression if gating and minor_chests
                                    else ItemClassification.useful)
     if minor_chests:
         chest = world.multiworld.get_location(data.locations[CHEST].label, 1)
-        assert chest.address == 3960511 and chest.parent_region.name == OWNER
+        assert chest.address == 3960511 and chest.parent_region.name == format_region_label(OWNER)
         assert not chest.access_rule(state)
         state.collect(item, prevent_sweep=True)
         assert not chest.access_rule(state)  # Permission does not supply Hub2 access.
         state.remove(item)
-        state.can_reach_region = lambda name, player: name == UPSTREAM
+        state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
         assert chest.access_rule(state) is (not gating or statue_alternative_available(world, state))
         for wrong in ('Beam Ability', 'Smash Ability', 'Fire Ability', 'Missile Ability'):
             state.collect(world.create_item(wrong), prevent_sweep=True)
@@ -170,14 +170,14 @@ def test_actual_world_binds_only_chest_and_preserves_progression(
     else:
         with pytest.raises(KeyError):
             world.multiworld.get_location(data.locations[CHEST].label, 1)
-    state.can_reach_region = lambda name, player: name == OWNER
-    owner = world.multiworld.get_region(OWNER, 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
+    owner = world.multiworld.get_region(format_region_label(OWNER), 1)
     assert all(exit.access_rule(state) for exit in owner.exits)
     room_checks = [loc for loc in owner.locations if loc.address != 3960511]
     assert len(room_checks) == room_sanity
     assert all(loc.access_rule(state) for loc in room_checks)
     area = world.multiworld.get_entrance(
-        'REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04', 1)
+        format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER', 'REGION_CABBAGE_CAVERN/ROOM_3_04'), 1)
     assert area.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Cabbage Cavern - Area Key'), prevent_sweep=True)
     assert area.access_rule(state)
@@ -193,12 +193,12 @@ def test_actual_world_uncertain_enemy_policies_use_native_statues(monkeypatch, m
     assert world.create_item('Parasol Ability').classification == (
         ItemClassification.progression if gating and ability == 'Parasol' else ItemClassification.useful)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     assert not chest.access_rule(state)
     for name in ('Beam', 'Smash', 'Fire', 'Missile', 'Parasol', 'Spark', 'Ice', 'Sword', 'Fighter', 'UFO'):
         state.collect(world.create_item(f'{name} Ability'), prevent_sweep=True)
     assert not chest.access_rule(state)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert chest.access_rule(state)
     state.remove(world.create_item('Parasol Ability'))
     assert chest.access_rule(state)  # Native Spark/Fighter permissions are still owned.
@@ -226,7 +226,7 @@ def test_full_seed29_fill_uses_actual_policy_and_progression(tmp_path, monkeypat
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     world = multiworld.worlds[1]
     state = CollectionState(multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     chest = multiworld.get_location(data.locations[CHEST].label, 1)
     assert chest.access_rule(state) is (not gating or statue_alternative_available(world, state))
     state.collect(world.create_item('Parasol Ability'), prevent_sweep=True)
@@ -284,9 +284,9 @@ def test_full_seed29_start_inventory_is_reconciled_after_regions(
             multiworld.get_location(data.locations[CHEST].label, 1)
         return
     chest = multiworld.get_location(data.locations[CHEST].label, 1)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     assert not chest.access_rule(state)  # Starting permission still does not equip or supply Hub2.
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert chest.access_rule(state)
     for item in starting:
         state.remove(item)

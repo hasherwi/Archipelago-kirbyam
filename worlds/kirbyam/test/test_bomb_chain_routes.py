@@ -46,11 +46,11 @@ def test_mansion_11_machine_does_not_replace_the_ap_lever_wall_item() -> None:
 
     state = cast(CollectionState, SimpleNamespace(has=has))
     assert not evaluate_room_logic_requirement(requirement, state, 1)
-    owned.add("Activate Lever - Moonlight Mansion 2-11")
+    owned.add("Activate Lever - Moonlight Mansion Room 11")
     assert not evaluate_room_logic_requirement(requirement, state, 1)
-    owned.add("Moonlight Mansion 2-11 - Lever Wall")
+    owned.add("Moonlight Mansion Room 11 - Lever Wall")
     assert evaluate_room_logic_requirement(requirement, state, 1)
-    assert set(queried) == {("Moonlight Mansion 2-11 - Lever Wall", 1)}
+    assert set(queried) == {("Moonlight Mansion Room 11 - Lever Wall", 1)}
 
 
 @pytest.mark.parametrize("source,target", [

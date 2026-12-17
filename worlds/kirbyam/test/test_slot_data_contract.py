@@ -9,13 +9,11 @@ from unittest.mock import Mock
 import pytest
 
 from .. import KirbyAmWorld
-from ..capture_the_flag import FLAG_SLOT_KEY, LOCATION_NAMES
 from ..conditional_routes import CANDY_FUSE
 from ..options import Goal
 
 
 CANDY912_FUSE_SLOT_KEY = CANDY_FUSE.SLOT_KEY
-_FLAG_TEST_LOCATION_ID = min(LOCATION_NAMES)
 
 PROTOCOL_PATH = Path(__file__).resolve().parents[1] / "PROTOCOL.md"
 _DOC_SLOT_DATA_HEADER = "`slot_data` currently includes:"
@@ -52,6 +50,8 @@ def _emit_slot_data_for_contract_test(
         "goal": goal,
         "configured_area_boss": 7,
         "required_area_bosses": 3,
+        "require_dark_mind": True,
+        "required_goal_rooms": 8,
         "shards": 2,
         "start_with_all_maps": False,
         "retain_ability_on_hit": False,
@@ -73,13 +73,24 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_no_ability_weight": 55,
         "ability_randomization_statues": False,
         "room_sanity": False,
+        "experimental_room_transition_randomization": 0,
+        "experimental_room_transition_hub_mirrors": False,
+        "experimental_room_transition_bosses": 0,
+        "experimental_room_transition_warp_stars": True,
+        "experimental_room_transition_cannons": False,
     }
 
-    for key in ("ability_randomization_mode", "ability_gating", "minimum_health", "maximum_health", "enemy_health_multiplier", "room_sanity"):
+    for key in (
+        "ability_randomization_mode",
+        "ability_gating",
+        "minimum_health",
+        "maximum_health",
+        "enemy_health_multiplier",
+        "room_sanity",
+    ):
         setattr(options, key, Mock(value=int(options.as_dict.return_value[key])))
     world.options = options
     world._candy912_linked_west_fuse = linked_candy_fuse
-    world._flag_location_id = _FLAG_TEST_LOCATION_ID if goal == Goal.option_capture_the_flag else None
     world._resolved_starting_kirby_color_id = 7
     world._resolved_starting_kirby_color_name = "Sapphire"
     world._resolved_configured_area_boss_goal_key = "BOSS_DEFEAT_3"
@@ -89,12 +100,13 @@ def _emit_slot_data_for_contract_test(
         random.Random(1086), 1, True, False,
         include_passive_enemies=False, no_ability_weight=55)
 
-
     slot_data = KirbyAmWorld.fill_slot_data(world)
     options.as_dict.assert_called_once_with(
         "goal",
+        "require_dark_mind",
         "configured_area_boss",
         "required_area_bosses",
+        "required_goal_rooms",
         "shards",
         "start_with_all_maps",
         "retain_ability_on_hit",
@@ -116,26 +128,36 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_no_ability_weight",
         "ability_randomization_statues",
         "room_sanity",
+        "experimental_room_transition_randomization",
+        "experimental_room_transition_hub_mirrors",
+        "experimental_room_transition_bosses",
+        "experimental_room_transition_warp_stars",
+        "experimental_room_transition_cannons",
         toggles_as_bools=True,
     )
     return slot_data
 
 
-@pytest.mark.parametrize("goal", [Goal.option_dark_mind, Goal.option_full_completion, Goal.option_capture_the_flag])
+@pytest.mark.parametrize(
+    "goal",
+    [
+        Goal.option_dark_mind,
+        Goal.option_defeat_any_area_boss,
+        Goal.option_defeat_area_boss,
+        Goal.option_defeat_area_boss_count,
+        Goal.option_full_completion,
+        Goal.option_clear_goal_rooms,
+    ],
+)
 @pytest.mark.parametrize("linked_candy_fuse", [False, True])
 def test_protocol_slot_data_keys_match_emitted_slot_data_keys(goal: int, linked_candy_fuse: bool) -> None:
     keys = set(_documented_slot_data_keys())
     if goal != Goal.option_full_completion:
         keys.remove("full_completion_version")
-    if goal != Goal.option_capture_the_flag:
-        keys.remove(FLAG_SLOT_KEY)
     if not linked_candy_fuse:
         keys.remove(CANDY912_FUSE_SLOT_KEY)
+    keys.discard("room_transitions")
     slot_data = _emit_slot_data_for_contract_test(goal, linked_candy_fuse=linked_candy_fuse)
-    if goal == Goal.option_capture_the_flag:
-        assert slot_data[FLAG_SLOT_KEY] == _FLAG_TEST_LOCATION_ID
-    else:
-        assert FLAG_SLOT_KEY not in slot_data
     if linked_candy_fuse:
         assert slot_data[CANDY912_FUSE_SLOT_KEY] is True
     documented = sorted(keys)

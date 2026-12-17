@@ -37,15 +37,18 @@ class Goal(Choice):
     Determines what your goal is to consider the game beaten.
 
     - Dark Mind: Defeat Dark Mind and beat the game.
-    - 100% Game Completion: Explore all native completion rooms, open every chest,
-      activate every lever and Big Switch, obtain all shards and native unlocks,
+    - 100% Game Completion: Explore all vanilla completion rooms, open every chest,
+      activate every lever and Big Switch, obtain all shards and collection room items,
       and finish Dark Mind. Vitality ownership and Goal Games are not required.
-    - Capture the Flag: Complete one randomly selected check in your world.
-      Use /goal reveal in the KirbyAM client only if you want to spoil the location.
-    - Defeat Any Area Boss: Defeat any one eligible area boss.
-    - Defeat Area Boss: Defeat the area boss selected by `configured_area_boss`.
+    - Clear a Number of Goal Rooms: Clear any `required_goal_rooms` distinct
+      Goal Games.
+    - Defeat Any Area Boss: Defeat any one eligible area boss (and Dark Mind
+      when `require_dark_mind` is enabled).
+    - Defeat Area Boss: Defeat the area boss selected by `configured_area_boss`
+      (and Dark Mind when `require_dark_mind` is enabled).
       Set `configured_area_boss` to `random` to choose one boss at generation.
-    - Defeat a Number of Area Bosses: Defeat any `required_area_bosses` distinct area bosses.
+    - Defeat a Number of Area Bosses: Defeat any `required_area_bosses` distinct
+      area bosses (and Dark Mind when `require_dark_mind` is enabled).
     """
     display_name = "Goal"
     default = 0
@@ -55,7 +58,7 @@ class Goal(Choice):
     # Value 3 remains reserved for legacy hidden-area-boss seeds.
     option_defeat_area_boss_count = 4
     option_full_completion = 5
-    option_capture_the_flag = 6
+    option_clear_goal_rooms = 6
 
     @classmethod
     def get_option_name(cls, value: int) -> str:
@@ -63,6 +66,8 @@ class Goal(Choice):
             return "100% Game Completion"
         if value == cls.option_defeat_area_boss_count:
             return "Defeat a Number of Area Bosses"
+        if value == cls.option_clear_goal_rooms:
+            return "Clear a Number of Goal Rooms"
         return super().get_option_name(value)
 
 
@@ -106,6 +111,26 @@ class ConfiguredAreaBoss(Choice):
         return choice
 
 
+class RequireDarkMind(DefaultOnToggle):
+    """
+    Only applies when Goal is an Area Boss goal (`defeat_any_area_boss`,
+    `defeat_area_boss`, or `defeat_area_boss_count`); ignored by all other
+    goals (`dark_mind`, `full_completion`, and `clear_goal_rooms`).
+
+    - True (default): Area boss defeats are removed from the AP location check
+      pool (they remain required goal objectives), area bosses grant their
+      vanilla Mirror Shard rewards instead of randomized AP items, and all 8
+      Mirror Shards are removed from the AP item pool regardless of the
+      `shards` option. When the last required area boss is defeated, all
+      outstanding Mirror Shards are immediately granted so you can enter the
+      Dimension Mirror and defeat Dark Mind to complete your goal.
+    - False: Area boss defeats remain in the AP location check pool, Mirror
+      Shards remain in the item pool according to `shards`, and defeating the
+      required area boss(es) completes your goal immediately.
+    """
+    display_name = "Require Dark Mind (Area Boss goals only)"
+
+
 class RequiredAreaBosses(Range):
     """
     Only applies when Goal is set to Defeat a Number of Area Bosses
@@ -121,9 +146,27 @@ class RequiredAreaBosses(Range):
     default = 3
 
 
+class RequiredGoalRooms(Range):
+    """
+    Only applies when Goal is set to Clear a Number of Goal Rooms
+    (`clear_goal_rooms`).
+
+    Sets the number of unique Goal Games that must be completed (1 to 16).
+    """
+    display_name = "Required Goal Rooms (Clear a Number of Goal Rooms only)"
+    range_start = 1
+    range_end = 16
+    default = 8
+
+
 class RandomizeShards(Choice):
     """
-    Controls where Mirror Shards can appear.
+    Controls where Mirror Shards can appear for `dark_mind`, `full_completion`,
+    `clear_goal_rooms`, and Area Boss goals with `require_dark_mind: false`.
+
+    Ignored when Goal is an Area Boss goal with `require_dark_mind: true`:
+    area bosses keep their vanilla Mirror Shard rewards, boss defeats are not
+    location checks, and all 8 Mirror Shards are omitted from the item pool.
 
     - Vanilla: Each area's boss defeat location contains its matching shard.
     - Completely Random: Shards can appear from any location. Default.
@@ -136,16 +179,13 @@ class RandomizeShards(Choice):
 
 class AbilityRandomizationMode(Choice):
     """
-    Controls randomization of enemy-granted copy abilities.
+    Controls randomization of enemy copy abilities.
     If Copy Ability statue randomization is enabled, participating world statues inherit this mode.
 
-    - Off: Enemy copy abilities stay at native defaults. Default.
-    - Shuffled: Enemy types are remapped deterministically so all enemies of the
+    - Off: Enemy copy abilities are vanilla.
+    - Shuffled: Enemy copy abilities are randomized so all enemies of the
         same type grant the same ability.
-    - Completely Random: Eligible enemy ability grants are remapped independently
-        (deterministic per grant event). Newly generated seeds give the Mustard
-        Mountain Room 4-16 switch a 10-second release delay, allowing Normal Kirby
-        to cross without relying on a random ability grant.
+    - Completely Random: Eligible enemies copy abilities are completely randomized each time you swallow an enemy.
     """
     display_name = "Ability Randomization Mode"
     default = 0
@@ -185,7 +225,6 @@ class AbilityRandomizationPassiveEnemies(Toggle):
     When enabled, enemies that normally do not grant a copy ability can receive a
     randomized ability.
       Only applies when Ability Randomization Mode is not Off.
-      Enemy sources only. Copy Ability statues are not affected by this toggle.
 
       On by Default, but ability_randomization_mode is Off by Default.
     """
@@ -208,19 +247,6 @@ class AbilityRandomizationNoAbilityWeight(Range):
     This only affects enemies already included by the ability randomization mode and
     the boss/miniboss/passive-enemy toggles.
     Copy Ability statues are not affected; randomized Copy Ability statues always grant an ability.
-
-        You can set a custom percentage by adding a custom number as the subkey,
-        then supply the "percentage" chance for generation to roll that value.
-      For example:
-        25: 50
-    The above says you want 25% of ability granting enemies to provide no ability
-    instead of a copy ability, and 75% to provide a copy ability. Further,
-        25: 10
-        50: 10
-        75: 10
-            The above says you want generation to have equal chances of creating
-            worlds where 25%, 50%, and 75% of ability granting enemies provide no
-            ability instead of a copy ability.
     """
     display_name = "Ability Randomization: No Ability Weight"
     range_start = 0
@@ -232,11 +258,11 @@ class AbilityRandomizationNoAbilityWeight(Range):
 
 class AbilityRandomizationStatues(Toggle):
     """
-    Include world Copy Ability statues in copy-ability randomization.
-    The Copy Ability Room and Master Sword stand are excluded and retain their native art and grants.
+    Include Copy Ability statues in copy-ability randomization.
+    The Copy Ability Room and Master Sword stand are excluded from randomization.
 
     When this option or Ability Randomization Mode is Off, statues are unchanged.
-    Shuffled statues display their assigned ability using its native or custom sprite.
+    Shuffled statues display their assigned ability.
     Completely Random statues all display a question mark.
     Randomized Copy Ability statues always grant an ability and do not use
     `ability_randomization_no_ability_weight` or
@@ -252,10 +278,8 @@ class AbilityRandomizationStatues(Toggle):
 
 class NoExtraLives(Toggle):
     """
-    Start with zero lives and clamp all extra-life gains to zero during gameplay.
+    Kirby's lives are capped at 0.
       Starts after the tutorial. Off by default.
-
-      For an extra challenge, set both Minimum Health and Maximum Health to 1.
     """
     display_name = "No Extra Lives"
     default = 0
@@ -263,7 +287,7 @@ class NoExtraLives(Toggle):
 
 class AbilityGating(Toggle):
     """
-    Enable gating for abilities. Gated abilities are turned on by receiving an AP item.
+    Enables copy abilities to be unlocked via Archipelago items.
     On by default.
     """
     display_name = "Ability Gating"
@@ -271,14 +295,7 @@ class AbilityGating(Toggle):
 
 
 class RandomStartingAbilities(Range):
-    """Start with this many distinct, randomly selected copy-ability unlocks.
-
-    With Ability Gating on, this sets how many unlocks you get at random,
-    not which ones. To guarantee a specific starting unlock, use start_inventory.
-    To guarantee it at a specific check, use plando_items with from_pool: true
-    (requires host-enabled item plando). The random draw skips both.
-    Chosen unlocks move out of the item pool. They do not equip Kirby or change
-    where the abilities can be acquired in-game. Leave this at 0 with gating off.
+    """Start with the designated number of random copy abilities unlocked.
     """
     display_name = "Random Starting Abilities"
     range_start = 0
@@ -288,7 +305,7 @@ class RandomStartingAbilities(Range):
 
 class EnableTraps(Toggle):
     """
-    Allow negative trap items to appear in the randomized item pool.
+    Allow trap items to appear in the item pool.
     Off by default.
     When disabled, no KirbyAM traps are placed.
     """
@@ -319,6 +336,11 @@ class ExcludeTrapTypes(OptionSet):
     Leave the list empty to keep all otherwise eligible traps. No Extra Lives still removes Life
     Down and Life Wipeout, and minimum health of 1 still removes Health Down. If no trap types
     remain, eligible slots get ordinary filler instead, even with Trap Fill Percentage at 100.
+
+    Traps which can be excluded are: Bomb Trap, Random Teleport Trap, Hub Teleport Trap,
+    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Narcolepsy Trap.
+
+    Formatting to exclude traps ["Bomb Trap", "Narcolepsy Trap"]
     """
     display_name = "Exclude Trap Types"
     valid_keys = kirby_data.available_trap_item_labels
@@ -334,16 +356,12 @@ class ExcludeTrapTypes(OptionSet):
 
 class EnemyHealthMultiplier(Range):
     """
-    Scale regular-enemy, miniboss, and boss health as a percentage of native HP.
+    Scale regular-enemy, miniboss, and boss health as a percentage of their vanilla HP.
 
-    - 50: Half native HP.
-    - 100: Native HP. Default.
-    - 200: Double native HP.
-    - 500: Five times native HP.
-
-    The value is baked into each generated game patch, so it changes enemy HP
-    in the player's ROM rather than only changing logic or client metadata.
-    Normal Archipelago Range weighting is supported in player YAML files.
+    - 50: Half vanilla HP.
+    - 100: Vanilla HP. Default.
+    - 200: Double vanilla HP.
+    - 500: Five times vanilla HP.
     """
     display_name = "Enemy Health Multiplier"
     range_start = ENEMY_HEALTH_MULTIPLIER_MIN
@@ -353,13 +371,10 @@ class EnemyHealthMultiplier(Range):
 
 class MinimumHealth(Range):
     """
-    Kirby's starting HP capacity, also applied when loading a native save offline.
+    Kirby's starting HP capacity.
     Each Vitality Counter increases this capacity by 1, up to Maximum Health.
-    This is not a damage floor: Kirby can still lose HP and die normally.
 
-    Set both health options together. Maximum Health must be at least this value
-    and at most 9 HP higher, using up to nine unique Vitality Counters.
-    Defaults to 6 HP. Set both health values to 1 for a fixed one-hit challenge.
+    Minimum value is 1, maximum value is 10, and default is 6.
     """
     display_name = "Minimum Health"
     range_start = HEALTH_MIN
@@ -370,12 +385,10 @@ class MinimumHealth(Range):
 class MaximumHealth(Range):
     """
     Kirby's HP capacity after receiving every Vitality Counter in the item pool.
-    The pool contains Maximum Health minus Minimum Health counters (0 to 9),
-    with unused counter slots replaced by filler. Equal values disable upgrades.
+    The pool contains Maximum Health minus Minimum Health counters (0 to 9).
+    Equal values disable upgrades.
 
-    Set both health options together. Must be at least Minimum Health and at
-    most 9 HP higher. Defaults to 10 HP. For a one-hit start with four upgrades,
-    use Minimum Health 1 and Maximum Health 5. New ROMs include these bounds.
+    Minimum value is 1, maximum value is 10, and default is 10.
     """
     display_name = "Maximum Health"
     range_start = HEALTH_MIN
@@ -397,11 +410,6 @@ class RetainAbilityOnHit(Toggle):
     """
     Keep your current Copy Ability when taking non-lethal damage, slipping, or
     being grabbed and thrown instead of dropping an ability star.
-      Applies only to human players (CPU Kirbys still lose abilities normally).
-      Voluntary drops with Select, single-use abilities (Crash, Cook, Magic),
-      Sleep (including Narcolepsy), Droppy's ability steal, death, and native
-      room-transition strips (Mini on doors, UFO entering Central Circle) are
-      unchanged. Baked into the patched ROM so it works offline.
       Off by default.
     """
     display_name = "Retain Ability on Hit"
@@ -412,10 +420,7 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     doc = (
         """
     Choose Kirby's default starting color palette.
-      Pink is the in-game default. The resolved color is embedded in the
-    generated patch and applied before Kirby's first gameplay palette loads.
-    A confirmed, owned treasure-room paint overrides this static choice and
-    persists per save file. The treasure menu's default swatch clears that choice.
+      Pink is the in-game default.
 
     Compare Kirby starting colors:
       https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/color-palettes.md
@@ -432,12 +437,7 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     If you start from the generated weighted template, replace the entire
     `starting_kirby_color` weight mapping with that one line.
 
-    Set to `random_color_per_room` to choose an initial color at generation,
-    then change to a different supported color whenever a connected KirbyAM
-    client on BizHawk or mGBA observes Kirby enter a different room. Without a
-    connected client, the patched ROM applies only the initial color. This
-    mode takes priority over a treasure-room paint choice; it does not erase
-    the saved choice.
+    Set to `random_color_per_room` to randomize Kirby's color everytime you enter a new room.
     """
         % kirby_color_names_for_docs()
     )
@@ -476,7 +476,7 @@ _OPTIONAL_ROOM_CHECK_COUNT = sum(
 
 class RoomSanity(Toggle):
     __doc__ = (
-        "Adds room-visit checks (for example, `Room X-*`). "
+        "Adds room-visit checks (for example, `Rainbow Route - Room 01`). "
         f"Off by default. Turning it on adds {_OPTIONAL_ROOM_CHECK_COUNT} locations "
         "beyond the always-active core hub landmarks."
     )
@@ -506,16 +506,19 @@ class KirbyAmDeathLink(DeathLink):
 
 
 class RandomStartingMirror(DefaultOnToggle):
-    """Place a random usable Central Circle connection in the tutorial World Map chest.
+    """Place a random usable Central Circle connection in `Tutorial - Big Chest`.
 
-    The original one-way mirror to Room 1-01 requires its own Hub Connection item.
+    The original one-way mirror to Rainbow Route Room 01 requires its own Hub Connection item
+    (`Rainbow Route Room 01 - Hub Connection`).
     The tutorial reward can be that item or another equally weighted eligible connection.
     """
     display_name = "Random Starting Mirror"
 
 
 class RoomTransitionRandomization(Choice):
-    """Randomize where room transitions lead once you leave the Central Circle.
+    """[Experimental] Randomize where room transitions lead once you leave the Central Circle.
+
+    See issue #1224 for removing the ``experimental_`` YAML prefix in v2.0.0.
 
     - off: Vanilla room transitions.
     - coupled: Two-way mirrors remain paired so stepping back through returns where you entered;
@@ -523,7 +526,7 @@ class RoomTransitionRandomization(Choice):
     - uncoupled: Two-way mirrors are randomized independently as separate transitions in and out,
       in addition to one-way transitions.
     """
-    display_name = "Room Transition Randomization"
+    display_name = "Experimental: Room Transition Randomization"
     option_off = 0
     option_coupled = 1
     option_uncoupled = 2
@@ -531,22 +534,25 @@ class RoomTransitionRandomization(Choice):
 
 
 class RoomTransitionHubMirrors(Toggle):
-    """Include Central Circle <-> Hub and Hub <-> Hub mirrors in the two-way shuffle pool.
+    """[Experimental] Include Central Circle <-> Hub and Hub <-> Hub mirrors in the two-way shuffle pool.
 
+    Only applies when Experimental Room Transition Randomization is enabled.
     When off (default), hub warp mirrors stay fixed while exits from Hub rooms into each area
     still randomize when Room Transition Randomization is enabled.
     """
-    display_name = "Shuffle Hub Mirrors"
+    display_name = "Experimental: Shuffle Hub Mirrors"
 
 
 class RoomTransitionBosses(Choice):
-    """Control how Boss Arena doors are handled by Room Transition Randomization.
+    """[Experimental] Control how Boss Arena doors are handled by Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
 
     - keep_with_lobby: Boss doors remain fixed to their boss lobbies (default).
     - shuffle_bosses: Boss doors shuffle only among the 8 boss arenas.
     - mix_one_way: Boss doors enter the general one-way transition pool.
     """
-    display_name = "Shuffle Boss Doors"
+    display_name = "Experimental: Shuffle Boss Doors"
     option_keep_with_lobby = 0
     option_shuffle_bosses = 1
     option_mix_one_way = 2
@@ -554,22 +560,32 @@ class RoomTransitionBosses(Choice):
 
 
 class RoomTransitionWarpStars(DefaultOnToggle):
-    """Include one-way Warp Stars in Room Transition Randomization."""
-    display_name = "Shuffle Warp Stars"
+    """[Experimental] Include one-way Warp Stars in Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Warp Stars"
 
 
 class RoomTransitionCannons(Toggle):
-    """Include Fuse Cannons in Room Transition Randomization."""
-    display_name = "Shuffle Fuse Cannons"
+    """[Experimental] Include Fuse Cannons in Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Fuse Cannons"
 
 
 @dataclass
 class KirbyAmOptions(PerGameCommonOptions):
     goal: Goal
 
+    require_dark_mind: RequireDarkMind
+
     configured_area_boss: ConfiguredAreaBoss
 
     required_area_bosses: RequiredAreaBosses
+
+    required_goal_rooms: RequiredGoalRooms
 
     shards: RandomizeShards
 
@@ -617,15 +633,15 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     room_sanity: RoomSanity
 
-    room_transition_randomization: RoomTransitionRandomization
+    experimental_room_transition_randomization: RoomTransitionRandomization
 
-    room_transition_hub_mirrors: RoomTransitionHubMirrors
+    experimental_room_transition_hub_mirrors: RoomTransitionHubMirrors
 
-    room_transition_bosses: RoomTransitionBosses
+    experimental_room_transition_bosses: RoomTransitionBosses
 
-    room_transition_warp_stars: RoomTransitionWarpStars
+    experimental_room_transition_warp_stars: RoomTransitionWarpStars
 
-    room_transition_cannons: RoomTransitionCannons
+    experimental_room_transition_cannons: RoomTransitionCannons
 
     death_link: KirbyAmDeathLink
 
@@ -656,8 +672,10 @@ def validate_generation_options(options: KirbyAmOptions, player_name: str) -> No
 OPTION_GROUPS = [
     OptionGroup("Goal Options", [
         Goal,
+        RequireDarkMind,
         ConfiguredAreaBoss,
         RequiredAreaBosses,
+        RequiredGoalRooms,
     ]),
     OptionGroup("Make the game easier", [
         StartWithAllMaps,
@@ -691,7 +709,7 @@ OPTION_GROUPS = [
         AbilityRandomizationBossSpawns,
         AbilityRandomizationMinibosses,
     ]),
-    OptionGroup("Room Transition Randomization", [
+    OptionGroup("Experimental: Room Transition Randomization", [
         RoomTransitionRandomization,
         RoomTransitionHubMirrors,
         RoomTransitionBosses,

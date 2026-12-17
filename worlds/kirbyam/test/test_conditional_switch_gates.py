@@ -9,6 +9,7 @@ from Options import Accessibility
 
 from .. import KirbyAmWorld
 from .. import traversal_rules as rules
+from ..data import format_entrance_label, format_region_label
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world
 from .test_traversal import policy
@@ -63,8 +64,10 @@ def test_mustard_conditional_policy_entry_and_permission_matrix(
     owned = set()
     state = SimpleNamespace(base_rule=True, upstream=False)
     state.has = lambda item, player: item in owned
+    owner_label = format_region_label(OWNER)
+    upstream_label = format_region_label(UPSTREAM)
     # Generic owner access cannot bootstrap the Hub4 approach.
-    state.can_reach_region = lambda name, player: name == OWNER or (name == UPSTREAM and state.upstream)
+    state.can_reach_region = lambda name, player: name == owner_label or (name == upstream_label and state.upstream)
     assert not target.access_rule(state)
     owned.add(f'{ability} Ability')
     assert not target.access_rule(state)
@@ -74,11 +77,11 @@ def test_mustard_conditional_policy_entry_and_permission_matrix(
     assert target.access_rule(state) is (qualified and not gating)
     state.base_rule = False
     assert not target.access_rule(state)
-    expected_dependencies = {UPSTREAM} if applies else set()
+    expected_dependencies = {upstream_label} if applies else set()
     # Fixed Shuffle installs the separate Central-statue alternatives. The
     # source grant and permissions are tested by their rule, not dependency registration.
     if mode == 1:
-        expected_dependencies.add("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS")
+        expected_dependencies.add(format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS"))
     assert set(dependencies) == expected_dependencies
     code = KirbyAmWorld.item_name_to_id[f'{ability} Ability']
     item = KirbyAmWorld.create_item_by_code(world, code)
@@ -105,19 +108,21 @@ def test_mustard_graph_has_real_finite_source_and_no_equipped_start():
 def test_actual_world_wires_only_room16_edge_and_collects_bomb(gating, area_keys, room_sanity):
     world = make_world(0, gating, area_keys=area_keys, room_sanity=room_sanity)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    upstream_label = format_region_label(UPSTREAM)
+    owner_label = format_region_label(OWNER)
+    state.can_reach_region = lambda name, player: name == upstream_label
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state) is (not gating)
     item = world.create_item('Bomb Ability')
     state.collect(item, prevent_sweep=True)
     assert state.has('Bomb Ability', 1)  # Bomb is always progression, including gating off.
     assert target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == owner_label
     assert not target.access_rule(state)
     for destination in ('REGION_RAINBOW_ROUTE/ROOM_1_34', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_17'):
-        assert world.multiworld.get_entrance(f'{OWNER} -> {destination}', 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
     # No room-level rule or source-dependent RoomSanity gate is introduced.
-    for location in world.multiworld.get_region(OWNER, 1).locations:
+    for location in world.multiworld.get_region(owner_label, 1).locations:
         assert location.access_rule(state)
 
 
@@ -150,7 +155,7 @@ def test_unqualified_room16_exit_stays_closed_in_real_world(
     world._enemy_copy_ability_policy = resolver.policy
     row = next(r for r in room_traversal_targets('switch') if r['id'] == 'switch_533_room16')
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     target.access_rule = lambda state: True
     rules.install_extra_traversal_rules(world)
     state = CollectionState(world.multiworld)
@@ -158,12 +163,12 @@ def test_unqualified_room16_exit_stays_closed_in_real_world(
     for ability in ('Bomb', 'UFO', 'Crash', 'Magic'):
         state.collect(world.create_item(f'{ability} Ability'), prevent_sweep=True)
     assert not target.access_rule(state)  # Permission cannot manufacture equipment.
-    bypass = world.multiworld.get_entrance(f'{OWNER} -> REGION_MUSTARD_MOUNTAIN/ROOM_4_17', 1)
+    bypass = world.multiworld.get_entrance(format_entrance_label(OWNER, 'REGION_MUSTARD_MOUNTAIN/ROOM_4_17'), 1)
     assert bypass.access_rule(state)
     assert world.multiworld.get_entrance(
-        'REGION_MUSTARD_MOUNTAIN/ROOM_4_17 -> REGION_MUSTARD_MOUNTAIN/ROOM_4_18', 1
+        format_entrance_label('REGION_MUSTARD_MOUNTAIN/ROOM_4_17', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_18'), 1
     ).access_rule(state)
-    assert bool(world.multiworld.get_region(EXIT, 1).locations) is bool(room_sanity)
+    assert bool(world.multiworld.get_region(format_region_label(EXIT), 1).locations) is bool(room_sanity)
 
 
 def test_room16_missing_source_policy_fails_closed(monkeypatch):
@@ -183,10 +188,10 @@ def test_room16_enabled_check_is_rejected_by_final_output_guard(monkeypatch, acc
     world._enemy_copy_ability_policy = policy(1, pool=['Beam']).policy
     row = next(r for r in room_traversal_targets('switch') if r['id'] == 'switch_533_room16')
     monkeypatch.setattr(rules, 'extra_traversal_targets', lambda: (row,))
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     target.access_rule = lambda state: True
     rules.install_extra_traversal_rules(world)
-    locations = world.multiworld.get_region(EXIT, 1).locations
+    locations = world.multiworld.get_region(format_region_label(EXIT), 1).locations
     assert len(locations) == 1
     locations[0].place_locked_item(world.create_item('Bomb Ability'))
     # Isolate this enabled physical check; leave the actual production reachability

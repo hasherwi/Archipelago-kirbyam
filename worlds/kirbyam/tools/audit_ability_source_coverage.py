@@ -181,6 +181,9 @@ def _encounter_copy_audit(row: dict, enemies: dict) -> dict:
                  if entry['native_type'] == row['type_id']), {})
 
 
+DARK_MIND_TERMINAL_ROOMS = frozenset({909, 910, 911, 912, 913, 914, 915, 916, 918, 919})
+
+
 _READINESS_ACTIONS = {
     'bounded_acquisition': 'Extend the exact physical witness; do not generalize its fixture.',
     'linked_witness_review': 'Verify this branch; a graph reference (including an alternative) is not acquisition proof.',
@@ -189,6 +192,9 @@ _READINESS_ACTIONS = {
     'copy_review': 'Verify the native swallow and copy result before prioritizing acquisition.',
     'roulette': 'Treat a native roulette result separately from any fixed grant.',
     'normal_only': 'No vanilla ability; only reconsider under an explicit compatible seed policy.',
+    'terminal_encounter': (
+        'Dark Mind finale boss-rush encounter; abilities cannot carry back into Adventure.'
+    ),
     'not_swallowable': 'Do not queue as an ability acquisition.',
     'outside_adventure': 'Keep outside Adventure, even when a bounded fixture exists.',
 }
@@ -206,6 +212,7 @@ def encounter_readiness(inventory: dict, report: dict, enemies: dict) -> dict:
         identity = row['id']
         parent_id = row.get('parent_placement')
         parent = parents.get(parent_id, {})
+        native_room = parent.get('native_room', row.get('native_room'))
         contract = row.get('native_contract', {})
         phase = row.get('native_phase_selection', {})
         group = row.get('exclusive_generation_group', {})
@@ -230,10 +237,12 @@ def encounter_readiness(inventory: dict, report: dict, enemies: dict) -> dict:
             priority = 'linked_witness_review'
         elif copy_kind == 'random':
             priority = 'roulette'
+        elif swallow == 'swallowable' and vanilla == 'Normal':
+            priority = 'normal_only'
+        elif native_room in DARK_MIND_TERMINAL_ROOMS:
+            priority = 'terminal_encounter'
         elif swallow != 'swallowable' or not vanilla:
             priority = 'copy_review'
-        elif vanilla == 'Normal':
-            priority = 'normal_only'
         elif not trigger or not branch:
             priority = 'trigger_review'
         else:
@@ -241,7 +250,7 @@ def encounter_readiness(inventory: dict, report: dict, enemies: dict) -> dict:
         groups[priority].append({
             'id': identity,
             'parent_id': parent_id,
-            'native_room': parent.get('native_room', row.get('native_room')),
+            'native_room': native_room,
             'native_name': row['native_name'],
             'callsite': row.get('generation', {}).get('callsite'),
             'trigger': trigger,
@@ -249,6 +258,7 @@ def encounter_readiness(inventory: dict, report: dict, enemies: dict) -> dict:
             'phase': copy.get('phase') or row.get('native_grant_states', {}).get('state_selection'),
             'exclusive_spawn_group': group.get('id'),
             'world_access_status': 'outside_adventure' if outside else 'not_marked_outside_adventure',
+            'world_carry_out': (not outside) and (native_room not in DARK_MIND_TERMINAL_ROOMS),
             'swallow_status': swallow,
             'vanilla_copy_status': copy_kind,
             'vanilla_copy': vanilla,

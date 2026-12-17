@@ -10,7 +10,7 @@ and release qualifications are summarized in
 
 [PR #1025](https://github.com/hasherwi/Archipelago-kirbyam/pull/1025), merged as
 `06ab91f55e37bce254a9e51ca43901d36d31b911`, supplies the runtime gate for native
-room 970. `Copy Ability Room Access` (item ID `3860500`) is one progression item
+room 970. `Copy Ability Room` (item ID `3860500`) is one progression item
 replacing filler. It is unowned by default and supports explicit precollection.
 The item alone opens the special mirror from Central Circle (801) to 970; all Hub
 Connection items, all 15 physical switches, and legacy WORLD word 18 never grant
@@ -169,7 +169,7 @@ Local `sources` name exact acquisition nodes, physical identities and evidence.
 Shared `source_sets` live with their hub region, name their native room, and are
 referenced by ID and compartment in a witness. The nineteen room 970 statues are
 defined once under `REGION_COPY_ABILITY_ROOM/MAIN`; their shared `items` requirement
-is `Copy Ability Room Access`. The compiler unions source-set requirements with
+is `Copy Ability Room`. The compiler unions source-set requirements with
 each physical placement's requirements. Preflight and runtime source checks both
 include these requirements alongside route items. The source set's native room
 must match the receiving compartment. A renewable placement needs repeatability
@@ -503,7 +503,7 @@ not automatically an executable route. Production source-aware gates currently c
   runs190 -> 143 -> 145 -> 146 upper exit -> 147 -> 148 right entry -> 149.
   Smash Up+B cuts the143 star-platform rope; Stone cannot substitute there.
   A 190 statue may supply Smash under its actual assignment. The room 970 alternative
-  additionally requires `Copy Ability Room Access`, reachable room 970, an actual
+  additionally requires `Copy Ability Room`, reachable room 970, an actual
   eligible Smash grant, and Smash permission when gating is enabled; all 15
   physical switches and Central access are not substitutes. The carry retains
   the East Hub Connection and conditional Moonlight Mansion Area Key requirements.
@@ -596,7 +596,7 @@ bomb,110 detour, fresh108 return, and chest collection. There were no RAM edits
 or reloads after initial140 setup. The exact108 lower-mid -> chest route is now enforced. Wheel140 supplies an early
 source when its actual output is Wheel. The 19 regular statues in room 970 provide a
 separate item-gated source alternative: independently reach 970 with
-`Copy Ability Room Access`, acquire an actual eligible Wheel grant with Wheel
+`Copy Ability Room`, acquire an actual eligible Wheel grant with Wheel
 permission when gating is enabled, then carry 970 -> 801 -> 190 -> 140 -> 108 -> 110 -> 108.
 The carrier requires Rainbow Route East - Hub Connection; all 15 switches or all
 hub items cannot substitute for room access. Its 970-to-140 geometry uses ordinary
@@ -627,7 +627,7 @@ included, fixed native statues,
 ability gating enabled, and Area Keys off. The emitted Minny option is false,
 so Minny remains fixed; all 73 included enemy table writes are Normal. Real
 production client item synchronization grants East Hub (`3860401`), Wheel
-permission (`3860104`), and Copy Ability Room Access (`3860500`) using simulated
+permission (`3860104`), and Copy Ability Room (`3860500`) using simulated
 history and an in-process transport. This is not an external server session or
 full-campaign acceptance. Calibration attempts are excluded from the passing run.
 
@@ -636,7 +636,7 @@ Receipt of the room-access item opens entry without adding ability permissions.
 File 3 -> mode menu -> Back also preserves all 32,768 save bytes. A separate
 controlled, checksummed File 1 fixture starts with all 15 physical hub flags and
 legacy WORLD word 18 set. Production receipts of all 15 Hub Connection items
-produce mask `0xFFFE`, but without Copy Ability Room Access the runtime clears
+produce mask `0xFFFE`, but without Copy Ability Room the runtime clears
 the legacy gate, ownership and ability permissions remain zero, and aligned Up
 cannot enter 970. That negative has no post-start fixture writes and is not a
 played 15-switch campaign.
@@ -906,7 +906,7 @@ a carried crossing, new room access, or AP acknowledgement. SHA-256:
 - Path: 190, 143, 145, 146, 147, 148, 149.
 - Required equipment: Smash.
 - Copy Ability Room source path: 970, 801, 190.
-- Access requirements: independently reachable room 970, `Copy Ability Room Access`,
+- Access requirements: independently reachable room 970, `Copy Ability Room`,
   an actual eligible room 970 Smash grant, and Smash permission when gating is enabled.
   The carry retains East Hub Connection and the conditional Moonlight Mansion
   Area Key. The old all-15-switch/Central guard is historical and is not an
@@ -1911,7 +1911,7 @@ current gate.
 In the native game, all15 physical hub-switch activations populate WORLD
 slots1..15 and `WorldMapUnlockMain` sets slot18. The AP intercept bypasses that
 normal callback, which invalidated the earlier physical-switch reachability
-guard. The merged AP gate now checks `Copy Ability Room Access` instead; all 15
+guard. The merged AP gate now checks `Copy Ability Room` instead; all 15
 switches and legacy word 18 remain insufficient. Actual statue assignments and
 ability unlocks apply after entry. There is no forced pickup, obstacle, or ability
 change along the reviewed 970-to-140 carrier geometry. Permanent statues
@@ -2553,7 +2553,7 @@ real item-gated970 statues. Both paths collect native209 minor23 and then228
 minor30 with the same Hammer, without reacquisition or an assumed source reset.
 The renewable carrier uses actual290→210 lower→227→204→203→205 travel, avoiding
 Box Boxer and the intact rope/peg branches. It requires independent970 access,
-Copy Ability Room Access, Peppermint East connection, optional Area Key and
+Copy Ability Room, Peppermint East connection, optional Area Key and
 Hammer permission. The imported290 fixture never becomes a production source.
 
 See [the joint source/carrier contract](../dev-docs/ordinary-228-source-carrier-contract.md)

@@ -25,21 +25,22 @@ def _decode_thumb_bl_target(pc: int, code: bytes) -> int:
 
 class TestIssue1195Optimizations(unittest.TestCase):
     def setUp(self) -> None:
-        self.usa = rom_profile.load_rom_profile("usa")
+        self.usa = rom_profile.load_rom_profile("us")
         self.eu = rom_profile.load_rom_profile("eu")
+        self.jp = rom_profile.load_rom_profile("jp-rev1")
         self.targets_by_region = {
             region: {
                 "ap_fast_cpuset_entry": profile.linker.payload_rom_addr + 0x100,
                 "ap_fast_obj_pal_transform": (profile.linker.payload_rom_addr + 0x140) & ~3,
                 "ap_fast_bg_pal_transform": (profile.linker.payload_rom_addr + 0x180) & ~3,
             }
-            for region, profile in (("usa", self.usa), ("eu", self.eu))
+            for region, profile in (("us", self.usa), ("eu", self.eu), ("jp-rev1", self.jp))
         }
-        self.usa_targets = self.targets_by_region["usa"]
+        self.usa_targets = self.targets_by_region["us"]
 
     def test_regional_engine_optimization_writes_from_dummy_roms(self) -> None:
-        expected_counts = {"usa": 616, "eu": 618}
-        for region, profile in (("usa", self.usa), ("eu", self.eu)):
+        expected_counts = {"us": 616, "eu": 618, "jp-rev1": 615}
+        for region, profile in (("us", self.usa), ("eu", self.eu), ("jp-rev1", self.jp)):
             with self.subTest(region=region):
                 rom = create_dummy_rom.build_dummy_rom(profile)
                 targets = self.targets_by_region[region]
@@ -128,7 +129,7 @@ class TestIssue1195Optimizations(unittest.TestCase):
             patch_rom.build_engine_optimization_writes(base_rom, out_of_window_pal, self.usa)
 
     def test_rom_profile_validates_engine_optimizations(self) -> None:
-        usa_path = Path(rom_profile.ROM_PROFILES_DIR) / "usa.json"
+        usa_path = Path(rom_profile.ROM_PROFILES_DIR) / "us.json"
         raw = json.loads(usa_path.read_text(encoding="utf-8"))
 
         bad_cpuset_len = copy.deepcopy(raw)
@@ -152,7 +153,7 @@ class TestIssue1195Optimizations(unittest.TestCase):
             rom_profile.parse_rom_profile(bad_pal_len)
 
     def test_perf_cache_transport_symbol_and_header_emission(self) -> None:
-        for profile in (self.usa, self.eu):
+        for profile in (self.usa, self.eu, self.jp):
             self.assertEqual(profile.ram_transport["perf_cache"], 0x0203B280)
             self.assertEqual(profile.ram_transport["perf_cache"] % 4, 0)
             header = generate_rom_profile.render_c_header(profile)

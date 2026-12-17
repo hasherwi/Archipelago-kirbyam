@@ -7,7 +7,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..data import LocationCategory, data, load_json_data, validate_check_placement
+from ..data import LocationCategory, data, format_region_label, load_json_data, validate_check_placement
 from ..rules import set_rules
 
 
@@ -22,10 +22,14 @@ def test_region_builder_materializes_only_enabled_checks_and_addressless_goals(r
         if definition.category == LocationCategory.GOAL:
             goal = mw.get_location(definition.label, 1)
             assert actual is None and goal.address is None and goal.locked
-            assert goal.parent_region.name == definition.parent_region
+            assert goal.parent_region.name == format_region_label(definition.parent_region)
             assert goal.item.name == goal.name and goal.item.code is None
             assert goal.name not in KirbyAmWorld.location_name_to_id
-        elif definition.category == LocationCategory.ROOM_SANITY and not room_sanity and "CoreLandmark" not in definition.tags:
+        elif (
+            definition.category == LocationCategory.ROOM_SANITY
+            and not room_sanity
+            and "CoreLandmark" not in definition.tags
+        ):
             assert actual is None
         else:
             assert actual is not None and actual.address == definition.location_id
@@ -100,22 +104,22 @@ def test_goal_game_and_chalk_are_different_moonlight_compartments():
 def test_chalk_compartment_counts_as_native_visit_without_other_compartment_access(room_sanity):
     mw = setup_multiworld(KirbyAmWorld, steps=("create_regions",), options={"room_sanity": room_sanity})
     room_key = "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2"
-    chalk_room = mw.get_region(f"{room_key}_UPPER_LEFT", 1)
-    assert chalk_room.name == data.locations["MINOR_CHEST_SPRAY_PAINT_14"].parent_region
+    chalk_room = mw.get_region(format_region_label(f"{room_key}_UPPER_LEFT"), 1)
+    assert chalk_room.name == format_region_label(data.locations["MINOR_CHEST_SPRAY_PAINT_14"].parent_region)
     menu = mw.get_region("Menu", 1)
     for exit_ in menu.exits:
         exit_.access_rule = lambda _: False
     for exit_ in chalk_room.exits:
-        if exit_.connected_region.name != f"{room_key}__ROOM_CHECK":
+        if exit_.connected_region.name != format_region_label(f"{room_key}__ROOM_CHECK"):
             exit_.access_rule = lambda _: False
     menu.connect(chalk_room, "Isolated native arrival on Chalk side")
     state = CollectionState(mw)
     assert state.can_reach_region(chalk_room.name, 1)
-    assert not state.can_reach_region(room_key, 1)
+    assert not state.can_reach_region(format_region_label(room_key), 1)
     from ..completion import ROOM_REGIONS
 
     assert (f"{room_key}__ROOM_CHECK",) in ROOM_REGIONS
-    assert state.can_reach_region(f"{room_key}__ROOM_CHECK", 1)
+    assert state.can_reach_region(format_region_label(f"{room_key}__ROOM_CHECK"), 1)
     assert not state.can_reach_location(data.locations["GOAL_GAME_2_GOAL_2"].label, 1)
     visit = data.locations["ROOM_SANITY_2_GOAL_2"]
     if room_sanity:
@@ -128,7 +132,7 @@ def test_full_placement_audit_matches_exact_native_sources_and_important_compart
     from ..tools.audit_check_placement import audit
 
     report = audit()
-    assert len(report["locations"]) == 401
+    assert len(report["locations"]) == 402
     assert len(report["addressless_region_events"]) == 21
     by_key = {row["key"]: row for row in report["locations"]}
     assert by_key["MAJOR_CHEST_WORLD_MAP"]["native_room"] == 805

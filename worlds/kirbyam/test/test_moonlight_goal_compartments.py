@@ -13,7 +13,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..data import data, load_json_data
+from ..data import data, format_entrance_label, format_region_label, load_json_data
 from ..tools import enumerate_minor_chests as extractor
 
 PREFIX = "REGION_MOONLIGHT_MANSION/ROOM_2_"
@@ -30,7 +30,7 @@ CENTRAL_CIRCLE = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
 def test_chalk_identity_and_unique_upper_left_owner() -> None:
     chest = data.locations[CHALK]
     assert chest.location_id == 3960513
-    assert chest.label == "Moonlight Mansion 2-GOAL-2 - Spray Paint #14 Chest"
+    assert chest.label == "Moonlight Mansion Goal Room 2 - Small Chest #2"
     assert chest.source_rom_offset == 0x008BC114
     assert chest.parent_region == UPPER_LEFT
     assert [region.name for region in data.regions.values() if CHALK in region.locations] == [UPPER_LEFT]
@@ -220,26 +220,28 @@ def test_built_regions_and_slot_data_keep_correct_compartments(
         "ability_gating": ability_gating,
         "ability_randomization_mode": ability_randomization_mode,
     })
-    upper_left = multiworld.get_region(UPPER_LEFT, 1)
-    main = multiworld.get_region(GOAL_MAIN, 1)
+    upper_left = multiworld.get_region(format_region_label(UPPER_LEFT), 1)
+    main = multiworld.get_region(format_region_label(GOAL_MAIN), 1)
     chalk = multiworld.get_location(data.locations[CHALK].label, 1)
     assert chalk.parent_region is upper_left
     assert chalk.address == 3960513
     assert sum(location.address == chalk.address for location in multiworld.get_locations(1)) == 1
     assert multiworld.get_location(data.locations[MAIN_CHEST].label, 1).parent_region is main
     assert {location.address for location in main.locations} == {data.locations[MAIN_CHEST].location_id, 3960704}
-    room_visit = multiworld.get_region(GOAL_VISIT, 1)
+    room_visit = multiworld.get_region(format_region_label(GOAL_VISIT), 1)
     assert {location.address for location in room_visit.locations} == ({3961055} if room_sanity else set())
     assert not room_visit.exits
-    door = multiworld.get_entrance(f"{UPPER_LEFT} -> {BOTTOM_RIGHT}", 1)
-    assert door.connected_region is multiworld.get_region(BOTTOM_RIGHT, 1)
+    door = multiworld.get_entrance(format_entrance_label(UPPER_LEFT, BOTTOM_RIGHT), 1)
+    assert door.connected_region is multiworld.get_region(format_region_label(BOTTOM_RIGHT), 1)
     assert door.access_rule(CollectionState(multiworld))
     assert {exit.connected_region.name for exit in upper_left.exits if exit.connected_region} == {
-        BOTTOM_RIGHT, GOAL_VISIT, "REGION_MOONLIGHT_MANSION/MAIN",
-        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
+        format_region_label(BOTTOM_RIGHT),
+        format_region_label(GOAL_VISIT),
+        format_region_label("REGION_MOONLIGHT_MANSION/MAIN"),
+        format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"),
     }
     with pytest.raises(KeyError):
-        multiworld.get_entrance(f"{UPPER_LEFT} -> {ROOM_18}", 1)
+        multiworld.get_entrance(format_entrance_label(UPPER_LEFT, ROOM_18), 1)
     slot_rooms = cast(dict[str, Any], multiworld.worlds[1].fill_slot_data()["rooms"])
     assert slot_rooms[UPPER_LEFT]["exits"] == [BOTTOM_RIGHT]
 
@@ -249,21 +251,21 @@ def test_return_reachability_does_not_skip_internal_room_18_edge() -> None:
     # Isolate a start in the actual upper-left compartment. This checks graph
     # wiring, not whether the Heave-Ho block or a Phone route is traversable.
     multiworld.get_entrance("Start Game", 1).access_rule = lambda state: False
-    multiworld.get_region("Menu", 1).connect(multiworld.get_region(UPPER_LEFT, 1), "Test Upper-Left Entry")
-    internal = multiworld.get_entrance(f"{BOTTOM_RIGHT} -> {ROOM_18}", 1)
+    multiworld.get_region("Menu", 1).connect(multiworld.get_region(format_region_label(UPPER_LEFT), 1), "Test Upper-Left Entry")
+    internal = multiworld.get_entrance(format_entrance_label(BOTTOM_RIGHT, ROOM_18), 1)
     existing_rule = internal.access_rule
     internal.access_rule = lambda state: False
     state = CollectionState(multiworld)
 
     assert multiworld.get_location(data.locations[CHALK].label, 1).can_reach(state)
-    assert multiworld.get_region(BOTTOM_RIGHT, 1).can_reach(state)
-    assert not multiworld.get_region(ROOM_18, 1).can_reach(state)
-    assert not multiworld.get_region(GOAL_MAIN, 1).can_reach(state)
+    assert multiworld.get_region(format_region_label(BOTTOM_RIGHT), 1).can_reach(state)
+    assert not multiworld.get_region(format_region_label(ROOM_18), 1).can_reach(state)
+    assert not multiworld.get_region(format_region_label(GOAL_MAIN), 1).can_reach(state)
     assert not multiworld.get_location(data.locations[MAIN_CHEST].label, 1).can_reach(state)
 
     # Preserve the existing solo-compatible policy, with no new Phone item gate.
     internal.access_rule = existing_rule
-    assert multiworld.get_region(ROOM_18, 1).can_reach(CollectionState(multiworld))
+    assert multiworld.get_region(format_region_label(ROOM_18), 1).can_reach(CollectionState(multiworld))
 
 
 @pytest.mark.parametrize("gating", [0, 1])
@@ -293,7 +295,7 @@ def test_room_17_music_chest_does_not_turn_swimming_into_an_ability_gate(tmp_pat
         world = multiworld.worlds[1]
         state, checked, goal = _swept_state(multiworld)
         assert (checked, goal) == (expected, True)
-        assert state.can_reach_region(owner, 1)
+        assert state.can_reach_region(format_region_label(owner), 1)
         grant = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
         assert grant.grant("SPARKY", lambda _: True).guaranteed == {"UFO"}
         location = multiworld.get_location(chest.label, 1)
@@ -328,32 +330,44 @@ def test_normal_goal2_route_keeps_chalk_separate(source_mode, return_path):
     tracker = reconstruct(original.worlds[1].fill_slot_data())
     for multiworld in (original, tracker):
         source = ROOM_18 + "_UPPER_LEFT"
+        source_label = format_region_label(source)
+        room18_label = format_region_label(ROOM_18)
+        room19_label = format_region_label(room19)
+        upper_right_label = format_region_label(upper_right)
+        goal_visit_label = format_region_label(GOAL_VISIT)
+        room20_label = format_region_label(room20)
+        goal_bottom_right_label = format_region_label(goal_bottom_right)
+        goal_main_label = format_region_label(GOAL_MAIN)
         menu = multiworld.get_region("Menu", 1)
         # Isolate the native room/compartment sequence, without replacing its access rules.
-        menu.connect(multiworld.get_region(source, 1), "Test Normal n146 upper arrival")
+        menu.connect(multiworld.get_region(source_label, 1), "Test Normal n146 upper arrival")
         segments = {
-            "Menu": {source}, source: {ROOM_18}, ROOM_18: {room19}, room19: {upper_right},
-            upper_right: {GOAL_VISIT},
+            "Menu": {source_label}, source_label: {room18_label}, room18_label: {room19_label},
+            room19_label: {upper_right_label}, upper_right_label: {goal_visit_label},
         }
         if return_path:
-            segments[upper_right].add(room20)
-            segments.update({room20: {goal_bottom_right}, goal_bottom_right: {GOAL_MAIN}, GOAL_MAIN: set()})
+            segments[upper_right_label].add(room20_label)
+            segments.update({
+                room20_label: {goal_bottom_right_label},
+                goal_bottom_right_label: {goal_main_label},
+                goal_main_label: set(),
+            })
         for before, destinations in segments.items():
             for entrance in multiworld.get_region(before, 1).exits:
                 if entrance.connected_region.name not in destinations:
                     entrance.access_rule = lambda _: False
         state = CollectionState(multiworld)
-        entrance = multiworld.get_entrance(f"{room19} -> {upper_right}", 1)
+        entrance = multiworld.get_entrance(format_entrance_label(room19, upper_right), 1)
         assert not any(state.has(f"{ability} Ability", 1) for ability in ("Hammer", "Smash", "Stone", "Tornado"))
         assert entrance.can_reach(state)
         visit, = (loc for loc in multiworld.get_locations(1) if loc.address == 3961055)
-        assert visit.parent_region.name == GOAL_VISIT and visit.can_reach(state)
+        assert visit.parent_region.name == goal_visit_label and visit.can_reach(state)
         chalk, = (loc for loc in multiworld.get_locations(1) if loc.address == 3960513)
         goal_game, = (loc for loc in multiworld.get_locations(1) if loc.address == 3960704)
-        assert chalk.parent_region.name == UPPER_LEFT and not chalk.can_reach(state)
-        assert goal_game.parent_region.name == GOAL_MAIN and goal_game.can_reach(state) is return_path
+        assert chalk.parent_region.name == format_region_label(UPPER_LEFT) and not chalk.can_reach(state)
+        assert goal_game.parent_region.name == goal_main_label and goal_game.can_reach(state) is return_path
         if return_path:
-            water_return = multiworld.get_entrance(f"{room20} -> {goal_bottom_right}", 1)
+            water_return = multiworld.get_entrance(format_entrance_label(room20, goal_bottom_right), 1)
             water_return.access_rule = lambda _: False
             severed = CollectionState(multiworld)
             assert visit.can_reach(severed) and not goal_game.can_reach(severed)
@@ -371,17 +385,23 @@ def test_isolated_normal_chalk_route_still_needs_phone_and_charge():
     tracker = reconstruct(original.worlds[1].fill_slot_data())
     recharge = "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1"
     source = PREFIX + "17"
+    recharge_label = format_region_label(recharge)
+    source_label = format_region_label(source)
+    room18_label = format_region_label(ROOM_18)
+    bottom_right_label = format_region_label(BOTTOM_RIGHT)
+    upper_left_label = format_region_label(UPPER_LEFT)
+    goal_visit_label = format_region_label(GOAL_VISIT)
     for multiworld in (original, tracker):
         world = multiworld.worlds[1]
         menu = multiworld.get_region("Menu", 1)
         multiworld.get_entrance("Start Game", 1).access_rule = lambda _: False
-        for region in (source, SOURCE_REGION):
+        for region in (source_label, SOURCE_REGION):
             menu.connect(multiworld.get_region(region, 1), f"Test Chalk start {region}")
-        charge_entry = menu.connect(multiworld.get_region(recharge, 1), "Test repeatable recharge")
+        charge_entry = menu.connect(multiworld.get_region(recharge_label, 1), "Test repeatable recharge")
         isolated = {
-            source: {ROOM_18}, SOURCE_REGION: set(), recharge: set(),
-            ROOM_18: {BOTTOM_RIGHT}, BOTTOM_RIGHT: {UPPER_LEFT},
-            UPPER_LEFT: {GOAL_VISIT}, GOAL_VISIT: set(),
+            source_label: {room18_label}, SOURCE_REGION: set(), recharge_label: set(),
+            room18_label: {bottom_right_label}, bottom_right_label: {upper_left_label},
+            upper_left_label: {goal_visit_label}, goal_visit_label: set(),
         }
         for before, destinations in isolated.items():
             for entrance in multiworld.get_region(before, 1).exits:

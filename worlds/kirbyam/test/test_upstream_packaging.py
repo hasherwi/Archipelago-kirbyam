@@ -39,11 +39,12 @@ def package_source(tmp_path: Path) -> Path:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}")
-    (root / "data/base_patch_usa.bsdiff4").write_bytes(_minimal_patch())
+    (root / "data/base_patch_us.bsdiff4").write_bytes(_minimal_patch())
     (root / "data/base_patch_eu.bsdiff4").write_bytes(_minimal_patch())
+    (root / "data/base_patch_us-vc.bsdiff4").write_bytes(_minimal_patch())
+    (root / "data/base_patch_eu-vc.bsdiff4").write_bytes(_minimal_patch())
+    (root / "data/base_patch_jp-rev1.bsdiff4").write_bytes(_minimal_patch())
     (root / "archipelago.json").write_text(json.dumps({"game": build.KIRBY_GAME_NAME}))
-    (root / "docs/color-palettes.md").write_text("![Palette](color-palettes-custom-1.png)\n")
-    (root / "docs/color-palettes-custom-1.png").write_bytes(b"image")
     return root
 
 
@@ -144,14 +145,17 @@ def test_invalid_manifest_versions_cannot_replace_build_or_install(
 
 
 def test_package_includes_only_runtime_assets(package_source: Path) -> None:
-    art = "docs/color-palettes-custom-1.png"
     excluded = {
-        "build.py", "local_settings.py", "data/local_credentials.json",
+        "build.py", "local_settings.py", "util.py", "data/local_credentials.json",
+        "data/goal_game_doors.json", "data/hub_switch_contract.json",
+        "data/item_id_reservations.json", "data/minor_chest_manifest.json",
+        "data/native_address_policy.json",
         "save_states/room.State", "test/test_rules.py", "tools/audit.py",
         "dev-docs/playtest.json", "kirby_ap_payload/patch_rom.log",
         "kirby_ap_payload/rom_path.tmp", "kirby_ap_payload/rom_path_eu.tmp",
         "kirby_ap_payload/local.gba", "data/scratch.log",
-        "data/.DS_Store", "__pycache__/rules.pyc", "docs/build-dependency-inventory.md", "docs/color-palette-local.png",
+        "data/.DS_Store", "__pycache__/rules.pyc", "docs/build-dependency-inventory.md",
+        "docs/color-palettes.md", "docs/color-palettes-custom-1.png", "docs/color-palette-local.png",
     }
     for name in excluded:
         path = package_source / name
@@ -159,7 +163,7 @@ def test_package_includes_only_runtime_assets(package_source: Path) -> None:
         path.write_text("{}")
     with zipfile.ZipFile(build_apworld_in_place(package_source, "kirbyam")) as archive:
         names = set(archive.namelist())
-        assert names == {f"kirbyam/{path}" for path in (*_REQUIRED_PACKAGE_PATHS, art)}
+        assert names == {f"kirbyam/{path}" for path in _REQUIRED_PACKAGE_PATHS}
         assert "kirbyam/docs/setup_en.md" in names
         assert "kirbyam/mgba/connector_bizhawkclient_mgba.lua" in names
         assert "kirbyam/kirby_ap_payload/thumb_branch.py" in names
@@ -179,8 +183,18 @@ def test_package_rejects_linked_required_resource_directories(package_source: Pa
 
 
 @pytest.mark.parametrize("name", [
-    "archipelago.json", "client.py", "data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4",
-    "rom_profiles/usa.json", "rom_profiles/eu.json",
+    "archipelago.json",
+    "client.py",
+    "data/base_patch_us.bsdiff4",
+    "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
+    "data/base_patch_jp-rev1.bsdiff4",
+    "rom_profiles/us.json",
+    "rom_profiles/eu.json",
+    "rom_profiles/us-vc.json",
+    "rom_profiles/eu-vc.json",
+    "rom_profiles/jp-rev1.json",
     "mgba/connector_bizhawkclient_mgba.lua",
 ])
 def test_package_rejects_missing_required_member(package_source: Path, name: str) -> None:
@@ -189,61 +203,6 @@ def test_package_rejects_missing_required_member(package_source: Path, name: str
     with pytest.raises(SystemExit, match="required files") as exc_info:
         build_apworld_in_place(package_source, "kirbyam")
     assert name in str(exc_info.value)
-    assert_previous_package_untouched(package_source, previous)
-
-
-@pytest.mark.parametrize("asset_state", ["missing", "empty"])
-def test_package_rejects_unusable_gallery_image(package_source: Path, asset_state: str) -> None:
-    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
-    image = package_source / "docs/color-palettes-custom-1.png"
-    if asset_state == "missing":
-        image.unlink()
-    else:
-        image.write_bytes(b"")
-    with pytest.raises(SystemExit, match="required palette images") as exc_info:
-        build_apworld_in_place(package_source, "kirbyam")
-    assert image.name in str(exc_info.value)
-    assert_previous_package_untouched(package_source, previous)
-
-
-@pytest.mark.parametrize("destination", [
-    "./color-palette-blue.png",
-    'color-palette-blue.png "Blue preview"',
-    "<./color-palette-blue.png> 'Blue preview'",
-    "./color-palette-blue.png (Blue preview)",
-    '\n./color-palette-blue.png\n"Blue preview"\n',
-])
-def test_package_resolves_relative_gallery_links_with_titles(
-    package_source: Path, destination: str
-) -> None:
-    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
-    (package_source / "docs/color-palettes.md").write_text(
-        f"![Original](color-palettes-custom-1.png)\n[Blue]({destination})\n"
-    )
-    with pytest.raises(SystemExit, match=r"missing.*[\s\S]*color-palette-blue[.]png"):
-        build_apworld_in_place(package_source, "kirbyam")
-    assert_previous_package_untouched(package_source, previous)
-
-    (package_source / "docs/color-palette-blue.png").write_bytes(b"image")
-    with zipfile.ZipFile(build_apworld_in_place(package_source, "kirbyam")) as archive:
-        assert "kirbyam/docs/color-palette-blue.png" in archive.namelist()
-
-
-@pytest.mark.parametrize("unsupported", [
-    "[Blue][blue]\n[blue]: color-palette-blue.png",
-    "[Blue][blue]\n[blue]:\n  color-palette-blue.png",
-    '<img src="./color-palette-blue.png">',
-    '[Blue](subdir/color-palette-blue.png "Blue preview")',
-])
-def test_package_rejects_unsupported_local_gallery_links(
-    package_source: Path, unsupported: str
-) -> None:
-    previous = build_apworld_in_place(package_source, "kirbyam").read_bytes()
-    (package_source / "docs/color-palettes.md").write_text(
-        f"![Original](color-palettes-custom-1.png)\n{unsupported}\n"
-    )
-    with pytest.raises(SystemExit, match=r"(?:inline Markdown links|Unsupported local palette image link)"):
-        build_apworld_in_place(package_source, "kirbyam")
     assert_previous_package_untouched(package_source, previous)
 
 
@@ -270,10 +229,16 @@ def test_build_and_install_honor_umask_and_preserve_existing_modes(
         os.umask(previous_umask)
 
 
-@pytest.mark.parametrize("patch_member", ["data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"])
+@pytest.mark.parametrize("patch_member", [
+    "data/base_patch_us.bsdiff4",
+    "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
+    "data/base_patch_jp-rev1.bsdiff4",
+])
 def test_package_rejects_empty_base_patch(package_source: Path, patch_member: str) -> None:
     (package_source / patch_member).write_bytes(b"")
-    with pytest.raises(SystemExit, match=r"base_patch_(?:usa|eu)[.]bsdiff4 is empty"):
+    with pytest.raises(SystemExit, match=r"base_patch_(?:us|eu|us-vc|eu-vc|jp-rev1)[.]bsdiff4 is empty"):
         build_apworld_in_place(package_source, "kirbyam")
     assert not (package_source / "kirbyam.apworld").exists()
 
@@ -385,7 +350,6 @@ def test_install_replaces_existing_archive_with_verified_copy(
     ("unrelated-zip", "expected one APWorld package directory"),
     ("wrong-game", "manifest does not identify"),
     ("missing-runtime", "missing required members"),
-    ("missing-palette", "missing required palette images"),
     ("unexpected-member", "unexpected APWorld members"),
 ])
 def test_install_rejects_crc_valid_non_apworld_and_preserves_previous(
@@ -402,7 +366,6 @@ def test_install_rejects_crc_valid_non_apworld_and_preserves_previous(
         else:
             excluded = {
                 "missing-runtime": "kirbyam/__init__.py",
-                "missing-palette": "kirbyam/docs/color-palettes-custom-1.png",
             }.get(change)
             for name in good.namelist():
                 if name == excluded:
@@ -605,7 +568,13 @@ def test_packaged_verifier_only_accepts_expected_room16_rejection(
         assert verify_generation(generate, KirbyAmRoom16SourceError, expected) is (expected is None)
 
 
-@pytest.mark.parametrize("patch_member", ["data/base_patch_usa.bsdiff4", "data/base_patch_eu.bsdiff4"])
+@pytest.mark.parametrize("patch_member", [
+    "data/base_patch_us.bsdiff4",
+    "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
+    "data/base_patch_jp-rev1.bsdiff4",
+])
 @pytest.mark.parametrize("broken_patch", [
     b"not a bsdiff patch",
     _minimal_patch()[:-1],

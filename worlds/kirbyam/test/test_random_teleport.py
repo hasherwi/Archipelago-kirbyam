@@ -8,6 +8,7 @@ from NetUtils import NetworkItem
 from test.general import setup_multiworld
 from .. import KirbyAmWorld
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
+from ..data import format_region_label
 from ..random_teleport import (
     RANDOM_TELEPORT_EPOCH_ADDR, RANDOM_TELEPORT_ITEM_ID, RANDOM_TELEPORT_NONCE_ADDR, RANDOM_TELEPORT_ROM_MARKER_OFFSET,
     teleport_nonce,
@@ -29,9 +30,9 @@ def test_candidate_routes_have_unconditional_central_root_and_owned_hub_edges(ar
     }
     for hub, item_name in hubs.items():
         state = CollectionState(mw)
-        assert mw.get_region(root, 1).can_reach(state)
+        assert mw.get_region(format_region_label(root), 1).can_reach(state)
         state.collect(world.create_item(item_name), True)
-        assert mw.get_region(hub, 1).can_reach(state)
+        assert mw.get_region(format_region_label(hub), 1).can_reach(state)
 
 
 @pytest.mark.asyncio

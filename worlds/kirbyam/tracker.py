@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, Iterable, Mapping
 from BaseClasses import Item
 from Options import Choice, Range, Toggle
 from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, area_key_bitfield_from_labels
-from .capture_the_flag import flag_location_id, validate_flag_target
 from .completion import PHYSICAL_CHECK_SAVE_VERSION
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .copy_room_protocol import COPY_ROOM_PROTOCOL_VERSION
@@ -18,7 +17,7 @@ from .goal_reporting_data import CONFIGURED_AREA_BOSS_KEY, validate_tracker_goal
 from .hub_protocol import HUB_PROTOCOL_VERSION
 from .items import ABILITY_UNLOCK_ITEM_LABEL_BY_NAME
 from .options import (
-    ExcludeTrapTypes, Goal, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
+    ExcludeTrapTypes, KirbyAmOptions, RANDOM_AREA_BOSS_SLOT_KEY, RandomStartingAbilities,
 )
 from .phone_protocol import PHONE_PROTOCOL_VERSION
 from .starting_mirror import starting_mirror_candidates
@@ -45,8 +44,10 @@ ENEMY_SOURCE_OPTION_NAMES = (
 )
 SLOT_OPTION_NAMES = (
     "goal",
+    "require_dark_mind",
     "configured_area_boss",
     "required_area_bosses",
+    "required_goal_rooms",
     "shards",
     "start_with_all_maps",
     "retain_ability_on_hit",
@@ -64,22 +65,22 @@ SLOT_OPTION_NAMES = (
     *ENEMY_SOURCE_OPTION_NAMES,
     "ability_randomization_statues",
     "room_sanity",
-    "room_transition_randomization",
-    "room_transition_hub_mirrors",
-    "room_transition_bosses",
-    "room_transition_warp_stars",
-    "room_transition_cannons",
+    "experimental_room_transition_randomization",
+    "experimental_room_transition_hub_mirrors",
+    "experimental_room_transition_bosses",
+    "experimental_room_transition_warp_stars",
+    "experimental_room_transition_cannons",
 )
 
-TRACKER_SCHEMA_VERSION = 2
-TRACKER_TRAP_CATALOG_VERSION = 2
+TRACKER_SCHEMA_VERSION = 3
+TRACKER_TRAP_CATALOG_VERSION = 3
 
 _ROOM_TRANSITION_OPTION_NAMES = (
-    "room_transition_randomization",
-    "room_transition_hub_mirrors",
-    "room_transition_bosses",
-    "room_transition_warp_stars",
-    "room_transition_cannons",
+    "experimental_room_transition_randomization",
+    "experimental_room_transition_hub_mirrors",
+    "experimental_room_transition_bosses",
+    "experimental_room_transition_warp_stars",
+    "experimental_room_transition_cannons",
 )
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
@@ -91,6 +92,7 @@ _OPTIONAL_TRACKER_OPTIONS = {
 # Only options that also appear as the same setting in the public slot. Resolved
 # runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
 _MIRRORED_GRAPH_OPTIONS = (
+    "require_dark_mind",
     "room_sanity", "area_keys", "ability_gating", "advanced_logic",
     "random_starting_mirror", "start_with_all_maps", "shards",
     *ENEMY_SOURCE_OPTION_NAMES, "ability_randomization_statues",
@@ -126,8 +128,7 @@ def validate_tracker_option_binding(
             raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
 
-    validate_flag_target(slot_data, options, active_ids=active_ids)
-    if "room_transition_randomization" in slot_data:
+    if "experimental_room_transition_randomization" in slot_data:
         for name in _ROOM_TRANSITION_OPTION_NAMES:
             if name in slot_data or name in options:
                 if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
@@ -211,12 +212,12 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
     if options["random_starting_mirror"] and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(
         bool(options["area_keys"]),
         hub_mirrors_shuffled=(
-            bool(options.get("room_transition_randomization", 0))
-            and bool(options.get("room_transition_hub_mirrors", False))
+            bool(options.get("experimental_room_transition_randomization", 0))
+            and bool(options.get("experimental_room_transition_hub_mirrors", False))
         ),
     ):
         raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
-    if options.get("room_transition_randomization", 0):
+    if options.get("experimental_room_transition_randomization", 0):
         raw_plan = tracker.get("room_transitions") or slot_data.get("room_transitions")
         if not isinstance(raw_plan, dict):
             raise ValueError("Missing Kirby tracker room_transitions plan.")
@@ -257,7 +258,8 @@ def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> No
             # Values were already rolled by generation. Do not call from_any,
             # which permits random choice strings to consume fresh randomness.
             value = deepcopy(tracker["options"].get(name, option_type.default))
-            setattr(world.options, name, option_type(set(value) if name in {"exclude_locations", "exclude_trap_types"} else value))
+            raw_value = set(value) if name in {"exclude_locations", "exclude_trap_types"} else value
+            setattr(world.options, name, option_type(raw_value))
     raw_plan = tracker.get("room_transitions") or slot_data.get("room_transitions")
     if isinstance(raw_plan, dict):
         from .room_randomizer import RoomTransitionPlan
@@ -270,10 +272,6 @@ def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> No
     world._candy912_linked_west_fuse = candy912_fuse.enabled(slot_data)
     world._resolved_configured_area_boss_goal_key = slot_data[CONFIGURED_AREA_BOSS_KEY]
     world.options.configured_area_boss.was_random = slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True
-    if world.options.goal.value == Goal.option_capture_the_flag:
-        target = flag_location_id(slot_data)
-        assert target is not None  # validate_tracker_data checked this field above.
-        world._flag_location_id = target
     world._resolved_starting_kirby_color_id = slot_data["starting_kirby_color"]
     world._resolved_starting_kirby_color_name = slot_data["starting_kirby_color_name"]
     # Needed while building conditional permission rules. UT removes coded

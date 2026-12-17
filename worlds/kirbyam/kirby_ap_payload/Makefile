@@ -1,18 +1,19 @@
 # KirbyAM native GBA payload Makefile.
 #
-# Select a regional ROM profile via REGION=<name> (defaults to `usa`, backed by
-# ../rom_profiles/usa.json). Running `make` automatically regenerates the C, GAS,
+# Select a regional ROM profile via REGION=<name> (defaults to `us`, backed by
+# ../rom_profiles/us.json). Running `make` automatically regenerates the C, GAS,
 # and GNU ld symbol headers for the selected region before compiling objects.
 #
 # Examples:
 #   make                   # build USA payload.bin + color_payload.bin
-#   make REGION=usa clean all
-#   make REGION=eu all     # once ../rom_profiles/eu.json is added
+#   make REGION=us clean all
+#   make REGION=eu all     # build European payload.bin + color_payload.bin
+#   make REGION=jp-rev1 all
 
 PREFIX  :=
 CC      := arm-none-eabi-gcc
 OBJCOPY := arm-none-eabi-objcopy
-REGION  ?= usa
+REGION  ?= us
 
 # GNU make defaults RM to `rm -f`; on native Windows hosts, prefer cmd's `del`
 # and `python` (avoiding the Windows Store `python3` alias).
@@ -30,7 +31,7 @@ OBJCOPY := C:/devkitPro/devkitARM/bin/arm-none-eabi-objcopy.exe
 endif
 
 PROFILE_JSON := ../rom_profiles/$(REGION).json
-PROFILE_GEN_DEPS := $(PROFILE_JSON) ../rom_profile.py generate_rom_profile.py
+PROFILE_GEN_DEPS := $(PROFILE_JSON) $(wildcard ../rom_profiles/*.json) ../rom_profile.py generate_rom_profile.py
 GENERATED_PROFILE_FILES := \
 	generated_rom_symbols.h \
 	generated_rom_symbols.inc \
@@ -55,7 +56,7 @@ $(GENERATED_PROFILE_FILES): | profile-headers
 payload.elf: ap_payload.o ap_hook.o color_payload.o copy_room.o goal_game.o phone.o battery.o battery_hook.o fileselect.o candy912_fuse.o retain_ability.o linker.ld generated_rom_layout.ld
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.o,$^) -lgcc
 
-ap_payload.o: ap_payload.c generated_rom_symbols.h generated_minor_chests.inc random_teleport_runtime_logic.h boss_shard_art_runtime.h reward_art.h shard_award_runtime.h trap_reward_art.h reward_art_config.h visit_reward_art_runtime.h generated_visit_reward_art_rooms.inc chest_reward_art.h chest_reward_art_runtime.h receipt_sound_runtime.h receipt_visual_runtime.h goal_game_runtime_logic.h copy_room.h phone.h battery.h battery_runtime_logic.h area_key_objects.inc statue_runtime_logic.h statue_art_runtime.h statue_logo.h minor_chest_runtime_logic.h lever_runtime_logic.h vitality_runtime_logic.h hub_connection_runtime_logic.h hub_save_logic.h generated_hub_switch_tables.inc color_runtime_logic.h color_tables.h enemy_runtime_logic.h candy_runtime_logic.h transition_runtime_logic.h transition_route_logic.h room_rando_runtime_logic.h
+ap_payload.o: ap_payload.c generated_rom_symbols.h generated_minor_chests.inc title_badge_runtime_logic.h random_teleport_runtime_logic.h boss_shard_art_runtime.h reward_art.h shard_award_runtime.h trap_reward_art.h reward_art_config.h visit_reward_art_runtime.h generated_visit_reward_art_rooms.inc chest_reward_art.h chest_reward_art_runtime.h receipt_sound_runtime.h receipt_visual_runtime.h goal_game_runtime_logic.h copy_room.h phone.h battery.h battery_runtime_logic.h area_key_objects.inc statue_runtime_logic.h statue_art_runtime.h statue_logo.h minor_chest_runtime_logic.h lever_runtime_logic.h vitality_runtime_logic.h hub_connection_runtime_logic.h hub_save_logic.h area_boss_goal_runtime_logic.h generated_hub_switch_tables.inc color_runtime_logic.h color_tables.h enemy_runtime_logic.h candy_runtime_logic.h transition_runtime_logic.h transition_route_logic.h room_rando_runtime_logic.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 ap_hook.o: ap_hook.s generated_rom_symbols.inc

@@ -760,12 +760,28 @@ def dark_mind_template_star_selection(parent: dict, record: dict, source_hashes:
     }
 
 
-def build_ap_region_inventory(rooms: dict, native_rooms: list[dict]) -> list[dict]:
+def build_ap_region_inventory(
+    rooms: dict, native_rooms: list[dict], *, reconciled_map: dict | None = None,
+) -> list[dict]:
     """List every declared compartment without assigning room-wide source access."""
-    aliases = {}
+    if reconciled_map is None:
+        reconciled_map = json.loads((ROOT / 'dev-docs/native-room-wikirby-map.json').read_text(encoding='utf-8'))
+    if reconciled_map.get('rom_sha1') != USA_SHA1:
+        raise ValueError('Native room reconciliation map must pin the retail USA ROM SHA-1')
+    aliases: dict[str, list[int]] = {}
     for native in native_rooms:
         for region in native['ap_room_keys']:
             aliases.setdefault(region, []).append(native['native_room'])
+    reconciled_aliases: dict[str, list[int]] = {}
+    for entry in reconciled_map.get('rooms', ()):
+        for region in entry.get('ap_keys', ()):
+            reconciled_aliases.setdefault(region, []).append(entry['native_id'])
+    for region, direct in aliases.items():
+        if region in reconciled_aliases and sorted(set(reconciled_aliases[region])) != sorted(set(direct)):
+            raise ValueError(
+                f'Conflicting native room mapping for {region}: '
+                f'{sorted(set(direct))} vs {sorted(set(reconciled_aliases[region]))}'
+            )
     declared = {region: None for region in rooms}
     for parent, definition in rooms.items():
         for key in definition.get('logical_subregions', {}):
@@ -773,13 +789,25 @@ def build_ap_region_inventory(rooms: dict, native_rooms: list[dict]) -> list[dic
             if region in declared:
                 raise ValueError(f'Duplicate declared AP compartment: {region}')
             declared[region] = parent
-    return [{
-        'region': region, 'parent_region': parent,
-        'native_rooms': sorted(aliases.get(parent if parent is not None else region, [])),
-        'mapping_evidence': ('declared_logical_parent_door_alias' if parent is not None else 'native_door_list_alias')
-                            if aliases.get(parent if parent is not None else region) else 'unresolved',
-        'compartment_placement_membership': 'unresolved; use separately reviewed physical source bindings',
-    } for region, parent in sorted(declared.items())]
+    rows = []
+    for region, parent in sorted(declared.items()):
+        owner = parent if parent is not None else region
+        if aliases.get(owner):
+            native_ids = sorted(aliases[owner])
+            evidence = 'declared_logical_parent_door_alias' if parent is not None else 'native_door_list_alias'
+        elif reconciled_aliases.get(owner):
+            native_ids = sorted(reconciled_aliases[owner])
+            evidence = 'reconciled_room_topology_alias'
+        else:
+            native_ids = []
+            evidence = 'unresolved'
+        rows.append({
+            'region': region, 'parent_region': parent,
+            'native_rooms': native_ids,
+            'mapping_evidence': evidence,
+            'compartment_placement_membership': 'unresolved; use separately reviewed physical source bindings',
+        })
+    return rows
 
 
 def build_inventory(rom: bytes, decomp: Path, rooms: dict, enemies: dict) -> dict:

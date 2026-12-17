@@ -9,8 +9,8 @@ Reads ``../rom_profiles/<region>.json`` via :mod:`worlds.kirbyam.rom_profile` an
 - ``generated_goal_game_doors.inc`` (``ap_goal_doors[]`` table for Goal Game tracking)
 
 Usage:
-    python3 generate_rom_profile.py --region usa
-    python3 generate_rom_profile.py --region usa --check
+    python3 generate_rom_profile.py --region us
+    python3 generate_rom_profile.py --region us --check
 """
 
 from __future__ import annotations
@@ -165,6 +165,15 @@ def render_c_header(profile: Any) -> str:
         addr = int(str(raw_addr), 16)
         lines.append(f"#define KIRBY_ART_BOSS_SHARD_LARGE_{idx} {_u32(addr)}")
 
+    ready = profile.title_badge_ready
+    lines.extend([
+        "",
+        "/* ---- Title Badge Readiness Contract ---- */",
+        f"#define KIRBY_TITLE_BADGE_READY_OFFSET {_u32(ready.offset)}",
+        f"#define KIRBY_TITLE_BADGE_READY_MASK {_u32(ready.mask)}",
+        f"#define KIRBY_TITLE_BADGE_READY_INVERT {1 if ready.invert else 0}u",
+    ])
+
     lines.extend(["", "#endif /* KIRBYAM_GENERATED_ROM_SYMBOLS_H */", ""])
     return "\n".join(lines)
 
@@ -307,8 +316,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--region",
-        default="usa",
-        help="Target ROM profile name under rom_profiles/<region>.json (default: usa).",
+        default="us",
+        help="Target ROM profile name under rom_profiles/<region>.json (default: us).",
     )
     parser.add_argument(
         "--check",

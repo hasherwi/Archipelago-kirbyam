@@ -9195,6 +9195,1137 @@
               ]
             }
           ]
+        },
+        {
+          "reason": "Check 0xBC cartridge revision for multi-revision ROMs such as B8KJ jp-rev1 in client validate_rom (#93).",
+          "previous_sha256": "8fcfdc6228a57b0f90a27fde9fe30eca32cbc43263b246ef108e4e511ff2facb",
+          "integrated_sha256": "3af67047879c37e36e5b7560e133460c3fc34cd46cabf1063e7b5d7b8760fe83",
+          "reverse_slices": [
+            {
+              "start": 35,
+              "stop": 40,
+              "current": [
+                "    DEFAULT_ROM_PROFILE,\n",
+                "    RomProfile,\n",
+                "    game_code_requires_software_version_check,\n",
+                "    load_rom_profile_by_game_code,\n",
+                "    supported_rom_md5s,\n"
+              ],
+              "main": [
+                "    DEFAULT_ROM_PROFILE, RomProfile, load_rom_profile_by_game_code, supported_rom_md5s,\n"
+              ]
+            },
+            {
+              "start": 1982,
+              "stop": 1993,
+              "current": [
+                "            software_version: int | None = None\n",
+                "            if game_code_requires_software_version_check(game_code):\n",
+                "                ver_bytes = (await runtime.read(ctx.bizhawk_ctx, [(0xBC, 1, \"ROM\")]))[0]\n",
+                "                if not ver_bytes:\n",
+                "                    return await _fail(\"header_read_failed\")\n",
+                "                software_version = int(ver_bytes[0])\n",
+                "            profile = load_rom_profile_by_game_code(\n",
+                "                game_code,\n",
+                "                maker_code,\n",
+                "                software_version=software_version,\n",
+                "            )\n"
+              ],
+              "main": [
+                "            profile = load_rom_profile_by_game_code(game_code, maker_code)\n"
+              ]
+            },
+            {
+              "start": 1996,
+              "stop": 1997,
+              "current": [
+                "                    \"KirbyAM: ROM validation failed (title=%r, game_code=%r, maker=%r, ver=%r)\",\n"
+              ],
+              "main": [
+                "                    \"KirbyAM: ROM validation failed (title=%r, game_code=%r, maker=%r)\",\n"
+              ]
+            },
+            {
+              "start": 2000,
+              "stop": 2001,
+              "current": [
+                "                    software_version,\n"
+              ],
+              "main": []
+            }
+          ]
+        },
+        {
+          "reason": "Issue #1205 v1.0.0 goals: remove Capture the Flag, add Require Dark Mind area-boss handling/notifications and Clear a Number of Goal Rooms",
+          "previous_sha256": "3af67047879c37e36e5b7560e133460c3fc34cd46cabf1063e7b5d7b8760fe83",
+          "integrated_sha256": "eed230b272167a176e84dde30042be32d8a8d064bc3fdadd63e9b3aa23b0d714",
+          "reverse_slices": [
+            {
+              "start": 71,
+              "stop": 78,
+              "current": [
+                "from .area_boss_goal import (\n",
+                "    AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,\n",
+                "    area_boss_dark_mind_mode,\n",
+                "    area_boss_goal_satisfied,\n",
+                "    encode_area_boss_goal_config,\n",
+                "    is_area_boss_goal,\n",
+                ")\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 81,
+              "stop": 82,
+              "current": [
+                "    GOAL_GAME_LOCATION_IDS,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 84,
+              "stop": 85,
+              "current": [
+                "    required_goal_room_count,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 262,
+              "stop": 264,
+              "current": [
+                "    \"require_dark_mind\",\n",
+                "    \"required_goal_rooms\",\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 310,
+              "stop": 313,
+              "current": [
+                "            or type(slot.get(\"require_dark_mind\")) is not bool\n",
+                "            or type(slot.get(\"required_goal_rooms\")) is not int\n",
+                "            or not 1 <= slot[\"required_goal_rooms\"] <= 16\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 327,
+              "stop": 327,
+              "current": [],
+              "main": [
+                "        elif slot[\"goal\"] == Goal.option_capture_the_flag:\n",
+                "            # Exclusions are part of Tracker's export, not the server check list.\n",
+                "            return False\n"
+              ]
+            },
+            {
+              "start": 340,
+              "stop": 348,
+              "current": [
+                "\n",
+                "\n",
+                "def _acknowledged_goal_game_count(ctx: KirbyAmBizHawkClientContext) -> int:\n",
+                "    \"\"\"Count distinct Goal Game clears acknowledged for this slot.\"\"\"\n",
+                "    checked_locations = getattr(ctx, \"checked_locations\", None)\n",
+                "    if not isinstance(checked_locations, set):\n",
+                "        return 0\n",
+                "    return len(GOAL_GAME_LOCATION_IDS & checked_locations)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 404,
+              "stop": 405,
+              "current": [
+                "        dark_mind_followup = area_boss_dark_mind_mode(goal, slot_data.get(\"require_dark_mind\"))\n"
+              ],
+              "main": [
+                "        flag_goal = goal == Goal.option_capture_the_flag\n"
+              ]
+            },
+            {
+              "start": 406,
+              "stop": 407,
+              "current": [
+                "            if arguments != (\"reveal\",) or not hidden_boss:\n"
+              ],
+              "main": [
+                "            if arguments != (\"reveal\",) or not (flag_goal or hidden_boss):\n"
+              ]
+            },
+            {
+              "start": 412,
+              "stop": 412,
+              "current": [],
+              "main": [
+                "            if flag_goal:\n",
+                "                from .capture_the_flag import LOCATION_NAMES, flag_location_id\n",
+                "                target = flag_location_id(slot_data)\n",
+                "                checked = KirbyAmClient._synced_server_checks(self.ctx)\n",
+                "                if target is None or checked is None or target not in self.ctx.server_locations:\n",
+                "                    self.output(\"Flag location unavailable: waiting for valid Capture the Flag data from the server.\")\n",
+                "                    return False\n",
+                "                self.output(f\"Capture the Flag location: {LOCATION_NAMES[target]}\")\n",
+                "                return True\n"
+              ]
+            },
+            {
+              "start": 417,
+              "stop": 419,
+              "current": [
+                "            suffix = \", then defeat Dark Mind.\" if dark_mind_followup else \".\"\n",
+                "            self.output(f\"Goal: Defeat {boss}{suffix}\")\n"
+              ],
+              "main": [
+                "            self.output(f\"Goal: Defeat {boss}.\")\n",
+                "            return True\n",
+                "        if flag_goal:\n",
+                "            self.output(\"Goal: Capture the Flag. Complete one hidden check in your world. \"\n",
+                "                        \"Use /goal reveal to see the exact location (spoiler).\")\n"
+              ]
+            },
+            {
+              "start": 421,
+              "stop": 426,
+              "current": [
+                "            suffix = \", then defeat Dark Mind\" if dark_mind_followup else \"\"\n",
+                "            self.output(\n",
+                "                f\"Goal: Defeat the randomly selected hidden area boss{suffix}. \"\n",
+                "                \"Use /goal reveal to see which boss (spoiler).\"\n",
+                "            )\n"
+              ],
+              "main": [
+                "            self.output(\"Goal: Defeat the randomly selected hidden area boss. \"\n",
+                "                        \"Use /goal reveal to see which boss (spoiler).\")\n"
+              ]
+            },
+            {
+              "start": 447,
+              "stop": 449,
+              "current": [
+                "            description = (\"Defeat any one area boss, then defeat Dark Mind.\"\n",
+                "                           if dark_mind_followup else \"Defeat any one area boss.\")\n"
+              ],
+              "main": [
+                "            description = \"Defeat any one area boss.\"\n"
+              ]
+            },
+            {
+              "start": 456,
+              "stop": 457,
+              "current": [
+                "            description = f\"Defeat {boss}, then defeat Dark Mind.\" if dark_mind_followup else f\"Defeat {boss}.\"\n"
+              ],
+              "main": [
+                "            description = f\"Defeat {boss}.\"\n"
+              ]
+            },
+            {
+              "start": 463,
+              "stop": 481,
+              "current": [
+                "            if dark_mind_followup:\n",
+                "                handler = getattr(self.ctx, \"client_handler\", None)\n",
+                "                defeated = bin(getattr(handler, \"_observed_area_boss_defeats\", 0)).count(\"1\")\n",
+                "                description = (\n",
+                "                    f\"Defeat any {count} distinct area {noun}, then defeat Dark Mind. \"\n",
+                "                    f\"Bosses defeated: {defeated}/{count}.\"\n",
+                "                )\n",
+                "            else:\n",
+                "                defeated = _acknowledged_area_boss_count(self.ctx)\n",
+                "                description = f\"Defeat any {count} distinct area {noun}. Bosses defeated: {defeated}/{count}.\"\n",
+                "        elif goal == Goal.option_clear_goal_rooms:\n",
+                "            count = required_goal_room_count(slot_data)\n",
+                "            if count is None:\n",
+                "                self.output(\"Goal unavailable: required_goal_rooms must be an integer from 1 to 16 in slot data.\")\n",
+                "                return False\n",
+                "            noun = \"room\" if count == 1 else \"rooms\"\n",
+                "            cleared = _acknowledged_goal_game_count(self.ctx)\n",
+                "            description = f\"Clear any {count} distinct goal {noun}. Goal rooms cleared: {cleared}/{count}.\"\n"
+              ],
+              "main": [
+                "            defeated = _acknowledged_area_boss_count(self.ctx)\n",
+                "            description = f\"Defeat any {count} distinct area {noun}. Bosses defeated: {defeated}/{count}.\"\n"
+              ]
+            },
+            {
+              "start": 667,
+              "stop": 669,
+              "current": [
+                "        self._observed_area_boss_defeats: int = 0\n",
+                "        self._dark_mind_ready_notified_scope: tuple[object, ...] | None = None\n"
+              ],
+              "main": [
+                "        self._captured_flag_key = None\n",
+                "        self._loaded_flag_key = None\n"
+              ]
+            },
+            {
+              "start": 1046,
+              "stop": 1047,
+              "current": [
+                "        self._observed_area_boss_defeats = 0\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 2444,
+              "stop": 2445,
+              "current": [
+                "            await poll_goal_games(ctx)\n"
+              ],
+              "main": [
+                "            flag_session = self._flag_observation_session(ctx)\n",
+                "            goal_game_checks = await poll_goal_games(ctx)\n",
+                "            if goal_game_checks:\n",
+                "                await self._observe_capture_flag(ctx, goal_game_checks, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3628,
+              "stop": 3637,
+              "current": [
+                "    async def _read_authenticated_area_boss_defeats(self, ctx) -> tuple[int, int] | None:\n",
+                "        \"\"\"Read seed-authenticated area-boss defeats saved in physical native storage.\"\"\"\n",
+                "        import base64\n",
+                "        from .completion import PHYSICAL_SAVE_ADDRESS, SAVE_ID_ADDRESS, saved_area_boss_defeats\n",
+                "\n",
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        if (not isinstance(slot_data, dict)\n",
+                "                or not area_boss_dark_mind_mode(slot_data.get(\"goal\"), slot_data.get(\"require_dark_mind\"))\n",
+                "                or not self._server_session_ready(ctx)):\n"
+              ],
+              "main": [
+                "    async def _recover_saved_boss_flag(self, ctx, flag_session) -> int | None:\n",
+                "        from .capture_the_flag import BOSS_FLAG_CONFIG_ROM_OFFSET, boss_flag_config\n",
+                "        from .completion import PHYSICAL_SAVE_ADDRESS, SAVE_ID_ADDRESS, saved_boss_flag\n",
+                "\n",
+                "        if flag_session is None:\n"
+              ]
+            },
+            {
+              "start": 3638,
+              "stop": 3638,
+              "current": [],
+              "main": [
+                "        proof = self._capture_flag_key(ctx)\n",
+                "        if proof is None or self._captured_flag_key == proof:\n",
+                "            return None\n",
+                "        target = proof[1]\n",
+                "        config = boss_flag_config(target)\n",
+                "        cookie = self._transport_addr(\"mailbox_init_cookie\")\n"
+              ]
+            },
+            {
+              "start": 3639,
+              "stop": 3655,
+              "current": [
+                "        cookie = self._transport_addr(\"mailbox_init_cookie\")\n",
+                "        if (not isinstance(auth, bytes) or len(auth) != _AUTH_TOKEN_SIZE\n",
+                "                or base64.b64encode(auth).decode() != ctx.auth or cookie is None):\n",
+                "            return None\n",
+                "        try:\n",
+                "            config = encode_area_boss_goal_config(\n",
+                "                slot_data[\"goal\"],\n",
+                "                require_dark_mind=True,\n",
+                "                configured_boss_key=configured_area_boss_key(slot_data),\n",
+                "                required_area_bosses=(\n",
+                "                    required_area_boss_count(slot_data)\n",
+                "                    if required_area_boss_count(slot_data) is not None\n",
+                "                    else 1\n",
+                "                ),\n",
+                "            )\n",
+                "        except ValueError:\n"
+              ],
+              "main": [
+                "        if config is None or cookie is None:\n"
+              ]
+            },
+            {
+              "start": 3657,
+              "stop": 3659,
+              "current": [
+                "        session = self._authenticated_session_key(ctx)\n",
+                "        connector, server, socket = ctx.bizhawk_ctx, ctx.server, ctx.server.socket\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 3660,
+              "stop": 3661,
+              "current": [
+                "            connector,\n"
+              ],
+              "main": [
+                "            ctx.bizhawk_ctx,\n"
+              ]
+            },
+            {
+              "start": 3662,
+              "stop": 3672,
+              "current": [
+                "            [\n",
+                "                (auth_addr, auth, \"ROM\"),\n",
+                "                (AREA_BOSS_GOAL_CONFIG_ROM_OFFSET, config, \"ROM\"),\n",
+                "                (cookie, (0x4B41504D).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "            ],\n",
+                "        )\n",
+                "        if (not self._server_session_ready(ctx) or ctx.server is not server\n",
+                "                or server.socket is not socket or ctx.bizhawk_ctx is not connector\n",
+                "                or ctx.slot_data is not slot_data or self._authenticated_session_key(ctx) != session\n",
+                "                or record is None or len(record) != 2 or len(record[1]) != 2):\n"
+              ],
+              "main": [
+                "            [(auth_addr, auth, \"ROM\"), (BOSS_FLAG_CONFIG_ROM_OFFSET, config, \"ROM\"),\n",
+                "             (cookie, (0x4B41504D).to_bytes(4, \"little\"), \"System Bus\")])\n",
+                "        if (flag_session != self._flag_observation_session(ctx) or record is None or len(record) != 2\n",
+                "                or len(record[1]) != 2 or int.from_bytes(record[1], \"little\") > 2\n",
+                "                or not saved_boss_flag(record[0], auth)):\n"
+              ]
+            },
+            {
+              "start": 3673,
+              "stop": 3679,
+              "current": [
+                "        save_id = int.from_bytes(record[1], \"little\")\n",
+                "        defeats = saved_area_boss_defeats(record[0], auth)\n",
+                "        if save_id > 2 or defeats is None:\n",
+                "            return None\n",
+                "        self._observed_area_boss_defeats = defeats\n",
+                "        return defeats, save_id\n"
+              ],
+              "main": [
+                "        return target\n"
+              ]
+            },
+            {
+              "start": 3684,
+              "stop": 3687,
+              "current": [
+                "        When require_dark_mind is active on an Area Boss goal, boss defeats are no longer\n",
+                "        AP check locations (they retain native Mirror Shards), so this skips LocationChecks\n",
+                "        and keeps authenticated save state refreshed for /goal and goal reporting.\n"
+              ],
+              "main": [
+                "        This mirrors shard polling semantics: RAM-derived checks are resent until the\n",
+                "        server acknowledges them in ctx.checked_locations.\n"
+              ]
+            },
+            {
+              "start": 3688,
+              "stop": 3694,
+              "current": [
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        if (isinstance(slot_data, dict)\n",
+                "                and area_boss_dark_mind_mode(slot_data.get(\"goal\"), slot_data.get(\"require_dark_mind\"))):\n",
+                "            await self._read_authenticated_area_boss_defeats(ctx)\n",
+                "            return\n",
+                "\n"
+              ],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3706,
+              "stop": 3706,
+              "current": [],
+              "main": [
+                "        if (saved := await self._recover_saved_boss_flag(ctx, flag_session)) is not None:\n",
+                "            mapped_checked_locations.add(saved)\n",
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3752,
+              "stop": 3752,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3765,
+              "stop": 3765,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3800,
+              "stop": 3800,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3812,
+              "stop": 3812,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3850,
+              "stop": 3850,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 3864,
+              "stop": 3864,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, checks, flag_session)\n"
+              ]
+            },
+            {
+              "start": 3985,
+              "stop": 3985,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4080,
+              "stop": 4080,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, exact_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4097,
+              "stop": 4097,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4109,
+              "stop": 4109,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4144,
+              "stop": 4144,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4187,
+              "stop": 4187,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4232,
+              "stop": 4232,
+              "current": [],
+              "main": [
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "        flag = active_flag_location_id(ctx.slot_data)\n"
+              ]
+            },
+            {
+              "start": 4234,
+              "stop": 4234,
+              "current": [],
+              "main": [
+                "            # Server acknowledgements can come from !collect / !release. Never\n",
+                "            # synthesize the native signal for the selected flag from an AP ACK.\n",
+                "            if flag in locations:\n",
+                "                continue\n"
+              ]
+            },
+            {
+              "start": 4301,
+              "stop": 4301,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4319,
+              "stop": 4319,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4607,
+              "stop": 4607,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4635,
+              "stop": 4635,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 4669,
+              "stop": 4669,
+              "current": [],
+              "main": [
+                "        flag_session = self._flag_observation_session(ctx)\n"
+              ]
+            },
+            {
+              "start": 4689,
+              "stop": 4689,
+              "current": [],
+              "main": [
+                "        await self._observe_capture_flag(ctx, mapped_checked_locations, flag_session)\n"
+              ]
+            },
+            {
+              "start": 5910,
+              "stop": 5910,
+              "current": [],
+              "main": [
+                "    def _capture_flag_key(self, ctx):\n",
+                "        import base64\n",
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "\n",
+                "        if not self._server_session_ready(ctx):\n",
+                "            return None\n",
+                "        target = active_flag_location_id(ctx.slot_data)\n",
+                "        auth = self._health_rom_auth\n",
+                "        if target is None or not isinstance(auth, bytes) or len(auth) != _AUTH_TOKEN_SIZE:\n",
+                "            return None\n",
+                "        if base64.b64encode(auth).decode() != ctx.auth:\n",
+                "            return None\n",
+                "        return scope_key(ctx.server_seed_name, auth, ctx.team, ctx.slot), target\n",
+                "\n",
+                "    def _capture_flag_journal(self, key):\n",
+                "        scope, _target = key\n",
+                "        return ReceiptJournal(Utils.user_path(\"kirbyam\", \"flag_proofs.sqlite3\"), scope)\n",
+                "\n",
+                "    def _restore_capture_flag_proof(self, key) -> None:\n",
+                "        if self._loaded_flag_key == key or self._captured_flag_key == key:\n",
+                "            return\n",
+                "        self._loaded_flag_key = key\n",
+                "        try:\n",
+                "            journal = self._capture_flag_journal(key)\n",
+                "            try:\n",
+                "                if journal.acknowledged(str(key[1])):\n",
+                "                    self._captured_flag_key = key\n",
+                "            finally:\n",
+                "                journal.close()\n",
+                "        except (OSError, sqlite3.Error):\n",
+                "            self._log_verbose(\"warning\", \"KirbyAM: Could not read saved Capture the Flag proof.\")\n",
+                "\n",
+                "    def _flag_observation_session(self, ctx):\n",
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "        if active_flag_location_id(getattr(ctx, \"slot_data\", None)) is None or not self._server_session_ready(ctx):\n",
+                "            return None\n",
+                "        return (self._authenticated_session_key(ctx), id(ctx.server.socket), id(ctx.bizhawk_ctx), id(ctx.slot_data))\n",
+                "\n",
+                "    async def _observe_capture_flag(self, ctx, observed: set[int], flag_session) -> None:\n",
+                "        # Most observations need no host or emulator I/O. For the selected\n",
+                "        # flag, verify the current ROM and its initialized connector before\n",
+                "        # saving a local observation, independently of the server check state.\n",
+                "        if not observed or flag_session is None or flag_session != self._flag_observation_session(ctx):\n",
+                "            return\n",
+                "        from .capture_the_flag import active_flag_location_id\n",
+                "        target = active_flag_location_id(getattr(ctx, \"slot_data\", None))\n",
+                "        if target not in observed:\n",
+                "            return\n",
+                "        key = self._capture_flag_key(ctx)\n",
+                "        if key is None:\n",
+                "            return\n",
+                "        self._restore_capture_flag_proof(key)\n",
+                "        if self._captured_flag_key == key:\n",
+                "            return\n",
+                "\n",
+                "        cookie = self._transport_addr(\"mailbox_init_cookie\")\n",
+                "        if cookie is None:\n",
+                "            return\n",
+                "        auth_addr = self._require_auth_token_offset(ctx)\n",
+                "        server, socket, connector, slot_data = ctx.server, ctx.server.socket, ctx.bizhawk_ctx, ctx.slot_data\n",
+                "        valid = await runtime.guarded_read(connector, [], [\n",
+                "            (auth_addr, self._health_rom_auth, \"ROM\"),\n",
+                "            (cookie, (0x4B41504D).to_bytes(4, \"little\"), \"System Bus\"),\n",
+                "        ])\n",
+                "        if (valid is None or self._capture_flag_key(ctx) != key or ctx.server is not server\n",
+                "                or server.socket is not socket or ctx.bizhawk_ctx is not connector or ctx.slot_data is not slot_data):\n",
+                "            return\n",
+                "\n",
+                "        self._captured_flag_key = key\n",
+                "        try:\n",
+                "            journal = self._capture_flag_journal(key)\n",
+                "            try:\n",
+                "                journal.acknowledge(str(target))\n",
+                "            finally:\n",
+                "                journal.close()\n",
+                "        except (OSError, sqlite3.Error):\n",
+                "            self._log_client(\"warning\", \"KirbyAM: Capture the Flag proof could not be saved; \"\n",
+                "                             \"keep this client open until the goal is reported.\")\n",
+                "\n",
+                "    async def _maybe_report_capture_the_flag(self, ctx: KirbyAmBizHawkClientContext) -> None:\n",
+                "        from NetUtils import ClientStatus\n",
+                "\n",
+                "        key = self._capture_flag_key(ctx)\n",
+                "        checked = self._synced_server_checks(ctx)\n",
+                "        if key is None or checked is None or key[1] not in checked or ctx.finished_game:\n",
+                "            return\n",
+                "\n",
+                "        # Archipelago can register a location through a collect or release.\n",
+                "        # Only combine its ACK with physical proof from this authenticated game.\n",
+                "        self._restore_capture_flag_proof(key)\n",
+                "        if self._captured_flag_key != key:\n",
+                "            return\n",
+                "        server, socket, slot_data = ctx.server, ctx.server.socket, ctx.slot_data\n",
+                "        await runtime.send_msgs(ctx, [{\"cmd\": \"StatusUpdate\", \"status\": ClientStatus.CLIENT_GOAL}])\n",
+                "        if (self._capture_flag_key(ctx) == key and ctx.server is server and server.socket is socket\n",
+                "                and ctx.slot_data is slot_data):\n",
+                "            ctx.finished_game = True\n",
+                "            await self._display_client_message(ctx, \"Goal complete\")\n",
+                "\n"
+              ]
+            },
+            {
+              "start": 5921,
+              "stop": 5921,
+              "current": [],
+              "main": [
+                "        if (isinstance(slot_data, dict) and type(slot_data.get(\"goal\")) is int\n",
+                "                and slot_data[\"goal\"] == Goal.option_capture_the_flag):\n",
+                "            await self._maybe_report_capture_the_flag(ctx)\n",
+                "            return\n"
+              ]
+            },
+            {
+              "start": 5934,
+              "stop": 5935,
+              "current": [
+                "            Goal.option_clear_goal_rooms,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5944,
+              "stop": 5952,
+              "current": [
+                "                                 \"goal reporting disabled.\")\n",
+                "                return\n",
+                "\n",
+                "        required_goal_rooms = None\n",
+                "        if slot_goal == Goal.option_clear_goal_rooms:\n",
+                "            required_goal_rooms = required_goal_room_count(slot_data)\n",
+                "            if required_goal_rooms is None:\n",
+                "                self._log_client(\"warning\", \"KirbyAM: required_goal_rooms must be an integer from 1 to 16; \"\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5973,
+              "stop": 5974,
+              "current": [
+                "        dark_mind_followup = area_boss_dark_mind_mode(slot_goal, slot_data.get(\"require_dark_mind\"))\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 5975,
+              "stop": 6006,
+              "current": [
+                "            if dark_mind_followup:\n",
+                "                saved = await self._read_authenticated_area_boss_defeats(ctx)\n",
+                "                if saved is None:\n",
+                "                    return\n",
+                "                defeats_mask, save_id = saved\n",
+                "                if not area_boss_goal_satisfied(\n",
+                "                    slot_goal,\n",
+                "                    defeats_mask,\n",
+                "                    configured_boss_key=configured_goal_key,\n",
+                "                    required_area_bosses=required_bosses,\n",
+                "                ):\n",
+                "                    return\n",
+                "                dark_mind_done = await self._native_goal_signal_active(\n",
+                "                    ctx,\n",
+                "                    Goal.option_dark_mind,\n",
+                "                    ai_state_override=ai_state_override,\n",
+                "                )\n",
+                "                if not dark_mind_done:\n",
+                "                    socket_id = id(ctx.server.socket) if getattr(ctx, \"server\", None) is not None else None\n",
+                "                    scope = (self._authenticated_session_key(ctx), socket_id, id(ctx.bizhawk_ctx), save_id)\n",
+                "                    if self._dark_mind_ready_notified_scope != scope:\n",
+                "                        self._dark_mind_ready_notified_scope = scope\n",
+                "                        self._log_client(\n",
+                "                            \"info\",\n",
+                "                            \"KirbyAM: Area boss goal satisfied! All Mirror Shards granted \u2014 \"\n",
+                "                            \"head to the Dimension Mirror and defeat Dark Mind!\",\n",
+                "                        )\n",
+                "                        await self._display_client_message(ctx, \"All Mirror Shards granted! Defeat Dark Mind!\")\n",
+                "                    return\n",
+                "                self._native_goal_signal_seen = True\n",
+                "            elif slot_goal == Goal.option_defeat_any_area_boss:\n"
+              ],
+              "main": [
+                "            if slot_goal == Goal.option_defeat_any_area_boss:\n"
+              ]
+            },
+            {
+              "start": 6012,
+              "stop": 6017,
+              "current": [
+                "            elif slot_goal == Goal.option_clear_goal_rooms:\n",
+                "                self._native_goal_signal_seen = (\n",
+                "                    required_goal_rooms is not None\n",
+                "                    and _acknowledged_goal_game_count(ctx) >= required_goal_rooms\n",
+                "                )\n"
+              ],
+              "main": []
+            }
+          ]
+        },
+        {
+          "reason": "Decouple shard item-to-bit mapping from Boss Defeat display labels (#1150).",
+          "previous_sha256": "eed230b272167a176e84dde30042be32d8a8d064bc3fdadd63e9b3aa23b0d714",
+          "integrated_sha256": "0eb241fdaf6a17da04de298be8ebe600ef841189fc0735def6cf9f049dde9952",
+          "reverse_slices": [
+            {
+              "start": 208,
+              "stop": 227,
+              "current": [
+                "\n",
+                "\n",
+                "def _build_shard_item_id_to_bit() -> dict[int, int]:\n",
+                "    \"\"\"Map Mirror Shard item IDs to the bit index of their corresponding boss defeat.\"\"\"\n",
+                "    mapping: dict[int, int] = {}\n",
+                "    for item_key, item_id in data.item_key_to_id.items():\n",
+                "        if not item_key.startswith(\"SHARD_\"):\n",
+                "            continue\n",
+                "        item = data.items.get(item_id)\n",
+                "        if item is None or \"Shards\" not in item.tags:\n",
+                "            continue\n",
+                "        boss_loc = data.locations.get(f\"BOSS_DEFEAT_{item_key.removeprefix('SHARD_')}\")\n",
+                "        if boss_loc is None or boss_loc.bit_index is None:\n",
+                "            continue\n",
+                "        mapping[item_id] = boss_loc.bit_index\n",
+                "    return mapping\n",
+                "\n",
+                "\n",
+                "_SHARD_ITEM_ID_TO_BIT: dict[int, int] = _build_shard_item_id_to_bit()\n"
+              ],
+              "main": [
+                "_BOSS_DEFEAT_LABEL_TO_BIT: dict[str, int] = {\n",
+                "    loc.label.split(\" - \", 1)[0].strip().lower(): loc.bit_index\n",
+                "    for loc in data.locations.values()\n",
+                "    if loc.category == LocationCategory.BOSS_DEFEAT and loc.bit_index is not None and isinstance(loc.label, str)\n",
+                "}\n",
+                "_SHARD_ITEM_ID_TO_BIT: dict[int, int] = {\n",
+                "    item.item_id: _BOSS_DEFEAT_LABEL_TO_BIT[item.label.split(\" - \", 1)[0].strip().lower()]\n",
+                "    for item in data.items.values()\n",
+                "    if \"Shards\" in item.tags and item.label.split(\" - \", 1)[0].strip().lower() in _BOSS_DEFEAT_LABEL_TO_BIT\n",
+                "}\n"
+              ]
+            }
+          ]
+        },
+        {
+          "integrated_sha256": "d9a23e2bdd5acb4bf38d5f47f923e4d4d8f5d35ac828607582b569899126f787",
+          "previous_sha256": "0eb241fdaf6a17da04de298be8ebe600ef841189fc0735def6cf9f049dde9952",
+          "reverse_slices": [
+            {
+              "start": 178,
+              "stop": 224,
+              "current": [
+                "_DISCOVERED_TRANSITIONS_KEY_PREFIX = \"kirbyam_discovered_transitions_\"\n",
+                "_NATIVE_ROOM_LABEL_CACHE: dict[int, str] | None = None\n",
+                "\n",
+                "\n",
+                "def _native_room_labels() -> dict[int, str]:\n",
+                "    \"\"\"Lazily build native room ID -> human-readable room name map.\"\"\"\n",
+                "    global _NATIVE_ROOM_LABEL_CACHE\n",
+                "    if _NATIVE_ROOM_LABEL_CACHE is None:\n",
+                "        from .data import format_region_label\n",
+                "        from .room_randomizer import load_transition_portals\n",
+                "\n",
+                "        labels: dict[int, str] = {\n",
+                "            801: \"Rainbow Route - Central Circle\",\n",
+                "            803: \"Tutorial Room 1\",\n",
+                "            804: \"Tutorial Room 2\",\n",
+                "            805: \"Tutorial Room 3\",\n",
+                "            909: \"Dimension Mirror\",\n",
+                "            970: \"Copy Ability Room\",\n",
+                "        }\n",
+                "        for portal in load_transition_portals():\n",
+                "            parts = portal.human_label.split(\" -> \", 1)\n",
+                "            src_reg = portal.source_regions[0].split(\"__LOGIC__\", 1)[0] if portal.source_regions else \"\"\n",
+                "            src_label = (\n",
+                "                format_region_label(src_reg)\n",
+                "                if src_reg.startswith(\"REGION_\")\n",
+                "                else parts[0].strip()\n",
+                "            )\n",
+                "            dst_reg = portal.vanilla_dest_region.split(\"__LOGIC__\", 1)[0]\n",
+                "            dst_label = (\n",
+                "                format_region_label(dst_reg)\n",
+                "                if dst_reg.startswith(\"REGION_\")\n",
+                "                else (parts[1].split(\" @[\", 1)[0].strip() if len(parts) == 2 else \"\")\n",
+                "            )\n",
+                "            if src_label and portal.source_native_room not in labels:\n",
+                "                labels[portal.source_native_room] = src_label\n",
+                "            if dst_label and portal.vanilla_dest_native_room not in labels:\n",
+                "                labels[portal.vanilla_dest_native_room] = dst_label\n",
+                "        _NATIVE_ROOM_LABEL_CACHE = labels\n",
+                "    return _NATIVE_ROOM_LABEL_CACHE\n",
+                "\n",
+                "\n",
+                "def _format_native_room_name(native_room_id: int) -> str:\n",
+                "    label = _native_room_labels().get(native_room_id)\n",
+                "    if label:\n",
+                "        return f\"{label} ({native_room_id})\"\n",
+                "    return f\"Room {native_room_id}\"\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 339,
+              "stop": 344,
+              "current": [
+                "    \"experimental_room_transition_randomization\",\n",
+                "    \"experimental_room_transition_hub_mirrors\",\n",
+                "    \"experimental_room_transition_bosses\",\n",
+                "    \"experimental_room_transition_warp_stars\",\n",
+                "    \"experimental_room_transition_cannons\",\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 649,
+              "stop": 699,
+              "current": [
+                "    def _cmd_entrances(self, *filter_words: str) -> bool:\n",
+                "        \"\"\"List discovered randomized room transitions, optionally filtered by name.\"\"\"\n",
+                "        if getattr(self.ctx, \"game\", None) != KirbyAmClient.game:\n",
+                "            return False\n",
+                "\n",
+                "        slot_data = getattr(self.ctx, \"slot_data\", None)\n",
+                "        if not isinstance(slot_data, dict):\n",
+                "            self.output(\"Entrances unavailable: waiting for KirbyAM slot data from the server.\")\n",
+                "            return True\n",
+                "        if not slot_data.get(\"experimental_room_transition_randomization\", 0):\n",
+                "            self.output(\"Room Transition Randomization is not enabled for this slot.\")\n",
+                "            return True\n",
+                "\n",
+                "        pairs: set[tuple[int, int]] = set()\n",
+                "        client = getattr(self.ctx, \"client_handler\", None)\n",
+                "        if isinstance(client, KirbyAmClient):\n",
+                "            pairs.update(getattr(client, \"_discovered_transitions\", ()))\n",
+                "            discovered_key = client._get_discovered_transitions_key(self.ctx)\n",
+                "        else:\n",
+                "            team = getattr(self.ctx, \"team\", None)\n",
+                "            slot = getattr(self.ctx, \"slot\", None)\n",
+                "            discovered_key = (\n",
+                "                f\"{_DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}\"\n",
+                "                if team is not None and slot is not None\n",
+                "                else \"\"\n",
+                "            )\n",
+                "        stored_data = getattr(self.ctx, \"stored_data\", None)\n",
+                "        if discovered_key and isinstance(stored_data, dict):\n",
+                "            raw_list = stored_data.get(discovered_key)\n",
+                "            if isinstance(raw_list, list):\n",
+                "                for entry in raw_list:\n",
+                "                    if isinstance(entry, (list, tuple)) and len(entry) == 2:\n",
+                "                        pairs.add((int(entry[0]), int(entry[1])))\n",
+                "\n",
+                "        needle = \" \".join(filter_words).strip().lower()\n",
+                "        lines = sorted(\n",
+                "            f\"{_format_native_room_name(src)} -> {_format_native_room_name(dst)}\"\n",
+                "            for src, dst in pairs\n",
+                "        )\n",
+                "        if needle:\n",
+                "            lines = [line for line in lines if needle in line.lower()]\n",
+                "\n",
+                "        self.output(f\"Discovered Room Transitions ({len(lines)})\")\n",
+                "        if not lines:\n",
+                "            self.output(\"None discovered yet.\" if not needle else f\"No discovered transitions match '{needle}'.\")\n",
+                "            return True\n",
+                "        for line in lines:\n",
+                "            self.output(line)\n",
+                "        return True\n",
+                "\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 707,
+              "stop": 708,
+              "current": [
+                "            \"_cmd_entrances\": _cmd_entrances,\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 920,
+              "stop": 922,
+              "current": [
+                "        self._discovered_transitions_key: str = \"\"\n",
+                "        self._discovered_transitions: set[tuple[int, int]] = set()\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 1124,
+              "stop": 1129,
+              "current": [
+                "        self._discovered_transitions_key = \"\"\n",
+                "        if hasattr(self, \"_discovered_transitions\"):\n",
+                "            self._discovered_transitions.clear()\n",
+                "        self._valid_transition_pairs: set[tuple[int, int]] | None = None\n",
+                "        self._valid_transition_pairs_slot_id: int | None = None\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 4635,
+              "stop": 4636,
+              "current": [
+                "            prev_native_room_id = self._last_native_room_id\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 4644,
+              "stop": 4645,
+              "current": [
+                "            await self._maybe_record_discovered_transition(ctx, prev_native_room_id, native_room_id)\n"
+              ],
+              "main": []
+            },
+            {
+              "start": 4705,
+              "stop": 4805,
+              "current": [
+                "\n",
+                "    def _get_discovered_transitions_key(self, ctx: KirbyAmBizHawkClientContext) -> str:\n",
+                "        if not hasattr(self, \"_discovered_transitions_key\"):\n",
+                "            self._discovered_transitions_key = \"\"\n",
+                "        if not hasattr(self, \"_discovered_transitions\"):\n",
+                "            self._discovered_transitions = set()\n",
+                "        team = getattr(ctx, \"team\", None)\n",
+                "        slot = getattr(ctx, \"slot\", None)\n",
+                "        if team is None or slot is None:\n",
+                "            return \"\"\n",
+                "\n",
+                "        key = f\"{_DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}\"\n",
+                "        if key != self._discovered_transitions_key:\n",
+                "            if self._discovered_transitions_key:\n",
+                "                self._discovered_transitions.clear()\n",
+                "            self._discovered_transitions_key = key\n",
+                "            set_notify = getattr(ctx, \"set_notify\", None)\n",
+                "            if callable(set_notify):\n",
+                "                set_notify(key)\n",
+                "        stored_data = getattr(ctx, \"stored_data\", None)\n",
+                "        if isinstance(stored_data, dict) and isinstance(stored_data.get(key), list):\n",
+                "            for entry in stored_data[key]:\n",
+                "                if isinstance(entry, (list, tuple)) and len(entry) == 2:\n",
+                "                    self._discovered_transitions.add((int(entry[0]), int(entry[1])))\n",
+                "        return key\n",
+                "\n",
+                "    def _get_valid_transition_pairs(self, slot_data: dict[str, Any]) -> set[tuple[int, int]] | None:\n",
+                "        rt = slot_data.get(\"room_transitions\")\n",
+                "        if not isinstance(rt, dict):\n",
+                "            return None\n",
+                "        assignments = rt.get(\"portal_assignments\")\n",
+                "        if not isinstance(assignments, dict) or not assignments:\n",
+                "            return None\n",
+                "        slot_id = id(slot_data)\n",
+                "        if (\n",
+                "            getattr(self, \"_valid_transition_pairs_slot_id\", None) == slot_id\n",
+                "            and getattr(self, \"_valid_transition_pairs\", None) is not None\n",
+                "        ):\n",
+                "            return self._valid_transition_pairs\n",
+                "        from .room_randomizer import load_transition_portals, portals_by_id\n",
+                "        pby_id = portals_by_id()\n",
+                "        pairs: set[tuple[int, int]] = set()\n",
+                "        for portal in load_transition_portals():\n",
+                "            if portal.portal_id in assignments:\n",
+                "                arr = pby_id.get(str(assignments[portal.portal_id]))\n",
+                "                dst = arr.vanilla_dest_native_room if arr is not None else portal.vanilla_dest_native_room\n",
+                "            else:\n",
+                "                dst = portal.vanilla_dest_native_room\n",
+                "            pairs.add((portal.source_native_room, dst))\n",
+                "        self._valid_transition_pairs = pairs\n",
+                "        self._valid_transition_pairs_slot_id = slot_id\n",
+                "        return pairs\n",
+                "\n",
+                "    async def _maybe_record_discovered_transition(\n",
+                "        self,\n",
+                "        ctx: KirbyAmBizHawkClientContext,\n",
+                "        prev_native_room_id: int | None,\n",
+                "        native_room_id: int,\n",
+                "    ) -> None:\n",
+                "        slot_data = getattr(ctx, \"slot_data\", None)\n",
+                "        if not isinstance(slot_data, dict) or not slot_data.get(\"experimental_room_transition_randomization\", 0):\n",
+                "            return\n",
+                "        if prev_native_room_id is None or prev_native_room_id == 0xFFFF or native_room_id == 0xFFFF:\n",
+                "            return\n",
+                "        if prev_native_room_id == native_room_id:\n",
+                "            return\n",
+                "        if prev_native_room_id >= 980 or native_room_id >= 980:\n",
+                "            return\n",
+                "\n",
+                "        pair = (int(prev_native_room_id), int(native_room_id))\n",
+                "        valid_pairs = self._get_valid_transition_pairs(slot_data)\n",
+                "        if valid_pairs is not None and pair not in valid_pairs:\n",
+                "            return\n",
+                "\n",
+                "        discovered_key = self._get_discovered_transitions_key(ctx)\n",
+                "        if pair in self._discovered_transitions:\n",
+                "            return\n",
+                "        self._discovered_transitions.add(pair)\n",
+                "        if not discovered_key:\n",
+                "            return\n",
+                "        try:\n",
+                "            await runtime.send_msgs(ctx, [{\n",
+                "                \"cmd\": \"Set\",\n",
+                "                \"key\": discovered_key,\n",
+                "                \"default\": [],\n",
+                "                \"want_reply\": False,\n",
+                "                \"operations\": [\n",
+                "                    {\n",
+                "                        \"operation\": \"replace\",\n",
+                "                        \"value\": [[src, dst] for src, dst in sorted(self._discovered_transitions)],\n",
+                "                    },\n",
+                "                ],\n",
+                "            }])\n",
+                "        except Exception as exc:\n",
+                "            self._log_verbose(\n",
+                "                \"warning\",\n",
+                "                \"KirbyAM: failed to send discovered transitions update (%s): %s\",\n",
+                "                discovered_key,\n",
+                "                exc,\n",
+                "            )\n"
+              ],
+              "main": []
+            }
+          ]
         }
       ]
     },
@@ -10459,6 +11590,168 @@
             "main": [
               "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINOR_CHEST_SPRAY_PAINT_11\"}"
             ]
+          }
+        ]
+      },
+      {
+        "integrated_sha256": "ffbdaee20f97cf237fafc18a7c18a3bb55370f6e1ac6188b12e557ad05dbf23a",
+        "previous_sha256": "fa5b976eebac768858968d26a5c1aecbe6a2878180bde52824873464da66877e",
+        "reverse_slices": [
+          {
+            "start": 915,
+            "stop": 916,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/MAIN\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GOAL_ROOM_COUNT\"}"
+            ],
+            "main": []
+          }
+        ]
+      },
+      {
+        "integrated_sha256": "94c9454602fa18c686ce9ede4edbf7265e8f42f82fb5de6bbf3e0af64ea744e2",
+        "previous_sha256": "ffbdaee20f97cf237fafc18a7c18a3bb55370f6e1ac6188b12e557ad05dbf23a",
+        "reverse_slices": [
+          {
+            "start": 1121,
+            "stop": 1122,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\",\"requirement\":{\"item\":\"Copy Ability Room\"},\"room_sanity\":false,\"target\":\"REGION_COPY_ABILITY_ROOM/MAIN\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\",\"requirement\":{\"item\":\"Copy Ability Room Access\"},\"room_sanity\":false,\"target\":\"REGION_COPY_ABILITY_ROOM/MAIN\"}"
+            ]
+          }
+        ]
+      },
+      {
+        "integrated_sha256": "c81689c6687e865ca88b5acd012c025e391bfb4eb373ed2096d4368371edef58",
+        "previous_sha256": "94c9454602fa18c686ce9ede4edbf7265e8f42f82fb5de6bbf3e0af64ea744e2",
+        "reverse_slices": [
+          {
+            "start": 40,
+            "stop": 42,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_08\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_08\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"REGION_CABBAGE_CAVERN/ROOM_3_10_RIGHT\"}"
+            ]
+          },
+          {
+            "start": 105,
+            "stop": 108,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"GOAL_GAME_3_GOAL\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"MAJOR_CHEST_CABBAGE_CAVERN\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"GOAL_GAME_3_GOAL\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"MAJOR_CHEST_CABBAGE_CAVERN\"}"
+            ]
+          },
+          {
+            "start": 553,
+            "stop": 555,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_4_GOAL_2\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_4_GOAL_2\"}"
+            ]
+          },
+          {
+            "start": 659,
+            "stop": 661,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"GOAL_GAME_6_GOAL_2\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":{\"all\":[\"can_fly\",\"can_break_block\"]},\"room_sanity\":false,\"target\":\"GOAL_GAME_6_GOAL_2\"}"
+            ]
+          },
+          {
+            "start": 714,
+            "stop": 717,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"any\":[\"can_fly\",\"can_climb\"]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"any\":[\"can_fly\",\"can_climb\"]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"any\":[\"can_fly\",\"can_climb\"]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"all\":[\"can_break_block\",{\"any\":[\"can_fly\",\"can_climb\"]}]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"all\":[\"can_break_block\",{\"any\":[\"can_fly\",\"can_climb\"]}]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP\"}",
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":{\"all\":[\"can_break_block\",{\"any\":[\"can_fly\",\"can_climb\"]}]},\"room_sanity\":false,\"target\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY\"}"
+            ]
+          },
+          {
+            "start": 788,
+            "stop": 790,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":\"can_fly\",\"room_sanity\":false,\"target\":\"GOAL_GAME_7_GOAL_1\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":{\"all\":[\"can_break_block\",\"can_fly\"]},\"room_sanity\":false,\"target\":\"GOAL_GAME_7_GOAL_1\"}"
+            ]
+          },
+          {
+            "start": 1138,
+            "stop": 1140,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_1\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_1\"}"
+            ]
+          },
+          {
+            "start": 1142,
+            "stop": 1144,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_2\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":\"can_break_floating_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":\"can_break_floating_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_2\"}"
+            ]
+          },
+          {
+            "start": 1146,
+            "stop": 1148,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_3\"}"
+            ],
+            "main": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":\"can_break_block\",\"room_sanity\":false,\"target\":\"GOAL_GAME_1_GOAL_3\"}"
+            ]
+          }
+        ]
+      },
+      {
+        "integrated_sha256": "13069b039b56a7289e6a45ee949ec1e649588fdf08dbc6a917feda31f0fb0b18",
+        "previous_sha256": "c81689c6687e865ca88b5acd012c025e391bfb4eb373ed2096d4368371edef58",
+        "reverse_slices": [
+          {
+            "start": 995,
+            "stop": 996,
+            "current": [
+              "{\"kind\":\"exit\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER\"}"
+            ],
+            "main": []
           }
         ]
       }

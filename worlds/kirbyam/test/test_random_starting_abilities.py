@@ -108,7 +108,7 @@ def test_generated_plando_does_not_recreate_a_pooled_unlock(tmp_path, monkeypatc
         f"  random_starting_abilities: {number}\n"
         "  plando_items:\n"
         "    - item: Beam Ability\n"
-        "      location: Rainbow Route 1-06 (Lower) - Small Chest\n"
+        "      location: Rainbow Route Room 06 (Lower) - Small Chest\n"
         f"      from_pool: {str(from_pool).lower()}\n"
         "      force: true\n",
         encoding="utf-8",
@@ -121,7 +121,7 @@ def test_generated_plando_does_not_recreate_a_pooled_unlock(tmp_path, monkeypatc
     data = load_multidata_from_archive(archive)
     beam = KirbyAmWorld.item_name_to_id["Beam Ability"]
     assert (beam in data["precollected_items"][1]) is not from_pool
-    location = KirbyAmWorld.location_name_to_id["Rainbow Route 1-06 (Lower) - Small Chest"]
+    location = KirbyAmWorld.location_name_to_id["Rainbow Route Room 06 (Lower) - Small Chest"]
     assert data["locations"][1][location][0] == beam
     assert len(data["locations"][1]) == 140
 
@@ -163,7 +163,7 @@ def test_raw_plando_reserves_only_possible_starting_unlocks(tmp_path, count, res
         f"  ability_gating: true\n  random_starting_abilities: {len(GATEABLE)}\n"
         "  plando_items:\n"
         "    - items: {Stone Ability: 1}\n"
-        "      locations: [Room 1-CENTRAL_CIRCLE]\n"
+        "      locations: [Rainbow Route - Central Circle]\n"
         f"      count: {count}\n      force: false\n"
     )
     if reserves_an_unlock:

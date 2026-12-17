@@ -11,7 +11,7 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
-from ..data import data, load_json_data
+from ..data import data, format_region_label, load_json_data
 from ..tools.build_ranged_completion_status import build_status
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,9 +61,10 @@ def test_local_null_exits_do_not_require_copy(mode: int, gating: int) -> None:
     })
     # Only the local predicate: this does not prove upstream reachability or native profile coverage.
     for source, destination in (('22', '23'), ('23', '24')):
-        region = mw.get_region(PREFIX + source, 1)
+        region = mw.get_region(format_region_label(PREFIX + source), 1)
+        dest_label = format_region_label(PREFIX + destination)
         edge = next(edge for edge in region.exits
-                    if edge.connected_region is not None and edge.connected_region.name == PREFIX + destination)
+                    if edge.connected_region is not None and edge.connected_region.name == dest_label)
         assert edge.access_rule(CollectionState(mw))
     decoded_abilities = load_json_data('abilities.json')
     assert isinstance(decoded_abilities, dict)
@@ -172,7 +173,7 @@ def test_no_copy_source_field_distinction_and_current_counts() -> None:
     scope = json.loads((ROOT / 'dev-docs/ranged-completion-scope.json').read_text())
     # The frozen native record predates #1099's Room16 fail-closed rule.
     assert e['host']['policy_fallback_count'] == 4
-    assert set(scope['policy_fallback_targets']) == {'bomb_733_yellow'}
+    assert scope['policy_fallback_targets'] == []
     assert (e['host']['target_count'], e['host']['witness_count']) == (57, 146)
     # The native packet's counts above are archival. Compare the live census
     # with the live compiled source catalog, not an old additive tally.

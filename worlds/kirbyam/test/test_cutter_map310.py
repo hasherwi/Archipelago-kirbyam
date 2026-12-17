@@ -14,7 +14,7 @@ from test.general import setup_multiworld
 
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import CAPABILITY_CONSUMED_ABILITIES, Position, SourcePolicy, compile_traversal_graph
 from ..traversal_data import _validate_target, room_traversal_graph, room_traversal_targets
@@ -76,11 +76,11 @@ def test_conditional_policy_preserves_base_rule_and_independent_entry(
     assert target.access_rule is not original_rule
     owned = set()
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned,
-                            can_reach_region=lambda name, player: name in {OWNER, SOURCE_ROOM})
+                            can_reach_region=lambda name, player: name in {format_region_label(OWNER), format_region_label(SOURCE_ROOM)})
     assert not target.access_rule(state)
     owned.add('Cutter Ability')
     assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     assert target.access_rule(state) is applies
     owned.clear()
     assert target.access_rule(state) is (applies and not gating)
@@ -98,10 +98,10 @@ def test_actual_world_only_map_and_unchanged_cutter_classification(
                        ability_randomization_statues=statues, room_sanity=room_sanity,
                        ability_randomization_no_ability_weight=weight, start_with_all_maps=maps)
     target = world.multiworld.get_location(data.locations[LOCATION].label, 1)
-    assert target.parent_region.name == OWNER
+    assert target.parent_region.name == format_region_label(OWNER)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    incoming = world.multiworld.get_entrance(f'{SOURCE_ROOM} -> {OWNER}', 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
+    incoming = world.multiworld.get_entrance(format_entrance_label(SOURCE_ROOM, OWNER), 1)
     assert incoming.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Mustard Mountain - Area Key'), prevent_sweep=True)
     assert incoming.access_rule(state)
@@ -118,14 +118,14 @@ def test_actual_world_only_map_and_unchanged_cutter_classification(
     # The scoped live statue requires independent Hub 4 reachability just
     # like the finite route; without Hub 4 or Central access the target stays closed.
     for accessible in (OWNER, SOURCE_ROOM):
-        state.can_reach_region = lambda name, player, accessible=accessible: name == accessible
+        state.can_reach_region = lambda name, player, accessible=accessible: name == format_region_label(accessible)
         assert not target.access_rule(state)
-        assert world.multiworld.get_entrance(f'{OWNER} -> {SOURCE_ROOM}', 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, SOURCE_ROOM), 1).access_rule(state)
         # The separate Normal entrance requires its independent Hub4 payload route.
         assert not incoming.access_rule(state)
-        owner = world.multiworld.get_region(OWNER, 1)
+        owner = world.multiworld.get_region(format_region_label(OWNER), 1)
         other_checks = [location for location in world.multiworld.get_locations(1)
-                        if location.parent_region.name.startswith(OWNER) and location is not target]
+                        if location.parent_region.name.startswith(format_region_label(OWNER)) and location is not target]
         assert len(other_checks) == room_sanity
         assert all(location.access_rule(state) for location in other_checks)
         assert all(exit.access_rule(state) for exit in owner.exits)
@@ -322,7 +322,7 @@ def test_normal_full_pool_seed2_fill_start_inventory_and_accessibility(
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     state = CollectionState(multiworld)
     assert state.count('Cutter Ability', 1) == count
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
     target = multiworld.get_location(data.locations[LOCATION].label, 1)
     assert target.access_rule(state) is (bool(count) or not gating)
     starting = [i for i in multiworld.precollected_items[1] if i.name == 'Cutter Ability']

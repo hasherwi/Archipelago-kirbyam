@@ -59,8 +59,18 @@
     "location_id": 3960013,
     "category": "GOAL"
   },
+  "GOAL_GOAL_ROOM_COUNT": {
+    "label": "Clear a Number of Goal Rooms",
+    "parent_region": "REGION_RAINBOW_ROUTE/MAIN",
+    "tags": [
+      "Goal",
+      "MAP_RAINBOW_ROUTE"
+    ],
+    "location_id": 3960014,
+    "category": "GOAL"
+  },
   "BOSS_DEFEAT_1": {
-    "label": "Mustard Mountain - Boss Defeat",
+    "label": "Defeat Kracko",
     "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_BOSS",
     "default_item": "MAP_MUSTARD_MOUNTAIN",
     "tags": [
@@ -71,7 +81,7 @@
     "category": "BOSS_DEFEAT"
   },
   "BOSS_DEFEAT_2": {
-    "label": "Moonlight Mansion - Boss Defeat",
+    "label": "Defeat King Golem",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_BOSS",
     "default_item": "MAP_MOONLIGHT_MANSION",
     "tags": [
@@ -82,7 +92,7 @@
     "category": "BOSS_DEFEAT"
   },
   "BOSS_DEFEAT_3": {
-    "label": "Candy Constellation - Boss Defeat",
+    "label": "Defeat Master Hand and Crazy Hand",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_BOSS",
     "default_item": "MAP_CANDY_CONSTELLATION",
     "tags": [
@@ -93,7 +103,7 @@
     "category": "BOSS_DEFEAT"
   },
   "BOSS_DEFEAT_4": {
-    "label": "Olive Ocean - Boss Defeat",
+    "label": "Defeat Gobbler",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_BOSS",
     "default_item": "MAP_OLIVE_OCEAN",
     "tags": [
@@ -104,7 +114,7 @@
     "category": "BOSS_DEFEAT"
   },
   "BOSS_DEFEAT_5": {
-    "label": "Peppermint Palace - Boss Defeat",
+    "label": "Defeat Wiz",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_BOSS",
     "default_item": "MAP_PEPPERMINT_PALACE",
     "tags": [
@@ -115,7 +125,7 @@
     "category": "BOSS_DEFEAT"
   },
   "BOSS_DEFEAT_6": {
-    "label": "Cabbage Cavern - Boss Defeat",
+    "label": "Defeat Moley",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_BOSS",
     "default_item": "MAP_CABBAGE_CAVERN",
     "tags": [
@@ -126,7 +136,7 @@
     "category": "BOSS_DEFEAT"
   },
   "BOSS_DEFEAT_7": {
-    "label": "Carrot Castle - Boss Defeat",
+    "label": "Defeat Mega Titan",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_BOSS",
     "default_item": "MAP_CARROT_CASTLE",
     "tags": [
@@ -137,7 +147,7 @@
     "category": "BOSS_DEFEAT"
   },
   "BOSS_DEFEAT_8": {
-    "label": "Radish Ruins - Boss Defeat",
+    "label": "Defeat Dark Meta Knight",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_BOSS",
     "default_item": "MAP_RADISH_RUINS",
     "tags": [
@@ -247,7 +257,7 @@
     "location_id": 3960459
   },
   "MAJOR_CHEST_CABBAGE_CAVERN": {
-    "label": "Cabbage Cavern Map - Big Chest",
+    "label": "Cabbage Cavern Goal Room - Big Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_GOAL",
     "default_item": "MAP_CABBAGE_CAVERN",
     "tags": [
@@ -259,7 +269,7 @@
     "location_id": 3960200
   },
   "MAJOR_CHEST_OLIVE_OCEAN": {
-    "label": "Olive Ocean Map - Big Chest",
+    "label": "Olive Ocean Chest Room 2 - Big Chest",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_CHEST_2",
     "default_item": "MAP_OLIVE_OCEAN",
     "tags": [
@@ -271,7 +281,7 @@
     "location_id": 3960201
   },
   "MAJOR_CHEST_PEPPERMINT_PALACE": {
-    "label": "Peppermint Palace Map - Big Chest",
+    "label": "Peppermint Palace Chest Room - Big Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST__LOGIC__LOWER_MAP",
     "default_item": "MAP_PEPPERMINT_PALACE",
     "tags": [
@@ -283,7 +293,7 @@
     "location_id": 3960202
   },
   "MAJOR_CHEST_RAINBOW_ROUTE": {
-    "label": "Rainbow Route Map - Big Chest",
+    "label": "Rainbow Route Hub Room (East) - Big Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_HUB_1",
     "default_item": "MAP_RAINBOW_ROUTE",
     "tags": [
@@ -295,7 +305,7 @@
     "location_id": 3960203
   },
   "MAJOR_CHEST_MOONLIGHT_MANSION": {
-    "label": "Moonlight Mansion Map - Big Chest",
+    "label": "Moonlight Mansion Entry Room - Big Chest",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY",
     "default_item": "MAP_MOONLIGHT_MANSION",
     "tags": [
@@ -307,7 +317,7 @@
     "location_id": 3960204
   },
   "MAJOR_CHEST_MUSTARD_MOUNTAIN": {
-    "label": "Mustard Mountain Map - Big Chest",
+    "label": "Mustard Mountain Chest Room - Big Chest",
     "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_CHEST",
     "default_item": "MAP_MUSTARD_MOUNTAIN",
     "tags": [
@@ -319,7 +329,7 @@
     "location_id": 3960205
   },
   "MAJOR_CHEST_CARROT_CASTLE": {
-    "label": "Carrot Castle Map - Big Chest",
+    "label": "Carrot Castle Chest Room 2 - Big Chest",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_CHEST_2",
     "default_item": "MAP_CARROT_CASTLE",
     "tags": [
@@ -331,7 +341,7 @@
     "location_id": 3960206
   },
   "MAJOR_CHEST_RADISH_RUINS": {
-    "label": "Radish Ruins Map - Big Chest",
+    "label": "Radish Ruins Chest Room 2 - Big Chest",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_CHEST_2",
     "default_item": "MAP_RADISH_RUINS",
     "tags": [
@@ -343,7 +353,7 @@
     "location_id": 3960207
   },
   "MAJOR_CHEST_CANDY_CONSTELLATION": {
-    "label": "Candy Constellation Map - Big Chest",
+    "label": "Candy Constellation Chest Room 3 - Big Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_3",
     "default_item": "MAP_CANDY_CONSTELLATION",
     "tags": [
@@ -355,7 +365,7 @@
     "location_id": 3960208
   },
   "MAJOR_CHEST_WORLD_MAP": {
-    "label": "Tutorial World Map - Big Chest",
+    "label": "Tutorial - Big Chest",
     "parent_region": "REGION_GAME_START",
     "tags": [
       "BigChest"
@@ -365,7 +375,7 @@
     "location_id": 3960209
   },
   "VITALITY_CHEST_CARROT_CASTLE": {
-    "label": "Carrot Castle Vitality - Big Chest",
+    "label": "Carrot Castle Chest Room 1 - Big Chest",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_CHEST_1",
     "default_item": "VITALITY_COUNTER_1",
     "tags": [
@@ -378,7 +388,7 @@
     "location_id": 3960300
   },
   "VITALITY_CHEST_OLIVE_OCEAN": {
-    "label": "Olive Ocean Vitality - Big Chest",
+    "label": "Olive Ocean Chest Room 1 - Big Chest",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_CHEST_1",
     "default_item": "VITALITY_COUNTER_2",
     "tags": [
@@ -391,7 +401,7 @@
     "location_id": 3960301
   },
   "VITALITY_CHEST_RADISH_RUINS": {
-    "label": "Radish Ruins Vitality - Big Chest",
+    "label": "Radish Ruins Chest Room 1 - Big Chest",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_CHEST_1",
     "default_item": "VITALITY_COUNTER_3",
     "tags": [
@@ -404,7 +414,7 @@
     "location_id": 3960302
   },
   "VITALITY_CHEST_CANDY_CONSTELLATION": {
-    "label": "Candy Constellation Vitality - Big Chest",
+    "label": "Candy Constellation Chest Room 2 - Big Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_09",
     "default_item": "VITALITY_COUNTER_4",
     "tags": [
@@ -417,7 +427,7 @@
     "location_id": 3960303
   },
   "SOUND_PLAYER_CHEST": {
-    "label": "Candy Constellation Sound Player - Big Chest",
+    "label": "Candy Constellation Chest Room 1 - Big Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1",
     "default_item": "SOUND_PLAYER",
     "tags": [
@@ -610,7 +620,7 @@
     "location_id": 3960414
   },
   "LEVER_MOONLIGHT_MANSION_2_11": {
-    "label": "Moonlight Mansion 2-11 - Lever",
+    "label": "Moonlight Mansion - Lever",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_11",
     "tags": [
       "Lever",
@@ -621,7 +631,7 @@
     "location_id": 3960415
   },
   "LEVER_OLIVE_OCEAN_6_13": {
-    "label": "Olive Ocean 6-13 - Lever",
+    "label": "Olive Ocean - Lever",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_13",
     "tags": [
       "Lever",
@@ -632,7 +642,7 @@
     "location_id": 3960416
   },
   "LEVER_CARROT_CASTLE_5_12": {
-    "label": "Carrot Castle 5-05 - Lever",
+    "label": "Carrot Castle - Lever",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_05",
     "tags": [
       "Lever",
@@ -643,7 +653,7 @@
     "location_id": 3960417
   },
   "LEVER_RADISH_RUINS_8_12": {
-    "label": "Radish Ruins 8-12 - Lever",
+    "label": "Radish Ruins - Lever",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_12",
     "tags": [
       "Lever",
@@ -654,7 +664,7 @@
     "location_id": 3960418
   },
   "MINOR_CHEST_SPRAY_PAINT_01": {
-    "label": "Peppermint Palace 7-22 - Spray Paint #1 Chest",
+    "label": "Peppermint Palace Room 22 - Small Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_22",
     "default_item": "SPRAY_PAINT_01",
     "tags": [
@@ -668,7 +678,7 @@
     "source_rom_offset": "0x008C1ADC"
   },
   "MINOR_CHEST_SPRAY_PAINT_02": {
-    "label": "Carrot Castle 5-16 - Spray Paint #2 Chest",
+    "label": "Carrot Castle Room 16 - Small Chest",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_16",
     "default_item": "SPRAY_PAINT_02",
     "tags": [
@@ -682,7 +692,7 @@
     "source_rom_offset": "0x008D3DD0"
   },
   "MINOR_CHEST_SPRAY_PAINT_03": {
-    "label": "Candy Constellation 9-02 - Spray Paint #3 Chest",
+    "label": "Candy Constellation Room 02 - Small Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_02",
     "default_item": "SPRAY_PAINT_03",
     "tags": [
@@ -696,7 +706,7 @@
     "source_rom_offset": "0x008C8AAC"
   },
   "MINOR_CHEST_SPRAY_PAINT_04": {
-    "label": "Rainbow Route 1-28 - Spray Paint #4 Chest",
+    "label": "Rainbow Route Room 28 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_28",
     "default_item": "SPRAY_PAINT_04",
     "tags": [
@@ -710,7 +720,7 @@
     "source_rom_offset": "0x008B9FD8"
   },
   "MINOR_CHEST_SPRAY_PAINT_05": {
-    "label": "Peppermint Palace 7-05 - Spray Paint #5 Chest",
+    "label": "Peppermint Palace Room 05 - Small Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_05__LOGIC__SNOW_HALL",
     "default_item": "SPRAY_PAINT_05",
     "tags": [
@@ -724,7 +734,7 @@
     "source_rom_offset": "0x008BF610"
   },
   "MINOR_CHEST_SPRAY_PAINT_06": {
-    "label": "Candy Constellation 9-Chest 2 - Spray Paint #6 Chest",
+    "label": "Candy Constellation Chest Room 2 - Small Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_01",
     "default_item": "SPRAY_PAINT_06",
     "tags": [
@@ -738,7 +748,7 @@
     "source_rom_offset": "0x008C5EA0"
   },
   "MINOR_CHEST_SPRAY_PAINT_07": {
-    "label": "Olive Ocean 6-06 - Spray Paint #7 Chest",
+    "label": "Olive Ocean Room 06 - Small Chest",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_06",
     "default_item": "SPRAY_PAINT_07",
     "tags": [
@@ -752,7 +762,7 @@
     "source_rom_offset": "0x008CBDAC"
   },
   "MINOR_CHEST_SPRAY_PAINT_08": {
-    "label": "Cabbage Cavern 3-14 - Spray Paint #8 Chest",
+    "label": "Cabbage Cavern Room 14 - Small Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_14",
     "default_item": "SPRAY_PAINT_08",
     "tags": [
@@ -766,7 +776,7 @@
     "source_rom_offset": "0x008CA520"
   },
   "MINOR_CHEST_SPRAY_PAINT_09": {
-    "label": "Peppermint Palace 7-10 - Spray Paint #9 Chest",
+    "label": "Peppermint Palace Room 10 - Small Chest #3",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__RIGHT_SPRAY",
     "default_item": "SPRAY_PAINT_09",
     "tags": [
@@ -780,7 +790,7 @@
     "source_rom_offset": "0x008C0648"
   },
   "MINOR_CHEST_SPRAY_PAINT_10": {
-    "label": "Radish Ruins 8-GOAL-1 - Spray Paint #10 Chest",
+    "label": "Radish Ruins Goal Room 1 - Small Chest",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_GOAL_1",
     "default_item": "SPRAY_PAINT_10",
     "tags": [
@@ -794,7 +804,7 @@
     "source_rom_offset": "0x008D02C0"
   },
   "MINOR_CHEST_SPRAY_PAINT_11": {
-    "label": "Moonlight Mansion 2-07-LOWER - Spray Paint #11 Chest",
+    "label": "Moonlight Mansion Room 07 - Small Chest",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER",
     "default_item": "SPRAY_PAINT_11",
     "tags": [
@@ -808,7 +818,7 @@
     "source_rom_offset": "0x008BD1B0"
   },
   "MINOR_CHEST_SPRAY_PAINT_12": {
-    "label": "Cabbage Cavern 3-06 - Spray Paint #12 Chest",
+    "label": "Cabbage Cavern Room 06 - Small Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_06",
     "default_item": "SPRAY_PAINT_12",
     "tags": [
@@ -822,7 +832,7 @@
     "source_rom_offset": "0x008CA0B8"
   },
   "MINOR_CHEST_SPRAY_PAINT_13": {
-    "label": "Mustard Mountain 4-GOAL-2 - Spray Paint #13 Chest",
+    "label": "Mustard Mountain Goal Room 2 - Small Chest",
     "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2",
     "default_item": "SPRAY_PAINT_13",
     "tags": [
@@ -836,7 +846,7 @@
     "source_rom_offset": "0x008C54B0"
   },
   "MINOR_CHEST_SPRAY_PAINT_14": {
-    "label": "Moonlight Mansion 2-GOAL-2 - Spray Paint #14 Chest",
+    "label": "Moonlight Mansion Goal Room 2 - Small Chest #2",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT",
     "default_item": "SPRAY_PAINT_14",
     "tags": [
@@ -850,7 +860,7 @@
     "source_rom_offset": "0x008BC114"
   },
   "MINOR_CHEST_MUSIC_NOTE_01": {
-    "label": "Rainbow Route 1-39 - Music Sheet #1 Chest",
+    "label": "Rainbow Route Room 39 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_39",
     "default_item": "MUSIC_SHEET_01",
     "tags": [
@@ -864,7 +874,7 @@
     "source_rom_offset": "0x008B5FA8"
   },
   "MINOR_CHEST_MUSIC_NOTE_02": {
-    "label": "Peppermint Palace 7-06 - Music Sheet #2 Chest",
+    "label": "Peppermint Palace Room 06 - Small Chest #3",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_06__LOGIC__HAPPY_NOTES_ENTRY",
     "default_item": "MUSIC_SHEET_02",
     "tags": [
@@ -878,7 +888,7 @@
     "source_rom_offset": "0x008C026C"
   },
   "MINOR_CHEST_MUSIC_NOTE_03": {
-    "label": "Cabbage Cavern 3-12 - Music Sheet #3 Chest",
+    "label": "Cabbage Cavern Room 12 - Small Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_12",
     "default_item": "MUSIC_SHEET_03",
     "tags": [
@@ -892,7 +902,7 @@
     "source_rom_offset": "0x008C9478"
   },
   "MINOR_CHEST_MUSIC_NOTE_04": {
-    "label": "Radish Ruins 8-22 - Music Sheet #4 Chest",
+    "label": "Radish Ruins Room 22 - Small Chest #2",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_22",
     "default_item": "MUSIC_SHEET_04",
     "tags": [
@@ -906,7 +916,7 @@
     "source_rom_offset": "0x008D230C"
   },
   "MINOR_CHEST_MUSIC_NOTE_05": {
-    "label": "Peppermint Palace 7-08 - Music Sheet #5 Chest",
+    "label": "Peppermint Palace Room 08 - Small Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_08",
     "default_item": "MUSIC_SHEET_05",
     "tags": [
@@ -920,7 +930,7 @@
     "source_rom_offset": "0x008BEF84"
   },
   "MINOR_CHEST_MUSIC_NOTE_06": {
-    "label": "Carrot Castle 5-13 Upper - Music Sheet #6 Chest",
+    "label": "Carrot Castle Room 13 - Small Chest #2",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_14",
     "default_item": "MUSIC_SHEET_06",
     "tags": [
@@ -934,7 +944,7 @@
     "source_rom_offset": "0x008D3E64"
   },
   "MINOR_CHEST_MUSIC_NOTE_07": {
-    "label": "Candy Constellation 9-16 - Music Sheet #7 Chest",
+    "label": "Candy Constellation Room 16 - Small Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_16",
     "default_item": "MUSIC_SHEET_07",
     "tags": [
@@ -948,7 +958,7 @@
     "source_rom_offset": "0x008C86B8"
   },
   "MINOR_CHEST_MUSIC_NOTE_08": {
-    "label": "Moonlight Mansion 2-17 - Music Sheet #8 Chest",
+    "label": "Moonlight Mansion Room 17 - Small Chest",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_17",
     "default_item": "MUSIC_SHEET_08",
     "tags": [
@@ -962,7 +972,7 @@
     "source_rom_offset": "0x008BBAF8"
   },
   "MINOR_CHEST_MUSIC_NOTE_09": {
-    "label": "Cabbage Cavern 3-05 - Music Sheet #9 Chest",
+    "label": "Cabbage Cavern Room 05 - Small Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_05",
     "default_item": "MUSIC_SHEET_09",
     "tags": [
@@ -976,7 +986,7 @@
     "source_rom_offset": "0x008C96E8"
   },
   "MINOR_CHEST_MUSIC_NOTE_10": {
-    "label": "Olive Ocean 6-GOAL-2 - Music Sheet #10 Chest",
+    "label": "Olive Ocean Goal Room 2 - Small Chest",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_GOAL_2",
     "default_item": "MUSIC_SHEET_10",
     "tags": [
@@ -990,7 +1000,7 @@
     "source_rom_offset": "0x008CD2F4"
   },
   "MINOR_CHEST_RAINBOW_ROUTE_1_33_OBJECT_01": {
-    "label": "Rainbow Route 1-33 - Small Chest #1",
+    "label": "Rainbow Route Room 33 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_33",
     "tags": [
       "SmallChest",
@@ -1002,7 +1012,7 @@
     "location_id": 3960580
   },
   "MINOR_CHEST_RAINBOW_ROUTE_1_02": {
-    "label": "Rainbow Route 1-02 - Small Chest",
+    "label": "Rainbow Route Room 02 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_02",
     "tags": [
       "SmallChest",
@@ -1014,7 +1024,7 @@
     "location_id": 3960566
   },
   "MINOR_CHEST_RAINBOW_ROUTE_1_06_UPPER": {
-    "label": "Rainbow Route 1-06 (Lower) - Small Chest",
+    "label": "Rainbow Route Room 06 (Lower) - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_06_LOWER_CHEST",
     "tags": [
       "SmallChest",
@@ -1026,7 +1036,7 @@
     "location_id": 3960567
   },
   "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_1_OBJECT_01": {
-    "label": "Rainbow Route Goal 1 - Small Chest #1",
+    "label": "Rainbow Route Goal Room 1 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1",
     "tags": [
       "SmallChest",
@@ -1038,7 +1048,7 @@
     "location_id": 3960581
   },
   "MINOR_CHEST_RAINBOW_ROUTE_1_18_OBJECT_01": {
-    "label": "Rainbow Route 1-18 - Small Chest #1",
+    "label": "Rainbow Route Room 18 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_18",
     "tags": [
       "SmallChest",
@@ -1050,7 +1060,7 @@
     "location_id": 3960582
   },
   "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_2_OBJECT_01": {
-    "label": "Rainbow Route Goal 2 - Small Chest #1",
+    "label": "Rainbow Route Goal Room 2 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2",
     "tags": [
       "SmallChest",
@@ -1062,7 +1072,7 @@
     "location_id": 3960583
   },
   "MINOR_CHEST_RAINBOW_ROUTE_1_GOAL_3": {
-    "label": "Rainbow Route Goal 3 - Small Chest",
+    "label": "Rainbow Route Goal Room 3 - Small Chest",
     "parent_region": "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3",
     "tags": [
       "SmallChest",
@@ -1074,7 +1084,7 @@
     "location_id": 3960568
   },
   "MINOR_CHEST_MOONLIGHT_MANSION_2_GOAL_2_OBJECT_01": {
-    "label": "Moonlight Mansion Goal 2 - Small Chest #1",
+    "label": "Moonlight Mansion Goal Room 2 - Small Chest #1",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2",
     "tags": [
       "SmallChest",
@@ -1086,7 +1096,7 @@
     "location_id": 3960584
   },
   "MINOR_CHEST_MOONLIGHT_MANSION_2_20": {
-    "label": "Moonlight Mansion 2-20 - Small Chest",
+    "label": "Moonlight Mansion Room 20 - Small Chest",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_20",
     "tags": [
       "SmallChest",
@@ -1098,7 +1108,7 @@
     "location_id": 3960569
   },
   "MINOR_CHEST_MOONLIGHT_MANSION_2_15_OBJECT_01": {
-    "label": "Moonlight Mansion 2-15 - Small Chest #1",
+    "label": "Moonlight Mansion Room 15 - Small Chest",
     "parent_region": "REGION_MOONLIGHT_MANSION/ROOM_2_15",
     "tags": [
       "SmallChest",
@@ -1110,7 +1120,7 @@
     "location_id": 3960585
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_02": {
-    "label": "Peppermint Palace 7-02 - Small Chest",
+    "label": "Peppermint Palace Room 02 - Small Chest #1",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_02",
     "tags": [
       "SmallChest",
@@ -1122,7 +1132,7 @@
     "location_id": 3960570
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_02_OBJECT_02": {
-    "label": "Peppermint Palace 7-02 - Small Chest #2",
+    "label": "Peppermint Palace Room 02 - Small Chest #2",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_02",
     "tags": [
       "SmallChest",
@@ -1134,7 +1144,7 @@
     "location_id": 3960586
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_CHEST_OBJECT_01": {
-    "label": "Peppermint Palace Chest - Small Chest #1",
+    "label": "Peppermint Palace Chest Room - Small Chest #1",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST",
     "tags": [
       "SmallChest",
@@ -1146,7 +1156,7 @@
     "location_id": 3960587
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_CHEST_OBJECT_02": {
-    "label": "Peppermint Palace Chest - Small Chest #2",
+    "label": "Peppermint Palace Chest Room - Small Chest #2",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_CHEST__LOGIC__BOTTOM_MINOR",
     "tags": [
       "SmallChest",
@@ -1158,7 +1168,7 @@
     "location_id": 3960588
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_13_OBJECT_01": {
-    "label": "Peppermint Palace 7-13 - Small Chest #1",
+    "label": "Peppermint Palace Room 13 - Small Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_13",
     "tags": [
       "SmallChest",
@@ -1170,7 +1180,7 @@
     "location_id": 3960589
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_06_OBJECT_02": {
-    "label": "Peppermint Palace 7-06 - Small Chest #2",
+    "label": "Peppermint Palace Room 06 - Small Chest #1",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_06",
     "tags": [
       "SmallChest",
@@ -1182,7 +1192,7 @@
     "location_id": 3960590
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_06_OBJECT_03": {
-    "label": "Peppermint Palace 7-06 - Small Chest #3",
+    "label": "Peppermint Palace Room 06 - Small Chest #2",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_06",
     "tags": [
       "SmallChest",
@@ -1194,7 +1204,7 @@
     "location_id": 3960591
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_09": {
-    "label": "Peppermint Palace 7-09 - Small Chest",
+    "label": "Peppermint Palace Room 09 - Small Chest #1",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_09",
     "tags": [
       "SmallChest",
@@ -1206,7 +1216,7 @@
     "location_id": 3960571
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_09_OBJECT_02": {
-    "label": "Peppermint Palace 7-09 - Small Chest #2",
+    "label": "Peppermint Palace Room 09 - Small Chest #2",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_09",
     "tags": [
       "SmallChest",
@@ -1218,7 +1228,7 @@
     "location_id": 3960592
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_02": {
-    "label": "Peppermint Palace 7-10 - Small Chest #2",
+    "label": "Peppermint Palace Room 10 - Small Chest #1",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_10",
     "tags": [
       "SmallChest",
@@ -1230,7 +1240,7 @@
     "location_id": 3960593
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_03": {
-    "label": "Peppermint Palace 7-10 - Small Chest #3",
+    "label": "Peppermint Palace Room 10 - Small Chest #2",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_10",
     "tags": [
       "SmallChest",
@@ -1242,7 +1252,7 @@
     "location_id": 3960594
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_14_OBJECT_01": {
-    "label": "Peppermint Palace 7-14 - Small Chest #1",
+    "label": "Peppermint Palace Room 14 - Small Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_14",
     "tags": [
       "SmallChest",
@@ -1254,7 +1264,7 @@
     "location_id": 3960595
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_19": {
-    "label": "Peppermint Palace 7-19 - Small Chest",
+    "label": "Peppermint Palace Room 19 - Small Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_19",
     "tags": [
       "SmallChest",
@@ -1266,7 +1276,7 @@
     "location_id": 3960572
   },
   "MINOR_CHEST_PEPPERMINT_PALACE_7_GOAL_2_OBJECT_01": {
-    "label": "Peppermint Palace Goal 2 - Small Chest #1",
+    "label": "Peppermint Palace Goal Room 2 - Small Chest",
     "parent_region": "REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_2",
     "tags": [
       "SmallChest",
@@ -1278,7 +1288,7 @@
     "location_id": 3960596
   },
   "MINOR_CHEST_MUSTARD_MOUNTAIN_4_10_OBJECT_01": {
-    "label": "Mustard Mountain 4-10 - Small Chest #1",
+    "label": "Mustard Mountain Room 10 - Small Chest",
     "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_10",
     "tags": [
       "SmallChest",
@@ -1290,7 +1300,7 @@
     "location_id": 3960597
   },
   "MINOR_CHEST_MUSTARD_MOUNTAIN_4_05": {
-    "label": "Mustard Mountain 4-05 - Small Chest",
+    "label": "Mustard Mountain Room 05 - Small Chest",
     "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_05__LOGIC__RIGHT_ENTRY",
     "tags": [
       "SmallChest",
@@ -1302,7 +1312,7 @@
     "location_id": 3960573
   },
   "MINOR_CHEST_MUSTARD_MOUNTAIN_4_11": {
-    "label": "Mustard Mountain 4-11 - Small Chest",
+    "label": "Mustard Mountain Room 11 - Small Chest",
     "parent_region": "REGION_MUSTARD_MOUNTAIN/ROOM_4_11",
     "tags": [
       "SmallChest",
@@ -1314,7 +1324,7 @@
     "location_id": 3960574
   },
   "MINOR_CHEST_CANDY_CONSTELLATION_9_12": {
-    "label": "Candy Constellation 9-12 - Small Chest",
+    "label": "Candy Constellation Room 12 - Small Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_12",
     "tags": [
       "SmallChest",
@@ -1326,7 +1336,7 @@
     "location_id": 3960575
   },
   "MINOR_CHEST_CANDY_CONSTELLATION_9_10_OBJECT_01": {
-    "label": "Candy Constellation 9-10 - Small Chest #1",
+    "label": "Candy Constellation Room 10 - Small Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_10",
     "tags": [
       "SmallChest",
@@ -1338,7 +1348,7 @@
     "location_id": 3960598
   },
   "MINOR_CHEST_CANDY_CONSTELLATION_9_03_OBJECT_01": {
-    "label": "Candy Constellation 9-03 - Small Chest #1",
+    "label": "Candy Constellation Room 03 - Small Chest",
     "parent_region": "REGION_CANDY_CONSTELLATION/ROOM_9_03",
     "tags": [
       "SmallChest",
@@ -1350,7 +1360,7 @@
     "location_id": 3960599
   },
   "MINOR_CHEST_CABBAGE_CAVERN_3_09": {
-    "label": "Cabbage Cavern 3-09 - Small Chest",
+    "label": "Cabbage Cavern Room 09 - Small Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_09",
     "tags": [
       "SmallChest",
@@ -1362,7 +1372,7 @@
     "location_id": 3960576
   },
   "MINOR_CHEST_CABBAGE_CAVERN_3_15": {
-    "label": "Cabbage Cavern 3-15 - Small Chest",
+    "label": "Cabbage Cavern Room 15 - Small Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_15__LOGIC__LOWER_CHEST",
     "tags": [
       "SmallChest",
@@ -1374,7 +1384,7 @@
     "location_id": 3960577
   },
   "MINOR_CHEST_CABBAGE_CAVERN_3_GOAL_OBJECT_01": {
-    "label": "Cabbage Cavern Goal - Small Chest #1",
+    "label": "Cabbage Cavern Goal Room - Small Chest",
     "parent_region": "REGION_CABBAGE_CAVERN/ROOM_3_GOAL",
     "tags": [
       "SmallChest",
@@ -1386,7 +1396,7 @@
     "location_id": 3960600
   },
   "MINOR_CHEST_OLIVE_OCEAN_6_16": {
-    "label": "Olive Ocean 6-16 - Small Chest",
+    "label": "Olive Ocean Room 16 - Small Chest",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_16",
     "tags": [
       "SmallChest",
@@ -1398,7 +1408,7 @@
     "location_id": 3960578
   },
   "MINOR_CHEST_OLIVE_OCEAN_6_09_OBJECT_01": {
-    "label": "Olive Ocean 6-09 - Small Chest #1",
+    "label": "Olive Ocean Room 09 - Small Chest",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_09",
     "tags": [
       "SmallChest",
@@ -1410,7 +1420,7 @@
     "location_id": 3960601
   },
   "MINOR_CHEST_OLIVE_OCEAN_6_03_OBJECT_01": {
-    "label": "Olive Ocean 6-03 - Small Chest #1",
+    "label": "Olive Ocean Room 03 - Small Chest",
     "parent_region": "REGION_OLIVE_OCEAN/ROOM_6_03",
     "tags": [
       "SmallChest",
@@ -1422,7 +1432,7 @@
     "location_id": 3960602
   },
   "MINOR_CHEST_RADISH_RUINS_8_07_OBJECT_01": {
-    "label": "Radish Ruins 8-07 - Small Chest #1",
+    "label": "Radish Ruins Room 07 - Small Chest",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_07__LOGIC__ENTRY_FROM_8_04",
     "tags": [
       "SmallChest",
@@ -1434,7 +1444,7 @@
     "location_id": 3960603
   },
   "MINOR_CHEST_RADISH_RUINS_8_11": {
-    "label": "Radish Ruins 8-11 - Small Chest",
+    "label": "Radish Ruins Room 11 - Small Chest",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_11",
     "tags": [
       "SmallChest",
@@ -1446,7 +1456,7 @@
     "location_id": 3960579
   },
   "MINOR_CHEST_RADISH_RUINS_8_22_OBJECT_01": {
-    "label": "Radish Ruins 8-22 - Small Chest #1",
+    "label": "Radish Ruins Room 22 - Small Chest #1",
     "parent_region": "REGION_RADISH_RUINS/ROOM_8_22",
     "tags": [
       "SmallChest",
@@ -1458,7 +1468,7 @@
     "location_id": 3960604
   },
   "MINOR_CHEST_CARROT_CASTLE_5_07_OBJECT_01": {
-    "label": "Carrot Castle 5-07 - Small Chest #1",
+    "label": "Carrot Castle Room 07 - Small Chest",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_07",
     "tags": [
       "SmallChest",
@@ -1470,7 +1480,7 @@
     "location_id": 3960605
   },
   "MINOR_CHEST_CARROT_CASTLE_5_13_OBJECT_02": {
-    "label": "Carrot Castle 5-13 - Small Chest #2",
+    "label": "Carrot Castle Room 13 - Small Chest #1",
     "parent_region": "REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07",
     "tags": [
       "SmallChest",

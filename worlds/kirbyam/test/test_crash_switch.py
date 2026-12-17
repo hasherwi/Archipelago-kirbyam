@@ -9,6 +9,7 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .support import source_policy as permission_probe
 from .. import traversal_rules as rules
+from ..data import format_entrance_label, format_region_label
 from ..traversal import Node, Position, Route, SourcePolicy, compile_traversal_graph, reachable_positions
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_conditional_switch_gates import OWNER, UPSTREAM, EXIT
@@ -119,8 +120,8 @@ def test_real_world_binding_collection_and_unrelated_exits(monkeypatch, gating, 
     monkeypatch.setattr(KirbyAmWorld, 'generate_early', generated_policy)
     world = make_world(1, gating, area_keys=area_keys, room_sanity=room_sanity)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    target = world.multiworld.get_entrance(f'{OWNER} -> {EXIT}', 1)
+    state.can_reach_region = lambda name, player: name == format_region_label(UPSTREAM)
+    target = world.multiworld.get_entrance(format_entrance_label(OWNER, EXIT), 1)
     assert target.access_rule(state) is (not gating)
     item = world.create_item('Crash Ability')
     assert item.classification == (ItemClassification.progression if gating else ItemClassification.useful)
@@ -130,11 +131,11 @@ def test_real_world_binding_collection_and_unrelated_exits(monkeypatch, gating, 
         assert state.has('Crash Ability', 1)
         state.remove(item)
         assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == OWNER
+    state.can_reach_region = lambda name, player: name == format_region_label(OWNER)
     assert not target.access_rule(state)
     for destination in ('REGION_RAINBOW_ROUTE/ROOM_1_34', 'REGION_MUSTARD_MOUNTAIN/ROOM_4_17'):
-        assert world.multiworld.get_entrance(f'{OWNER} -> {destination}', 1).access_rule(state)
-    assert all(location.access_rule(state) for location in world.multiworld.get_region(OWNER, 1).locations)
+        assert world.multiworld.get_entrance(format_entrance_label(OWNER, destination), 1).access_rule(state)
+    assert all(location.access_rule(state) for location in world.multiworld.get_region(format_region_label(OWNER), 1).locations)
 
 
 @pytest.mark.parametrize('mode,pool,weight,progression', [

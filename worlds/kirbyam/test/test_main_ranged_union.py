@@ -9,6 +9,7 @@ import pytest
 
 from Options import Accessibility
 from .. import traversal_rules as rules
+from ..data import format_region_label
 from ..traversal import compile_traversal_graph
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_traversal import policy
@@ -16,7 +17,7 @@ from .support.normal110_history import before_normal110
 from .support.master719_history import before_master719
 from .support.green138_history import before_green138
 from .support.advanced_crash_history import before_advanced_crash
-from .support.historical_graphs import historical_main_raw
+from .support.historical_graphs import historical_main_raw, historical_main_source_set
 
 TARGET = 'frozen_825_sound_effects'
 
@@ -47,8 +48,9 @@ def test_one_installed_goal2_rule_ors_all_four_independent_sources(
     rules.install_extra_traversal_rules(world)
     graph = room_traversal_graph(TARGET, witness, keys)
     owned = set(graph_items(graph)) | {permission + ' Ability'}
+    access_label = format_region_label(graph.access_region) if graph.access_region is not None else None
     state = SimpleNamespace(base_rule=True, has=lambda item, _: item in owned,
-                            can_reach_region=lambda name, _: name == graph.access_region)
+                            can_reach_region=lambda name, _: name == access_label)
     # Removing all other alternatives must still leave this branch sufficient.
     assert target.access_rule(state)
     owned.discard(permission + ' Ability')
@@ -172,7 +174,11 @@ def test_all_catalog_entries_match_the_two_reviewed_parents() -> None:
                     if value is None:
                         continue
                 assert key not in catalogs[kind]
-                catalogs[kind][key] = historical_main_raw(value, key, '') if kind == 'graph_parts' else value
+                catalogs[kind][key] = (
+                    historical_main_raw(value, key, '')
+                    if kind == 'graph_parts'
+                    else historical_main_source_set(value, key)
+                )
     for kind, entries in catalogs.items():
         actual = {key: hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
                   for key, value in entries.items()}
@@ -204,6 +210,8 @@ def test_master719_projection_is_reversible_and_current_union_remains_complete()
     restored['graphs']['central_master'] = deepcopy(row['graphs']['central_master'])
     for witness in ('room5_ufo_entry', 'room5_ice_entry', 'room5_smash_entry'):
         restored['graphs'][witness] = deepcopy(row['graphs'][witness])
+    assert 'enforce_standard_carry_limit_modes' not in projected
+    restored['enforce_standard_carry_limit_modes'] = deepcopy(row['enforce_standard_carry_limit_modes'])
     assert restored == row == original
     # The independent current full-catalog pin in test_normal404_evidence and
     # Master source/closure tests still cover all five installed alternatives.

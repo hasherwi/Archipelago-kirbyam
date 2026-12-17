@@ -2,7 +2,7 @@
 
 All regional ROM/RAM addresses, native function targets, hook callsites, byte/hash
 preconditions, and asset metadata are loaded from ``rom_profiles/<region>.json``
-via ``rom_profile.py`` (defaulting to ``usa``). Existing module-level constants
+via ``rom_profile.py`` (defaulting to ``us``). Existing module-level constants
 remain populated from the USA profile so existing callers and tests stay
 source-compatible while every helper accepts an optional ``profile`` argument.
 """
@@ -230,7 +230,7 @@ def _hub_board_frame_attrs(profile: Any) -> bytes:
     return struct.pack("<6H", int(cfg["oam_first_entry"]), 6, 0, 0, 0, 0)
 
 
-# Default USA constants derived from rom_profiles/usa.json for backward
+# Default USA constants derived from rom_profiles/us.json for backward
 # compatibility with direct module imports and existing unit tests.
 PAYLOAD_OFFSET = DEFAULT_PROFILE.linker.payload_offset
 PAYLOAD_LEGACY_OFFSET = DEFAULT_PROFILE.linker.payload_legacy_offset
@@ -410,7 +410,7 @@ class Tee:
             s.flush()
 
 
-def get_fixed_patch_out(region: str = "usa") -> Path:
+def get_fixed_patch_out(region: str = "us") -> Path:
     # patch_rom.py is in .../worlds/kirbyam/kirby_ap_payload/
     # world root is .../worlds/kirbyam
     world_root = Path(__file__).resolve().parent.parent
@@ -446,7 +446,7 @@ def setup_logging() -> Path:
     return log_path
 
 
-def run_make(region: str = "usa") -> None:
+def run_make(region: str = "us") -> None:
     """Run `make clean` then `make REGION=<region>` in the current working directory."""
     for cmd in (["make", "clean"], ["make", f"REGION={region}"]):
         print("Running:", " ".join(cmd))
@@ -592,7 +592,7 @@ def validate_expected_instruction_sequence(
     expected: bytes,
     label: str,
     *,
-    region: str = "usa",
+    region: str = "us",
 ) -> bytes:
     """Require exact original instructions before replacing a Thumb sequence."""
     if offset < 0 or offset + len(expected) > len(rom):
@@ -789,7 +789,7 @@ def validate_wind_chute_routes(
                 "Area Key wind chute " + str(entry["purpose"]),
             )
         return
-    if profile.region != "usa":
+    if profile.base_region != "us":
         return
     evidence_path = Path(__file__).resolve().parent.parent / "test/data/area_key_transports.json"
     evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
@@ -905,14 +905,14 @@ def _strip_rom_quotes(value: str) -> str:
     return value.strip().strip('"').strip("'").strip()
 
 
-def read_rom_path_from_tmp(tmp_path: str, region: str = "usa", *, allow_bare: bool | None = None) -> str:
+def read_rom_path_from_tmp(tmp_path: str, region: str = "us", *, allow_bare: bool | None = None) -> str:
     """Read a clean ROM path for ``region`` from ``tmp_path``.
 
-    Supports both legacy single-line paths (used for ``usa`` when unkeyed, or
+    Supports both legacy single-line paths (used for ``us`` when unkeyed, or
     when ``allow_bare=True``) and multi-region ``<region>=<path>`` entries,
     skipping blank and ``#`` comment lines.
     """
-    norm_region = region.strip().lower() or "usa"
+    norm_region = region.strip().lower() or "us"
     keyed: dict[str, str] = {}
     bare_paths: list[str] = []
     try:
@@ -940,7 +940,7 @@ def read_rom_path_from_tmp(tmp_path: str, region: str = "usa", *, allow_bare: bo
             "pointing to your clean base ROMs."
         ) from e
 
-    use_bare = (norm_region == "usa") if allow_bare is None else allow_bare
+    use_bare = (norm_region == "us") if allow_bare is None else allow_bare
     if norm_region in keyed:
         return keyed[norm_region]
     if use_bare and bare_paths:
@@ -957,15 +957,15 @@ def read_rom_path_from_tmp(tmp_path: str, region: str = "usa", *, allow_bare: bo
     )
 
 
-def resolve_rom_path_from_file(payload_dir: Path, region: str = "usa") -> tuple[str, Path]:
+def resolve_rom_path_from_file(payload_dir: Path, region: str = "us") -> tuple[str, Path]:
     """Resolve the file-mode ROM path and backing ``.tmp`` file for ``region``."""
-    norm_region = region.strip().lower() or "usa"
+    norm_region = region.strip().lower() or "us"
     regional_tmp = payload_dir / f"rom_path_{norm_region}.tmp"
     if regional_tmp.exists():
         # Per-region files allow either a bare line or <region>=<path>.
         return read_rom_path_from_tmp(str(regional_tmp), region=norm_region, allow_bare=True), regional_tmp
     default_tmp = payload_dir / ROM_PATH_TMP
-    if norm_region == "usa":
+    if norm_region == "us":
         return read_rom_path_from_tmp(ROM_PATH_TMP if payload_dir == Path.cwd() else str(default_tmp)), default_tmp
     return (
         read_rom_path_from_tmp(
@@ -1250,7 +1250,7 @@ def hash_debug_report(
 
 
 def parse_args(argv: list[str]) -> dict[str, Any]:
-    available_regions = available_rom_profiles() or ("usa",)
+    available_regions = available_rom_profiles() or ("us",)
     parser = argparse.ArgumentParser(
         prog=os.path.basename(argv[0]),
         description="Build payload, patch ROM, and generate a bsdiff4 patch.",
@@ -1265,8 +1265,8 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
     parser.add_argument(
         "--region",
         choices=available_regions,
-        default="usa",
-        help="Regional ROM profile under worlds/kirbyam/rom_profiles/ (default: usa).",
+        default="us",
+        help="Regional ROM profile under worlds/kirbyam/rom_profiles/ (default: us).",
     )
     parser.add_argument(
         "--hash-debug",
@@ -1523,14 +1523,14 @@ def build_goal_game_writes(
     return writes
 
 
-# Verified selector sites in code_08138D64.c (USA defaults from rom_profiles/usa.json).
+# Verified selector sites in code_08138D64.c (USA defaults from rom_profiles/us.json).
 # The original title dispatch, file previews, mode menu and save code are deliberately untouched.
 FILE_SELECTOR_DRAW_ADDR = DEFAULT_PROFILE.fn("file_select_draw")
 FILE_SELECTOR_DRAW_OFFSETS = _file_selector_draw_offsets(DEFAULT_PROFILE)
 FILE_SELECTOR_EDITS = _file_selector_edits(DEFAULT_PROFILE)
 
 
-# CreateTitleScreen's task-main and task-destructor literals (USA defaults from rom_profiles/usa.json).
+# CreateTitleScreen's task-main and task-destructor literals (USA defaults from rom_profiles/us.json).
 TITLE_BADGE_CALLBACKS = _title_badge_callbacks(DEFAULT_PROFILE)
 
 
@@ -1573,7 +1573,7 @@ def build_file_selector_writes(
 COPY_ROOM_NATIVE_CALLS = _copy_room_native_calls(DEFAULT_PROFILE)
 
 
-# Exact writer/read windows (USA defaults from rom_profiles/usa.json). Each
+# Exact writer/read windows (USA defaults from rom_profiles/us.json). Each
 # containing function saves LR, and its current LR is dead here; extension
 # adapters preserve all other live state.
 BATTERY_SITES = _battery_sites(DEFAULT_PROFILE)
@@ -3003,7 +3003,7 @@ def build_retain_ability_writes(
     payload_start = profile.linker.payload_rom_addr
     config_start = profile.linker.ap_config_addr
     ext_start = profile.linker.extension_addr
-    ext_code_end = profile.linker.extension_slots["boss_flag_config"]
+    ext_code_end = profile.linker.extension_slots["area_boss_goal_config"]
     if not payload_start <= (damage_target & ~1) < config_start:
         raise SystemExit("Retain Ability damage trampoline is outside the base payload window")
     for offset, expected_hex, mov_kirby_hex, label in _retain_ability_damage_sites(profile):
@@ -3142,6 +3142,16 @@ def apply_color_extension(
     if (resolve_elf_symbol_address(elf_path, "gApRetainAbilityConfig") != retain_addr
             or extension[retain_off:retain_off + 4] != (0x52414800).to_bytes(4, "little")):
         raise SystemExit("Error: missing versioned Retain Ability config marker")
+    area_boss_addr = slots["area_boss_goal_config"]
+    area_boss_off = area_boss_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApAreaBossGoalConfig") != area_boss_addr
+            or extension[area_boss_off:area_boss_off + 4] != b"AB\x00\x00"):
+        raise SystemExit("Error: missing versioned Area Boss goal config marker")
+    room_rando_addr = slots["room_rando_config"]
+    room_rando_off = room_rando_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApRoomRandoConfig") != room_rando_addr
+            or extension[room_rando_off:room_rando_off + 40] != b"PAMR\x01\x00\x00\x00" + bytes(32)):
+        raise SystemExit("Error: missing versioned Room Rando config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),

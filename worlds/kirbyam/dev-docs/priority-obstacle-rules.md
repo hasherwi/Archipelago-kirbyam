@@ -80,9 +80,17 @@ action after at most three transitions and never requires Crash or Magic.
 Advanced removes those two restrictions; named exceptions still require
 their own reviewed graph and actual source.
 
-The generator does not opt all targets into the new carry limit yet. A
-stock-assignment comparison found these targets with at least one reviewed
-Advanced route and no reviewed Standard route:
+The generator enforces the three-transition Standard carry limit on
+`metal_141_left_forward`, `metal_141_right_forward`, universally on
+`metal_707_to_712`, and in Off/vanilla mode (`ability_randomization_mode = 0`,
+`enforce_standard_carry_limit_modes: [0]`) across 20 verified `<= 3`-transition
+targets (`bomb_719_room13`, `metal_176_goal2_drink`, `metal_205_to_209_top`,
+`metal_216_chest`, `metal_228_chest`, `metal_229_left1up`,
+`metal_537_beginning_notes`, `metal_557_goal1_tomato`,
+`metal_708_743_dead_end`, `metal_708_743_main`, `metal_708_forward`,
+`metal_742_lower_to_warp`, `metal_742_sparerib`, `peg_510_7_7`, `peg_527_18_13`,
+`peg_605_12_24`, `peg_816_26_3`, `fuse_126`, `fuse_827`, and `wheel_108_chest`)
+(#1090). Remaining leads still retain their pre-existing comparison notes:
 
 | Target | Reviewed Standard evidence needed |
 | --- | --- |
@@ -191,10 +199,15 @@ second list:
 python -m worlds.kirbyam.tools.audit_priority_obstacle_rules --pending-fallbacks --output pending-obstacles.md
 ```
 
-At the reviewed baseline, 145 compact surfaces (136 directed entrances and
-9 AP checks) have a pending action and no direct overlay. Five have a declared
-Normal alternative, not new physical proof. Another 26 have exact overlay
-bindings; these aren't classified as universally enforced. Separately, the
+At the current baseline (#1122), the 20 proven Normal surfaces (8 Goal/Chest
+checks, 7 matching Goal-to-Central return exits, 2 Cabbage `3-09` exits, and 3
+Peppermint `7-09` exits) have had their redundant pending block tokens removed
+from `rooms.json`, and `rules.py` strips pending/alias ability tokens from all
+overlaid traversal surfaces at rule installation so no overlaid surface calls
+`_allow_pending_ability_gate` at runtime. Across the remaining compact surfaces,
+125 (124 directed entrances and 1 check) retain a pending action without a
+direct overlay, and 5 have a declared Normal alternative (not new physical proof).
+All 26 exact overlay bindings remain tracked in the obstacle report. Separately, the
 report joins the exact AP labels and IDs for Cabbage Cavern 3-06 - Spray Paint
 #12 Chest (Chocolate, n517, 3960511), Mustard Mountain Map - Big Chest (n310,
 3960205), and Carrot Castle 5-16 - Spray Paint #2 Chest (Yellow, n733, 3960501).
@@ -213,19 +226,17 @@ Before replacing a fallback, pin the source and entry for the newly covered
 scope, retain negative controls, and verify generation and Tracker parity.
 
 The report quotes the authored Boolean expression and joins the *same directed*
-AP edge to the existing native port reconciliation. Of the 136 pending
-entrances, 11 use pinned retail tile ports and 10 have separately reviewed
-non-tile or parallel records; 89 have a single retail tile candidate, two
+AP edge to the existing native port reconciliation. Of the 124 remaining
+pending entrances, 8 use pinned retail tile ports and 3 have separately reviewed
+non-tile or parallel records; 87 have a single retail tile candidate, two
 have multiple candidates, and 24 are same-room links without a separately
 reviewed port in this audit. Candidate trigger and landing tiles are printed
 but do not identify a particular AP compartment as reachable.
 
-All nine pending check endpoints can be resolved without guessing from the
-same room. The exact AP key and its native owner join to eight Goal Game
-door records (including native completion bit, doorway tiles, destination
-and landing) and the original n531 Cabbage Map chest (3960200, template
-`0x088CAD10`, native flag 59). The Cabbage Goal Game in n531 is a distinct
-check and maps to a door, not the chest. All evidence catalogs must use the
+The single remaining pending check endpoint is `MOONLIGHT_MANSION/ROOM_2_GOAL_2`
+Goal Game 2 (`3960704`, Goal bit 4, `(6, 11)/(7, 11) → n981 (3, 73)`), which
+remains unproved for Normal baseline play alongside the provenance-retained
+unproven entrances (`4_11 → 4_12 → 4_13`, etc.). All evidence catalogs use the
 same retail ROM hash.
 
 These are endpoint identifications, not proofs of the as-yet unspecified

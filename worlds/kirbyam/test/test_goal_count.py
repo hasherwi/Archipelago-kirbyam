@@ -52,6 +52,7 @@ def test_count_option_rejects_out_of_range(count: int) -> None:
 def test_count_rule_and_client_agree_for_every_boss_subset(count: int) -> None:
     world: Any = _FakeWorld(Goal.option_defeat_area_boss_count)
     world.options.required_area_bosses = RequiredAreaBosses(count)
+    world.options.require_dark_mind = SimpleNamespace(value=False)
     set_rules(world)
     goal = world.multiworld.get_location(GOAL_LABEL, world.player)
     completion = _get_completion_fn(world)
@@ -226,6 +227,7 @@ def test_count_goal_generates_archive_with_addressless_event(tmp_path: Path, cou
     yaml_path.write_text(
         'name: CountTest\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n'
         f'  goal: defeat_area_boss_count\n  required_area_bosses: {count}\n'
+        f'  require_dark_mind: false\n'
         f'  room_sanity: {str(rooms).lower()}\n  shards: {0 if count % 2 else 2}\n'
         f'  ability_gating: {str(bool(count % 2)).lower()}\n  configured_area_boss: random\n',
         encoding="utf-8",

@@ -14,7 +14,7 @@ from .. import KirbyAmWorld
 from .. import traversal_rules as rules
 from ..ability_randomization import build_enemy_copy_ability_policy
 from ..ability_source_inventory import source_inventory
-from ..data import data, load_json_data
+from ..data import data, format_region_label, load_json_data
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy, TraversalGraph
 from ..traversal_data import compile_room_graph, graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_room205_statues import simulate_stone_gating
@@ -108,9 +108,10 @@ def test_six_door_carrier_requires_retained_stone_and_exports_no_room_state(abil
     assert not wet.evaluate(SourcePolicy({"mode": 0}), frozenset(), True).reaches(END)
 
 
-@pytest.mark.parametrize("access", [CENTRAL, HUB190, OWNER, None])
+@pytest.mark.parametrize("advanced", [0, 1])
+@pytest.mark.parametrize("access", [CENTRAL, HUB190, MUSTARD, OWNER, None])
 def test_location_rule_ors_independent_access_without_gating_room_or_exits(
-    monkeypatch: pytest.MonkeyPatch, access: str | None,
+    monkeypatch: pytest.MonkeyPatch, advanced: int, access: str | None,
 ) -> None:
     simulate_stone_gating(monkeypatch)
     row = target_row()
@@ -121,18 +122,26 @@ def test_location_rule_ors_independent_access_without_gating_room_or_exits(
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy={"mode": 0},
         _ability_gating_enabled=lambda: True, _area_keys_enabled=lambda: True,
-        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=advanced)),
         multiworld=SimpleNamespace(get_location=lambda name, player: target, get_region=lambda name, player: name,
                                    register_indirect_condition=lambda name, entrance: indirect.append(name)),
     )
     rules.install_extra_traversal_rules(world)
     owned = {CONNECTION, PERMISSION}
-    state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
-    assert target.access_rule(state) is (access in {CENTRAL, HUB190})
-    owned.remove(PERMISSION)
-    assert not target.access_rule(state)
-    owned.add(PERMISSION)
+    state = SimpleNamespace(
+        base=True,
+        has=lambda name, player: name in owned,
+        can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
+    )
+    assert target.access_rule(state) is (access in {CENTRAL, HUB190} and bool(advanced))
+    if advanced:
+        owned.remove(PERMISSION)
+        assert not target.access_rule(state)
+        owned.add(PERMISSION)
+    else:
+        owned |= {"Missile Ability", "Rainbow Route - Area Key"}
+        assert target.access_rule(state) is (access == MUSTARD)
     state.base = False
     assert not target.access_rule(state)
     rooms = load_json_data("regions/rooms.json")
@@ -146,19 +155,28 @@ def test_location_rule_ors_independent_access_without_gating_room_or_exits(
         "included": True, "location_id": 3961005, "bit_index": 14}
 
 
-@pytest.mark.parametrize("missing", [CONNECTION, PERMISSION])
+@pytest.mark.parametrize("advanced,access_region,required_items,missing", [
+    (1, CENTRAL, (CONNECTION, PERMISSION), CONNECTION),
+    (1, CENTRAL, (CONNECTION, PERMISSION), PERMISSION),
+    (0, MUSTARD, ("Missile Ability", "Rainbow Route - Area Key"), "Rainbow Route - Area Key"),
+    (0, MUSTARD, ("Missile Ability", "Rainbow Route - Area Key"), "Missile Ability"),
+])
 def test_required_item_at_beginning_notes_cannot_unlock_itself(
-    monkeypatch: pytest.MonkeyPatch, missing: str,
+    monkeypatch: pytest.MonkeyPatch,
+    advanced: int,
+    access_region: str,
+    required_items: tuple[str, str],
+    missing: str,
 ) -> None:
     simulate_stone_gating(monkeypatch)
-    world = make_world(0, 1)  # type: ignore[no-untyped-call]
+    world = make_world(0, 1, advanced_logic=advanced)  # type: ignore[no-untyped-call]
     mw = world.multiworld
     for region in mw.get_regions(1):
         region.exits.clear()
-    mw.get_region("Menu", 1).connect(mw.get_region(OWNER, 1))
-    mw.get_region("Menu", 1).connect(mw.get_region(CENTRAL, 1))
+    mw.get_region("Menu", 1).connect(mw.get_region(format_region_label(OWNER), 1))
+    mw.get_region("Menu", 1).connect(mw.get_region(format_region_label(access_region), 1))
     state = CollectionState(mw)
-    for name in {CONNECTION, PERMISSION} - {missing}:
+    for name in set(required_items) - {missing}:
         state.collect(world.create_item(name), prevent_sweep=True)
     while state.has(missing, 1):
         state.remove(world.create_item(missing))
@@ -312,7 +330,7 @@ def test_candidate_generation_and_tracker_agree_with_native_parent_grant(
 
     def check(world: Any, access: str, names: tuple[str, ...]) -> bool:
         state = SimpleNamespace(has=lambda name, player: name in names,
-                                can_reach_region=lambda region, player: region == access)
+                                can_reach_region=lambda region, player: region == format_region_label(access))
         return world.get_location(data.locations[LOCATION].label, 1).access_rule(state)
 
     for mw in (original, reconstruct(slot)):
@@ -333,9 +351,9 @@ def test_random_defaults_need_a_new_standard_witness_before_enforcing_rainbow_ca
         chest = mw.get_location(data.locations[LOCATION].label, 1)
         owned = {PERMISSION, "Missile Ability", "Rainbow Route - Area Key"}
         state = SimpleNamespace(has=lambda name, player: name in owned,
-                                can_reach_region=lambda region, player: region == HUB190)
+                                can_reach_region=lambda region, player: region == format_region_label(HUB190))
         assert chest.access_rule(state)
-        state.can_reach_region = lambda region, player: region == MUSTARD
+        state.can_reach_region = lambda region, player: region == format_region_label(MUSTARD)
         assert not chest.access_rule(state)
 
     enable_candidate_carry_limit(monkeypatch)
@@ -379,13 +397,13 @@ def test_fixed_local_sparky_stone_uses_the_west_feeder_generation_and_tracker(tm
                               advanced_logic=False).reaches(END)
         state, _, _ = _swept_state(multiworld)
         chest = multiworld.get_location(data.locations[LOCATION].label, 1)
-        assert chest.can_reach(state) and state.can_reach_region(expected_access, 1)
+        assert chest.can_reach(state) and state.can_reach_region(format_region_label(expected_access), 1)
         near = SimpleNamespace(has=lambda name, player: name == PERMISSION,
-                               can_reach_region=lambda name, player: name == expected_access)
+                               can_reach_region=lambda name, player: name == format_region_label(expected_access))
         assert chest.access_rule(near)
-        near.can_reach_region = lambda name, player: name == OWNER
+        near.can_reach_region = lambda name, player: name == format_region_label(OWNER)
         assert not chest.access_rule(near)
-        near.can_reach_region = lambda name, player: name == expected_access
+        near.can_reach_region = lambda name, player: name == format_region_label(expected_access)
         near.has = lambda *args: False
         assert chest.access_rule(near) is not bool(gating)
         for wrong in (policy(0), policy(1, pool=["Spark"]), policy(2, pool=["Stone"]),
@@ -395,7 +413,7 @@ def test_fixed_local_sparky_stone_uses_the_west_feeder_generation_and_tracker(tm
         with monkeypatch.context() as withheld:
             withheld.setattr(chest, "access_rule", lambda _: False)
             separate, checks, _ = _swept_state(multiworld)
-            assert separate.can_reach_region(expected_access, 1)
+            assert separate.can_reach_region(format_region_label(expected_access), 1)
             assert 3960514 not in checks
 
 

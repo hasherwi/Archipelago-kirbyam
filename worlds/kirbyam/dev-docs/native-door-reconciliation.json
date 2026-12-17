@@ -538,6 +538,32 @@
         29
       ],
       "evidence": "ordinary-229-source-carrier-contract.md#independent-normal-approaches-common-boundary"
+    },
+    {
+      "from_region": "REGION_RAINBOW_ROUTE/ROOM_1_17",
+      "to_region": "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER",
+      "trigger_tile": [
+        1,
+        10
+      ],
+      "arrival_tile": [
+        30,
+        11
+      ],
+      "evidence": "split-door-topology.md#rainbow-and-moonlight"
+    },
+    {
+      "from_region": "REGION_RAINBOW_ROUTE/ROOM_1_17",
+      "to_region": "REGION_RAINBOW_ROUTE/ROOM_1_18",
+      "trigger_tile": [
+        1,
+        15
+      ],
+      "arrival_tile": [
+        30,
+        16
+      ],
+      "evidence": "split-door-topology.md#rainbow-and-moonlight"
     }
   ],
   "non_tile_witnesses": [

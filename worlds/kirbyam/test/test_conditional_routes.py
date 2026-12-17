@@ -7,11 +7,14 @@ from pathlib import Path
 import pytest
 
 from .. import conditional_routes as rules
+from ..traversal import TraversalGraph
 from ..traversal_data import _room_catalog, _validate_conditional_routes
+
+NativeTileData = tuple[dict[str, int], set[tuple[int, int]]]
 
 
 @pytest.fixture(scope="module")
-def native_tile_data():
+def native_tile_data() -> NativeTileData:
     """Use decoded retail evidence without loading dev-docs in the APWorld."""
     docs = Path(__file__).resolve().parents[1] / "dev-docs"
     doors = json.loads((docs / "native-tile-door-inventory.json").read_text(encoding="utf-8"))
@@ -25,10 +28,13 @@ def native_tile_data():
     return native_regions, directed_doors
 
 
-def assert_retail_tile_path(name, graph, endpoint, native_tile_data):
+def assert_retail_tile_path(
+    name: str, graph: TraversalGraph, endpoint: str, native_tile_data: NativeTileData,
+) -> None:
     """Check directed room adjacency, not trigger access or landing compartment."""
     native_regions, directed_doors = native_tile_data
     rooms = {node.key: node.room for node in graph.nodes}
+    assert graph.access_region is not None
     assert {rooms[start.node] for start in graph.starts} == {native_regions[graph.access_region]}, name
     assert {rooms[node] for node in graph.required_targets} == {native_regions[endpoint]}, name
     for route in graph.routes:
@@ -37,7 +43,7 @@ def assert_retail_tile_path(name, graph, endpoint, native_tile_data):
             assert crossing in directed_doors, f"{name}: no directed retail tile door {crossing[0]} -> {crossing[1]}"
 
 
-def test_live_statue_route_crossings_match_retail_tile_doors(native_tile_data):
+def test_live_statue_route_crossings_match_retail_tile_doors(native_tile_data: NativeTileData) -> None:
     profiles = [(row, profile) for row in _room_catalog()[0]
                 for profile in row.get("conditional_routes", ()) if "live_statue" in profile["activation"]]
     assert profiles, "Expected live statue conditional routes"
@@ -47,7 +53,19 @@ def test_live_statue_route_crossings_match_retail_tile_doors(native_tile_data):
             assert_retail_tile_path(name, rules.graph(name, index), row.get("exit") or row["region"], native_tile_data)
 
 
-def test_retail_tile_path_rejects_an_unaudited_intermediate_room(native_tile_data):
+def test_room16_live_statue_crossings_match_retail_tile_doors(native_tile_data: NativeTileData) -> None:
+    _, directed_doors = native_tile_data
+    _, profile = rules.contract("mustard_room_4_16_live_statue")
+    for index in range(len(profile["witnesses"])):
+        graph = rules.graph("mustard_room_4_16_live_statue", index)
+        rooms = {node.key: node.room for node in graph.nodes}
+        for route in graph.routes:
+            crossing = rooms[route.source], rooms[route.target]
+            if crossing[0] != crossing[1]:
+                assert crossing in directed_doors, f"mustard_room_4_16_live_statue[{index}]: missing door {crossing}"
+
+
+def test_retail_tile_path_rejects_an_unaudited_intermediate_room(native_tile_data: NativeTileData) -> None:
     name = "rainbow_wheel_race_west_live_statue"
     row, _ = rules.contract(name)
     graph = rules.graph(name)
@@ -57,7 +75,7 @@ def test_retail_tile_path_rejects_an_unaudited_intermediate_room(native_tile_dat
         assert_retail_tile_path(name, changed, row["exit"], native_tile_data)
 
 
-def test_retail_tile_path_requires_the_forward_door(native_tile_data):
+def test_retail_tile_path_requires_the_forward_door(native_tile_data: NativeTileData) -> None:
     name = "rainbow_wheel_race_west_live_statue"
     row, _ = rules.contract(name)
     graph = rules.graph(name)
@@ -75,9 +93,9 @@ def test_retail_tile_path_requires_the_forward_door(native_tile_data):
     ("mustard_room_4_16_timer", 1),
     ("mustard_room_4_16_stock_statue_bomb", 1),
     ("mustard_room_4_16_stock_statue_ufo", 2),
-    ("carrot_yellow_cupid", 1),
+    ("mustard_room_4_16_live_statue", 4),
 ])
-def test_route_contracts_attached_and_validate_once(name, count):
+def test_route_contracts_attached_and_validate_once(name: str, count: int) -> None:
     row, profile = rules.contract(name)
     assert len(profile["witnesses"]) == count
     seen: set[str] = set()
@@ -90,7 +108,7 @@ def test_route_contracts_attached_and_validate_once(name, count):
         _validate_conditional_routes(transplant, set())
 
 
-def test_unknown_condition_ability_cannot_be_silently_ignored():
+def test_unknown_condition_ability_cannot_be_silently_ignored() -> None:
     row, _ = rules.contract(rules.CANDY_FUSE.CONTRACT)
     bad = deepcopy(row)
     bad["conditional_routes"][0]["witnesses"][1]["guaranteed_source"]["ability"] = "PossiblyFire"
@@ -102,23 +120,34 @@ def test_unknown_condition_ability_cannot_be_silently_ignored():
     ("wrong_existing_region", "Detached"),
     ("ambiguous_fixture_option", "activation"),
     ("nonrepresentable_timer", "activation"),
+    ("live_statue_nonzero_timer", "activation"),
+    ("live_statue_wrong_mode", "activation"),
 ])
-def test_authoring_rejects_ambiguous_or_detached_conditions(mutation, match):
-    name = "mustard_room_4_16_timer" if mutation == "nonrepresentable_timer" else "carrot_yellow_cupid"
+def test_authoring_rejects_ambiguous_or_detached_conditions(mutation: str, match: str) -> None:
+    if mutation == "nonrepresentable_timer":
+        name = "mustard_room_4_16_timer"
+    elif mutation.startswith("live_statue_"):
+        name = "mustard_room_4_16_live_statue"
+    else:
+        name = "mustard_map_hub4_live_cutter"
     row, _ = rules.contract(name)
     bad = deepcopy(row)
     activation = next(profile["activation"] for profile in bad["conditional_routes"] if profile["contract"] == name)
     if mutation == "nonrepresentable_timer":
         activation["source_policy_values"]["room16_switch_timer_frames"] = 65536
+    elif mutation == "live_statue_nonzero_timer":
+        activation["source_policy_values"]["room16_switch_timer_frames"] = 600
+    elif mutation == "live_statue_wrong_mode":
+        activation["live_statue_modes"] = [1]
     elif mutation == "wrong_existing_region":
         activation["source_region"] = "REGION_GAME_START"
     else:
-        activation["fixture_only_options"].extend(activation["any_boolean_options"])
+        activation["fixture_only_options"] = ["room_sanity"]
     with pytest.raises(ValueError, match=match):
         _validate_conditional_routes(bad, set())
 
 
-def test_wheel_live_statue_keeps_exact_recorded_route_and_fixture():
+def test_wheel_live_statue_keeps_exact_recorded_route_and_fixture() -> None:
     name = "rainbow_wheel_race_west_live_statue"
     row, profile = rules.contract(name)
     assert tuple(row.get(key) for key in ("id", "kind", "region", "native_room", "location", "exit")) == (
@@ -156,7 +185,7 @@ def test_wheel_live_statue_keeps_exact_recorded_route_and_fixture():
     ("ability_gating", 2),
     ("minimum_health", 0), ("enemy_health_multiplier", 0),
 ])
-def test_wheel_live_statue_rejects_out_of_range_fixture_options(option, value):
+def test_wheel_live_statue_rejects_out_of_range_fixture_options(option: str, value: int) -> None:
     row, _ = rules.contract("rainbow_wheel_race_west_live_statue")
     bad = deepcopy(row)
     bad["conditional_routes"][0]["activation"]["fixture_options"][option] = value
@@ -167,7 +196,7 @@ def test_wheel_live_statue_rejects_out_of_range_fixture_options(option, value):
 @pytest.mark.parametrize("mutation", [
     "wrong_inventory_source", "wrong_source_node", "wrong_ability", "remove_hub_approach", "skip_action",
 ])
-def test_live_statue_carry_requires_a_connected_route_using_the_declared_source(mutation):
+def test_live_statue_carry_requires_a_connected_route_using_the_declared_source(mutation: str) -> None:
     row, _ = rules.contract("rainbow_wheel_race_west_live_statue")
     bad = deepcopy(row)
     profile = bad["conditional_routes"][0]
@@ -186,12 +215,11 @@ def test_live_statue_carry_requires_a_connected_route_using_the_declared_source(
         _validate_conditional_routes(bad, set())
 
 
-
 @pytest.mark.parametrize("mutation,match", [
     ("live_mode", "activation"), ("unfixed", "fixed source"),
     ("target_side_start", "independent access"), ("behind_exit", "independent access"),
 ])
-def test_mode_scoped_graph_rejects_live_roll_and_self_lock(mutation, match):
+def test_mode_scoped_graph_rejects_live_roll_and_self_lock(mutation: str, match: str) -> None:
     name = "mustard_room_4_16_stock_statue_bomb"
     row, _ = rules.contract(name)
     bad = deepcopy(row)

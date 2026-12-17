@@ -7,6 +7,7 @@ from BaseClasses import CollectionState
 
 from .. import conditional_routes as profiles
 from .. import traversal_rules as rules
+from ..data import format_region_label
 from ..traversal_data import _validate_conditional_routes
 from .support.check_accessibility import LocalCheckAudit, audit_local_checks
 from .test_cutter_progression import _generate
@@ -14,7 +15,7 @@ from .test_traversal import policy
 
 NAME = profiles.MUSTARD_MAP_LIVE_CUTTER
 HUB = "REGION_RAINBOW_ROUTE/ROOM_1_HUB_4"
-MAP = "Mustard Mountain Map - Big Chest"
+MAP = "Mustard Mountain Chest Room - Big Chest"
 PROFILE = {
     "ability_randomization_mode": 2,
     "ability_randomization_statues": 1,
@@ -119,5 +120,5 @@ def test_real_seed_1259_installs_exact_route_and_generates_archive(monkeypatch, 
     target = mw.get_location(MAP, 1)
     state.can_reach_region = lambda name, player: name == target.parent_region.name
     assert not target.access_rule(state)
-    state.can_reach_region = lambda name, player: name == HUB
+    state.can_reach_region = lambda name, player: name == format_region_label(HUB)
     assert target.access_rule(state)

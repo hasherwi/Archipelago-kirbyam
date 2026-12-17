@@ -62,7 +62,7 @@ def test_empty_eligible_pool_falls_back_to_identical_ordinary_filler(automatic):
 
 def test_automatic_exclusions_combine_with_user_and_overall_options():
     assert generated(exclusions=["Bomb Trap"], automatic=True)[1].keys() == {
-        "Battery Drain Trap", "Hub Teleport Trap", "Narcolepsy", "Random Teleport Trap",
+        "Battery Drain Trap", "Hub Teleport Trap", "Narcolepsy Trap", "Random Teleport Trap",
     }
     assert not generated(enabled=0, exclusions=["Bomb Trap"])[1]
     assert not generated(percentage=0, exclusions=["Bomb Trap"])[1]
@@ -111,7 +111,7 @@ def test_narcolepsy_is_selectable_and_new_tracker_catalog_roundtrips():
     assert NARCOLEPSY_ITEM_NAME not in generated(exclusions=[NARCOLEPSY_ITEM_NAME])[1]
     mw = setup_multiworld(KirbyAmWorld, options=options, seed=1113)
     slot = json.loads(json.dumps(mw.worlds[1].fill_slot_data()))
-    assert slot["tracker"]["trap_catalog_version"] == 2
+    assert slot["tracker"]["trap_catalog_version"] == 3
     assert {item.name for item in reconstruct(slot).itempool if item.trap} == {NARCOLEPSY_ITEM_NAME}
 
 
@@ -122,7 +122,7 @@ def test_tracker_rejects_missing_old_and_unknown_trap_catalogs():
     del slot["tracker"]["trap_catalog_version"]
     with pytest.raises(ValueError, match="Unsupported Kirby tracker trap catalog"):
         validate_tracker_data(slot)
-    for invalid in (False, True, 0, 1, 3, "2", None):
+    for invalid in (False, True, 0, 1, 2, 4, "3", None):
         slot["tracker"]["trap_catalog_version"] = invalid
         with pytest.raises(ValueError, match="Unsupported Kirby tracker trap catalog"):
             validate_tracker_data(slot)

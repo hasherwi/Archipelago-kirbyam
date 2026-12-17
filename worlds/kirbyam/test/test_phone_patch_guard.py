@@ -12,6 +12,7 @@ import bsdiff4  # type: ignore[import-untyped]
 import pytest
 
 from worlds.Files import APTokenTypes, InvalidDataError
+from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF, AREA_BOSS_GOAL_CONFIG_ROM_OFFSET
 from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_LEGACY, ENEMY_SOURCE_CONFIG_ROM_OFFSET
 from ..enemy_health_scaling import BOSS_HEALTH_TABLE_OFFSET
 from ..phone_protocol import PHONE_CONFIG_FILE
@@ -22,6 +23,7 @@ from ..rom import (
     HEALTH_INITIAL_ROM_OFFSET, KirbyAmPatchExtension, KirbyAmProcedurePatch,
     ROOM_TRANSITIONS_FILE, ROOM_VISIT_ART_CONFIG_ROM_OFFSET, ROOM_VISIT_ART_CORE_ONLY,
 )
+from ..room_transition_rom import ROOM_RANDO_CONFIG_OFF, ROOM_RANDO_CONFIG_ROM_OFFSET
 from ..conditional_routes import CANDY_FUSE as candy912_fuse
 from ..retain_ability import RETAIN_ABILITY_CONFIG_OFF, RETAIN_ABILITY_CONFIG_ROM_OFFSET
 from ..enemy_ability_runtime_patch import STATUE_CONFIG_EMPTY, STATUE_CONFIG_ROM_OFFSET
@@ -53,6 +55,10 @@ def synthetic_post_base() -> bytes:
     buffer[STATUE_CONFIG_ROM_OFFSET:STATUE_CONFIG_ROM_OFFSET + len(STATUE_CONFIG_EMPTY)] = STATUE_CONFIG_EMPTY
     buffer[candy912_fuse.ROM_OFFSET:candy912_fuse.ROM_OFFSET + 4] = candy912_fuse.STOCK_CONFIG
     buffer[RETAIN_ABILITY_CONFIG_ROM_OFFSET:RETAIN_ABILITY_CONFIG_ROM_OFFSET + 4] = RETAIN_ABILITY_CONFIG_OFF
+    buffer[AREA_BOSS_GOAL_CONFIG_ROM_OFFSET:AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4] = AREA_BOSS_GOAL_CONFIG_OFF
+    buffer[ROOM_RANDO_CONFIG_ROM_OFFSET:ROOM_RANDO_CONFIG_ROM_OFFSET + len(ROOM_RANDO_CONFIG_OFF)] = (
+        ROOM_RANDO_CONFIG_OFF
+    )
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -89,7 +95,7 @@ def synthetic_source(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _synthetic_patch(base_diff: bytes) -> KirbyAmProcedurePatch:
     patch = KirbyAmProcedurePatch(player=1, player_name="ROM-free Phone guard")
-    patch.write_file("base_patch_usa.bsdiff4", base_diff)
+    patch.write_file("base_patch_us.bsdiff4", base_diff)
     patch.write_file(PHONE_CONFIG_FILE, PHONE_ENABLED_CONFIG)
     patch.write_token(APTokenTypes.WRITE, PHONE_CONFIG_OFFSET + 8, PHONE_ENABLED_CONFIG[8:])
     patch.write_file(ENEMY_HEALTH_MULTIPLIER_FILE, (150).to_bytes(2, "little"))
@@ -124,6 +130,19 @@ def test_reward_art_base_guard_rejects_absent_and_prepopulated_table(synthetic_p
         malformed[offset + relative_offset] ^= 1
         with pytest.raises(ValueError, match="Location reward art config missing"):
             KirbyAmPatchExtension.validate_reward_art_base(patch, bytes(malformed))
+
+
+def test_room_rando_base_guard_rejects_stale_or_corrupt_config(synthetic_post_base: bytes) -> None:
+    offset = ROOM_RANDO_CONFIG_ROM_OFFSET
+    patch = KirbyAmProcedurePatch()
+    assert KirbyAmPatchExtension.validate_room_rando_base(patch, synthetic_post_base) is synthetic_post_base
+    steps = KirbyAmProcedurePatch.procedure
+    assert steps.index(("validate_room_rando_base", [])) < steps.index(("apply_tokens", ["token_data.bin"]))
+    for bad_bytes in (b"\x00" * len(ROOM_RANDO_CONFIG_OFF), b"XXXX" + ROOM_RANDO_CONFIG_OFF[4:]):
+        malformed = bytearray(synthetic_post_base)
+        malformed[offset:offset + len(ROOM_RANDO_CONFIG_OFF)] = bad_bytes
+        with pytest.raises(ValueError, match="Room transition config marker missing"):
+            KirbyAmPatchExtension.validate_room_rando_base(patch, bytes(malformed))
 
 
 def _write_archive(patch: KirbyAmProcedurePatch, tmp_path: Path) -> Path:
@@ -164,7 +183,8 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 *HISTORICAL_PROCEDURE[1:3], ("validate_room16_timer_base", []),
                 ("validate_room_visit_art_base", []), ("validate_reward_art_base", []),
                 ("validate_statue_seed_base", []), ("validate_candy912_fuse_base", []),
-                ("validate_retain_ability_base", []),
+                ("validate_retain_ability_base", []), ("validate_area_boss_goal_base", []),
+                ("validate_room_rando_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
                 *HISTORICAL_PROCEDURE[5:],

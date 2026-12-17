@@ -14,28 +14,14 @@
     "fuse_126",
     "bomb_402_candy_chest"
   ],
-  "policy_fallback_targets": [
-    "bomb_733_yellow"
-  ],
+  "policy_fallback_targets": [],
   "public_profile_fallbacks": {
-    "native": [
-      "bomb_733_yellow"
-    ],
-    "shuffled_seed427": [
-      "bomb_733_yellow"
-    ],
-    "full_live_normal0": [
-      "bomb_733_yellow"
-    ],
-    "full_live_normal99": [
-      "bomb_733_yellow"
-    ],
-    "full_live_normal100": [
-      "bomb_733_yellow"
-    ],
-    "full_live_passive_excluded": [
-      "bomb_733_yellow"
-    ]
+    "native": [],
+    "shuffled_seed427": [],
+    "full_live_normal0": [],
+    "full_live_normal99": [],
+    "full_live_normal100": [],
+    "full_live_passive_excluded": []
   },
   "unresolved_evidence": [
     "Known source-policy fallbacks need reviewed routes or justified ordinary alternatives, not blanket restrictions.",

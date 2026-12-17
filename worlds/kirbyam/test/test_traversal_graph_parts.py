@@ -2,18 +2,20 @@
 
 from copy import deepcopy
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
 from ..data import data
-from ..traversal import SourcePolicy
+from ..traversal import SourcePolicy, TraversalGraph
 from ..traversal_data import compile_room_graph, has_graph_access, load_room_traversal, room_traversal_graph
 
 HUB = 'REGION_RAINBOW_ROUTE/ROOM_1_HUB_1'
+Bundle = tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
 
 
 @pytest.fixture
-def bundle():
+def bundle() -> Bundle:
     payload = {
         'version': 1, 'status': 'reviewed', 'nodes': [{'id': 'target', 'native_room': 190}],
         'routes': [{'from': 'source', 'to': 'target', 'capability': 'wheel_race', 'evidence': 'reviewed'}],
@@ -33,12 +35,12 @@ def bundle():
     return payload, sources, parts
 
 
-def compile_bundle(bundle, **kwargs):
+def compile_bundle(bundle: Bundle, **kwargs: Any) -> TraversalGraph:
     payload, sources, parts = bundle
     return compile_room_graph(payload, sources, graph_parts=parts, **kwargs)
 
 
-def test_fragment_resolves_sources_keeps_area_keys_and_does_not_mutate(bundle):
+def test_fragment_resolves_sources_keeps_area_keys_and_does_not_mutate(bundle: Bundle) -> None:
     original = deepcopy(bundle)
     for enabled in (True, False, True):
         graph = compile_bundle(bundle, area_keys=enabled)
@@ -54,7 +56,7 @@ def test_fragment_resolves_sources_keeps_area_keys_and_does_not_mutate(bundle):
 
 
 @pytest.mark.parametrize('references', [['unknown'], ['shared', 'shared'], 'shared', [3]])
-def test_invalid_part_references(bundle, references):
+def test_invalid_part_references(bundle: Bundle, references: Any) -> None:
     bundle[0]['graph_parts'] = references
     with pytest.raises(ValueError):
         compile_bundle(bundle)
@@ -64,25 +66,25 @@ def test_invalid_part_references(bundle, references):
     ('version', 2), ('status', 'draft'), ('graph_parts', ['nested']),
     ('access', {'region': HUB}), ('starts', ['other']), ('required_targets', ['other']),
 ])
-def test_fragment_cannot_override_graph_policy(bundle, field, value):
+def test_fragment_cannot_override_graph_policy(bundle: Bundle, field: str, value: Any) -> None:
     bundle[2]['shared'][field] = value
     with pytest.raises(ValueError, match='Unsupported traversal graph part'):
         compile_bundle(bundle)
 
 
-def test_node_collision_rejected(bundle):
+def test_node_collision_rejected(bundle: Bundle) -> None:
     bundle[2]['shared']['nodes'].append({'id': 'target', 'native_room': 190})
     with pytest.raises(ValueError, match='Duplicate traversal compartment'):
         compile_bundle(bundle)
 
 
-def test_fragment_source_native_room_mismatch_rejected(bundle):
+def test_fragment_source_native_room_mismatch_rejected(bundle: Bundle) -> None:
     bundle[1]['physical']['native_room'] = 970
     with pytest.raises(ValueError, match='native room'):
         compile_bundle(bundle)
 
 
-def test_catalog_returns_parts_and_validates_unused_parts(bundle):
+def test_catalog_returns_parts_and_validates_unused_parts(bundle: Bundle) -> None:
     _, sources, parts = bundle
     rooms = {HUB: {'traversal': {'version': 1, 'source_sets': sources, 'graph_parts': parts}}}
     original = deepcopy(rooms)
@@ -96,7 +98,7 @@ def test_catalog_returns_parts_and_validates_unused_parts(bundle):
         load_room_traversal(rooms)
 
 
-def test_duplicate_part_definitions_rejected(bundle):
+def test_duplicate_part_definitions_rejected(bundle: Bundle) -> None:
     _, sources, parts = bundle
     rooms = {
         HUB: {'traversal': {'version': 1, 'source_sets': sources, 'graph_parts': parts}},
@@ -107,18 +109,18 @@ def test_duplicate_part_definitions_rejected(bundle):
 
 
 @pytest.mark.parametrize('reason', ['', '  ', None, True, []])
-def test_unavailable_source_needs_concrete_reason(bundle, reason):
+def test_unavailable_source_needs_concrete_reason(bundle: Bundle, reason: Any) -> None:
     bundle[1]['physical']['unavailable'] = reason
     with pytest.raises(ValueError, match='concrete reason'):
         compile_bundle(bundle)
 
 
-def test_unavailable_source_blocks_all_inventory_and_region_access(bundle):
+def test_unavailable_source_blocks_all_inventory_and_region_access(bundle: Bundle) -> None:
     bundle[1]['physical']['unavailable'] = 'Physical source absent in patched room'
     graph = compile_bundle(bundle)
     assert graph.unavailable_reason == 'Physical source absent in patched room'
-    state = SimpleNamespace(can_reach_region=lambda *_: True)
-    world = SimpleNamespace(player=1)
+    state = cast(Any, SimpleNamespace(can_reach_region=lambda *_: True))
+    world = cast(Any, SimpleNamespace(player=1))
     assert not has_graph_access(world, state, graph)
     owned = frozenset({'Wheel Ability', 'Hub Connection', 'Area Key'})
     result = graph.evaluate(SourcePolicy({'mode': 0}), owned, False, allow_documented_retries=True)
@@ -127,7 +129,7 @@ def test_unavailable_source_blocks_all_inventory_and_region_access(bundle):
 
 
 @pytest.mark.parametrize('mutation', ['endpoint', 'capability', 'source', 'proof', 'start'])
-def test_unavailable_graph_still_validates_malformed_content(bundle, mutation):
+def test_unavailable_graph_still_validates_malformed_content(bundle: Bundle, mutation: str) -> None:
     bundle[1]['physical']['unavailable'] = 'Physical source absent in patched room'
     if mutation == 'endpoint':
         bundle[0]['routes'][0]['to'] = 'missing'
@@ -143,11 +145,11 @@ def test_unavailable_graph_still_validates_malformed_content(bundle, mutation):
         compile_bundle(bundle)
 
 
-def production_catalog():
+def production_catalog() -> tuple[tuple[dict[str, Any], ...], dict[str, Any], dict[str, Any]]:
     return load_room_traversal({name: {'traversal': region.traversal} for name, region in data.regions.items()})
 
 
-def test_ordinary_hub_network_physical_census_and_directed_guards():
+def test_ordinary_hub_network_physical_census_and_directed_guards() -> None:
     _, sources, parts = production_catalog()
     payload = {'version': 1, 'status': 'reviewed', 'nodes': [], 'routes': [],
                'starts': ['hub_801'], 'required_targets': ['hub_890'], 'graph_parts': ['ordinary_hub_statues']}
@@ -179,10 +181,10 @@ def test_ordinary_hub_network_physical_census_and_directed_guards():
     assert reverse.items == {'Olive Ocean - Hub Connection', 'Cabbage Cavern - Area Key'}
 
 
-def test_every_970_source_reference_uses_copy_room_item_and_independent_region():
+def test_every_970_source_reference_uses_copy_room_item_and_independent_region() -> None:
     from ..traversal_data import graph_items
     targets, sources, _ = production_catalog()
-    assert sources['statues_970']['items'] == ['Copy Ability Room Access']
+    assert sources['statues_970']['items'] == ['Copy Ability Room']
     assert 'unavailable' not in sources['statues_970']
     assert 'statues_970' in data.regions['REGION_COPY_ABILITY_ROOM/MAIN'].traversal['source_sets']
     checked = 0
@@ -195,17 +197,17 @@ def test_every_970_source_reference_uses_copy_room_item_and_independent_region()
                 assert graph.unavailable_reason is None
                 assert graph.access_region == 'REGION_COPY_ABILITY_ROOM/MAIN'
                 assert not graph.requires_all_hub_switches
-                assert all('Copy Ability Room Access' in p.requirements for p in graph.placements)
+                assert all('Copy Ability Room' in p.requirements for p in graph.placements)
                 owned = graph_items(graph)
                 assert all(graph.evaluate(SourcePolicy({'mode': 0}), owned, False).reaches(target)
                            for target in graph.required_targets)
                 assert not any(graph.evaluate(SourcePolicy({'mode': 0}),
-                                              owned - {'Copy Ability Room Access'}, False).reaches(target)
+                                              owned - {'Copy Ability Room'}, False).reaches(target)
                                for target in graph.required_targets)
-    assert checked == 4
+    assert checked == 5
 
 
-def test_source_set_item_requirements_union_without_replacing_placement_items(bundle):
+def test_source_set_item_requirements_union_without_replacing_placement_items(bundle: Bundle) -> None:
     bundle[1]['physical']['items'] = ['Room item']
     bundle[1]['physical']['sources'][0]['items'] = ['Source item']
     before = deepcopy(bundle)

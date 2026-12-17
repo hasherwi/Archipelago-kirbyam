@@ -10,7 +10,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .. import traversal, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
@@ -122,15 +122,15 @@ def test_simulated_future_burning_unlock_cannot_unlock_its_own_chest(monkeypatch
     item = world.create_item("Burning Ability")
     assert item.classification == ItemClassification.progression
     target.place_locked_item(item)
-    multiworld.get_region("Menu", 1).connect(multiworld.get_region(OWNER, 1))
+    multiworld.get_region("Menu", 1).connect(multiworld.get_region(format_region_label(OWNER), 1))
     state = CollectionState(multiworld)
     while state.has("Burning Ability", 1):
         state.remove(world.create_item("Burning Ability"))
-    assert state.can_reach_region(OWNER, 1)
+    assert state.can_reach_region(format_region_label(OWNER), 1)
     state.sweep_for_advancements(locations=[target])
     assert not state.has("Burning Ability", 1) and not target.can_reach(state)
     assert target not in state.advancements
-    exit_ = multiworld.get_entrance(OWNER + " -> REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", 1)
+    exit_ = multiworld.get_entrance(format_entrance_label(OWNER, "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"), 1)
     assert exit_.access_rule(state)
     state.collect(world.create_item("Burning Ability"), prevent_sweep=True)
     assert target.can_reach(state)
@@ -274,12 +274,12 @@ def test_giant_rocky_throw_needs_independent_175_and_defeated_batafire(tmp_path,
                 wrong.setattr(world, "_enemy_copy_ability_policy", policy(2, pool=["Throw", "Beam"]).policy)
                 assert not world.create_item(permission).advancement
         state = SimpleNamespace(has=lambda name, player: name == permission,
-                                can_reach_region=lambda region, player: region == access)
+                                can_reach_region=lambda region, player: region == format_region_label(access))
         real = witness_access_rule(world, resolver, (graph,), bool(gating), retries=False, advanced=False)
         assert real(state)
-        state.can_reach_region = lambda region, player: region == "REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2"
+        state.can_reach_region = lambda region, player: region == format_region_label("REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2")
         assert not real(state)
-        state.can_reach_region = lambda region, player: region == access
+        state.can_reach_region = lambda region, player: region == format_region_label(access)
         state.has = lambda *args: False
         assert real(state) is not bool(gating)
         owned = frozenset({permission})

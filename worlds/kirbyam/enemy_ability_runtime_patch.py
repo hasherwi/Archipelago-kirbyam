@@ -41,7 +41,7 @@ _MISSING_RUNTIME_ABILITY_NAMES = set(VALID_ENEMY_COPY_ABILITIES) - set(ABILITY_N
 logger = logging.getLogger(__name__)
 
 
-# Ability statue tables from katam/src/ability_objects.c (USA defaults from rom_profiles/usa.json):
+# Ability statue tables from katam/src/ability_objects.c (USA defaults from rom_profiles/us.json):
 _STATUE_TABLE_ABILITY_GROUPS: tuple[tuple[str, ...], ...] = (
     ("Beam", "Burning", "Laser", "Fire", "Stone", "Fighter", "Bomb", "Tornado"),
     ("Wheel", "Ice", "Spark", "Missile", "Smash", "Throw", "Hammer"),

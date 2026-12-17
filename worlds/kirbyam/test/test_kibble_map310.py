@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from ..data import format_region_label
 from ..traversal import Position, Route
 from ..traversal_data import compile_room_graph, room_traversal_graph, room_traversal_targets, _validate_target
 from ..traversal_rules import target_applies, graph_succeeds
@@ -177,7 +178,7 @@ def test_native_local_fire_archive_and_exact_permissions(monkeypatch, tmp_path, 
     from .test_cutter_progression import _generate
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
-    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, area_keys=keys,
+    options = dict(random_starting_mirror=0, advanced_logic=0, goal=1, require_dark_mind=0, area_keys=keys,
                    ability_randomization_mode=1, ability_randomization_no_ability_weight=0,
                    ability_randomization_statues=0, ability_randomization_passive_enemies=0,
                    ability_randomization_minibosses=1, room_sanity=1,
@@ -199,11 +200,11 @@ def test_native_local_fire_archive_and_exact_permissions(monkeypatch, tmp_path, 
         assert not graph_succeeds(replace(witness, placements=()), source, frozenset({"Fire Ability"}),
                                   bool(gating), retries=False)
         assert _swept_state(mw)[1:] == (exact, True)
-        target = mw.get_location("Mustard Mountain Map - Big Chest", 1)
+        target = mw.get_location("Mustard Mountain Chest Room - Big Chest", 1)
         state = CollectionState(mw)
         state.can_reach_region = lambda name, player: name == target.parent_region.name
         assert not target.access_rule(state)
-        state.can_reach_region = lambda name, player: name == witness.access_region
+        state.can_reach_region = lambda name, player: name == format_region_label(witness.access_region)
         assert target.access_rule(state) == (not gating)
         state.collect(world.create_item("Fire Ability"), prevent_sweep=True)
         assert target.access_rule(state)

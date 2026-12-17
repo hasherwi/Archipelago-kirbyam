@@ -270,6 +270,11 @@ def build_dummy_rom(profile: Any | None = None) -> bytearray:
     rom_size = active_profile.provenance.expected_rom_size
     # Avoid pathological bsdiff behavior on a highly repetitive all-zero input.
     rom = bytearray(random.Random(0xA11CE).randbytes(rom_size))
+    title_bytes = active_profile.provenance.rom_title.encode("ascii")[:12].ljust(12, b"\0")
+    rom[0xA0:0xAC] = title_bytes
+    rom[0xAC:0xB0] = active_profile.provenance.game_code.encode("ascii")
+    rom[0xB0:0xB2] = active_profile.provenance.maker_code.encode("ascii")
+    rom[0xBC] = active_profile.provenance.software_version
 
     # Fixed retail callsites validated for Thumb-BL shape only.
     placeholder_bl = bytes.fromhex("00 f0 00 f8")
@@ -347,8 +352,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--region",
-        default="usa",
-        help="regional ROM profile under worlds/kirbyam/rom_profiles/ (default: usa)",
+        default="us",
+        help="regional ROM profile under worlds/kirbyam/rom_profiles/ (default: us)",
     )
     args = parser.parse_args()
     profile = patch_rom.load_rom_profile(args.region)

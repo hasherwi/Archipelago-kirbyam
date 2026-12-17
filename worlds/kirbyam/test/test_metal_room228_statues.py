@@ -8,7 +8,7 @@ import pytest
 from BaseClasses import CollectionState
 
 from .. import traversal_rules as rules
-from ..data import data
+from ..data import data, format_region_label
 from ..traversal import Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_room228 import END, LOCATION, OWNER
@@ -19,7 +19,7 @@ from .test_traversal import policy
 TARGET = "metal_228_chest"
 SOURCE_REGION = "REGION_COPY_ABILITY_ROOM/MAIN"
 BONKERS_REGION = "REGION_PEPPERMINT_PALACE/ROOM_7_07"
-ACCESS = "Copy Ability Room Access"
+ACCESS = "Copy Ability Room"
 CONNECTION = "Peppermint Palace East - Hub Connection"
 AREA_KEY = "Peppermint Palace - Area Key"
 PERMISSION = "Hammer Ability"
@@ -92,29 +92,45 @@ def test_one_target_ors_independent_sources_and_preserves_base_rule(
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy={"mode": 0}, _ability_gating_enabled=lambda: True,
         _area_keys_enabled=lambda: True,
-        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=1)),
         multiworld=SimpleNamespace(get_location=lambda name, player: location,
                                    get_region=lambda name, player: name))
     rules.install_extra_traversal_rules(world)
     owned = {ACCESS, CONNECTION, AREA_KEY, PERMISSION}
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
+                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
     assert location.access_rule(state) is (access in {SOURCE_REGION, BONKERS_REGION})
     owned.remove(ACCESS)
     assert location.access_rule(state) is (access == BONKERS_REGION)
     state.base = False
     assert not location.access_rule(state)
+    std_location = SimpleNamespace(access_rule=lambda state: state.base)
+    std_world = SimpleNamespace(
+        player=1, _enemy_copy_ability_policy={"mode": 0}, _ability_gating_enabled=lambda: True,
+        _area_keys_enabled=lambda: True,
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=0)),
+        multiworld=SimpleNamespace(get_location=lambda name, player: std_location,
+                                   get_region=lambda name, player: name))
+    rules.install_extra_traversal_rules(std_world)
+    std_state = SimpleNamespace(
+        base=True,
+        has=lambda name, player: name in {ACCESS, CONNECTION, AREA_KEY, PERMISSION},
+        can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
+    )
+    assert std_location.access_rule(std_state) is (access == BONKERS_REGION)
 
 
 @pytest.mark.parametrize("withheld", [ACCESS, CONNECTION, AREA_KEY, PERMISSION])
 def test_actual_ap228_check_cannot_unlock_its_own_source_access(withheld: str) -> None:
-    world = make_world(0, 1, area_keys=1)  # type: ignore[no-untyped-call]
+    world = make_world(0, 1, area_keys=1, advanced_logic=1)  # type: ignore[no-untyped-call]
     mw = world.multiworld
     for region in mw.regions:
         region.exits.clear()
     menu = mw.get_region("Menu", 1)
-    menu.connect(mw.get_region(OWNER, 1))
-    menu.connect(mw.get_region(SOURCE_REGION, 1))
+    menu.connect(mw.get_region(format_region_label(OWNER), 1))
+    menu.connect(mw.get_region(format_region_label(SOURCE_REGION), 1))
     target = mw.get_location(data.locations[LOCATION].label, 1)
     state = CollectionState(mw)
     for name in {ACCESS, CONNECTION, AREA_KEY, PERMISSION}:
@@ -161,10 +177,11 @@ def test_unsupported_outside_policy_keeps_only_the_independent_fixed_room_witnes
                                 accessibility=Accessibility.from_any(accessibility)),
         multiworld=SimpleNamespace(get_location=lambda name, player: location))
     rules.install_extra_traversal_rules(world)
+
     def reaches(region: str, owns_access: bool) -> bool:
         return location.access_rule(SimpleNamespace(
             has=lambda name, player: name != ACCESS or owns_access,
-            can_reach_region=lambda name, player: name == region,
+            can_reach_region=lambda name, player: name == format_region_label(region),
         ))
 
     assert reaches(SOURCE_REGION, True)

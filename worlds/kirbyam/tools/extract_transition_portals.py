@@ -8,38 +8,54 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import struct
+import sys
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    import types
+
+    for pkg_name, pkg_path in (
+        ("worlds", ROOT.parent),
+        ("worlds.kirbyam", ROOT),
+        ("worlds.kirbyam.tools", Path(__file__).resolve().parent),
+    ):
+        if pkg_name not in sys.modules:
+            pkg = types.ModuleType(pkg_name)
+            pkg.__path__ = [str(pkg_path)]
+            sys.modules[pkg_name] = pkg
+    __package__ = "worlds.kirbyam.tools"
+
+from ..rom_profile import RomProfile, load_rom_profile
 from .extract_room_evidence import ROM_BASE, USA_SHA1, unpack
 from .review_parallel_door_geometry import PLAIN_SOLID_CELLS, decode_rl, reachable_cells
 
-ROOT = Path(__file__).resolve().parents[1]
 ROOMS_JSON = ROOT / "data/regions/rooms.json"
 WIKIMAP_JSON = ROOT / "dev-docs/native-room-wikirby-map.json"
 HUB_CONTRACT_JSON = ROOT / "data/hub_switch_contract.json"
 GOAL_DOORS_JSON = ROOT / "data/goal_game_doors.json"
 DEFAULT_OUT = ROOT / "data/transition_portals.json"
 
-USA_TABLES = {
-    "room_props": 0x9331AC,
-    "solidity_table": 0xD63330,
-    "object_table": 0xD637AC,
-    "completion_table": 0xD640A4,
-    "foreground_table": 0xD64520,
-}
 
-EU_SHA1 = "6f478a455383a2a12378f292581dfd7300300700"
-EU_TABLES = {
-    "room_props": 0x93D610,
-    "solidity_table": 0xD6D90C,
-    "object_table": 0xD6DD88,
-    "completion_table": 0xD6E680,
-    "foreground_table": 0xD6EAFC,
-}
+def _profile_tables(profile: RomProfile) -> dict[str, int]:
+    return {
+        "room_props": profile.room_props_offset,
+        "solidity_table": profile.table_offset("solidity_table"),
+        "object_table": profile.table_offset("object_table"),
+        "completion_table": profile.table_offset("completion_table"),
+        "foreground_table": profile.table_offset("foreground_table"),
+    }
+
+
+USA_TABLES = _profile_tables(load_rom_profile("us"))
+_EU_PROFILE = load_rom_profile("eu")
+EU_SHA1 = _EU_PROFILE.provenance.sha1
+EU_TABLES = _profile_tables(_EU_PROFILE)
 
 ROOM_COUNT = 983
 TABLE_COUNT = 287
@@ -60,6 +76,9 @@ EXPLICIT_PORTAL_BINDINGS: dict[tuple[int, int, tuple[int, int]], tuple[list[str]
     # 106 -> 107 (Rainbow 1-02 -> 1-03 upper/lower)
     (106, 107, (4, 4)): (["REGION_RAINBOW_ROUTE/ROOM_1_02"], "REGION_RAINBOW_ROUTE/ROOM_1_03_UPPER"),
     (106, 107, (4, 9)): (["REGION_RAINBOW_ROUTE/ROOM_1_02"], "REGION_RAINBOW_ROUTE/ROOM_1_03_LOWER"),
+    # 174 -> 173 (Rainbow 1-17 -> 1-18 upper/main)
+    (174, 173, (30, 11)): (["REGION_RAINBOW_ROUTE/ROOM_1_17"], "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER"),
+    (174, 173, (30, 16)): (["REGION_RAINBOW_ROUTE/ROOM_1_17"], "REGION_RAINBOW_ROUTE/ROOM_1_18"),
     # 132 -> 133 (Olive 6-04 -> 6-05)
     (132, 133, (2, 6)): (["REGION_OLIVE_OCEAN/ROOM_6_04"], "REGION_OLIVE_OCEAN/ROOM_6_05_SUBROOM"),
     (132, 133, (3, 18)): (["REGION_OLIVE_OCEAN/ROOM_6_04"], "REGION_OLIVE_OCEAN/ROOM_6_05__LOGIC__ENTRY_FROM_6_04_OR_6_06"),
@@ -283,17 +302,33 @@ def _extract_raw_portals(rom: bytes, tables: dict[str, int]) -> tuple[list[dict[
     return raw_portals, auto_tiles_by_room
 
 
-def build_portals(rom: bytes, eu_rom: bytes | None = None) -> dict[str, Any]:
-    if len(rom) != 0x1000000 or hashlib.sha1(rom).hexdigest() != USA_SHA1:
+def build_portals(
+    rom: bytes,
+    eu_rom: bytes | None = None,
+    verify_roms: dict[str, bytes] | None = None,
+) -> dict[str, Any]:
+    us_profile = load_rom_profile("us")
+    if len(rom) != us_profile.provenance.expected_rom_size or hashlib.sha1(rom).hexdigest() != us_profile.provenance.sha1:
         raise ValueError("Expected unmodified USA ROM (SHA-1 mismatch)")
 
-    raw_portals, auto_tiles = _extract_raw_portals(rom, USA_TABLES)
+    raw_portals, auto_tiles = _extract_raw_portals(rom, _profile_tables(us_profile))
+    verified_rom_sha1s: dict[str, str] = {"us": us_profile.provenance.sha1}
+    roms_to_verify: dict[str, bytes] = dict(verify_roms or {})
     if eu_rom is not None:
-        if len(eu_rom) != 0x1000000 or hashlib.sha1(eu_rom).hexdigest() != EU_SHA1:
-            raise ValueError("Expected unmodified EU ROM (SHA-1 mismatch)")
-        eu_raw, _ = _extract_raw_portals(eu_rom, EU_TABLES)
-        if raw_portals != eu_raw:
-            raise ValueError(f"USA vs EU raw portal parity mismatch: {len(raw_portals)} vs {len(eu_raw)}")
+        roms_to_verify.setdefault("eu", eu_rom)
+    for region, region_rom in sorted(roms_to_verify.items()):
+        profile = load_rom_profile(region)
+        if (
+            len(region_rom) != profile.provenance.expected_rom_size
+            or hashlib.sha1(region_rom).hexdigest() != profile.provenance.sha1
+        ):
+            raise ValueError(f"Expected unmodified {region.upper()} ROM (SHA-1 mismatch)")
+        region_raw, _ = _extract_raw_portals(region_rom, _profile_tables(profile))
+        if raw_portals != region_raw:
+            raise ValueError(
+                f"US vs {region.upper()} raw portal parity mismatch: {len(raw_portals)} vs {len(region_raw)}"
+            )
+        verified_rom_sha1s[region] = profile.provenance.sha1
 
     rooms_json = json.loads(ROOMS_JSON.read_text(encoding="utf-8"))
     wikimap = json.loads(WIKIMAP_JSON.read_text(encoding="utf-8"))
@@ -501,8 +536,9 @@ def build_portals(rom: bytes, eu_rom: bytes | None = None) -> dict[str, Any]:
 
     return {
         "schema": 1,
-        "rom_sha1": USA_SHA1,
-        "eu_sha1": EU_SHA1 if eu_rom is not None else None,
+        "rom_sha1": us_profile.provenance.sha1,
+        "eu_sha1": verified_rom_sha1s.get("eu"),
+        "verified_rom_sha1s": verified_rom_sha1s,
         "portals": portals,
     }
 
@@ -511,18 +547,32 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", type=Path, required=True, help="Clean USA GBA ROM")
     parser.add_argument("--eu-rom", type=Path, help="Optional clean EU GBA ROM for parity check")
+    parser.add_argument(
+        "--verify-rom",
+        action="append",
+        default=[],
+        metavar="REGION=PATH",
+        help="Additional clean regional ROM(s) to verify raw portal parity against US",
+    )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
 
     usa = args.rom.read_bytes()
     eu = args.eu_rom.read_bytes() if args.eu_rom else None
-    payload = build_portals(usa, eu)
+    verify_roms: dict[str, bytes] = {}
+    for entry in args.verify_rom:
+        if "=" not in entry:
+            parser.error(f"Expected REGION=PATH for --verify-rom, got {entry!r}")
+        region_name, path_str = entry.split("=", 1)
+        verify_roms[region_name.strip().lower()] = Path(path_str).read_bytes()
+    payload = build_portals(usa, eu, verify_roms=verify_roms)
     args.output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     from collections import Counter
     mechs = Counter(p["mechanism"] for p in payload["portals"])
     unsafe = [p["portal_id"] for p in payload["portals"] if p["safe_landing_tiles"] is None and p["mechanism"] not in ("goal_game_door", "fuse_cannon", "wind_chute_entry", "unmodeled_fixed", "fixed_special")]
     print(f"Wrote {len(payload['portals'])} portals to {args.output}")
+    print("Verified regions:", sorted(payload["verified_rom_sha1s"]))
     print("By mechanism:", dict(sorted(mechs.items())))
     print("Unsafe landings:", unsafe)
 

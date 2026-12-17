@@ -14,14 +14,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from BaseClasses import ItemClassification
 from Options import OptionError
 
-from .data import LocationCategory, data, load_json_data
+from .data import LocationCategory, data, format_entrance_label, format_region_label, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
 from .options import AbilityGating, AbilityRandomizationMode
+
+if TYPE_CHECKING:
+    from .traversal import TraversalGraph
 
 
 @dataclass(frozen=True)
@@ -162,11 +165,13 @@ def _charge_data() -> PhoneChargeData:
 _PHONE_DATA = _charge_data()
 _WITNESS = _PHONE_DATA.witness
 PHONE, BATTERY = _PHONE_DATA.phone, _PHONE_DATA.battery
-MAIN, POCKET, PHONE_CHECK = _PHONE_DATA.main, _PHONE_DATA.pocket, _PHONE_DATA.check
+MAIN = format_region_label(_PHONE_DATA.main)
+POCKET = format_region_label(_PHONE_DATA.pocket)
+PHONE_CHECK = _PHONE_DATA.check
 EAST_HUB, MOONLIGHT_KEY = _WITNESS.hub_connection, _WITNESS.area_key
-SOURCE_REGION = _WITNESS.source_region
+SOURCE_REGION = format_region_label(_WITNESS.source_region)
 _REFILL_CATEGORY = LocationCategory.GOAL_GAME
-ENTRANCE = f"{MAIN} -> {POCKET}"
+ENTRANCE = format_entrance_label(_PHONE_DATA.main, _PHONE_DATA.pocket)
 
 
 _ALTERNATIVES_BY_CHECK = {alt.check: alt for alt in _PHONE_DATA.alternatives}
@@ -245,8 +250,225 @@ def validate_phone_profile(world: Any, *, require_policy: bool = False) -> bool:
             and source.grant(_WITNESS.source_key, lambda _: True).guaranteed == frozenset({_WITNESS.ability}))
 
 
+_HEAVE_HO_HAMMER_PAYLOADS: tuple[dict[str, Any], ...] = (
+    {
+        "version": 1,
+        "status": "reviewed",
+        "access": {"region": "REGION_COPY_ABILITY_ROOM/MAIN"},
+        "nodes": [
+            {"id": "heave_ho_146_copy:970", "native_room": 970},
+            {"id": "heave_ho_146_copy:801", "native_room": 801},
+            {"id": "heave_ho_146_copy:190", "native_room": 190},
+            {"id": "heave_ho_146_copy:143", "native_room": 143},
+            {"id": "heave_ho_146_copy:141", "native_room": 141},
+            {"id": "heave_ho_146_copy:141_east", "native_room": 141},
+            {"id": "heave_ho_146_copy:144", "native_room": 144},
+            {"id": "heave_ho_146_copy:146", "native_room": 146},
+            {"id": "heave_ho_146_copy:bottom_right", "native_room": 146},
+        ],
+        "starts": ["heave_ho_146_copy:970"],
+        "required_targets": ["heave_ho_146_copy:bottom_right"],
+        "source_sets": [
+            {
+                "id": "statues_970",
+                "node": "heave_ho_146_copy:970",
+                "retry_evidence": (
+                    "Permanent 970 statue retouch before departure; eventual positive-support "
+                    "Hammer acquisition is the existing documented fairness assumption."
+                ),
+            }
+        ],
+        "routes": [
+            {
+                "from": "heave_ho_146_copy:970",
+                "to": "heave_ho_146_copy:801",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Copy Ability Room 970 -> Central Circle 801 retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_copy:801",
+                "to": "heave_ho_146_copy:190",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "items": ["Rainbow Route East - Hub Connection"],
+                "evidence": "Central Circle 801 -> Rainbow Route East Hub 190 retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_copy:190",
+                "to": "heave_ho_146_copy:143",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Rainbow Route East Hub 190 -> 143 retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_copy:143",
+                "to": "heave_ho_146_copy:141",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Room 143 -> 141 retaining Hammer without rope-cut dependency.",
+            },
+            {
+                "from": "heave_ho_146_copy:141",
+                "to": "heave_ho_146_copy:141_east",
+                "required_equipment": ["Hammer"],
+                "capability": "metal",
+                "allowed_abilities": ["Hammer"],
+                "metal_evidence": {
+                    "Hammer": (
+                        "Hammer breaks left F5 and east F5 (27..28,9..10) in Room 141 "
+                        "to open 141 -> 144 Moonlight (#1058, #1131)."
+                    ),
+                },
+                "evidence": "Break 141 metal and star blocks and clear Mirra pocket retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_copy:141_east",
+                "to": "heave_ho_146_copy:144",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "area_key_items": ["Moonlight Mansion - Area Key"],
+                "evidence": "Room 141 east exit -> Moonlight 2-16 (144) retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_copy:144",
+                "to": "heave_ho_146_copy:146",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Moonlight 2-16 (144) -> 2-18 (146) retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_copy:146",
+                "to": "heave_ho_146_copy:bottom_right",
+                "required_equipment": ["Hammer"],
+                "capability": "heave_ho_146_hammer_quake",
+                "evidence": "Grounded Hammer quake nudges the 2-18 Heave-Ho block (#1131).",
+            },
+        ],
+    },
+    {
+        "version": 1,
+        "status": "reviewed",
+        "access": {"region": "REGION_PEPPERMINT_PALACE/ROOM_7_05"},
+        "nodes": [
+            {"id": "heave_ho_146_bonkers:210", "native_room": 210},
+            {"id": "heave_ho_146_bonkers:290", "native_room": 290},
+            {"id": "heave_ho_146_bonkers:801", "native_room": 801},
+            {"id": "heave_ho_146_bonkers:190", "native_room": 190},
+            {"id": "heave_ho_146_bonkers:143", "native_room": 143},
+            {"id": "heave_ho_146_bonkers:141", "native_room": 141},
+            {"id": "heave_ho_146_bonkers:141_east", "native_room": 141},
+            {"id": "heave_ho_146_bonkers:144", "native_room": 144},
+            {"id": "heave_ho_146_bonkers:146", "native_room": 146},
+            {"id": "heave_ho_146_bonkers:bottom_right", "native_room": 146},
+        ],
+        "starts": ["heave_ho_146_bonkers:210"],
+        "required_targets": ["heave_ho_146_bonkers:bottom_right"],
+        "sources": [
+            {
+                "inventory_id": "room:210/template:0x088BF730",
+                "node": "heave_ho_146_bonkers:210",
+                "renewable": False,
+                "acquisition_evidence": "Original Peppermint 7-05 Bonkers (0x088BF730) copy grant.",
+            }
+        ],
+        "routes": [
+            {
+                "from": "heave_ho_146_bonkers:210",
+                "to": "heave_ho_146_bonkers:290",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Peppermint 7-05 (210) -> Peppermint East Hub 290 retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:290",
+                "to": "heave_ho_146_bonkers:801",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "items": ["Peppermint Palace East - Hub Connection"],
+                "area_key_items": ["Rainbow Route - Area Key"],
+                "evidence": "Peppermint East Hub 290 -> Central Circle 801 retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:801",
+                "to": "heave_ho_146_bonkers:190",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "items": ["Rainbow Route East - Hub Connection"],
+                "evidence": "Central Circle 801 -> Rainbow Route East Hub 190 retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:190",
+                "to": "heave_ho_146_bonkers:143",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Rainbow Route East Hub 190 -> 143 retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:143",
+                "to": "heave_ho_146_bonkers:141",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Room 143 -> 141 retaining Hammer without rope-cut dependency.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:141",
+                "to": "heave_ho_146_bonkers:141_east",
+                "required_equipment": ["Hammer"],
+                "capability": "metal",
+                "allowed_abilities": ["Hammer"],
+                "metal_evidence": {
+                    "Hammer": (
+                        "Hammer breaks left F5 and east F5 (27..28,9..10) in Room 141 "
+                        "to open 141 -> 144 Moonlight (#1058, #1131)."
+                    ),
+                },
+                "evidence": "Break 141 metal and star blocks and clear Mirra pocket retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:141_east",
+                "to": "heave_ho_146_bonkers:144",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "area_key_items": ["Moonlight Mansion - Area Key"],
+                "evidence": "Room 141 east exit -> Moonlight 2-16 (144) retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:144",
+                "to": "heave_ho_146_bonkers:146",
+                "required_equipment": ["Hammer"],
+                "room_transition": True,
+                "evidence": "Moonlight 2-16 (144) -> 2-18 (146) retaining Hammer.",
+            },
+            {
+                "from": "heave_ho_146_bonkers:146",
+                "to": "heave_ho_146_bonkers:bottom_right",
+                "required_equipment": ["Hammer"],
+                "capability": "heave_ho_146_hammer_quake",
+                "evidence": "Grounded Hammer quake nudges the 2-18 Heave-Ho block (#1131).",
+            },
+        ],
+    },
+)
+
+
+@cache
+def heave_ho_hammer_graphs(area_keys: bool) -> tuple[TraversalGraph, ...]:
+    from .traversal_data import _room_catalog, compile_room_graph
+
+    _, source_sets, _ = _room_catalog()
+    return tuple(
+        compile_room_graph(payload, source_sets, area_keys=area_keys, advanced=True, require_inventory=True)
+        for payload in _HEAVE_HO_HAMMER_PAYLOADS
+    )
+
+
 def install_phone_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
+    from .traversal import SourcePolicy
+    from .traversal_data import graph_access_regions
+    from .traversal_rules import advanced_traversal_enabled, witness_access_rule
+
     qualified = validate_phone_profile(world, require_policy=True)
     values = {name: _value(world, name) for name in _SIGNATURE_OPTIONS}
     world._phone_route_signature = (tuple(values.items()), json.dumps(
@@ -258,7 +480,7 @@ def install_phone_rules(world: Any) -> None:
     # and retries this gate when a relevant parent region becomes reachable.
     goal_games = _repeatable_goal_games(world)
 
-    def rule(state: Any) -> bool:
+    def phone_rule(state: Any) -> bool:
         if not state.has(PHONE, player):
             return False
         if qualified and not (
@@ -268,11 +490,28 @@ def install_phone_rules(world: Any) -> None:
             return False
         return any(game.can_reach(state) for game in goal_games)
 
-    add_rule(entrance, rule)
     dependencies = {game.parent_region for game in goal_games}
+    if qualified:
+        dependencies.add(mw.get_region(SOURCE_REGION, player))
+    if advanced_traversal_enabled(world):
+        from .traversal_rules import _graph_still_live
+
+        hammer_graphs = heave_ho_hammer_graphs(bool(world._area_keys_enabled()))
+        if getattr(world, "_dynamic_traversal_bundle", None) is not None:
+            hammer_graphs = tuple(g for g in hammer_graphs if _graph_still_live(world, g))
+        if hammer_graphs:
+            policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+            hammer_rule = witness_access_rule(
+                world, policy, hammer_graphs, bool(world._ability_gating_enabled()),
+                retries=True, advanced=True, shared_route_items=True,
+            )
+            add_rule(entrance, lambda state: phone_rule(state) or hammer_rule(state))
+            for graph in hammer_graphs:
+                for region_name in graph_access_regions(graph):
+                    dependencies.add(mw.get_region(format_region_label(region_name), player))
+        else:
+            add_rule(entrance, phone_rule)
+    else:
+        add_rule(entrance, phone_rule)
     for region in sorted(dependencies, key=lambda region: region.name):
         mw.register_indirect_condition(region, entrance)
-    if qualified:
-        source = mw.get_region(SOURCE_REGION, player)
-        if source not in dependencies:
-            mw.register_indirect_condition(source, entrance)

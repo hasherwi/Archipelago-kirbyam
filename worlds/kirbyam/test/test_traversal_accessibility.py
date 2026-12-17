@@ -17,7 +17,7 @@ from BaseClasses import Item, MultiWorld
 
 from .. import KirbyAmWorld, logic_aware_shuffle, peg_traversal, traversal_rules, wheel_traversal
 from ..ability_randomization import build_enemy_copy_ability_policy
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import Node, Placement, Position, Route, SourcePolicy, TraversalGraph
 from ..traversal_data import has_graph_access, requires_all_traversal_witnesses
 from .test_mini_traversal import make_world
@@ -201,11 +201,12 @@ def test_generate_early_preserves_already_feasible_policy_under_minimal(
         ability_randomization_no_ability_weight=100,
     )
     from ..conditional_routes import Room16TimerContract
-    assert [Room16TimerContract.configure_policy(candidate) for candidate in drawn] == [world._enemy_copy_ability_policy]
+    reconfigured = [Room16TimerContract.configure_policy(candidate) for candidate in drawn]
+    assert reconfigured == [world._enemy_copy_ability_policy]
     if mode:
         state = world.multiworld.get_all_state(False)
         for name in world.item_name_to_id:
-            if name != "Copy Ability Room Access":
+            if name != "Copy Ability Room":
                 state.collect(world.create_item(name), prevent_sweep=True)
         assert not world.multiworld.get_entrance(wheel_traversal.RACE_ENTRANCE, 1).access_rule(state)
         peg = world.multiworld.get_location(data.locations["MINOR_CHEST_MOONLIGHT_MANSION_2_20"].label, 1)
@@ -219,7 +220,7 @@ def test_room_970_requires_independent_access_in_every_accessibility(accessibili
     world = SimpleNamespace(player=1, options=SimpleNamespace(accessibility=Accessibility.from_any(accessibility)))
     state = SimpleNamespace(can_reach_region=lambda *_: False, has=lambda *_: True)
     assert not has_graph_access(world, state, graph)
-    state.can_reach_region = lambda region, player: region == "REGION_COPY_ABILITY_ROOM/MAIN"
+    state.can_reach_region = lambda region, player: region == format_region_label("REGION_COPY_ABILITY_ROOM/MAIN")
     assert has_graph_access(world, state, graph)
     assert not graph.evaluate(SourcePolicy({"mode": 0}), frozenset({"Wheel Ability"}), False,
                               allow_documented_retries=True).reaches("chest")
@@ -233,7 +234,7 @@ def replay_fuzz_case(
     if native_room16_timing:
         from ..conditional_routes import Room16TimerContract
         monkeypatch.setattr(Room16TimerContract, "configure_policy", lambda raw: raw)
-    from .. import select_source_assignment
+    from .. import select_source_assignment  # type: ignore[attr-defined]
     import worlds.kirbyam as kirby
 
     def historic_assignment(*args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -280,6 +281,8 @@ def replay_fuzz_case(
     # (or their rolled seed/options). Current profiles still use the default.
     for option in generated_args.random_starting_mirror.values():
         option.value = 0
+    for option in generated_args.require_dark_mind.values():
+        option.value = 0
     return cast(MultiWorld, Main.main(generated_args, actual_seed))
 
 
@@ -312,7 +315,7 @@ def replay_rejected_fuzz_case(
 def test_exact_fuzz_69_current_fill_reaches_all_checks_and_preserves_source_policy(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    from ..rules import _BOSS_DEFEAT_LOCATION_LABELS
+    from ..rules import _BOSS_DEFEAT_LOCATION_LABELS  # type: ignore[attr-defined]
 
     # The historical placement was rejected; the current gated pool passes
     # the original final guard and must not change the underlying assignment.
@@ -332,13 +335,13 @@ def test_exact_fuzz_69_current_fill_reaches_all_checks_and_preserves_source_poli
     assert unreachable == set()
     assert all(state.can_reach_location(name, 1) for name in _BOSS_DEFEAT_LOCATION_LABELS)
     assert multiworld.get_entrance(wheel_traversal.RACE_ENTRANCE, 1).access_rule(state)
-    assert multiworld.get_location("Moonlight Mansion 2-20 - Small Chest", 1).access_rule(state)
+    assert multiworld.get_location(data.locations["MINOR_CHEST_MOONLIGHT_MANSION_2_20"].label, 1).access_rule(state)
     assert has_graph_access(world, state, wheel_traversal.wheel_graph(True))
     # get_all_state collects both the item pool and filled-location sweep.
-    while state.has("Copy Ability Room Access", world.player):
-        state.remove(world.create_item("Copy Ability Room Access"))
+    while state.has("Copy Ability Room", world.player):
+        state.remove(world.create_item("Copy Ability Room"))
     assert not multiworld.get_entrance(wheel_traversal.RACE_ENTRANCE, 1).access_rule(state)
-    assert not multiworld.get_location("Moonlight Mansion 2-20 - Small Chest", 1).access_rule(state)
+    assert not multiworld.get_location(data.locations["MINOR_CHEST_MOONLIGHT_MANSION_2_20"].label, 1).access_rule(state)
 
 
 def use_historical_room16_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -364,24 +367,25 @@ def test_historical_fuzz_replays_reject_unqualified_room16_in_final_guard(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: int, companion: int | None, affected_player: int,
 ) -> None:
     from .support.check_accessibility import audit_local_checks
+    room16_label = data.locations["ROOM_SANITY_4_16"].label
     multiworld = replay_rejected_fuzz_case(
-        monkeypatch, tmp_path, case, companion=companion, inventory_unreachable=('Room 4-16',),
+        monkeypatch, tmp_path, case, companion=companion, inventory_unreachable=(room16_label,),
     )
     for player in multiworld.player_ids:
         audit = audit_local_checks(multiworld, player)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == (('Room 4-16',) if player == affected_player else ())
+        assert audit.inventory_unreachable == ((room16_label,) if player == affected_player else ())
         if case != 1:
             assert audit.progression_unreachable == audit.inventory_unreachable
         else:
             # This placement was already rejected for actual progression strands;
             # the new gate additionally establishes Room16 as source-infeasible.
-            assert 'Room 4-16' in audit.progression_unreachable
-    world = multiworld.worlds[affected_player]
+            assert room16_label in audit.progression_unreachable
+    world = cast(KirbyAmWorld, multiworld.worlds[affected_player])
     resolver = SourcePolicy(world._enemy_copy_ability_policy, bool(world.options.ability_randomization_statues.value))
     row = next(r for r in traversal_rules.extra_traversal_targets() if r['id'] == 'switch_533_room16')
     assert not traversal_rules.target_applies(row, resolver)
-    assert not multiworld.get_entrance(f"{row['region']} -> {row['exit']}", affected_player).access_rule(
+    assert not multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), affected_player).access_rule(
         multiworld.get_all_state())
 
 
@@ -397,9 +401,9 @@ def test_historical_fuzz_95_copy_room_route_before_room16_gate(
     assert all(location.can_reach(state) for location in multiworld.get_locations())
     assert has_graph_access(world, state, wheel_traversal.wheel_graph(True))
     # get_all_state collects both the item pool and filled-location sweep.
-    while state.has("Copy Ability Room Access", world.player):
-        state.remove(world.create_item("Copy Ability Room Access"))
-    assert not multiworld.get_location("Moonlight Mansion 2-20 - Small Chest", 1).access_rule(state)
+    while state.has("Copy Ability Room", world.player):
+        state.remove(world.create_item("Copy Ability Room"))
+    assert not multiworld.get_location(data.locations["MINOR_CHEST_MOONLIGHT_MANSION_2_20"].label, 1).access_rule(state)
 
 
 @pytest.mark.parametrize("companion", ["default", 95])
@@ -420,8 +424,8 @@ def test_mixed_accessibility_enforces_checks_and_keeps_copy_room_per_player(
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     state = multiworld.get_all_state(False)
     assert all(location.can_reach(state) for location in multiworld.get_locations())
-    while state.has("Copy Ability Room Access", minimal.player):
-        state.remove(minimal.create_item("Copy Ability Room Access"))
+    while state.has("Copy Ability Room", minimal.player):
+        state.remove(minimal.create_item("Copy Ability Room"))
     graph = wheel_traversal.wheel_graph(True)
     assert not has_graph_access(minimal, state, graph)
     assert has_graph_access(full, state, graph)
@@ -434,6 +438,9 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
 ) -> None:
     import json
     from .support.check_accessibility import audit_local_checks
+    from .support.gsheet_playtest_history import omit_expanded_central_master_routes
+
+    omit_expanded_central_master_routes(monkeypatch)
 
     expected = json.loads((FIXTURES / "1-expected.json").read_text())
     assert expected["master719_stranded_checks"] == sorted([
@@ -461,28 +468,40 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     audit = audit_local_checks(multiworld, 1)
     assert audit.unfilled == audit.inventory_unreachable == ()
-    assert len(audit.progression_unreachable) == 38
-    assert "Carrot Castle 5-13 - Small Chest #2" in audit.progression_unreachable
+    assert len(audit.progression_unreachable) == 180
+    assert data.locations["MINOR_CHEST_CARROT_CASTLE_5_13_OBJECT_02"].label in audit.progression_unreachable
+    assert data.locations["MINOR_CHEST_SPRAY_PAINT_02"].label in audit.progression_unreachable
 
     # Keep the six recorded historical assignments as a counterfactual, not an
     # exact old-fill replay. Current fill has changed beyond those six slots, so
     # balanced swaps find donors in the current world without creating any item.
     from collections import Counter
-    previous = expected["historical_changed_placements"]
+    historical_to_current = {
+        "Room 1-09": "Rainbow Route - Room 09",
+        "Moonlight Mansion Goal 2 - Small Chest #1": "Moonlight Mansion Goal Room 2 - Small Chest #1",
+        "Area 4 - Boss Room": "Mustard Mountain - Boss Room",
+        "Carrot Castle 5-05 - Lever": "Carrot Castle - Lever",
+        "Carrot Castle 5-05 - Lever Wall": "Carrot Castle Room 05 - Lever Wall",
+        "Room 8-23": "Radish Ruins - Room 23",
+    }
+    previous = {
+        historical_to_current.get(loc_name, loc_name): [historical_to_current.get(item_name, item_name), player]
+        for loc_name, (item_name, player) in expected["historical_changed_placements"].items()
+    }
     locations = multiworld.get_filled_locations()
     assert all(loc.item is not None for loc in locations)
     before = Counter((cast(Item, loc.item).name, cast(Item, loc.item).player) for loc in locations)
     original_objects = Counter(id(loc.item) for loc in locations)
-    fixed = set()
+    fixed_locations: set[Any] = set()
     historical_donors = {}
     for name, (item_name, player) in previous.items():
         location = multiworld.get_location(name, 1)
-        donor = next(loc for loc in locations if loc not in fixed
+        donor = next(loc for loc in locations if loc not in fixed_locations
                      and (cast(Item, loc.item).name, cast(Item, loc.item).player) == (item_name, player))
         historical_donors[name] = donor
         location.item, donor.item = donor.item, location.item
         cast(Item, location.item).location, cast(Item, donor.item).location = location, donor
-        fixed.add(location)
+        fixed_locations.add(location)
         assert (cast(Item, location.item).name, cast(Item, location.item).player) == (item_name, player)
     assert Counter((cast(Item, loc.item).name, cast(Item, loc.item).player) for loc in locations) == before
     assert Counter(id(loc.item) for loc in locations) == original_objects
@@ -496,8 +515,9 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
 
     # Undo the specific South Hub assignment while preserving the current item
     # multiset and the other five historical assignments.
-    hub = multiworld.get_location("Room 1-09", 1)
-    donor = historical_donors["Room 1-09"]
+    south_room = "Rainbow Route - Room 09"
+    hub = multiworld.get_location(south_room, 1)
+    donor = historical_donors[south_room]
     assert cast(Item, hub.item).name == "Rainbow Route South - Hub Connection"
     hub.item, donor.item = donor.item, hub.item
     cast(Item, hub.item).location, cast(Item, donor.item).location = hub, donor

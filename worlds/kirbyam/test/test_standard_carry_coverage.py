@@ -15,38 +15,22 @@ from ..traversal_rules import target_applies, target_uses_standard_carry_limit
 # Known migration debt, not a second route catalog. When a target is safely
 # migrated, remove only its resolved witnesses and keep the exact audit diff.
 _UNCAPPED_STOCK_WITNESSES = {
-    "bomb_719_room13": ("central_master",),
-    "frozen_825_sound_effects": ("central_statues", "peppermint290_statues"),
-    "metal_141_left_reverse": ("central_statues", "rainbow190_statues"),
-    "metal_176_goal2_drink": ("cabbage592_statues", "central_statues"),
-    "metal_205_to_209_top": ("central_statues", "peppermint290_statues", "rainbow190_statues"),
-    "metal_228_chest": ("bonkers_joint", "copy_room_statues"),
-    "metal_229_left1up": ("bonkers_joint", "copy_room_statues"),
-    "metal_537_beginning_notes": ("central_statues", "rainbow190_statues"),
-    "metal_557_goal1_tomato": ("central_statues", "rainbow190_statues"),
-    "metal_707_to_712": ("cabbage592_statues", "central_statues"),
+    "bomb_733_yellow": ("copy_room_statues", "stock_cupid_5_13"),
     "metal_708_743_dead_end": ("cabbage592_statues", "central_statues"),
     "metal_708_743_main": ("cabbage592_statues", "central_statues"),
     "metal_708_forward": ("cabbage592_statues", "central_statues"),
-    "metal_742_lower_to_warp": ("cabbage592_statues", "central_statues"),
-    "metal_742_sparerib": ("cabbage592_statues", "central_statues"),
-    "peg_149_35_18": ("statues",),
     "peg_204_62_4": ("carry",),
-    "peg_221_41_12": ("carry",),
-    "peg_401_28_30": ("carry",),
-    "peg_510_7_7": ("carry",),
-    "peg_816_26_3": ("carry",),
-    "rope_217_6_5": ("hub_statues", "statues_290"),
-    "rope_316_35_5": ("hub_statues", "statues_194_left_upper"),
-    "rope_553_26_7": ("hub_statues", "statues_191"),
-    "wheel_108_chest": ("statues",),
 }
 _ACTIVE_STOCK_CONTROLS = {
     ("fuse_126", "rainbow_hub592_burning"),
     ("fuse_827", "olive_hub592_burning"),
     ("metal_141_left_forward", "central_statues"),
     ("metal_141_right_forward", "central_statues"),
+    ("metal_205_to_209_top", "central_statues"),
+    ("metal_707_to_712", "central_statues"),
+    ("peg_149_35_18", "statues"),
     ("peg_605_12_24", "carry"),
+    ("wheel_108_chest", "statues"),
 }
 
 
@@ -78,7 +62,7 @@ def _stock_carry_audit(area_keys: bool) -> tuple[set[tuple[str, str]], set[tuple
             assert not any(
                 pos.equipment_outcomes & ADVANCED_ONLY_ABILITIES for pos in unlimited.positions
             ), f"{target}/{witness} must isolate carry from Advanced-only abilities"
-            bucket = capped if target_uses_standard_carry_limit(row, advanced=False) else uncapped
+            bucket = capped if target_uses_standard_carry_limit(row, advanced=False, policy=policy) else uncapped
             bucket.add((target, witness))
     return uncapped, capped
 
@@ -268,3 +252,42 @@ def test_issue1090_newly_capped_metal_targets_enforce_three_transition_limit(
     statues_end, = statues_graph.required_targets
     assert not statues_graph.evaluate(vanilla, statues_owned, True, advanced_logic=False).reaches(statues_end)
     assert statues_graph.evaluate(vanilla, statues_owned, True, advanced_logic=True).reaches(statues_end)
+
+
+def test_issue1090_universal_and_mode_scoped_carry_limits() -> None:
+    from ..traversal_data import _validate_target
+
+    off = SourcePolicy({"mode": 0})
+    shuffle = SourcePolicy({"mode": 1, "seed": 0, "allowed_abilities": ["Beam"]})
+    random_mode = SourcePolicy({"mode": 2, "seed": 0, "allowed_abilities": ["Beam"]})
+
+    row = room_traversal_target("metal_707_to_712")
+    assert row.get("enforce_standard_carry_limit") is True
+    for pol in (None, off, shuffle, random_mode):
+        assert target_uses_standard_carry_limit(row, advanced=False, policy=pol) is True
+        assert target_uses_standard_carry_limit(row, advanced=True, policy=pol) is False
+
+    for target_id in (
+        "bomb_719_room13", "frozen_825_sound_effects", "metal_141_left_reverse",
+        "metal_176_goal2_drink", "metal_205_to_209_top", "metal_228_chest",
+        "metal_229_left1up", "metal_537_beginning_notes", "metal_557_goal1_tomato",
+        "metal_742_lower_to_warp", "metal_742_sparerib",
+        "peg_149_35_18", "peg_221_41_12", "peg_401_28_30",
+        "peg_510_7_7", "peg_816_26_3", "rope_217_6_5",
+        "rope_316_35_5", "rope_553_26_7", "wheel_108_chest",
+    ):
+        row = room_traversal_target(target_id)
+        assert row.get("enforce_standard_carry_limit_modes") == [0]
+        assert target_uses_standard_carry_limit(row, advanced=False, policy=off) is True
+        assert target_uses_standard_carry_limit(row, advanced=False, policy=shuffle) is False
+        assert target_uses_standard_carry_limit(row, advanced=False, policy=random_mode) is False
+        assert target_uses_standard_carry_limit(row, advanced=False, policy=None) is False
+        assert target_uses_standard_carry_limit(row, advanced=True, policy=off) is False
+
+    base = dict(room_traversal_target("metal_742_sparerib"))
+    for bad_modes in ([], [0, 0], [3], ["0"], True):
+        with pytest.raises(ValueError, match="enforce_standard_carry_limit_modes"):
+            _validate_target({**base, "enforce_standard_carry_limit_modes": bad_modes})
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        _validate_target({**base, "enforce_standard_carry_limit": True,
+                          "enforce_standard_carry_limit_modes": [0]})

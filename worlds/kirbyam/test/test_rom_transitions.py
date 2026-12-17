@@ -75,7 +75,7 @@ def _write_ptr(buf: bytearray, offset: int, target_offset: int, rom_base: int) -
     struct.pack_into("<I", buf, offset, rom_base + target_offset)
 
 
-@pytest.mark.parametrize("region", ("usa", "eu"))
+@pytest.mark.parametrize("region", ("us", "us-vc", "eu", "eu-vc", "jp-rev1"))
 def test_apply_room_transitions_synthetic_rom(region: str) -> None:
     profile = load_rom_profile(region)
     rom_base = profile.linker.rom_base
@@ -98,10 +98,8 @@ def test_apply_room_transitions_synthetic_rom(region: str) -> None:
         room_rando_off + 64,
     )
     buf = bytearray(needed_end)
-    if region == "usa":
-        buf[0xAC:0xB2] = b"B8KE01"
-    else:
-        buf[0xAC:0xB2] = b"B8KP01"
+    buf[0xAC:0xB0] = profile.provenance.game_code.encode("ascii")
+    buf[0xB0:0xB2] = profile.provenance.maker_code.encode("ascii")
 
     pby_id = portals_by_id()
     sp_src = next(p for p in pby_id.values() if p.kind == "special_tile" and p.mechanism == "two_way_mirror")
@@ -270,7 +268,7 @@ def test_client_discovered_transitions_datastorage_and_cmd_entrances() -> None:
         slot=2,
         stored_data=stored,
         client_handler=client,
-        slot_data={"room_transition_randomization": 1},
+        slot_data={"experimental_room_transition_randomization": 1},
         set_notify=lambda key: stored.setdefault(key, []),
     )
 
@@ -293,13 +291,128 @@ def test_client_discovered_transitions_datastorage_and_cmd_entrances() -> None:
     proc_cls = _build_kirbyam_command_processor(DummyProcessor)
     proc = proc_cls(ctx)
     assert proc._cmd_entrances() is True
-    assert any("Rainbow Route - Room 1 (101) ->" in line and "(210)" in line for line in proc.lines)
+    assert any("Rainbow Route - Room 01 (101) ->" in line and "(210)" in line for line in proc.lines)
 
     proc.lines.clear()
     assert proc._cmd_entrances("peppermint") is True
     assert any("Peppermint Palace" in line for line in proc.lines)
 
-    ctx.slot_data = {"room_transition_randomization": 0}
+    # When slot_data carries room_transitions.portal_assignments, non-portal warps
+    # (e.g. Phone L returns or boss/death warps) must not be recorded as transitions.
+    pby_id = portals_by_id()
+    sample_portal = next(p for p in pby_id.values() if p.portal_id == "P_101_106")
+    client._reset_reconnect_transient_state()
+    assert client._discovered_transitions == set()
+    ctx.slot_data = {
+        "experimental_room_transition_randomization": 1,
+        "room_transitions": {
+            "portal_assignments": {"P_101_106": "P_101_106"},
+        },
+    }
+    sent.clear()
+    with patch("worlds.kirbyam.runtime_session.send_msgs", side_effect=_fake_send):
+        # Bogus warp 101 -> 801 (no portal P_101_801 exists) is rejected
+        asyncio.run(client._maybe_record_discovered_transition(ctx, 101, 801))
+        # Valid portal transition 101 -> 106 is recorded
+        asyncio.run(client._maybe_record_discovered_transition(
+            ctx, sample_portal.source_native_room, sample_portal.vanilla_dest_native_room
+        ))
+    assert client._discovered_transitions == {(sample_portal.source_native_room, sample_portal.vanilla_dest_native_room)}
+    assert len(sent) == 1
+
+    ctx.slot_data = {"experimental_room_transition_randomization": 0}
     proc.lines.clear()
     assert proc._cmd_entrances() is True
     assert proc.lines == ["Room Transition Randomization is not enabled for this slot."]
+
+
+def test_partial_special_tile_match_raises_and_parallel_completion_protected() -> None:
+    profile = load_rom_profile("us")
+    rom_base = profile.linker.rom_base
+    room_props_off = profile.room_props_offset
+    stride = profile.table_offset("room_props_stride")
+    sol_tbl = profile.table_offset("solidity_table")
+    comp_tbl = profile.table_offset("completion_table")
+    map_offs_tbl = profile.table_offset("area_map_tilemap_offsets")
+    map_base = profile.table_offset("area_map_tilemaps")
+    room_rando_off = profile.extension_offset("room_rando_config")
+
+    pby_id = portals_by_id()
+    # Pick a special_tile portal with >= 2 trigger tiles, and a room with 2 portals to same dest (174->173)
+    multi_tile = next(p for p in pby_id.values() if p.kind == "special_tile" and len(p.trigger_tiles) >= 2)
+    par_a = pby_id["P_174_173"]
+    par_b = pby_id["P_174_173_2"]
+    dst_portal = next(p for p in pby_id.values() if p.kind == "special_tile" and p.vanilla_dest_native_room not in {multi_tile.vanilla_dest_native_room, 173})
+
+    needed_end = max(
+        room_props_off + 983 * stride,
+        sol_tbl + 300 * 4,
+        comp_tbl + 300 * 4,
+        map_offs_tbl + 11 * 4,
+        map_base + 0x2000,
+        room_rando_off + 64,
+    )
+    buf = bytearray(needed_end)
+    buf[0xAC:0xB0] = profile.provenance.game_code.encode("ascii")
+    buf[0xB0:0xB2] = profile.provenance.maker_code.encode("ascii")
+    cursor = map_base + 0x200
+    offsets = []
+    for _ in range(11):
+        enc = encode_gba_rl(bytes([0x10, 0x22] * 4))
+        offsets.append(cursor - map_base)
+        buf[cursor:cursor + len(enc)] = enc
+        cursor += len(enc) + 4
+    struct.pack_into("<11I", buf, map_offs_tbl, *offsets)
+
+    def _alloc(size: int) -> int:
+        nonlocal cursor
+        off = cursor
+        cursor += size
+        if cursor > len(buf):
+            buf.extend(bytes(cursor - len(buf) + 1024))
+        return off
+
+    # Only write 1 trigger tile for multi_tile -> must fail closed on partial match
+    struct.pack_into("<20H", buf, room_props_off + multi_tile.source_native_room * stride, *([0] * 13 + [1, 0, 0, 0, 0, 1, 0]))
+    sol_hdr = _alloc(8)
+    sol_rec = _alloc(16)
+    _write_ptr(buf, sol_tbl + 4, sol_hdr, rom_base)
+    _write_ptr(buf, sol_hdr + 4, sol_rec, rom_base)
+    tx, ty = multi_tile.trigger_tiles[0]
+    struct.pack_into("<4BH", buf, sol_rec, 3, multi_tile.collision_attribute or 255, tx, ty, 14)
+    struct.pack_into("<HBBB", buf, sol_rec + 8, multi_tile.vanilla_dest_native_room, *multi_tile.vanilla_spawn_tiles, 0)
+    _write_ptr(buf, comp_tbl + 4, _alloc(8), rom_base)
+
+    with pytest.raises(ValueError, match="Matched 1/"):
+        apply_room_transitions_to_rom(
+            bytes(buf),
+            {"enabled": True, "portal_assignments": {multi_tile.portal_id: dst_portal.portal_id}},
+            profile,
+        )
+
+    # Now test parallel COMPLETION_TABLE fallback protection on room 174 (par_a changed, par_b unchanged)
+    buf2 = bytearray(buf)
+    struct.pack_into("<20H", buf2, room_props_off + par_a.source_native_room * stride, *([0] * 13 + [2, 0, 0, 0, 0, 2, 0]))
+    sol_hdr2 = _alloc(8)
+    sol_recs2 = _alloc(14 * len(par_a.trigger_tiles) + 4)
+    _write_ptr(buf2, sol_tbl + 8, sol_hdr2, rom_base)
+    _write_ptr(buf2, sol_hdr2 + 4, sol_recs2, rom_base)
+    for idx, (ptx, pty) in enumerate(par_a.trigger_tiles):
+        r_off = sol_recs2 + idx * 14
+        struct.pack_into("<4BH", buf2, r_off, 3, par_a.collision_attribute or 255, ptx, pty, 14)
+        struct.pack_into("<HBBB", buf2, r_off + 8, par_a.vanilla_dest_native_room, *par_a.vanilla_spawn_tiles, 0)
+    # Write a completion record for par_b's spawn (different spawn, same dest 173) — must NOT be overwritten
+    comp_hdr2 = _alloc(8)
+    comp_rec2 = _alloc(8)
+    _write_ptr(buf2, comp_tbl + 8, comp_hdr2, rom_base)
+    _write_ptr(buf2, comp_hdr2, comp_rec2, rom_base)
+    buf2[comp_hdr2 + 4] = 1
+    struct.pack_into("<BB", buf2, comp_rec2, 2, 8)
+    struct.pack_into("<HBB", buf2, comp_rec2 + 4, par_b.vanilla_dest_native_room, 99, 99)
+
+    mutated2 = apply_room_transitions_to_rom(
+        bytes(buf2),
+        {"enabled": True, "portal_assignments": {par_a.portal_id: dst_portal.portal_id}},
+        profile,
+    )
+    assert struct.unpack_from("<HBB", mutated2, comp_rec2 + 4) == (par_b.vanilla_dest_native_room, 99, 99)

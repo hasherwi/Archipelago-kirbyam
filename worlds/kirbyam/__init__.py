@@ -18,6 +18,7 @@ from .client import KirbyAmClient  # noqa: F401  # Required to register BizHawk 
 from .ability_randomization import (
     build_enemy_copy_ability_policy,
 )
+from .area_boss_goal import area_boss_dark_mind_mode
 from .area_keys import (
     EARLY_REACHABLE_CHECK_THRESHOLD,
     FALLBACK_STARTING_AREA_KEY_LABEL,
@@ -113,7 +114,7 @@ class KirbyAmWebWorld(WebWorld):
 
 class KirbyAmSettings(settings.Group):
     class KirbyAmRomFile(settings.UserFilePath):
-        """File name of your USA or European Kirby & The Amazing Mirror ROM"""
+        """File name of your USA, European, or Japanese Rev 1 Kirby & The Amazing Mirror ROM"""
         description = "Kirby & The Amazing Mirror ROM File"
         copy_to = "Kirby & The Amazing Mirror.gba"
 
@@ -167,7 +168,6 @@ class KirbyAmWorld(World):
     _resolved_starting_kirby_color_id: int
     _resolved_starting_kirby_color_name: str
     _resolved_configured_area_boss_goal_key: str | None
-    _flag_location_id: int | None = None
     _requested_fill_accessibility: Accessibility | None = None
     _pool_plando_counts: "PoolPlandoCounts | None" = None
     _deferred_tutorial_candidates: frozenset[str] = frozenset()
@@ -268,9 +268,6 @@ class KirbyAmWorld(World):
         player_ids = tuple(
             player for player in multiworld.player_ids if isinstance(multiworld.worlds[player], cls)
         )
-        from .conditional_routes import YellowCupidContract
-        for player in player_ids:
-            YellowCupidContract.validate_profile(multiworld.worlds[player])
         validate_all_checks(multiworld, player_ids)
 
     def _no_extra_lives_enabled(self) -> bool:
@@ -298,16 +295,26 @@ class KirbyAmWorld(World):
         return True if value is None else bool(value)
 
     def _room_transition_randomization_enabled(self) -> bool:
-        option = getattr(getattr(self, "options", None), "room_transition_randomization", None)
+        option = getattr(getattr(self, "options", None), "experimental_room_transition_randomization", None)
         value = getattr(option, "value", option)
         return bool(value)
 
     def _hub_mirrors_shuffled(self) -> bool:
         if not self._room_transition_randomization_enabled():
             return False
-        option = getattr(getattr(self, "options", None), "room_transition_hub_mirrors", None)
+        option = getattr(getattr(self, "options", None), "experimental_room_transition_hub_mirrors", None)
         value = getattr(option, "value", option)
         return bool(value)
+
+    def _require_dark_mind_enabled(self) -> bool:
+        option = getattr(getattr(self, "options", None), "require_dark_mind", None)
+        value = getattr(option, "value", option)
+        return True if value is None else bool(value)
+
+    def _area_boss_dark_mind_mode(self) -> bool:
+        option = getattr(getattr(self, "options", None), "goal", None)
+        value = getattr(option, "value", option)
+        return area_boss_dark_mind_mode(value, self._require_dark_mind_enabled())
 
     def _ability_gating_enabled(self) -> bool:
         option = getattr(getattr(self, "options", None), "ability_gating", None)
@@ -471,7 +478,10 @@ class KirbyAmWorld(World):
         log_generation_start(
             self.player,
             self.player_name,
-            self.options.as_dict("goal", "configured_area_boss", "shards", "death_link"),
+            self.options.as_dict(
+                "goal", "require_dark_mind", "configured_area_boss",
+                "required_area_bosses", "required_goal_rooms", "shards", "death_link",
+            ),
         )
 
         with generation_stage("generate_early", self.player, self.player_name), log_source_planning_failures(self):
@@ -697,7 +707,7 @@ class KirbyAmWorld(World):
 
         location = locations_by_key.get(TUTORIAL_WORLD_MAP_KEY)
         if location is None:
-            raise ValueError("Random Starting Mirror requires the tutorial World Map chest.")
+            raise ValueError("Random Starting Mirror requires the Tutorial - Big Chest location.")
 
         candidates = starting_mirror_candidates(
             self._area_keys_enabled(),
@@ -842,35 +852,43 @@ class KirbyAmWorld(World):
             if physical_locations:
                 boss_locations = by_category[LocationCategory.BOSS_DEFEAT]
                 shard_item_codes = ITEM_POOL_POLICY.shard_codes
+                area_boss_dark_mind = self._area_boss_dark_mind_mode()
 
-                expected_boss_defeat_count = sum(
-                    1 for m in kirby_data.locations.values()
-                    if m.category == LocationCategory.BOSS_DEFEAT
-                )
-                if len(boss_locations) != expected_boss_defeat_count:
-                    raise ValueError(
-                        f"KirbyAM expected {expected_boss_defeat_count} boss-defeat locations,"
-                        f" found {len(boss_locations)}"
+                if area_boss_dark_mind:
+                    if boss_locations:
+                        raise ValueError(
+                            f"KirbyAM expected 0 fillable boss-defeat locations in Area Boss + Require Dark Mind mode,"
+                            f" found {len(boss_locations)}"
+                        )
+                else:
+                    expected_boss_defeat_count = sum(
+                        1 for m in kirby_data.locations.values()
+                        if m.category == LocationCategory.BOSS_DEFEAT
                     )
+                    if len(boss_locations) != expected_boss_defeat_count:
+                        raise ValueError(
+                            f"KirbyAM expected {expected_boss_defeat_count} boss-defeat locations,"
+                            f" found {len(boss_locations)}"
+                        )
 
-                # In vanilla shard mode, each area's boss defeat location awards
-                # that area's matching shard (fixed AP placement).
-                if self.options.shards.value == RandomizeShards.option_vanilla:
-                    boss_by_key = {loc.key: loc for loc in boss_locations}
-                    for boss_key, shard_code in ITEM_POOL_POLICY.vanilla_boss_shards:
-                        boss_loc = boss_by_key.get(boss_key)
-                        if boss_loc is None:
-                            raise ValueError(f"KirbyAM boss-defeat location missing from region graph: {boss_key}")
-                        boss_loc.place_locked_item(self.create_item_by_code(shard_code))
-                        boss_loc.progress_type = LocationProgressType.DEFAULT
-                        locked_shard_count += 1
+                    # In vanilla shard mode, each area's boss defeat location awards
+                    # that area's matching shard (fixed AP placement).
+                    if self.options.shards.value == RandomizeShards.option_vanilla:
+                        boss_by_key = {loc.key: loc for loc in boss_locations}
+                        for boss_key, shard_code in ITEM_POOL_POLICY.vanilla_boss_shards:
+                            boss_loc = boss_by_key.get(boss_key)
+                            if boss_loc is None:
+                                raise ValueError(f"KirbyAM boss-defeat location missing from region graph: {boss_key}")
+                            boss_loc.place_locked_item(self.create_item_by_code(shard_code))
+                            boss_loc.progress_type = LocationProgressType.DEFAULT
+                            locked_shard_count += 1
 
-                    logger.info(
-                        "[P%s] Locked %s shard items onto boss-defeat locations (mode=%s)",
-                        self.player,
-                        locked_shard_count,
-                        self.options.shards.current_key,
-                    )
+                        logger.info(
+                            "[P%s] Locked %s shard items onto boss-defeat locations (mode=%s)",
+                            self.player,
+                            locked_shard_count,
+                            self.options.shards.current_key,
+                        )
 
                 open_physical_locations = [loc for loc in physical_locations if loc.item is None]
                 # An unresolved tutorial lock removes a location but does not
@@ -916,7 +934,7 @@ class KirbyAmWorld(World):
                     }
                     self._vitality_item_codes = vitality_item_codes
                 map_item_codes = ITEM_POOL_POLICY.pool_exclusions["start_with_all_maps"]
-                if self.options.shards.value == RandomizeShards.option_vanilla:
+                if area_boss_dark_mind or self.options.shards.value == RandomizeShards.option_vanilla:
                     shard_code_set = set(shard_item_codes)
                     non_filler_item_codes = [
                         code for code in non_filler_item_codes if code not in shard_code_set
@@ -1185,7 +1203,6 @@ class KirbyAmWorld(World):
         saved_indirect = {r: set(es) for r, es in self.multiworld.indirect_connections.items()}
         saved_policy = dict(self._enemy_copy_ability_policy)
         saved_phone_sig = getattr(self, "_phone_route_signature", None)
-        saved_yellow_sig = getattr(self, "_yellow_cupid_signature", None)
         saved_candy_fuse = self._candy912_linked_west_fuse
 
         def rollback() -> None:
@@ -1211,10 +1228,6 @@ class KirbyAmWorld(World):
                 self.__dict__.pop("_phone_route_signature", None)
             else:
                 self._phone_route_signature = saved_phone_sig
-            if saved_yellow_sig is None:
-                self.__dict__.pop("_yellow_cupid_signature", None)
-            else:
-                self._yellow_cupid_signature = saved_yellow_sig
             self._candy912_linked_west_fuse = saved_candy_fuse
             self._dynamic_traversal_bundle = None
 
@@ -1399,20 +1412,18 @@ class KirbyAmWorld(World):
         connect_names = multidata["connect_names"]
         connect_names[key] = connect_names[self.player_name]
 
-    def finalize_multiworld(self) -> None:
-        if self.options.goal.value == Goal.option_capture_the_flag and self._flag_location_id is None:
-            from .capture_the_flag import resolve_flag
-            self._flag_location_id = resolve_flag(self)
-
     def write_spoiler(self, spoiler_handle: TextIO) -> None:
         if self.room_transition_plan is not None:
+            from .data import format_region_label
             from .room_randomizer import portals_by_id
             pby_id = portals_by_id()
             spoiler_handle.write(f"\n\n{self.player_name}'s Room Transitions ({self.room_transition_plan.mode}):\n\n")
             for src_pid, arrival_pid in sorted(self.room_transition_plan.portal_assignments.items()):
                 src_p = pby_id[src_pid]
                 arr_p = pby_id[arrival_pid]
-                spoiler_handle.write(f"  {src_p.human_label} -> {arr_p.vanilla_dest_region}\n")
+                spoiler_handle.write(
+                    f"  {src_p.human_label} -> {format_region_label(arr_p.vanilla_dest_region)}\n"
+                )
 
         mode = int(self.options.ability_randomization_mode.value)
         if mode != AbilityRandomizationMode.option_shuffled:
@@ -1438,8 +1449,6 @@ class KirbyAmWorld(World):
     def fill_slot_data(self) -> dict[str, Any]:
         from .phone_traversal import validate_phone_profile
         validate_phone_profile(self, require_policy=True)
-        from .conditional_routes import YellowCupidContract
-        YellowCupidContract.validate_profile(self)
         from .tracker import (
             SEED_PROTOCOL_VERSIONS, SLOT_OPTION_NAMES, export_tracker_data, validate_seed_enemy_source_policy,
             validate_seed_start_contract,
@@ -1463,11 +1472,6 @@ class KirbyAmWorld(World):
         if (self.options.goal.value == Goal.option_defeat_area_boss
                 and getattr(self.options.configured_area_boss, "was_random", False) is True):
             slot_data[RANDOM_AREA_BOSS_SLOT_KEY] = True
-        if self.options.goal.value == Goal.option_capture_the_flag:
-            from .capture_the_flag import FLAG_SLOT_KEY
-            if self._flag_location_id is None:
-                raise ValueError("KirbyAM: Capture the Flag target was not resolved.")
-            slot_data[FLAG_SLOT_KEY] = self._flag_location_id
         multiworld = getattr(self, "multiworld", None)
         precollected_items: tuple[Item, ...] | list[Item] = ()
         if multiworld is not None:

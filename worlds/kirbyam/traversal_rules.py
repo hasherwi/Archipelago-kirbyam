@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any, Callable
 
-from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, load_json_data
+from .data import SPECIAL_ROUTE_PROFILES, LocationCategory, data, format_entrance_label, load_json_data
 from .enemy_ability_data import ABILITY_SOURCES
 from .generation_logging import log_generation_diagnostic
 from .items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME, ABILITY_UNLOCK_NAME_BY_ITEM_ID
@@ -100,11 +100,21 @@ def witness_access_rule(
 
 def matching_entrances(world: Any, region_name: str, exit_name: str) -> list[Any]:
     """Return the canonical entrance and any parallel physical portal siblings."""
-    base = f"{region_name} -> {exit_name}"
-    region = world.multiworld.get_region(region_name, world.player)
-    matches = [ex for ex in region.exits if ex.name == base or ex.name.startswith(f"{base} [")]
-    if matches:
-        return matches
+    from .data import format_region_label
+
+    base = format_entrance_label(region_name, exit_name)
+    get_region = getattr(world.multiworld, "get_region", None)
+    if callable(get_region):
+        region_label = format_region_label(region_name)
+        try:
+            region = get_region(region_label, world.player)
+        except KeyError:
+            region = None
+        exits = getattr(region, "exits", None)
+        if exits is not None:
+            matches = [ex for ex in exits if ex.name == base or ex.name.startswith(f"{base} [")]
+            if matches:
+                return matches
     return [world.multiworld.get_entrance(base, world.player)]
 
 
@@ -113,9 +123,16 @@ def register_witness_dependencies(world: Any, entrance: Any, graphs: tuple[Trave
         world.multiworld.register_indirect_condition(world.multiworld.get_region(name, world.player), entrance)
 
 
-def target_uses_standard_carry_limit(row: dict[str, Any], *, advanced: bool) -> bool:
+def target_uses_standard_carry_limit(
+    row: dict[str, Any], *, advanced: bool, policy: SourcePolicy | None = None,
+) -> bool:
     """Apply the carry limit only where Standard source coverage has been reviewed."""
-    return not advanced and row.get("enforce_standard_carry_limit", False)
+    if advanced:
+        return False
+    if row.get("enforce_standard_carry_limit", False):
+        return True
+    modes = row.get("enforce_standard_carry_limit_modes", ())
+    return policy is not None and policy.mode in modes
 
 
 def target_applies(row: dict[str, Any], policy: SourcePolicy) -> bool:
@@ -143,9 +160,10 @@ def reviewed_renewable_witness(row: dict[str, Any], policy: SourcePolicy, *, adv
         return False
     for name in witnesses:
         graph = room_traversal_graph(row["id"], name)
+        carry = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
         if graph_succeeds(
             graph, policy, graph_items(graph), False, retries=True,
-            advanced=advanced, enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced),
+            advanced=advanced, enforce_carry_limit=carry,
         ):
             return True
     return False
@@ -258,7 +276,7 @@ def _entity_exists_predicate(world: Any, kind: str, value: Any) -> bool:
         return False
     try:
         name = (data.locations[value].label if kind == "check_exists"
-                else f"{value['from_region']} -> {value['to_region']}")
+                else format_entrance_label(value['from_region'], value['to_region']))
         lookup(name, world.player)
     except KeyError:
         return False
@@ -266,7 +284,7 @@ def _entity_exists_predicate(world: Any, kind: str, value: Any) -> bool:
 
 
 def _reviewed_graph_source_predicate(world: Any, raw: dict[str, Any], ability: str, value: dict[str, Any]) -> bool:
-    if (getattr(getattr(getattr(world, "options", None), "room_transition_randomization", None), "value", 0) != 0
+    if (getattr(getattr(getattr(world, "options", None), "experimental_room_transition_randomization", None), "value", 0) != 0
             and getattr(world, "_dynamic_traversal_bundle", None) is None):
         if ability in traversal.ADVANCED_ONLY_ABILITIES and not advanced_traversal_enabled(world):
             return False
@@ -337,10 +355,22 @@ def static_room16_witness(policy: SourcePolicy, *, advanced: bool = False) -> bo
     if Room16TimerContract.enabled(policy):
         return graph_succeeds(Room16TimerContract.graph(), policy, frozenset(), False, retries=False)
     row = room_traversal_target("switch_533_room16")
-    graphs = mode_scoped_graphs(row, policy)
+    mode_graphs = mode_scoped_graphs(row, policy)
+    if any(
+        graph_succeeds(
+            graph, policy, graph_items(graph), False,
+            retries=(policy.mode == 2 and bool(policy.statue_mask)
+                     and any(placement.renewable for placement in graph.placements)),
+        )
+        for graph in mode_graphs
+    ):
+        return True
     if target_applies(row, policy):
-        graphs += target_graphs(row, False, advanced=advanced)
-    return any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False) for graph in graphs)
+        return any(
+            graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
+            for graph in target_graphs(row, False, advanced=advanced)
+        )
+    return False
 
 
 def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
@@ -352,10 +382,11 @@ def static_extra_witness(policy: SourcePolicy, *, advanced: bool = False) -> boo
     """
     return all(
         not target_applies(row, policy) or not row.get("required_for_generation", True)
-        or any(graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
-                              advanced=advanced,
-                              enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced))
-               for graph in target_graphs(row, False, advanced=advanced))
+        or any(graph_succeeds(
+            graph, policy, graph_items(graph), False, retries=False,
+            advanced=advanced,
+            enforce_carry_limit=target_uses_standard_carry_limit(row, advanced=advanced, policy=policy),
+        ) for graph in target_graphs(row, False, advanced=advanced))
         or reviewed_renewable_witness(row, policy, advanced=advanced)
         for row in extra_traversal_targets()
     )
@@ -399,12 +430,11 @@ def _resolve_extra_targets(world: Any, row: dict[str, Any]) -> list[Any]:
 def install_extra_traversal_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
     from . import conditional_routes
-    from .conditional_routes import Room16TimerContract, YellowCupidContract
+    from .conditional_routes import Room16TimerContract
 
-    yellow_enabled = YellowCupidContract.validate_profile(world, install=True)
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
-        _install_unbacked_extra_rules(world, YellowCupidContract.TARGET, YellowCupidContract.LOCATION)
+        _install_unbacked_extra_rules(world, "bomb_733_yellow", "MINOR_CHEST_SPRAY_PAINT_02")
         return
     policy = SourcePolicy.for_world(world, raw)
     gating = world._ability_gating_enabled()
@@ -412,7 +442,6 @@ def install_extra_traversal_rules(world: Any) -> None:
         (conditional_routes.CANDY_FUSE.CONTRACT, getattr(world, "_candy912_linked_west_fuse", False)),
         (Room16TimerContract.CONTRACT, Room16TimerContract.enabled(policy)),
         (conditional_routes.MUSTARD_MAP_LIVE_CUTTER, conditional_routes.mustard_map_live_cutter_enabled(world, policy)),
-        (YellowCupidContract.CONTRACT, yellow_enabled),
     ) if enabled)
     advanced = advanced_traversal_enabled(world)
     bundle = getattr(world, "_dynamic_traversal_bundle", None)
@@ -436,10 +465,11 @@ def install_extra_traversal_rules(world: Any) -> None:
                 g for g in profile_graphs
                 if g not in dyn_graphs and _graph_still_live(world, g)
             )
+            carry_limited = False
         else:
             graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
                        if applies else ()) + profile_graphs)
-        carry_limited = False if bundle is not None else target_uses_standard_carry_limit(row, advanced=advanced)
+            carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
         required_items = witness_items(graphs)
         if (requires_all_traversal_witnesses(world) and row.get("required_for_generation", True)
                 and not any(graph_succeeds(graph, policy, required_items, gating, retries=True,
@@ -466,21 +496,22 @@ def install_extra_traversal_rules(world: Any) -> None:
 
 
 def _graph_still_live(world: Any, graph: TraversalGraph) -> bool:
-    from .dynamic_traversal import _is_single_room_graph, _vanilla_graph_matches_live, region_native_room_map
+    from .dynamic_traversal import _vanilla_graph_matches_live, region_native_room_map
 
     rooms = {n.room for n in graph.nodes}
     if len(rooms) <= 1 and not any(r.room_transition for r in graph.routes):
         return True
     nat_map = region_native_room_map()
+    key_by_name = getattr(world, "_region_key_by_name", {})
     live_edges: set[tuple[int, int]] = set()
     for reg in world.multiworld.get_regions(world.player):
-        sr = nat_map.get(reg.name)
+        sr = nat_map.get(key_by_name.get(reg.name, reg.name))
         if sr is None:
             continue
         for ex in reg.exits:
             if ex.connected_region is None:
                 continue
-            dr = nat_map.get(ex.connected_region.name)
+            dr = nat_map.get(key_by_name.get(ex.connected_region.name, ex.connected_region.name))
             if dr is not None and sr != dr:
                 live_edges.add((sr, dr))
     return _vanilla_graph_matches_live(graph, live_edges)

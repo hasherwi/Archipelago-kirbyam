@@ -12,7 +12,7 @@ from functools import cache
 from typing import Any
 
 from .conditional_routes import active_graphs, live_statue_enabled
-from .data import SPECIAL_ROUTE_PROFILES
+from .data import SPECIAL_ROUTE_PROFILES, format_entrance_label, format_region_label
 
 from .traversal import SourcePolicy, TraversalGraph
 from .traversal_data import (
@@ -23,11 +23,11 @@ from .traversal_data import (
 )
 from .traversal_rules import (
     advanced_traversal_enabled, fixed_source_profile_enabled, graph_succeeds, register_witness_dependencies,
-    witness_access_rule, witness_items,
+    target_uses_standard_carry_limit, witness_access_rule, witness_items,
 )
 
 RACE = room_traversal_targets("wheel")[0]
-RACE_ENTRANCE = f"{RACE['region']} -> {RACE['exit']}"
+RACE_ENTRANCE = format_entrance_label(RACE["region"], RACE["exit"])
 WEST_LIVE_STATUE = "rainbow_wheel_race_west_live_statue"
 MISSILE_PROFILE = "rainbow_wheel_race_missile"
 
@@ -36,14 +36,16 @@ def wheel_graph(statue_room: bool) -> TraversalGraph:
     return room_traversal_graph(RACE["id"], "statues" if statue_room else "local")
 
 
-LOCAL_SOURCE_REGION = str(wheel_graph(False).access_region)
-COPY_ROOM_REGION = str(wheel_graph(True).access_region)
+LOCAL_SOURCE_REGION = format_region_label(str(wheel_graph(False).access_region))
+COPY_ROOM_REGION = format_region_label(str(wheel_graph(True).access_region))
 assert len(HUB_SWITCH_LABELS) == 15
 
 
-def static_wheel_witness(policy: SourcePolicy) -> bool:
+def static_wheel_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
+    carry_limited = target_uses_standard_carry_limit(RACE, advanced=advanced, policy=policy)
     return any(
-        graph_succeeds(graph, policy, graph_items(graph), False, retries=False)
+        graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
+                       advanced=advanced, enforce_carry_limit=carry_limited)
         for graph in (room_traversal_graph(RACE["id"], witness) for witness in RACE["graphs"])
     )
 
@@ -68,10 +70,12 @@ def install_wheel_rules(world: Any) -> None:
     if not isinstance(raw, dict):
         return
     policy = SourcePolicy.for_world(world, raw)
+    advanced = advanced_traversal_enabled(world)
     bundle = getattr(world, "_dynamic_traversal_bundle", None)
     if bundle is not None:
         from .traversal_rules import _graph_still_live
 
+        carry_limited = False
         graphs = bundle.graphs_for_target(RACE["id"], policy=policy)
         if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
             graphs += tuple(g for g in active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy) if _graph_still_live(world, g))
@@ -80,6 +84,7 @@ def install_wheel_rules(world: Any) -> None:
             if _graph_still_live(world, mg):
                 graphs += (mg,)
     else:
+        carry_limited = target_uses_standard_carry_limit(RACE, advanced=advanced, policy=policy)
         graphs = tuple(room_traversal_graph(RACE["id"], witness, world._area_keys_enabled()) for witness in RACE["graphs"])
         if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
             graphs += active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy)
@@ -87,9 +92,9 @@ def install_wheel_rules(world: Any) -> None:
             graphs += (missile_graph(),)
     gating = world._ability_gating_enabled()
     all_items = witness_items(graphs)
-    enforce_lim: bool | None = False if bundle is not None else None
     if requires_all_traversal_witnesses(world) and not any(
-        graph_succeeds(graph, policy, all_items, gating, retries=True, enforce_carry_limit=enforce_lim)
+        graph_succeeds(graph, policy, all_items, gating, retries=True,
+                       advanced=advanced, enforce_carry_limit=carry_limited)
         for graph in graphs
     ):
         raise ValueError(
@@ -99,5 +104,5 @@ def install_wheel_rules(world: Any) -> None:
 
     entrance = world.multiworld.get_entrance(RACE_ENTRANCE, world.player)
     add_rule(entrance, witness_access_rule(world, policy, graphs, gating, retries=True,
-                                           enforce_carry_limit=enforce_lim))
+                                           advanced=advanced, enforce_carry_limit=carry_limited))
     register_witness_dependencies(world, entrance, graphs)

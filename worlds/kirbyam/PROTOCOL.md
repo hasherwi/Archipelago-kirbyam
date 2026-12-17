@@ -41,7 +41,9 @@ EWRAM Layout (0x02000000 - 0x02040000):
     0x02000000 - 0x02040000   EWRAM Region (256 KB)
         ├─ 0x02000000 - 0x0202BFFF   Native game state
         ├─ 0x0203B000 - 0x0203B16F   AP Mailboxes and Copy Room context (368 bytes)
-        └─ Remaining EWRAM (excluding AP mailbox block)
+        ├─ 0x0203B280 - 0x0203B47F   AP EWRAM performance cache (`perf_cache`, max 512 bytes, ROM internal)
+        ├─ 0x0203B480 - 0x0203B487   AP title-screen badge state (`title_badge_state`: `owner_task`, `vram`, ROM internal)
+        └─ Remaining EWRAM (excluding AP mailbox/internal blocks)
 ```
 
 ### Base AP Mailbox Block (0x0203B000 - 0x0203B13B)
@@ -61,7 +63,7 @@ EWRAM Layout (0x02000000 - 0x02040000):
 | 0x20   | 0x0203B020 | 4B | delivered_item_index  | u32  | Client ↔ ROM | Next item to deliver index (persisted in RAM) |
 | 0x24   | 0x0203B024 | 4B | boss_defeat_flags     | u32  | ROM → Client | Bits 0–7 set when each area boss is defeated (same bit ordering as shard_bitfield). Bit 2 represents the Candy Constellation boss pair (Master Hand + Crazy Hand) as one pooled boss-defeat target. Transport is set by both native boss outcomes: (1) CollectShard call path and (2) HasShard==true already-owned reward path. |
 | 0x28   | 0x0203B028 | 4B | major_chest_flags     | u32  | ROM → Client | Bits set when a native big chest is opened; bit N = area ID N. This drives AP major-chest checks independently of native map ownership for area maps (bits 1..9), while bit 0 (tutorial world map chest) also preserves native world-map unlock. |
-| 0x2C   | 0x0203B02C | 4B | vitality_chest_flags  | u32  | ROM → Client | Bits set when a native vitality big chest is opened; bits 0..3 map to the four vitality chest room IDs (Carrot 5-23, Olive 6-21, Radish 8-4, Candy 9-8). |
+| 0x2C   | 0x0203B02C | 4B | vitality_chest_flags  | u32  | ROM → Client | Bits set when a native vitality big chest is opened; bits 0..3 map to the four vitality chest room IDs (Carrot Castle Room 23, Olive Ocean Room 21, Radish Ruins Room 04, Candy Constellation Room 08). |
 | 0x30   | 0x0203B030 | 4B | sound_player_chest_flags | u32 | ROM → Client | Bits set when the native Sound Player chest is opened; bit 0 maps to `SOUND_PLAYER_CHEST`. Native Sound Player unlock is intentionally deferred until AP item receipt. |
 | 0x34   | 0x0203B034 | 4B | hook_heartbeat        | u32  | ROM → Client | Increments once on every AP main hook entry. Diagnostic signal for hook liveness. |
 | 0x38   | 0x0203B038 | 4B | delivered_shard_bitfield | u32 | ROM → Client | Bits 0–7 represent shard ownership authority. On mailbox initialization (`mailbox_init_cookie` absent/mismatched), `ap_poll_mailbox_c()` seeds this from current native shard save state; after init, shard delivery in `ap_apply_item()` sets additional bits. Never set by boss-defeat hook. Used by scrub logic (Issue #478 / #505) to clamp `KIRBY_SHARD_FLAGS` to AP-owned bits. |
@@ -90,7 +92,7 @@ EWRAM Layout (0x02000000 - 0x02040000):
 | 0xB0   | 0x0203B0B0 | 4B | ability_gate_mask_runtime | u32 | ROM ← Client | Bitmask of ability IDs that are currently configured as gateable (`safe_to_gate`) in `abilities.json`. |
 | 0xB4   | 0x0203B0B4 | 4B | ability_unlock_mask_runtime | u32 | ROM ← Client and ROM internal | Bitmask of ability IDs currently unlocked by AP ability items. Client sync writes canonical state; payload also sets bits when ability unlock AP items are applied to preserve runtime continuity. |
 | 0xB8   | 0x0203B0B8 | 4B | starting_kirby_color_applied | u32 | ROM internal | EWRAM latch (0 pending, 1 applied, `0x43535441` only during synchronous native scene construction before the HUD exists). Set after both the player-one OBJ and HUD BG palettes are refreshed. Cleared by mailbox initialization, gameplay startup, a treasure-menu confirmation or a client room-color request. Unsafe HUD/menu/fade states defer without consuming it. This replaces an invalid mutable C static that would otherwise be linked into ROM-backed payload memory. |
-| 0xBC   | 0x0203B0BC | 4B | lever_activation_flags | u32 | ROM ↔ Client | Bits 0–3 latch physical activation of the Moonlight 2-11, Olive 6-13, Carrot 5-12, and Radish 8-12 levers respectively. The chest-collection hook recognizes four exact reward-0x63 lever sources; their delayed popup counter grants are suppressed. This transport is the physical AP lever-location authority (Issues #859, #911, #912). The client also merges active, server-acknowledged checks from the current authenticated slot after reset; writes guard the old latch, initialized mailbox cookie and ROM auth token (Issue #949). |
+| 0xBC   | 0x0203B0BC | 4B | lever_activation_flags | u32 | ROM ↔ Client | Bits 0–3 latch physical activation of the Moonlight Mansion Room 11, Olive Ocean Room 13, Carrot Castle Room 05, and Radish Ruins Room 12 levers respectively. The chest-collection hook recognizes four exact reward-0x63 lever sources; their delayed popup counter grants are suppressed. This transport is the physical AP lever-location authority (Issues #859, #911, #912). The client also merges active, server-acknowledged checks from the current authenticated slot after reset; writes guard the old latch, initialized mailbox cookie and ROM auth token (Issue #949). |
 | 0xC0   | 0x0203B0C0 | 4B | area_key_bitfield_runtime | u32 | ROM ← Client and ROM internal | Client Area Key mirror. Bits `1..9` map directly to AP areas. New Area Keys-on seeds initialize Rainbow Route bit 1 from the ROM token before the client connects; delivery of precollected item `3860056` also sets it. Areas 2–9 use the seed-authenticated save ledger, not this mirror, for gate authority. |
 | 0xC4   | 0x0203B0C4 | 4B | transition_event_counter_runtime | u32 | ROM → Client | Monotonic sequence for transition-attempt telemetry. Each event records source/destination rooms, native method code, allow/deny result, and decision reason. |
 | 0xC8   | 0x0203B0C8 | 96B | transition_event_ring_runtime | 3×u32[8] | ROM → Client | Eight-slot sequence-tagged ring. Slot `N = sequence & 7` stores sequence, packed source/destination room IDs, and method/decision/reason flags. Method codes: `0` unknown/scripted, `1` Warp Star, `2` cannon, `3` wind chute, `5` door/special transition. The client logs all available attempts to the file and reports overwritten records. |
@@ -219,7 +221,7 @@ Configured whole-number weights (sum = 100):
 |------|--------|
 | `Cell Phone Battery` | 25 |
 | `Energy Drink` | 17 |
-| `1 Up` | 15 |
+| `1-Up` | 15 |
 | `Max Tomato` | 15 |
 | `Small Food` | 14 |
 | `Hunk of Meat` | 9 |
@@ -230,7 +232,7 @@ generation preserves these relative weights across the remaining labels.
 
 | Item | Effect |
 |------|--------|
-| `1 Up` | Grants 1 life, saturating at 255 |
+| `1-Up` | Grants 1 life, saturating at 255 |
 | `Small Food` | If Kirby is alive (`hp > 0`), normalizes `hp > max_hp` down to `max_hp` and then increments active Kirby HP by 1, capped at `max_hp`; no effect for `hp <= 0` |
 | `Energy Drink` | If Kirby is alive (`hp > 0`), normalizes `hp > max_hp` down to `max_hp` and then increments active Kirby HP by 2, capped at `max_hp`; no effect for `hp <= 0` |
 | `Hunk of Meat` | If Kirby is alive (`hp > 0`), normalizes `hp > max_hp` down to `max_hp` and then increments active Kirby HP by 3, capped at `max_hp`; no effect for `hp <= 0` |
@@ -263,10 +265,11 @@ All location IDs use **BASE_OFFSET + 100_000** as the auto-assignment start (= 3
 | Location Type | ID Range | Description |
 |---------------|----------|-------------|
 | GOAL_DARK_MIND | auto-assigned | Internal goal metadata entry for Dark Mind completion. Generation uses an addressless runtime event; the client sends `CLIENT_GOAL` when the selected goal’s requirements pass. |
-| GOAL_ANY_AREA_BOSS | auto-assigned | Internal goal metadata entry for the "Defeat Any Area Boss" mode. Trigger source is acknowledged `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8` checks; Candy Constellation's Master Hand + Crazy Hand pair counts as one pooled target (`BOSS_DEFEAT_3`). |
+| GOAL_ANY_AREA_BOSS | auto-assigned | Internal goal metadata entry for the "Defeat Any Area Boss" mode. When `require_dark_mind` is false, completion triggers on any acknowledged `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8` check; when `require_dark_mind` is true, bosses keep their native Mirror Shards and completion requires defeating an area boss and then Dark Mind. |
 | GOAL_100_PERCENT | 3960013 | Addressless 100% Game Completion event; exact native components plus 99 physical acknowledgements, with no Vitality ownership requirement. |
-| GOAL_AREA_BOSS_COUNT | 3960012 | Internal metadata for "Defeat a Number of Area Bosses". Generation creates an addressless locked event in Rainbow Route. Completion requires `required_area_bosses` distinct acknowledged canonical area-boss checks. |
-| GOAL_CONFIGURED_AREA_BOSS | auto-assigned | Internal goal metadata entry for the canonical "Defeat Area Boss" mode. Trigger source is the selected `BOSS_DEFEAT_N` check carried via `goal_configured_area_boss_key`. The internal key name is retained for slot-data compatibility. |
+| GOAL_AREA_BOSS_COUNT | 3960012 | Internal metadata for "Defeat a Number of Area Bosses". Generation creates an addressless locked event in Rainbow Route. Completion requires `required_area_bosses` distinct area bosses (plus Dark Mind when `require_dark_mind` is true). |
+| GOAL_GOAL_ROOM_COUNT | 3960014 | Internal metadata for "Clear a Number of Goal Rooms". Generation creates an addressless locked event in Rainbow Route. Completion requires `required_goal_rooms` distinct acknowledged `GOAL_GAME_*` checks. |
+| GOAL_CONFIGURED_AREA_BOSS | auto-assigned | Internal goal metadata entry for the canonical "Defeat Area Boss" mode. Target is carried via `goal_configured_area_boss_key` (`BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`), plus Dark Mind when `require_dark_mind` is true. |
 | BOSS_DEFEAT_1 .. BOSS_DEFEAT_8 | auto-assigned | Area boss defeat locations (8 locations) |
 | MAJOR_CHEST_CABBAGE_CAVERN | 3960200 | Cabbage Cavern big chest (bit 3, gTreasures.bigChestField) |
 | MAJOR_CHEST_OLIVE_OCEAN | 3960201 | Olive Ocean big chest (bit 6, gTreasures.bigChestField) |
@@ -278,22 +281,22 @@ All location IDs use **BASE_OFFSET + 100_000** as the auto-assignment start (= 3
 | MAJOR_CHEST_RADISH_RUINS | 3960207 | Radish Ruins big chest (bit 8, gTreasures.bigChestField) |
 | MAJOR_CHEST_CANDY_CONSTELLATION | 3960208 | Candy Constellation big chest (bit 9, gTreasures.bigChestField) |
 | MAJOR_CHEST_WORLD_MAP | 3960209 | Tutorial world map big chest (bit 0, gTreasures.bigChestField) |
-| VITALITY_CHEST_CARROT_CASTLE | 3960300 | Carrot Castle 5-23 vitality big chest (transport vitality bit 0) |
-| VITALITY_CHEST_OLIVE_OCEAN | 3960301 | Olive Ocean 6-21 vitality big chest (transport vitality bit 1) |
-| VITALITY_CHEST_RADISH_RUINS | 3960302 | Radish Ruins 8-4 vitality big chest (transport vitality bit 2) |
-| VITALITY_CHEST_CANDY_CONSTELLATION | 3960303 | Candy Constellation 9-8 vitality big chest (transport vitality bit 3) |
+| VITALITY_CHEST_CARROT_CASTLE | 3960300 | Carrot Castle Room 23 vitality big chest (transport vitality bit 0) |
+| VITALITY_CHEST_OLIVE_OCEAN | 3960301 | Olive Ocean Room 21 vitality big chest (transport vitality bit 1) |
+| VITALITY_CHEST_RADISH_RUINS | 3960302 | Radish Ruins Room 04 vitality big chest (transport vitality bit 2) |
+| VITALITY_CHEST_CANDY_CONSTELLATION | 3960303 | Candy Constellation Room 08 vitality big chest (transport vitality bit 3) |
 | SOUND_PLAYER_CHEST | 3960304 | Candy Constellation Sound Player chest (transport sound_player_chest bit 0) |
 | HUB_SWITCH_* | 3960400 - 3960414 | Hub big-switch checks mapped to `hub_switch_flags` bits 0..14 (bit 0 = Peppermint West, bit 11 = Moonlight; others sequential) |
 | LEVER_* | 3960415 - 3960418 | Physical lever checks sourced only from `lever_activation_flags` bits 0..3. Native chest bits are separate AP wall ownership and never imply a check. |
 | AREA_VISIT_* | 3960451 - 3960459 | First-visit checks for gameplay areas 1..9 (Rainbow Route through Candy Constellation), derived from first visited room per area via native `gVisitedDoors` |
-| MINOR_CHEST_SPRAY_PAINT_* / MINOR_CHEST_MUSIC_NOTE_* | 3960500 - 3960523 | 24 active fixed-collection checks with exact USA sources/rooms. Candy location 3960505 is in the 9-01 entry compartment; location 3960519 is in upper Carrot 5-13 entered from 5-14. All historical identities/IDs are preserved. |
+| MINOR_CHEST_SPRAY_PAINT_* / MINOR_CHEST_MUSIC_NOTE_* | 3960500 - 3960523 | 24 active fixed-collection checks with exact USA sources/rooms. Candy location 3960505 is in the Room 01 entry compartment; location 3960519 is in upper Carrot Castle Room 13 entered from Room 14. All historical identities/IDs are preserved. |
 | MINOR_CHEST_* (verified ordinary small chests) | 3960566 - 3960606 | 41 ordinary item chests, each matched to one exact ROM object pointer and AP room. |
 | *Reserved/retired minor chest IDs* | 3960524 - 3960565 | Do not reuse historical minor-chest location IDs. |
-| ROOM_SANITY_* | 3961000+ | Room visit checks (`Room X-<room_code>`) keyed by native `doorsIdx` and polled from `gVisitedDoors[doorsIdx]` bit 15; includes designed goal/warp rooms |
+| ROOM_SANITY_* | 3961000+ | Room visit checks (`<Area> - <RoomLabel>`) keyed by native `doorsIdx` and polled from `gVisitedDoors[doorsIdx]` bit 15; includes designed goal/warp rooms |
 | *Reserved*    | 3960460 - 3960499, 3960607 - 3960999 | Future location families |
 
 Minor chest status:
-- Fixed-item integration extends the active set to 64 verified small chests: 41 ordinary rewards plus 14 Spray Paint and 9 Music Sheet sources. Spray Paint #6 is isolated to Candy 9-Chest 2 ENTRY_FROM_9_01. Music Sheet #6 remains native and excluded from the generated pool because its Carrot logical-region attribution is unresolved. Collection item numbers denote native collection indices, not the starting-color palette IDs.
+- Fixed-item integration extends the active set to 64 verified small chests: 41 ordinary rewards plus 14 Spray Paint and 9 Music Sheet sources (now named `<Area> <RoomLabel>[ (<Compartment>)] - Small Chest[ #N]` without spoiling vanilla contents). `MINOR_CHEST_SPRAY_PAINT_06` (`Candy Constellation Chest Room 2 - Small Chest`) is isolated to `Candy Constellation - Chest Room 2 (Entry from Room 01)`. Music Sheet #6 remains native and excluded from the generated pool because its Carrot logical-region attribution is unresolved. Collection item numbers denote native collection indices, not the starting-color palette IDs.
 - The initial rollout activates the 41 ordinary item chests found in the USA ROM room-object list. Each has one stable AP location ID (3960566-3960606) and one exact, distinct source-object offset; 14 IDs 3960566-3960579 remain stable from the earlier draft.
 - `source_rom_offset` stores the normalized ROM file offset of the object record; the AMR payload entry points at its type field at `record + 0x0C`, while the runtime hook records the object's source pointer. The client accepts an exact match only and does not guess nearby pointer aliases.
 - The payload preserves native chest persistence and reports prompt checks from exact source pointers in the event ring, with recovery from audited physical chest flags. For the 41 ordinary item chests, it marks the live chest object and suppresses the native consumable at the delayed popup; the AP mailbox grants the assigned item. Spray Paint and Music Sheet rewards retain their native paths only for unknown/non-AP sources; mapped fixed chests suppress their collection calls. Sound Player retains its separate existing AP check and item.
@@ -312,10 +315,11 @@ Server → Client: ConnectionRefused | Connected
 
 `slot_data` currently includes:
 
-- `tracker` (object): Universal Tracker schema version 2, resolved Kirby options and effective precollected item counts. Version 2 uses fixed native Copy Ability Room statue grants; earlier schemas are unsupported and require regeneration. See `docs/universal-tracker.md`.
+- `tracker` (object): Universal Tracker schema version 3, resolved Kirby options and effective precollected item counts. Version 3 standardizes all AP item, location, region, subroom, and entrance names; earlier schemas are unsupported and require regeneration. See `docs/universal-tracker.md`.
 - `world_version` (str): world release/version identifier from `KirbyAmWorld.world_version` (for example, `0.2.0`), emitted for log/tracker/version diagnostics.
-- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`, `6=Capture the Flag`). Value `3` is reserved for legacy hidden seeds. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
-- `goal_flag_location_id` (int): the selected check address for goal 6 only. Treat it as a spoiler; show it only on an explicit `/goal reveal`.
+- `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`, `6=Clear a Number of Goal Rooms`). Value `3` is reserved for legacy hidden seeds. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
+- `require_dark_mind` (bool): when true (default) on an Area Boss goal (`1`, `2`, `4`), all 8 boss checks are removed from the AP pool and all 8 Mirror Shards are omitted from the AP item pool; area bosses retain their vanilla Mirror Shard rewards, the ROM grants all outstanding Mirror Shards once the area boss objective is met (encoded in `area_boss_goal_config` at ROM offset `0x1006FF4` / runtime `0x09006FF4` and persisted with tag `0x58000000` in physical save storage), the client notifies when it is time to defeat Dark Mind, and victory requires defeating Dark Mind. Ignored on `0=Dark Mind`, `5=100% Game Completion`, and `6=Clear a Number of Goal Rooms`, which keep boss checks and shards in the pool per `shards`.
+- `required_goal_rooms` (int): threshold from `1` to `16`, default `8`. Used only by `goal=6` (`Clear a Number of Goal Rooms`); ignored by all other goals.
 - `full_completion_version` (int): `1` for goal 5. Requires exact native room/chest/switch/shard/final-clear obligations, all 99 physical AP acknowledgements, and authenticated required unlock ownership. Vitality ownership is excluded. Missing/unknown versions disable this goal.
 - `physical_check_save_version` (int): `2` on new seeds, requiring marker `APFULL02` at ROM offset `0x1000018`; older ROMs or slots must be regenerated. Version 2 protects the authenticated save format used for both physical Hub/lever checks and cosmetic boss-sprite history. The latter never counts as physical progress. Old clients reject version 2 before gameplay polling/writes and their existing save writes are guarded by `APFULL01`, so they cannot overwrite a version-2 ROM’s checks. Use the updated KirbyAM APWorld/client with new patches.
 - `required_area_bosses` (int): threshold from 1 to 8, default 3. Used only by `goal=4`; all other goals ignore it. Missing, malformed or out-of-range values disable count-goal reporting rather than defaulting.
@@ -323,13 +327,13 @@ Server → Client: ConnectionRefused | Connected
 - `goal_configured_area_boss_key` (str | null): internal boss-defeat key selected for `defeat_area_boss` (`BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`). The field name is retained for compatibility. Default target is `BOSS_DEFEAT_3` (Master Hand + Crazy Hand pair).
 - `shards` (int): shard randomization mode.
 - `start_with_all_maps` (bool): when true, all map items are precollected and removed from randomized placement, and the BizHawk client reasserts all native area-map bits during gameplay reconciliation.
-- `retain_ability_on_hit` (bool): when true, human players (`kirby->base.unk56 < gNumHumanPlayers`) keep their current Copy Ability across all seven native non-lethal damage/knockback/grab drop paths instead of spawning an ability star. Writes `01 48 41 52` (`0x52414801`) at ROM offset `0x1006FFC` (runtime address `0x09006FFC`); the stock base-patch marker `00 48 41 52` (`0x52414800`) keeps vanilla behavior. Sleep (including Narcolepsy), Select drops, single-use abilities, Droppy's ability steal, death, CPU Kirbys, and room-transition strips stay vanilla; UFO recovery/water/palette and Sword/Master/Hammer/Parasol hurt-body animations are guarded natively. Requires no EWRAM mailbox field and works offline.
-- `random_starting_mirror` (bool): when true, the native starting exit needs its Hub Connection and the tutorial World Map chest supplies one eligible connection. Tracker schema 2 records this choice as `tracker.starting_mirror_tutorial_item`.
+- `retain_ability_on_hit` (bool): when true, human players (`kirby->base.unk56 < gNumHumanPlayers`) keep their current Copy Ability across all seven native non-lethal damage/knockback/grab drop paths instead of spawning an ability star. Writes `01 48 41 52` (`0x52414801`) at ROM offset `0x1006FFC` (runtime address `0x09006FFC`); the stock base-patch marker `00 48 41 52` (`0x52414800`) keeps vanilla behavior. Sleep (including Narcolepsy Trap), Select drops, single-use abilities, Droppy's ability steal, death, CPU Kirbys, and room-transition strips stay vanilla; UFO recovery/water/palette and Sword/Master/Hammer/Parasol hurt-body animations are guarded natively. Requires no EWRAM mailbox field and works offline.
+- `random_starting_mirror` (bool): when true, the native starting exit needs its Hub Connection and `Tutorial - Big Chest` supplies one eligible connection. Tracker schema 3 records this choice as `tracker.starting_mirror_tutorial_item`.
 - `kirby_color_catalog_version` (int): `4` enables the 65-color catalog after the client verifies the ROM extension marker `APCOL04\0` at file offset `0x1000000`. Only catalog 4 is supported. The catalog includes 14 native and 51 custom colors. Custom logical IDs still use native fallback Pink and never become paint ownership/save IDs.
 - `starting_kirby_color` (int): resolved Kirby starting color ID (`0..64` in catalog 4) after Archipelago option parsing. The ID and per-room mode are encoded into the ROM configuration; startup resolves precedence before creating Kirby.
 - `starting_kirby_color_name` (str): resolved Kirby starting color display name for logs/tracker surfaces.
 - `starting_kirby_color_randomize_on_room_transition` (bool): true when `starting_kirby_color` was configured as `random_color_per_room`. The connected BizHawk client keeps the first observed room as a baseline; each later native room-ID change chooses a different supported color, writes it to `starting_kirby_color_id`, and clears `starting_kirby_color_applied` so the payload refreshes Kirby's live OBJ and matching HUD BG palettes, including Pink. Reconnect alone does not reroll the color.
-- `no_extra_lives` (bool): when true, exclude `1 Up` filler generation and have the BizHawk client clamp the native life counter to `0` during gameplay.
+- `no_extra_lives` (bool): when true, exclude `1-Up` filler generation and have the BizHawk client clamp the native life counter to `0` during gameplay.
 - `goal_game_protocol_version` (int): `3` enables sixteen Goal Game checks with `APGOAL3\0` at ROM offset `0x1000010`; version 1 single-save prototypes must regenerate.
 - `copy_ability_room_protocol_version` (int): `2` requires the native three-file Copy Room ROM capability and authenticated ownership mailbox; prototype version `1` must regenerate.
 - `starting_copy_ability_room_access` (bool): true only when the access item was explicitly precollected; false by default.
@@ -365,6 +369,12 @@ Server → Client: ConnectionRefused | Connected
 - `locations` (dict): tracker-facing location metadata keyed by KirbyAM location key.
 - `rooms` (dict): tracker-facing room metadata keyed by room region key, exported regardless of `room_sanity` option.
 - `unique_items` (list[str]): tracker-facing list of KirbyAM unique item labels.
+- `experimental_room_transition_randomization` (int): Experimental Room Transition Randomization mode (`0=off`, `1=coupled`, `2=uncoupled`).
+- `experimental_room_transition_hub_mirrors` (bool): when true, Central Circle <-> Hub and Hub <-> Hub mirrors join the two-way shuffle pool.
+- `experimental_room_transition_bosses` (int): Boss Arena door handling (`0=keep_with_lobby`, `1=shuffle_bosses`, `2=mix_one_way`).
+- `experimental_room_transition_warp_stars` (bool): when true, one-way Warp Stars are included in the room transition shuffle.
+- `experimental_room_transition_cannons` (bool): when true, Fuse Cannons are included in the room transition shuffle.
+- `room_transitions` (optional dict): exported when `experimental_room_transition_randomization` is enabled; contains `schema`, `mode`, `coupled`, `hub_mirrors`, `bosses`, `warp_stars`, `cannons`, `portal_assignments`, and `entrance_pairs` for ROM patching, Universal Tracker passthrough, and `/entrances` validation.
 
 Minny always grants Mini:
 - Minny is excluded from randomized assignments and from the native enemy-source bitmap. The generator writes zero to its reserved ROM option word. No YAML option or slot flag changes this behavior.
@@ -373,10 +383,12 @@ Minny always grants Mini:
 
 Goal runtime behavior contract:
 - Goal mode `full_completion` reports the addressless `GOAL_100_PERCENT` event through `CLIENT_GOAL` directly after its conditions pass. Native AI10000 alone is insufficient. See [the full completion contract and acceptance limits](dev-docs/full-completion.md).
-- Goal mode `capture_the_flag` reports completion only when the client has physical proof for the selected check in this authenticated slot and the server has acknowledged that check. A check registered by collect or release without physical proof is not enough.
 - Goal mode `dark_mind` reports completion after the native Dark Mind clear signal.
-- Goal mode `defeat_any_area_boss` reports completion after the first acknowledged area-boss defeat check in `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`.
-- Goal mode `defeat_area_boss` reports completion after the selected boss-defeat target is acknowledged by the server; the client resolves the target from `goal_configured_area_boss_key`. Setting `configured_area_boss` to the literal `random` uses Archipelago's standard `Choice` randomization and still emits one concrete target.
+- Area Boss goal modes (`defeat_any_area_boss`, `defeat_area_boss`, `defeat_area_boss_count`):
+  - When `require_dark_mind` is `true` (default), `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8` are addressless locked events (not sent as `LocationChecks`), area bosses drop their native Mirror Shards, and defeating the required boss(es) causes the ROM (`.apareaboss` + `0x58000000` physical save tag) to grant all outstanding Mirror Shards (`0xFF`). The client notifies the player once when the boss objective is satisfied and sends `CLIENT_GOAL` after Dark Mind is defeated.
+  - When `require_dark_mind` is `false`, completion reports immediately after the server acknowledges the required `BOSS_DEFEAT_1 .. BOSS_DEFEAT_8` check(s); `shards` controls Mirror Shard randomization normally.
+- Goal mode `defeat_area_boss` resolves its boss target from `goal_configured_area_boss_key`. Setting `configured_area_boss` to the literal `random` uses Archipelago's standard `Choice` randomization and still emits one concrete target.
+- Goal mode `clear_goal_rooms` (`goal=6`) counts distinct server-acknowledged `GOAL_GAME_*` checks against `required_goal_rooms` (`1..16`); all 16 Goal Game checks stay in the AP pool and `require_dark_mind` is ignored.
 
 Count-goal contract (`goal=4`):
 - Count the intersection of this slot's server-acknowledged checks with the eight canonical
@@ -1017,10 +1029,10 @@ special rooms/restricted ability bodies acknowledge without moving. The AP
 transition wrapper and retail transition routine still validate the warp and
 retain the native file, ability, and health rather than loading a new save.
 
-### Narcolepsy deferral (item 3860301)
+### Narcolepsy Trap deferral (item 3860301)
 
 The client requires the ROM's `APN1` marker at ROM offset `0x0100FFC0` before
-reserving Narcolepsy. The native hook leaves the mailbox pending during
+reserving Narcolepsy Trap. The native hook leaves the mailbox pending during
 transitions, death and other incompatible states, so the normal journal and
 native acknowledgment preserve delivery order. The local player's next
 eligible grounded state (or stable, dry UFO hover) starts the stock Sleep transition, without granting
@@ -1054,7 +1066,7 @@ This preserves existing conservative transient-receipt recovery. A reset that lo
 
 ## Copy Ability Room access (issue #1002, protocol 2)
 
-**Copy Ability Room Access** (`3860500`) is one progression item replacing one
+**Copy Ability Room** (`3860500`) is one progression item replacing one
 filler. It gates only Adventure Central Circle 801 → 970. There is no new
 RoomSanity check: the optional catalog remains 263. No starting grant is added;
 explicit precollection and complete received-item history use the same permanent
@@ -1246,10 +1258,10 @@ audible as two cues.
 
 ### Random Starting Mirror
 
-With `random_starting_mirror` enabled, the tutorial World Map chest retains
+With `random_starting_mirror` enabled, `Tutorial - Big Chest` retains
 its native map unlock and also reports its original Archipelago check
 (3960209). That check holds one equally weighted, eligible Central Circle
-Hub Connection, including the new Room 1-01 Mirror - Hub Connection (3860416). An alternate
+Hub Connection, including the new `Rainbow Route Room 01 - Hub Connection` (3860416). An alternate
 connection that also requires an Area Key is ineligible while keys are enabled.
 The selected copy is locked at the chest, not added to starting inventory or
 duplicated in the pool. Without a potential pool-backed plando conflict, the
@@ -1279,7 +1291,7 @@ mask bit 16 refers to Starting Mirror only, not a native WorldMapDoor index.
 The history mask authenticates delivery, not ownership. The payload only acknowledges
 the receipt once it saves the existing authenticated native file record (WORLD word 26,
 bit 19); failed writes roll back the bit and may retry. Native load and clear abandon
-any unacknowledged offer from the previous file. The transition and decoration hooks gate only Central Circle (801) to Room 1-01
+any unacknowledged offer from the previous file. The transition and decoration hooks gate only Central Circle (801) to Rainbow Route Room 01
 (101). The lock uses the same four-piece, boards-only overlay as PR #1101
 (animation `0x294`, variant 11); the original mirror frame is unchanged. With the option off that exit and the chest's reward pool behave as
 before.

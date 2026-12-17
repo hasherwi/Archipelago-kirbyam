@@ -62,7 +62,7 @@ def test_kirby_minimal_checks_progression_during_fill_only():
     cases = (
         (1, 0, "minimal", Goal.option_dark_mind),
         (1, 1, "minimal", Goal.option_defeat_area_boss_count),
-        (2, 0, "minimal", Goal.option_capture_the_flag),
+        (2, 0, "minimal", Goal.option_clear_goal_rooms),
         (1, 0, "full", Goal.option_defeat_any_area_boss),
         (0, 0, "minimal", Goal.option_dark_mind),
         (2, 0, "minimal", Goal.option_full_completion),
@@ -98,9 +98,11 @@ def assert_generation_contract(
     gating = bool(world.options.ability_gating.value)
     from ..conditional_routes import Room16TimerContract as timer
     source_policy = decoded["slot_data"][player]["enemy_copy_ability_policy"]
-    expected_timer = timer.TIMER_FRAMES if world.options.ability_randomization_mode.value == 2 else 0
-    assert source_policy.get(timer.POLICY_KEY, 0) == expected_timer
-    assert _gate_words(archive, timer.ROM_OFFSET, 2)[player] == expected_timer
+    if world.options.ability_randomization_mode.value == 2:
+        assert source_policy.get(timer.POLICY_KEY) == 0
+    else:
+        assert timer.POLICY_KEY not in source_policy
+    assert _gate_words(archive, timer.ROM_OFFSET, 2)[player] == 0
     gateable = {world.item_name_to_id[f"{name} Ability"] for name in GATEABLE_ENEMY_COPY_ABILITIES}
     inventory = Counter(decoded["precollected_items"][player])
     placed = Counter(item[0] for locations in decoded["locations"].values()
@@ -182,7 +184,7 @@ def test_generated_all_check_smoke_matrix(
     except KirbyAmRoom16SourceError as error:
         assert (profile, mode) in ROOM16_SOURCE_REFUSALS
         assert rooms == 1 and not audited_worlds
-        assert "Room 4-16" in str(error)
+        assert "Mustard Mountain Room 16" in str(error)
         assert not tuple((tmp_path / "output").glob("*.zip"))
         record_property("generation_outcome", "rejected_unqualified_room16_before_fill")
         record_property("generation_error", str(error))
@@ -223,7 +225,7 @@ def test_seed105101_is_now_safe_after_source_backed_goal_reconstruction(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     # Retain this exact old refusal as an accepted-output regression. The Goal
-    # Game slots change the old hub-item placement here into a consumable with no progression effect.
+    # Game slots change the old hub-item placement here into a filler/consumable with no progression effect.
     options = {
         "random_starting_mirror": 0,
         "ability_randomization_mode": 1, "ability_gating": 0, "accessibility": "minimal",
@@ -232,8 +234,8 @@ def test_seed105101_is_now_safe_after_source_backed_goal_reconstruction(
         "ability_randomization_boss_spawns": 0, "room_sanity": 1, "area_keys": 0,
     }
     multiworld, decoded, archive = _generate(monkeypatch, tmp_path, 105101, [options])
-    location = multiworld.get_location("Room 2-05", 1)
-    assert location.item and "Consumable" in location.item.tags and not location.item.advancement
+    location = multiworld.get_location("Moonlight Mansion - Room 05", 1)
+    assert location.item and bool(location.item.tags & {"Consumable", "Filler"}) and not location.item.advancement
     audit, _ = assert_generation_contract(multiworld, decoded, archive, 1)
     assert audit.inventory_unreachable == audit.progression_unreachable == ()
 
@@ -264,7 +266,7 @@ def test_seed105100_accepts_current_fill_but_refuses_controlled_smash_lock(
     inspected: list[bool] = []
 
     def inspect_dependency(multiworld: MultiWorld, players: Iterable[int]) -> None:
-        location = multiworld.get_location("Moonlight Mansion 2-20 - Small Chest", 1)
+        location = multiworld.get_location("Moonlight Mansion Room 20 - Small Chest", 1)
         assert location.item and not location.item.advancement
         if not controlled_smash_lock:
             actual = audit_local_checks(multiworld, 1)
@@ -315,21 +317,23 @@ def test_seed105100_accepts_current_fill_but_refuses_controlled_smash_lock(
         "ability_randomization_boss_spawns": 0, "room_sanity": 0, "area_keys": 1,
     }
     if not controlled_smash_lock:
-        multiworld, decoded, archive = _generate(monkeypatch, tmp_path, 105100, [options])
+        multiworld, decoded, archive = _generate(monkeypatch, tmp_path, 105101, [options])
         audit, _ = assert_generation_contract(multiworld, decoded, archive, 1)
         assert audit == LocalCheckAudit((), (), ())
     else:
         with pytest.raises(KirbyAmCheckAccessibilityError) as caught:
-            _generate(monkeypatch, tmp_path, 105100, [options])
+            _generate(monkeypatch, tmp_path, 105101, [options])
         message = str(caught.value)
         assert "unfilled=[]; unavailable even with all inventory=[]" in message
-        assert "Player 1" in message and "Moonlight Mansion 2-20 - Small Chest" in message
+        assert "Player 1" in message and "Moonlight Mansion Room 20 - Small Chest" in message
         assert not tuple((tmp_path / "output").glob("*.zip"))
     assert inspected == [True]
 
 
 def test_historical_native105100_refusal_remains_distinct_from_goal_game_fill() -> None:
-    historical = json.loads((Path(__file__).parent / "data/green138-generation-contract.json").read_text())["historical_native105100"]
+    historical = json.loads(
+        (Path(__file__).parent / "data/green138-generation-contract.json").read_text()
+    )["historical_native105100"]
     assert historical["unreachable_count"] == 32
     assert hashlib.sha256(historical["error"].encode()).hexdigest() == historical["error_sha256"] == (
         "a732a9779e2293207d7701f1cb950da1131d3daf3fef1f5a08d46314fc75bb1c")

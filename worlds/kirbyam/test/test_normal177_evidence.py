@@ -31,7 +31,7 @@ def test_exact_chest_ownership_preserves_null_rule_and_separate_exit():
     assert load_json_data('locations.json')[KEY]['source_rom_offset'] == '0x008BB0BC'
     room = load_json_data('regions/rooms.json')[OWNER]
     assert room['locations'][KEY] is None
-    assert room['exits'] == {'REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE': 'can_break_block'}
+    assert room['exits'] == {'REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE': None}
     assert room['locations']['room_sanity']['location_id'] == 3961047
     assert 'traversal' not in room
 

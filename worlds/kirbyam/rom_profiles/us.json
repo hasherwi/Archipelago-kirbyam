@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "region": "usa",
+  "region": "us",
   "description": "Kirby & The Amazing Mirror (USA, Rev 0, AGB-B8KE) baseline ROM profile for native payload compilation and patching.",
   "provenance": {
     "decomp_repo": "katam",
@@ -30,7 +30,7 @@
       "full_completion_info": "0x09000018",
       "receipt_cue_info": "0x09000020",
       "receipt_visual_info": "0x09000028",
-      "boss_flag_config": "0x09006FF4",
+      "area_boss_goal_config": "0x09006FF4",
       "candy912_config": "0x09006FF8",
       "retain_ability_config": "0x09006FFC",
       "shard_anim_table": "0x09007000",
@@ -41,7 +41,7 @@
       "world_statue_logo": "0x0900ED10",
       "world_statue_config": "0x0900EE00",
       "reward_art_config": "0x0900F000",
-      "room_rando_config": "0x0900FB00",
+      "room_rando_config": "0x0900FF90",
       "visit_room_art_config": "0x0900FFBC",
       "narcolepsy_info": "0x0900FFC0",
       "random_teleport_info": "0x0900FFC4",
@@ -65,7 +65,8 @@
     "visual_mailbox": "0x0203B1E0",
     "progress_restore": "0x0203B1F0",
     "receipt_mailbox": "0x0203B200",
-    "perf_cache": "0x0203B280"
+    "perf_cache": "0x0203B280",
+    "title_badge_state": "0x0203B480"
   },
   "ram_native": {
     "ewram": {
@@ -390,6 +391,11 @@
         "symbol": "ap_title_badge_destroy"
       }
     ],
+    "title_badge_ready": {
+      "offset": "0x04",
+      "mask": "0xFFFFFFFF",
+      "invert": false
+    },
     "copy_room_native_calls": [
       {
         "native_function": "save_load_section",

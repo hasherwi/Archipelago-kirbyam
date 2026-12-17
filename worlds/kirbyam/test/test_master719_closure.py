@@ -16,6 +16,7 @@ from Fill import FillError
 from .. import KirbyAmWorld
 from ..area_keys import dimension_mirror_entrance_names
 from ..check_accessibility import KirbyAmCheckAccessibilityError, validate_all_checks
+from ..data import format_entrance_label, format_region_label
 from ..locations import KirbyAmLocation
 from ..master_source import CARROT_HUB, CARROT_KEY, CENTRAL_REGION, CENTRAL_RETURN_EVENT, RAINBOW_WEST_HUB
 from ..rules import (
@@ -53,7 +54,8 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
             *, goal: int = 1, shards: int = 2, accessibility: str = 'minimal', source_mode: int = 2,
             statues: bool = False, early: str | None = None, cycle: str | None = None,
             missing_shard: bool = False, duplicate_shard: bool = False, dimension: bool = True,
-            dmk: bool = True, central: bool = True, keys: bool = True, players: int = 1) -> ClosureFixture:
+            dmk: bool = True, central: bool = True, keys: bool = True, players: int = 1,
+            advanced_logic: bool = False) -> ClosureFixture:
     """Keep production rules/vanilla placements; replace unrelated topology only.
 
     Vanilla shards come from create_items' real locked boss locations. Shuffled
@@ -68,8 +70,10 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
     overrides = {'goal': goal, 'shards': shards, 'accessibility': accessibility,
                  # Early setup must use a supported option combination. The isolated
                  # resolver below supplies the exact source policy under test.
+                 # Preserve legacy boss-shard closure checks with require_dark_mind=False.
                  'ability_randomization_mode': 0, 'ability_randomization_statues': False,
-                 'area_keys': keys,
+                 'area_keys': keys, 'advanced_logic': advanced_logic,
+                 'require_dark_mind': False,
                  'required_area_bosses': 1}
     for name, cls in KirbyAmWorld.options_dataclass.type_hints.items():
         setattr(args, name, {player: cls.from_any(overrides.get(name, cls.default)) for player in mw.player_ids})
@@ -89,7 +93,7 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
     world.create_regions()
     world.create_items()
     world.set_rules()
-    target = mw.get_entrance(f'{OWNER} -> {LOWER}', 1)
+    target = mw.get_entrance(format_entrance_label(OWNER, LOWER), 1)
     target_rule = target.access_rule
     dimension_rule = mw.get_entrance(dimension_mirror_entrance_names()[0], 1).access_rule
     event = mw.get_location(CENTRAL_RETURN_EVENT, 1)
@@ -109,8 +113,8 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
     # No automatic permission, hub, key, shard or modeled event starts.
     mw.precollected_items[1].clear()
     menu = mw.get_region('Menu', 1)
-    owner = mw.get_region(OWNER, 1)
-    lower = mw.get_region(LOWER, 1)
+    owner = mw.get_region(format_region_label(OWNER), 1)
+    lower = mw.get_region(format_region_label(LOWER), 1)
     connected = set()
 
     def connect(region: Region, rule: Callable[[CollectionState], bool] | None = None) -> None:
@@ -119,11 +123,11 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
             connected.add(region.name)
 
     if central:
-        connect(mw.get_region(CENTRAL_REGION, 1))
+        connect(mw.get_region(format_region_label(CENTRAL_REGION), 1))
     connect(owner)
     if early:
-        connect(mw.get_region(EARLY_SOURCE, 1))
-    connect(mw.get_region(DIMENSION, 1), lambda state: dimension and dimension_rule(state))
+        connect(mw.get_region(format_region_label(EARLY_SOURCE), 1))
+    connect(mw.get_region(format_region_label(DIMENSION), 1), lambda state: dimension and dimension_rule(state))
     mw.get_location(_DMK_DIMENSION_MIRROR_EVENT, 1).access_rule = lambda state: dmk
     # Goal location parent access is independent of clear availability.
     for goal_location in goal_locations:
@@ -171,7 +175,7 @@ def fixture(  # noqa: C901 - one explicit isolated-world dependency matrix
         put(f'Carrier {carrier}', carrier, lower if cycle == carrier else menu)
     if early:
         put('Early ability permission', f'{early} Ability')
-    put('Lower target check', '1 Up', lower)
+    put('Lower target check', '1-Up', lower)
     return ClosureFixture(world, target, event)
 
 
@@ -270,10 +274,15 @@ def test_minimal_goal_semantics_do_not_disable_final_placed_check_guard(
 @pytest.mark.parametrize('mode,statues', [(0, False), (1, False), (1, True), (2, False), (2, True)])
 @pytest.mark.parametrize('cycle', [None, 'shard'])
 def test_ordinary_source_policy_does_not_change_clear_fixed_point(mode: int, statues: bool, cycle: str | None) -> None:
-    f = fixture(source_mode=mode, statues=statues, cycle=cycle)
+    f = fixture(source_mode=mode, statues=statues, cycle=cycle, advanced_logic=(mode == 0))
     state = f.sweep()
     assert state.has(CENTRAL_RETURN_EVENT, 1) == (cycle is None)
     assert f.target.can_reach(state) == (cycle is None)
+    if mode == 0 and cycle is None:
+        std_f = fixture(source_mode=0, statues=False, cycle=None, advanced_logic=False)
+        std_state = std_f.sweep()
+        assert std_state.has(CENTRAL_RETURN_EVENT, 1)
+        assert not std_f.target.can_reach(std_state)
 
 
 def test_hypothetical_source_feasibility_never_populates_actual_collection_state() -> None:
@@ -324,7 +333,7 @@ def test_remote_carrier_delivery_closes_only_without_cross_player_cycle(independ
     remote.locations.append(delivery)
     delivery.place_locked_item(f.world.create_item(CARROT_KEY))
     delivery.access_rule = lambda state: independent_delivery or state.has('Moonlight Mansion - Area Key', 2)
-    lower = mw.get_region(LOWER, 1)
+    lower = mw.get_region(format_region_label(LOWER), 1)
     precursor = KirbyAmLocation(1, 'Remote precursor behind target', 9000101, lower)
     lower.locations.append(precursor)
     precursor.place_locked_item(mw.worlds[2].create_item('Moonlight Mansion - Area Key'))
@@ -356,7 +365,7 @@ def test_master_available_after_dark_mind_before_full_completion():
     full_goal = _GOAL_LOCATION_LABELS[Goal.option_full_completion]
     not_defeated = fixture(goal=Goal.option_full_completion, dmk=False)
     before = not_defeated.sweep()
-    assert before.can_reach_region(DIMENSION, 1)
+    assert before.can_reach_region(format_region_label(DIMENSION), 1)
     assert all(before.has(name, 1) for name in _SHARD_ITEM_LABELS)
     assert not before.has(_DMK_DIMENSION_MIRROR_EVENT, 1)
     assert not before.has(CENTRAL_RETURN_EVENT, 1)

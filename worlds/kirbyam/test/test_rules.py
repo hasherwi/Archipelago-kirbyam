@@ -16,6 +16,7 @@ from ..area_keys import (
     area_key_entrance_area_ids,
     dimension_mirror_entrance_names,
 )
+from ..data import format_entrance_key, format_entrance_label, format_region_label
 from ..options import ConfiguredAreaBoss, Goal
 from ..rules import (
     ABILITY_GATE_RULES,
@@ -192,6 +193,7 @@ def test_configured_area_boss_framework_random_resolves_to_concrete_boss() -> No
 
 def test_any_area_boss_goal_requires_goal_event_and_event_reaches_after_any_boss() -> None:
     world = _FakeWorld(Goal.option_defeat_any_area_boss)
+    world.options.require_dark_mind = SimpleNamespace(value=False)
     set_rules(world)
 
     completion_fn = _get_completion_fn(world)
@@ -201,12 +203,13 @@ def test_any_area_boss_goal_requires_goal_event_and_event_reaches_after_any_boss
     goal_location = world.multiworld.get_location("Defeat Any Area Boss", world.player)
     assert not goal_location.access_rule(_FakeState())
     assert goal_location.access_rule(
-        _FakeState(reachable_locations={"Olive Ocean - Boss Defeat"})
+        _FakeState(reachable_locations={"Defeat Gobbler"})
     )
 
 
 def test_area_boss_goal_requires_goal_event_and_selected_boss_access() -> None:
     world = _FakeWorld(Goal.option_defeat_area_boss)
+    world.options.require_dark_mind = SimpleNamespace(value=False)
     world._resolved_configured_area_boss_goal_key = "BOSS_DEFEAT_3"
     set_rules(world)
 
@@ -216,10 +219,10 @@ def test_area_boss_goal_requires_goal_event_and_selected_boss_access() -> None:
 
     goal_location = world.multiworld.get_location("Defeat Area Boss", world.player)
     assert not goal_location.access_rule(
-        _FakeState(reachable_locations={"Mustard Mountain - Boss Defeat"})
+        _FakeState(reachable_locations={"Defeat Kracko"})
     )
     assert goal_location.access_rule(
-        _FakeState(reachable_locations={"Candy Constellation - Boss Defeat"})
+        _FakeState(reachable_locations={"Defeat Master Hand and Crazy Hand"})
     )
 
 
@@ -254,7 +257,9 @@ def test_set_rules_applies_shard_gate_to_dimension_mirror_and_goal_events() -> N
         set_rules(world)
 
     applied_names = [call.args[0].name for call in mock_add_rule.call_args_list]
-    assert "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_DIMENSION_MIRROR/MAIN" in applied_names
+    assert format_entrance_label(
+        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_DIMENSION_MIRROR/MAIN"
+    ) in applied_names
     assert "Defeat Dark Mind" in [call.args[0].name for call in mock_set_rule.call_args_list]
 
 
@@ -263,7 +268,7 @@ def test_area_key_rules_use_directed_destination_area_for_native_edges() -> None
     set_rules(world)
 
     cabbage_to_olive = world.multiworld.get_entrance(
-        "REGION_CABBAGE_CAVERN/ROOM_3_HUB_1 -> REGION_OLIVE_OCEAN/ROOM_6_01",
+        format_entrance_label("REGION_CABBAGE_CAVERN/ROOM_3_HUB_1", "REGION_OLIVE_OCEAN/ROOM_6_01"),
         world.player,
     )
     assert not cabbage_to_olive.access_rule(_FakeState())
@@ -275,7 +280,7 @@ def test_area_key_rules_use_directed_destination_area_for_native_edges() -> None
     )
 
     olive_to_cabbage = world.multiworld.get_entrance(
-        "REGION_OLIVE_OCEAN/ROOM_6_01 -> REGION_CABBAGE_CAVERN/ROOM_3_HUB_1",
+        format_entrance_label("REGION_OLIVE_OCEAN/ROOM_6_01", "REGION_CABBAGE_CAVERN/ROOM_3_HUB_1"),
         world.player,
     )
     assert not olive_to_cabbage.access_rule(
@@ -290,7 +295,7 @@ def test_area_key_rules_gate_room_edges_but_leave_rainbow_route_returns_free() -
     world = _FakeWorld(Goal.option_dark_mind)
     set_rules(world)
 
-    room_entrance_name = "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04"
+    room_entrance_name = format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER", "REGION_CABBAGE_CAVERN/ROOM_3_04")
     destination_area_id = area_key_entrance_area_ids()[room_entrance_name]
     room_entrance = world.multiworld.get_entrance(room_entrance_name, world.player)
     assert not room_entrance.access_rule(_FakeState())
@@ -299,7 +304,7 @@ def test_area_key_rules_gate_room_edges_but_leave_rainbow_route_returns_free() -
     )
 
     return_to_rainbow_route = world.multiworld.get_entrance(
-        "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1 -> REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE",
+        format_entrance_label("REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1", "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"),
         world.player,
     )
     assert return_to_rainbow_route.access_rule(_FakeState())
@@ -308,7 +313,7 @@ def test_area_key_rules_gate_room_edges_but_leave_rainbow_route_returns_free() -
 def test_area_key_rule_composes_with_an_existing_entrance_requirement() -> None:
     world = _FakeWorld(Goal.option_dark_mind)
     entrance = world.multiworld.get_entrance(
-        "REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04",
+        format_entrance_label("REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER", "REGION_CABBAGE_CAVERN/ROOM_3_04"),
         world.player,
     )
     entrance.access_rule = lambda state: state.has("Existing traversal requirement", world.player)
@@ -343,8 +348,11 @@ def test_every_dimension_mirror_ingress_preserves_the_all_shards_gate() -> None:
     set_rules(world)
 
     entrance_names = dimension_mirror_entrance_names()
-    assert "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_DIMENSION_MIRROR/MAIN" in entrance_names
-    assert entrance_names == ("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE -> REGION_DIMENSION_MIRROR/MAIN",)
+    expected_dim_entrance = format_entrance_label(
+        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE", "REGION_DIMENSION_MIRROR/MAIN"
+    )
+    assert expected_dim_entrance in entrance_names
+    assert entrance_names == (expected_dim_entrance,)
     for entrance_name in entrance_names:
         entrance = world.multiworld.get_entrance(entrance_name, world.player)
         assert not entrance.access_rule(_FakeState()), entrance_name
@@ -616,7 +624,7 @@ def test_compact_room_requirements_enforce_lever_wall_items_and_compose() -> Non
     assert not evaluate_room_logic_requirement(requirement, _FakeState(), 1)
     assert evaluate_room_logic_requirement(
         requirement,
-        _FakeState({"Moonlight Mansion 2-11 - Lever Wall"}),
+        _FakeState({"Moonlight Mansion Room 11 - Lever Wall"}),
         1,
     )
 
@@ -654,21 +662,21 @@ def test_set_rules_applies_item_gates_to_physical_entrances() -> None:
     with patch("worlds.kirbyam.rules.add_rule") as mock_add_rule:
         set_rules(world)
 
-    rules_by_entrance = {
-        call.args[0].name: call.args[1]
-        for call in mock_add_rule.call_args_list
-        if hasattr(call.args[0], "name")
-    }
+    rules_by_entrance: dict[str, list[Any]] = {}
+    for call in mock_add_rule.call_args_list:
+        if hasattr(call.args[0], "name"):
+            rules_by_entrance.setdefault(call.args[0].name, []).append(call.args[1])
     checked = 0
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
             if not isinstance(requirement, dict) or "item" not in requirement:
                 continue
-            entrance_name = f"{source_name} -> {destination_name}"
-            rule = rules_by_entrance[entrance_name]
+            entrance_name = format_entrance_label(source_name, destination_name)
             item_label = requirement["item"]
-            assert not rule(_FakeState())
-            assert rule(_FakeState({item_label}))
+            assert any(
+                not rule(_FakeState()) and rule(_FakeState({item_label}))
+                for rule in rules_by_entrance[entrance_name]
+            )
             checked += 1
 
     assert checked >= 20
@@ -727,11 +735,11 @@ def test_collection_state_gates_hub_shortcuts_and_preserves_overland_routes() ->
             "Radish Ruins - Hub Connection",
     }
 
-    for entrance_name, item_name in gated_edges.items():
-        entrance = multiworld.get_entrance(entrance_name, 1)
-        assert not entrance.access_rule(state), entrance_name
+    for edge_key, item_name in gated_edges.items():
+        entrance = multiworld.get_entrance(format_entrance_key(edge_key), 1)
+        assert not entrance.access_rule(state), edge_key
         state.add_item(item_name, 1)
-        assert entrance.access_rule(state), entrance_name
+        assert entrance.access_rule(state), edge_key
         state.remove_item(item_name, 1)
 
     # Isolate hub ownership from the now-installed source/ability route rules.
@@ -742,13 +750,15 @@ def test_collection_state_gates_hub_shortcuts_and_preserves_overland_routes() ->
             state.add_item(item.label, 1)
     # Moonlight overland is available with no hubs. Candy needs an upstream
     # route under the real source rules, but not its own destination shortcut.
-    assert state.can_reach("REGION_MOONLIGHT_MANSION/ROOM_2_HUB", "Region", 1)
-    assert not state.can_reach("REGION_CANDY_CONSTELLATION/ROOM_9_HUB", "Region", 1)
+    assert state.can_reach(format_region_label("REGION_MOONLIGHT_MANSION/ROOM_2_HUB"), "Region", 1)
+    assert not state.can_reach(format_region_label("REGION_CANDY_CONSTELLATION/ROOM_9_HUB"), "Region", 1)
     state.collect(multiworld.worlds[1].create_item("Rainbow Route West - Hub Connection"))
-    assert state.can_reach("REGION_CANDY_CONSTELLATION/ROOM_9_HUB", "Region", 1)
+    assert state.can_reach(format_region_label("REGION_CANDY_CONSTELLATION/ROOM_9_HUB"), "Region", 1)
     direct = multiworld.get_entrance(
-        "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS -> "
-        "REGION_CANDY_CONSTELLATION/ROOM_9_HUB", 1)
+        format_entrance_label(
+            "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE_UPPER_PLATFORMS",
+            "REGION_CANDY_CONSTELLATION/ROOM_9_HUB",
+        ), 1)
     assert not direct.access_rule(state)
 
 
@@ -910,22 +920,36 @@ def test_stake_breaking_abilities_are_shared_and_expected() -> None:
 def test_stake_gated_transitions_include_candy_one_way_gate() -> None:
     stake_entrances = set(get_stake_gated_transition_entrance_names())
 
-    assert "REGION_CANDY_CONSTELLATION/ROOM_9_06 -> REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1" in stake_entrances
-    assert "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1 -> REGION_CANDY_CONSTELLATION/ROOM_9_06" not in stake_entrances
+    assert format_entrance_label(
+        "REGION_CANDY_CONSTELLATION/ROOM_9_06", "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1"
+    ) in stake_entrances
+    assert format_entrance_label(
+        "REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_1", "REGION_CANDY_CONSTELLATION/ROOM_9_06"
+    ) not in stake_entrances
 
 
 def test_stake_gated_transitions_cover_cross_region_stake_rooms() -> None:
     stake_entrances = set(get_stake_gated_transition_entrance_names())
 
-    assert "REGION_CABBAGE_CAVERN/ROOM_3_13 -> REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER" in stake_entrances
-    assert "REGION_CABBAGE_CAVERN/ROOM_3_14 -> REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY" in stake_entrances
-    assert "REGION_RADISH_RUINS/ROOM_8_03 -> REGION_RADISH_RUINS/ROOM_8_CHEST_1" in stake_entrances
-    assert "REGION_CANDY_CONSTELLATION/ROOM_9_08 -> REGION_CANDY_CONSTELLATION/ROOM_9_09" in stake_entrances
+    assert format_entrance_label(
+        "REGION_CABBAGE_CAVERN/ROOM_3_13", "REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER"
+    ) in stake_entrances
+    assert format_entrance_label(
+        "REGION_CABBAGE_CAVERN/ROOM_3_14", "REGION_CABBAGE_CAVERN/ROOM_3_15_LOWER_ENTRY"
+    ) in stake_entrances
+    assert format_entrance_label(
+        "REGION_RADISH_RUINS/ROOM_8_03", "REGION_RADISH_RUINS/ROOM_8_CHEST_1"
+    ) in stake_entrances
+    assert format_entrance_label(
+        "REGION_CANDY_CONSTELLATION/ROOM_9_08", "REGION_CANDY_CONSTELLATION/ROOM_9_09"
+    ) in stake_entrances
     # Olive gates the chest itself, not an obsolete 6-15 -> chest-room edge.
     from ..data import data
     assert data.regions["REGION_OLIVE_OCEAN/ROOM_6_CHEST_2"].location_requirements[
         "MAJOR_CHEST_OLIVE_OCEAN"] == "can_pound_pegs"
-    assert "REGION_RAINBOW_ROUTE/ROOM_1_HUB_3 -> REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1" not in stake_entrances
+    assert format_entrance_label(
+        "REGION_RAINBOW_ROUTE/ROOM_1_HUB_3", "REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1"
+    ) not in stake_entrances
 
 
 def test_stake_gated_transitions_come_from_room_exit_requirements() -> None:
@@ -940,7 +964,7 @@ def test_stake_gated_transitions_come_from_room_exit_requirements() -> None:
         _exits, requirements = normalize_region_exits(source_room, room_data)
         for destination_room, requirement in requirements.items():
             if requirement in ("CanPoundPegs", "can_pound_pegs"):
-                annotated.add(f"{source_room} -> {destination_room}")
+                annotated.add(format_entrance_label(source_room, destination_room))
 
     assert annotated
     assert set(get_stake_gated_transition_entrance_names()) == annotated
@@ -966,10 +990,10 @@ def test_lever_rooms_define_four_lever_events() -> None:
 
     rooms = load_json_data("regions/rooms.json")
 
-    assert "Activate Lever - Moonlight Mansion 2-11" in rooms["REGION_MOONLIGHT_MANSION/ROOM_2_11"]["events"]
-    assert "Activate Lever - Carrot Castle 5-05" in rooms["REGION_CARROT_CASTLE/ROOM_5_05"]["events"]
-    assert "Activate Lever - Olive Ocean 6-13" in rooms["REGION_OLIVE_OCEAN/ROOM_6_13"]["events"]
-    assert "Activate Lever - Radish Ruins 8-12" in rooms["REGION_RADISH_RUINS/ROOM_8_12"]["events"]
+    assert "Activate Lever - Moonlight Mansion Room 11" in rooms["REGION_MOONLIGHT_MANSION/ROOM_2_11"]["events"]
+    assert "Activate Lever - Carrot Castle Room 05" in rooms["REGION_CARROT_CASTLE/ROOM_5_05"]["events"]
+    assert "Activate Lever - Olive Ocean Room 13" in rooms["REGION_OLIVE_OCEAN/ROOM_6_13"]["events"]
+    assert "Activate Lever - Radish Ruins Room 12" in rooms["REGION_RADISH_RUINS/ROOM_8_12"]["events"]
 
 
 def test_hub_switch_locations_have_matching_big_switch_events() -> None:
@@ -1016,10 +1040,10 @@ def test_lever_locations_have_matching_lever_events() -> None:
     locations = load_json_data("locations.json")
 
     expected_events_by_lever_location = {
-        "LEVER_MOONLIGHT_MANSION_2_11": "Activate Lever - Moonlight Mansion 2-11",
-        "LEVER_CARROT_CASTLE_5_12": "Activate Lever - Carrot Castle 5-05",
-        "LEVER_OLIVE_OCEAN_6_13": "Activate Lever - Olive Ocean 6-13",
-        "LEVER_RADISH_RUINS_8_12": "Activate Lever - Radish Ruins 8-12",
+        "LEVER_MOONLIGHT_MANSION_2_11": "Activate Lever - Moonlight Mansion Room 11",
+        "LEVER_CARROT_CASTLE_5_12": "Activate Lever - Carrot Castle Room 05",
+        "LEVER_OLIVE_OCEAN_6_13": "Activate Lever - Olive Ocean Room 13",
+        "LEVER_RADISH_RUINS_8_12": "Activate Lever - Radish Ruins Room 12",
     }
 
     for lever_key, expected_event in expected_events_by_lever_location.items():

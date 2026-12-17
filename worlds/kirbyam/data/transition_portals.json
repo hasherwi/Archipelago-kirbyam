@@ -2,6 +2,13 @@
   "schema": 1,
   "rom_sha1": "274b102b6d940f46861a92b4e65f89a51815c12c",
   "eu_sha1": "6f478a455383a2a12378f292581dfd7300300700",
+  "verified_rom_sha1s": {
+    "us": "274b102b6d940f46861a92b4e65f89a51815c12c",
+    "eu": "6f478a455383a2a12378f292581dfd7300300700",
+    "eu-vc": "d740b50e4b363b902f7cf3831b08c306e12ea9c7",
+    "jp-rev1": "75c95413eb5bb98e8e2549bcebcf590a0ce75c8b",
+    "us-vc": "a7b758c2abf4f0ef722922eab4d394a1579b52e8"
+  },
   "portals": [
     {
       "portal_id": "P_101_106",
@@ -3433,7 +3440,7 @@
         "REGION_RAINBOW_ROUTE/ROOM_1_17"
       ],
       "vanilla_dest_native_room": 173,
-      "vanilla_dest_region": "REGION_RAINBOW_ROUTE/ROOM_1_18",
+      "vanilla_dest_region": "REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER",
       "trigger_tiles": [
         [
           1,

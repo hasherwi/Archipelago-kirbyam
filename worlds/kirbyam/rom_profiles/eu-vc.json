@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "region": "eu-vc",
+  "inherits": "eu",
+  "description": "Kirby & The Amazing Mirror (Europe, En/Fr/De/Es/It, Virtual Console, AGB-B8KP) ROM profile inheriting EU layout.",
+  "provenance": {
+    "crc32": "7C74487C",
+    "md5": "0C3D24B790A8212C779C85DE3CDE98A5",
+    "sha1": "d740b50e4b363b902f7cf3831b08c306e12ea9c7",
+    "sha256": "f31427d1702f4e3bbacba61782101d873fe335116a6d2f931324aa471fc718e4"
+  }
+}

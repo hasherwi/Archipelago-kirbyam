@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import bz2
+import hashlib
 import json
 import os
 import re
@@ -33,7 +34,7 @@ from typing import Any, cast
 DEFAULT_WORLD_NAME = "kirbyam"
 KIRBY_GAME_NAME = "Kirby & The Amazing Mirror"
 DEFAULT_APCONTAINER_VERSION = 7
-DEFAULT_ROM_REGION = "usa"
+DEFAULT_ROM_REGION = "us"
 _REGION_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
@@ -80,8 +81,8 @@ def load_json(path: Path) -> dict[str, Any]:
 def discover_rom_regions(world_root: Path) -> tuple[str, ...]:
     """Return supported ROM regions ordered with ``DEFAULT_ROM_REGION`` last.
 
-    Leaving ``usa`` last guarantees that rebuilding every region sequentially
-    via ``patch_rom.py`` restores the checked-in ``usa`` generated payload
+    Leaving ``us`` last guarantees that rebuilding every region sequentially
+    via ``patch_rom.py`` restores the checked-in ``us`` generated payload
     headers at the end of the run.
     """
     profiles_dir = world_root / "rom_profiles"
@@ -98,37 +99,149 @@ def discover_rom_regions(world_root: Path) -> tuple[str, ...]:
     return tuple(regions)
 
 
+def _read_profile_json(profiles_dir: Path, region: str) -> dict[str, Any] | None:
+    profile_path = profiles_dir / f"{region}.json"
+    if not profile_path.is_file():
+        return None
+    try:
+        payload = json.loads(profile_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _resolve_profile_game_code(profiles_dir: Path, region: str) -> str | None:
+    current: str | None = region
+    seen: set[str] = set()
+    while current is not None and current not in seen:
+        seen.add(current)
+        payload = _read_profile_json(profiles_dir, current)
+        if payload is None:
+            return None
+        provenance = payload.get("provenance")
+        code = provenance.get("game_code") if isinstance(provenance, dict) else None
+        if isinstance(code, str) and len(code) == 4:
+            return code
+        parent = payload.get("inherits")
+        current = parent.strip().lower() if isinstance(parent, str) and parent.strip() else None
+    return None
+
+
 def _region_game_codes(world_root: Path, regions: Sequence[str]) -> dict[str, str]:
     profiles_dir = world_root / "rom_profiles"
     mapping: dict[str, str] = {}
     for region in regions:
-        profile_path = profiles_dir / f"{region}.json"
-        if not profile_path.is_file():
-            continue
-        try:
-            payload = json.loads(profile_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        provenance = payload.get("provenance") if isinstance(payload, dict) else None
-        code = provenance.get("game_code") if isinstance(provenance, dict) else None
-        if isinstance(code, str) and len(code) == 4:
+        code = _resolve_profile_game_code(profiles_dir, region)
+        if code is not None and code not in mapping:
             mapping[code] = region
     return mapping
 
 
-def _detect_rom_region(rom_path: Path, game_code_to_region: Mapping[str, str]) -> str | None:
+def _resolve_profile_software_version(profiles_dir: Path, region: str) -> int | None:
+    current: str | None = region
+    seen: set[str] = set()
+    while current is not None and current not in seen:
+        seen.add(current)
+        payload = _read_profile_json(profiles_dir, current)
+        if payload is None:
+            return None
+        provenance = payload.get("provenance")
+        version = provenance.get("software_version") if isinstance(provenance, dict) else None
+        if isinstance(version, int) and not isinstance(version, bool):
+            return version
+        parent = payload.get("inherits")
+        current = parent.strip().lower() if isinstance(parent, str) and parent.strip() else None
+    return None
+
+
+def _region_software_versions(
+    world_root: Path, regions: Sequence[str]
+) -> dict[str, int]:
+    profiles_dir = world_root / "rom_profiles"
+    versions: dict[str, int] = {}
+    for region in regions:
+        version = _resolve_profile_software_version(profiles_dir, region)
+        if version is not None:
+            versions[region] = version
+    return versions
+
+
+def _region_identities(
+    world_root: Path, regions: Sequence[str]
+) -> tuple[dict[str, str], dict[str, list[str]]]:
+    profiles_dir = world_root / "rom_profiles"
+    md5_to_region: dict[str, str] = {}
+    code_to_regions: dict[str, list[str]] = {}
+    for region in regions:
+        payload = _read_profile_json(profiles_dir, region)
+        if payload is None:
+            continue
+        provenance = payload.get("provenance")
+        if isinstance(provenance, dict):
+            md5 = provenance.get("md5")
+            if isinstance(md5, str) and md5.strip():
+                md5_to_region[md5.strip().lower()] = region
+        code = _resolve_profile_game_code(profiles_dir, region)
+        if code is not None:
+            code_to_regions.setdefault(code, []).append(region)
+    return md5_to_region, code_to_regions
+
+
+def _detect_rom_region(
+    rom_path: Path,
+    game_code_to_region: Mapping[str, str],
+    md5_to_region: Mapping[str, str] | None = None,
+) -> str | None:
     try:
-        with rom_path.open("rb") as f:
-            header = f.read(0xB0)
+        data = rom_path.read_bytes()
     except OSError:
         return None
-    if len(header) < 0xB0:
+    if md5_to_region:
+        matched = md5_to_region.get(hashlib.md5(data).hexdigest().lower())
+        if matched is not None:
+            return matched
+    if len(data) < 0xB0:
         return None
     try:
-        code = header[0xAC:0xB0].decode("ascii")
+        code = data[0xAC:0xB0].decode("ascii")
     except UnicodeDecodeError:
         return None
     return game_code_to_region.get(code)
+
+
+def _detect_rom_region_for_targets(
+    rom_path: Path,
+    md5_to_region: Mapping[str, str],
+    code_to_regions: Mapping[str, Sequence[str]],
+    target_regions: Sequence[str],
+    software_versions: Mapping[str, int] | None = None,
+) -> str | None:
+    try:
+        data = rom_path.read_bytes()
+    except OSError:
+        return None
+    matched = md5_to_region.get(hashlib.md5(data).hexdigest().lower())
+    if matched is not None:
+        return matched
+    if len(data) < 0xB0:
+        return None
+    try:
+        code = data[0xAC:0xB0].decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    candidates = list(code_to_regions.get(code, ()))
+    if software_versions and len(data) > 0xBC:
+        header_version = data[0xBC]
+        candidates = [
+            region for region in candidates
+            if region not in software_versions or software_versions[region] == header_version
+        ]
+    in_target = [region for region in candidates if region in target_regions]
+    if len(in_target) == 1:
+        return in_target[0]
+    if not in_target and len(candidates) == 1:
+        return candidates[0]
+    return None
 
 
 def run_patch_rom(
@@ -221,8 +334,8 @@ _REQUIRED_PACKAGE_PATHS = (
     "__init__.py",
     "ability_randomization.py",
     "ability_source_inventory.py",
+    "area_boss_goal.py",
     "area_keys.py",
-    "capture_the_flag.py",
     "check_accessibility.py",
     "client.py",
     "client_types.py",
@@ -232,6 +345,7 @@ _REQUIRED_PACKAGE_PATHS = (
     "conditional_routes.py",
     "copy_room_protocol.py",
     "data.py",
+    "dynamic_traversal.py",
     "enemy_ability_data.py",
     "enemy_ability_runtime_patch.py",
     "enemy_health_scaling.py",
@@ -266,6 +380,8 @@ _REQUIRED_PACKAGE_PATHS = (
     "reward_art_types.py",
     "rom.py",
     "rom_profile.py",
+    "room_randomizer.py",
+    "room_transition_rom.py",
     "rules.py",
     "runtime_session.py",
     "sanity_check.py",
@@ -274,15 +390,17 @@ _REQUIRED_PACKAGE_PATHS = (
     "traversal.py",
     "traversal_data.py",
     "traversal_rules.py",
-    "util.py",
     "vitality.py",
     "wheel_traversal.py",
     "archipelago.json",
     "LICENSE",
     "CHANGELOG.md",
     "AI_DISCLOSURE.md",
-    "data/base_patch_usa.bsdiff4",
+    "data/base_patch_us.bsdiff4",
     "data/base_patch_eu.bsdiff4",
+    "data/base_patch_us-vc.bsdiff4",
+    "data/base_patch_eu-vc.bsdiff4",
+    "data/base_patch_jp-rev1.bsdiff4",
     "data/abilities.json",
     "data/ability_source_inventory.json",
     "data/addresses.json",
@@ -291,28 +409,26 @@ _REQUIRED_PACKAGE_PATHS = (
     "data/deathlink_flavor_text.json",
     "data/enemies.json",
     "data/full_completion.json",
-    "data/goal_game_doors.json",
     "data/goal_logic.json",
-    "data/hub_switch_contract.json",
-    "data/item_id_reservations.json",
     "data/item_pool_policy.json",
     "data/items.json",
     "data/locations.json",
-    "data/minor_chest_manifest.json",
     "data/mirror_access.json",
-    "data/native_address_policy.json",
     "data/phone_logic.json",
     "data/phone_return.json",
     "data/regions/areas.json",
     "data/regions/rooms.json",
-    "rom_profiles/usa.json",
+    "rom_profiles/us.json",
     "rom_profiles/eu.json",
+    "rom_profiles/us-vc.json",
+    "rom_profiles/eu-vc.json",
+    "rom_profiles/jp-rev1.json",
     "data/room_requirements.json",
+    "data/transition_portals.json",
     "data/traversal_capabilities.json",
     "data/traversal_source_scopes.json",
     "docs/en_Kirby & The Amazing Mirror.md",
     "docs/setup_en.md",
-    "docs/color-palettes.md",
     "docs/universal-tracker.md",
     "mgba/connector_bizhawkclient_mgba.lua",
     "mgba/LICENSE.bhc-substitutes",
@@ -332,40 +448,6 @@ def _package_file_is_usable(world_root: Path, path: Path) -> bool:
                    for part in (relative, *relative.parents)) and path.is_file()
 
 
-# The gallery uses inline links and images with optional Markdown titles. Fail
-# closed on other local PNG reference syntax rather than forgetting to ship it.
-_GALLERY_INLINE_LINK = re.compile(
-    r"""\]\s*\(\s*(?P<target><[^<>\r\n]+>|[^\s()<>]+)"""
-    r"""(?:\s+(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\([^()\r\n]*\)))?\s*\)"""
-)
-_GALLERY_PNG_SUFFIX = re.compile(r"\.png(?:[?#]|$)", re.IGNORECASE)
-_UNSUPPORTED_PNG_LINK = re.compile(
-    r"""(?:\]\s*\(|^\s*\[[^\]\r\n]+\]:|(?:src|href)\s*=|<)\s*[^\r\n]*\.png\b""",
-    re.IGNORECASE | re.MULTILINE,
-)
-_PALETTE_IMAGE_NAME = re.compile(r"color-palettes?-[\w-]+\.png")
-
-
-def _gallery_image_names(gallery: str) -> set[str]:
-    images: set[str] = set()
-
-    def collect(match: re.Match[str]) -> str:
-        target = match["target"].removeprefix("<").removesuffix(">")
-        if _GALLERY_PNG_SUFFIX.search(target) and not target.startswith(("https://", "http://", "//")):
-            filename = target.removeprefix("./")
-            if not _PALETTE_IMAGE_NAME.fullmatch(filename):
-                raise ValueError(f"Unsupported local palette image link: {target!r}.")
-            images.add(filename)
-        return ""
-
-    leftovers = _GALLERY_INLINE_LINK.sub(collect, gallery)
-    if _UNSUPPORTED_PNG_LINK.search(leftovers):
-        raise ValueError("Use inline Markdown links for palette images in docs/color-palettes.md.")
-    if not images:
-        raise ValueError("docs/color-palettes.md references no palette images.")
-    return images
-
-
 def _package_files(world_root: Path) -> list[Path]:
     required = [world_root / name for name in _REQUIRED_PACKAGE_PATHS]
     missing = [path.relative_to(world_root).as_posix() for path in required
@@ -377,18 +459,7 @@ def _package_files(world_root: Path) -> list[Path]:
         patch = world_root / patch_member
         if not patch.stat().st_size:
             raise SystemExit(f"Cannot build APWorld; {patch_member} is empty.")
-    gallery = world_root / "docs/color-palettes.md"
-    try:
-        image_names = _gallery_image_names(gallery.read_text(encoding="utf-8"))
-    except ValueError as exc:
-        raise SystemExit(f"Cannot build APWorld; {exc}") from exc
-    art = [gallery.parent / name for name in sorted(image_names)]
-    missing_art = [path.relative_to(world_root).as_posix() for path in art
-                   if not _package_file_is_usable(world_root, path) or not path.stat().st_size]
-    if missing_art:
-        raise SystemExit("Cannot build APWorld; required palette images are missing, empty, or linked:\n  "
-                         + "\n  ".join(missing_art))
-    return sorted((*required, *art))
+    return sorted(required)
 
 
 @contextmanager
@@ -418,7 +489,7 @@ def _bsdiff_offset(encoded: bytes) -> int:
     return -(value & ((1 << 63) - 1)) if value >> 63 else value
 
 
-def _validate_base_patch(patch: bytes, *, member_name: str = "data/base_patch_usa.bsdiff4") -> None:
+def _validate_base_patch(patch: bytes, *, member_name: str = "data/base_patch_us.bsdiff4") -> None:
     """Check the BSDIFF40 structure without requiring a player's base ROM."""
     try:
         if len(patch) < 32 or patch[:8] != b"BSDIFF40":
@@ -539,13 +610,8 @@ def _validate_apworld(path: Path, *, operation: str, world_name: str) -> None:  
             if {"minimum_ap_version", "maximum_ap_version"} <= versions.keys():
                 if versions["minimum_ap_version"] > versions["maximum_ap_version"]:
                     raise ValueError("manifest minimum_ap_version exceeds maximum_ap_version")
-            gallery = archive.read(prefix + "docs/color-palettes.md").decode("utf-8")
-            images = {prefix + f"docs/{image}" for image in _gallery_image_names(gallery)}
             available = set(names)
-            if available != required | images:
-                missing = images - available
-                if missing:
-                    raise ValueError(f"missing required palette images: {', '.join(sorted(missing))}")
+            if available != required:
                 raise ValueError("unexpected APWorld members")
             # The payload package marker is intentionally empty. All other
             # required members must carry their content before publication.
@@ -623,7 +689,7 @@ def parse_args() -> argparse.Namespace:
         "--region",
         action="append",
         default=None,
-        help="ROM region(s) to rebuild (repeatable, e.g. --region usa --region eu). "
+        help="ROM region(s) to rebuild (repeatable, e.g. --region us --region eu). "
              "Defaults to all supported regions in rom_profiles/.",
     )
     p.add_argument(
@@ -637,7 +703,7 @@ def parse_args() -> argparse.Namespace:
         action="append",
         default=None,
         help="Base ROM path(s) for --source-type arg (repeatable). Use <region>=<path> "
-             "(e.g. --rom usa=usa.gba --rom eu=eu.gba), or bare .gba paths (auto-detected via header game code).",
+             "(e.g. --rom us=us.gba --rom eu=eu.gba), or bare .gba paths (auto-detected via header game code).",
     )
     p.add_argument(
         "--install-path",
@@ -792,7 +858,8 @@ def _assign_bare_roms(
     supported: tuple[str, ...],
     world_root: Path,
 ) -> None:
-    game_codes = _region_game_codes(world_root, supported)
+    md5_to_region, code_to_regions = _region_identities(world_root, supported)
+    software_versions = _region_software_versions(world_root, supported)
     for raw_bare in bare:
         candidate = Path(raw_bare).expanduser()
         if len(regions) == 1 and len(bare) == 1 and regions[0] not in explicit:
@@ -802,7 +869,9 @@ def _assign_bare_roms(
             raise SystemExit(
                 f"--rom must point to an existing base ROM file when using --source-type arg: {candidate}"
             )
-        detected = _detect_rom_region(candidate, game_codes)
+        detected = _detect_rom_region_for_targets(
+            candidate, md5_to_region, code_to_regions, regions, software_versions,
+        )
         if detected is None:
             raise SystemExit(
                 f"Could not determine ROM region from GBA header for --rom {raw_bare!r}. "

@@ -118,7 +118,7 @@ def main() -> None:
     clean = args.rom.read_bytes()
     if hashlib.sha1(clean).hexdigest() != "274b102b6d940f46861a92b4e65f89a51815c12c":
         raise SystemExit("Expected the verified clean USA ROM")
-    rom = bsdiff4.patch(clean, (WORLD / "data/base_patch_usa.bsdiff4").read_bytes())
+    rom = bsdiff4.patch(clean, (WORLD / "data/base_patch_us.bsdiff4").read_bytes())
     # These address-specific instruction slices must still be native code.
     for start, end in ((0x34F68, 0x34F92), (0x3533C, 0x353DA), (0x3557C, 0x356AC)):
         assert rom[start:end] == clean[start:end]

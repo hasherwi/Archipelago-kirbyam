@@ -42,7 +42,11 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "dark_mind" in goal_weights
             assert "defeat_area_boss" in goal_weights
             assert "defeat_area_boss_count" in goal_weights
+            assert "clear_goal_rooms" in goal_weights
+            assert "capture_the_flag" not in goal_weights
             assert "required_area_bosses" in game_block
+            assert "require_dark_mind" in game_block
+            assert "required_goal_rooms" in game_block
             assert "defeat_configured_area_boss" not in goal_weights
             assert "defeat_random_hidden_area_boss" not in goal_weights
             assert "100" not in goal_weights
@@ -90,7 +94,7 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "starting_kirby_color: random" in content
             assert "replace the entire" in content
             assert "weight mapping" in content
-            assert "applied before Kirby's first gameplay palette loads" in content
+            assert "Pink is the in-game default." in content
             assert "after the first room transition" not in content
             assert requires_game_version == KirbyAmWorld.world_version.as_simple_string()
 
@@ -105,9 +109,14 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "goal:" in goal_section
             assert "configured_area_boss:" in goal_section
             assert "required_area_bosses:" in goal_section
+            assert "require_dark_mind:" in goal_section
+            assert "required_goal_rooms:" in goal_section
             assert "shards:" not in goal_section
             assert "Only applies when Goal is set to Defeat Area Boss" in goal_section
             assert "Only applies when Goal is set to Defeat a Number of Area Bosses" in goal_section
+            assert "Only applies when Goal is an Area Boss goal" in goal_section
+            assert "Only applies when Goal is set to Clear a Number of Goal Rooms" in goal_section
+            assert "Ignored when Goal is an Area Boss goal with `require_dark_mind: true`" in content
 
             longer_section = content.split("# Make the game longer #", 1)[1].split("# Make the game harder #", 1)[0]
             assert "room_sanity:" in longer_section
@@ -121,6 +130,23 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "priority_locations" in game_block
             assert "item_links" in game_block
             assert "plando_items" in game_block
+
+            for opt_name in (
+                "experimental_room_transition_randomization",
+                "experimental_room_transition_hub_mirrors",
+                "experimental_room_transition_bosses",
+                "experimental_room_transition_warp_stars",
+                "experimental_room_transition_cannons",
+            ):
+                assert opt_name in game_block
+            for old_name in (
+                "room_transition_randomization",
+                "room_transition_hub_mirrors",
+                "room_transition_bosses",
+                "room_transition_warp_stars",
+                "room_transition_cannons",
+            ):
+                assert old_name not in game_block
     finally:
         worlds.AutoWorld.AutoWorldRegister.world_types = old_world_types
 
@@ -133,15 +159,25 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         ConfiguredAreaBoss,
         Goal,
         OPTION_GROUPS,
+        RequireDarkMind,
         RequiredAreaBosses,
+        RequiredGoalRooms,
         RoomSanity,
     )
 
     assert OPTION_GROUPS[0].name == "Goal Options"
-    assert OPTION_GROUPS[0].options == [Goal, ConfiguredAreaBoss, RequiredAreaBosses]
+    assert OPTION_GROUPS[0].options == [
+        Goal,
+        RequireDarkMind,
+        ConfiguredAreaBoss,
+        RequiredAreaBosses,
+        RequiredGoalRooms,
+    ]
     assert all(group.name not in {"Make the game shorter", "Make the game last longer"} for group in OPTION_GROUPS)
     assert ConfiguredAreaBoss.display_name == "Configured Area Boss (Defeat Area Boss only)"
     assert RequiredAreaBosses.display_name == "Required Area Bosses (Defeat a Number of Area Bosses only)"
+    assert RequireDarkMind.display_name == "Require Dark Mind (Area Boss goals only)"
+    assert RequiredGoalRooms.display_name == "Required Goal Rooms (Clear a Number of Goal Rooms only)"
 
     groups = get_option_groups(KirbyAmWorld, visibility)
     assert "Make the game shorter" not in groups
@@ -149,8 +185,10 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
     assert list(groups)[:2] == ["Game Options", "Goal Options"]
     assert list(groups["Goal Options"].items()) == [
         ("goal", Goal),
+        ("require_dark_mind", RequireDarkMind),
         ("configured_area_boss", ConfiguredAreaBoss),
         ("required_area_bosses", RequiredAreaBosses),
+        ("required_goal_rooms", RequiredGoalRooms),
     ]
     assert "shards" in groups["Game Options"]
     assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity)]

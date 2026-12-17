@@ -8,7 +8,7 @@ import pytest
 from BaseClasses import CollectionState
 
 from .. import traversal_rules as rules
-from ..data import data, load_json_data
+from ..data import data, format_region_label, load_json_data
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import room_traversal_graph, room_traversal_targets
 from .test_mini_traversal import make_world
@@ -71,7 +71,7 @@ def test_fail_closed_finite_bonkers_policy_permission_and_independent_entry(
         return
     rules.install_extra_traversal_rules(world)
     owned: set[str] = set()
-    access = {OUTER}
+    access = {format_region_label(OUTER)}
     state = SimpleNamespace(base_rule=True, has=lambda item, player: item in owned,
                             can_reach_region=lambda name, player: name in access)
     assert target.access_rule(state) is (not applies)
@@ -79,7 +79,7 @@ def test_fail_closed_finite_bonkers_policy_permission_and_independent_entry(
     assert target.access_rule(state)
     access.clear()
     assert target.access_rule(state) is (not applies)
-    assert indirect == ([OUTER] if applies else [])
+    assert indirect == ([format_region_label(OUTER)] if applies else [])
     state.base_rule = False
     assert not target.access_rule(state)
 
@@ -149,8 +149,8 @@ def test_normal_entries_require_real_prefix_access_without_copy_or_mutation_cred
     state = SimpleNamespace(has=lambda item, player: False,
                             can_reach_region=lambda name, player: name in accessible)
     assert not target.access_rule(state)
-    accessible.add(access)
-    assert target.access_rule(state) and indirect == [access]
+    accessible.add(format_region_label(access))
+    assert target.access_rule(state) and indirect == [format_region_label(access)]
 
 
 def test_normal_boss_door_reuses_geometry_without_acquiring_unused_fixture_hammer() -> None:
@@ -175,17 +175,18 @@ def test_actual_installed_compartments_do_not_borrow_bottom_or_hallway_access(
 ) -> None:
     world = make_world(0, 1, room_sanity=1)  # type: ignore[no-untyped-call]
     mw = world.multiworld
+    formatted_sides = {format_region_label(side): side for side in SIDES}
     for name in SIDES:
-        region = mw.get_region(name, 1)
-        region.exits = [edge for edge in region.exits if edge.connected_region.name in SIDES]
+        region = mw.get_region(format_region_label(name), 1)
+        region.exits = [edge for edge in region.exits if edge.connected_region.name in formatted_sides]
     menu = mw.get_region("Menu", 1)
     menu.exits.clear()
-    menu.connect(mw.get_region(start, 1))
+    menu.connect(mw.get_region(format_region_label(start), 1))
     state = CollectionState(mw)
     assert not state.has("Hammer Ability", 1)
-    assert {name for name in SIDES if state.can_reach_region(name, 1)} == reachable
+    assert {name for name in SIDES if state.can_reach_region(format_region_label(name), 1)} == reachable
     for sink in CHECKS:
-        assert not mw.get_region(sink, 1).exits
+        assert not mw.get_region(format_region_label(sink), 1).exits
     if start == OUTER:
         target = mw.get_location(data.locations[MINOR23].label, 1)
         target.place_locked_item(world.create_item("Hammer Ability"))
@@ -193,7 +194,7 @@ def test_actual_installed_compartments_do_not_borrow_bottom_or_hallway_access(
         assert not target.can_reach(state) and not state.has("Hammer Ability", 1)
         state.collect(world.create_item("Hammer Ability"), prevent_sweep=True)
         assert target.can_reach(state)
-        assert {name for name in SIDES if state.can_reach_region(name, 1)} == reachable | {TOP, WATER}
+        assert {name for name in SIDES if state.can_reach_region(format_region_label(name), 1)} == reachable | {TOP, WATER}
 
 
 def test_native_arrival_routing_stable_check_ownership_and_omitted_joins() -> None:
@@ -273,9 +274,9 @@ def test_short_bonkers_ufo_matches_generator_and_tracker(tmp_path, monkeypatch, 
         for side in (TOP, LOWER, BOTTOM, WATER, UPPER):
             route = rules.witness_access_rule(kirby, resolver, (graph,), bool(gating), retries=True, advanced=False)
             state = SimpleNamespace(has=lambda name, player: name in owned,
-                                    can_reach_region=lambda region, player: region == side)
+                                    can_reach_region=lambda region, player: region == format_region_label(side))
             assert not route(state)
-        state.can_reach_region = lambda region, player: region == OUTER
+        state.can_reach_region = lambda region, player: region == format_region_label(OUTER)
         assert route(state)
     for bad in (policy(), policy(1, pool=["Hammer"]), policy(2, pool=["UFO"], weight=0)):
         assert not graph.evaluate(bad, owned, False, allow_documented_retries=True).reaches(wanted)

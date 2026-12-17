@@ -48,7 +48,7 @@ def test_regression_writes_target_only_verified_paths() -> None:
 
 
 @pytest.mark.parametrize("offset, message", [
-    (0x352270, "verified USA-ROM bytes"),
+    (0x352270, "verified US-ROM bytes"),
     (0xB9B0, "room-counter calls"),
     (0x5C200, "two final ability-state"),
 ])

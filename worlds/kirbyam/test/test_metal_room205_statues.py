@@ -7,7 +7,7 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from .. import enemy_ability_data, traversal, traversal_rules as rules
-from ..data import data
+from ..data import data, format_region_label
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
@@ -81,7 +81,8 @@ def test_statue_outcomes_and_retry_do_not_promote_a_mixed_finite_source(
     row["graphs"] = {name: row["graphs"][name] for name in WITNESSES}
     monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     assert rules.target_applies(row, resolver)
-    assert rules.static_extra_witness(resolver) is finite
+    assert rules.static_extra_witness(resolver) is (finite and mode != 0)
+    assert rules.static_extra_witness(resolver, advanced=True) is finite
 
 
 def test_actual_statue_identity_no_synthetic_source_or_boss_reacquisition() -> None:
@@ -146,20 +147,36 @@ def test_one_target_ors_reviewed_source_access_alternatives_and_preserves_base_r
     world = SimpleNamespace(
         player=1, _enemy_copy_ability_policy={"mode": 0}, _ability_gating_enabled=lambda: True,
         _area_keys_enabled=lambda: True,
-        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False)),
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=1)),
         multiworld=SimpleNamespace(get_entrance=lambda name, player: target, get_region=lambda name, player: name,
                                    register_indirect_condition=lambda name, entrance: indirect.add(name)))
     rules.install_extra_traversal_rules(world)
     owned = set(CONNECTIONS | KEYS | PERMISSION)
     state = SimpleNamespace(base=True, has=lambda name, player: name in owned,
-                            can_reach_region=lambda name, player: name == access)
+                            can_reach_region=lambda name, player: access is not None and name == format_region_label(access))
     assert target.access_rule(state) is (access in {CENTRAL, RAINBOW, HUB})
-    assert indirect == {CENTRAL, RAINBOW, HUB, OUTER}
+    assert indirect == {format_region_label(region) for region in (CENTRAL, RAINBOW, HUB, OUTER)}
     owned.clear()
     owned.add("Hammer Ability")
     assert target.access_rule(state) is (access == OUTER)
     state.base = False
     assert not target.access_rule(state)
+    std_target = SimpleNamespace(access_rule=lambda state: state.base)
+    std_world = SimpleNamespace(
+        player=1, _enemy_copy_ability_policy={"mode": 0}, _ability_gating_enabled=lambda: True,
+        _area_keys_enabled=lambda: True,
+        options=SimpleNamespace(ability_randomization_statues=SimpleNamespace(value=False),
+                                advanced_logic=SimpleNamespace(value=0)),
+        multiworld=SimpleNamespace(get_entrance=lambda name, player: std_target, get_region=lambda name, player: name,
+                                   register_indirect_condition=lambda name, entrance: None))
+    rules.install_extra_traversal_rules(std_world)
+    std_state = SimpleNamespace(
+        base=True,
+        has=lambda name, player: name in set(CONNECTIONS | KEYS | PERMISSION),
+        can_reach_region=lambda name, player: access is not None and name == format_region_label(access),
+    )
+    assert not std_target.access_rule(std_state)
 
 
 @pytest.mark.parametrize("withheld", ["Stone Ability", "Rainbow Route East - Hub Connection"])
@@ -167,14 +184,14 @@ def test_actual_ap_source_permission_and_connection_do_not_unlock_their_own_top_
     monkeypatch: pytest.MonkeyPatch, withheld: str,
 ) -> None:
     simulate_stone_gating(monkeypatch)
-    world = make_world(0, 1, area_keys=1)  # type: ignore[no-untyped-call]
+    world = make_world(0, 1, area_keys=1, advanced_logic=1)  # type: ignore[no-untyped-call]
     mw = world.multiworld
     for region in mw.regions:
         region.exits = [edge for edge in region.exits
-                        if region.name == OUTER and edge.connected_region.name == TOP]
+                        if region.name == format_region_label(OUTER) and edge.connected_region.name == format_region_label(TOP)]
     menu = mw.get_region("Menu", 1)
-    menu.connect(mw.get_region(OUTER, 1))
-    menu.connect(mw.get_region(CENTRAL, 1))
+    menu.connect(mw.get_region(format_region_label(OUTER), 1))
+    menu.connect(mw.get_region(format_region_label(CENTRAL), 1))
     target = mw.get_location(data.locations[MINOR23].label, 1)
     state = CollectionState(mw)
     for name in CONNECTIONS | KEYS | PERMISSION | {"Hammer Ability"}:

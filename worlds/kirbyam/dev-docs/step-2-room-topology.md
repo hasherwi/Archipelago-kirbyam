@@ -187,7 +187,7 @@ pins. These facts preserve the raw records and do not change solver rules.
 
 ## Parallel ports and validation boundary
 
-The remaining 12 multi-landing AP edges (11 native room pairs) are now
+The remaining 11 multi-landing AP edges (10 native room pairs) are now
 reviewed as **parallel native ports**, not interchangeable arrivals.
 The [retail geometry report](parallel-door-geometry.json) records separate
 profiles from the configured spawn of every arrival. A coarse cell
@@ -203,7 +203,7 @@ the ordinary branch. Do not treat the report as an emulator replay.
   Preserve actual trigger coordinates and the conditional movement
   between each arrival and the shared onward path.
 - Peppermint 7-03 → 7-02, 7-05 → 7-06, 7-13 → 7-14, Radish 8-04 → 8-03,
-  Rainbow 1-17 → 1-18 and 1-19 → Goal 2 have different strict arrival
+  and Rainbow 1-19 → Goal 2 have different strict arrival
   profiles. All converge only in the optimistic tile model. This is
   not permission to treat them as interchangeable for access or carry.
   Keep those profiles for the Step 4/5 approach and equipment tests.

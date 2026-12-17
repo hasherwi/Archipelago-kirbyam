@@ -410,10 +410,88 @@ def test_packaged_full_completion_and_goal_markers_do_not_overlap() -> None:
     import bsdiff4  # type: ignore[import-untyped]
     from ..goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET
 
-    patch_bytes = (Path(__file__).parents[1] / 'data/base_patch_usa.bsdiff4').read_bytes()
+    patch_bytes = (Path(__file__).parents[1] / 'data/base_patch_us.bsdiff4').read_bytes()
     image = bsdiff4.patch(bytes(0x1000000), patch_bytes)
     assert GOAL_MARKER_OFFSET == 0x1000010
     assert FULL_COMPLETION_MARKER_OFFSET == 0x1000018
     assert GOAL_MARKER_OFFSET + len(GOAL_MARKER) <= FULL_COMPLETION_MARKER_OFFSET
     assert image[GOAL_MARKER_OFFSET:GOAL_MARKER_OFFSET + 8] == GOAL_MARKER
     assert image[FULL_COMPLETION_MARKER_OFFSET:FULL_COMPLETION_MARKER_OFFSET + 8] == FULL_COMPLETION_MARKER
+
+
+def _make_full_completion_cmd_ctx(active: set[int], checked: set[int]):
+    from worlds._bizhawk.context import AuthStatus
+    from ..options import Goal
+    from ..runtime_session import ConnectedSlot
+
+    ctx = SimpleNamespace(
+        game=KirbyAmClient.game,
+        slot_data={"goal": Goal.option_full_completion},
+        server=SimpleNamespace(socket=SimpleNamespace(open=True, closed=False)),
+        checked_locations=checked,
+        missing_locations=active - checked,
+        server_locations=active,
+        auth=base64.b64encode(AUTH).decode(),
+        team=0,
+        slot=1,
+        finished_game=False,
+        send_msgs=AsyncMock(),
+        items_received=[],
+        server_seed_name="current-seed",
+        connected_identity=("current-seed", 0, 1),
+        auth_status=AuthStatus.AUTHENTICATED,
+        bizhawk_ctx=object(),
+    )
+    ctx._kirby_connected_slot = ConnectedSlot.from_context(ctx)
+    return ctx
+
+
+def _run_goal_cmd(ctx, command: str = "/goal", expected: bool = True) -> list[str]:
+    from worlds._bizhawk.context import BizHawkClientCommandProcessor
+    from ..client import _build_kirbyam_command_processor
+
+    processor = _build_kirbyam_command_processor(BizHawkClientCommandProcessor)(ctx)
+    with patch.object(processor, "output") as output:
+        assert processor(command) is expected
+    ctx.send_msgs.assert_not_awaited()
+    return [call.args[0] for call in output.call_args_list]
+
+
+@pytest.mark.parametrize("remaining", [99, 11, 10, 1, 0])
+def test_full_completion_progress(remaining: int) -> None:
+    from ..completion import PHYSICAL_CHECK_NAMES
+    from ..data import data
+
+    missing = set(sorted(PHYSICAL_IDS, reverse=True)[:remaining])
+    # Acknowledged optional checks and pending local checks must not affect the tally.
+    other = next(
+        loc.location_id for loc in data.locations.values()
+        if loc.location_id is not None and loc.location_id not in PHYSICAL_IDS
+    )
+    ctx = _make_full_completion_cmd_ctx(set(PHYSICAL_IDS) | {other}, (set(PHYSICAL_IDS) - missing) | {other})
+    ctx.locations_checked = missing.copy()
+    names = sorted((PHYSICAL_CHECK_NAMES[location] for location in missing), key=str.casefold)
+    expected = f"{len(PHYSICAL_IDS) - remaining}/{len(PHYSICAL_IDS)} checks done."
+    if remaining > 10:
+        expected += f" Have you checked {names[0]}?"
+    elif remaining:
+        expected += " Here's what's left: " + ", ".join(names)
+    assert _run_goal_cmd(ctx) == [expected]
+    assert not ctx.finished_game
+
+
+def test_full_completion_does_not_use_stale_checks_after_disconnect() -> None:
+    from worlds._bizhawk.context import AuthStatus
+
+    target = min(PHYSICAL_IDS)
+    ctx = _make_full_completion_cmd_ctx(set(PHYSICAL_IDS), {target})
+    assert _run_goal_cmd(ctx)[0].startswith("1/99 checks done.")
+    ctx.server.socket.closed = True
+    assert "checks done" not in _run_goal_cmd(ctx)[0]
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
+    ctx.auth_status = AuthStatus.PENDING
+    assert "checks done" not in _run_goal_cmd(ctx)[0]
+    reconnected = _make_full_completion_cmd_ctx(set(PHYSICAL_IDS), set())
+    assert _run_goal_cmd(reconnected)[0].startswith("0/99 checks done.")
+    reconnected.missing_locations.remove(target)  # incomplete server snapshot
+    assert "checks done" not in _run_goal_cmd(reconnected)[0]

@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterable
 from functools import lru_cache
 
-from .data import data
+from .data import data, format_entrance_key, format_entrance_label
 from .mirror_access_data import AREA_KEY_CONFIG, AREA_KEY_ITEMS, FORCED_ROUTE_KEYS
 
 
@@ -68,28 +68,30 @@ def area_key_entrance_area_ids() -> dict[str, int]:
                     marker in source_room for marker in AREA_KEY_CONFIG["rainbow_return_excluded_source_markers"]
                 ):
                     continue
-            gated[f"{source_region} -> {destination_region}"] = destination_area_id
+            gated[format_entrance_label(source_region, destination_region)] = destination_area_id
     # Gate admission to forced wind lanes before a player can be stranded at
     # the later cross-area exit. Other room edges retain destination semantics.
-    gated.update(FORCED_ROUTE_KEYS)
+    for edge, area_id in FORCED_ROUTE_KEYS.items():
+        gated[format_entrance_key(edge)] = area_id
     return gated
 
 
 def area_key_entrance_area_ids_for_world(world) -> dict[str, int]:
     """Map keyed directed cross-area entrances using live destinations when randomized."""
-    opt = getattr(getattr(world, "options", None), "room_transition_randomization", None)
+    opt = getattr(getattr(world, "options", None), "experimental_room_transition_randomization", None)
     if getattr(opt, "value", 0) == 0:
         return area_key_entrance_area_ids()
 
     gated: dict[str, int] = {}
     excluded_markers = AREA_KEY_CONFIG["rainbow_return_excluded_source_markers"]
+    key_by_name = getattr(world, "_region_key_by_name", {})
     for region in world.multiworld.get_regions(world.player):
-        source_region = region.name
+        source_region = key_by_name.get(region.name, region.name)
         source_area_id = area_id_from_region_key(source_region)
         for entrance in region.exits:
             if entrance.connected_region is None:
                 continue
-            destination_region = entrance.connected_region.name
+            destination_region = key_by_name.get(entrance.connected_region.name, entrance.connected_region.name)
             if "/ROOM_" not in destination_region:
                 continue
             destination_area_id = area_id_from_region_key(destination_region)
@@ -110,7 +112,8 @@ def area_key_entrance_area_ids_for_world(world) -> dict[str, int]:
         for region in world.multiworld.get_regions(world.player)
         for entrance in region.exits
     }
-    for forced_name, forced_area in FORCED_ROUTE_KEYS.items():
+    for forced_edge, forced_area in FORCED_ROUTE_KEYS.items():
+        forced_name = format_entrance_key(forced_edge)
         if forced_name in existing_entrances:
             gated[forced_name] = forced_area
     return gated
@@ -126,7 +129,7 @@ def dimension_mirror_entrance_names() -> tuple[str, ...]:
             continue
         for destination_region in region_data.exits:
             if area_id_from_region_key(destination_region) == DIMENSION_MIRROR_AREA_ID:
-                entrance_names.add(f"{source_region} -> {destination_region}")
+                entrance_names.add(format_entrance_label(source_region, destination_region))
     return tuple(sorted(entrance_names))
 
 

@@ -11,7 +11,7 @@ from test.general import setup_multiworld
 
 from .. import KirbyAmWorld
 from ..area_keys import area_key_entrance_area_ids
-from ..data import data
+from ..data import data, format_entrance_label
 from ..tools.build_ranged_completion_status import build_status
 from ..tools.build_ranged_target_coverage import build_coverage
 
@@ -182,7 +182,7 @@ def test_host_local_predicates_and_existing_candy_admissions(
         'area_keys': area_keys, 'minimum_health': 1, 'maximum_health': 1,
     })
     state = CollectionState(mw)
-    assert mw.get_entrance(f'{ROOM} -> {OWNER}', 1).access_rule(state)
+    assert mw.get_entrance(format_entrance_label(ROOM, OWNER), 1).access_rule(state)
     assert mw.get_location(data.locations[KEY].label, 1).access_rule(state)
     world = mw.worlds[1]
     key_item = world.create_item('Candy Constellation - Area Key')
@@ -193,9 +193,9 @@ def test_host_local_predicates_and_existing_candy_admissions(
     both.collect(key_item, prevent_sweep=True)
     both.collect(hub_item, prevent_sweep=True)
     assert {name for name, area in area_key_entrance_area_ids().items() if area == 9} == {
-        f'{source} -> {dest}' for source, dest in ADMISSIONS.items()}
+        format_entrance_label(source, dest) for source, dest in ADMISSIONS.items()}
     for source, dest in ADMISSIONS.items():
-        rule = mw.get_entrance(f'{source} -> {dest}', 1).access_rule
+        rule = mw.get_entrance(format_entrance_label(source, dest), 1).access_rule
         is_hub = dest.endswith('ROOM_9_HUB')
         assert rule(state) is (not area_keys and not is_hub)
         assert rule(key_state) is (not is_hub)
@@ -209,12 +209,12 @@ def test_current_host_structure_preserves_404_and_tracks_master719_and_green138_
     contract = evidence()['host_contract']
     # Frozen 404 remains at 144 witnesses; the live catalog includes subsequent verified routes.
     assert contract['counts']['witnesses'] == 144
-    assert status['counts'] == {**contract['counts'], 'witnesses': 284,
+    assert status['counts'] == {**contract['counts'], 'witnesses': 313,
                                 'normalized_targets': 68, 'installed_target_definitions': 68,
-                                'locations': 401, 'surfaces': 1178,
+                                'locations': 402, 'surfaces': 1180,
                                 'regions': 418, 'mapped_native_definitions': 354}
     assert (len(data.regions), len(data.locations), len(coverage['surfaces']),
-            len(coverage['installed_targets']), status['counts']['witnesses']) == (418, 401, 1178, 68, 284)
+            len(coverage['installed_targets']), status['counts']['witnesses']) == (418, 402, 1180, 68, 313)
     # Project only the pinned feature surfaces, retaining the frozen native record.
     from .support.main_sync_history import main_surfaces
     # main_surfaces already reverses the pinned stock Moonlight exits.
@@ -227,8 +227,10 @@ def test_current_host_structure_preserves_404_and_tracks_master719_and_green138_
     from .support.stock_short_carrier_history import before_stock_short_targets
     historical = [
         {**row, 'target': before_green138(before_advanced_crash(row['target']))}
-        for row in before_radish617_targets(
-            before_candy912_targets(before_stock_short_targets(coverage['installed_targets']))
+        for row in before_radish617_targets(  # type: ignore[no-untyped-call]
+            before_candy912_targets(  # type: ignore[no-untyped-call]
+                before_stock_short_targets(coverage['installed_targets']),  # type: ignore[no-untyped-call]
+            )
         )
     ]
     assert digest(historical) == '76c369a269387b9e3812400689c2da0e9ab02a68476624e71817e9a6b48c8933'
@@ -238,7 +240,7 @@ def test_current_host_structure_preserves_404_and_tracks_master719_and_green138_
     assert 'requires_guaranteed_source' not in carrot and 'requires_any_guaranteed_source' not in carrot
     assert status['completion'] == 'partial' and not status['declaration_errors']
     scope = json.loads((ROOT / 'dev-docs/ranged-completion-scope.json').read_text(encoding='utf-8'))
-    assert set(scope['policy_fallback_targets']) == {'bomb_733_yellow'}
+    assert scope['policy_fallback_targets'] == []
     for key in (ROOM, PREFIX + 'ROOM_9_02', PREFIX + 'ROOM_9_07', OWNER):
         assert not data.regions[key].traversal
 

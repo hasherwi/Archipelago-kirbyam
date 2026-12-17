@@ -48,11 +48,11 @@ def _option_combo_matrix() -> list[dict[str, object]]:
     )
     for idx in range(108):
         combos.append({
-            "room_transition_randomization": modes[idx % 2],
-            "room_transition_hub_mirrors": bool((idx // 2) % 2),
-            "room_transition_bosses": boss_modes[(idx // 4) % 3],
-            "room_transition_warp_stars": bool((idx // 12) % 2 == 0),
-            "room_transition_cannons": bool((idx // 24) % 2),
+            "experimental_room_transition_randomization": modes[idx % 2],
+            "experimental_room_transition_hub_mirrors": bool((idx // 2) % 2),
+            "experimental_room_transition_bosses": boss_modes[(idx // 4) % 3],
+            "experimental_room_transition_warp_stars": bool((idx // 12) % 2 == 0),
+            "experimental_room_transition_cannons": bool((idx // 24) % 2),
             "area_keys": bool((idx // 48) % 2 == 0),
             "random_starting_mirror": bool((idx // 3) % 2),
             "ability_gating": bool((idx // 5) % 2),
@@ -88,28 +88,28 @@ def test_108_seed_er_graph_and_sphere0_matrix(index: int) -> None:
 
 
 _FULL_FILL_CASES: list[tuple[str, int, dict[str, object]]] = [
-    ("coupled_default", 2001, {"room_transition_randomization": RoomTransitionRandomization.option_coupled}),
-    ("uncoupled_default", 2002, {"room_transition_randomization": RoomTransitionRandomization.option_uncoupled}),
+    ("coupled_default", 2001, {"experimental_room_transition_randomization": RoomTransitionRandomization.option_coupled}),
+    ("uncoupled_default", 2002, {"experimental_room_transition_randomization": RoomTransitionRandomization.option_uncoupled}),
     (
         "coupled_all_portals",
         2003,
         {
-            "room_transition_randomization": RoomTransitionRandomization.option_coupled,
-            "room_transition_hub_mirrors": True,
-            "room_transition_bosses": RoomTransitionBosses.option_shuffle_bosses,
-            "room_transition_warp_stars": True,
-            "room_transition_cannons": True,
+            "experimental_room_transition_randomization": RoomTransitionRandomization.option_coupled,
+            "experimental_room_transition_hub_mirrors": True,
+            "experimental_room_transition_bosses": RoomTransitionBosses.option_shuffle_bosses,
+            "experimental_room_transition_warp_stars": True,
+            "experimental_room_transition_cannons": True,
         },
     ),
     (
         "uncoupled_mix_boss_no_keys",
         2004,
         {
-            "room_transition_randomization": RoomTransitionRandomization.option_uncoupled,
-            "room_transition_hub_mirrors": True,
-            "room_transition_bosses": RoomTransitionBosses.option_mix_one_way,
-            "room_transition_warp_stars": False,
-            "room_transition_cannons": True,
+            "experimental_room_transition_randomization": RoomTransitionRandomization.option_uncoupled,
+            "experimental_room_transition_hub_mirrors": True,
+            "experimental_room_transition_bosses": RoomTransitionBosses.option_mix_one_way,
+            "experimental_room_transition_warp_stars": False,
+            "experimental_room_transition_cannons": True,
             "area_keys": False,
             "ability_gating": True,
             "ability_randomization_mode": AbilityRandomizationMode.option_shuffled,
@@ -119,7 +119,7 @@ _FULL_FILL_CASES: list[tuple[str, int, dict[str, object]]] = [
         "coupled_rsm_ab_random_adv",
         2005,
         {
-            "room_transition_randomization": RoomTransitionRandomization.option_coupled,
+            "experimental_room_transition_randomization": RoomTransitionRandomization.option_coupled,
             "random_starting_mirror": True,
             "area_keys": True,
             "ability_gating": True,
@@ -132,17 +132,44 @@ _FULL_FILL_CASES: list[tuple[str, int, dict[str, object]]] = [
         "uncoupled_minimal_dark_mind",
         2006,
         {
-            "room_transition_randomization": RoomTransitionRandomization.option_uncoupled,
+            "experimental_room_transition_randomization": RoomTransitionRandomization.option_uncoupled,
             "accessibility": Accessibility.option_minimal,
             "goal": Goal.option_dark_mind,
+        },
+    ),
+    (
+        "coupled_clear_goal_rooms",
+        2007,
+        {
+            "experimental_room_transition_randomization": RoomTransitionRandomization.option_coupled,
+            "goal": Goal.option_clear_goal_rooms,
+            "required_goal_rooms": 4,
+        },
+    ),
+    (
+        "coupled_area_boss_count",
+        2008,
+        {
+            "experimental_room_transition_randomization": RoomTransitionRandomization.option_coupled,
+            "goal": Goal.option_defeat_area_boss_count,
+            "required_area_bosses": 3,
         },
     ),
 ]
 
 
+def _generate_filled_multiworld(seed: int, opts: dict[str, object]):
+    from Fill import distribute_items_restrictive
+
+    mw = setup_multiworld(KirbyAmWorld, seed=seed, options=opts)
+    distribute_items_restrictive(mw)
+    call_all(mw, "post_fill")
+    return mw
+
+
 @pytest.mark.parametrize(("label", "seed", "opts"), _FULL_FILL_CASES, ids=[c[0] for c in _FULL_FILL_CASES])
 def test_full_generation_and_beatable(label: str, seed: int, opts: dict[str, object]) -> None:
-    mw = setup_multiworld(KirbyAmWorld, seed=seed, options=opts)
+    mw = _generate_filled_multiworld(seed, opts)
     all_state = mw.get_all_state(False)
     assert mw.has_beaten_game(all_state, 1), f"{label} cannot beat game"
     if opts.get("accessibility", Accessibility.option_full) != Accessibility.option_minimal:
@@ -151,15 +178,15 @@ def test_full_generation_and_beatable(label: str, seed: int, opts: dict[str, obj
     assert mw.can_beat_game(), f"{label} playthrough check failed"
 
 
-def test_room_transition_determinism() -> None:
+def test_experimental_room_transition_determinism() -> None:
     opts = {
-        "room_transition_randomization": RoomTransitionRandomization.option_coupled,
-        "room_transition_hub_mirrors": True,
-        "room_transition_bosses": RoomTransitionBosses.option_shuffle_bosses,
-        "room_transition_cannons": True,
+        "experimental_room_transition_randomization": RoomTransitionRandomization.option_coupled,
+        "experimental_room_transition_hub_mirrors": True,
+        "experimental_room_transition_bosses": RoomTransitionBosses.option_shuffle_bosses,
+        "experimental_room_transition_cannons": True,
     }
-    mw1 = setup_multiworld(KirbyAmWorld, seed=7777, options=opts)
-    mw2 = setup_multiworld(KirbyAmWorld, seed=7777, options=opts)
+    mw1 = _generate_filled_multiworld(7777, opts)
+    mw2 = _generate_filled_multiworld(7777, opts)
 
     assert mw1.worlds[1].room_transition_plan == mw2.worlds[1].room_transition_plan
     assert [(loc.name, loc.item.name) for loc in mw1.get_locations(1)] == [
@@ -167,12 +194,11 @@ def test_room_transition_determinism() -> None:
     ]
 
 
-def test_vanilla_zero_diff_when_room_transition_off() -> None:
-    mw_default = setup_multiworld(KirbyAmWorld, seed=31415, options={})
-    mw_explicit_off = setup_multiworld(
-        KirbyAmWorld,
-        seed=31415,
-        options={"room_transition_randomization": RoomTransitionRandomization.option_off},
+def test_vanilla_zero_diff_when_experimental_room_transition_off() -> None:
+    mw_default = _generate_filled_multiworld(31415, {})
+    mw_explicit_off = _generate_filled_multiworld(
+        31415,
+        {"experimental_room_transition_randomization": RoomTransitionRandomization.option_off},
     )
     assert mw_default.worlds[1].room_transition_plan is None
     assert mw_explicit_off.worlds[1].room_transition_plan is None
@@ -194,11 +220,11 @@ def test_universal_tracker_round_trip(mode: int) -> None:
         KirbyAmWorld,
         seed=4242,
         options={
-            "room_transition_randomization": mode,
-            "room_transition_hub_mirrors": True,
-            "room_transition_bosses": RoomTransitionBosses.option_shuffle_bosses,
-            "room_transition_warp_stars": True,
-            "room_transition_cannons": True,
+            "experimental_room_transition_randomization": mode,
+            "experimental_room_transition_hub_mirrors": True,
+            "experimental_room_transition_bosses": RoomTransitionBosses.option_shuffle_bosses,
+            "experimental_room_transition_warp_stars": True,
+            "experimental_room_transition_cannons": True,
             "area_keys": True,
         },
     )
@@ -208,7 +234,10 @@ def test_universal_tracker_round_trip(mode: int) -> None:
     rebuilt = setup_multiworld(KirbyAmWorld, steps=(), seed=999999)
     rebuilt.re_gen_passthrough = {KirbyAmWorld.game: KirbyAmWorld.interpret_slot_data(slot)}
     rebuilt.generation_is_fake = True
-    with patch("worlds.kirbyam.randomize_room_transitions", side_effect=AssertionError("rerolled transitions")):
+    with patch(
+        "worlds.kirbyam.room_randomizer.randomize_room_transitions",
+        side_effect=AssertionError("rerolled transitions"),
+    ):
         for step in gen_steps:
             call_all(rebuilt, step)
 

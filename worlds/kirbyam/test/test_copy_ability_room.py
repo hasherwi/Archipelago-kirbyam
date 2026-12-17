@@ -4,9 +4,9 @@ import pytest
 from BaseClasses import CollectionState
 from test.general import setup_multiworld
 from .. import KirbyAmWorld
-from ..data import data, LocationCategory
+from ..data import data, format_entrance_label, format_region_label, LocationCategory
 
-ITEM = "Copy Ability Room Access"
+ITEM = "Copy Ability Room"
 CENTRAL = "REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE"
 ROOM = "REGION_COPY_ABILITY_ROOM/MAIN"
 
@@ -21,8 +21,8 @@ def test_access_is_independent_of_other_unlocks(room_sanity, ability_gating, are
         "area_keys": area_keys,
     })
     world = multiworld.worlds[1]
-    room = multiworld.get_region(ROOM, 1)
-    gate = multiworld.get_entrance(f"{CENTRAL} -> {ROOM}", 1)
+    room = multiworld.get_region(format_region_label(ROOM), 1)
+    gate = multiworld.get_entrance(format_entrance_label(CENTRAL, ROOM), 1)
     state = CollectionState(multiworld)
     assert not room.locations
     assert not gate.access_rule(state)
@@ -43,7 +43,7 @@ def test_access_is_independent_of_other_unlocks(room_sanity, ability_gating, are
     starting = CollectionState(multiworld)
     assert gate.access_rule(starting)
     assert not starting.has("Fire Ability", 1)
-    assert all(exit.connected_region.name == CENTRAL for exit in room.exits)
+    assert all(exit.connected_region.name == format_region_label(CENTRAL) for exit in room.exits)
 
 
 def test_no_additional_room_sanity_check():

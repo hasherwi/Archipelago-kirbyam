@@ -7,6 +7,7 @@ Kirby & The Amazing Mirror:
   accessibility: minimal
   shards: completely_random
   goal: defeat_area_boss
+  require_dark_mind: 'false'
   configured_area_boss: master_hand_crazy_hand_pair
   required_area_bosses: 2
   start_with_all_maps: 'false'
@@ -21,7 +22,7 @@ Kirby & The Amazing Mirror:
   trap_fill_percentage: 11
   exclude_trap_types:
   - Bomb Trap
-  - Narcolepsy
+  - Narcolepsy Trap
   - Life Down Trap
   - Random Teleport Trap
   - Health Down Trap

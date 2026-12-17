@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
+from ..data import format_region_label
 from ..traversal_data import room_traversal_graph,has_graph_access,room_traversal_targets,_validate_target
 from .test_traversal import policy
 TARGET='mirra_811_olive'
@@ -31,7 +32,7 @@ def test_right_access_not_western_room_membership():
     graph=room_traversal_graph(TARGET,'normal_right_entry')
     assert graph.access_region==ACCESS
     for allowed in (False,True):
-        state=SimpleNamespace(can_reach_region=lambda name,player:allowed and name==ACCESS)
+        state=SimpleNamespace(can_reach_region=lambda name,player:allowed and name==format_region_label(ACCESS))
         assert has_graph_access(SimpleNamespace(player=1),state,graph)==allowed
     rows=json.loads((ROOT/'dev-docs/native-room-wikirby-map.json').read_text())['rooms']
     assert ACCESS in next(row['ap_keys'] for row in rows if row['native_id']==829)
@@ -55,12 +56,13 @@ def test_native_join_and_failed_puff():
 def test_installed_rule_does_not_call_pending_ability_gate(monkeypatch):
     from BaseClasses import CollectionState
     from .. import rules
+    from ..data import format_entrance_label, format_region_label
     from .test_mini_traversal import make_world
     world=make_world(0,1,area_keys=0)
-    entrance=world.multiworld.get_entrance('REGION_OLIVE_OCEAN/ROOM_6_10 -> REGION_OLIVE_OCEAN/ROOM_6_15',1)
+    entrance=world.multiworld.get_entrance(format_entrance_label('REGION_OLIVE_OCEAN/ROOM_6_10', 'REGION_OLIVE_OCEAN/ROOM_6_15'),1)
     state=CollectionState(world.multiworld)
     monkeypatch.setattr(rules,'_allow_pending_ability_gate',lambda *a:pytest.fail('pending fallback'))
     monkeypatch.setattr(state,'can_reach_region',lambda name,player:False)
     assert not entrance.access_rule(state)
-    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==ACCESS)
+    monkeypatch.setattr(state,'can_reach_region',lambda name,player:name==format_region_label(ACCESS))
     assert entrance.access_rule(state)

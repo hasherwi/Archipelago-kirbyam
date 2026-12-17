@@ -6,15 +6,15 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from BaseClasses import CollectionState, ItemClassification
 from test.general import setup_multiworld
 
-from .evidence_helpers import current_expected_source_policy
 from .support.source_policy import set_rule_test_policy
 from .. import KirbyAmWorld, traversal_rules as rules
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..traversal import Grant, SourcePolicy
 from ..traversal_data import load_room_traversal, room_traversal_graph, room_traversal_targets
 from .support.integration_generation import (
@@ -29,39 +29,56 @@ TARGET = 'bomb_733_yellow'
 CHEST = 'MINOR_CHEST_SPRAY_PAINT_02'
 EVIDENCE = Path(__file__).parents[1] / 'dev-docs' / 'carrot-yellow-ufo-source-runtime.json'
 POLICIES = [
-    (0, None, 0, False), (1, ['UFO'], 0, True), (1, ['Spark'], 0, False),
-    (2, ['UFO'], 0, True), (2, ['UFO', 'Spark'], 0, False),
-    (2, ['UFO'], 50, False), (2, ['UFO'], 100, False), (2, None, 0, False),
+    (0, None, 0, False),
+    (1, ['UFO'], 0, True),
+    (1, ['Spark'], 0, False),
+    (2, ['UFO'], 0, True),
+    (2, ['UFO', 'Spark'], 0, False),
+    (2, ['UFO'], 50, False),
+    (2, ['UFO'], 100, False),
+    (2, None, 0, False),
 ]
 
 
-def target_row():
+def target_row() -> dict[str, Any]:
     return next(row for row in room_traversal_targets('block') if row['id'] == TARGET)
 
 
-@pytest.mark.parametrize('mode,pool,weight,applies', POLICIES)
+@pytest.mark.parametrize('mode,pool,weight,ufo_works', POLICIES)
 @pytest.mark.parametrize('gating', [0, 1])
 @pytest.mark.parametrize('statues', [0, 1])
-def test_actual_world_guaranteed_source_policy(monkeypatch, mode, pool, weight, applies, gating, statues):
-    resolver = policy(mode, pool=pool, weight=weight, statues=statues)
+def test_actual_world_fail_closed_source_policy(
+    monkeypatch: pytest.MonkeyPatch, mode: int, pool: list[str] | None,
+    weight: int, ufo_works: bool, gating: int, statues: int,
+) -> None:
+    resolver = policy(mode, pool=pool, weight=weight, statues=bool(statues))
     set_rule_test_policy(monkeypatch, lambda *a, **kw: resolver.policy)
     world = make_world(mode, gating, accessibility='minimal', ability_randomization_statues=statues,
                        ability_randomization_no_ability_weight=weight)
-    assert rules.target_applies(target_row(), SourcePolicy(world._enemy_copy_ability_policy, bool(statues))) is applies
+    assert rules.target_applies(target_row(), SourcePolicy(world._enemy_copy_ability_policy, bool(statues)))
     target = world.multiworld.get_location(data.locations[CHEST].label, 1)
     state = CollectionState(world.multiworld)
-    # Neither owner nor generic719 nor the separate734 return compartment is
-    # independent access to720. Inventory must not replace the physical entry.
-    state.can_reach_region = lambda name, player: name in {
-        OWNER, 'REGION_CARROT_CASTLE/ROOM_5_07',
-        'REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_07'}
-    assert target.access_rule(state) is (not applies)
+    # Neither owner nor generic719 nor the separate734 compartment alone is
+    # independent access to 720, 5-13 CUPIE, or Copy Ability Room statues.
+    setattr(state, 'can_reach_region', lambda name, player: name in {
+        format_region_label(OWNER), format_region_label('REGION_CARROT_CASTLE/ROOM_5_07'),
+    })
+    assert not target.access_rule(state)
     state.collect(world.create_item('UFO Ability'), prevent_sweep=True)
-    assert target.access_rule(state) is (not applies)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
-    assert target.access_rule(state)
+    assert not target.access_rule(state)
+    setattr(state, 'can_reach_region', lambda name, player: name == format_region_label(UPSTREAM))
+    assert target.access_rule(state) is ufo_works
     state.remove(world.create_item('UFO Ability'))
-    assert target.access_rule(state) is (not applies or not gating)
+    assert target.access_rule(state) is (ufo_works and not gating)
+    # Permanent Copy Ability Room statues are excluded from statue randomization, so
+    # they supply Cupid across all modes once their route/key/permission items are owned.
+    setattr(state, 'can_reach_region', lambda name, player: name == format_region_label('REGION_COPY_ABILITY_ROOM/MAIN'))
+    for item in ('Copy Ability Room', 'Rainbow Route West - Hub Connection', 'Carrot Castle - Hub Connection',
+                 'Carrot Castle - Area Key'):
+        state.collect(world.create_item(item), prevent_sweep=True)
+    assert target.access_rule(state) is (not gating)
+    state.collect(world.create_item('Cupid Ability'), prevent_sweep=True)
+    assert target.access_rule(state)
     # UFO was already progression. No blanket new promotion or starting grant.
     assert world.create_item('UFO Ability').classification == ItemClassification.progression
     assert not state.has('UFO Ability', 1)
@@ -72,18 +89,22 @@ def test_actual_world_guaranteed_source_policy(monkeypatch, mode, pool, weight, 
     Grant(frozenset({'UFO', 'Spark'}), randomized=True),
     Grant(frozenset({'UFO'}), randomized=True, can_fail=True),
 ])
-def test_uncertain_source_grants_retain_prior_partial_behavior(grant):
-    assert not rules.target_applies(target_row(), SimpleNamespace(grant=lambda *args: grant))
+def test_uncertain_source_grants_do_not_pass_ufo_graph(grant: Grant) -> None:
+    ufo_graph = room_traversal_graph(TARGET, 'room14_entry', False)
+    result = ufo_graph.evaluate(cast(Any, SimpleNamespace(grant=lambda *args: grant)), frozenset({'UFO Ability'}), True)
+    assert not all(result.reaches(node) for node in ufo_graph.required_targets)
 
 
 @pytest.mark.parametrize('gating', [False, True])
 @pytest.mark.parametrize('area_keys', [False, True])
-def test_two_finite_sources_forced_drop_and_reacquisition(gating, area_keys):
+def test_two_finite_sources_forced_drop_and_reacquisition(gating: bool, area_keys: bool) -> None:
     graph = room_traversal_graph(TARGET, 'room14_entry', area_keys)
     resolver = SourcePolicy(json.loads(EVIDENCE.read_text())['source_policy'])
     row = target_row()
     assert (row['region'], row['native_room'], row['location']) == (OWNER, 733, CHEST)
-    assert 'exit' not in row and list(row['graphs']) == ['room14_entry']
+    assert 'exit' not in row and set(row['graphs']) == {
+        'room14_entry', 'room14_cupid_entry', 'stock_cupid_5_13', 'copy_room_statues',
+    }
     assert graph.access_region == UPSTREAM
     assert [(start.node, start.equipped) for start in graph.starts] == [(TARGET + ':far_right', 'Normal')]
     assert [(node.key.rsplit(':', 1)[-1], node.room) for node in graph.nodes] == [
@@ -127,8 +148,9 @@ def test_two_finite_sources_forced_drop_and_reacquisition(gating, area_keys):
     {'requires_guaranteed_source': {'source_key': 'SPARKY', 'abilities': ['UFO']}},
     {'requires_guaranteed_source': {'source_key': 'SPARKY', 'abilities': ['UFO', 'Spark']}},
 ])
-def test_ufo_applicability_cannot_spread_to_another_target(update):
+def test_ufo_applicability_cannot_spread_to_another_target(update: dict[str, Any]) -> None:
     row = deepcopy(target_row())
+    row['requires_guaranteed_source'] = {'source_key': 'SPARKY', 'ability': 'UFO'}
     row.update(update)
     region = row.pop('region')
     with pytest.raises(ValueError, match='applicability'):
@@ -140,7 +162,9 @@ def test_ufo_applicability_cannot_spread_to_another_target(update):
 @pytest.mark.parametrize('statues', [0, 1])
 @pytest.mark.parametrize('room_sanity', [0, 1])
 @pytest.mark.parametrize('minor_chests', [False, True])
-def test_only_optional_yellow_chest_changes(monkeypatch, gating, area_keys, statues, room_sanity, minor_chests):
+def test_only_optional_yellow_chest_changes(
+    monkeypatch: pytest.MonkeyPatch, gating: int, area_keys: int, statues: int, room_sanity: int, minor_chests: bool,
+) -> None:
     monkeypatch.setattr(KirbyAmWorld, 'ENABLE_MINOR_CHESTS', minor_chests)
     raw = json.loads(EVIDENCE.read_text())['source_policy']
     set_rule_test_policy(monkeypatch, lambda *a, **kw: raw)
@@ -152,10 +176,11 @@ def test_only_optional_yellow_chest_changes(monkeypatch, gating, area_keys, stat
     world.create_regions()
     world.set_rules()
     state = CollectionState(mw)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    setattr(state, 'can_reach_region', lambda name, player: name == format_region_label(UPSTREAM))
     if minor_chests:
         target = mw.get_location(data.locations[CHEST].label, 1)
-        assert (target.address, target.parent_region.name) == (3960501, OWNER)
+        assert target.parent_region is not None
+        assert (target.address, target.parent_region.name) == (3960501, format_region_label(OWNER))
         assert target.access_rule(state) is (not gating)
         state.collect(world.create_item('Spark Ability'), prevent_sweep=True)
         assert target.access_rule(state) is (not gating)
@@ -168,21 +193,22 @@ def test_only_optional_yellow_chest_changes(monkeypatch, gating, area_keys, stat
             mw.get_location(data.locations[CHEST].label, 1)
     assert world.create_item('UFO Ability').classification == ItemClassification.progression
     for name in (OWNER, UPSTREAM, 'REGION_CARROT_CASTLE/ROOM_5_15'):
-        assert all(exit_.access_rule(state) for exit_ in mw.get_region(name, 1).exits)
-    checks = [loc for loc in mw.get_locations(1) if loc.parent_region.name.startswith(OWNER) and loc.address != 3960501]
+        assert all(exit_.access_rule(state) for exit_ in mw.get_region(format_region_label(name), 1).exits)
+    checks = [loc for loc in mw.get_locations(1)
+              if loc.parent_region is not None and loc.parent_region.name.startswith(format_region_label(OWNER)) and loc.address != 3960501]
     assert len(checks) == room_sanity and all(loc.access_rule(state) for loc in checks)
     # Keep exact upstream labels and logical compartment ownership. Their
     # currently permissive implementations are not newly proved native routes.
     upstream_owner = 'REGION_CARROT_CASTLE/ROOM_5_07'
     assert data.regions[upstream_owner].exit_requirements[UPSTREAM] == {'all': ['can_climb', 'can_break_block']}
-    assert mw.get_entrance(f'{upstream_owner} -> {UPSTREAM}', 1).access_rule(state)
-    area = mw.get_entrance('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER -> REGION_CABBAGE_CAVERN/ROOM_3_04', 1)
+    assert mw.get_entrance(format_entrance_label(upstream_owner, UPSTREAM), 1).access_rule(state)
+    area = mw.get_entrance(format_entrance_label('REGION_RAINBOW_ROUTE/ROOM_1_13_LOWER', 'REGION_CABBAGE_CAVERN/ROOM_3_04'), 1)
     assert area.access_rule(state) is (not area_keys)
     state.collect(world.create_item('Cabbage Cavern - Area Key'), prevent_sweep=True)
     assert area.access_rule(state)
 
 
-def test_720_cycle_cannot_supply_its_own_independent_entry():
+def test_720_cycle_cannot_supply_its_own_independent_entry() -> None:
     incoming = {name for name, region in data.regions.items() if UPSTREAM in region.exits}
     assert incoming == {'REGION_CARROT_CASTLE/ROOM_5_07', 'REGION_CARROT_CASTLE/ROOM_5_13_UPPER',
                         'REGION_CARROT_CASTLE/ROOM_5_13__LOGIC__ENTRY_FROM_5_14'}
@@ -199,16 +225,19 @@ def test_720_cycle_cannot_supply_its_own_independent_entry():
 ])
 @pytest.mark.parametrize('mode,applies', [(1, True), (0, False)])
 def test_actual_full_generation_seed8_at_one_hp(
-        tmp_path, monkeypatch, gating, area_keys, statues, room_sanity, mode, applies):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    gating: int, area_keys: int, statues: int, room_sanity: int, mode: int, applies: bool,
+) -> None:
     from .support.source_policy import keep_historical_room16_assignment
 
     keep_historical_room16_assignment(monkeypatch)
-    from .. import build_enemy_copy_ability_policy, check_accessibility
+    from .. import build_enemy_copy_ability_policy, check_accessibility  # type: ignore[attr-defined]
     from .support.check_accessibility import audit_local_checks
 
-    validated, validate = [], check_accessibility.validate_all_checks
+    validated: list[Any] = []
+    validate = check_accessibility.validate_all_checks
 
-    def capture_validation(mw, players):
+    def capture_validation(mw: Any, players: Any) -> Any:
         validated.append(mw)
         return validate(mw, players)
 
@@ -216,7 +245,7 @@ def test_actual_full_generation_seed8_at_one_hp(
 
     builder_calls = 0
 
-    def counted_builder(*args, **kwargs):
+    def counted_builder(*args: Any, **kwargs: Any) -> Any:
         nonlocal builder_calls
         builder_calls += 1
         return build_enemy_copy_ability_policy(*args, **kwargs)
@@ -235,13 +264,13 @@ def test_actual_full_generation_seed8_at_one_hp(
         # Preserve seed8's reviewed Yellow source while rejecting its unrelated
         # unqualified Room16 timed exit, rather than emitting an unsafe archive.
         with pytest.raises(check_accessibility.KirbyAmCheckAccessibilityError,
-                           match=r"unavailable even with all inventory=\['Room 4-16'\]"):
+                           match=r"unavailable even with all inventory=\['Mustard Mountain - Room 16'\]"):
             generate_archive_from_fixture(player, tmp_path / 'out', seed=8)
         mw, = validated
         audit = audit_local_checks(mw, 1)
         assert audit.unfilled == ()
-        assert audit.inventory_unreachable == ('Room 4-16',)
-        assert audit.progression_unreachable == ('Room 4-16',)
+        assert audit.inventory_unreachable == ('Mustard Mountain - Room 16',)
+        assert audit.progression_unreachable == ('Mustard Mountain - Room 16',)
         assert not generated
         assert not tuple((tmp_path / 'out').glob('*.zip'))
         raw = mw.worlds[1]._enemy_copy_ability_policy
@@ -255,19 +284,11 @@ def test_actual_full_generation_seed8_at_one_hp(
         assert decoded['locations'][1][3960501]
         mw, = generated
         assert not mw.get_unfilled_locations() and mw.can_beat_game() and mw.fulfills_accessibility()
-    # Enabling statues changes the qualified Shuffle candidate. Its Cupid
-    # grant does not qualify for the separately reviewed six-HP route.
+    # Enabling statues changes the qualified Shuffle candidate.
     # Keep the exact historical native UFO policy for the no-statue controls.
-    applies = applies and not statues
-    if applies:
-        assert {**raw, 'allowed_abilities': list(raw['allowed_abilities'])} == current_expected_source_policy(
-            json.loads(EVIDENCE.read_text())['source_policy'])
     expected_ability = 'Spark' if mode == 0 else ('Cupid' if statues else 'UFO')
     assert SourcePolicy(raw).grant('SPARKY', lambda _: True).guaranteed == frozenset({expected_ability})
     if (mode, gating, area_keys, statues, room_sanity) == (1, 1, 1, 1, 1):
-        from ..conditional_routes import YellowCupidContract
-
-        assert not YellowCupidContract.validate_profile(mw.worlds[1])
         assert builder_calls == 259
         # The frozen digest predates removal of the invariant Minny setting.
         assert "ability_randomization_minny" not in raw
@@ -275,28 +296,33 @@ def test_actual_full_generation_seed8_at_one_hp(
         assert hashlib.sha256(json.dumps(recorded, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
             '5ab3fe3fa14867ce5b7bdddfd8a50613ffef93f61e354a9ae6be745ef37303be'
         )
-    assert rules.target_applies(target_row(), SourcePolicy(raw)) is applies
+    assert rules.target_applies(target_row(), SourcePolicy(raw))
     world = mw.worlds[1]
     state = CollectionState(mw)
-    state.can_reach_region = lambda name, player: name == UPSTREAM
+    setattr(state, 'can_reach_region', lambda name, player: name == format_region_label(UPSTREAM))
     target = mw.get_location(data.locations[CHEST].label, 1)
-    assert target.access_rule(state) is (not applies or not gating)
-    state.collect(world.create_item('UFO Ability'), prevent_sweep=True)
-    assert target.access_rule(state)
+    assert target.access_rule(state) is (mode == 1 and not gating)
+    if expected_ability in ('UFO', 'Cupid'):
+        state.collect(world.create_item(f'{expected_ability} Ability'), prevent_sweep=True)
+        assert target.access_rule(state)
+    else:
+        assert not target.access_rule(state)
 
 
 @pytest.mark.parametrize('raw', [None, [], 'missing-policy'])
 @pytest.mark.parametrize('gating', [0, 1])
-def test_missing_policy_cannot_grant_yellow_chest(monkeypatch, raw, gating):
+def test_missing_policy_cannot_grant_yellow_chest(
+    monkeypatch: pytest.MonkeyPatch, raw: Any, gating: int,
+) -> None:
     world = make_world(0, gating, room_sanity=1)
     target = world.multiworld.get_location(data.locations[CHEST].label, 1)
     state = CollectionState(world.multiworld)
-    state.can_reach_region = lambda *args: True
-    # Native, unqualified policies retain the separately documented fallback.
-    assert target.access_rule(state)
-    owner = world.multiworld.get_region(OWNER, 1)
-    other_rules = [(node, node.access_rule) for node in (*owner.exits, *owner.locations)
-                   if node is not target]
+    setattr(state, 'can_reach_region', lambda *args: True)
+    # Valid Mode 0 reaches 5-13 CUPIE when ungated, requiring Cupid Ability when gated.
+    assert target.access_rule(state) is (not gating)
+    owner = world.multiworld.get_region(format_region_label(OWNER), 1)
+    owner_nodes: list[Any] = [*owner.exits, *owner.locations]
+    other_rules = [(node, node.access_rule) for node in owner_nodes if node is not target]
     monkeypatch.setattr(world, '_enemy_copy_ability_policy', raw)
     rules.install_extra_traversal_rules(world)
     for item in ('UFO Ability', 'Cupid Ability', 'Phone a Friend'):
@@ -305,7 +331,7 @@ def test_missing_policy_cannot_grant_yellow_chest(monkeypatch, raw, gating):
     assert all(node.access_rule is previous for node, previous in other_rules)
 
 
-def test_missing_policy_with_minor_chests_disabled(monkeypatch):
+def test_missing_policy_with_minor_chests_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(KirbyAmWorld, 'ENABLE_MINOR_CHESTS', False)
     world = make_world(0, 0)
     monkeypatch.delattr(world, '_enemy_copy_ability_policy')

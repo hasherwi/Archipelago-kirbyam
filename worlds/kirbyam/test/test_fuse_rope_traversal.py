@@ -12,9 +12,10 @@ import pytest
 from BaseClasses import CollectionState, ItemClassification
 
 from ..ability_randomization import build_enemy_copy_ability_policy
-from ..data import data
+from ..data import data, format_entrance_label, format_region_label
 from ..enemy_ability_data import ABILITY_NAME_TO_ID, ABILITY_SOURCES
 from ..enemy_ability_runtime_patch import build_enemy_copy_runtime_patch_writes
+from ..master_source import CENTRAL_RETURN_EVENT
 from ..traversal import CAPABILITY_ABILITIES, Grant, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from ..traversal_rules import graph_succeeds, static_extra_witness
@@ -113,8 +114,18 @@ def test_olive_chest_does_not_invent_a_behind_rope_kibble_source() -> None:
         graph = room_traversal_graph(row['id'], witness)
         rooms = {n.key: n.room for n in graph.nodes}
         assert not any(p.source_key == 'SIR_KIBBLE' and rooms[p.node] == 553 for p in graph.placements)
-        assert not graph_succeeds(replace(graph, placements=()), SourcePolicy({'mode': 0}),
-                                  graph_items(graph) | {'Sword Ability', 'Cutter Ability'}, True, retries=True)
+        if witness == 'central_master':
+            with pytest.raises(ValueError, match='Central Master'):
+                graph_succeeds(replace(graph, placements=()), SourcePolicy({'mode': 0}),
+                               graph_items(graph) | {'Sword Ability', 'Cutter Ability'}, True, retries=True)
+            assert not graph_succeeds(
+                graph, SourcePolicy({'mode': 0}),
+                (graph_items(graph) | {'Sword Ability', 'Cutter Ability'}) - {CENTRAL_RETURN_EVENT},
+                True, retries=True,
+            )
+        else:
+            assert not graph_succeeds(replace(graph, placements=()), SourcePolicy({'mode': 0}),
+                                      graph_items(graph) | {'Sword Ability', 'Cutter Ability'}, True, retries=True)
     sword = room_traversal_graph(row['id'], 'sword_811')
     assert [(p.identity, p.source_key, p.node) for p in sword.placements] == [
         ('0x088CC904', 'SWORD_KNIGHT', '811'),
@@ -229,7 +240,7 @@ def test_mustard_410_fixed_wheelie_smash_is_an_independent_local_source(monkeypa
         state, checks, goal = _swept_state(multiworld)
         assert checks == frozenset(decoded["locations"][1]) and goal and 3960597 in checks
         chest = next(loc for loc in multiworld.get_locations(1) if loc.address == 3960597)
-        assert chest.parent_region.name == "REGION_MUSTARD_MOUNTAIN/ROOM_4_10"
+        assert chest.parent_region.name == format_region_label("REGION_MUSTARD_MOUNTAIN/ROOM_4_10")
         policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
         assert policy.grant("WHEELIE", lambda _: True, native_room=316).guaranteed == {"Smash"}
         crossed = isolated.evaluate(policy, frozenset({permission}), bool(gating), advanced_logic=False)
@@ -303,7 +314,7 @@ def test_real_local_fuse_rule_needs_fire_permission_and_retains_ordinary_paths(v
     world = vanilla_world
     state = CollectionState(world.multiworld)
     source, destination = FUSE_BINDINGS['fuse_126']
-    entrance = world.multiworld.get_entrance(f'{source} -> {destination}', 1)
+    entrance = world.multiworld.get_entrance(format_entrance_label(source, destination), 1)
     with patch.object(state, 'can_reach_region', return_value=False):
         assert not entrance.access_rule(state)
         state.collect(world.create_item('Fire Ability'), prevent_sweep=True)
@@ -315,7 +326,7 @@ def test_real_local_fuse_rule_needs_fire_permission_and_retains_ordinary_paths(v
         ('REGION_OLIVE_OCEAN/ROOM_6_16', 'REGION_OLIVE_OCEAN/ROOM_6_17'),
         ('REGION_RADISH_RUINS/ROOM_8_16', 'REGION_RADISH_RUINS/ROOM_8_17'),
     ):
-        assert world.multiworld.get_entrance(f'{source} -> {destination}', 1).access_rule(state)
+        assert world.multiworld.get_entrance(format_entrance_label(source, destination), 1).access_rule(state)
 
 
 def test_joint_static_validation_rejects_bad_actual_assignment_without_rewriting() -> None:
@@ -351,7 +362,7 @@ def test_installed_fuse_carry_limit_uses_real_options_and_independent_source_acc
                            ability_randomization_statues=False)
         state = CollectionState(world.multiworld)
         source, destination = FUSE_BINDINGS[target]
-        entrance = world.multiworld.get_entrance(f"{source} -> {destination}", 1)
+        entrance = world.multiworld.get_entrance(format_entrance_label(source, destination), 1)
         for name in graph_items(near_graph) | graph_items(far_graph):
             state.collect(world.create_item(name), prevent_sweep=True)
         with patch.object(traversal_rules, "has_graph_access",

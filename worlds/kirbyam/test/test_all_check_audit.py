@@ -210,8 +210,11 @@ def test_minimal_fill_avoids_reproduced_progression_cycles(caplog, monkeypatch, 
 
     from .. import KirbyAmWorld, check_accessibility
     from ..generation_logging import GENERATION_DIAGNOSTIC
+    from .support.gsheet_playtest_history import omit_expanded_central_master_routes
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    omit_expanded_central_master_routes(monkeypatch)
 
     fixtures = Path(__file__).with_name("data") / "minimal_fill_replays.yaml"
     replay = yaml.safe_load(fixtures.read_text(encoding="utf-8"))[case]
@@ -266,7 +269,7 @@ def test_minimal_fill_avoids_reproduced_progression_cycles(caplog, monkeypatch, 
         assert row["opens_own_placement"] == [check]
         assert row["placement_checks"] == [check]
         assert row["owner"] == 1
-        assert row["immediate_check_count"] == (353 if case == "50" else 1)
+        assert row["immediate_check_count"] == {"50": 353, "232": 1, "303": 14}[case]
 
     legacy = False
     archive = generate_archive_from_fixture(player_yaml, tmp_path / "fixed", replay["seed"], player_filename=filename)
@@ -278,8 +281,8 @@ def test_minimal_fill_avoids_reproduced_progression_cycles(caplog, monkeypatch, 
     assert _swept_state(tracker)[1:] == _swept_state(generated)[1:] == (frozenset(decoded["locations"][1]), True)
 
 @pytest.mark.parametrize(("case", "self_locked"), [
-    ("242", ("Moonlight Mansion - Goal Game 2", "Rainbow Route East - Hub Connection")),
-    ("394", ("Candy Constellation Sound Player - Big Chest", "Stone Ability")),
+    ("242", ("Mustard Mountain - Goal Game 1", "Rainbow Route East - Hub Connection")),
+    ("394", ("Candy Constellation Chest Room 1 - Big Chest", "Stone Ability")),
     ("490", None),
 ])
 def test_dark_mind_minimal_fills_optional_branches(tmp_path, monkeypatch, case, self_locked):
@@ -289,8 +292,11 @@ def test_dark_mind_minimal_fills_optional_branches(tmp_path, monkeypatch, case, 
 
     from .. import KirbyAmWorld, check_accessibility
     from ..options import Goal
+    from .support.gsheet_playtest_history import omit_expanded_central_master_routes
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
+
+    omit_expanded_central_master_routes(monkeypatch)
 
     fixtures = Path(__file__).with_name("data") / "minimal_fill_replays.yaml"
     replay = yaml.safe_load(fixtures.read_text(encoding="utf-8"))[case]
