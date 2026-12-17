@@ -192,15 +192,20 @@ def test_invalid_random_starting_abilities_fails_before_source_planning():
         )
 
 
-def test_start_with_all_maps_deduplicates_explicit_start_inventory():
-    multiworld = setup_multiworld(
-        KirbyAmWorld,
-        seed=773,
-        steps=("generate_early",),
-        options={
-            "start_with_all_maps": 1,
-            "start_inventory": {"Rainbow Route - Map": 1},
-        },
+def test_start_with_all_maps_deduplicates_explicit_start_inventory(tmp_path: Path):
+    fixture = tmp_path / "player.yaml"
+    fixture.write_text(
+        "name: Map Start\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+        "  start_with_all_maps: true\n"
+        "  start_inventory:\n"
+        "    Rainbow Route - Map: 1\n",
+        encoding="utf-8",
     )
-    rainbow_map_count = sum(1 for item in multiworld.precollected_items[1] if item.name == "Rainbow Route - Map")
-    assert rainbow_map_count == 1
+    multidata = load_multidata_from_archive(
+        generate_archive_from_fixture(fixture, tmp_path / "out", seed=773)
+    )
+    rainbow_map_id = KirbyAmWorld.item_name_to_id["Rainbow Route - Map"]
+    moonlight_map_id = KirbyAmWorld.item_name_to_id["Moonlight Mansion - Map"]
+    precollected = multidata["precollected_items"][1]
+    assert precollected.count(rainbow_map_id) == 1
+    assert precollected.count(moonlight_map_id) == 1

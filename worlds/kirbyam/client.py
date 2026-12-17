@@ -3458,7 +3458,8 @@ class KirbyAmClient(BizHawkClient):
         raw = (await runtime.read(ctx.bizhawk_ctx, [(boss_addr, 4, "System Bus")]))[0]
         boss_bits = self._u32_le(raw)
         mapped_checked_locations = decode_bitfield_locations(boss_bits, self._boss_location_ids_by_bit)
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="boss-defeat",
             mapped_checked_locations=mapped_checked_locations,
@@ -3495,7 +3496,8 @@ class KirbyAmClient(BizHawkClient):
         mapped_checked_locations = decode_bitfield_locations(
             chest_bits, self._major_chest_location_ids_by_bit, bits_to_poll=bits_to_poll
         )
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="major-chest",
             mapped_checked_locations=mapped_checked_locations,
@@ -3519,7 +3521,8 @@ class KirbyAmClient(BizHawkClient):
         mapped_checked_locations = decode_bitfield_locations(
             chest_bits, self._vitality_chest_location_ids_by_bit
         )
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="vitality-chest",
             mapped_checked_locations=mapped_checked_locations,
@@ -3794,7 +3797,8 @@ class KirbyAmClient(BizHawkClient):
         mapped_checked_locations = decode_bitfield_locations(
             chest_bits, self._sound_player_chest_location_ids_by_bit
         )
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="sound-player-chest",
             mapped_checked_locations=mapped_checked_locations,
@@ -3849,7 +3853,8 @@ class KirbyAmClient(BizHawkClient):
         mapped_checked_locations = decode_bitfield_locations(
             effective_switch_bits, self._hub_switch_location_ids_by_bit
         )
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="hub-switch",
             mapped_checked_locations=mapped_checked_locations,
@@ -3957,7 +3962,8 @@ class KirbyAmClient(BizHawkClient):
             self._lever_location_ids_by_bit,
             active_location_ids=active_location_ids,
         )
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="lever",
             mapped_checked_locations=mapped_checked_locations,
@@ -4256,7 +4262,8 @@ class KirbyAmClient(BizHawkClient):
         if active_location_ids is not None:
             mapped_checked_locations &= active_location_ids
 
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="room-sanity",
             mapped_checked_locations=mapped_checked_locations,
@@ -4291,7 +4298,8 @@ class KirbyAmClient(BizHawkClient):
             if area_id in visited_area_ids:
                 mapped_checked_locations.update(self._area_visit_location_ids_by_area_id.get(area_id, []))
 
-        await self._dispatch_polled_locations(
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
             ctx,
             label="area-first-visit",
             mapped_checked_locations=mapped_checked_locations,

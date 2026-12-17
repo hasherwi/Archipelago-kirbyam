@@ -613,7 +613,7 @@ def test_discover_required_package_paths_includes_client_modules_and_skips_exclu
     for member in ("client_state.py", "client_commands.py", "client_polling.py", "client_delivery.py"):
         assert member in discovered
 
-    (package_source / "util.py").write_text("# dev-only excluded top-level file\n", encoding="utf-8")
+    (package_source / "build.py").write_text("# dev-only excluded top-level file\n", encoding="utf-8")
     target = package_source / "extra_real.py"
     target.write_text("VALUE = 1\n", encoding="utf-8")
     try:
@@ -624,5 +624,5 @@ def test_discover_required_package_paths_includes_client_modules_and_skips_exclu
     updated = set(discover_required_package_paths(package_source))
     assert "extra_real.py" in updated
     assert "extra_link.py" not in updated
-    assert "util.py" not in updated
+    assert "build.py" not in updated
 

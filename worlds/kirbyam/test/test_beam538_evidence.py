@@ -408,6 +408,7 @@ def test_client_precollected_item_requires_negative_two_origin() -> None:
     from types import SimpleNamespace
     from ..client import KirbyAmClient
 
-    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-2)) is True
-    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-1)) is False
-    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=0)) is False
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-2, player=0)) is True
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-2, player=1)) is False
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=-1, player=0)) is False
+    assert KirbyAmClient._is_precollected_item(SimpleNamespace(location=0, player=0)) is False

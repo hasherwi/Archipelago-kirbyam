@@ -292,16 +292,9 @@ async def _consume_pending_ack(
         delivered_index,
         snapshot.rom_received_count,
     )
-    delivered_fields = (
-        client._extract_delivery_item_fields(ctx.items_received[delivered_index])
-        if delivered_index < len(ctx.items_received)
-        else None
-    )
-    delivered_is_trap = delivered_fields is not None and client._is_trap_item(delivered_fields[0])
     should_stop = (
         snapshot.rom_received_count is None
         or not offer_after_ack
-        or delivered_is_trap
         or (client._death_link_enabled is True and client._incoming_death_link_pending)
     )
     return True, True, should_stop

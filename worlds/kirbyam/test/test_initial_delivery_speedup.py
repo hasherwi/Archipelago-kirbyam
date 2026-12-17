@@ -775,6 +775,7 @@ async def test_burst_rechecks_gameplay_after_bomb_trap_ack_before_offering_next_
     ctx = mock_bizhawk_context
     client, box = _setup_client(ctx, tmp_path)
     box.set_u32("delivered_vitality_item_bits", 1 << 31)
+    box.consume_delay_frames = 2
 
     bomb_trap = data.item_key_to_id["TRAP_BOMB"]
     max_tomato = data.item_key_to_id["MAX_TOMATO"]
@@ -803,13 +804,13 @@ async def test_burst_rechecks_gameplay_after_bomb_trap_ack_before_offering_next_
             patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock),
         ):
             await client._deliver_items(ctx, burst=True)
-            await client._deliver_items(ctx, burst=True)
     finally:
         active_poll.reset(token)
 
     assert box.offers == [bomb_trap]
     assert box.applied == [bomb_trap]
     assert client._delivered_item_index == 1
+    assert box.memory[_req_addr(client._native_addr("kirby_hp_native"))] == bytes([0])
 
 
 @pytest.mark.asyncio

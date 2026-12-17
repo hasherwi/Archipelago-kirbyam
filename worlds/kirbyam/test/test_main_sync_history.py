@@ -92,22 +92,27 @@ def test_composed_lever_projection_rejects_mutations(mutation: str) -> None:
 
 
 def test_curated_color_marker_guard_requires_exact_extension_marker() -> None:
+    import asyncio
     from types import SimpleNamespace
+    from typing import Any
     from unittest.mock import AsyncMock, patch
 
-    import asyncio
-
     from ..client import KirbyAmClient
-    from ..colors import COLOR_EXTENSION_MARKER
+    from ..colors import COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER
 
-    client = KirbyAmClient()
-    client.initialize_client()
-    ctx = SimpleNamespace(bizhawk_ctx=SimpleNamespace())
+    ctx: Any = SimpleNamespace(
+        bizhawk_ctx=SimpleNamespace(),
+        slot_data={'kirby_color_catalog_version': COLOR_CATALOG_VERSION},
+    )
 
+    bad_client = KirbyAmClient()
+    bad_client.initialize_client()
     with patch('worlds.kirbyam.client.bizhawk.read', AsyncMock(return_value=[b'BAD_MARK'])):
-        assert asyncio.run(client._color_catalog_ready(ctx)) is False
-    assert client._curated_color_rom_confirmed is False
+        assert asyncio.run(bad_client._color_catalog_ready(ctx)) is False
+    assert bad_client._curated_color_rom_confirmed is False
 
+    good_client = KirbyAmClient()
+    good_client.initialize_client()
     with patch('worlds.kirbyam.client.bizhawk.read', AsyncMock(return_value=[COLOR_EXTENSION_MARKER])):
-        assert asyncio.run(client._color_catalog_ready(ctx)) is True
-    assert client._curated_color_rom_confirmed is True
+        assert asyncio.run(good_client._color_catalog_ready(ctx)) is True
+    assert good_client._curated_color_rom_confirmed is True

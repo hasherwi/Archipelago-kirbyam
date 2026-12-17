@@ -99,7 +99,7 @@ def test_location_groups_cover_all_non_goal_locations_and_categories() -> None:
     assert LOCATION_GROUPS["Areas"] == non_goal_labels
     assert "Tutorial - Big Chest" in LOCATION_GROUPS["0. Game Start"]
     assert "Defeat King Golem" in LOCATION_GROUPS["2. Moonlight Mansion"]
-    assert "Moonlight Mansion Room 02 - Small Chest" in LOCATION_GROUPS["2. Moonlight Mansion"]
+    assert "Moonlight Mansion Room 07 - Small Chest" in LOCATION_GROUPS["2. Moonlight Mansion"]
     assert "Room 2-01" in LOCATION_GROUPS["2. Moonlight Mansion"]
     assert len(LOCATION_GROUPS["Big Chests"]) == 15
     assert len(LOCATION_GROUPS["Small Chests"]) == 65
