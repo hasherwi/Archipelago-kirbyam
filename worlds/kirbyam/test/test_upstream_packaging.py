@@ -164,6 +164,7 @@ def test_package_includes_only_runtime_assets(package_source: Path) -> None:
     with zipfile.ZipFile(build_apworld_in_place(package_source, "kirbyam")) as archive:
         names = set(archive.namelist())
         assert names == {f"kirbyam/{path}" for path in _REQUIRED_PACKAGE_PATHS}
+        assert "kirbyam/presets.py" in names
         assert "kirbyam/docs/setup_en.md" in names
         assert "kirbyam/mgba/connector_bizhawkclient_mgba.lua" in names
         assert "kirbyam/kirby_ap_payload/thumb_branch.py" in names
@@ -185,6 +186,7 @@ def test_package_rejects_linked_required_resource_directories(package_source: Pa
 @pytest.mark.parametrize("name", [
     "archipelago.json",
     "client.py",
+    "presets.py",
     "data/base_patch_us.bsdiff4",
     "data/base_patch_eu.bsdiff4",
     "data/base_patch_us-vc.bsdiff4",

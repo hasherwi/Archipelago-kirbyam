@@ -369,6 +369,7 @@ _REQUIRED_PACKAGE_PATHS = (
     "phone_protocol.py",
     "phone_return.py",
     "phone_traversal.py",
+    "presets.py",
     "random_teleport.py",
     "receipt_sounds.py",
     "receipt_visuals.py",
