@@ -21,6 +21,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - **More traps and trap control:** Exclude individual trap types. Narcolepsy replaces your current ability with Sleep; Random Teleport sends you to a safe room you can already reach in the seed's logic (Issues #696, #1040 and #1113).
 - **Location Requirements Reference Doc:** Added player-facing tables in `docs/location-requirements.md` listing every non-Room Sanity and Room Sanity check with links to WiKirby and exact minimal item requirements from Central Circle under Standard Logic and Advanced Logic (`tools/build_location_requirements_doc.py`).
 - **Ionium Lobby Support:** Kirby & The Amazing Mirror now supports [Ionium](https://ap-lobby.ionium.us/) (Issue #902; PR #1219).
+- **Preset Templates Support:** Added Archipelago Template Option Presets wiring (`WebWorld.options_presets` via `presets.py`), APWorld packaging, preset validation/tests, and YAML-to-preset import tooling ready for curated preset definitions (Issue #909; PR #1223).
 
 ### Improvements
 - **Standardized item, location, room, and Universal Tracker region names (Issue #1150):**

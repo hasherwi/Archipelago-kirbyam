@@ -42,7 +42,7 @@ def _sample_presets() -> dict[str, dict[str, Any]]:
             "area_keys": True,
             "retain_ability_on_hit": True,
             "random_starting_abilities": 2,
-            "ability_randomization_mode": "shuffled",
+            "ability_randomization_mode": "off",
             "starting_kirby_color": "random",
             "start_inventory": {"Copy Ability Room": 1},
         },
@@ -52,7 +52,7 @@ def _sample_presets() -> dict[str, dict[str, Any]]:
             "goal": "defeat_area_boss",
             "configured_area_boss": "random",
             "require_dark_mind": False,
-            "ability_randomization_mode": "completely_random",
+            "ability_randomization_mode": "shuffled",
             "ability_randomization_statues": True,
             "ability_randomization_no_ability_weight": 55,
             "enable_traps": True,
@@ -158,7 +158,7 @@ def test_preset_pipeline_end_to_end_with_sample_presets(monkeypatch: pytest.Monk
         yaml_text = preset_yaml.read_text(encoding="utf-8-sig")
         if preset_name == "Chaos Boss Hunt":
             parsed = parse_yaml(yaml_text)[KirbyAmWorld.game]
-            assert parsed["ability_randomization_mode"]["completely_random"] == 50
+            assert parsed["ability_randomization_mode"]["shuffled"] == 50
             assert parsed["configured_area_boss"]["random"] == 50
             assert all(w == 0 for k, w in parsed["configured_area_boss"].items() if k != "random")
 
