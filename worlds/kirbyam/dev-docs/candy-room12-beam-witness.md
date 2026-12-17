@@ -86,9 +86,14 @@ No room transitions, helper, or gameplay state writes occurred after setup.
   forward Smash (Right+B) past the upper hazard, and drop the copy ability
   with Select. The same chest opened as Normal at frame 1168, still at 1 HP.
   No helper assistance or gameplay state writes were used after setup.
-- **Master:** A player confirmed that Master can activate this chest.
-  Master is not obtainable from the local enemy under the copy policy, and
-  this work does not prove a Standard carrier or model it as required.
+- **Master:** Master is not obtainable from the local enemy under the copy
+  policy, so no local-source route is modeled. Post-clear Central Master
+  (`central_master`, `801 -> 490 -> 411 -> 418 -> 402`, capability
+  `bomb_402_master_beam`) is modeled as a reviewed Standard Logic carrier (3
+  gameplay room transitions after the carry-exempt hub-to-hub `801 -> 490`
+  hop) and was verified hitless on the unmodified patched ROM: breaking
+  `F1(25, 25)` and `F2(28, 25)` via roof `Down+B` and left slash, and opening
+  the native chest with Master retained (`ability = 26`, `hp = 6`).
 
 When Ability Gating is on, Spark or Missile permission is progression only
 if this chest is enabled and the exact local source policy guarantees that

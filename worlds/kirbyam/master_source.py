@@ -45,10 +45,11 @@ class CentralMasterProfile:
 
     @property
     def carry_transitions(self) -> int:
-        """Count gameplay room transitions required to carry Master to the target (hub-to-hub excluded)."""
+        """Count gameplay room transitions required to carry Master through its capability action (hub-to-hub excluded)."""
+        carry_path = self.ordered_compartments[: self.capability_step + 2]
         return sum(
             counts_as_carry_transition(prev_room, next_room)
-            for (_, prev_room), (_, next_room) in zip(self.ordered_compartments, self.ordered_compartments[1:])
+            for (_, prev_room), (_, next_room) in zip(carry_path, carry_path[1:])
         )
 
     def exceeds_carry_limit(self, limit: int) -> bool:
