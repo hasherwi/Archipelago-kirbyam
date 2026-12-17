@@ -130,8 +130,9 @@ def install_peg_rules(world: Any) -> None:
     bundle = getattr(world, "_dynamic_traversal_bundle", None)
     for row in PEG_ROUTES:
         if bundle is not None:
-            carry_limited = False
-            graphs = bundle.graphs_for_target(row["id"], policy=policy)
+            graphs, carry_limited = bundle.effective_graphs_and_carry_limit(
+                row["id"], policy, gating=gating, retries=True,
+            )
         else:
             carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
             graphs = peg_witness_graphs(row, world._area_keys_enabled(), advanced=advanced)

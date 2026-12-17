@@ -512,25 +512,75 @@ def build_portals(
             q["reciprocal_portal_id"] = p["portal_id"]
 
     # Also ensure every fuse cannon or default-spawn warp star destination room has a safe explicit
-    # landing tile derived from an existing non-solid mirror/arrival in the same compartment.
-    safe_by_region: dict[str, list[int]] = {}
+    # landing tile derived from the same compartment's nearest connected open-air floor tile.
+    safe_list_by_region: dict[str, list[list[int]]] = defaultdict(list)
     for p in portals:
         if p["safe_landing_tiles"] is not None:
-            safe_by_region.setdefault(p["vanilla_dest_region"], p["safe_landing_tiles"])
+            safe_list_by_region[p["vanilla_dest_region"]].append(p["safe_landing_tiles"])
     for p in portals:
         if p["mechanism"] in ("fuse_cannon", "warp_star") and p["safe_landing_tiles"] is None:
-            fallback = safe_by_region.get(p["vanilla_dest_region"])
-            if fallback is None:
-                nd = p["vanilla_dest_native_room"]
-                w, h, grid = _room_grid(rom, nd, USA_TABLES)
-                sx_cand = max(1, min(w - 2, p["vanilla_spawn_tiles"][0]))
-                for y in range(h - 1):
+            nd = p["vanilla_dest_native_room"]
+            w, h, grid = _room_grid(rom, nd, USA_TABLES)
+            vx, vy = p["vanilla_spawn_tiles"]
+            cx = max(1, min(w - 2, vx))
+            cy = max(1, min(h - 2, vy))
+            nd_auto = auto_tiles.get(nd, set())
+            peers = safe_list_by_region.get(p["vanilla_dest_region"], [])
+
+            reachable_tiles: set[tuple[int, int]] | None = None
+            if peers:
+                reachable_tiles = set()
+                q: deque[tuple[int, int]] = deque()
+                for sx0, sy0 in peers:
+                    for dy0 in (0, -1, 1):
+                        py0 = sy0 + dy0
+                        if 0 <= sx0 < w and 0 <= py0 < h and grid[py0 * w + sx0] not in PLAIN_SOLID_CELLS:
+                            if (sx0, py0) not in reachable_tiles:
+                                reachable_tiles.add((sx0, py0))
+                                q.append((sx0, py0))
+                            break
+                while q:
+                    qx, qy = q.popleft()
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nx, ny = qx + dx, qy + dy
+                        if (
+                            0 <= nx < w
+                            and 0 <= ny < h
+                            and (nx, ny) not in reachable_tiles
+                            and grid[ny * w + nx] not in PLAIN_SOLID_CELLS
+                        ):
+                            reachable_tiles.add((nx, ny))
+                            q.append((nx, ny))
+
+            best_tile: tuple[int, int, int] | None = None
+            for y in range(1, h - 1):
+                for x in range(1, w - 1):
+                    if reachable_tiles is not None and (x, y) not in reachable_tiles:
+                        continue
                     if (
-                        grid[y * w + sx_cand] not in PLAIN_SOLID_CELLS
-                        and grid[(y + 1) * w + sx_cand] != 0
-                        and (sx_cand, y) not in auto_tiles.get(nd, set())
+                        grid[y * w + x] == 0
+                        and grid[(y - 1) * w + x] == 0
+                        and grid[(y + 1) * w + x] in PLAIN_SOLID_CELLS
+                        and (x, y) not in nd_auto
                     ):
-                        fallback = [sx_cand, y]
+                        if abs(x - cx) <= 24:
+                            cand = (abs(x - cx) + abs(y - cy), y, x)
+                            if best_tile is None or cand < best_tile:
+                                best_tile = cand
+            if best_tile is not None:
+                fallback = [best_tile[2], best_tile[1]]
+            elif peers:
+                px, py = min(peers, key=lambda pt: (abs(pt[0] - cx) + abs(pt[1] - cy), pt[1], pt[0]))
+                fallback = [px, py]
+            else:
+                fallback = None
+                for y in range(1, h - 1):
+                    if (
+                        grid[y * w + cx] not in PLAIN_SOLID_CELLS
+                        and grid[(y + 1) * w + cx] != 0
+                        and (cx, y) not in nd_auto
+                    ):
+                        fallback = [cx, y]
                         break
             p["safe_landing_tiles"] = fallback
 

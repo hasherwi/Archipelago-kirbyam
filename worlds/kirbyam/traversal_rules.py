@@ -81,18 +81,34 @@ def witness_access_rule(
     scopes explicitly while keeping the same read-only rule for generation and
     Tracker reconstruction.
     """
-    all_items = witness_items(graphs)
+    base_items = _ABILITY_PERMISSION_ITEMS if gating else frozenset()
+    all_items = base_items.union(*(graph_items(graph) for graph in graphs))
     candidates = tuple(
-        (graph, all_items if shared_route_items else witness_items((graph,))) for graph in graphs
+        (
+            idx,
+            graph,
+            all_items if shared_route_items else (base_items | graph_items(graph)),
+        )
+        for idx, graph in enumerate(graphs)
     )
+    eval_cache: dict[tuple[int, frozenset[str]], bool] = {}
+
+    def _eval(idx: int, graph: TraversalGraph, relevant_owned: frozenset[str]) -> bool:
+        key = (idx, relevant_owned)
+        cached = eval_cache.get(key)
+        if cached is None:
+            cached = graph_succeeds(
+                graph, policy, relevant_owned, gating,
+                retries=retries, advanced=advanced, enforce_carry_limit=enforce_carry_limit,
+            )
+            eval_cache[key] = cached
+        return cached
 
     def rule(state: Any) -> bool:
         owned = frozenset(item for item in all_items if state.has(item, world.player))
         return any(
-            has_graph_access(world, state, graph)
-            and graph_succeeds(graph, policy, owned & relevant, gating, retries=retries,
-                               advanced=advanced, enforce_carry_limit=enforce_carry_limit)
-            for graph, relevant in candidates
+            has_graph_access(world, state, graph) and _eval(idx, graph, owned & relevant)
+            for idx, graph, relevant in candidates
         )
 
     return rule
@@ -459,13 +475,19 @@ def install_extra_traversal_rules(world: Any) -> None:
         if not targets:
             continue
         if bundle is not None:
-            dyn_graphs = bundle.graphs_for_target(row["id"], policy=policy) if applies else ()
-            # Preserve only single-room or still-connected profile/conditional witnesses
-            graphs = dyn_graphs + tuple(
+            extra_live = tuple(
                 g for g in profile_graphs
-                if g not in dyn_graphs and _graph_still_live(world, g)
+                if _graph_still_live(world, g)
             )
-            carry_limited = False
+            if applies:
+                dyn_graphs = bundle.graphs_for_target(row["id"], policy=policy)
+                graphs, carry_limited = bundle.effective_graphs_and_carry_limit(
+                    row["id"], policy, gating=gating, retries=True,
+                    extra_graphs=tuple(g for g in extra_live if g not in dyn_graphs),
+                )
+            else:
+                graphs = extra_live
+                carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
         else:
             graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
                        if applies else ()) + profile_graphs)
@@ -496,22 +518,15 @@ def install_extra_traversal_rules(world: Any) -> None:
 
 
 def _graph_still_live(world: Any, graph: TraversalGraph) -> bool:
-    from .dynamic_traversal import _vanilla_graph_matches_live, region_native_room_map
+    from .dynamic_traversal import _vanilla_graph_matches_live, compute_unchanged_room_edges
 
     rooms = {n.room for n in graph.nodes}
     if len(rooms) <= 1 and not any(r.room_transition for r in graph.routes):
         return True
-    nat_map = region_native_room_map()
-    key_by_name = getattr(world, "_region_key_by_name", {})
-    live_edges: set[tuple[int, int]] = set()
-    for reg in world.multiworld.get_regions(world.player):
-        sr = nat_map.get(key_by_name.get(reg.name, reg.name))
-        if sr is None:
-            continue
-        for ex in reg.exits:
-            if ex.connected_region is None:
-                continue
-            dr = nat_map.get(key_by_name.get(ex.connected_region.name, ex.connected_region.name))
-            if dr is not None and sr != dr:
-                live_edges.add((sr, dr))
-    return _vanilla_graph_matches_live(graph, live_edges)
+    bundle = getattr(world, "_dynamic_traversal_bundle", None)
+    unchanged_edges = (
+        bundle.unchanged_room_edges
+        if (bundle is not None and bundle.unchanged_room_edges)
+        else compute_unchanged_room_edges(world)
+    )
+    return _vanilla_graph_matches_live(graph, unchanged_edges)

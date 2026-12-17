@@ -71,18 +71,21 @@ def install_wheel_rules(world: Any) -> None:
         return
     policy = SourcePolicy.for_world(world, raw)
     advanced = advanced_traversal_enabled(world)
+    gating = world._ability_gating_enabled()
     bundle = getattr(world, "_dynamic_traversal_bundle", None)
     if bundle is not None:
         from .traversal_rules import _graph_still_live
 
-        carry_limited = False
-        graphs = bundle.graphs_for_target(RACE["id"], policy=policy)
+        extra: tuple[TraversalGraph, ...] = ()
         if live_statue_enabled(WEST_LIVE_STATUE, world, policy):
-            graphs += tuple(g for g in active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy) if _graph_still_live(world, g))
+            extra += tuple(g for g in active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy) if _graph_still_live(world, g))
         if missile_allowed(world, policy):
             mg = missile_graph()
             if _graph_still_live(world, mg):
-                graphs += (mg,)
+                extra += (mg,)
+        graphs, carry_limited = bundle.effective_graphs_and_carry_limit(
+            RACE["id"], policy, gating=gating, retries=True, extra_graphs=extra,
+        )
     else:
         carry_limited = target_uses_standard_carry_limit(RACE, advanced=advanced, policy=policy)
         graphs = tuple(room_traversal_graph(RACE["id"], witness, world._area_keys_enabled()) for witness in RACE["graphs"])
@@ -90,7 +93,6 @@ def install_wheel_rules(world: Any) -> None:
             graphs += active_graphs(RACE, frozenset({WEST_LIVE_STATUE}), policy)
         if missile_allowed(world, policy):
             graphs += (missile_graph(),)
-    gating = world._ability_gating_enabled()
     all_items = witness_items(graphs)
     if requires_all_traversal_witnesses(world) and not any(
         graph_succeeds(graph, policy, all_items, gating, retries=True,

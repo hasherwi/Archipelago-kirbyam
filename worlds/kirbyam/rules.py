@@ -572,7 +572,6 @@ def set_base_rules(world: KirbyAmWorld) -> None:  # noqa: C901
 def set_post_er_rules(world: KirbyAmWorld) -> None:
     """Install destination-dependent Area Keys and traversal/phone witness rules."""
     apply_area_key_rules(world)
-    install_central_return_rule(world)
 
     from .mini_traversal import install_mini_rules
     install_mini_rules(world)

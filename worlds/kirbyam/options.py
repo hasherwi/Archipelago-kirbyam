@@ -534,11 +534,13 @@ class RoomTransitionRandomization(Choice):
 
 
 class RoomTransitionHubMirrors(Toggle):
-    """[Experimental] Include Central Circle <-> Hub and Hub <-> Hub mirrors in the two-way shuffle pool.
+    """[Experimental] Include Central Circle <-> Hub and Hub <-> Hub mirrors in the shuffle pool.
 
     Only applies when Experimental Room Transition Randomization is enabled.
-    When off (default), hub warp mirrors stay fixed while exits from Hub rooms into each area
-    still randomize when Room Transition Randomization is enabled.
+    In coupled mode, Hub Mirrors shuffle within their own dedicated hub-mirror pool rather
+    than mixing with ungated field mirrors, and each physical mirror still unlocks via its
+    Hub Connection item. When off (default), hub warp mirrors stay fixed while exits from
+    Hub rooms into each area still randomize when Room Transition Randomization is enabled.
     """
     display_name = "Experimental: Shuffle Hub Mirrors"
 

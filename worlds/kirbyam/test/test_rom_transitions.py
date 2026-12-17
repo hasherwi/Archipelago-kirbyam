@@ -212,8 +212,10 @@ def test_apply_room_transitions_synthetic_rom(region: str) -> None:
     expected_sx, expected_sy = sp_dst.safe_landing_tiles or sp_dst.vanilla_spawn_tiles
     expected_dest = sp_dst.vanilla_dest_native_room
 
-    # Verify SpecialTile + attribute/flags preservation
-    assert struct.unpack_from("<HBBB", mutated, sol_rec + 8) == (expected_dest, expected_sx, expected_sy, 0x77)
+    # Verify SpecialTile + attribute/flags swap
+    assert struct.unpack_from("<HBBB", mutated, sol_rec + 8) == (
+        expected_dest, expected_sx, expected_sy, sp_dst.transition_flags & 0xFF
+    )
     # Verify COMPLETION_TABLE sync
     assert struct.unpack_from("<HBB", mutated, comp_rec + 4) == (expected_dest, expected_sx, expected_sy)
     # Verify Warp Star ObjectTemplate
@@ -416,3 +418,180 @@ def test_partial_special_tile_match_raises_and_parallel_completion_protected() -
         profile,
     )
     assert struct.unpack_from("<HBB", mutated2, comp_rec2 + 4) == (par_b.vanilla_dest_native_room, 99, 99)
+
+
+def test_boss_flags_swap_and_identity_noop() -> None:
+    profile = load_rom_profile("us")
+    rom_base = profile.linker.rom_base
+    room_props_off = profile.room_props_offset
+    stride = profile.table_offset("room_props_stride")
+    sol_tbl = profile.table_offset("solidity_table")
+    comp_tbl = profile.table_offset("completion_table")
+    map_offs_tbl = profile.table_offset("area_map_tilemap_offsets")
+    map_base = profile.table_offset("area_map_tilemaps")
+    room_rando_off = profile.extension_offset("room_rando_config")
+
+    pby_id = portals_by_id()
+    boss_p = pby_id["P_114_129"]
+    norm_p = next(
+        p for p in pby_id.values()
+        if p.kind == "special_tile"
+        and p.mechanism == "two_way_mirror"
+        and p.source_native_room != boss_p.source_native_room
+        and (p.transition_flags & 0x80) == 0
+    )
+
+    needed_end = max(
+        room_props_off + 983 * stride,
+        sol_tbl + 300 * 4,
+        comp_tbl + 300 * 4,
+        map_offs_tbl + 11 * 4,
+        map_base + 0x2000,
+        room_rando_off + 64,
+    )
+    buf = bytearray(needed_end)
+    buf[0xAC:0xB0] = profile.provenance.game_code.encode("ascii")
+    buf[0xB0:0xB2] = profile.provenance.maker_code.encode("ascii")
+    cursor = map_base + 0x200
+    offsets = []
+    for _ in range(11):
+        enc = encode_gba_rl(bytes([0x10, 0x22] * 4))
+        offsets.append(cursor - map_base)
+        buf[cursor:cursor + len(enc)] = enc
+        cursor += len(enc) + 4
+    struct.pack_into("<11I", buf, map_offs_tbl, *offsets)
+
+    def _alloc(size: int) -> int:
+        nonlocal cursor
+        off = cursor
+        cursor += size
+        if cursor > len(buf):
+            buf.extend(bytes(cursor - len(buf) + 1024))
+        return off
+
+    # Put boss_p at sol_idx=1, comp_idx=1 and norm_p at sol_idx=2, comp_idx=2
+    struct.pack_into("<20H", buf, room_props_off + boss_p.source_native_room * stride, *([0] * 13 + [1, 0, 0, 0, 0, 1, 0]))
+    struct.pack_into("<20H", buf, room_props_off + norm_p.source_native_room * stride, *([0] * 13 + [2, 0, 0, 0, 0, 2, 0]))
+
+    def _write_sp(slot: int, p, marker_flags: int) -> int:
+        sol_hdr = _alloc(8)
+        sol_recs = _alloc(16 * len(p.trigger_tiles))
+        _write_ptr(buf, sol_tbl + slot * 4, sol_hdr, rom_base)
+        _write_ptr(buf, sol_hdr + 4, sol_recs, rom_base)
+        for idx, (tx, ty) in enumerate(p.trigger_tiles):
+            rec = sol_recs + idx * 14
+            struct.pack_into("<4BH", buf, rec, 3, p.collision_attribute or 255, tx, ty, 14)
+            struct.pack_into("<HBBB", buf, rec + 8, p.vanilla_dest_native_room, *p.vanilla_spawn_tiles, marker_flags)
+        _write_ptr(buf, comp_tbl + slot * 4, _alloc(8), rom_base)
+        return sol_recs
+
+    boss_rec = _write_sp(1, boss_p, 0x55)
+    norm_rec = _write_sp(2, norm_p, 0x66)
+
+    # Identity assignment must not mutate SpecialTile records at all
+    ident = apply_room_transitions_to_rom(
+        bytes(buf),
+        {"enabled": True, "portal_assignments": {boss_p.portal_id: boss_p.portal_id, norm_p.portal_id: norm_p.portal_id}},
+        profile,
+    )
+    assert struct.unpack_from("<B", ident, boss_rec + 12)[0] == 0x55
+    assert struct.unpack_from("<B", ident, norm_rec + 12)[0] == 0x66
+
+    # Swapping boss_p <-> norm_p must transfer 0x80 no-checkpoint flag + facing bits cleanly
+    swapped = apply_room_transitions_to_rom(
+        bytes(buf),
+        {"enabled": True, "portal_assignments": {boss_p.portal_id: norm_p.portal_id, norm_p.portal_id: boss_p.portal_id}},
+        profile,
+    )
+    assert struct.unpack_from("<B", swapped, boss_rec + 12)[0] == (norm_p.transition_flags & 0xFF)
+    assert (struct.unpack_from("<B", swapped, boss_rec + 12)[0] & 0x80) == 0
+    assert struct.unpack_from("<B", swapped, norm_rec + 12)[0] == (boss_p.transition_flags & 0xFF)
+    assert (struct.unpack_from("<B", swapped, norm_rec + 12)[0] & 0x80) == 0x80
+
+
+def test_off_edge_warp_stars_have_valid_safe_landings() -> None:
+    pby_id = portals_by_id()
+    expected = {
+        "P_731_222": (14, 2),
+        "P_705_409": (63, 8),
+        "P_230_404": (11, 8),
+        "P_318_401": (1, 11),
+        "P_142_195": (1, 8),
+    }
+    for pid, coords in expected.items():
+        p = pby_id[pid]
+        assert p.safe_landing_tiles == coords
+
+
+def test_client_discovery_reconnect_race_telemetry_and_fixed_exclusions() -> None:
+    import time
+
+    client = KirbyAmClient()
+    client.initialize_client()
+    pby_id = portals_by_id()
+    p_src = pby_id["P_101_106"]
+    p_fixed = pby_id["P_801_970"]
+    stored: dict[str, object] = {}
+    sent: list[dict] = []
+
+    ctx = SimpleNamespace(
+        game=KirbyAmClient.game,
+        team=0,
+        slot=3,
+        stored_data=stored,
+        client_handler=client,
+        slot_data={
+            "experimental_room_transition_randomization": 1,
+            "room_transitions": {
+                "portal_assignments": {"P_101_106": "P_101_106"},
+            },
+        },
+        # Real CommonClient does NOT populate stored_data synchronously on set_notify
+        set_notify=lambda _key: None,
+    )
+
+    valid_pairs = client._get_valid_transition_pairs(ctx.slot_data)
+    assert valid_pairs == {(p_src.source_native_room, p_src.vanilla_dest_native_room)}
+    assert (p_fixed.source_native_room, p_fixed.vanilla_dest_native_room) not in valid_pairs
+
+    async def _fake_send(_ctx, msgs):
+        sent.extend(msgs)
+
+    with patch("worlds.kirbyam.runtime_session.send_msgs", side_effect=_fake_send):
+        # 1. Reconnect race: transition before Retrieved must buffer without sending premature Set(replace)
+        asyncio.run(client._maybe_record_discovered_transition(
+            ctx, p_src.source_native_room, p_src.vanilla_dest_native_room
+        ))
+        assert len(sent) == 0
+        assert client._discovered_transitions_pending == {(p_src.source_native_room, p_src.vanilla_dest_native_room)}
+
+        # Simulate server Retrieved returning previously discovered pair (e.g. (102, 105))
+        key = "kirbyam_discovered_transitions_0_3"
+        stored[key] = [[102, 105]]
+        client._sync_discovered_transitions_from_server(key, [[102, 105]])
+        asyncio.run(client._flush_discovered_transitions(ctx, key))
+        assert len(sent) == 1
+        assert sent[0]["operations"] == [
+            {"operation": "replace", "value": [[101, 106], [102, 105]]}
+        ]
+
+        # 2. Telemetry gating: when _last_transition_event_counter is active, warps without a matching
+        # allowed portal event (Phone L / death / Save & Quit) must be rejected.
+        sent.clear()
+        stored[key] = []
+        client._last_transition_event_counter = 5
+        client._discovered_transitions.clear()
+        asyncio.run(client._maybe_record_discovered_transition(
+            ctx, p_src.source_native_room, p_src.vanilla_dest_native_room
+        ))
+        assert client._discovered_transitions == set()
+        assert len(sent) == 0
+
+        # When backed by a recent allowed portal telemetry event, it is recorded and consumed once.
+        client._recent_portal_transition_events[(p_src.source_native_room, p_src.vanilla_dest_native_room)] = time.monotonic()
+        asyncio.run(client._maybe_record_discovered_transition(
+            ctx, p_src.source_native_room, p_src.vanilla_dest_native_room
+        ))
+        assert client._discovered_transitions == {(p_src.source_native_room, p_src.vanilla_dest_native_room)}
+        assert len(sent) == 1
+        assert (p_src.source_native_room, p_src.vanilla_dest_native_room) not in client._recent_portal_transition_events

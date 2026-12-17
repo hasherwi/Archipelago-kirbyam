@@ -73,15 +73,18 @@ def test_native_config_defaults_on_and_bypasses_only_destination_key(tmp_path: P
     if cc is None:
         pytest.skip("host compiler unavailable")
     assert cc is not None
-    payload = (Path(__file__).resolve().parents[1] / "kirby_ap_payload/ap_payload.c").read_text()
+    payload_dir = Path(__file__).resolve().parents[1] / "kirby_ap_payload"
+    payload = (payload_dir / "ap_payload.c").read_text()
     functions = "\n".join(_function(payload, name) for name in (
         "ap_random_starting_mirror_enabled", "ap_is_starting_mirror",
-        "ap_area_keys_enabled", "ap_rainbow_route_gate_enabled", "ap_is_rainbow_return_mirror",
+        "ap_area_keys_enabled", "ap_rainbow_route_gate_enabled",
+        "ap_is_rainbow_return_mirror", "ap_is_rainbow_return_gated_for_mode",
         "ap_is_keyed_inter_area_edge", "ap_transition_allowed", "ap_transition_reason",
     ))
     harness = r'''
 #include <stdint.h>
 #include <stdio.h>
+#include "room_rando_runtime_logic.h"
 #define AP_AREA_KEYS_CONFIG_OFF 0x414B0100u
 #define AP_AREA_KEYS_CONFIG_ON 0x414B0101u
 #define AP_RAINBOW_ROUTE_KEY_CONFIG_BIT 4u
@@ -91,6 +94,7 @@ def test_native_config_defaults_on_and_bypasses_only_destination_key(tmp_path: P
 #define AP_STARTING_MIRROR_OWNED (1u << 19)
 #define KIRBY_NATIVE_AREA_UNKNOWN 255u
 static uint32_t gApAreaKeysConfig, AP_AREA_KEY_BITFIELD_RUNTIME, copy_room_owned;
+static ApRoomRandoConfig gApRoomRandoConfig;
 static uint32_t AP_MAILBOX_INIT_COOKIE = AP_MAILBOX_INIT_COOKIE_VALUE;
 static uint32_t durable_area_key_bits;
 static uint32_t ap_progress_owned(void) { return durable_area_key_bits; }
@@ -98,7 +102,7 @@ static uint32_t ap_copy_room_owned(void) { return copy_room_owned & 1u; }
 static uint32_t ap_copy_room_access_owned(uint32_t mask) { return copy_room_owned & mask; }
 /* Native area metadata is isolated here; all tested policy functions are extracted production bodies. */
 static uint8_t ap_native_area_for_room(uint16_t room) {
-    if (room == 790 || room == 710) return 1;
+    if (room == 790 || room == 710 || room == 700) return 1;
     if (room == 801 || room == 101) return 0;
     if (room == 803) return 9;
     return (uint8_t)room;
@@ -165,12 +169,27 @@ int main(void) {
     CHECK(ap_transition_reason(790,801,1)==3);
     gApAreaKeysConfig=0x414B0101u; AP_AREA_KEY_BITFIELD_RUNTIME=0;
     CHECK(ap_transition_allowed(790,801)==1); /* pre-feature configuration */
+    /* With Room Transition Randomization enabled, ordinary non-Rainbow rooms returning to
+     * Rainbow Route require the Rainbow Route key, while Boss/Goal/Tutorial stay ungated. */
+    gApAreaKeysConfig=0x414B0105u; AP_AREA_KEY_BITFIELD_RUNTIME=0;
+    gApRoomRandoConfig.magic=AP_ROOM_RANDO_MAGIC;
+    gApRoomRandoConfig.version=AP_ROOM_RANDO_VERSION;
+    gApRoomRandoConfig.enabled=1u;
+    CHECK(ap_is_keyed_inter_area_edge(700,101)==1);
+    CHECK(ap_transition_allowed(700,101)==0);
+    CHECK(ap_transition_reason(700,101,0)==2);
+    CHECK(ap_transition_allowed(710,801)==1);
+    CHECK(ap_transition_allowed(803,801)==1);
+    AP_AREA_KEY_BITFIELD_RUNTIME=1u<<1;
+    CHECK(ap_transition_allowed(700,101)==1);
+    CHECK(ap_transition_reason(700,101,1)==3);
     return 0;
 }
 '''
     source, executable = tmp_path / "area_mode.c", tmp_path / "area_mode"
     source.write_text(harness)
-    result = subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(executable)],
+    result = subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-I", str(payload_dir),
+                             str(source), "-o", str(executable)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     result = subprocess.run([str(executable)], capture_output=True, text=True)

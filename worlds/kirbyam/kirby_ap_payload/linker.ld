@@ -74,10 +74,13 @@ SECTIONS
     KEEP(*(.apstatueart))
     . = AP_EXT_WORLD_STATUE_CONFIG_OFF;
     KEEP(*(.apstatueconfig))
+    . = ALIGN(4);
+    KEEP(*(.aproomrandocode))
+    KEEP(*(.aproomrandodata))
+    ap_room_rando_code_end = .;
     . = AP_EXT_REWARD_ART_CONFIG_OFF;
     KEEP(*(.aprewardconfig))
     *(.apareaboss)
-    KEEP(*(.aproomrandocode))
     ap_extension_tail_end = .;
     . = AP_EXT_ROOM_RANDO_CONFIG_OFF;
     KEEP(*(.aproomrando))
@@ -104,6 +107,7 @@ ASSERT(ap_extension_code_end <= AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss go
 ASSERT(gApCandy912Fuse == AP_EXT_CANDY912_CONFIG_ADDR, "Candy 9-12 fuse config address changed")
 ASSERT(gApRetainAbilityConfig == AP_EXT_RETAIN_ABILITY_CONFIG_ADDR, "Retain Ability config address changed")
 ASSERT(gApAreaBossGoalConfig == AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss goal config address changed")
+ASSERT(ap_room_rando_code_end <= AP_EXT_REWARD_ART_CONFIG_ADDR, "Room rando code overlaps reward art config")
 ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
 ASSERT(ap_extension_tail_end <= AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Extension tail code overlaps room rando config")
 ASSERT(gApRoomRandoConfig == AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Room rando config address changed")

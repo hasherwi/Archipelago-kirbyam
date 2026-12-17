@@ -215,16 +215,12 @@ def apply_room_transitions_to_rom(
         room_dest_portal_counts[(portal.source_native_room, portal.vanilla_dest_native_room)] += 1
 
     for src_id, arrival_id in sorted(assignments_raw.items()):
+        if src_id == arrival_id:
+            continue
         src_portal = pby_id[str(src_id)]
         arrival_portal = pby_id[str(arrival_id)]
         new_dest, new_sx, new_sy = _arrival_target_coords(arrival_portal)
-        vanilla_sx, vanilla_sy = src_portal.vanilla_spawn_tiles
-        is_changed = (
-            src_id != arrival_id
-            or (new_dest, new_sx, new_sy) != (src_portal.vanilla_dest_native_room, vanilla_sx, vanilla_sy)
-        )
-        if not is_changed:
-            continue
+        new_flags = arrival_portal.transition_flags & 0xFF
 
         src_room = src_portal.source_native_room
         if not (0 <= src_room < _ROOM_COUNT):
@@ -247,7 +243,7 @@ def apply_room_transitions_to_rom(
                 if kind == 3 and (tx, ty) in trigger_set:
                     dest = struct.unpack_from("<H", buf, cur + 8)[0]
                     if dest == src_portal.vanilla_dest_native_room:
-                        struct.pack_into("<HBB", buf, cur + 8, new_dest, new_sx & 0xFF, new_sy & 0xFF)
+                        struct.pack_into("<HBBB", buf, cur + 8, new_dest, new_sx & 0xFF, new_sy & 0xFF, new_flags)
                         matched += 1
                 cur += sz
             if matched < len(trigger_set):

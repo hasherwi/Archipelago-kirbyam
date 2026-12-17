@@ -217,12 +217,16 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         ),
     ):
         raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
+    raw_plan = slot_data.get("room_transitions")
+    if raw_plan is None:
+        raw_plan = tracker.get("room_transitions")
     if options.get("experimental_room_transition_randomization", 0):
-        raw_plan = tracker.get("room_transitions") or slot_data.get("room_transitions")
         if not isinstance(raw_plan, dict):
             raise ValueError("Missing Kirby tracker room_transitions plan.")
-        from .room_randomizer import RoomTransitionPlan
-        RoomTransitionPlan.from_dict(raw_plan)
+        from .room_randomizer import validate_room_transition_plan
+        validate_room_transition_plan(raw_plan, options)
+    elif raw_plan is not None:
+        raise ValueError("Unexpected Kirby room_transitions plan when Room Transition Randomization is off.")
     return tracker
 
 
@@ -235,13 +239,11 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
         if name == "random_starting_abilities" and value == RandomStartingAbilities.default:
             continue
         options[name] = sorted(value) if isinstance(value, (set, frozenset)) else deepcopy(value)
-    plan = getattr(world, "room_transition_plan", None)
     return {
         "version": TRACKER_SCHEMA_VERSION,
         "trap_catalog_version": TRACKER_TRAP_CATALOG_VERSION,
         # Keep original options separate from resolved client fields.
         "options": options,
-        **({"room_transitions": plan.to_dict()} if plan is not None else {}),
         **({"starting_mirror_tutorial_item": reward}
            if (reward := getattr(world, "_starting_mirror_tutorial_item", None)) else {}),
         **({"random_starting_ability_items": list(selected)}
@@ -260,10 +262,12 @@ def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> No
             value = deepcopy(tracker["options"].get(name, option_type.default))
             raw_value = set(value) if name in {"exclude_locations", "exclude_trap_types"} else value
             setattr(world.options, name, option_type(raw_value))
-    raw_plan = tracker.get("room_transitions") or slot_data.get("room_transitions")
+    raw_plan = slot_data.get("room_transitions")
+    if raw_plan is None:
+        raw_plan = tracker.get("room_transitions")
     if isinstance(raw_plan, dict):
-        from .room_randomizer import RoomTransitionPlan
-        world._restored_room_transition_plan = RoomTransitionPlan.from_dict(raw_plan)
+        from .room_randomizer import validate_room_transition_plan
+        world._restored_room_transition_plan = validate_room_transition_plan(raw_plan, tracker["options"])
     else:
         world._restored_room_transition_plan = None
     world._starting_mirror_tutorial_item = tracker.get("starting_mirror_tutorial_item")

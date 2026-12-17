@@ -589,25 +589,8 @@ class KirbyAmWorld(World):
                     randomize_statues,
                     no_ability_weight,
                 )
-                spoiler_rows = build_enemy_copy_spoiler_rows(
-                    self._enemy_copy_ability_policy,
-                    include_statues=randomize_statues,
-                )
-                if spoiler_rows:
-                    spoiler_header = "Enemy copy-ability shuffled assignments"
-                    if randomize_statues:
-                        spoiler_header = (
-                            "Enemy and world statue copy-ability shuffled assignments (Copy Ability Room excluded)"
-                        )
-                    logger.info("[P%s] %s (kind | source -> ability):", self.player, spoiler_header)
-                    for source_kind, source_key, ability_name in spoiler_rows:
-                        logger.info(
-                            "[P%s]   %s | %s -> %s",
-                            self.player,
-                            source_kind,
-                            source_key,
-                            ability_name,
-                        )
+                if not self._room_transition_randomization_enabled():
+                    self._log_shuffled_ability_spoiler_rows(randomize_statues)
             else:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: completely_random "
@@ -1141,6 +1124,27 @@ class KirbyAmWorld(World):
                 len(itempool) - pool_shard_count,
             )
 
+    def _log_shuffled_ability_spoiler_rows(self, randomize_statues: bool) -> None:
+        spoiler_rows = build_enemy_copy_spoiler_rows(
+            self._enemy_copy_ability_policy,
+            include_statues=randomize_statues,
+        )
+        if spoiler_rows:
+            spoiler_header = "Enemy copy-ability shuffled assignments"
+            if randomize_statues:
+                spoiler_header = (
+                    "Enemy and world statue copy-ability shuffled assignments (Copy Ability Room excluded)"
+                )
+            logger.info("[P%s] %s (kind | source -> ability):", self.player, spoiler_header)
+            for source_kind, source_key, ability_name in spoiler_rows:
+                logger.info(
+                    "[P%s]   %s | %s -> %s",
+                    self.player,
+                    source_kind,
+                    source_key,
+                    ability_name,
+                )
+
     @classmethod
     def stage_create_items(cls, multiworld: MultiWorld) -> None:
         # All Kirby regions and locked events now exist. Finalize the starting
@@ -1149,8 +1153,9 @@ class KirbyAmWorld(World):
         for world in worlds:
             world.set_rules()
         for world in worlds:
-            world._ensure_starting_area_key()
-            world._verify_tutorial_hub_connection()
+            if not world._room_transition_randomization_enabled():
+                world._ensure_starting_area_key()
+                world._verify_tutorial_hub_connection()
 
     # Rules are needed during item creation to evaluate real starting access.
     # The normal set_rules stage must not stack the same entrance predicates.
@@ -1168,13 +1173,14 @@ class KirbyAmWorld(World):
         from collections import defaultdict
         from random import Random
         from entrance_rando import EntranceRandomizationError
-        from .conditional_routes import CANDY_FUSE
+        from .conditional_routes import CANDY_FUSE, Room16TimerContract
         from .dynamic_traversal import build_dynamic_traversal
         from .mini_traversal import validate_mini_sources
         from .phone_traversal import validate_phone_profile
         from .regions import attach_phone_returns, detach_phone_returns
         from .room_randomizer import (
             apply_room_transition_plan,
+            quick_pre_check_er_graph,
             randomize_room_transitions,
             verify_post_er_graph,
         )
@@ -1240,6 +1246,9 @@ class KirbyAmWorld(World):
                 self.random = Random(attempt_seed)
                 plan = randomize_room_transitions(self, regions)
                 attach_phone_returns(self, regions)
+                if not quick_pre_check_er_graph(self):
+                    rollback()
+                    continue
                 bundle = build_dynamic_traversal(self, regions)
 
                 params = self._deferred_ability_policy_params
@@ -1249,21 +1258,29 @@ class KirbyAmWorld(World):
                     randomize_non_ability, no_ability_weight, randomize_statues,
                 ) = params
                 policy_rng = Random(attempt_seed ^ 0xA5A55A5A)
-                initial_candidate = dict(saved_policy)
-                self._enemy_copy_ability_policy = select_source_assignment(
-                    initial_candidate,
-                    lambda: build_enemy_copy_ability_policy(
+
+                def _build_er_policy_candidate() -> dict[str, Any]:
+                    cand = build_enemy_copy_ability_policy(
                         policy_rng, mode, randomize_boss_spawned, randomize_miniboss,
                         include_passive_enemies=randomize_non_ability,
                         no_ability_weight=no_ability_weight,
-                    ),
+                    )
+                    cand = Room16TimerContract.configure_policy(cand)
+                    return Room16TimerContract.select_stock_fire(self, cand)
+
+                initial_candidate = dict(saved_policy)
+                self._enemy_copy_ability_policy = select_source_assignment(
+                    initial_candidate,
+                    _build_er_policy_candidate,
                     randomize_statues,
-                    require_all_witnesses=True,
+                    require_all_witnesses=(
+                        self.options.accessibility.value != self.options.accessibility.option_minimal
+                    ),
                     max_attempts=64,
                     advanced=self.options.advanced_logic.value == 1,
                     require_room16=bool(self.options.room_sanity.value),
                     room16_for_completion=self.options.goal.value == Goal.option_full_completion,
-                    allow_room16_shuffle_repair=False,
+                    allow_room16_shuffle_repair=True,
                     logic_aware_shuffle=False,
                     area_keys=self._area_keys_enabled(),
                     dynamic_witnesses=bundle,
@@ -1279,11 +1296,16 @@ class KirbyAmWorld(World):
                     rollback()
                     continue
                 self._verify_tutorial_hub_connection()
+                self._ensure_starting_area_key()
+                if mode == AbilityRandomizationMode.option_shuffled:
+                    self._log_shuffled_ability_spoiler_rows(randomize_statues)
                 self.room_transition_plan = plan
                 return
             except (EntranceRandomizationError, ValueError) as exc:
                 last_error = exc
                 rollback()
+                if getattr(exc, "_kirby_unsupported_options", False):
+                    raise
             finally:
                 self.random = original_random
 
@@ -1421,8 +1443,10 @@ class KirbyAmWorld(World):
             for src_pid, arrival_pid in sorted(self.room_transition_plan.portal_assignments.items()):
                 src_p = pby_id[src_pid]
                 arr_p = pby_id[arrival_pid]
+                arr_spawn = arr_p.safe_landing_tiles or arr_p.vanilla_spawn_tiles
                 spoiler_handle.write(
-                    f"  {src_p.human_label} -> {format_region_label(arr_p.vanilla_dest_region)}\n"
+                    f"  {src_p.human_label} -> {format_region_label(arr_p.vanilla_dest_region)} "
+                    f"[{arrival_pid} @{list(arr_spawn)}]\n"
                 )
 
         mode = int(self.options.ability_randomization_mode.value)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Iterable, TYPE_CHECKING
@@ -35,12 +36,14 @@ GROUP_ONE_WAY = 2
 GROUP_BOSS = 3
 GROUP_ONE_WAY_GATED = 4
 GROUP_ONE_WAY_CARRY = 5
+GROUP_HUB_TWO_WAY = 6
 
 TARGET_GROUP_LOOKUP: dict[int, list[int]] = {
     GROUP_TWO_WAY: [GROUP_TWO_WAY],
     GROUP_ONE_WAY: [GROUP_ONE_WAY_CARRY, GROUP_ONE_WAY],
     GROUP_BOSS: [GROUP_BOSS],
     GROUP_ONE_WAY_GATED: [GROUP_ONE_WAY],
+    GROUP_HUB_TWO_WAY: [GROUP_HUB_TWO_WAY],
 }
 
 
@@ -215,6 +218,18 @@ def portals_by_id() -> dict[str, PortalDef]:
     return {p.portal_id: p for p in load_transition_portals()}
 
 
+def portal_arrival_region(portal: PortalDef, pby_id: Mapping[str, PortalDef]) -> str:
+    """Return canonical arrival region key for a portal in both coupled and uncoupled ER."""
+    if portal.is_two_way and portal.reciprocal_portal_id is not None:
+        rec_portal = pby_id[portal.reciprocal_portal_id]
+        if (
+            len(rec_portal.source_regions) == 1
+            and rec_portal.source_native_room == portal.vanilla_dest_native_room
+        ):
+            return rec_portal.source_regions[0]
+    return portal.vanilla_dest_region
+
+
 @lru_cache(maxsize=1)
 def edge_portals_map() -> dict[tuple[str, str], tuple[PortalDef, ...]]:
     """Map (source_region, vanilla_dest_region) -> sorted PortalDefs sharing that AP edge."""
@@ -285,7 +300,7 @@ def _portal_pool_spec(
         if not hub_mirrors:
             return None
         if coupled:
-            return (EntranceType.TWO_WAY, GROUP_TWO_WAY)
+            return (EntranceType.TWO_WAY, GROUP_HUB_TWO_WAY)
         return (EntranceType.ONE_WAY, GROUP_ONE_WAY)
     if mech == "one_way_mirror":
         return (EntranceType.ONE_WAY, GROUP_ONE_WAY)
@@ -358,7 +373,7 @@ def randomize_room_transitions(
     warp_stars = bool(world.options.experimental_room_transition_warp_stars.value)
     cannons = bool(world.options.experimental_room_transition_cannons.value)
 
-    from .dynamic_traversal import _static_exit_item_table
+    from .dynamic_traversal import _StaticEdgeSpec, _static_exit_item_table
 
     pby_id = portals_by_id()
     portals = load_transition_portals()
@@ -375,7 +390,7 @@ def randomize_room_transitions(
             warp_stars=warp_stars,
             cannons=cannons,
         )
-        if spec is not None and spec[1] == GROUP_TWO_WAY:
+        if spec is not None and spec[0] == EntranceType.TWO_WAY:
             two_way_dest_regions.add(portal.vanilla_dest_region)
 
     primary_exit_by_portal: dict[str, Entrance] = {}
@@ -386,6 +401,8 @@ def randomize_room_transitions(
     er_targets: list[Entrance] = []
     primary_exit_by_target: dict[Entrance, Entrance] = {}
     target_by_primary_exit: dict[Entrance, Entrance] = {}
+    primary_boss_portal_by_dest_room: dict[int, str] = {}
+    linked_boss_portals_by_primary: dict[str, list[str]] = defaultdict(list)
 
     for portal in sorted(portals, key=lambda item: item.portal_id):
         pool = _portal_pool_spec(
@@ -400,6 +417,24 @@ def randomize_room_transitions(
             continue
 
         etype, group = pool
+        if group == GROUP_BOSS and boss_val == RoomTransitionBosses.option_shuffle_bosses:
+            if portal.vanilla_dest_native_room in primary_boss_portal_by_dest_room:
+                primary_pid = primary_boss_portal_by_dest_room[portal.vanilla_dest_native_room]
+                primary_exit = primary_exit_by_portal[primary_pid]
+                linked_exits = sibling_exits_by_primary.setdefault(primary_exit, [])
+                for src_reg_name in sorted(portal.source_regions):
+                    ename = portal_entrance_name(src_reg_name, portal.vanilla_dest_region, portal.portal_id)
+                    sib_exit = _find_exit(_resolve_region(regions, src_reg_name, world), ename)
+                    sib_exit.randomization_type = etype
+                    sib_exit.randomization_group = group
+                    assert sib_exit.connected_region is not None
+                    sib_exit.connected_region.entrances.remove(sib_exit)
+                    sib_exit.connected_region = None
+                    linked_exits.append(sib_exit)
+                linked_boss_portals_by_primary[primary_pid].append(portal.portal_id)
+                continue
+            primary_boss_portal_by_dest_room[portal.vanilla_dest_native_room] = portal.portal_id
+
         if etype == EntranceType.TWO_WAY:
             assert portal.reciprocal_portal_id is not None
             rec_dest = pby_id[portal.reciprocal_portal_id].vanilla_dest_region
@@ -418,8 +453,15 @@ def randomize_room_transitions(
             )
         primary_src = ordered_sources[0]
         if etype == EntranceType.ONE_WAY and group == GROUP_ONE_WAY:
-            edge_spec = static_edge_items.get((primary_src, portal.vanilla_dest_region), (frozenset(), None))
-            exit_group = GROUP_ONE_WAY_GATED if (edge_spec is None or edge_spec[1] is not None) else GROUP_ONE_WAY
+            edge_spec = static_edge_items.get(
+                (primary_src, portal.vanilla_dest_region),
+                _StaticEdgeSpec(frozenset()),
+            )
+            exit_group = GROUP_ONE_WAY_GATED if (
+                edge_spec is None
+                or edge_spec.intra_cap is not None
+                or (edge_spec.required_equipment is not None and len(edge_spec.required_equipment) <= 6)
+            ) else GROUP_ONE_WAY
         else:
             exit_group = group
 
@@ -454,29 +496,36 @@ def randomize_room_transitions(
                 dest_region_name=primary_src,
             )
         else:
-            dest_reg = _resolve_region(regions, portal.vanilla_dest_region, world)
+            arrival_dest_name = portal_arrival_region(portal, pby_id)
+            dest_reg = _resolve_region(regions, arrival_dest_name, world)
             one_way_name = f"TO_{portal.portal_id}"
             target_group = (
                 GROUP_ONE_WAY_CARRY
                 if (
                     group == GROUP_ONE_WAY
-                    and portal.vanilla_dest_region in carry_regs
-                    and portal.vanilla_dest_region not in two_way_dest_regions
+                    and arrival_dest_name in carry_regs
+                    and arrival_dest_name not in two_way_dest_regions
                 )
                 else group
             )
+            orig_dest_reg = primary_exit.connected_region
+            assert orig_dest_reg is not None
             disconnect_entrance_for_randomization(
                 primary_exit,
                 target_group=target_group,
                 one_way_target_name=one_way_name,
             )
             target = next(
-                e for e in dest_reg.entrances
+                e for e in orig_dest_reg.entrances
                 if e.parent_region is None and e.name == one_way_name
             )
+            if dest_reg is not orig_dest_reg:
+                orig_dest_reg.entrances.remove(target)
+                target.connected_region = dest_reg
+                dest_reg.entrances.append(target)
             target_meta[target] = _TargetMeta(
                 arrival_portal_id=portal.portal_id,
-                dest_region_name=portal.vanilla_dest_region,
+                dest_region_name=arrival_dest_name,
             )
 
         primary_exit_by_portal[portal.portal_id] = primary_exit
@@ -547,6 +596,8 @@ def randomize_room_transitions(
         p_target = used_target_by_exit[p_exit]
         meta = target_meta[p_target]
         portal_assignments[portal_id] = meta.arrival_portal_id
+        for linked_pid in linked_boss_portals_by_primary.get(portal_id, ()):
+            portal_assignments[linked_pid] = meta.arrival_portal_id
         entrance_pairs.append((p_exit.name, p_exit.connected_region.name))
         for sib in sibling_exits_by_primary.get(p_exit, ()):
             assert sib.connected_region is not None
@@ -564,6 +615,91 @@ def randomize_room_transitions(
     )
 
 
+def validate_room_transition_plan(
+    raw_plan: Any,
+    options: Mapping[str, Any],
+) -> RoomTransitionPlan:
+    """Strictly validate a serialized RoomTransitionPlan against UT slot options."""
+    if not isinstance(raw_plan, dict):
+        raise ValueError("Invalid Kirby tracker room_transitions plan: expected object.")
+    if type(raw_plan.get("schema")) is not int or raw_plan["schema"] != 1:
+        raise ValueError("Unsupported Kirby tracker room_transitions schema version.")
+
+    expected_mode_val = options.get("experimental_room_transition_randomization", 0)
+    if expected_mode_val == RoomTransitionRandomization.option_coupled:
+        expected_mode, expected_coupled = "coupled", True
+    elif expected_mode_val == RoomTransitionRandomization.option_uncoupled:
+        expected_mode, expected_coupled = "uncoupled", False
+    else:
+        raise ValueError("Unexpected Kirby room_transitions plan for disabled transition randomization.")
+
+    expected_hub_mirrors = bool(options.get("experimental_room_transition_hub_mirrors", False))
+    expected_boss_val = int(options.get("experimental_room_transition_bosses", 0))
+    boss_name_by_val = {
+        RoomTransitionBosses.option_keep_with_lobby: "keep_with_lobby",
+        RoomTransitionBosses.option_shuffle_bosses: "shuffle_bosses",
+        RoomTransitionBosses.option_mix_one_way: "mix_one_way",
+    }
+    if expected_boss_val not in boss_name_by_val:
+        raise ValueError(f"Invalid Kirby tracker room_transition_bosses option: {expected_boss_val!r}")
+    expected_bosses = boss_name_by_val[expected_boss_val]
+    expected_warp_stars = bool(options.get("experimental_room_transition_warp_stars", True))
+    expected_cannons = bool(options.get("experimental_room_transition_cannons", False))
+
+    if raw_plan.get("mode") != expected_mode or raw_plan.get("coupled") is not expected_coupled:
+        raise ValueError("Invalid Kirby tracker room_transitions plan: mode/coupled mismatch.")
+    if raw_plan.get("hub_mirrors") is not expected_hub_mirrors:
+        raise ValueError("Invalid Kirby tracker room_transitions plan: hub_mirrors mismatch.")
+    if raw_plan.get("bosses") != expected_bosses:
+        raise ValueError("Invalid Kirby tracker room_transitions plan: bosses mismatch.")
+    if raw_plan.get("warp_stars") is not expected_warp_stars:
+        raise ValueError("Invalid Kirby tracker room_transitions plan: warp_stars mismatch.")
+    if raw_plan.get("cannons") is not expected_cannons:
+        raise ValueError("Invalid Kirby tracker room_transitions plan: cannons mismatch.")
+
+    raw_assignments = raw_plan.get("portal_assignments")
+    raw_pairs = raw_plan.get("entrance_pairs")
+    if not isinstance(raw_assignments, dict) or not raw_assignments:
+        raise ValueError("Invalid Kirby tracker room_transitions plan: missing portal_assignments.")
+    if not isinstance(raw_pairs, list):
+        raise ValueError("Invalid Kirby tracker room_transitions plan: missing entrance_pairs.")
+    for k, v in raw_assignments.items():
+        if not isinstance(k, str) or not k or not isinstance(v, str) or not v:
+            raise ValueError("Invalid Kirby tracker room_transitions portal_assignments entry.")
+    for pair in raw_pairs:
+        if (
+            not isinstance(pair, (list, tuple))
+            or len(pair) != 2
+            or not isinstance(pair[0], str)
+            or not pair[0]
+            or not isinstance(pair[1], str)
+            or not pair[1]
+        ):
+            raise ValueError("Invalid Kirby tracker room_transitions entrance_pairs entry.")
+
+    pby_id = portals_by_id()
+    eligible_ids = {
+        p.portal_id
+        for p in load_transition_portals()
+        if _portal_pool_spec(
+            p,
+            coupled=expected_coupled,
+            hub_mirrors=expected_hub_mirrors,
+            bosses_mode=expected_boss_val,
+            warp_stars=expected_warp_stars,
+            cannons=expected_cannons,
+        )
+        is not None
+    }
+    if set(raw_assignments.keys()) != eligible_ids:
+        raise ValueError("Invalid Kirby tracker room_transitions plan: portal assignment set mismatch.")
+    for dst_id in raw_assignments.values():
+        if dst_id not in pby_id or dst_id not in eligible_ids:
+            raise ValueError(f"Invalid Kirby tracker room_transitions target portal: {dst_id!r}")
+
+    return RoomTransitionPlan.from_dict(raw_plan)
+
+
 def apply_room_transition_plan(
     regions: dict[str, Region],
     plan: RoomTransitionPlan,
@@ -576,7 +712,7 @@ def apply_room_transition_plan(
         arrival_portal = pby_id[arrival_portal_id]
         for src_reg_name in src_portal.source_regions:
             ename = portal_entrance_name(src_reg_name, src_portal.vanilla_dest_region, src_portal_id)
-            dest_name = pair_dest_by_entrance.get(ename, arrival_portal.vanilla_dest_region)
+            dest_name = pair_dest_by_entrance.get(ename, portal_arrival_region(arrival_portal, pby_id))
             dest_reg = _resolve_region(regions, dest_name)
             ex = _find_exit(_resolve_region(regions, src_reg_name), ename)
             if ex.connected_region is not dest_reg:
@@ -658,6 +794,71 @@ def _is_rainbow_sphere0_target_eligible(
     return True
 
 
+def _sphere0_reachable_with_area_keys(
+    world: "KirbyAmWorld",
+    extra_item: str,
+    *,
+    exclude_locations: frozenset[str] = frozenset(),
+) -> tuple[CollectionState, set[Region], int, dict[str, int]]:
+    """Compute Sphere-0 reachability before ``set_post_er_rules``, enforcing live Area Keys."""
+    from .area_keys import AREA_KEY_LABEL_BY_AREA_ID, area_key_entrance_area_ids_for_world
+
+    multiworld = world.multiworld
+    player = world.player
+    st = CollectionState(multiworld, True)
+    if not st.has(extra_item, player):
+        st.prog_items[player][extra_item] += 1
+
+    keyed_gates = area_key_entrance_area_ids_for_world(world) if world._area_keys_enabled() else {}
+    start_region = world.get_region(world.origin_region_name)
+    reachable: set[Region] = {start_region}
+    st.reachable_regions[player] = reachable
+    st.stale[player] = False
+    collected_events: set[Any] = set()
+
+    changed = True
+    while changed:
+        changed = False
+        q: deque[Region] = deque(reachable)
+        while q:
+            reg = q.popleft()
+            for ex in reg.exits:
+                dst = ex.connected_region
+                if dst is None or dst in reachable:
+                    continue
+                key_area_id = keyed_gates.get(ex.name)
+                if key_area_id is not None and not st.has(AREA_KEY_LABEL_BY_AREA_ID[key_area_id], player):
+                    continue
+                if not ex.access_rule(st):
+                    continue
+                reachable.add(dst)
+                q.append(dst)
+                changed = True
+        for reg in list(reachable):
+            for loc in reg.locations:
+                if (
+                    (loc.is_event or loc.advancement)
+                    and loc not in collected_events
+                    and loc.item is not None
+                    and loc.access_rule(st)
+                ):
+                    collected_events.add(loc)
+                    world.collect(st, loc.item)
+                    st.stale[player] = False
+                    changed = True
+
+    open_count = sum(
+        1
+        for reg in reachable
+        for loc in reg.locations
+        if not loc.is_event
+        and loc.name != TUTORIAL_WORLD_MAP_NAME
+        and loc.name not in exclude_locations
+        and loc.access_rule(st)
+    )
+    return st, reachable, open_count, keyed_gates
+
+
 def _seed_sphere0_rainbow_route(
     *,
     world: "KirbyAmWorld",
@@ -677,42 +878,40 @@ def _seed_sphere0_rainbow_route(
     if not world._area_keys_enabled():
         return
 
+    from .area_keys import AREA_KEY_LABEL_BY_AREA_ID
+
     player = world.player
-    multiworld = world.multiworld
     key_by_name = getattr(world, "_region_key_by_name", {})
     post_er_gated = _post_er_gated_location_labels()
 
-    def _sphere0_state(extra_item: str) -> tuple[CollectionState, int]:
-        st = CollectionState(multiworld, True)
-        for item in multiworld.precollected_items[player]:
-            world.collect(st, item)
-        if not st.has(extra_item, player):
-            st.prog_items[player][extra_item] += 1
-        st.update_reachable_regions(player)
-        st.sweep_for_advancements(world.get_locations())
-        open_locs = [
-            loc for loc in world.get_locations()
-            if not loc.is_event
-            and loc.name != TUTORIAL_WORLD_MAP_NAME
-            and loc.name not in post_er_gated
-            and loc.can_reach(st)
-        ]
-        return st, len(open_locs)
-
     def _expand_from(seed_item: str, preferred_first_exit: Entrance | None) -> None:
         for hop in range(4):
-            state, open_count = _sphere0_state(seed_item)
+            state, reachable, open_count, keyed_gates = _sphere0_reachable_with_area_keys(
+                world,
+                seed_item,
+                exclude_locations=post_er_gated,
+            )
             if open_count >= 4:
                 return
-            if hop == 0 and preferred_first_exit is not None and preferred_first_exit in er_exits:
+            if (
+                hop == 0
+                and preferred_first_exit is not None
+                and preferred_first_exit in er_exits
+                and preferred_first_exit.parent_region in reachable
+                and preferred_first_exit.access_rule(state)
+            ):
                 candidate_exits = [preferred_first_exit]
             else:
                 candidate_exits = [
                     ex for ex in er_exits
                     if ex.parent_region is not None
-                    and ex.parent_region in state.reachable_regions[player]
+                    and ex.parent_region in reachable
                     and key_by_name.get(ex.parent_region.name, ex.parent_region.name).startswith("REGION_RAINBOW_ROUTE/")
                     and not key_by_name.get(ex.parent_region.name, ex.parent_region.name).startswith("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE")
+                    and (
+                        (ka := keyed_gates.get(ex.name)) is None
+                        or state.has(AREA_KEY_LABEL_BY_AREA_ID[ka], player)
+                    )
                     and ex.access_rule(state)
                 ]
             if not candidate_exits:
@@ -720,7 +919,7 @@ def _seed_sphere0_rainbow_route(
 
             # Prefer non-event location gain, or targets that expose more Rainbow Route exits.
             scored: list[tuple[int, int, Entrance, Entrance]] = []
-            already_reachable = state.reachable_regions[player]
+            already_reachable = reachable
             ex_set = set(er_exits)
             for ex in candidate_exits:
                 for tgt in er_targets:
@@ -747,6 +946,9 @@ def _seed_sphere0_rainbow_route(
                     more_exits = sum(1 for e in dest_reg.exits if e in ex_set and e is not primary_exit_by_target.get(tgt))
                     unshuffled_checks = 0
                     for sub_ex in dest_reg.exits:
+                        key_area_id = keyed_gates.get(sub_ex.name)
+                        if key_area_id is not None and not state.has(AREA_KEY_LABEL_BY_AREA_ID[key_area_id], player):
+                            continue
                         sub_reg = sub_ex.connected_region
                         if sub_reg is not None and sub_reg not in already_reachable and sub_ex.access_rule(state):
                             unshuffled_checks += sum(
@@ -798,6 +1000,45 @@ def _find_exit(region: Region, entrance_name: str) -> Entrance:
         if ex.name == entrance_name:
             return ex
     raise KeyError(f"Exit {entrance_name!r} not found in region {region.name!r}")
+
+
+def quick_pre_check_er_graph(world: "KirbyAmWorld") -> bool:
+    """Fast pre-check before heavy dynamic traversal synthesis: rejects structurally trapped rooms or <3 Sphere-0 checks."""
+    # 1. Structural connectivity check (ignoring rules): under full accessibility, every
+    # location's parent_region must be reachable via connected exits from Menu.
+    if world.options.accessibility.value != world.options.accessibility.option_minimal:
+        start_region = world.get_region(world.origin_region_name)
+        seen: set[Region] = {start_region}
+        q: deque[Region] = deque([start_region])
+        while q:
+            cur = q.popleft()
+            for ex in cur.exits:
+                dst = ex.connected_region
+                if dst is not None and dst not in seen:
+                    seen.add(dst)
+                    q.append(dst)
+        for loc in world.get_locations():
+            if loc.parent_region not in seen:
+                return False
+
+    # 2. Sphere-0 upper-bound check using pre-post-ER rules while still enforcing Area Keys.
+    if world.options.random_starting_mirror.value:
+        hub_mirrors_shuffled = (
+            bool(world.options.experimental_room_transition_randomization.value)
+            and bool(world.options.experimental_room_transition_hub_mirrors.value)
+        )
+        candidates = starting_mirror_candidates(
+            bool(world.options.area_keys.value),
+            hub_mirrors_shuffled=hub_mirrors_shuffled,
+        )
+    else:
+        candidates = {STARTING_MIRROR_ITEM: STARTING_MIRROR_ENTRANCE}
+
+    for cand in candidates:
+        _, _, open_count, _ = _sphere0_reachable_with_area_keys(world, cand)
+        if open_count < 3:
+            return False
+    return True
 
 
 def verify_post_er_graph(world: "KirbyAmWorld") -> bool:

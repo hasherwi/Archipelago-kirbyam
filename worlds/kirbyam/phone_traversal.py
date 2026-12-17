@@ -463,6 +463,16 @@ def heave_ho_hammer_graphs(area_keys: bool) -> tuple[TraversalGraph, ...]:
     )
 
 
+_VANILLA_COOP_ROOM_EDGES = frozenset({
+    (801, 190),
+    (190, 143),
+    (143, 142),
+    (142, 141),
+    (141, 144),
+    (144, 146),
+})
+
+
 def install_phone_rules(world: Any) -> None:
     from worlds.generic.Rules import add_rule
     from .traversal import SourcePolicy
@@ -470,6 +480,10 @@ def install_phone_rules(world: Any) -> None:
     from .traversal_rules import advanced_traversal_enabled, witness_access_rule
 
     qualified = validate_phone_profile(world, require_policy=True)
+    bundle = getattr(world, "_dynamic_traversal_bundle", None)
+    if qualified and bundle is not None:
+        if not (_VANILLA_COOP_ROOM_EDGES <= bundle.unchanged_room_edges):
+            qualified = False
     values = {name: _value(world, name) for name in _SIGNATURE_OPTIONS}
     world._phone_route_signature = (tuple(values.items()), json.dumps(
         world._enemy_copy_ability_policy, sort_keys=True, separators=(",", ":")))
