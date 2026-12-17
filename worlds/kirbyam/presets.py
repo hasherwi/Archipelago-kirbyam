@@ -33,13 +33,24 @@ from __future__ import annotations
 
 from typing import Any
 
-# Example entry:
-# OPTIONS_PRESETS: dict[str, dict[str, Any]] = {
-#     "Starter": {
-#         "goal": "defeat_area_boss_count",
-#         "required_area_bosses": 3,
-#         "start_with_all_maps": True,
-#         "ability_randomization_mode": "shuffled",
-#     },
-# }
-OPTIONS_PRESETS: dict[str, dict[str, Any]] = {}
+OPTIONS_PRESETS: dict[str, dict[str, Any]] = {
+    "Beginner": {
+        "start_with_all_maps": True,
+        "retain_ability_on_hit": True,
+        "random_starting_abilities": 5,
+    },
+    "Standard": {
+        "ability_randomization_mode": "shuffled",
+        "ability_randomization_statues": True,
+        "room_sanity": True,
+    },
+    "Challenge": {
+        "advanced_logic": True,
+        "enable_traps": True,
+        "enemy_health_multiplier": 200,
+        "minimum_health": 3,
+        "ability_randomization_mode": "shuffled",
+        "ability_randomization_statues": True,
+        "room_sanity": True,
+    },
+}

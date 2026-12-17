@@ -99,6 +99,8 @@ def _assert_preset_yaml_matches(yaml_path: Path, preset_name: str, preset_option
 def test_kirbyam_webworld_wires_options_presets() -> None:
     assert KirbyAmWebWorld.options_presets is OPTIONS_PRESETS
     assert KirbyAmWorld.web.options_presets is OPTIONS_PRESETS
+    assert list(OPTIONS_PRESETS) == ["Beginner", "Standard", "Challenge"]
+    assert "starting_kirby_color" not in OPTIONS_PRESETS["Standard"]
 
 
 def test_configured_presets_are_valid_and_generate_templates_and_seeds(
