@@ -111,6 +111,40 @@ SOURCE_SCOPE_CATALOG = _load_traversal_source_scopes()
 SPECIAL_ROUTE_PROFILES = SOURCE_SCOPE_CATALOG["special_route_profiles"]
 
 
+def load_carry_exempt_hub_rooms(raw: Any) -> frozenset[int]:
+    """Validate and return native room IDs forming the safe hub network."""
+    if (not isinstance(raw, list) or not raw
+            or any(type(room) is not int or room < 0 for room in raw)
+            or len(set(raw)) != len(raw)):
+        raise ValueError("Invalid carry-exempt hub rooms")
+    return frozenset(raw)
+
+
+def _load_traversal_capability_catalog() -> dict[str, Any]:
+    catalog = load_json_data("traversal_capabilities.json")
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("logic_tiers"), dict):
+        raise ValueError("Unsupported traversal capability catalog")
+    return catalog
+
+
+TRAVERSAL_CAPABILITY_CATALOG = _load_traversal_capability_catalog()
+HUB_CARRY_ROOMS: frozenset[int] = load_carry_exempt_hub_rooms(
+    TRAVERSAL_CAPABILITY_CATALOG["logic_tiers"].get("hub_rooms")
+)
+
+
+def counts_as_carry_transition(source_room: int, target_room: int) -> bool:
+    """Return True when crossing from *source_room* to *target_room* counts toward carry distance.
+
+    Hub-to-hub transitions inside the safe hub network (Central Circle, Copy Ability Room,
+    and the 15 area hubs) do not consume the Standard carry budget. Stepping into or out of
+    the hub network from/to a gameplay room still counts as one transition.
+    """
+    return source_room != target_room and not (
+        source_room in HUB_CARRY_ROOMS and target_room in HUB_CARRY_ROOMS
+    )
+
+
 def _list_data_files(subdir: str) -> list[str]:
     """
     Lists files under worlds/kirbyam/data/<subdir>/ in a way that works both:

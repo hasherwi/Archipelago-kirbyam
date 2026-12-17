@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
 
-from .data import load_json_data
+from .data import counts_as_carry_transition, load_carry_exempt_hub_rooms, load_json_data
 from .master_source import (
     CENTRAL_MASTER_CAPABILITIES, CENTRAL_MASTER_IDENTITY, CENTRAL_MASTER_PROFILES,
     CENTRAL_MASTER_SOURCE, CENTRAL_REGION, CENTRAL_RETURN_EVENT, CentralMasterProfile,
@@ -92,9 +92,9 @@ if not isinstance(_CAPABILITY_CATALOG, dict):
  CAPABILITY_CONSUMED_ABILITIES, UNDERWATER_ATTACK_ABILITIES) = load_capability_catalog(_CAPABILITY_CATALOG)
 
 
-def _load_logic_tiers(raw: Any) -> tuple[int, frozenset[str]]:
+def _load_logic_tiers(raw: Any) -> tuple[int, frozenset[str], frozenset[int]]:
     if (not isinstance(raw, dict)
-            or set(raw) != {"standard_max_carried_room_transitions", "advanced_only_abilities"}):
+            or set(raw) != {"standard_max_carried_room_transitions", "advanced_only_abilities", "hub_rooms"}):
         raise ValueError("Invalid traversal logic tiers")
     limit, abilities = raw["standard_max_carried_room_transitions"], raw["advanced_only_abilities"]
     if (type(limit) is not int or limit < 0 or not isinstance(abilities, list) or not abilities
@@ -102,10 +102,13 @@ def _load_logic_tiers(raw: Any) -> tuple[int, frozenset[str]]:
                    or name in {"Normal", "Wait"} for name in abilities)
             or len(set(abilities)) != len(abilities)):
         raise ValueError("Invalid Standard carry limit or Advanced-only abilities")
-    return limit, frozenset(abilities)
+    hub_rooms = load_carry_exempt_hub_rooms(raw["hub_rooms"])
+    return limit, frozenset(abilities), hub_rooms
 
 
-STANDARD_CARRY_LIMIT, ADVANCED_ONLY_ABILITIES = _load_logic_tiers(_CAPABILITY_CATALOG["logic_tiers"])
+STANDARD_CARRY_LIMIT, ADVANCED_ONLY_ABILITIES, HUB_CARRY_ROOMS = _load_logic_tiers(
+    _CAPABILITY_CATALOG["logic_tiers"]
+)
 METAL_BREAKING_ABILITIES = CAPABILITY_ABILITIES["metal"] | CAPABILITY_ABILITIES["metal_throw"]
 
 
@@ -977,7 +980,10 @@ def _apply_route_transition(
     carry = 0
     # Clamp carry count at STANDARD_CARRY_LIMIT + 1 to keep the BFS state space finite.
     if carry_limited and ability not in ("Normal", frozenset({"Normal"})):
-        carry = min(STANDARD_CARRY_LIMIT + 1, position.carried_room_transitions + crosses_room)
+        carry_step = counts_as_carry_transition(
+            node_by_key[position.node].room, node_by_key[route.target].room,
+        )
+        carry = min(STANDARD_CARRY_LIMIT + 1, position.carried_room_transitions + carry_step)
     return Position(route.target, ability, opened, consumed, expired, active, carry)
 
 

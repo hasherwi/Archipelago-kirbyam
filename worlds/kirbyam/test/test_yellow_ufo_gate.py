@@ -284,17 +284,18 @@ def test_actual_full_generation_seed8_at_one_hp(
         assert decoded['locations'][1][3960501]
         mw, = generated
         assert not mw.get_unfilled_locations() and mw.can_beat_game() and mw.fulfills_accessibility()
-    # Enabling statues changes the qualified Shuffle candidate.
+    # Enabling statues with hub-to-hub carry exemption qualifies an earlier candidate
+    # (draw 87: SPARKY grants Wheel, which cannot unlock Yellow Spray Paint from UPSTREAM).
     # Keep the exact historical native UFO policy for the no-statue controls.
-    expected_ability = 'Spark' if mode == 0 else ('Cupid' if statues else 'UFO')
+    expected_ability = 'Spark' if mode == 0 else ('Wheel' if statues else 'UFO')
     assert SourcePolicy(raw).grant('SPARKY', lambda _: True).guaranteed == frozenset({expected_ability})
     if (mode, gating, area_keys, statues, room_sanity) == (1, 1, 1, 1, 1):
-        assert builder_calls == 259
+        assert builder_calls == 87
         # The frozen digest predates removal of the invariant Minny setting.
         assert "ability_randomization_minny" not in raw
         recorded = dict(raw, ability_randomization_minny=False)
         assert hashlib.sha256(json.dumps(recorded, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == (
-            '5ab3fe3fa14867ce5b7bdddfd8a50613ffef93f61e354a9ae6be745ef37303be'
+            'cc06102721eb5424d6006f654d44e16226607edd5b509cced3e0728d84a77616'
         )
     assert rules.target_applies(target_row(), SourcePolicy(raw))
     world = mw.worlds[1]

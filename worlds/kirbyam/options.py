@@ -495,8 +495,9 @@ class AdvancedLogic(Toggle):
     """Off by default. When enabled, generation can require these verified routes:
     - Using Crash or Magic to clear an obstacle.
     - Copying an ability from an enemy projectile, including boss and miniboss projectiles.
-    - Carrying a needed ability through more than three room transitions, regardless of
-      ability randomization mode, where the route has been verified and modeled.
+    - Carrying a needed ability through more than three room transitions (not counting
+      hub-to-hub transitions), regardless of ability randomization mode, where the route
+      has been verified and modeled.
     - Specific exceptions, such as using Missile for the Wheel Race and its lower chest
       when its alternate route is supported by your settings.
 
