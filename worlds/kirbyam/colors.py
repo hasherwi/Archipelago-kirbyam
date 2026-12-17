@@ -15,6 +15,7 @@ COLOR_EXTENSION_MARKER = b"APCOL04\0"
 
 
 def encode_color_config(color_id: int, per_room: bool) -> int:
+    """Encode ``COLOR_CONFIG_MAGIC | (0x100 if per_room else 0) | color_id`` for ROM patching."""
     if type(color_id) is not int or color_id not in kirby_color_name_by_id():
         raise ValueError("Unsupported Kirby color ID")
     return COLOR_CONFIG_MAGIC | (0x100 if per_room else 0) | color_id
@@ -22,11 +23,13 @@ def encode_color_config(color_id: int, per_room: bool) -> int:
 
 @lru_cache(maxsize=1)
 def load_kirby_colors() -> tuple[KirbyColor, ...]:
+    """Load, validate, and cache all Kirby color definitions from ``colors.json``."""
     return parse_color_catalog(load_json_data("colors.json"))
 
 
 @lru_cache(maxsize=1)
 def kirby_color_name_by_id() -> dict[int, str]:
+    """Return a cached mapping of color ID to display name."""
     return {color.color_id: color.display_name for color in load_kirby_colors()}
 
 
@@ -60,4 +63,5 @@ def choose_different_kirby_color(
 
 
 def kirby_color_names_for_docs() -> str:
+    """Return a comma-separated list of supported color display names for documentation."""
     return ", ".join(color.display_name for color in load_kirby_colors())

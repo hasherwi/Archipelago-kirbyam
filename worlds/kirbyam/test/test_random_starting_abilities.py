@@ -174,3 +174,38 @@ def test_raw_plando_reserves_only_possible_starting_unlocks(tmp_path, count, res
     archive, = (tmp_path / "output").glob("*.zip")
     starting = load_multidata_from_archive(archive)["precollected_items"][1]
     assert Counter(code for code in starting if code in CODES) == dict.fromkeys(CODES, 1)
+
+
+def test_invalid_random_starting_abilities_fails_before_source_planning():
+    with pytest.raises(OptionError, match="requires ability_gating"):
+        setup_multiworld(
+            KirbyAmWorld,
+            seed=773,
+            steps=("generate_early",),
+            options={
+                "ability_gating": 0,
+                "random_starting_abilities": 1,
+                "room_sanity": 1,
+                "ability_randomization_mode": 2,
+                "ability_randomization_no_ability_weight": 100,
+            },
+        )
+
+
+def test_start_with_all_maps_deduplicates_explicit_start_inventory(tmp_path: Path):
+    fixture = tmp_path / "player.yaml"
+    fixture.write_text(
+        "name: Map Start\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
+        "  start_with_all_maps: true\n"
+        "  start_inventory:\n"
+        "    Rainbow Route - Map: 1\n",
+        encoding="utf-8",
+    )
+    multidata = load_multidata_from_archive(
+        generate_archive_from_fixture(fixture, tmp_path / "out", seed=773)
+    )
+    rainbow_map_id = KirbyAmWorld.item_name_to_id["Rainbow Route - Map"]
+    moonlight_map_id = KirbyAmWorld.item_name_to_id["Moonlight Mansion - Map"]
+    precollected = multidata["precollected_items"][1]
+    assert precollected.count(rainbow_map_id) == 1
+    assert precollected.count(moonlight_map_id) == 1

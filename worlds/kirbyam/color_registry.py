@@ -9,6 +9,8 @@ _COLOR_KEY_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 @dataclass(frozen=True)
 class KirbyColor:
+    """Validated Kirby palette option (IDs 0..13 native, 14+ curated normal/ufo/hud RGB555)."""
+
     key: str
     color_id: int
     display_name: str

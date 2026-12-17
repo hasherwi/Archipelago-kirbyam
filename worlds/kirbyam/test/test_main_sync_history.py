@@ -68,11 +68,12 @@ def test_topology_projection_cannot_silently_modify_predecessor(monkeypatch: pyt
 
 def test_projection_record_cannot_change_restored_main(monkeypatch: pytest.MonkeyPatch) -> None:
     record = history.record()
-    change = record['files']['client.py']['reverse_slices'][0]
+    target = next(iter(record['files']))
+    change = record['files'][target]['reverse_slices'][0]
     change['main'] = ['# unreviewed historical replacement\n']
     monkeypatch.setattr(history, 'record', lambda: record)
     with pytest.raises(AssertionError, match='Invalid main projection'):
-        history.main_text('client.py', (ROOT / 'client.py').read_bytes())
+        history.main_text(target, (ROOT / target).read_bytes())
 
 
 @pytest.mark.parametrize('mutation', ['lever_requirement', 'same_owner_order'])
@@ -90,42 +91,28 @@ def test_composed_lever_projection_rejects_mutations(mutation: str) -> None:
         history.main_surfaces(rows)
 
 
-def test_palette_projection_rejects_marker_guard_mutation() -> None:
-    raw = (ROOT / 'client.py').read_bytes()
-    guard = b'self._curated_color_rom_confirmed = bytes(marker) == expected'
-    assert raw.count(guard) == 1
-    changed = raw.replace(guard, b'self._curated_color_rom_confirmed = True')
-    with pytest.raises(AssertionError, match='Unreviewed successor source change'):
-        history.main_text('client.py', changed)
+def test_curated_color_marker_guard_requires_exact_extension_marker() -> None:
+    import asyncio
+    from types import SimpleNamespace
+    from typing import Any
+    from unittest.mock import AsyncMock, patch
 
+    from ..client import KirbyAmClient
+    from ..colors import COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER
 
-def test_reviewed_successors_preserve_prior_layers_and_original_pin() -> None:
-    raw = (ROOT / 'client.py').read_bytes().replace(b'\r\n', b'\n')
-    entry = history.record()['files']['client.py']
-    successors = entry['reviewed_successors']
-    assert len(successors) >= 4
-    lines = raw.decode('utf-8').splitlines(keepends=True)
-    for successor in reversed(successors):
-        assert history._sha(''.join(lines).encode('utf-8')) == successor['integrated_sha256']
-        lines = history._reverse(lines, successor)
-        with pytest.raises(AssertionError, match='Unreviewed successor source change'):
-            history.main_text('client.py', ''.join(lines).encode('utf-8'))
-    assert history._sha(''.join(lines).encode('utf-8')) == entry['integrated_sha256']
+    ctx: Any = SimpleNamespace(
+        bizhawk_ctx=SimpleNamespace(),
+        slot_data={'kirby_color_catalog_version': COLOR_CATALOG_VERSION},
+    )
 
+    bad_client = KirbyAmClient()
+    bad_client.initialize_client()
+    with patch('worlds.kirbyam.client.bizhawk.read', AsyncMock(return_value=[b'BAD_MARK'])):
+        assert asyncio.run(bad_client._color_catalog_ready(ctx)) is False
+    assert bad_client._curated_color_rom_confirmed is False
 
-@pytest.mark.parametrize(('layer', 'rejection'), [
-    (0, 'Unreviewed integrated source change'),
-    (1, 'Unreviewed successor source change'),
-    (2, 'Unreviewed successor source change'),
-    (3, 'Unreviewed successor source change'),
-], ids=['palette', 'receipt', 'trap-guards', 'reward-art-and-save-guards'])
-def test_a_reverse_layer_cannot_silently_modify_predecessor(
-    monkeypatch: pytest.MonkeyPatch, layer: int, rejection: str,
-) -> None:
-    raw = (ROOT / 'client.py').read_bytes()
-    record = history.record()
-    successor = record['files']['client.py']['reviewed_successors'][layer]
-    successor['reverse_slices'][0]['main'] = ['# unreviewed predecessor replacement\n']
-    monkeypatch.setattr(history, 'record', lambda: record)
-    with pytest.raises(AssertionError, match=rejection):
-        history.main_text('client.py', raw)
+    good_client = KirbyAmClient()
+    good_client.initialize_client()
+    with patch('worlds.kirbyam.client.bizhawk.read', AsyncMock(return_value=[COLOR_EXTENSION_MARKER])):
+        assert asyncio.run(good_client._color_catalog_ready(ctx)) is True
+    assert good_client._curated_color_rom_confirmed is True

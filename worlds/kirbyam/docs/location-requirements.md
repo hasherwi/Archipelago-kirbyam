@@ -8,7 +8,7 @@ Jump to: [Shorthand Legend](#shorthand-legend) · [Non-Room Sanity Checks](#non-
 
 - **Assumed options:** All item-adding options are enabled (`ability_gating`, `area_keys`, `random_starting_mirror`, and `room_sanity`).
 - **Starting inventory:** With `area_keys` enabled, players start with `Rainbow Route - Area Key`.
-- **Copy abilities & switches:** Enemy copy abilities use vanilla assignments (`ability_randomization_mode: none`), and in-world switches and levers are satisfied along the listed item routes.
+- **Copy abilities & switches:** Enemy copy abilities use vanilla assignments (`ability_randomization_mode: off`), and in-world switches and levers are satisfied along the listed item routes.
 - **Columns:**
   - **Area Key(s):** `<Area> - Area Key` items required by *every* route in both Standard and Advanced Logic (`None` if none is universally required; route-specific Area Keys appear inside individual routes).
   - **Standard Logic:** Additional items required from Central Circle under Standard Logic, showing shortest (fewest-item) routes plus shortest bypasses for any non-mandatory Area Key. Lines stacked vertically in a cell are all required (`AND`), and **— or —** separates alternative routes.

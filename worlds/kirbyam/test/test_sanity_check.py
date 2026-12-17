@@ -85,3 +85,26 @@ def test_validate_regions_rejects_same_category_bit_index_collision(caplog) -> N
         assert not validate_regions()
 
     assert "category SHARD bit_index 2 is assigned to multiple locations" in caplog.text
+
+
+def test_location_groups_cover_all_non_goal_locations_and_categories() -> None:
+    from .. import KirbyAmWorld
+    from ..groups import LOCATION_GROUPS
+
+    non_goal_labels = {
+        loc.label for loc in data_module.data.locations.values()
+        if loc.category != LocationCategory.GOAL
+    }
+    assert len(non_goal_labels) == 395
+    assert LOCATION_GROUPS["Areas"] == non_goal_labels
+    assert "Tutorial - Big Chest" in LOCATION_GROUPS["0. Game Start"]
+    assert "Defeat King Golem" in LOCATION_GROUPS["2. Moonlight Mansion"]
+    assert "Moonlight Mansion Room 07 - Small Chest" in LOCATION_GROUPS["2. Moonlight Mansion"]
+    assert "Moonlight Mansion - Room 01" in LOCATION_GROUPS["2. Moonlight Mansion"]
+    assert len(LOCATION_GROUPS["Big Chests"]) == 15
+    assert len(LOCATION_GROUPS["Small Chests"]) == 65
+    assert len(LOCATION_GROUPS["Big Switches"]) == 15
+    assert len(LOCATION_GROUPS["Bosses"]) == 8
+    assert len(LOCATION_GROUPS["Room Sanity"]) == 263
+    assert set(LOCATION_GROUPS).isdisjoint(KirbyAmWorld.location_name_to_id)
+    assert all(members <= non_goal_labels and members for members in LOCATION_GROUPS.values())

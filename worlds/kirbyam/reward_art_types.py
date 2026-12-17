@@ -9,6 +9,8 @@ from .rom_profile import DEFAULT_ROM_PROFILE
 
 
 class RewardArt(IntEnum):
+    """Stable on-wire reward art IDs shared between the generator, ROM tables, and client."""
+
     GEM = 0
     TRAP = 1
     ONE_UP = 2

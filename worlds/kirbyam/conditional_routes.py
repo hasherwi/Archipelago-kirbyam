@@ -15,6 +15,7 @@ def _guaranteed(policy: SourcePolicy, source: dict[str, str]) -> bool:
 
 @lru_cache(maxsize=None)
 def contract(name: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the unique ``(target_row, route_profile)`` pair for contract *name*."""
     entries = [(row, profile) for row in _room_catalog()[0]
                for profile in row.get("conditional_routes", ()) if profile["contract"] == name]
     if len(entries) != 1:
@@ -37,6 +38,7 @@ def activate(name: str, raw: dict[str, Any], *, minor_chests: bool) -> bool:
 
 
 def policy_with_contract(name: str, raw: dict[str, Any], *, runtime_key: str) -> dict[str, Any]:
+    """Return *raw* merged with contract *name*'s ``source_policy_values`` when mode matches."""
     condition = contract(name)[1]["activation"]
     if set(condition["source_policy_values"]) != {runtime_key}:
         raise ValueError(f"Unexpected runtime key for traversal contract: {name}")
@@ -51,6 +53,7 @@ def _policy_matches_values(policy: SourcePolicy, values: dict[str, int]) -> bool
 
 
 def policy_has_contract(name: str, policy: SourcePolicy) -> bool:
+    """Return True if *policy* activates contract *name* via its mode and policy values."""
     condition = contract(name)[1]["activation"]
     return (policy.mode == condition["source_policy_mode"]
             and _policy_matches_values(policy, condition["source_policy_values"]))
@@ -60,6 +63,7 @@ MUSTARD_MAP_LIVE_CUTTER = "mustard_map_hub4_live_cutter"
 
 
 def live_statue_enabled(name: str, world: Any, policy: SourcePolicy) -> bool:
+    """Return True if *world* matches contract *name*'s live-statue fixture profile."""
     condition = contract(name)[1]["activation"]
     options = getattr(world, "options", None)
 
@@ -82,11 +86,13 @@ def live_statue_enabled(name: str, world: Any, policy: SourcePolicy) -> bool:
 
 
 def mustard_map_live_cutter_enabled(world: Any, policy: SourcePolicy) -> bool:
+    """Return True if Mustard Map Hub 4 live-statue Cutter witness is active."""
     return live_statue_enabled(MUSTARD_MAP_LIVE_CUTTER, world, policy)
 
 
 @lru_cache(maxsize=None)
 def graph(name: str, index: int = 0, *, area_keys: bool = False) -> TraversalGraph:
+    """Compile and cache witness *index* under conditional contract *name*."""
     profile = contract(name)[1]
     payload = profile["witnesses"][index]["graph"]
     if set(profile["activation"]) & {"live_statue", "live_statue_modes", "fixed_source_modes"}:
@@ -96,6 +102,7 @@ def graph(name: str, index: int = 0, *, area_keys: bool = False) -> TraversalGra
 
 
 def matches_target(name: str, row: dict[str, Any]) -> bool:
+    """Return True iff *row* describes the same target/surface as contract *name*."""
     owner, _ = contract(name)
     fields = ("id", "region", "native_room", "location", "exit")
     return row.get("id") == owner["id"] and all(
@@ -105,6 +112,8 @@ def matches_target(name: str, row: dict[str, Any]) -> bool:
 
 def mode_scoped_graphs(row: dict[str, Any], policy: SourcePolicy, *, area_keys: bool = False,
                        options: Any = None) -> tuple[TraversalGraph, ...]:
+    """Return mode- or statue-scoped conditional witnesses active for *row* under *policy*."""
+    # options is kept for caller signature stability.
     eligible = []
     for profile in row.get("conditional_routes", ()):
         activation = profile["activation"]
@@ -131,6 +140,7 @@ def mode_scoped_graphs(row: dict[str, Any], policy: SourcePolicy, *, area_keys: 
 
 
 def active_graphs(row: dict[str, Any], active: frozenset[str], policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
+    """Return witnesses from *active* contracts matching *row* and *policy* guarantees."""
     return tuple(graph(name, index)
                  for name in sorted(active) if matches_target(name, row)
                  for index, witness in enumerate(contract(name)[1]["witnesses"])
@@ -151,6 +161,7 @@ class CandyFuseContract:
 
     @staticmethod
     def needs_linked_fuse(raw: dict[str, Any], *, minor_chests: bool) -> bool:
+        """Return True if Candy 9-12 west fuse must be linked under *raw*."""
         return activate(CandyFuseContract.CONTRACT, raw, minor_chests=minor_chests)
 
     @classmethod
@@ -162,18 +173,22 @@ class CandyFuseContract:
 
     @classmethod
     def config_bytes(cls, linked: bool) -> bytes:
+        """Return the 4-byte Candy 9-12 fuse ROM extension payload."""
         return cls.LINKED_CONFIG if linked else cls.STOCK_CONFIG
 
     @staticmethod
     def graph() -> TraversalGraph:
+        """Return the linked-west-fuse traversal witness."""
         return graph(CandyFuseContract.CONTRACT, 0)
 
     @staticmethod
     def fire_graph() -> TraversalGraph:
+        """Return the alternate linked-fuse Fire traversal witness."""
         return graph(CandyFuseContract.CONTRACT, 1)
 
     @staticmethod
     def target_graphs(row: dict[str, Any], linked: bool, policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
+        """Return active Candy 9-12 conditional graphs matching *row*."""
         return active_graphs(row, frozenset({CandyFuseContract.CONTRACT}) if linked else frozenset(), policy)
 
 
@@ -194,6 +209,7 @@ class Room16TimerContract:
 
     @classmethod
     def rom_offset(cls, profile: RomProfile = DEFAULT_ROM_PROFILE) -> int:
+        """Return the regional ROM offset of the Room 16 switch timer field."""
         return profile.room16_switch_timer_offset
 
     @classmethod
@@ -210,6 +226,9 @@ class Room16TimerContract:
 
     @classmethod
     def select_stock_fire(cls, world: Any, raw: dict[str, Any]) -> dict[str, Any]:
+        """Reset legacy 600-frame policies to native 0 timing when stock Fire suffices."""
+        # Since #1130 configure_policy emits timer_frames=0 for new mode-2 seeds,
+        # so this downgrade path only fires on legacy 600-frame policies.
         timer_frames = raw.get(cls.POLICY_KEY)
         if (raw.get("mode") != 2 or type(timer_frames) is not int or timer_frames != cls.TIMER_FRAMES
                 or world.options.ability_randomization_statues.value
@@ -229,10 +248,12 @@ class Room16TimerContract:
 
     @classmethod
     def enabled(cls, policy: SourcePolicy) -> bool:
+        """Return True iff *policy* carries the 600-frame Room 16 switch timer contract."""
         return policy_has_contract(cls.CONTRACT, policy)
 
     @classmethod
     def timer_bytes(cls, raw: dict[str, Any]) -> bytes:
+        """Encode the 2-byte little-endian switch timer write for ROM patching."""
         policy = SourcePolicy(raw)
         if cls.enabled(policy):
             return cls.TIMER_FRAMES.to_bytes(2, "little")
@@ -244,8 +265,10 @@ class Room16TimerContract:
 
     @classmethod
     def graph(cls) -> TraversalGraph:
+        """Return the timer-extended Room 16 witness graph."""
         return graph(cls.CONTRACT)
 
     @classmethod
     def target_graphs(cls, row: dict[str, Any], policy: SourcePolicy) -> tuple[TraversalGraph, ...]:
+        """Return active Room 16 conditional graphs matching *row*."""
         return active_graphs(row, frozenset({cls.CONTRACT}) if cls.enabled(policy) else frozenset(), policy)

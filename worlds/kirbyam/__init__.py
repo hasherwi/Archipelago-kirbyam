@@ -83,6 +83,7 @@ if TYPE_CHECKING:
 
 
 def launch_mgba_client(*args: str) -> None:
+    """Launch the standalone mGBA connector client without claiming .apkirbyam files."""
     from .mgba_launcher import main
     launch_component(main, name="KirbyAMmGBAClient", args=args)
 
@@ -90,7 +91,7 @@ def launch_mgba_client(*args: str) -> None:
 # Opt-in component: do not take over .apkirbyam's existing BizHawk association.
 components.append(Component("KirbyAM mGBA Client", func=launch_mgba_client,
                             component_type=Type.CLIENT,
-                            description="Connect KirbyAM through standalone mGBA (candidate integration)."))
+                            description="Connect KirbyAM through standalone mGBA."))
 
 
 class KirbyAmWebWorld(WebWorld):
@@ -113,6 +114,8 @@ class KirbyAmWebWorld(WebWorld):
 
 
 class KirbyAmSettings(settings.Group):
+    """Per-user host settings section (``kirby_am_settings``) for KirbyAM."""
+
     class KirbyAmRomFile(settings.UserFilePath):
         """File name of your USA, European, or Japanese Rev 1 Kirby & The Amazing Mirror ROM"""
         description = "Kirby & The Amazing Mirror ROM File"
@@ -153,7 +156,7 @@ class KirbyAmWorld(World):
 
     required_client_version = (0, 6, 8)
 
-    # Per-seed auth token used by BizHawk client connection
+    # Per-seed auth token used for BizHawk/mGBA client connections and native save auth.
     auth: bytes
 
     # Track generation timing
@@ -167,8 +170,8 @@ class KirbyAmWorld(World):
     _pool_plando_counts: "PoolPlandoCounts | None" = None
     _deferred_tutorial_candidates: frozenset[str] = frozenset()
     _pool_plando_baseline: "PoolPlandoBaseline | None" = None
+    _validated_random_starting_ability_candidates: list[str] | None = None
 
-    # Generation stages
     # Keep the historical public test-facing views derived from the policy.
     ACTIVE_FILLER_POOL: ClassVar[tuple[str, ...]] = ITEM_POOL_POLICY.filler_labels
     ACTIVE_FILLER_WEIGHTS: ClassVar[dict[str, int]] = dict(ITEM_POOL_POLICY.filler_weights_by_label)
@@ -178,15 +181,21 @@ class KirbyAmWorld(World):
     # physical chest mappings.
     ENABLE_MINOR_CHESTS: ClassVar[bool] = True
 
+    # Generation stages lifecycle:
+    # generate_early -> create_regions (precollect promotion) -> create_items ->
+    # stage_create_items (early set_rules, fallback Area Key, tutorial check) ->
+    # stage_generate_basic (plando snapshot/deferral) -> stage_pre_fill ->
+    # fill_hook/post_fill -> stage_pre_output (validate_all_checks).
     @classmethod
     def stage_assert_generate(cls, multiworld: MultiWorld) -> None:
-        # If you don't have sanity_check.py yet, comment these out for now.
+        """Validate static region and group catalog invariants before generation."""
         from .sanity_check import validate_group_maps, validate_regions
         assert validate_regions()
         assert validate_group_maps()
 
     @classmethod
     def stage_pre_fill(cls, multiworld: MultiWorld) -> None:
+        """Verify pre-link plando, reserve deferred tutorial items, and place early Stone if needed."""
         from .enemy_ability_runtime_patch import (
             ROOM16_FOLEY_SWAP, SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS, SHUFFLE_STATUE_RESERVATIONS,
         )
@@ -237,6 +246,7 @@ class KirbyAmWorld(World):
 
     def fill_hook(self, progitempool: list[Item], usefulitempool: list[Item],
                   filleritempool: list[Item], fill_locations: list[Location]) -> None:
+        """Temporarily upgrade minimal accessibility to full when optional checks remain."""
         # Beating Dark Mind or a short goal can leave optional progression
         # behind itself. Kirby requires all checks even on Minimal, so enforce
         # reachability during fill, not just in the post-generation audit.
@@ -251,12 +261,14 @@ class KirbyAmWorld(World):
             self.options.accessibility = Accessibility(Accessibility.option_full)
 
     def post_fill(self) -> None:
+        """Restore original player accessibility after fill_hook upgrade."""
         if self._requested_fill_accessibility is not None:
             self.options.accessibility = self._requested_fill_accessibility
             self._requested_fill_accessibility = None
 
     @classmethod
     def stage_pre_output(cls, multiworld: MultiWorld) -> None:
+        """Validate after fill and balancing that no enabled physical check is stranded."""
         # Main calls this after all worlds finalize placements and after
         # progression balancing, including skip-output generation.
         from .check_accessibility import validate_all_checks
@@ -392,10 +404,12 @@ class KirbyAmWorld(World):
 
     # Filler item name
     def get_filler_item_name(self) -> str:
+        """Draw a random filler item label weighted by active pool options."""
         filler_labels, filler_weights = self._active_filler_weighted_pool()
         return self.random.choices(filler_labels, weights=filler_weights, k=1)[0]
 
     def get_trap_item_name(self) -> str:
+        """Draw a uniform random eligible trap item label, raising if all traps are excluded."""
         trap_labels = self._active_trap_pool()
         if not trap_labels:
             raise ValueError(
@@ -413,16 +427,16 @@ class KirbyAmWorld(World):
 
     @staticmethod
     def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
+        """Validate ``slot_data`` for Universal Tracker ``re_gen_passthrough``."""
         # UT regenerates with this payload before constructing regions and rules.
         from .tracker import validate_tracker_data
         validate_tracker_data(slot_data)
         return slot_data
 
-    def _grant_random_starting_abilities(self) -> None:
+    def _resolve_random_starting_ability_candidates(self) -> list[str]:
         count = self.options.random_starting_abilities.value
-        self._random_starting_ability_items: tuple[str, ...] = ()
         if not count:
-            return  # Preserve the generation RNG stream when the option is disabled.
+            return []
         if not self._ability_gating_enabled():
             raise OptionError(f"KirbyAM ({self.player_name}): random_starting_abilities requires ability_gating.")
         reserved = {name for name, quantity in self.options.start_inventory.value.items() if quantity > 0}
@@ -436,12 +450,23 @@ class KirbyAmWorld(World):
                 f"but only {len(candidates)} distinct unlocks remain after explicit starting inventory "
                 "(including pooled starts) and pool-backed plando."
             )
+        return candidates
+
+    def _grant_random_starting_abilities(self) -> None:
+        count = self.options.random_starting_abilities.value
+        self._random_starting_ability_items: tuple[str, ...] = ()
+        if not count:
+            return  # Preserve the generation RNG stream when the option is disabled.
+        candidates = self._validated_random_starting_ability_candidates
+        if candidates is None:
+            candidates = self._resolve_random_starting_ability_candidates()
         self._random_starting_ability_items = tuple(self.random.sample(candidates, count))
         for name in self._random_starting_ability_items:
             self.push_precollected(self.create_item(name))
 
     # Pre-generation adjustments
     def generate_early(self) -> None:
+        """Restore Universal Tracker passthrough or validate options and build ability policies."""
         from .phone_traversal import validate_phone_profile
         passthrough = getattr(self.multiworld, "re_gen_passthrough", {})
         if self.game in passthrough:
@@ -456,6 +481,7 @@ class KirbyAmWorld(World):
             validate_generation_options(self.options, self.player_name)
             validate_phone_profile(self)
             self._health_range()
+            self._validated_random_starting_ability_candidates = self._resolve_random_starting_ability_candidates()
         # Track generation start
         self._generation_start_time = time.time()
         log_generation_start(
@@ -613,37 +639,44 @@ class KirbyAmWorld(World):
 
             if self._area_keys_enabled():
                 explicit_starting = getattr(getattr(self.options, "start_inventory", None), "value", {})
-                # Rainbow Route is a guaranteed start, not a random placement.
-                # Treat explicit "from pool" copies as the same guaranteed start.
+                # Strip from start_inventory_from_pool so AP doesn't try to pull
+                # an already-excluded guaranteed start item from itempool.
                 from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
                 from_pool.pop(RAINBOW_ROUTE_AREA_KEY_LABEL, None)
                 if explicit_starting.get(RAINBOW_ROUTE_AREA_KEY_LABEL, 0) <= 0:
                     self.push_precollected(self.create_item(RAINBOW_ROUTE_AREA_KEY_LABEL))
 
             if self._start_with_all_maps_enabled():
+                explicit_starting = getattr(getattr(self.options, "start_inventory", None), "value", {})
+                from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
                 map_items = [
                     item for item in kirby_data.items.values()
                     if "Maps" in item.tags
                 ]
+                precollected_maps = 0
                 for map_item in map_items:
-                    self.push_precollected(self.create_item(map_item.label))
+                    # Maps are already omitted from itempool; remove any from_pool entry too.
+                    from_pool.pop(map_item.label, None)
+                    if explicit_starting.get(map_item.label, 0) <= 0:
+                        self.push_precollected(self.create_item(map_item.label))
+                        precollected_maps += 1
                 logger.info(
                     "[P%s] start_with_all_maps: precollected %s map item(s)",
                     self.player,
-                    len(map_items),
+                    precollected_maps,
                 )
 
             self._grant_random_starting_abilities()
 
     # Create world regions
     def create_regions(self) -> None:
+        """Instantiate regions/locations/exits and promote precollected ability unlocks."""
         with generation_stage("create_regions", self.player, self.player_name):
             from .regions import create_regions as create_regions_impl
 
             regions_by_name = create_regions_impl(self)
 
-            # Most create_regions implementations already append to multiworld.regions.
-            # To avoid double-adding, only add missing ones here.
+            # Append any regions not already registered on multiworld.regions.
             existing = {(r.name, r.player) for r in self.multiworld.regions}
             for r in regions_by_name.values():
                 if (r.name, r.player) not in existing:
@@ -779,6 +812,7 @@ class KirbyAmWorld(World):
             )
 
     def create_items(self) -> None:  # noqa: C901
+        """Lock fixed placements and populate ``multiworld.itempool`` with progression, trap, and filler items."""
         with generation_stage("create_items", self.player, self.player_name):
             # Create items for all fillable locations (address != None).
             fill_locations: list[KirbyAmLocation] = [
@@ -1105,6 +1139,7 @@ class KirbyAmWorld(World):
 
     @classmethod
     def stage_create_items(cls, multiworld: MultiWorld) -> None:
+        """Install rules early, grant fallback Area Key if needed, and verify starting mirror."""
         # All Kirby regions and locked events now exist. Finalize the starting
         # key before AP snapshots the item pool or applies item-link handling.
         worlds = list(multiworld.get_game_worlds(cls.game))
@@ -1114,9 +1149,10 @@ class KirbyAmWorld(World):
             world._ensure_starting_area_key()
             world._verify_tutorial_hub_connection()
 
-    # Rules are needed during item creation to evaluate real starting access.
-    # The normal set_rules stage must not stack the same entrance predicates.
+    # Rules are applied in stage_create_items so starting reachability checks work;
+    # the normal set_rules stage stays idempotent and will not stack predicates.
     def set_rules(self) -> None:
+        """Install region, key, boss, goal, and traversal rules idempotently."""
         if getattr(self, "_rules_applied", False):
             return
         from .rules import set_rules as set_rules_impl
@@ -1125,11 +1161,13 @@ class KirbyAmWorld(World):
 
     # Helper methods for generation and output
     def generate_basic(self) -> None:
+        """Generate the per-seed 16-byte client/save authentication token."""
         # Create auth for client connection after building the item pool.
         self.auth = self.random.randbytes(16)
 
     @classmethod
     def stage_generate_basic(cls, multiworld: MultiWorld) -> None:
+        """Snapshot pre-Item-Link plando state and defer or lock tutorial mirror rewards."""
         from .starting_mirror import deferred_tutorial_candidates
 
         worlds = [world for world in multiworld.get_game_worlds(cls.game) if isinstance(world, cls)]
@@ -1145,6 +1183,40 @@ class KirbyAmWorld(World):
         if any(world._pool_plando_counts for world in worlds):
             worlds[0]._pool_plando_baseline = capture_pool_plando_baseline(multiworld, cls.game)
 
+    def _count_early_reachable_checks(self, state: CollectionState) -> int:
+        player_locations = self.multiworld.get_locations(self.player)
+        state.sweep_for_advancements(locations=player_locations)
+        count = sum(
+            1 for location in player_locations
+            if location.address is not None and location.can_reach(state)
+        )
+        if getattr(self, "_starting_mirror_placeholder", None) is None:
+            return count
+
+        from .starting_mirror import TUTORIAL_WORLD_MAP_NAME, starting_mirror_candidates
+
+        tutorial_location = self.get_location(TUTORIAL_WORLD_MAP_NAME)
+        if not tutorial_location.can_reach(state):
+            return count
+
+        candidates = starting_mirror_candidates(True)
+        eligible = [name for name in candidates if name not in self.options.non_local_items.value]
+        configured_from_pool = pool_start_counts(self)
+        draw_candidates = [name for name in eligible if not configured_from_pool.get(name, 0)] or eligible
+        if not draw_candidates:
+            return count
+
+        candidate_counts: list[int] = []
+        for candidate in draw_candidates:
+            candidate_state = state.copy()
+            candidate_state.collect(self.create_item(candidate), prevent_sweep=True)
+            candidate_state.sweep_for_advancements(locations=player_locations)
+            candidate_counts.append(sum(
+                1 for location in player_locations
+                if location.address is not None and location.can_reach(candidate_state)
+            ))
+        return min(candidate_counts)
+
     def _ensure_starting_area_key(self) -> None:
         if not self._area_keys_enabled():
             return
@@ -1156,13 +1228,7 @@ class KirbyAmWorld(World):
         # progression state) are part of the same graph used by fill.  Sweep
         # them before counting checks so the fallback decision cannot drift
         # from Archipelago's actual CollectionState semantics.
-        state.sweep_for_advancements(locations=self.multiworld.get_locations(self.player))
-        early_reachable_checks = [
-            location
-            for location in self.multiworld.get_locations(self.player)
-            if location.address is not None and location.can_reach(state)
-        ]
-        early_reachable_check_count = len(early_reachable_checks)
+        early_reachable_check_count = self._count_early_reachable_checks(state)
         self._early_reachable_check_count = early_reachable_check_count
 
         if early_reachable_check_count >= EARLY_REACHABLE_CHECK_THRESHOLD:
@@ -1211,6 +1277,7 @@ class KirbyAmWorld(World):
         )
 
     def generate_output(self, output_directory: str) -> None:
+        """Bundle regional base patches and per-seed tokens into ``.apkirbyam``."""
         try:
             # Create procedure patch bundling every supported regional base patch
             patch = KirbyAmProcedurePatch(player=self.player, player_name=self.player_name)
@@ -1237,12 +1304,14 @@ class KirbyAmWorld(World):
             raise
 
     def modify_multidata(self, multidata: "MultiData") -> None:
+        """Register the base64-encoded seed auth token under ``connect_names``."""
         # Register auth token using the same (team, slot) tuple shape as player names.
         key = base64.b64encode(self.auth).decode("ascii")
         connect_names = multidata["connect_names"]
         connect_names[key] = connect_names[self.player_name]
 
     def write_spoiler(self, spoiler_handle: TextIO) -> None:
+        """Write enemy/statue copy-ability shuffle mappings to the spoiler log."""
         mode = int(self.options.ability_randomization_mode.value)
         if mode != AbilityRandomizationMode.option_shuffled:
             return
@@ -1265,6 +1334,7 @@ class KirbyAmWorld(World):
 
     # Helper method to fill slot data
     def fill_slot_data(self) -> dict[str, Any]:
+        """Build and self-validate ``slot_data`` consumed by the live client and UT."""
         from .phone_traversal import validate_phone_profile
         validate_phone_profile(self, require_policy=True)
         from .tracker import (
@@ -1341,7 +1411,8 @@ class KirbyAmWorld(World):
         slot_data["ability_unlock_items"] = dict(sorted(ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.items()))
 
         # Tracker surface integration (Issue #114)
-        # Expose all locations and rooms for tracker display
+        # Expose all locations and rooms for tracker display; omit retired
+        # GOAL_HIDDEN_AREA_BOSS reservation and unmapped minor chests.
         slot_data["locations"] = {
             loc_key: {
                 "label": loc_data.label,
@@ -1382,9 +1453,11 @@ class KirbyAmWorld(World):
 
     # Helper methods to create items and events
     def create_item(self, name: str) -> KirbyAmItem:
+        """Create a ``KirbyAmItem`` for catalog label *name*."""
         return self.create_item_by_code(self.item_name_to_id[name])
 
     def create_filler(self) -> KirbyAmItem:
+        """Create a pool-refill filler item marked ``random_pool_refill=True``."""
         # Stock AP calls this for pool refills, not for explicitly planned items.
         item = super().create_filler()
         assert isinstance(item, KirbyAmItem)
@@ -1393,6 +1466,7 @@ class KirbyAmWorld(World):
 
     # Helper method to create item by item code
     def create_item_by_code(self, item_code: int) -> KirbyAmItem:
+        """Create a ``KirbyAmItem`` for *item_code*, promoting progression unlocks."""
         from .traversal_rules import permission_is_progression
 
         classification = get_item_classification(item_code)
@@ -1407,6 +1481,7 @@ class KirbyAmWorld(World):
 
     # Helper method to create event item
     def create_event(self, name: str) -> KirbyAmItem:
+        """Create an addressless progression event ``KirbyAmItem``."""
         return KirbyAmItem(
             name,
             ItemClassification.progression,

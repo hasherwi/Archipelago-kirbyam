@@ -27,6 +27,8 @@ CARROT_KEY = _PROFILE["carrot_area_key"]
 
 @dataclass(frozen=True)
 class CentralMasterProfile:
+    """Validated post-clear Central Master Sword stand carry witness profile."""
+
     target_id: str
     kind: str
     native_room: int
@@ -43,21 +45,26 @@ class CentralMasterProfile:
 
     @property
     def carry_transitions(self) -> int:
+        """Count distinct room transitions required to carry Master to the target."""
         return sum(
             prev_room != next_room
             for (_, prev_room), (_, next_room) in zip(self.ordered_compartments, self.ordered_compartments[1:])
         )
 
     def exceeds_carry_limit(self, limit: int) -> bool:
+        """Return True iff *carry_transitions* exceeds *limit* and limits are enforced."""
         return self.enforce_carry_limit and self.carry_transitions > limit
 
     def expected_nodes(self) -> dict[str, int]:
+        """Map prefixed node keys to their native room IDs."""
         return {self.node_prefix + name: room for name, room in self.ordered_compartments}
 
     def target_key(self) -> str:
+        """Return the terminal prefixed compartment key reached by the Master carry."""
         return self.node_prefix + self.ordered_compartments[-1][0]
 
     def owner_tuple(self) -> tuple[Any, ...]:
+        """Return canonical target ownership identity tuple for catalog cross-checks."""
         return (self.target_id, self.kind, self.native_room, self.region, self.exit, self.location)
 
 
@@ -82,6 +89,7 @@ def _build_central_master_profiles() -> dict[str, CentralMasterProfile]:
                 (CARROT_KEY,) if i == 2 else () for i in range(step_count_719)
             ),
             capability_step=step_count_719 - 1,
+            # Legacy Standard-tier Carrot witness predates the 3-transition carry limit.
             enforce_carry_limit=False,
         )
     }
@@ -118,6 +126,7 @@ CENTRAL_MASTER_CAPABILITIES = frozenset(profile.capability for profile in CENTRA
 
 
 def central_master_profile_for_nodes(nodes: Iterable[Any]) -> CentralMasterProfile | None:
+    """Return the registered ``CentralMasterProfile`` matching *nodes*' prefix, if any."""
     keys = [getattr(node, "key", None) for node in nodes]
     for profile in CENTRAL_MASTER_PROFILES.values():
         if keys and all(isinstance(k, str) and k.startswith(profile.node_prefix) for k in keys):

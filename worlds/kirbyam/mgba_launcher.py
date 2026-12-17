@@ -135,22 +135,23 @@ async def _run_client(
     ctx = BizHawkClientContext(args.connect, args.password)
     ctx.bizhawk_ctx = KirbyMGBATransport()
     ctx.server_task = asyncio.create_task(server_loop(ctx), name="ServerLoop")
-    if use_gui:
-        ctx.run_gui()
-        # run_gui() schedules Kivy. Its on_start event follows construction
-        # of the log panel, which does not replay earlier records.
-        if ctx.ui is None:
-            raise RuntimeError("Could not initialize the mGBA client window")
-        ctx.ui.bind(on_start=lambda *_: _show_setup_paths(connector, patched_rom))
-    else:
-        _show_setup_paths(connector, patched_rom)
-    ctx.run_cli()
-    watcher_task = asyncio.create_task(_game_watcher(ctx), name="GameWatcher")
     try:
-        await watcher_task
-    except Exception as exc:
-        _report_failure("client watcher", exc, use_gui=use_gui)
-        return False
+        if use_gui:
+            ctx.run_gui()
+            # run_gui() schedules Kivy. Its on_start event follows construction
+            # of the log panel, which does not replay earlier records.
+            if ctx.ui is None:
+                raise RuntimeError("Could not initialize the mGBA client window")
+            ctx.ui.bind(on_start=lambda *_: _show_setup_paths(connector, patched_rom))
+        else:
+            _show_setup_paths(connector, patched_rom)
+        ctx.run_cli()
+        watcher_task = asyncio.create_task(_game_watcher(ctx), name="GameWatcher")
+        try:
+            await watcher_task
+        except Exception as exc:
+            _report_failure("client watcher", exc, use_gui=use_gui)
+            return False
     finally:
         ctx.exit_event.set()
         disconnect(ctx.bizhawk_ctx)

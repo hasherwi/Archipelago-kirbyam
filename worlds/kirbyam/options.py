@@ -1,6 +1,9 @@
 """
 Option definitions for Kirby & The Amazing Mirror
 """
+# NOTE FOR MAINTAINERS: Archipelago renders every Option subclass ``__doc__``
+# verbatim into generated YAML templates and WebHost UI, and tests assert exact
+# substrings on those strings. Put developer notes in ``#`` comments instead.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Self, cast
@@ -62,6 +65,7 @@ class Goal(Choice):
 
     @classmethod
     def get_option_name(cls, value: int) -> str:
+        """Return display names for multi-word goal modes."""
         if value == cls.option_full_completion:
             return "100% Game Completion"
         if value == cls.option_defeat_area_boss_count:
@@ -104,6 +108,7 @@ class ConfiguredAreaBoss(Choice):
 
     @classmethod
     def from_text(cls, text: str) -> Self:
+        """Parse option text and record whether literal ``random`` was requested."""
         # Keep Archipelago's ordinary draw and seed behavior. Only remember
         # whether the result came from the literal 'random' option.
         choice = cast(Self, super().from_text(text))
@@ -192,6 +197,7 @@ class AbilityRandomizationMode(Choice):
     option_off = 0
     option_shuffled = 1
     option_completely_random = 2
+    # Hidden from YAML weight tables while still directly selectable by name.
     template_excluded_choices = frozenset({"completely_random"})
 
 
@@ -343,6 +349,7 @@ class ExcludeTrapTypes(OptionSet):
     Formatting to exclude traps ["Bomb Trap", "Narcolepsy Trap"]
     """
     display_name = "Exclude Trap Types"
+    # Keep trap labels above in sync with data/items.json trap definitions.
     valid_keys = kirby_data.available_trap_item_labels
 
     def __init__(self, value: Iterable[object], random_str: str | None = None) -> None:
@@ -437,7 +444,7 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     If you start from the generated weighted template, replace the entire
     `starting_kirby_color` weight mapping with that one line.
 
-    Set to `random_color_per_room` to randomize Kirby's color everytime you enter a new room.
+    Set to `random_color_per_room` to randomize Kirby's color every time you enter a new room.
     """
         % kirby_color_names_for_docs()
     )
@@ -502,6 +509,7 @@ class AdvancedLogic(Toggle):
 
 
 class KirbyAmDeathLink(DeathLink):
+    # Copy Archipelago's canonical DeathLink docstring verbatim (tested by template tests).
     __doc__ = DeathLink.__doc__
 
 
@@ -517,6 +525,8 @@ class RandomStartingMirror(DefaultOnToggle):
 
 @dataclass
 class KirbyAmOptions(PerGameCommonOptions):
+    """Player configuration schema for Kirby & The Amazing Mirror."""
+
     goal: Goal
 
     require_dark_mind: RequireDarkMind
@@ -595,6 +605,7 @@ def validate_generation_options(options: KirbyAmOptions, player_name: str) -> No
             "required Mustard Mountain Map. Lower No Ability Weight below 100, choose a different "
             "ability randomization mode, or choose a different goal."
         )
+        # Signals generation_logging.log_option_validation_rejections to emit TERMINAL_REJECTION.
         setattr(error, "_kirby_unsupported_options", True)
         raise error
 
