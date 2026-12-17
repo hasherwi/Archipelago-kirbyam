@@ -427,7 +427,7 @@ EnergyLink runtime behavior contract:
 - Opt-in via `energy_link` slot option or `/energylink [on|off|status]`, subscribing to DataStorage key `EnergyLink{team}` (`EnergyLink` tag) with `SetNotify`/`Get` and backing Kirby's cell phone battery at `500_000_000` J (`500 MJ`) per charge (`375_000_000` J / `375 MJ` credited per deposit after the 25% transfer tax).
 - Battery reads and guarded writes validate `ApCopyContext`, `ApPhoneContext`, `ApBatteryContext`, and Kirby's native battery byte (`+0xDC`) atomically.
 - Excess battery charges above `3` are auto-deposited into `EnergyLink{team}` after decrementing WRAM via `guarded_write`; once Phone a Friend is owned and battery reaches `0`, the client auto-withdraws `1` charge when the pool holds at least `500 MJ` (respecting a `2.0s` cooldown and a `5.0s` cooldown after a `Battery Drain Trap`).
-- Concurrent withdrawal races against `EnergyLink{team}` compute confirmed whole charges via `original_value - value` and automatically refund unspent partial remainder joules; `/battery [status|deposit [n]|withdraw [n]]` and `/energy` allow manual transfers during active gameplay.
+- Concurrent withdrawal races against `EnergyLink{team}` compute confirmed whole charges via `original_value - value` and automatically refund unspent partial remainder joules; `/battery [status|deposit [n]|withdraw [n]]` and `/energy` allow manual transfers during active gameplay once `Phone a Friend` is owned, and already-paid queued grants continue delivering even if EnergyLink is toggled off mid-flight.
 
 KnockbackLink runtime behavior contract:
 - Opt-in via `knockback_link` slot option or `/knockbacklink [on|off|status]`, using Archipelago's `KnockbackLink` Bounce protocol.

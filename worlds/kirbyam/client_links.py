@@ -93,12 +93,14 @@ KIRBY_HURT_ANIMATION_INDICES: frozenset[int] = frozenset({39, 123, 124, 125})
 
 
 def _is_finite_number(value: object) -> TypeGuard[int | float]:
+    """Return True if *value* is a finite non-boolean int or float."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
     return math.isfinite(float(value))
 
 
 def _parse_event_time(value: object, *, default: float | None = None) -> float | None:
+    """Parse an Archipelago bounce event timestamp into a finite float or *default*."""
     if _is_finite_number(value):
         return float(value)
     if isinstance(value, str):
@@ -111,6 +113,7 @@ def _parse_event_time(value: object, *, default: float | None = None) -> float |
 
 
 def _parse_uuid(value: object) -> str:
+    """Normalize an optional bounce sender UUID into a bounded string identifier."""
     if value is None:
         return ""
     if isinstance(value, str):
@@ -146,14 +149,17 @@ class KirbyPhysicsSnapshot:
 
     @property
     def facing_left(self) -> bool:
+        """Return whether Kirby is currently facing left."""
         return bool(self.flags & KIRBY_FLAGS_FACING_LEFT)
 
     @property
     def invincibility_candy_active(self) -> bool:
+        """Return whether Invincibility Candy is currently active on Kirby."""
         return bool(self.unk_c & KIRBY_UNKC_CANDY_MASK)
 
     @property
     def iframes_active(self) -> bool:
+        """Return whether Kirby currently has post-damage invulnerability frames."""
         return (self.unk_5c & KIRBY_UNK5C_IFRAME_MASK) == KIRBY_UNK5C_IFRAME_VALUE
 
 

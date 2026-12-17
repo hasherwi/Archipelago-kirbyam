@@ -394,3 +394,96 @@ async def test_battery_drain_trap_offer_before_ack_blocks_auto_withdraw(energy_l
     clock[0] += BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS + 0.1
     await client.game_watcher(ctx)
     assert len(_sent_packets(ctx, "Set")) == 1
+
+
+@pytest.mark.asyncio
+async def test_manual_battery_commands_require_phone_owned(energy_link_session):
+    client, ctx, box, battery_addr, _proxy_addr, display = energy_link_session
+    _seed_battery_contexts(client, box, count=1, phone_owned=False)
+    await client.game_watcher(ctx)
+    client.on_package(ctx, "Retrieved", {"keys": {"EnergyLink0": 1_000_000_000}})
+    ctx.send_msgs.reset_mock()
+
+    class _BaseCmd:
+        def __init__(self, c):
+            self.ctx = c
+            self.messages = []
+
+        def output(self, msg: str):
+            self.messages.append(msg)
+
+    ProcCls = build_kirbyam_command_processor(_BaseCmd)
+    proc = ProcCls(ctx)
+
+    # Known phone_owned=False rejects at command entry before queueing.
+    assert proc._cmd_battery("deposit", "1") is False
+    assert "Phone a Friend" in proc.messages[-1]
+    assert proc._cmd_battery("withdraw", "1") is False
+    assert "Phone a Friend" in proc.messages[-1]
+    assert not client._session.energy_link_manual_commands
+
+    # Even if queued before phone ownership was observed, gameplay execution refuses safely.
+    client._session.energy_link_phone_owned = None
+    assert proc._cmd_battery("deposit", "1") is True
+    assert proc._cmd_battery("withdraw", "1") is True
+    await client.game_watcher(ctx)
+    assert int.from_bytes(box.memory[battery_addr][12:16], "little") == 1
+    assert not _sent_packets(ctx, "Set")
+    assert any("Phone a Friend" in call.args[1] for call in display.await_args_list)
+
+    display.reset_mock()
+    await client.game_watcher(ctx)
+    assert int.from_bytes(box.memory[battery_addr][12:16], "little") == 1
+    assert not _sent_packets(ctx, "Set")
+    assert any("Phone a Friend" in call.args[1] for call in display.await_args_list)
+
+
+@pytest.mark.asyncio
+async def test_queued_grant_delivers_after_energylink_off_and_skipped_withdraw_notifies(energy_link_session):
+    client, ctx, box, battery_addr, proxy_addr, display = energy_link_session
+    _seed_battery_contexts(client, box, count=0, phone_owned=True)
+    await client.game_watcher(ctx)
+    client.on_package(ctx, "Retrieved", {"keys": {"EnergyLink0": 500_000_000}})
+
+    class _BaseCmd:
+        def __init__(self, c):
+            self.ctx = c
+            self.messages = []
+
+        def output(self, msg: str):
+            self.messages.append(msg)
+
+    ProcCls = build_kirbyam_command_processor(_BaseCmd)
+    proc = ProcCls(ctx)
+
+    # Queue manual withdraw, then pool empties before next tick -> clear skip notice.
+    ctx.send_msgs.reset_mock()
+    assert proc._cmd_battery("withdraw", "1") is True
+    client.on_package(ctx, "SetReply", {"key": "EnergyLink0", "value": 0})
+    display.reset_mock()
+    await client.game_watcher(ctx)
+    assert not _sent_packets(ctx, "Set")
+    assert any("withdrawal skipped" in call.args[1] for call in display.await_args_list)
+
+    # Re-fund, initiate withdraw, then toggle /energylink off before delivery tick.
+    client.on_package(ctx, "SetReply", {"key": "EnergyLink0", "value": 1_000_000_000})
+    ctx.send_msgs.reset_mock()
+    assert proc._cmd_battery("withdraw", "1") is True
+    await client.game_watcher(ctx)
+    req_id = _sent_packets(ctx, "Set")[0]["kirbyam_energy_req"]
+    client.on_package(
+        ctx,
+        "SetReply",
+        {
+            "key": "EnergyLink0",
+            "original_value": 1_000_000_000,
+            "value": 500_000_000,
+            "kirbyam_energy_req": req_id,
+        },
+    )
+    assert proc._cmd_energylink("off") is True
+    display.reset_mock()
+    await client.game_watcher(ctx)
+    assert int.from_bytes(box.memory[battery_addr][12:16], "little") == 1
+    assert box.memory[proxy_addr] == bytes([1])
+    assert any("+1 battery charge(s)" in call.args[1] for call in display.await_args_list)

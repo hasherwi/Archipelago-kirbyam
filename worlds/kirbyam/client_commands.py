@@ -350,6 +350,7 @@ def _handle_receipt_command(
 
 
 def _resolve_kirby_command_client(processor: Any, *, client_cls: type[Any]) -> Any | None:
+    """Return the active KirbyAM client handler for *processor*, or None if inactive."""
     if getattr(processor.ctx, "game", None) != client_cls.game:
         return None
     handler = getattr(processor.ctx, "client_handler", None)
@@ -367,6 +368,7 @@ def _handle_link_toggle_command(
     arg: str,
     client_cls: type[Any],
 ) -> bool:
+    """Toggle or report status for a runtime interactive link override."""
     client = _resolve_kirby_command_client(processor, client_cls=client_cls)
     if client is None:
         processor.output(f"{link_label} unavailable: no active KirbyAM client.")
@@ -402,6 +404,7 @@ def _handle_link_toggle_command(
 
 
 def _resolve_energy_pool(ctx: Any, session: Any) -> int:
+    """Return the latest known non-negative EnergyLink team pool value in joules."""
     pool = session.energy_link_pool
     if pool is None and isinstance(getattr(ctx, "stored_data", None), dict):
         raw_pool = ctx.stored_data.get(f"EnergyLink{getattr(ctx, 'team', 0)}")
@@ -411,6 +414,7 @@ def _resolve_energy_pool(ctx: Any, session: Any) -> int:
 
 
 def _parse_battery_amount(processor: Any, amount_raw: str) -> int | None:
+    """Parse a positive integer charge count for /battery, defaulting empty input to 1."""
     stripped = amount_raw.strip()
     if not stripped:
         return 1
@@ -432,6 +436,7 @@ def _handle_battery_command(
     *,
     client_cls: type[Any],
 ) -> bool:
+    """Handle /battery [status|deposit [n]|withdraw [n]] EnergyLink commands."""
     from .client_links import (
         BATTERY_STANDARD_CAPACITY,
         ENERGY_LINK_CHARGE_COST,
@@ -466,6 +471,10 @@ def _handle_battery_command(
 
     if not enabled:
         processor.output("EnergyLink is disabled. Enable it with /energylink on first.")
+        return False
+
+    if session.energy_link_phone_owned is False:
+        processor.output("Phone a Friend must be unlocked before transferring battery charges via EnergyLink.")
         return False
 
     server = getattr(processor.ctx, "server", None)
@@ -511,6 +520,7 @@ def _should_suppress_toggle_text_off(
     *,
     client_cls: type[Any] | None,
 ) -> bool:
+    """Return True when KirbyAM should suppress base /toggle_text off for non-passthrough categories."""
     from worlds._bizhawk.context import TextCategory
 
     resolved = _resolve_client_cls(client_cls)
@@ -525,6 +535,7 @@ def _should_suppress_toggle_text_off(
 
 
 def _build_interactive_link_commands(client_cls: type[Any] | None) -> dict[str, Any]:
+    """Construct slash-command method bindings for DamageLink, EnergyLink, KnockbackLink, and /battery."""
     def _cmd_damagelink(self: Any, mode: str = "") -> bool:
         """Toggle or inspect DamageLink: /damagelink [on|off|status]."""
         return _handle_link_toggle_command(
