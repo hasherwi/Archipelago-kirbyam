@@ -21,6 +21,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - **More traps and trap control:** Exclude individual trap types. Narcolepsy replaces your current ability with Sleep; Random Teleport sends you to a safe room you can already reach in the seed's logic (Issues #696, #1040 and #1113).
 - **Location Requirements Reference Doc:** Added player-facing tables in `docs/location-requirements.md` listing every non-Room Sanity and Room Sanity check with links to WiKirby and exact minimal item requirements from Central Circle under Standard Logic and Advanced Logic (`tools/build_location_requirements_doc.py`).
 - **Ionium Lobby Readiness:** Verified Kirby & The Amazing Mirror against [Ionium](https://ap-lobby.ionium.us/) compliance checks with permanent regression tests and staged index configuration (Issue #902; PR #1219).
+- **Option Preset Templates (`Beginner`, `Standard`, and `Challenge`):** Added built-in Archipelago option presets—emitted under `Presets/` when generating template settings and available on the WebHost options page—featuring `Beginner` (all maps, retain ability on hit, 5 random starting abilities), `Standard` (shuffled enemy/statue abilities, Room Sanity), and `Challenge` (Advanced Logic, traps, 200% enemy HP, 3 starting HP, shuffled abilities/statues, Room Sanity) (Issue #909; PR #1223).
 
 ### Improvements
 - **Standardized item, location, room, and Universal Tracker region names (Issue #1150):**

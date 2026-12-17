@@ -73,6 +73,7 @@ from .options import (
     TrapFillPercentage,
     validate_generation_options,
 )
+from .presets import OPTIONS_PRESETS
 from .rom import KirbyAmProcedurePatch, write_tokens
 from .rom_profile import all_rom_profiles, base_patch_member_name, base_patch_resource_path
 
@@ -111,6 +112,7 @@ class KirbyAmWebWorld(WebWorld):
 
     tutorials = [setup_en]
     option_groups = OPTION_GROUPS
+    options_presets = OPTIONS_PRESETS
 
 
 class KirbyAmSettings(settings.Group):
