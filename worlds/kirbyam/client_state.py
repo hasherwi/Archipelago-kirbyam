@@ -105,6 +105,7 @@ class ClientSessionState:
     damage_link_prev_hp: int | None = None
     damage_link_self_inflicted_hp: int = 0
     damage_link_suppress_until_respawn: bool = False
+    interactive_link_armed_trap_index: int | None = None
     received_damage_links: deque[tuple[str, str, float]] = field(
         default_factory=lambda: deque(maxlen=64)
     )
@@ -140,6 +141,7 @@ class ClientSessionState:
         self.damage_link_prev_hp = None
         self.damage_link_self_inflicted_hp = 0
         self.damage_link_suppress_until_respawn = False
+        self.interactive_link_armed_trap_index = None
         self.knockback_link_in_hurt_anim = False
         self.energy_link_last_observed_battery = None
         self.energy_link_subscribed_key = None

@@ -501,3 +501,65 @@ async def test_incoming_death_link_suppresses_damage_link_until_respawn(damage_l
     sent = _sent_damage_packets(ctx)
     assert len(sent) == 1
     assert sent[0]["data"]["damage_points"] == 40
+
+
+@pytest.mark.asyncio
+async def test_trap_offer_before_ack_race_does_not_leak_damage_link(damage_link_session):
+    client, ctx, box, _kirbys_addr, hp_addr, _display = damage_link_session
+    await client.game_watcher(ctx)
+
+    health_down_id = data.item_key_to_id["TRAP_HEALTH_DOWN"]
+    bomb_id = data.item_key_to_id["TRAP_BOMB"]
+    ctx.items_received = [NetworkItem(health_down_id, 1, 2)]
+    client.on_package(ctx, "ReceivedItems", {"index": 0, "items": ctx.items_received})
+
+    # Case 1: Health Down Trap #1 is offered and GBA mutates HP 6 -> 4 BEFORE ACK in the same tick.
+    orig_deliver = client._deliver_items
+
+    async def deliver_then_mutate_hp(c, *args, **kwargs):
+        await orig_deliver(c, *args, **kwargs)
+        box.memory[hp_addr] = bytes([4])
+
+    with patch.object(client, "_deliver_items", side_effect=deliver_then_mutate_hp):
+        await client.game_watcher(ctx)
+    assert not _sent_damage_packets(ctx)
+
+    # Next tick ACKs trap #1: must NOT double-credit self_inflicted_hp.
+    box.consume()
+    await client.game_watcher(ctx)
+    assert client._session.damage_link_self_inflicted_hp == 0
+
+    # Confirm an organic enemy hit (4 -> 3) still sends SharedDamage(20).
+    box.memory[hp_addr] = bytes([3])
+    await client.game_watcher(ctx)
+    sent = _sent_damage_packets(ctx)
+    assert len(sent) == 1 and sent[0]["data"]["damage_points"] == 20
+
+    # Case 2: Health Down Trap #2 is offered, poll runs while HP is still 3,
+    # then GBA mutates 3 -> 1 next tick before ACK.
+    ctx.send_msgs.reset_mock()
+    ctx.items_received.append(NetworkItem(health_down_id, 2, 2))
+    client.on_package(ctx, "ReceivedItems", {"index": 1, "items": [ctx.items_received[1]]})
+    await client.game_watcher(ctx)  # offers trap #2; hp still 3; self_inflicted credit must stay armed
+    assert client._session.damage_link_self_inflicted_hp == 2
+    box.memory[hp_addr] = bytes([1])
+    await client.game_watcher(ctx)  # hp drops 3 -> 1 while still pending -> absorbed, zero SharedDamage
+    assert not _sent_damage_packets(ctx)
+    box.consume()
+    await client.game_watcher(ctx)  # ACK trap #2 -> self_inflicted == 0
+    assert client._session.damage_link_self_inflicted_hp == 0
+
+    # Case 3: Bomb Trap is offered and GBA sets HP = 0 BEFORE ACK in the same tick.
+    box.memory[hp_addr] = bytes([6])
+    await client.game_watcher(ctx)
+    ctx.items_received.append(NetworkItem(bomb_id, 3, 2))
+    client.on_package(ctx, "ReceivedItems", {"index": 2, "items": [ctx.items_received[2]]})
+
+    async def deliver_then_bomb_kill(c, *args, **kwargs):
+        await orig_deliver(c, *args, **kwargs)
+        box.memory[hp_addr] = bytes([0])
+
+    with patch.object(client, "_deliver_items", side_effect=deliver_then_bomb_kill):
+        await client.game_watcher(ctx)
+    assert not _sent_damage_packets(ctx)
+

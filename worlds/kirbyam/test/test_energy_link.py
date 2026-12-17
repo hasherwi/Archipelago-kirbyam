@@ -359,3 +359,39 @@ async def test_manual_battery_commands_and_race_refund(energy_link_session):
     assert proc._cmd_energylink("off") is True
     await client._sync_interactive_link_settings(ctx)
     assert ENERGY_LINK_TAG not in ctx.tags
+
+
+@pytest.mark.asyncio
+async def test_battery_drain_trap_offer_before_ack_blocks_auto_withdraw(energy_link_session, monkeypatch):
+    client, ctx, box, _battery_addr, _proxy_addr, _display = energy_link_session
+    clock = [100.0]
+    monkeypatch.setattr("worlds.kirbyam.client._link_monotonic", lambda: clock[0])
+
+    await client.game_watcher(ctx)
+    client.on_package(ctx, "Retrieved", {"keys": {"EnergyLink0": 1_000_000_000}})
+    ctx.send_msgs.reset_mock()
+
+    drain_id = data.item_key_to_id["TRAP_BATTERY_DRAIN"]
+    ctx.items_received = [NetworkItem(drain_id, 1, 2)]
+    client.on_package(ctx, "ReceivedItems", {"index": 0, "items": ctx.items_received})
+
+    orig_deliver = client._deliver_items
+
+    async def deliver_then_drain_battery(c, *args, **kwargs):
+        await orig_deliver(c, *args, **kwargs)
+        _seed_battery_contexts(client, box, count=0, phone_owned=True)
+
+    with patch.object(client, "_deliver_items", side_effect=deliver_then_drain_battery):
+        await client.game_watcher(ctx)
+
+    # Cooldown must already block auto-withdraw on the offer tick before ROM ack!
+    assert not _sent_packets(ctx, "Set")
+
+    box.consume()
+    await client.game_watcher(ctx)
+    assert not _sent_packets(ctx, "Set")
+
+    clock[0] += BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS + 0.1
+    await client.game_watcher(ctx)
+    assert len(_sent_packets(ctx, "Set")) == 1
+

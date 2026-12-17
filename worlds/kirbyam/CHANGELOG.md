@@ -8,6 +8,11 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Bug Fixes`
 - `### Internal Changes`
 
+## Unreleased
+
+### New Features
+- **Interactive Multiworld Links (`Damage Link`, `Energy Link`, and `Knockback Link`):** Added default-off options for `damage_link` (`SharedDamage`, non-lethal clamping at 1 HP), `energy_link` (shared `EnergyLink{team}` pool for Cell Phone Battery with automatic recharge when empty, overflow auto-deposit, and `/battery` / `/energy` commands), and `knockback_link` (physical knockback transfer preserving HP and Copy Abilities), grouped alongside `death_link` under *Make the game more interactive*, with runtime `/damagelink`, `/energylink`, and `/knockbacklink` client commands (Issues #1189, #1190, #1191; PR #1225).
+
 ## v1.0.0
 
 ### New Features

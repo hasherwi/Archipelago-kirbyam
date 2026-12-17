@@ -840,6 +840,8 @@ async def _offer_single_item(
     client._delivery_pending_time = config.clock()
     client._delivery_pending_item_index = client._delivered_item_index
     client._receipt_error = None
+    if (on_offer := getattr(client, "_on_delivered_item_offered", None)) is not None:
+        on_offer(ctx, client._delivery_pending_item_index)
     return True
 
 

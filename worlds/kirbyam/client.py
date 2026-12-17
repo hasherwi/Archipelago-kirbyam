@@ -3015,6 +3015,7 @@ class KirbyAmClient(BizHawkClient):
         session.damage_link_prev_hp = None
         session.damage_link_self_inflicted_hp = 0
         session.damage_link_suppress_until_respawn = False
+        session.interactive_link_armed_trap_index = None
         session.knockback_link_in_hurt_anim = False
         session.energy_link_last_observed_battery = None
 
@@ -3032,6 +3033,7 @@ class KirbyAmClient(BizHawkClient):
         session.damage_link_prev_hp = None
         session.damage_link_self_inflicted_hp = 0
         session.damage_link_suppress_until_respawn = False
+        session.interactive_link_armed_trap_index = None
         session.received_damage_links.clear()
         session.energy_link_enabled = None
         session.energy_link_override = None
@@ -3235,21 +3237,54 @@ class KirbyAmClient(BizHawkClient):
         if refund > 0:
             self._session.energy_link_pending_refunds.append(refund)
 
-    def _on_delivered_item_acknowledged(self, ctx: Any, delivered_index: int) -> None:
+    def _pending_delivery_item_id(self, ctx: Any) -> int | None:
+        if not self._delivery_pending:
+            return None
+        pending_index = self._delivery_pending_item_index
         items = getattr(ctx, "items_received", None)
-        if not isinstance(items, (list, tuple)) or not (0 <= delivered_index < len(items)):
+        if (
+            not isinstance(items, (list, tuple))
+            or pending_index is None
+            or not (0 <= pending_index < len(items))
+        ):
+            return None
+        return self._coerce_u32(getattr(items[pending_index], "item", None))
+
+    def _arm_trap_link_effect(self, ctx: Any, item_index: int, *, from_ack: bool) -> None:
+        items = getattr(ctx, "items_received", None)
+        if not isinstance(items, (list, tuple)) or not (0 <= item_index < len(items)):
             return
-        item_id = self._coerce_u32(getattr(items[delivered_index], "item", None))
+        item_id = self._coerce_u32(getattr(items[item_index], "item", None))
         if item_id is None:
             return
+        session = self._session
+        already_armed = session.interactive_link_armed_trap_index == item_index
+        if from_ack and already_armed:
+            session.interactive_link_armed_trap_index = None
+            if item_id == _TRAP_BATTERY_DRAIN_ITEM_ID:
+                session.energy_link_drain_cooldown_until = max(
+                    session.energy_link_drain_cooldown_until,
+                    _link_monotonic() + BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS,
+                )
+            return
         if item_id == _TRAP_HEALTH_DOWN_ITEM_ID:
-            self._session.damage_link_self_inflicted_hp += 2
+            session.damage_link_self_inflicted_hp += 2
         elif item_id == _TRAP_BOMB_ITEM_ID:
-            self._session.damage_link_suppress_until_respawn = True
+            session.damage_link_suppress_until_respawn = True
         elif item_id == _TRAP_BATTERY_DRAIN_ITEM_ID:
-            self._session.energy_link_drain_cooldown_until = (
-                _link_monotonic() + BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS
+            session.energy_link_drain_cooldown_until = max(
+                session.energy_link_drain_cooldown_until,
+                _link_monotonic() + BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS,
             )
+        else:
+            return
+        session.interactive_link_armed_trap_index = None if from_ack else item_index
+
+    def _on_delivered_item_offered(self, ctx: Any, offered_index: int) -> None:
+        self._arm_trap_link_effect(ctx, offered_index, from_ack=False)
+
+    def _on_delivered_item_acknowledged(self, ctx: Any, delivered_index: int) -> None:
+        self._arm_trap_link_effect(ctx, delivered_index, from_ack=True)
 
     async def _send_local_damage_link(self, ctx: "BizHawkClientContext", damage_hp: int) -> None:
         server = getattr(ctx, "server", None)
@@ -3360,7 +3395,12 @@ class KirbyAmClient(BizHawkClient):
             return
 
         prev_hp = session.damage_link_prev_hp
-        if session.damage_link_suppress_until_respawn and (prev_hp is None or prev_hp <= 0 or hp > prev_hp):
+        pending_item_id = self._pending_delivery_item_id(ctx)
+        if (
+            session.damage_link_suppress_until_respawn
+            and pending_item_id != _TRAP_BOMB_ITEM_ID
+            and (prev_hp is None or prev_hp <= 0 or hp > prev_hp)
+        ):
             session.damage_link_suppress_until_respawn = False
             session.damage_link_self_inflicted_hp = 0
 
@@ -3371,7 +3411,11 @@ class KirbyAmClient(BizHawkClient):
             organic_drop = hp_drop - absorbed
             if organic_drop > 0 and not session.damage_link_suppress_until_respawn:
                 await self._send_local_damage_link(ctx, organic_drop)
-        elif prev_hp is not None and session.damage_link_self_inflicted_hp > 0:
+        elif (
+            prev_hp is not None
+            and session.damage_link_self_inflicted_hp > 0
+            and pending_item_id != _TRAP_HEALTH_DOWN_ITEM_ID
+        ):
             session.damage_link_self_inflicted_hp = 0
 
         session.damage_link_prev_hp = hp
