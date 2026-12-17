@@ -22,10 +22,10 @@ CANDY_ITEM_ID = data.item_key_to_id["INVINCIBILITY_CANDY"]
 # 9 excluded boss/special rooms: room 801 plus retail gUnk_0835105C[1:9]; patch construction verifies this table.
 CANDY_EXCLUDED_ROOMS = frozenset((801, 324, 710, 417, 822, 219, 516, 738, 129))
 
-NARCOLEPSY_ITEM_ID = data.item_key_to_id["TRAP_NARCOLEPSY"]
-NARCOLEPSY_ITEM_NAME = data.items[NARCOLEPSY_ITEM_ID].label
-NARCOLEPSY_ROM_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("narcolepsy_info")
-NARCOLEPSY_ROM_MARKER = b"APN1"
+SLEEP_ITEM_ID = data.item_key_to_id["TRAP_SLEEP"]
+SLEEP_ITEM_NAME = data.items[SLEEP_ITEM_ID].label
+SLEEP_ROM_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("sleep_info")
+SLEEP_ROM_MARKER = b"APN1"
 
 
 def candy_delivery_ready(room: int, task: int, flags: int, hp: int) -> bool:

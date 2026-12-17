@@ -11,7 +11,7 @@ from test.general import setup_multiworld
 from .. import KirbyAmWorld
 from ..data import data
 from ..options import ExcludeTrapTypes, RandomizeShards
-from ..receipts import NARCOLEPSY_ITEM_NAME
+from ..receipts import SLEEP_ITEM_NAME
 from ..random_teleport import RANDOM_TELEPORT_ITEM_NAME
 from ..tracker import validate_tracker_data
 from .test_item_pool import _build_world_for_create_items
@@ -62,7 +62,7 @@ def test_empty_eligible_pool_falls_back_to_identical_ordinary_filler(automatic):
 
 def test_automatic_exclusions_combine_with_user_and_overall_options():
     assert generated(exclusions=["Bomb Trap"], automatic=True)[1].keys() == {
-        "Battery Drain Trap", "Hub Teleport Trap", "Narcolepsy Trap", "Random Teleport Trap",
+        "Battery Drain Trap", "Hub Teleport Trap", "Sleep Trap", "Random Teleport Trap",
     }
     assert not generated(enabled=0, exclusions=["Bomb Trap"])[1]
     assert not generated(percentage=0, exclusions=["Bomb Trap"])[1]
@@ -103,16 +103,16 @@ def test_real_generation_and_tracker_roundtrip_selected_and_legacy_seed():
         reconstruct(slot)
 
 
-def test_narcolepsy_is_selectable_and_new_tracker_catalog_roundtrips():
-    legacy_labels = TRAPS - {NARCOLEPSY_ITEM_NAME}
+def test_sleep_is_selectable_and_new_tracker_catalog_roundtrips():
+    legacy_labels = TRAPS - {SLEEP_ITEM_NAME}
     options = {"enable_traps": 1, "trap_fill_percentage": 100,
                "exclude_trap_types": sorted(legacy_labels)}
-    assert generated(exclusions=options["exclude_trap_types"])[1].keys() == {NARCOLEPSY_ITEM_NAME}
-    assert NARCOLEPSY_ITEM_NAME not in generated(exclusions=[NARCOLEPSY_ITEM_NAME])[1]
+    assert generated(exclusions=options["exclude_trap_types"])[1].keys() == {SLEEP_ITEM_NAME}
+    assert SLEEP_ITEM_NAME not in generated(exclusions=[SLEEP_ITEM_NAME])[1]
     mw = setup_multiworld(KirbyAmWorld, options=options, seed=1113)
     slot = json.loads(json.dumps(mw.worlds[1].fill_slot_data()))
     assert slot["tracker"]["trap_catalog_version"] == 3
-    assert {item.name for item in reconstruct(slot).itempool if item.trap} == {NARCOLEPSY_ITEM_NAME}
+    assert {item.name for item in reconstruct(slot).itempool if item.trap} == {SLEEP_ITEM_NAME}
 
 
 def test_tracker_rejects_missing_old_and_unknown_trap_catalogs():

@@ -9,7 +9,7 @@ from ..client import KirbyAmClient
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
 from ..data import data
 from ..random_teleport import RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET
-from ..receipts import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
+from ..receipts import SLEEP_ROM_MARKER, SLEEP_ROM_MARKER_OFFSET
 
 
 class Mailbox:
@@ -29,7 +29,7 @@ class Mailbox:
             kirby + 0xCC: (0x03001000).to_bytes(4, "little"),
             kirby + 0x0C: bytes(4), hp: bytes([10]),
         })
-        self.memory[NARCOLEPSY_ROM_MARKER_OFFSET] = NARCOLEPSY_ROM_MARKER
+        self.memory[SLEEP_ROM_MARKER_OFFSET] = SLEEP_ROM_MARKER
         self.memory[RANDOM_TELEPORT_ROM_MARKER_OFFSET] = RANDOM_TELEPORT_ROM_MARKER
         self.memory[data.rom_addresses['gArchipelagoInfo']] = client._health_rom_auth
         self.memory[COPY_ROOM_CONTEXT_ADDRESS] = pack("<9I", 1, 1, 0, 0, 0, 0x03001000, 0, 0x43504332, 0)

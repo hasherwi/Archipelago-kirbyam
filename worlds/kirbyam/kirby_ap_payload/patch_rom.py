@@ -2901,7 +2901,7 @@ def build_starting_mirror_object_writes(
     """Attach an AreaDoor decoration to the verified native Central warp tile."""
     base = profile.linker.rom_base
     min_addr = profile.linker.extension_slots["receipt_visual_info"]
-    max_addr = profile.linker.extension_slots["narcolepsy_info"]
+    max_addr = profile.linker.extension_slots["sleep_info"]
     if (address & 3 or not min_addr <= address
             or address + STARTING_MIRROR_OBJECT_SIZE > max_addr):
         raise SystemExit("Starting Mirror object metadata is outside its reserved extension")

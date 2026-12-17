@@ -57,7 +57,7 @@ def _sample_presets() -> dict[str, dict[str, Any]]:
             "ability_randomization_no_ability_weight": 55,
             "enable_traps": True,
             "trap_fill_percentage": 50,
-            "exclude_trap_types": ["Bomb Trap", "Narcolepsy Trap"],
+            "exclude_trap_types": ["Bomb Trap", "Sleep Trap"],
             "minimum_health": 4,
             "maximum_health": 8,
             "no_extra_lives": True,
@@ -234,7 +234,7 @@ def test_import_tool_weighted_template_round_trip(monkeypatch: pytest.MonkeyPatc
     game_block["goal"] = {"dark_mind": 0, "defeat_area_boss": 50}
     game_block["configured_area_boss"] = "random"
     game_block["start_with_all_maps"] = {"false": 0, "true": 50}
-    game_block["exclude_trap_types"] = ["Narcolepsy Trap", "Bomb Trap"]
+    game_block["exclude_trap_types"] = ["Sleep Trap", "Bomb Trap"]
     game_block["start_inventory"] = {"Copy Ability Room": 1}
 
     edited_path = tmp_path / "Kirby & The Amazing Mirror - Boss Rush.yaml"
@@ -247,7 +247,7 @@ def test_import_tool_weighted_template_round_trip(monkeypatch: pytest.MonkeyPatc
         "configured_area_boss": "random",
         "start_with_all_maps": True,
         "start_inventory": {"Copy Ability Room": 1},
-        "exclude_trap_types": ["Bomb Trap", "Narcolepsy Trap"],
+        "exclude_trap_types": ["Bomb Trap", "Sleep Trap"],
     }
 
     _, with_defaults = load_preset_from_yaml_file(edited_path, include_defaults=True)

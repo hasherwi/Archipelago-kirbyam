@@ -137,14 +137,14 @@ static uint32_t AP_IN_FLAG,AP_IN_ITEM_ID,AP_IN_PLAYER,AP_ITEM_RCVD_COUNTER;
 static uint32_t AP_DEBUG_LAST_ITEM_ID,AP_DEBUG_LAST_FROM;
 /* New traps are intentionally outside the isolated Vitality replay. */
 static uint32_t AP_RANDOM_TELEPORT_NONCE, AP_RANDOM_TELEPORT_EPOCH;
-static uint8_t ap_trap_narcolepsy(void) { abort(); }
+static uint8_t ap_trap_sleep(void) { abort(); }
 static uint8_t ap_trap_random_teleport(void) { abort(); }
 /* Starting Mirror has a separate integration test. Do not let this replay
  * silently accept it as a Vitality operation. */
 static uint8_t ap_random_starting_mirror_enabled(void) { return 0; }
 static uint8_t ap_copy_room_receive_starting_mirror(void) { abort(); }
 '''
-    for name in ['AP_NARCOLEPSY_ITEM', 'AP_RANDOM_TELEPORT_ITEM', 'AP_STARTING_MIRROR_ITEM',
+    for name in ['AP_SLEEP_ITEM', 'AP_RANDOM_TELEPORT_ITEM', 'AP_STARTING_MIRROR_ITEM',
                  'AP_HUB_CONNECTION_ITEM_MASK_UNINITIALIZED', 'AP_STARTING_MIRROR_ITEM_MASK',
                  'AP_RAINBOW_ROUTE_KEY_ITEM', 'AP_RAINBOW_ROUTE_KEY_BIT']:
         native_source = ((world / "kirby_ap_payload/copy_room.h").read_text()

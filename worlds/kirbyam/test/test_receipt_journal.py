@@ -7,7 +7,7 @@ from BaseClasses import ItemClassification
 from NetUtils import NetworkItem
 from ..client import KirbyAmClient, _build_kirbyam_command_processor
 from ..receipts import (
-    NARCOLEPSY_ITEM_ID, NARCOLEPSY_ROM_MARKER_OFFSET, ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key,
+    SLEEP_ITEM_ID, SLEEP_ROM_MARKER_OFFSET, ReceiptJournal, TRANSIENT_ITEM_IDS, receipt_key, scope_key,
 )
 from ..runtime_session import ConnectedSlot
 from .test_reset_counter_gaps import Mailbox
@@ -489,12 +489,12 @@ async def test_live_offer_timeout_does_not_release_changed_history(receipt_env):
 
 
 @pytest.mark.asyncio
-async def test_narcolepsy_rejects_old_rom_before_reserving_receipt(receipt_env):
+async def test_sleep_rejects_old_rom_before_reserving_receipt(receipt_env):
     ctx = receipt_env
-    ctx.items_received = [NetworkItem(NARCOLEPSY_ITEM_ID, 3960566, 1, 4)]
+    ctx.items_received = [NetworkItem(SLEEP_ITEM_ID, 3960566, 1, 4)]
     client = make_client(ctx)
     box = Mailbox(client)
-    box.memory.pop(NARCOLEPSY_ROM_MARKER_OFFSET)
+    box.memory.pop(SLEEP_ROM_MARKER_OFFSET)
     await tick(client, ctx, box, AsyncMock())
     assert not box.offers
     assert not client._receipt_journal.pending()
