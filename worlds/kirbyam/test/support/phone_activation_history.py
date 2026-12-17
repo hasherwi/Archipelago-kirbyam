@@ -12,8 +12,8 @@ PHONE_ITEM_SUFFIX = b'''  },
 }
 '''
 
-TRAP_CATALOG_INSERTION = b'''  "TRAP_NARCOLEPSY": {
-    "label": "Narcolepsy",
+TRAP_CATALOG_INSERTION = b'''  "TRAP_SLEEP": {
+    "label": "Sleep",
     "classification": "TRAP",
     "item_id": 3860301,
     "tags": ["Trap"]
@@ -49,7 +49,7 @@ RAINBOW_AREA_KEY_CATALOG_INSERTION = b'''  "AREA_KEY_1": {
 
 _ITEM_LABEL_RENAMES_1150 = (
     (b'"label": "1-Up"', b'"label": "1 Up"'),
-    (b'"label": "Narcolepsy Trap"', b'"label": "Narcolepsy"'),
+    (b'"label": "Sleep Trap"', b'"label": "Sleep"'),
     (b'"label": "Vitality Counter #1"', b'"label": "Carrot Castle - Vitality Counter"'),
     (b'"label": "Vitality Counter #2"', b'"label": "Olive Ocean - Vitality Counter"'),
     (b'"label": "Vitality Counter #3"', b'"label": "Radish Ruins - Vitality Counter"'),

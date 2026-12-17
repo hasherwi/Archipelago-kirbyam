@@ -79,8 +79,8 @@ SECTIONS
     ap_extension_tail_end = .;
     . = AP_EXT_VISIT_ROOM_ART_CONFIG_OFF;
     KEEP(*(.aproomvisitconfig))
-    . = AP_EXT_NARCOLEPSY_INFO_OFF;
-    KEEP(*(.apnarcolepsyinfo))
+    . = AP_EXT_SLEEP_INFO_OFF;
+    KEEP(*(.apsleepinfo))
     KEEP(*(.aprandomteleportinfo))
     . = AP_EXT_PHONE_CONFIG_OFF;
     KEEP(*(.apphoneinfo))
@@ -103,7 +103,7 @@ ASSERT(gApAreaBossGoalConfig == AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss go
 ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
 ASSERT(ap_extension_tail_end <= AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Area Boss extension code overlaps visit room config")
 ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
-ASSERT(gApNarcolepsyInfo == AP_EXT_NARCOLEPSY_INFO_ADDR, "Narcolepsy marker address changed")
+ASSERT(gApSleepInfo == AP_EXT_SLEEP_INFO_ADDR, "Sleep marker address changed")
 ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")
 ASSERT(gApEnemySourceConfig == AP_EXT_ENEMY_SOURCE_CONFIG_ADDR, "Enemy source config address changed")
 

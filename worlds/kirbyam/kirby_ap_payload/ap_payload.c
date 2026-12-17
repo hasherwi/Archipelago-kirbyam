@@ -2877,10 +2877,10 @@ static HUB_EXT uint8_t ap_receipt_cue_gameplay_ready(void) {
 
 /* APN1: receipt 3860301 is implemented by this payload. The client checks the
  * marker before reserving the trap so an older ROM cannot strand a receipt. */
-__attribute__((used, section(".apnarcolepsyinfo")))
-const uint8_t gApNarcolepsyInfo[4] = {'A', 'P', 'N', '1'};
+__attribute__((used, section(".apsleepinfo")))
+const uint8_t gApSleepInfo[4] = {'A', 'P', 'N', '1'};
 
-#define AP_NARCOLEPSY_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 301u)
+#define AP_SLEEP_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 301u)
 #define KIRBY_ABILITY_SLEEP 11u
 #define KIRBY_ABILITY_UFO 14u
 #define KIRBY_ABILITY_MINI 23u
@@ -2890,7 +2890,7 @@ const uint8_t gApNarcolepsyInfo[4] = {'A', 'P', 'N', '1'};
 #define KIRBY_NATIVE_GROUNDED_RUN  KIRBY_FN_KIRBY_GROUNDED_RUN_THUMB
 #define KIRBY_NATIVE_UFO_HOVER KIRBY_FN_KIRBY_UFO_HOVER_THUMB
 
-static HUB_EXT uint8_t ap_trap_narcolepsy(void) {
+static HUB_EXT uint8_t ap_trap_sleep(void) {
     uint32_t kirby = KIRBY_STRUCTS_ADDR; /* Only the local, human-controlled Kirby. */
     uint8_t ability, stage;
     uint32_t state, collision;
@@ -3137,7 +3137,7 @@ static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
     /* Only authenticated complete history may grant this access item. */
     if (ap_item_id == AP_PHONE_ITEM) return (uint8_t)ap_phone_owned();
     if (ap_item_id == AP_COPY_ROOM_ITEM) return (uint8_t)ap_copy_room_owned();
-    if (ap_item_id == AP_NARCOLEPSY_ITEM) return ap_trap_narcolepsy();
+    if (ap_item_id == AP_SLEEP_ITEM) return ap_trap_sleep();
     if (ap_item_id == AP_RANDOM_TELEPORT_ITEM) return ap_trap_random_teleport();
     // 1_UP = BASE+1
     if (ap_item_id == (KIRBY_ITEM_ID_BASE_OFFSET + 1u)) {
