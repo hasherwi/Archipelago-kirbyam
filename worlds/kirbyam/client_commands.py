@@ -349,6 +349,150 @@ def _handle_receipt_command(
     return True
 
 
+def _resolve_kirby_command_client(processor: Any, *, client_cls: type[Any]) -> Any | None:
+    if getattr(processor.ctx, "game", None) != client_cls.game:
+        return None
+    handler = getattr(processor.ctx, "client_handler", None)
+    if isinstance(handler, client_cls):
+        return handler
+    return None
+
+
+def _handle_link_toggle_command(
+    processor: Any,
+    *,
+    link_label: str,
+    override_attr: str,
+    slot_key: str,
+    arg: str,
+    client_cls: type[Any],
+) -> bool:
+    client = _resolve_kirby_command_client(processor, client_cls=client_cls)
+    if client is None:
+        processor.output(f"{link_label} unavailable: no active KirbyAM client.")
+        return False
+
+    slot_data = getattr(processor.ctx, "slot_data", None)
+    if not isinstance(slot_data, dict):
+        processor.output(f"{link_label} unavailable: waiting for KirbyAM slot data from the server.")
+        return False
+
+    session = client._session
+    default_enabled = bool(client._coerce_bool(slot_data.get(slot_key, False), False))
+    current_override = getattr(session, override_attr, None)
+    current_effective = default_enabled if current_override is None else bool(current_override)
+
+    normalized = arg.strip().lower()
+    if normalized in ("status", "?"):
+        processor.output(f"{link_label} is currently {'enabled' if current_effective else 'disabled'}.")
+        return True
+    if not normalized:
+        next_value = not current_effective
+    elif normalized in ("on", "true", "1", "enable", "enabled"):
+        next_value = True
+    elif normalized in ("off", "false", "0", "disable", "disabled"):
+        next_value = False
+    else:
+        processor.output(f"Usage: /{link_label.lower().replace(' ', '')} [on|off|status]")
+        return False
+
+    setattr(session, override_attr, next_value)
+    processor.output(f"{link_label} {'enabled' if next_value else 'disabled'}.")
+    return True
+
+
+def _handle_battery_command(
+    processor: Any,
+    action: str,
+    amount_raw: str,
+    *,
+    client_cls: type[Any],
+) -> bool:
+    from .client_links import (
+        BATTERY_STANDARD_CAPACITY,
+        ENERGY_LINK_CHARGE_COST,
+        ENERGY_LINK_DEPOSIT_VALUE,
+        format_energy_joules,
+    )
+
+    client = _resolve_kirby_command_client(processor, client_cls=client_cls)
+    if client is None:
+        processor.output("EnergyLink battery status unavailable: no active KirbyAM client.")
+        return False
+
+    session = client._session
+    enabled = client._effective_energy_link_enabled(processor.ctx)
+    pool = session.energy_link_pool
+    if pool is None and isinstance(getattr(processor.ctx, "stored_data", None), dict):
+        raw_pool = processor.ctx.stored_data.get(f"EnergyLink{getattr(processor.ctx, 'team', 0)}")
+        if type(raw_pool) is int:
+            pool = raw_pool
+    pool_value = max(0, int(pool or 0))
+    available_charges = pool_value // ENERGY_LINK_CHARGE_COST
+    observed_battery = session.energy_link_last_observed_battery
+
+    verb = action.strip().lower()
+    if not verb or verb == "status":
+        battery_text = str(observed_battery) if observed_battery is not None else "unknown"
+        processor.output(
+            f"EnergyLink is {'enabled' if enabled else 'disabled'}. "
+            f"Team pool: {format_energy_joules(pool_value)} ({available_charges} battery charge(s)). "
+            f"Kirby battery: {battery_text}."
+        )
+        return True
+
+    if verb not in ("deposit", "withdraw"):
+        processor.output("Usage: /battery [deposit [amount] | withdraw [amount]]")
+        return False
+
+    if not enabled:
+        processor.output("EnergyLink is disabled. Enable it with /energylink on first.")
+        return False
+
+    server = getattr(processor.ctx, "server", None)
+    socket = getattr(server, "socket", None)
+    if server is None or socket is None or getattr(socket, "closed", False):
+        processor.output("Must be connected to an Archipelago server to transfer EnergyLink charges.")
+        return False
+
+    if not amount_raw.strip():
+        amount = 1
+    else:
+        try:
+            amount = int(amount_raw.strip())
+        except ValueError:
+            processor.output("Amount must be a positive integer.")
+            return False
+        if amount <= 0:
+            processor.output("Amount must be a positive integer.")
+            return False
+
+    if verb == "withdraw" and available_charges <= 0:
+        processor.output(
+            f"EnergyLink pool has {format_energy_joules(pool_value)} "
+            f"(need {format_energy_joules(ENERGY_LINK_CHARGE_COST)} per battery charge)."
+        )
+        return False
+    if verb == "withdraw" and observed_battery is not None and observed_battery >= BATTERY_STANDARD_CAPACITY:
+        processor.output(
+            f"Kirby's cell phone battery is already full ({observed_battery}/{BATTERY_STANDARD_CAPACITY})."
+        )
+        return False
+    if verb == "deposit" and observed_battery is not None and observed_battery <= 0:
+        processor.output("Kirby's cell phone battery is empty; nothing to deposit.")
+        return False
+
+    session.energy_link_manual_commands.append((verb, amount))
+    if verb == "deposit":
+        taxed = format_energy_joules(amount * ENERGY_LINK_DEPOSIT_VALUE)
+        processor.output(
+            f"Queued deposit of up to {amount} battery charge(s) (up to {taxed} after 25% tax) during active gameplay."
+        )
+    else:
+        processor.output(f"Queued withdrawal of up to {amount} battery charge(s) during active gameplay.")
+    return True
+
+
 def build_kirbyam_command_processor(
     base_command_processor: type[Any],
     *,
@@ -416,6 +560,51 @@ def build_kirbyam_command_processor(
         """Resolve an interrupted consumable: /receipt received or /receipt retry."""
         return _handle_receipt_command(self, decision, client_cls=_resolve_client_cls(client_cls))
 
+    def _cmd_damagelink(self: Any, mode: str = "") -> bool:
+        """Toggle or inspect DamageLink: /damagelink [on|off|status]."""
+        return _handle_link_toggle_command(
+            self,
+            link_label="DamageLink",
+            override_attr="damage_link_override",
+            slot_key="damage_link",
+            arg=mode,
+            client_cls=_resolve_client_cls(client_cls),
+        )
+
+    def _cmd_energylink(self: Any, mode: str = "") -> bool:
+        """Toggle or inspect EnergyLink: /energylink [on|off|status]."""
+        return _handle_link_toggle_command(
+            self,
+            link_label="EnergyLink",
+            override_attr="energy_link_override",
+            slot_key="energy_link",
+            arg=mode,
+            client_cls=_resolve_client_cls(client_cls),
+        )
+
+    def _cmd_knockbacklink(self: Any, mode: str = "") -> bool:
+        """Toggle or inspect KnockbackLink: /knockbacklink [on|off|status]."""
+        return _handle_link_toggle_command(
+            self,
+            link_label="KnockbackLink",
+            override_attr="knockback_link_override",
+            slot_key="knockback_link",
+            arg=mode,
+            client_cls=_resolve_client_cls(client_cls),
+        )
+
+    def _cmd_battery(self: Any, action: str = "", amount: str = "") -> bool:
+        """Inspect or transfer cell phone battery charges via EnergyLink: /battery [deposit|withdraw [n]]."""
+        return _handle_battery_command(
+            self, action, amount, client_cls=_resolve_client_cls(client_cls)
+        )
+
+    def _cmd_energy(self: Any, action: str = "", amount: str = "") -> bool:
+        """Alias for /battery."""
+        return _handle_battery_command(
+            self, action, amount, client_cls=_resolve_client_cls(client_cls)
+        )
+
     return type(
         "KirbyAmCommandProcessor",
         (base_command_processor,),
@@ -424,6 +613,11 @@ def build_kirbyam_command_processor(
             "_cmd_goal": _cmd_goal,
             "_cmd_abilities": _cmd_abilities,
             "_cmd_receipt": _cmd_receipt,
+            "_cmd_damagelink": _cmd_damagelink,
+            "_cmd_energylink": _cmd_energylink,
+            "_cmd_knockbacklink": _cmd_knockbacklink,
+            "_cmd_battery": _cmd_battery,
+            "_cmd_energy": _cmd_energy,
             "_cmd_toggle_text": _cmd_toggle_text,
             "_cmd_missing": _cmd_missing,
             "_kirbyam_original__cmd_locations": _base_locations,

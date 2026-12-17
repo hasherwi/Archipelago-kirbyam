@@ -489,7 +489,8 @@ class KirbyAmWorld(World):
             self.player_name,
             self.options.as_dict(
                 "goal", "require_dark_mind", "configured_area_boss",
-                "required_area_bosses", "required_goal_rooms", "shards", "death_link",
+                "required_area_bosses", "required_goal_rooms", "shards",
+                "death_link", "damage_link", "energy_link", "knockback_link",
             ),
         )
 

@@ -345,6 +345,9 @@ Server → Client: ConnectionRefused | Connected
 - `trap_fill_percentage` (int): percentage (`0..100`) of eligible filler slots that are replaced by trap items when `enable_traps` is true.
 - `enemy_health_multiplier` (int): generation-resolved enemy HP percentage (`50..500`, default `100`). The value is baked into the `.apkirbyam` patch procedure; the client receives it for diagnostics/logging only.
 - `death_link` (bool): enables/disables AP DeathLink tag synchronization in the client.
+- `damage_link` (bool): enables/disables AP `SharedDamage` (Damage Link) synchronization in the client.
+- `energy_link` (bool): enables/disables AP `EnergyLink` cell phone battery pool synchronization in the client.
+- `knockback_link` (bool): enables/disables AP `KnockbackLink` synchronization in the client.
 - `ability_randomization_mode` (int): enemy copy-ability mode (`0=off`, `1=shuffled`, `2=completely_random`).
 - `ability_randomization_boss_spawns` (bool): include/exclude ability-granting boss-spawned objects.
 - `ability_randomization_minibosses` (bool): include/exclude mini-boss ability grants.
@@ -413,6 +416,23 @@ DeathLink runtime behavior contract:
 - Outgoing DeathLink cause text is selected randomly from `worlds/kirbyam/data/deathlink_flavor_text.json`.
     Each template should use the `{player}` placeholder for the sender name.
 - Incoming-application echo suppression prevents immediate re-broadcast loops.
+
+DamageLink runtime behavior contract:
+- Opt-in via `damage_link` slot option or `/damagelink [on|off|status]`, using Archipelago's `SharedDamage` Bounce protocol (`20` damage points per Kirby HP).
+- Incoming `SharedDamage` packets are deduplicated by `(source, uuid, time)` with self-filtering (`uuid` or local player name fallback), capped at `60` damage points per packet and `120` buffered points total, and applied with a `1.0s` cooldown only when gameplay is safe (alive, above `1` HP, without Invincibility Candy or active i-frames, and outside menus/cutscenes/doorways/dying states).
+- Incoming DamageLink damage is always clamped to leave at least `1` HP so it never directly kills Kirby or triggers `DeathLink`.
+- Outgoing `SharedDamage` reports organic HP drops (and organic HP lost on death) while subtracting attribution from local `Health Down Trap`, `Bomb Trap`, incoming `DamageLink`, incoming `DeathLink`, and client health-range reconciliation.
+
+EnergyLink runtime behavior contract:
+- Opt-in via `energy_link` slot option or `/energylink [on|off|status]`, subscribing to DataStorage key `EnergyLink{team}` (`EnergyLink` tag) with `SetNotify`/`Get` and backing Kirby's cell phone battery at `500_000_000` J (`500 MJ`) per charge (`375_000_000` J / `375 MJ` credited per deposit after the 25% transfer tax).
+- Battery reads and guarded writes validate `ApCopyContext`, `ApPhoneContext`, `ApBatteryContext`, and Kirby's native battery byte (`+0xDC`) atomically.
+- Excess battery charges above `3` are auto-deposited into `EnergyLink{team}` after decrementing WRAM via `guarded_write`; once Phone a Friend is owned and battery reaches `0`, the client auto-withdraws `1` charge when the pool holds at least `500 MJ` (respecting a `2.0s` cooldown and a `5.0s` cooldown after a `Battery Drain Trap`).
+- Concurrent withdrawal races against `EnergyLink{team}` compute confirmed whole charges via `original_value - value` and automatically refund unspent partial remainder joules; `/battery [status|deposit [n]|withdraw [n]]` and `/energy` allow manual transfers during active gameplay.
+
+KnockbackLink runtime behavior contract:
+- Opt-in via `knockback_link` slot option or `/knockbacklink [on|off|status]`, using Archipelago's `KnockbackLink` Bounce protocol.
+- Outgoing `KnockbackLink` fires on rising edges into hurt animation indices (`39`, `123`, `124`, `125`) with a `1.5s` cooldown, scaling Kirby's velocity vector (or facing fallback) to magnitude `40.0`.
+- Incoming `KnockbackLink` packets are deduplicated by `(source, uuid, time)` with a `30s` seen window, expire after `3.0s`, observe a `1.5s` receive cooldown, map/clamp onto Kirby's native `movementOverride` (`s16, s16`) without dealing damage or dropping Copy Abilities, and only apply when gameplay is safe and `movementOverride == (0, 0)`.
 
 `no_extra_lives` runtime behavior contract:
 - Generation removes `1 Up` from the active filler pool when the option is enabled.
