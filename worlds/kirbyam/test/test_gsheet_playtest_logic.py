@@ -11,31 +11,42 @@ from test.general import setup_multiworld
 
 from .. import KirbyAmWorld, traversal_rules as rules
 from ..data import data, load_json_data
-from ..master_source import CENTRAL_MASTER_PROFILES, CENTRAL_MASTER_SOURCE, CENTRAL_REGION, CENTRAL_RETURN_EVENT
+from ..master_source import (
+    CENTRAL_MASTER_PROFILES, CENTRAL_MASTER_SOURCE, CENTRAL_REGION, CENTRAL_RETURN_EVENT, CentralMasterProfile,
+)
 from ..peg_traversal import peg_witness_graphs
 from ..phone_traversal import BATTERY, PHONE, phone_alternative_rule
-from ..traversal import CAPABILITY_CONSUMED_ABILITIES, compile_traversal_graph
+from ..traversal import CAPABILITY_CONSUMED_ABILITIES, STANDARD_CARRY_LIMIT, compile_traversal_graph
 from ..traversal_data import graph_items, is_advanced_witness, room_traversal_graph, room_traversal_targets
 from .test_traversal import policy
 
 STANDARD_CENTRAL_MASTER = (
+    'bomb_402_candy_chest',
     'bomb_517_chocolate',
     'bomb_719_room13',
     'switch_310_mustard_map',
     'metal_141_left_forward',
     'metal_141_right_forward',
     'metal_141_left_reverse',
+    'metal_205_to_209_top',
+    'metal_216_chest',
+    'metal_228_chest',
     'metal_707_to_712',
     'metal_708_forward',
     'metal_708_743_main',
     'metal_708_743_dead_end',
+    'peg_204_62_4',
     'peg_411_4_3',
     'peg_401_28_30',
     'peg_513_4_7',
     'peg_527_18_13',
     'peg_527_56_16',
+    'peg_605_12_24',
     'rope_143_23_14',
     'rope_227_20_12',
+    'rope_228_11_21',
+    'fuse_126',
+    'fuse_827',
 )
 
 ADVANCED_CENTRAL_MASTER = (
@@ -44,25 +55,16 @@ ADVANCED_CENTRAL_MASTER = (
     'metal_537_beginning_notes',
     'metal_742_sparerib',
     'metal_742_lower_to_warp',
-    'metal_205_to_209_top',
-    'metal_228_chest',
     'metal_229_left1up',
-    'metal_216_chest',
-    'peg_204_62_4',
     'peg_510_7_7',
-    'peg_605_12_24',
     'peg_149_35_18',
     'peg_221_41_12',
     'peg_816_26_3',
-    'rope_228_11_21',
     'rope_217_6_5',
     'rope_316_35_5',
     'rope_553_26_7',
-    'fuse_126',
-    'fuse_827',
     'fuse_502',
     'fuse_323',
-    'bomb_402_candy_chest',
 )
 
 SHORT_CARRIER_METALS = (
@@ -436,6 +438,49 @@ def test_central_master_advanced_tier_excluded_in_standard(target_id: str) -> No
     resolver = policy(2, pool=['Beam'], weight=100, statues=False)
     owned = frozenset(graph_items(graph))
     assert rules.graph_succeeds(graph, resolver, owned, gating=True, retries=True, advanced=True)
+
+
+def test_central_master_carry_limit_matches_bfs_and_excludes_post_capability_exit() -> None:
+    p205 = CENTRAL_MASTER_PROFILES['metal_205_to_209_top']
+    assert p205.carry_transitions == 2
+    assert not p205.exceeds_carry_limit(2)
+
+    # 3 gameplay transitions through capability_step (290->210->205->209), followed by
+    # a post-capability room exit (209->210), must remain within Standard carry limit.
+    synthetic = CentralMasterProfile(
+        target_id='synthetic_post_cap_exit',
+        kind='metal',
+        native_room=210,
+        region='REGION_PEPPERMINT_PALACE/ROOM_7_07',
+        exit='REGION_PEPPERMINT_PALACE/ROOM_7_CHEST',
+        location=None,
+        node_prefix='synthetic:',
+        capability='metal_master_slash',
+        ordered_compartments=(
+            ('central', 801),
+            ('stand', 801),
+            ('hub', 290),
+            ('r210', 210),
+            ('r205', 205),
+            ('r209_launch', 209),
+            ('r209_thresh', 209),
+            ('r210_after', 210),
+        ),
+        step_items=((),) * 7,
+        step_area_key_items=((),) * 7,
+        capability_step=5,
+    )
+    assert synthetic.carry_transitions == 3
+    assert not synthetic.exceeds_carry_limit(STANDARD_CARRY_LIMIT)
+
+    resolver = policy(2, pool=['Beam'], weight=100, statues=False)
+    for target_id, profile in sorted(CENTRAL_MASTER_PROFILES.items()):
+        if not profile.enforce_carry_limit:
+            continue
+        graph = room_traversal_graph(target_id, 'central_master', True)
+        end, = graph.required_targets
+        result = graph.evaluate(resolver, frozenset(graph_items(graph)), True, advanced_logic=False)
+        assert (not result.reaches(end)) == profile.exceeds_carry_limit(STANDARD_CARRY_LIMIT), target_id
 
 
 @pytest.mark.parametrize('target_id', NO_STONE_METALS)

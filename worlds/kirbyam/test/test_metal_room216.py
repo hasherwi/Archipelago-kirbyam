@@ -238,7 +238,9 @@ def test_unsupported_statue_policy_rejects_or_stays_closed_without_fallback(
 ) -> None:
     from Options import Accessibility
 
-    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (target_row(),))
+    row = dict(target_row())
+    row["graphs"] = {name: graph for name, graph in row["graphs"].items() if name != "central_master"}
+    monkeypatch.setattr(rules, "extra_traversal_targets", lambda: (row,))
     resolver = policy(1, statues=True, pool=["Spark"])  # type: ignore[no-untyped-call]
     target = SimpleNamespace(access_rule=lambda state: True)
     world = SimpleNamespace(

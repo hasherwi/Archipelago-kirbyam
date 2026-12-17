@@ -164,7 +164,7 @@ KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog i
 | SPRAY_PAINT_01 .. SPRAY_PAINT_14 | 3860200 - 3860213 | Unique useful collection items; OR native Spray Paint ownership bits 0..13 |
 | MUSIC_SHEET_01 .. MUSIC_SHEET_10 | 3860214 - 3860223 | Unique useful collection items; OR native Music Player/Sheets bits 1..10, leaving bit 0 unchanged |
 | TRAP_HUB_TELEPORT | 3860300 | Native warp-star return with receipt deferral |
-| TRAP_NARCOLEPSY | 3860301 | Native Sleep transition with receipt deferral |
+| TRAP_SLEEP | 3860301 | Native Sleep transition with receipt deferral |
 | TRAP_RANDOM_TELEPORT | 3860302 | Teleport to an eligible Hub mirror, with receipt deferral |
 | HUB_CONNECTION_STARTING_MIRROR | 3860416 | Starting Mirror connection, separate from native door indices 1–15 |
 | COPY_ABILITY_ROOM_ACCESS | 3860500 | Copy Ability Room access |
@@ -327,7 +327,7 @@ Server → Client: ConnectionRefused | Connected
 - `goal_configured_area_boss_key` (str | null): internal boss-defeat key selected for `defeat_area_boss` (`BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`). The field name is retained for compatibility. Default target is `BOSS_DEFEAT_3` (Master Hand + Crazy Hand pair).
 - `shards` (int): shard randomization mode.
 - `start_with_all_maps` (bool): when true, all map items are precollected and removed from randomized placement, and the BizHawk client reasserts all native area-map bits during gameplay reconciliation.
-- `retain_ability_on_hit` (bool): when true, human players (`kirby->base.unk56 < gNumHumanPlayers`) keep their current Copy Ability across all seven native non-lethal damage/knockback/grab drop paths instead of spawning an ability star. Writes `01 48 41 52` (`0x52414801`) at ROM offset `0x1006FFC` (runtime address `0x09006FFC`); the stock base-patch marker `00 48 41 52` (`0x52414800`) keeps vanilla behavior. Sleep (including Narcolepsy Trap), Select drops, single-use abilities, Droppy's ability steal, death, CPU Kirbys, and room-transition strips stay vanilla; UFO recovery/water/palette and Sword/Master/Hammer/Parasol hurt-body animations are guarded natively. Requires no EWRAM mailbox field and works offline.
+- `retain_ability_on_hit` (bool): when true, human players (`kirby->base.unk56 < gNumHumanPlayers`) keep their current Copy Ability across all seven native non-lethal damage/knockback/grab drop paths instead of spawning an ability star. Writes `01 48 41 52` (`0x52414801`) at ROM offset `0x1006FFC` (runtime address `0x09006FFC`); the stock base-patch marker `00 48 41 52` (`0x52414800`) keeps vanilla behavior. Sleep (including Sleep Trap), Select drops, single-use abilities, Droppy's ability steal, death, CPU Kirbys, and room-transition strips stay vanilla; UFO recovery/water/palette and Sword/Master/Hammer/Parasol hurt-body animations are guarded natively. Requires no EWRAM mailbox field and works offline.
 - `random_starting_mirror` (bool): when true, the native starting exit needs its Hub Connection and `Tutorial - Big Chest` supplies one eligible connection. Tracker schema 3 records this choice as `tracker.starting_mirror_tutorial_item`.
 - `kirby_color_catalog_version` (int): `4` enables the 65-color catalog after the client verifies the ROM extension marker `APCOL04\0` at file offset `0x1000000`. Only catalog 4 is supported. The catalog includes 14 native and 51 custom colors. Custom logical IDs still use native fallback Pink and never become paint ownership/save IDs.
 - `starting_kirby_color` (int): resolved Kirby starting color ID (`0..64` in catalog 4) after Archipelago option parsing. The ID and per-room mode are encoded into the ROM configuration; startup resolves precedence before creating Kirby.
@@ -1043,10 +1043,10 @@ special rooms/restricted ability bodies acknowledge without moving. The AP
 transition wrapper and retail transition routine still validate the warp and
 retain the native file, ability, and health rather than loading a new save.
 
-### Narcolepsy Trap deferral (item 3860301)
+### Sleep Trap deferral (item 3860301)
 
 The client requires the ROM's `APN1` marker at ROM offset `0x0100FFC0` before
-reserving Narcolepsy Trap. The native hook leaves the mailbox pending during
+reserving Sleep Trap. The native hook leaves the mailbox pending during
 transitions, death and other incompatible states, so the normal journal and
 native acknowledgment preserve delivery order. The local player's next
 eligible grounded state (or stable, dry UFO hover) starts the stock Sleep transition, without granting

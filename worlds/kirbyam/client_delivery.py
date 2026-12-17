@@ -23,10 +23,10 @@ from .random_teleport import (
 )
 from .receipts import (
     CANDY_ITEM_ID,
-    NARCOLEPSY_ITEM_ID,
-    NARCOLEPSY_ITEM_NAME,
-    NARCOLEPSY_ROM_MARKER,
-    NARCOLEPSY_ROM_MARKER_OFFSET,
+    SLEEP_ITEM_ID,
+    SLEEP_ITEM_NAME,
+    SLEEP_ROM_MARKER,
+    SLEEP_ROM_MARKER_OFFSET,
     TRANSIENT_ITEM_IDS,
     receipt_key,
 )
@@ -660,7 +660,7 @@ async def _prepare_special_item_offer(
     item_id: int,
     item_obj: Any,
 ) -> tuple[bool, list[MemoryTuple] | None, list[MemoryTuple] | None]:
-    if item_id not in (CANDY_ITEM_ID, NARCOLEPSY_ITEM_ID, RANDOM_TELEPORT_ITEM_ID):
+    if item_id not in (CANDY_ITEM_ID, SLEEP_ITEM_ID, RANDOM_TELEPORT_ITEM_ID):
         return True, None, None
 
     delivery_index = client._delivered_item_index
@@ -669,8 +669,8 @@ async def _prepare_special_item_offer(
             return False, None, None
     else:
         marker_offset, expected_marker, name = (
-            (NARCOLEPSY_ROM_MARKER_OFFSET, NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ITEM_NAME)
-            if item_id == NARCOLEPSY_ITEM_ID
+            (SLEEP_ROM_MARKER_OFFSET, SLEEP_ROM_MARKER, SLEEP_ITEM_NAME)
+            if item_id == SLEEP_ITEM_ID
             else (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ITEM_NAME)
         )
         (marker,) = await runtime.read(ctx.bizhawk_ctx, [(marker_offset, len(expected_marker), "ROM")])

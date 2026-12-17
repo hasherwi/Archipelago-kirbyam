@@ -344,9 +344,9 @@ class ExcludeTrapTypes(OptionSet):
     remain, eligible slots get ordinary filler instead, even with Trap Fill Percentage at 100.
 
     Traps which can be excluded are: Bomb Trap, Random Teleport Trap, Hub Teleport Trap,
-    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Narcolepsy Trap.
+    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Sleep Trap.
 
-    Formatting to exclude traps ["Bomb Trap", "Narcolepsy Trap"]
+    Formatting to exclude traps ["Bomb Trap", "Sleep Trap"]
     """
     display_name = "Exclude Trap Types"
     # Keep trap labels above in sync with data/items.json trap definitions.
@@ -495,8 +495,9 @@ class AdvancedLogic(Toggle):
     """Off by default. When enabled, generation can require these verified routes:
     - Using Crash or Magic to clear an obstacle.
     - Copying an ability from an enemy projectile, including boss and miniboss projectiles.
-    - Carrying a needed ability through more than three room transitions, regardless of
-      ability randomization mode, where the route has been verified and modeled.
+    - Carrying a needed ability through more than three room transitions (not counting
+      hub-to-hub transitions), regardless of ability randomization mode, where the route
+      has been verified and modeled.
     - Specific exceptions, such as using Missile for the Wheel Race and its lower chest
       when its alternate route is supported by your settings.
 

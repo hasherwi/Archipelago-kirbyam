@@ -100,7 +100,7 @@ def test_rainbow_diagnose_accepted_sources_and_active_cap(
     for sources in source_trace["sources"].values():
         assert min(source[3] for source in sources) == 6
         assert ("0x088B7CEC", "STATUE:353900", 190, 6, mode == 1, mode == 2) in sources
-        assert ("0x088CEFEC", "STATUE:353900", 592, 8, mode == 1, mode == 2) in sources
+        assert ("0x088CEFEC", "STATUE:353900", 592, 6, mode == 1, mode == 2) in sources
         assert len(sources) == (2 if mode == 1 else 30)
     record_property("baseline_source_trace", json.dumps(source_trace))
     if mode == 1:
@@ -135,12 +135,16 @@ def test_rainbow_diagnose_accepted_sources_and_active_cap(
         assert reach.target and reach.goal and reach.checks == frozenset(capped_data["locations"][1])
         trace = _source_trace(capped, capped_state[0], row, bool(keys), patch)
         assert trace == _source_trace(capped_tracker, rebuilt_capped_state[0], row, bool(keys), patch)
-        # The local Sparky witness now satisfies the staged cap without
-        # changing Bombar's grant. The remaining statue witnesses exceed it.
-        assert trace["bombar_guaranteed"] == ["Spark"]
-        assert "stock_bombar_short_missile" not in trace["sources"]
+        # Under the staged cap, logic-aware shuffle satisfies 537 via
+        # stock_bombar_short_missile (2 transitions) while the statue witnesses stay at 6.
+        assert trace["bombar_guaranteed"] == ["Missile"]
+        assert all(
+            source[3] == 6
+            for name in ("central_statues", "rainbow190_statues")
+            for source in trace["sources"][name]
+        )
         assert {name: sources for name, sources in trace["sources"].items()
                 if any(source[3] <= 3 for source in sources)} == {
-            "local_fixed_sparky_ufo": [("0x088B5ED0", "SPARKY", 537, 0, True, False)],
+            "stock_bombar_short_missile": [("0x088C2914", "BOMBAR", 539, 2, True, False)],
         }
         record_property("candidate_source_trace", json.dumps(trace))

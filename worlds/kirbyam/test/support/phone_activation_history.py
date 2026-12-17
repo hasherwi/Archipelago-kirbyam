@@ -78,8 +78,14 @@ _ITEM_LABEL_RENAMES_1150 = (
 
 
 def items_before_phone(raw: bytes) -> bytes:
-    """Reverse the Issue #1150 label renames, battery classification, and prior catalog additions."""
+    """Reverse Issue #1227, Issue #1150 label renames, battery classification, and prior catalog additions."""
     raw = raw.replace(b'\r\n', b'\n')
+    for current_token, historical_token in (
+        (b'"TRAP_SLEEP":', b'"TRAP_NARCOLEPSY":'),
+        (b'"label": "Sleep Trap"', b'"label": "Narcolepsy Trap"'),
+    ):
+        assert raw.count(current_token) == 1
+        raw = raw.replace(current_token, historical_token, 1)
     for current_label, historical_label in _ITEM_LABEL_RENAMES_1150:
         assert raw.count(current_label) == 1
         raw = raw.replace(current_label, historical_label, 1)
