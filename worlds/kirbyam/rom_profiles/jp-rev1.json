@@ -56,7 +56,8 @@
       "battery_capacity_config": "0x0901F000",
       "player_palette_table": "0x0901F100",
       "ability_decay_config": "0x0901F500",
-      "amnesia_info": "0x0901F510"
+      "amnesia_info": "0x0901F510",
+      "master_gate_info": "0x0901F520"
     }
   },
   "ram_transport": {

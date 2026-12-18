@@ -14,7 +14,7 @@ from .. import client as client_module, enemy_ability_data, rom
 from ..client import KirbyAmClient, _build_kirbyam_command_processor
 from ..data import data
 from ..enemy_ability_data import (
-    ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES,
+    ABILITY_NAME_TO_ID, ALL_GATEABLE_ABILITIES, GATEABLE_ENEMY_COPY_ABILITIES,
     resolve_slot_gateable_abilities,
 )
 
@@ -222,7 +222,7 @@ def test_new_seed_serialization_and_bootstrap_keep_current_catalog(
     # Only serialization/bootstrap are under test; no future pool/classification behavior is inferred.
     slot = world.fill_slot_data()
     assert slot["ability_gateable_abilities"] == (list(EXPANDED_NAMES) if gating else [])
-    assert len(slot["ability_unlock_items"]) == 25
+    assert len(slot["ability_unlock_items"]) == len(ALL_GATEABLE_ABILITIES)
     assert rom._initial_ability_gate_mask(world) == (EXPANDED_MASK if gating else 0)
     assert resolve_slot_gateable_abilities([]) == ()
 

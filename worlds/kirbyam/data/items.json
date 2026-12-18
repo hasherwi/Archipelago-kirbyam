@@ -1040,6 +1040,12 @@
     "tags": ["Abilities", "Unique"],
     "reward_art": "ABILITY_MISSILE"
   },
+  "ABILITY_UNLOCK_MASTER": {
+    "label": "Master Ability",
+    "classification": "PROGRESSION",
+    "item_id": 3860126,
+    "tags": ["Abilities", "Unique"]
+  },
   "COPY_ABILITY_ROOM_ACCESS": {
     "label": "Copy Ability Room",
     "classification": "PROGRESSION",

@@ -304,13 +304,14 @@ def _handle_abilities_command(processor: Any, *, client_cls: type[Any]) -> bool:
         processor.output("Unlocked abilities unavailable: waiting for valid KirbyAM slot data from the server.")
         return True
     assert isinstance(slot_data, dict)
-    ability_gating_enabled = slot_data["ability_gating"]
+    ability_gating_enabled = bool(slot_data["ability_gating"])
+    gate_master_enabled = bool(slot_data.get("gate_master_ability", False))
     gateable_abilities = resolve_slot_gateable_abilities(slot_data["ability_gateable_abilities"])
 
     # Wait is an internal native state, not a player-facing copy ability.
     all_abilities = set(ABILITY_NAME_TO_ID) - {"Wait"}
     unlocked_abilities = all_abilities.copy()
-    if ability_gating_enabled:
+    if ability_gating_enabled or gate_master_enabled:
         unlocked_abilities.difference_update(gateable_abilities)
 
     for item in getattr(processor.ctx, "items_received", ()):

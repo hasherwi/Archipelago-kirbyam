@@ -308,6 +308,21 @@ class AbilityGating(Toggle):
     default = 1
 
 
+class GateMasterAbility(Toggle):
+    """
+    Adds `Master Ability` to the Archipelago item pool so the Master Sword stand in
+    Rainbow Route requires unlocking `Master Ability` before Kirby can pick up or wield
+    Master outside the Dark Mind boss sequence.
+
+    Off by default (preserves existing behavior).
+    Can be combined with Ability Gating either on or off: it never equips Master on
+    receipt, never adds Master to enemy-copy or statue-randomization pools, and always
+    preserves Dark Mind's native Master Sword grant so every seed remains completable.
+    """
+    display_name = "Gate Master Ability"
+    default = 0
+
+
 class RandomStartingAbilities(Range):
     """Start with the designated number of random copy abilities unlocked.
     """
@@ -804,6 +819,8 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     ability_gating: AbilityGating
 
+    gate_master_ability: GateMasterAbility
+
     random_starting_abilities: RandomStartingAbilities
 
     enable_traps: EnableTraps
@@ -902,6 +919,7 @@ OPTION_GROUPS = [
     OptionGroup("Make the game harder", [
         AdvancedLogic,
         AbilityGating,
+        GateMasterAbility,
         EnableTraps,
         TrapFillPercentage,
         ExcludeTrapTypes,

@@ -23,13 +23,14 @@ def test_resolver_matches_runtime_and_preserves_baseline_ids() -> None:
     assert current['TRAP_SLEEP'] == SLEEP_ITEM_ID
     assert current['TRAP_RANDOM_TELEPORT'] == RANDOM_TELEPORT_ITEM_ID
     assert current['TRAP_AMNESIA'] == AMNESIA_ITEM_ID
+    assert current['ABILITY_UNLOCK_MASTER'] == 3860126
 
 
 def test_new_reservation_is_unused_in_every_inventoried_open_pr() -> None:
     assert len(INVENTORY['open_pr_snapshots']) == 16
     for snapshot in INVENTORY['open_pr_snapshots']:
         historical = INVENTORY['baseline_catalog'] | snapshot['changes']
-        assert {3860300, SLEEP_ITEM_ID, RANDOM_TELEPORT_ITEM_ID, AMNESIA_ITEM_ID}.isdisjoint(historical.values())
+        assert {3860300, SLEEP_ITEM_ID, RANDOM_TELEPORT_ITEM_ID, AMNESIA_ITEM_ID, 3860126}.isdisjoint(historical.values())
         assert len(snapshot['head']) == 40 and len(snapshot['items_blob']) == 40
 
 

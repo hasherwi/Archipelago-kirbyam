@@ -409,6 +409,7 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "starting_kirby_color_randomize_on_death",
     "no_extra_lives",
     "ability_gating",
+    "gate_master_ability",
     "enable_traps",
     "trap_fill_percentage",
     "enemy_health_multiplier",
@@ -635,6 +636,7 @@ class KirbyAmClient(BizHawkClient):
     _starting_kirby_color_logged_signature = poll_field("starting_kirby_color_logged_signature")
     _starting_kirby_color_revalidate_counter = poll_field("starting_kirby_color_revalidate_counter")
     _player_palette_rom_confirmed = poll_field("player_palette_rom_confirmed")
+    _master_gate_rom_confirmed = poll_field("master_gate_rom_confirmed")
     _color_trigger_prev_hp = poll_field("color_trigger_prev_hp")
     _color_trigger_was_dead = poll_field("color_trigger_was_dead")
     _last_challenge_runtime_config_signature = poll_field("last_challenge_runtime_config_signature")
@@ -2556,9 +2558,35 @@ class KirbyAmClient(BizHawkClient):
         ) else ()
         allowed_mask = runtime_ability_mask(allowed_names, strict=False)
         ability_gating_enabled = self._coerce_bool(slot_data.get("ability_gating", True), True)
-        gateable_abilities = (resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
-                              if ability_gating_enabled else ())
+        gate_master_enabled = self._coerce_bool(slot_data.get("gate_master_ability", False), False)
+        gateable_abilities = (
+            resolve_slot_gateable_abilities(slot_data.get("ability_gateable_abilities"))
+            if (ability_gating_enabled or gate_master_enabled)
+            else ()
+        )
         gated_mask = runtime_ability_mask(gateable_abilities)
+        master_bit = 1 << 26
+        if gated_mask & master_bit:
+            if self._master_gate_rom_confirmed is None:
+                profile = self._active_rom_profile(ctx)
+                try:
+                    marker = (
+                        await runtime.read(
+                            ctx.bizhawk_ctx,
+                            [(profile.extension_offset("master_gate_info"), 4, "ROM")],
+                        )
+                    )[0]
+                except bizhawk.RequestFailedError:
+                    return
+                self._master_gate_rom_confirmed = bytes(marker) == b"APM1"
+                if not self._master_gate_rom_confirmed:
+                    self._log_client(
+                        "warning",
+                        "KirbyAM: Master ability gating requires a regenerated ROM patch; "
+                        "skipping Master gate bit to avoid Dark Mind softlock.",
+                    )
+            if not self._master_gate_rom_confirmed:
+                gated_mask &= ~master_bit
         unlocked_mask = runtime_ability_mask(
             (name for item in ctx.items_received
              if (item_id := self._coerce_u32(getattr(item, "item", None))) is not None

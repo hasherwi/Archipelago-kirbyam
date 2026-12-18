@@ -129,4 +129,21 @@ static inline uint8_t ap_statue_replace_ability_bits(
     );
 }
 
+#ifndef AP_MASTER_ABILITY_ID
+#define AP_MASTER_ABILITY_ID 26u
+#endif
+#ifndef AP_DARK_MIND_ROOM_MIN
+#define AP_DARK_MIND_ROOM_MIN 909u
+#endif
+#ifndef AP_DARK_MIND_ROOM_MAX
+#define AP_DARK_MIND_ROOM_MAX 919u
+#endif
+
+static inline uint32_t ap_effective_ability_gate_mask(uint32_t gate_mask, uint16_t room_id) {
+    if (room_id >= AP_DARK_MIND_ROOM_MIN && room_id <= AP_DARK_MIND_ROOM_MAX) {
+        return gate_mask & ~(1u << AP_MASTER_ABILITY_ID);
+    }
+    return gate_mask;
+}
+
 #endif
