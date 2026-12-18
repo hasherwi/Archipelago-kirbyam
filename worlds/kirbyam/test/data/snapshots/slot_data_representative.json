@@ -6506,6 +6506,7 @@
   "no_extra_lives": false,
   "phone_protocol_version": 2,
   "physical_check_save_version": 2,
+  "player_kirby_palette_count": 0,
   "random_starting_mirror": true,
   "required_area_bosses": 3,
   "room_sanity": false,
@@ -9375,10 +9376,12 @@
   "starting_battery_capacity": 0,
   "starting_copy_ability_room_access": false,
   "starting_kirby_color": 0,
+  "starting_kirby_color_key": "pink",
   "starting_kirby_color_name": "Pink",
   "starting_kirby_color_randomize_on_death": false,
   "starting_kirby_color_randomize_on_hit": false,
   "starting_kirby_color_randomize_on_room_transition": false,
+  "starting_kirby_color_source": "native",
   "starting_phone_access": false,
   "tracker": {
     "options": {

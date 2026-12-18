@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import lru_cache
 from random import Random
 
 from .color_registry import KirbyColor, parse_color_catalog
 from .data import load_json_data
+from .player_palettes import PLAYER_COLOR_ID_BASE, PLAYER_PALETTE_MAX_COUNT
 
 STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION = 254
 STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION = 253
@@ -21,14 +23,20 @@ COLOR_CATALOG_VERSION = 4
 COLOR_EXTENSION_MARKER = b"APCOL04\0"
 
 
-def encode_color_config(color_id: int, per_room: bool) -> int:
+def encode_color_config(color_id: int, per_room: bool, *, player_palette_count: int = 0) -> int:
     """Encode ``COLOR_CONFIG_MAGIC | (0x100 if per_room else 0) | color_id`` for ROM patching.
 
     When *per_room* is true, the ROM permits client-driven dynamic color
     overrides (room transition, on-hit, or on-death) to take precedence over
     saved Treasures spray paint.
     """
-    if type(color_id) is not int or color_id not in kirby_color_name_by_id():
+    is_builtin = type(color_id) is int and color_id in kirby_color_name_by_id()
+    is_player = (
+        type(color_id) is int
+        and 0 < player_palette_count <= PLAYER_PALETTE_MAX_COUNT
+        and PLAYER_COLOR_ID_BASE <= color_id < PLAYER_COLOR_ID_BASE + player_palette_count
+    )
+    if not (is_builtin or is_player):
         raise ValueError("Unsupported Kirby color ID")
     return COLOR_CONFIG_MAGIC | (0x100 if per_room else 0) | color_id
 
@@ -43,6 +51,20 @@ def load_kirby_colors() -> tuple[KirbyColor, ...]:
 def kirby_color_name_by_id() -> dict[int, str]:
     """Return a cached mapping of color ID to display name."""
     return {color.color_id: color.display_name for color in load_kirby_colors()}
+
+
+@lru_cache(maxsize=1)
+def reserved_kirby_color_keys() -> frozenset[str]:
+    """Return all built-in color keys and mode names reserved against player overrides."""
+    return frozenset({
+        "random",
+        "random_color",
+        "random_color_per_room",
+        "random_color_per_hit",
+        "random_color_per_death",
+        "custom",
+        "custom_color",
+    }) | {color.key for color in load_kirby_colors()}
 
 
 def resolve_kirby_color(choice_value: int, rng: Random | None = None) -> KirbyColor:
@@ -61,10 +83,13 @@ def resolve_kirby_color(choice_value: int, rng: Random | None = None) -> KirbyCo
 
 
 def choose_different_kirby_color(
-    current_color_id: int, rng: Random,
+    current_color_id: int,
+    rng: Random,
+    *,
+    extra_colors: Sequence[KirbyColor] = (),
 ) -> KirbyColor:
     """Choose a supported color whose ID differs from *current_color_id*."""
-    colors = load_kirby_colors()
+    colors = (*load_kirby_colors(), *extra_colors)
     if current_color_id not in {color.color_id for color in colors}:
         raise ValueError(f"Unsupported current Kirby color id: {current_color_id}")
 

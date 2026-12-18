@@ -290,6 +290,8 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
         value = getattr(world.options, name).value
         if name == "random_starting_abilities" and value == RandomStartingAbilities.default:
             continue
+        if name == "starting_kirby_color" and isinstance(value, str):
+            value = KirbyAmOptions.type_hints[name].default
         options[name] = sorted(value) if isinstance(value, (set, frozenset)) else deepcopy(value)
     return {
         "version": TRACKER_SCHEMA_VERSION,
@@ -331,6 +333,10 @@ def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> No
     world.options.configured_area_boss.was_random = slot_data.get(RANDOM_AREA_BOSS_SLOT_KEY) is True
     world._resolved_starting_kirby_color_id = slot_data["starting_kirby_color"]
     world._resolved_starting_kirby_color_name = slot_data["starting_kirby_color_name"]
+    world._resolved_starting_kirby_color_key = slot_data.get("starting_kirby_color_key", "")
+    world._resolved_starting_kirby_color_source = slot_data.get("starting_kirby_color_source", "")
+    world._resolved_player_palettes = ()
+    world._player_palettes_resolved = True
     # Needed while building conditional permission rules. UT removes coded
     # precollects after generation and uses the server's ReceivedItems history.
     # Do not also apply automatic starting abilities/maps or a local YAML inventory.

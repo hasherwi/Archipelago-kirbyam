@@ -108,6 +108,8 @@ SECTIONS
     ap_room_rando_code_end = .;
     . = AP_EXT_BATTERY_CAPACITY_CONFIG_OFF;
     KEEP(*(.apbatterycapconfig))
+    . = AP_EXT_PLAYER_PALETTE_TABLE_OFF;
+    KEEP(*(.applayerpalettes))
   }
 }
 
@@ -128,6 +130,7 @@ ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config a
 ASSERT(ap_extension_tail_end <= AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Extension tail code overlaps room rando config")
 ASSERT(gApRoomRandoConfig == AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Room rando config address changed")
 ASSERT(gApBatteryCapacityConfig == AP_EXT_BATTERY_CAPACITY_CONFIG_ADDR, "Battery capacity config address changed")
+ASSERT(gApPlayerPaletteTable == AP_EXT_PLAYER_PALETTE_TABLE_ADDR, "Player palette table address changed")
 ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
 ASSERT(gApSleepInfo == AP_EXT_SLEEP_INFO_ADDR, "Sleep marker address changed")
 ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")

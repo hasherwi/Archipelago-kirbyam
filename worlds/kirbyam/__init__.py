@@ -6,6 +6,7 @@ import os
 import pkgutil
 import time
 from collections import Counter
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, TextIO
 
 import settings
@@ -31,7 +32,13 @@ from .colors import (
     STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+    reserved_kirby_color_keys,
     resolve_kirby_color,
+)
+from .player_palettes import (
+    PlayerPalette,
+    classify_kirby_color_source,
+    resolve_custom_kirby_palette_input,
 )
 from .data import (
     LocationCategory,
@@ -141,6 +148,7 @@ class KirbyAmSettings(settings.Group):
             raise RuntimeError("KirbyAmProcedurePatch.hashes is missing")
 
     rom_file: KirbyAmRomFile = KirbyAmRomFile(KirbyAmRomFile.copy_to)
+    custom_palettes_dir: str = ""
 
 
 class KirbyAmWorld(World):
@@ -184,6 +192,9 @@ class KirbyAmWorld(World):
     _dynamic_traversal_bundle: Any = None
     _resolved_starting_kirby_color_id: int
     _resolved_starting_kirby_color_name: str
+    _resolved_starting_kirby_color_key: str
+    _resolved_starting_kirby_color_source: str
+    _resolved_player_palettes: tuple[PlayerPalette, ...] = ()
     _resolved_configured_area_boss_goal_key: str | None
     _requested_fill_accessibility: Accessibility | None = None
     _pool_plando_counts: "PoolPlandoCounts | None" = None
@@ -395,26 +406,98 @@ class KirbyAmWorld(World):
         value = self._starting_kirby_color_option_value()
         return value in DYNAMIC_STARTING_KIRBY_COLOR_OPTIONS
 
-    def _get_resolved_starting_kirby_color(self) -> tuple[int, str]:
-        """Return the concrete color selected by Archipelago option parsing.
+    def _custom_palettes_dir(self) -> Path | None:
+        """Return configured or default local custom Kirby palettes directory if set/present."""
+        settings_obj = getattr(self, "settings", None)
+        configured = getattr(settings_obj, "custom_palettes_dir", "")
+        if isinstance(configured, str) and configured.strip():
+            return Path(configured.strip()).expanduser()
+        try:
+            import Utils
+            return Path(Utils.user_path("kirbyam_palettes"))
+        except Exception:
+            return None
 
-        `StartingKirbyColor` is a normal Choice option. Therefore the framework's
-        built-in literal `random` is resolved before world generation and this
-        helper never needs a second world-local random draw or sentinel value.
-        """
+    def _resolve_player_palettes(self) -> tuple[PlayerPalette, ...]:
+        """Validate and cache player-provided custom palettes for this world."""
+        if getattr(self, "_player_palettes_resolved", False):
+            return tuple(getattr(self, "_resolved_player_palettes", ()) or ())
+
+        option = getattr(getattr(self, "options", None), "starting_kirby_color", None)
+        raw_text = getattr(option, "value", option)
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            self._resolved_player_palettes = ()
+            self._player_palettes_resolved = True
+            return ()
+
+        try:
+            selection = resolve_custom_kirby_palette_input(
+                raw_text,
+                reserved_keys=reserved_kirby_color_keys(),
+                palettes_dir=self._custom_palettes_dir(),
+            )
+        except ValueError as exc:
+            player_name = getattr(self, "player_name", "Player")
+            raise OptionError(f"KirbyAM ({player_name}): {exc}") from exc
+
+        if selection is None:
+            self._resolved_player_palettes = ()
+            self._player_palettes_resolved = True
+            return ()
+
+        self._resolved_player_palettes = selection.palettes
+        self._player_palettes_resolved = True
+        self._resolved_starting_kirby_color_id = selection.selected.color_id
+        self._resolved_starting_kirby_color_name = selection.selected.display_name
+        self._resolved_starting_kirby_color_key = selection.selected.key
+        self._resolved_starting_kirby_color_source = "player"
+        return self._resolved_player_palettes
+
+    def _get_resolved_starting_kirby_color_metadata(self) -> tuple[int, str, str, str]:
+        """Return resolved ``(color_id, display_name, key, source)`` for the starting color."""
+        self._resolve_player_palettes()
         resolved_id = getattr(self, "_resolved_starting_kirby_color_id", None)
         resolved_name = getattr(self, "_resolved_starting_kirby_color_name", None)
-        if isinstance(resolved_id, int) and isinstance(resolved_name, str) and resolved_name:
-            return resolved_id, resolved_name
+        resolved_key = getattr(self, "_resolved_starting_kirby_color_key", None)
+        resolved_source = getattr(self, "_resolved_starting_kirby_color_source", None)
+        if (
+            isinstance(resolved_id, int)
+            and isinstance(resolved_name, str) and resolved_name
+            and isinstance(resolved_key, str) and resolved_key
+            and isinstance(resolved_source, str) and resolved_source
+        ):
+            return resolved_id, resolved_name, resolved_key, resolved_source
 
         option_value = self._starting_kirby_color_option_value()
         choice_value = option_value if option_value is not None else 0
 
         rng = self.random if choice_value in DYNAMIC_STARTING_KIRBY_COLOR_OPTIONS else None
         color = resolve_kirby_color(choice_value, rng)
+        source = classify_kirby_color_source(color.color_id)
         self._resolved_starting_kirby_color_id = color.color_id
         self._resolved_starting_kirby_color_name = color.display_name
-        return self._resolved_starting_kirby_color_id, self._resolved_starting_kirby_color_name
+        self._resolved_starting_kirby_color_key = color.key
+        self._resolved_starting_kirby_color_source = source
+        return (
+            self._resolved_starting_kirby_color_id,
+            self._resolved_starting_kirby_color_name,
+            self._resolved_starting_kirby_color_key,
+            self._resolved_starting_kirby_color_source,
+        )
+
+    def _get_resolved_starting_kirby_color(self) -> tuple[int, str]:
+        """Return the concrete color selected by Archipelago option parsing.
+
+        `StartingKirbyColor` is a `TextChoice` option: built-in `random` resolves
+        to a concrete built-in/dynamic choice before world generation, while custom
+        text inputs resolve validated player palettes during `generate_early`.
+        """
+        resolved_id = getattr(self, "_resolved_starting_kirby_color_id", None)
+        resolved_name = getattr(self, "_resolved_starting_kirby_color_name", None)
+        if isinstance(resolved_id, int) and isinstance(resolved_name, str) and resolved_name:
+            return resolved_id, resolved_name
+        color_id, color_name, _, _ = self._get_resolved_starting_kirby_color_metadata()
+        return color_id, color_name
 
     def _get_resolved_configured_area_boss_goal_key(self) -> str:
         """Return the native defeat key for the already-rolled AP boss choice."""
@@ -527,6 +610,7 @@ class KirbyAmWorld(World):
             validate_generation_options(self.options, self.player_name)
             validate_phone_profile(self)
             self._health_range()
+            self._resolve_player_palettes()
             self._validated_random_starting_ability_candidates = self._resolve_random_starting_ability_candidates()
         # Track generation start
         self._generation_start_time = time.time()
@@ -544,14 +628,21 @@ class KirbyAmWorld(World):
             logger.info(f"[P{self.player}] Shards mode: {self.options.shards.current_key}")
             starting_color_option = self.options.starting_kirby_color
             chosen_color_key = getattr(starting_color_option, "current_key", "unknown")
-            resolved_color_id, resolved_color_name = self._get_resolved_starting_kirby_color()
+            (
+                resolved_color_id,
+                resolved_color_name,
+                resolved_color_key,
+                resolved_color_source,
+            ) = self._get_resolved_starting_kirby_color_metadata()
             configured_area_boss_key = self._get_resolved_configured_area_boss_goal_key()
             logger.info(
-                "[P%s] Starting Kirby color option: %s -> %s (%s)",
+                "[P%s] Starting Kirby color option: %s -> %s (key=%s, id=%s, source=%s)",
                 self.player,
                 chosen_color_key,
                 resolved_color_name,
+                resolved_color_key,
                 resolved_color_id,
+                resolved_color_source,
             )
             logger.info(
                 "[P%s] Configured area boss option: %s -> %s",
@@ -1610,10 +1701,28 @@ class KirbyAmWorld(World):
             slot_data["full_completion_version"] = 1
         slot_data["world_version"] = self.world_version.as_simple_string()
         slot_data.update(SEED_PROTOCOL_VERSIONS)
-        resolved_color_id, resolved_color_name = self._get_resolved_starting_kirby_color()
+        (
+            resolved_color_id,
+            resolved_color_name,
+            resolved_color_key,
+            resolved_color_source,
+        ) = self._get_resolved_starting_kirby_color_metadata()
+        player_palettes = self._resolve_player_palettes()
         slot_data["kirby_color_catalog_version"] = COLOR_CATALOG_VERSION
         slot_data["starting_kirby_color"] = resolved_color_id
         slot_data["starting_kirby_color_name"] = resolved_color_name
+        slot_data["starting_kirby_color_key"] = resolved_color_key
+        slot_data["starting_kirby_color_source"] = resolved_color_source
+        slot_data["player_kirby_palette_count"] = len(player_palettes)
+        if player_palettes:
+            slot_data["player_kirby_palettes"] = [
+                {
+                    "id": palette.color_id,
+                    "key": palette.key,
+                    "name": palette.display_name,
+                }
+                for palette in player_palettes
+            ]
         slot_data["starting_kirby_color_randomize_on_room_transition"] = (
             self._starting_kirby_color_randomize_on_room_transition_enabled()
         )

@@ -89,6 +89,7 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "random_color_per_death" in color_weights
             assert "random_kirby_color_on_hit" not in game_block
             assert "random_kirby_color_on_death" not in game_block
+            assert "custom_kirby_palette" not in game_block
 
             assert "100% Save File" not in content
             assert "DEBUG: Testing-only goal" not in content

@@ -29,6 +29,11 @@ from ..item_sanity import (
 )
 from ..phone_protocol import PHONE_CONFIG_FILE
 from ..phone_protocol import PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, PHONE_MARKER
+from ..player_palettes import (
+    PLAYER_PALETTE_EMPTY_TABLE,
+    PLAYER_PALETTE_TABLE_ROM_OFFSET,
+    PLAYER_PALETTE_TABLE_SIZE,
+)
 from ..reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET
 from ..rom import (
     AREA_KEYS_CONFIG_ON, AREA_KEYS_CONFIG_ROM_OFFSET, ENEMY_HEALTH_MULTIPLIER_FILE,
@@ -62,7 +67,12 @@ _SYNTHETIC_USA_HEADER = b"\0" * 0xAC + b"B8KE01"
 def synthetic_post_base() -> bytes:
     """Enough synthetic bytes for all real procedure steps and their guards."""
     buffer = bytearray(
-        max(ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36, 0x008C270A, BATTERY_CAPACITY_CONFIG_ROM_OFFSET + BATTERY_CAPACITY_CONFIG_SIZE)
+        max(
+            ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36,
+            0x008C270A,
+            BATTERY_CAPACITY_CONFIG_ROM_OFFSET + BATTERY_CAPACITY_CONFIG_SIZE,
+            PLAYER_PALETTE_TABLE_ROM_OFFSET + PLAYER_PALETTE_TABLE_SIZE,
+        )
     )
     buffer[:len(_SYNTHETIC_USA_HEADER)] = _SYNTHETIC_USA_HEADER
     buffer[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12] = DISABLED_PHONE_CONFIG
@@ -82,6 +92,9 @@ def synthetic_post_base() -> bytes:
     buffer[
         BATTERY_CAPACITY_CONFIG_ROM_OFFSET:BATTERY_CAPACITY_CONFIG_ROM_OFFSET + BATTERY_CAPACITY_CONFIG_SIZE
     ] = BATTERY_CAPACITY_CONFIG_ALWAYS_ON
+    buffer[
+        PLAYER_PALETTE_TABLE_ROM_OFFSET:PLAYER_PALETTE_TABLE_ROM_OFFSET + 16
+    ] = PLAYER_PALETTE_EMPTY_TABLE[:16]
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -186,6 +199,19 @@ def test_battery_capacity_base_guard_rejects_stale_or_corrupt_config(synthetic_p
             KirbyAmPatchExtension.validate_battery_capacity_base(patch, bytes(malformed))
 
 
+def test_player_palette_base_guard_rejects_stale_or_corrupt_table(synthetic_post_base: bytes) -> None:
+    offset = PLAYER_PALETTE_TABLE_ROM_OFFSET
+    patch = KirbyAmProcedurePatch()
+    assert KirbyAmPatchExtension.validate_player_palette_base(patch, synthetic_post_base) is synthetic_post_base
+    steps = KirbyAmProcedurePatch.procedure
+    assert steps.index(("validate_player_palette_base", [])) < steps.index(("apply_tokens", ["token_data.bin"]))
+    for bad_bytes in (b"\x00" * 16, b"XXXX" + PLAYER_PALETTE_EMPTY_TABLE[4:16]):
+        malformed = bytearray(synthetic_post_base)
+        malformed[offset:offset + 16] = bad_bytes
+        with pytest.raises(ValueError, match="Player palette table marker missing"):
+            KirbyAmPatchExtension.validate_player_palette_base(patch, bytes(malformed))
+
+
 def _write_archive(patch: KirbyAmProcedurePatch, tmp_path: Path) -> Path:
     patch.write_file("token_data.bin", patch.get_token_binary())
     archive = tmp_path / "synthetic.apkirbyam"
@@ -228,6 +254,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_item_sanity_base", []),
                 ("validate_room_rando_base", []),
                 ("validate_battery_capacity_base", []),
+                ("validate_player_palette_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
                 *HISTORICAL_PROCEDURE[5:],

@@ -53,7 +53,8 @@
       "copy_room_info": "0x0900FFD4",
       "enemy_source_config": "0x0900FFDC",
       "extension_v11_code": "0x09010000",
-      "battery_capacity_config": "0x0901F000"
+      "battery_capacity_config": "0x0901F000",
+      "player_palette_table": "0x0901F100"
     }
   },
   "ram_transport": {

@@ -100,6 +100,9 @@ def _emit_slot_data_for_contract_test(
     world._candy912_linked_west_fuse = linked_candy_fuse
     world._resolved_starting_kirby_color_id = 7
     world._resolved_starting_kirby_color_name = "Sapphire"
+    world._resolved_starting_kirby_color_key = "sapphire"
+    world._resolved_starting_kirby_color_source = "native"
+    world._resolved_player_palettes = ()
     world._resolved_configured_area_boss_goal_key = "BOSS_DEFEAT_3"
     import random
     from ..ability_randomization import build_enemy_copy_ability_policy
@@ -169,6 +172,7 @@ def test_protocol_slot_data_keys_match_emitted_slot_data_keys(goal: int, linked_
     if not linked_candy_fuse:
         keys.remove(CANDY912_FUSE_SLOT_KEY)
     keys.discard("room_transitions")
+    keys.discard("player_kirby_palettes")
     slot_data = _emit_slot_data_for_contract_test(goal, linked_candy_fuse=linked_candy_fuse)
     if linked_candy_fuse:
         assert slot_data[CANDY912_FUSE_SLOT_KEY] is True
@@ -208,6 +212,11 @@ def test_starting_kirby_color_contract_fields_present_with_expected_shapes() -> 
     assert isinstance(slot_data["starting_kirby_color"], int)
     assert isinstance(slot_data["starting_kirby_color_name"], str)
     assert slot_data["starting_kirby_color_name"]
+    assert isinstance(slot_data["starting_kirby_color_key"], str)
+    assert slot_data["starting_kirby_color_key"]
+    assert slot_data["starting_kirby_color_source"] in {"native", "curated", "player"}
+    assert isinstance(slot_data["player_kirby_palette_count"], int)
+    assert slot_data["player_kirby_palette_count"] >= 0
     assert isinstance(slot_data["starting_kirby_color_randomize_on_room_transition"], bool)
     assert isinstance(slot_data["starting_kirby_color_randomize_on_hit"], bool)
     assert isinstance(slot_data["starting_kirby_color_randomize_on_death"], bool)
