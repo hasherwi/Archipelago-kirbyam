@@ -35,6 +35,7 @@ from .receipts import (
     ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,
 )
 from .client_commands import (
+    DISCOVERED_TRANSITIONS_KEY_PREFIX,
     REGENERATE_SEED_MESSAGE,
     acknowledged_area_boss_count,
     acknowledged_goal_game_count,
@@ -373,6 +374,11 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "ability_randomization_no_ability_weight",
     "ability_randomization_statues",
     "room_sanity",
+    "experimental_room_transition_randomization",
+    "experimental_room_transition_hub_mirrors",
+    "experimental_room_transition_bosses",
+    "experimental_room_transition_warp_stars",
+    "experimental_room_transition_cannons",
 )
 
 
@@ -428,6 +434,7 @@ _acknowledged_goal_game_count = acknowledged_goal_game_count
 
 
 def _build_kirbyam_command_processor(base_command_processor: type) -> type:
+    """Build wrapped command processor delegating to :mod:`.client_commands`."""
     return build_kirbyam_command_processor(base_command_processor, client_cls=KirbyAmClient)
 
 
@@ -541,6 +548,13 @@ class KirbyAmClient(BizHawkClient):
     _room_transition_color_last_native_room_id = poll_field("room_transition_color_last_native_room_id")
     _current_room_key = poll_field("current_room_key")
     _last_room_region_key = poll_field("last_room_region_key")
+    _discovered_transitions_key = poll_field("discovered_transitions_key")
+    _discovered_transitions = poll_field("discovered_transitions")
+    _discovered_transitions_synced_key = poll_field("discovered_transitions_synced_key")
+    _discovered_transitions_pending = poll_field("discovered_transitions_pending")
+    _recent_portal_transition_events = poll_field("recent_portal_transition_events")
+    _valid_transition_pairs = poll_field("valid_transition_pairs")
+    _valid_transition_pairs_slot_id = poll_field("valid_transition_pairs_slot_id")
     _cached_room_visit_flags_view = poll_field("cached_room_visit_flags_view")
     _unsafe_delivery_probe_stream_marker = poll_field("unsafe_delivery_probe_stream_marker")
     _last_unsafe_delivery_counter_values = poll_field("last_unsafe_delivery_counter_values")
@@ -2231,11 +2245,11 @@ class KirbyAmClient(BizHawkClient):
             # Room-sanity location polling via native gVisitedDoors bit 15.
             await self._poll_room_sanity_locations(ctx)
 
-            # Room entry logging (always file-only via NoStream=True).
-            await self._poll_room_entry_logging(ctx)
-
             # Native transition attempts, including Area Key denials.
             await self._poll_transition_attempt_events(ctx)
+
+            # Room entry logging (always file-only via NoStream=True).
+            await self._poll_room_entry_logging(ctx)
 
             # Candidate discovery for non-shard boss defeat signals.
             await self._probe_boss_defeat_candidates(ctx)
@@ -2485,6 +2499,10 @@ class KirbyAmClient(BizHawkClient):
                 destination_room,
                 reason,
             )
+            if allowed and method_id in (0, 1, 2, 5):
+                if not hasattr(self, "_recent_portal_transition_events"):
+                    self._recent_portal_transition_events = {}
+                self._recent_portal_transition_events[(source_room, destination_room)] = time.monotonic()
             if not allowed and reason_id == 2 and self._area_keys_enabled(ctx):
                 # Resolve the destination's ROM doorsIdx through the same room
                 # metadata table used by room-entry reporting. Unknown rooms
@@ -4954,6 +4972,10 @@ class KirbyAmClient(BizHawkClient):
         native_room_id = unpack_from("<H", raw)[0]
         await self._maybe_randomize_kirby_color_on_room_transition(ctx, native_room_id)
         room_key = self._get_current_room_key(ctx)
+        if getattr(self, "_discovered_transitions_pending", None):
+            discovered_key = self._get_discovered_transitions_key(ctx)
+            if discovered_key and getattr(self, "_discovered_transitions_synced_key", "") == discovered_key:
+                await self._flush_discovered_transitions(ctx, discovered_key)
         tracker_room_pending = self._is_tracker_room_update_pending(ctx, room_key, native_room_id)
         room_changed = native_room_id != self._last_native_room_id
         send_pending = native_room_id != self._last_sent_room_update_native_room_id
@@ -4990,6 +5012,7 @@ class KirbyAmClient(BizHawkClient):
         self._last_room_region_key = room_region_key
 
         if room_changed:
+            prev_native_room_id = self._last_native_room_id
             self._last_native_room_id = native_room_id
             self._log_verbose(
                 "info",
@@ -4998,6 +5021,7 @@ class KirbyAmClient(BizHawkClient):
                 native_room_id,
                 doors_idx,
             )
+            await self._maybe_record_discovered_transition(ctx, prev_native_room_id, native_room_id)
 
         if ctx.slot is not None and send_pending:
             try:
@@ -5058,6 +5082,164 @@ class KirbyAmClient(BizHawkClient):
             if callable(set_notify):
                 set_notify(room_key)
         return room_key
+
+    def _get_discovered_transitions_key(self, ctx: KirbyAmBizHawkClientContext) -> str:
+        """Return and subscribe to the DataStorage key for discovered room transitions."""
+        if not hasattr(self, "_discovered_transitions_key"):
+            self._discovered_transitions_key = ""
+        if not hasattr(self, "_discovered_transitions"):
+            self._discovered_transitions = set()
+        if not hasattr(self, "_discovered_transitions_synced_key"):
+            self._discovered_transitions_synced_key = ""
+        if not hasattr(self, "_discovered_transitions_pending"):
+            self._discovered_transitions_pending = set()
+        team = getattr(ctx, "team", None)
+        slot = getattr(ctx, "slot", None)
+        if team is None or slot is None:
+            return ""
+
+        key = f"{DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}"
+        if key != self._discovered_transitions_key:
+            if self._discovered_transitions_key:
+                self._discovered_transitions.clear()
+                self._discovered_transitions_pending.clear()
+            self._discovered_transitions_synced_key = ""
+            self._discovered_transitions_key = key
+            set_notify = getattr(ctx, "set_notify", None)
+            if callable(set_notify):
+                set_notify(key)
+        stored_data = getattr(ctx, "stored_data", None)
+        if isinstance(stored_data, dict) and key in stored_data:
+            self._discovered_transitions_synced_key = key
+            if isinstance(stored_data[key], list):
+                for entry in stored_data[key]:
+                    if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                        self._discovered_transitions.add((int(entry[0]), int(entry[1])))
+        return key
+
+    def _sync_discovered_transitions_from_server(self, key: str, value: Any) -> None:
+        """Merge server-stored discovered transition pairs from Retrieved/SetReply."""
+        if not key or key != getattr(self, "_discovered_transitions_key", ""):
+            return
+        if not hasattr(self, "_discovered_transitions"):
+            self._discovered_transitions = set()
+        self._discovered_transitions_synced_key = key
+        if isinstance(value, list):
+            for entry in value:
+                if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                    self._discovered_transitions.add((int(entry[0]), int(entry[1])))
+
+    async def _flush_discovered_transitions(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        discovered_key: str,
+    ) -> None:
+        """Push locally discovered room transitions to DataStorage once server state synced."""
+        if not discovered_key or getattr(self, "_discovered_transitions_synced_key", "") != discovered_key:
+            return
+        try:
+            await runtime.send_msgs(ctx, [{
+                "cmd": "Set",
+                "key": discovered_key,
+                "default": [],
+                "want_reply": False,
+                "operations": [
+                    {
+                        "operation": "replace",
+                        "value": [[src, dst] for src, dst in sorted(self._discovered_transitions)],
+                    },
+                ],
+            }])
+            if hasattr(self, "_discovered_transitions_pending"):
+                self._discovered_transitions_pending.clear()
+        except Exception as exc:
+            self._log_verbose(
+                "warning",
+                "KirbyAM: failed to send discovered transitions update (%s): %s",
+                discovered_key,
+                exc,
+            )
+
+    def _get_valid_transition_pairs(self, slot_data: dict[str, Any]) -> set[tuple[int, int]] | None:
+        """Build cached allowed (source_room, dest_room) pairs from slot room_transitions."""
+        rt = slot_data.get("room_transitions")
+        if not isinstance(rt, dict):
+            tracker = slot_data.get("tracker")
+            rt = tracker.get("room_transitions") if isinstance(tracker, dict) else None
+        if not isinstance(rt, dict):
+            return None
+        assignments = rt.get("portal_assignments")
+        if not isinstance(assignments, dict) or not assignments:
+            return None
+        slot_id = id(slot_data)
+        if (
+            getattr(self, "_valid_transition_pairs_slot_id", None) == slot_id
+            and getattr(self, "_valid_transition_pairs", None) is not None
+        ):
+            return self._valid_transition_pairs
+        from .room_randomizer import portals_by_id
+        pby_id = portals_by_id()
+        pairs: set[tuple[int, int]] = set()
+        for src_pid, dst_pid in assignments.items():
+            src_portal = pby_id.get(str(src_pid))
+            arr_portal = pby_id.get(str(dst_pid))
+            if src_portal is not None and arr_portal is not None:
+                pairs.add((src_portal.source_native_room, arr_portal.vanilla_dest_native_room))
+        self._valid_transition_pairs = pairs
+        self._valid_transition_pairs_slot_id = slot_id
+        return pairs
+
+    async def _maybe_record_discovered_transition(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        prev_native_room_id: int | None,
+        native_room_id: int,
+    ) -> None:
+        """Record an observed portal room transition and queue/flush server persistence."""
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict) or not slot_data.get("experimental_room_transition_randomization", 0):
+            return
+        if prev_native_room_id is None or prev_native_room_id == 0xFFFF or native_room_id == 0xFFFF:
+            return
+        if prev_native_room_id == native_room_id:
+            return
+        if prev_native_room_id >= 980 or native_room_id >= 980:
+            return
+
+        pair = (int(prev_native_room_id), int(native_room_id))
+        valid_pairs = self._get_valid_transition_pairs(slot_data)
+        if valid_pairs is not None and pair not in valid_pairs:
+            return
+        if getattr(self, "_last_transition_event_counter", None) is not None:
+            now = time.monotonic()
+            recent = getattr(self, "_recent_portal_transition_events", None)
+            if not isinstance(recent, dict):
+                return
+            for stale_pair in [k for k, ts in recent.items() if now - ts > 10.0]:
+                del recent[stale_pair]
+            event_ts = recent.get(pair)
+            if event_ts is None or now - event_ts > 10.0:
+                return
+            recent.pop(pair, None)
+
+        discovered_key = self._get_discovered_transitions_key(ctx)
+        if pair in self._discovered_transitions:
+            if (
+                discovered_key
+                and getattr(self, "_discovered_transitions_pending", None)
+                and getattr(self, "_discovered_transitions_synced_key", "") == discovered_key
+            ):
+                await self._flush_discovered_transitions(ctx, discovered_key)
+            return
+        self._discovered_transitions.add(pair)
+        if not discovered_key:
+            return
+        if getattr(self, "_discovered_transitions_synced_key", "") != discovered_key:
+            if not hasattr(self, "_discovered_transitions_pending"):
+                self._discovered_transitions_pending = set()
+            self._discovered_transitions_pending.add(pair)
+            return
+        await self._flush_discovered_transitions(ctx, discovered_key)
 
     @staticmethod
     def _is_tracker_room_update_pending(
@@ -5902,3 +6084,9 @@ class KirbyAmClient(BizHawkClient):
             self._handle_energy_link_set_reply(ctx, args)
         if cmd == "PrintJSON":
             self._maybe_emit_send_notification(ctx, args)
+        if cmd == "Retrieved" and isinstance(args.get("keys"), dict):
+            for key, value in args["keys"].items():
+                if isinstance(key, str):
+                    self._sync_discovered_transitions_from_server(key, value)
+        if cmd == "SetReply" and isinstance(args.get("key"), str):
+            self._sync_discovered_transitions_from_server(args["key"], args.get("value"))

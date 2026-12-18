@@ -78,6 +78,7 @@ Use exact item/location names from this world—or item groups such as `Abilitie
 - Cutscenes for the big switches are completely removed.
 - There's an optional setting to control enemy health values, this can result in enemies having more or less health than what the vanilla game would normally give them.
 - Various custom sprites have been added to the game by Aarcayne Art.
+- Optional Experimental Room Transition Randomization (`experimental_room_transition_randomization`) shuffles where room exits, warp stars, hub mirrors, boss doors, and fuse cannons lead (`coupled` or `uncoupled`); use `/entrances` in the connected client to view discovered transitions.
 - Filler items use weighted generation rather than equal odds. Current whole-number weights are: Cell Phone Battery 25, Energy Drink 17, 1-Up 15, Max Tomato 15, Small Food 14, Hunk of Meat 9, Invincibility Candy 5.
 - Interactive multiworld links live under **Make the game more interactive** (`death_link`, `damage_link`, `energy_link`, and `knockback_link`):
   - **Damage Link** (`SharedDamage`): shares non-lethal damage across linked players (incoming hits stop at 1 HP) and can be toggled in the client with `/damagelink`.

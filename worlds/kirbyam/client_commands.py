@@ -27,6 +27,8 @@ REGENERATE_SEED_MESSAGE = (
     "KirbyAM: This seed is not compatible with this client. "
     "Regenerate the seed and ROM patch; game writes are paused."
 )
+DISCOVERED_TRANSITIONS_KEY_PREFIX = "kirbyam_discovered_transitions_"
+_NATIVE_ROOM_LABEL_CACHE: dict[int, str] | None = None
 
 
 def _resolve_client_cls(client_cls: type[Any] | None) -> type[Any]:
@@ -349,6 +351,107 @@ def _handle_receipt_command(
     return True
 
 
+def _native_room_labels() -> dict[int, str]:
+    """Lazily build native room ID to human-readable room label map."""
+    global _NATIVE_ROOM_LABEL_CACHE
+    if _NATIVE_ROOM_LABEL_CACHE is None:
+        from .data import format_region_label
+        from .room_randomizer import load_transition_portals
+
+        labels: dict[int, str] = {
+            801: "Rainbow Route - Central Circle",
+            803: "Tutorial Room 1",
+            804: "Tutorial Room 2",
+            805: "Tutorial Room 3",
+            909: "Dimension Mirror",
+            970: "Copy Ability Room",
+        }
+        for portal in load_transition_portals():
+            parts = portal.human_label.split(" -> ", 1)
+            src_reg = portal.source_regions[0].split("__LOGIC__", 1)[0] if portal.source_regions else ""
+            src_label = (
+                format_region_label(src_reg)
+                if src_reg.startswith("REGION_")
+                else parts[0].strip()
+            )
+            dst_reg = portal.vanilla_dest_region.split("__LOGIC__", 1)[0]
+            dst_label = (
+                format_region_label(dst_reg)
+                if dst_reg.startswith("REGION_")
+                else (parts[1].split(" @[", 1)[0].strip() if len(parts) == 2 else "")
+            )
+            if src_label and portal.source_native_room not in labels:
+                labels[portal.source_native_room] = src_label
+            if dst_label and portal.vanilla_dest_native_room not in labels:
+                labels[portal.vanilla_dest_native_room] = dst_label
+        _NATIVE_ROOM_LABEL_CACHE = labels
+    return _NATIVE_ROOM_LABEL_CACHE
+
+
+def _format_native_room_name(native_room_id: int) -> str:
+    """Format a native room ID with its human-readable label when known."""
+    label = _native_room_labels().get(native_room_id)
+    if label:
+        return f"{label} ({native_room_id})"
+    return f"Room {native_room_id}"
+
+
+def _handle_entrances_command(
+    processor: Any,
+    filter_words: tuple[str, ...],
+    *,
+    client_cls: type[Any],
+) -> bool:
+    """List discovered randomized room transitions, optionally filtered by substring."""
+    if getattr(processor.ctx, "game", None) != client_cls.game:
+        return False
+
+    slot_data = getattr(processor.ctx, "slot_data", None)
+    if not isinstance(slot_data, dict):
+        processor.output("Entrances unavailable: waiting for KirbyAM slot data from the server.")
+        return True
+    if not slot_data.get("experimental_room_transition_randomization", 0):
+        processor.output("Room Transition Randomization is not enabled for this slot.")
+        return True
+
+    pairs: set[tuple[int, int]] = set()
+    client = getattr(processor.ctx, "client_handler", None)
+    if isinstance(client, client_cls):
+        pairs.update(getattr(client, "_discovered_transitions", ()))
+        discovered_key = client._get_discovered_transitions_key(processor.ctx)
+    else:
+        team = getattr(processor.ctx, "team", None)
+        slot = getattr(processor.ctx, "slot", None)
+        discovered_key = (
+            f"{DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}"
+            if team is not None and slot is not None
+            else ""
+        )
+    stored_data = getattr(processor.ctx, "stored_data", None)
+    if discovered_key and isinstance(stored_data, dict):
+        raw_list = stored_data.get(discovered_key)
+        if isinstance(raw_list, list):
+            for entry in raw_list:
+                if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                    pairs.add((int(entry[0]), int(entry[1])))
+
+    needle = " ".join(filter_words).strip().lower()
+    lines = sorted(
+        f"{_format_native_room_name(src)} -> {_format_native_room_name(dst)}"
+        for src, dst in pairs
+    )
+    if needle:
+        lines = [line for line in lines if needle in line.lower()]
+
+    processor.output(f"Discovered Room Transitions ({len(lines)})")
+    if not lines:
+        processor.output("None discovered yet." if not needle else f"No discovered transitions match '{needle}'.")
+        return True
+    for line in lines:
+        processor.output(line)
+    return True
+
+
 def _resolve_kirby_command_client(processor: Any, *, client_cls: type[Any]) -> Any | None:
     """Return the active KirbyAM client handler for *processor*, or None if inactive."""
     if getattr(processor.ctx, "game", None) != client_cls.game:
@@ -651,6 +754,10 @@ def build_kirbyam_command_processor(
         """Resolve an interrupted consumable: /receipt received or /receipt retry."""
         return _handle_receipt_command(self, decision, client_cls=_resolve_client_cls(client_cls))
 
+    def _cmd_entrances(self: Any, *filter_words: str) -> bool:
+        """List discovered randomized room transitions, optionally filtered by name."""
+        return _handle_entrances_command(self, filter_words, client_cls=_resolve_client_cls(client_cls))
+
     return type(
         "KirbyAmCommandProcessor",
         (base_command_processor,),
@@ -659,6 +766,7 @@ def build_kirbyam_command_processor(
             "_cmd_goal": _cmd_goal,
             "_cmd_abilities": _cmd_abilities,
             "_cmd_receipt": _cmd_receipt,
+            "_cmd_entrances": _cmd_entrances,
             **_build_interactive_link_commands(client_cls),
             "_cmd_toggle_text": _cmd_toggle_text,
             "_cmd_missing": _cmd_missing,

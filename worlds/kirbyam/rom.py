@@ -13,6 +13,7 @@ patch is applied, so all native table consumers see the same per-seed values.
 """
 
 import hashlib
+import json
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -81,6 +82,7 @@ from .reward_art_config import (
     build_reward_art_config,
     relocate_reward_art_config,
 )
+from .room_transition_rom import ROOM_RANDO_CONFIG_OFF, ROOM_TRANSITIONS_FILE, apply_room_transitions_to_rom
 from .rom_profile import (
     DEFAULT_ROM_PROFILE,
     RomProfile,
@@ -523,6 +525,15 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "area_boss_goal")
 
     @staticmethod
+    def validate_room_rando_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Room Transition Randomizer ABI."""
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("room_rando_config")
+        if rom[offset:offset + len(ROOM_RANDO_CONFIG_OFF)] != ROOM_RANDO_CONFIG_OFF:
+            raise ValueError("Room transition config marker missing from base patch; rebuild the base patch")
+        return rom
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
@@ -556,6 +567,23 @@ class KirbyAmPatchExtension(APPatchExtension):
         percent = int.from_bytes(multiplier_data, "little")
         profile = _resolve_rom_profile(rom)
         return _scale_enemy_health_tables_for_profile(rom, percent, profile)
+
+    @staticmethod
+    def apply_room_transitions(
+        caller: APProcedurePatch,
+        rom: bytes,
+        transitions_file: str,
+    ) -> bytes:
+        """Apply randomized room transitions and clear pause-map arrows and AREA-X badges when enabled."""
+        try:
+            raw = caller.get_file(transitions_file)
+        except (KeyError, FileNotFoundError):
+            return rom
+        payload = json.loads(raw.decode("utf-8"))
+        if not payload.get("enabled"):
+            return rom
+        profile = _resolve_rom_profile(rom)
+        return apply_room_transitions_to_rom(rom, payload, profile)
 
 
 _BASE_ROM_PROMPT: ContextVar[bool | None] = ContextVar("kirbyam_base_rom_prompt", default=None)
@@ -622,8 +650,10 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_candy912_fuse_base", []),
         ("validate_retain_ability_base", []),
         ("validate_area_boss_goal_base", []),
+        ("validate_room_rando_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
+        ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
         ("finalize_health_header", []),
         # Keep this last: no later mutation may bypass artifact rejection.
         ("validate_phone_seed_config", []),
@@ -831,5 +861,16 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     for rom_offset, ability_id in sorted(ability_writes.items()):
         if rom_offset not in STATUE_SLOT_ADDRESSES:
             patch.write_token(APTokenTypes.WRITE, rom_offset, bytes([ability_id]))
+
+    room_plan = getattr(world, "room_transition_plan", None)
+    room_payload = (
+        {"enabled": True, **room_plan.to_dict()}
+        if room_plan is not None
+        else {"enabled": False}
+    )
+    patch.write_file(
+        ROOM_TRANSITIONS_FILE,
+        json.dumps(room_payload, separators=(",", ":")).encode("utf-8"),
+    )
 
     patch.write_file("token_data.bin", patch.get_token_binary())

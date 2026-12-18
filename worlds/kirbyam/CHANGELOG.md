@@ -11,6 +11,7 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 ## Unreleased
 
 ### New Features
+- **Experimental Room Transition Randomization (All 5 ROM Regions):** Added opt-in experimental room transition randomization options (`experimental_room_transition_randomization` `off`/`coupled`/`uncoupled`, `experimental_room_transition_hub_mirrors`, `experimental_room_transition_bosses`, `experimental_room_transition_warp_stars`, and `experimental_room_transition_cannons`), dynamic 0-1 BFS cross-room ability carry synthesis, Universal Tracker topology replay, DataStorage transition discovery tracking with `/entrances`, multi-region Pause Area Map arrow and `AREA-X` destination badge blanking, and rebuilt base patches across all 5 supported ROM regions (PR #1201).
 - **Interactive Multiworld Links (`Damage Link`, `Energy Link`, and `Knockback Link`):** Added default-off options for `damage_link` (`SharedDamage`, non-lethal clamping at 1 HP), `energy_link` (shared `EnergyLink{team}` pool for Cell Phone Battery with automatic recharge when empty, overflow auto-deposit, and `/battery` / `/energy` commands), and `knockback_link` (physical knockback transfer preserving HP and Copy Abilities), grouped alongside `death_link` under *Make the game more interactive*, with runtime `/damagelink`, `/energylink`, and `/knockbacklink` client commands (Issues #1189, #1190, #1191; PR #1225).
 
 ### Improvements

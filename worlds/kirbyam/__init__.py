@@ -142,6 +142,7 @@ class KirbyAmWorld(World):
     web = KirbyAmWebWorld()
     topology_present = True
     ut_can_gen_without_yaml = True
+    explicit_indirect_conditions = True
 
     # IMPORTANT: must match the name your settings system expects for this world.
     settings_key = "kirby_am_settings"
@@ -165,6 +166,10 @@ class KirbyAmWorld(World):
     _generation_start_time: float
     _enemy_copy_ability_policy: dict[str, Any]
     _candy912_linked_west_fuse: bool = False
+    room_transition_plan: Any = None
+    _restored_room_transition_plan: Any = None
+    _deferred_ability_policy_params: tuple[Any, ...] | None = None
+    _dynamic_traversal_bundle: Any = None
     _resolved_starting_kirby_color_id: int
     _resolved_starting_kirby_color_name: str
     _resolved_configured_area_boss_goal_key: str | None
@@ -302,6 +307,18 @@ class KirbyAmWorld(World):
         option = getattr(getattr(self, "options", None), "area_keys", None)
         value = getattr(option, "value", option)
         return True if value is None else bool(value)
+
+    def _room_transition_randomization_enabled(self) -> bool:
+        option = getattr(getattr(self, "options", None), "experimental_room_transition_randomization", None)
+        value = getattr(option, "value", option)
+        return bool(value)
+
+    def _hub_mirrors_shuffled(self) -> bool:
+        if not self._room_transition_randomization_enabled():
+            return False
+        option = getattr(getattr(self, "options", None), "experimental_room_transition_hub_mirrors", None)
+        value = getattr(option, "value", option)
+        return bool(value)
 
     def _require_dark_mind_enabled(self) -> bool:
         option = getattr(getattr(self, "options", None), "require_dark_mind", None)
@@ -534,34 +551,46 @@ class KirbyAmWorld(World):
             self._enemy_copy_ability_policy = Room16TimerContract.configure_policy(self._enemy_copy_ability_policy)
             self._enemy_copy_ability_policy = Room16TimerContract.select_stock_fire(
                 self, self._enemy_copy_ability_policy)
-            # Standard Shuffled repairs the initial assignment without drawing a
-            # new seed. Other modes and Advanced retain their existing policy.
-            self._enemy_copy_ability_policy = select_source_assignment(
-                self._enemy_copy_ability_policy,
-                lambda: build_enemy_copy_ability_policy(
-                    self.random, mode, randomize_boss_spawned, randomize_miniboss,
-                    include_passive_enemies=randomize_non_ability,
-                    no_ability_weight=no_ability_weight,
-                ), randomize_statues, require_all_witnesses=True,
-                # Room16 adds a rare joint source constraint. Keep the existing
-                # deterministic policy stream, with a bounded larger search.
-                max_attempts=16384 if mode == 1 and (
-                    self.options.room_sanity.value or self.options.goal.value == Goal.option_full_completion
-                ) else 8192,
-                advanced=self.options.advanced_logic.value == 1,
-                require_room16=bool(self.options.room_sanity.value),
-                room16_for_completion=self.options.goal.value == Goal.option_full_completion,
-                allow_room16_shuffle_repair=True,
-                logic_aware_shuffle=(mode == AbilityRandomizationMode.option_shuffled
-                                     and not self.options.advanced_logic.value),
-                area_keys=self._area_keys_enabled(),
-            )
-            from .conditional_routes import CANDY_FUSE
-            self._candy912_linked_west_fuse = CANDY_FUSE.needs_linked_fuse(
-                self._enemy_copy_ability_policy, minor_chests=self.ENABLE_MINOR_CHESTS,
-            )
-            validate_phone_profile(self)
-            validate_mini_sources(self._enemy_copy_ability_policy, randomize_statues)
+            if self._room_transition_randomization_enabled():
+                # Defer source assignment and conditional route validation until
+                # connect_entrances() builds the randomized transition graph.
+                self._deferred_ability_policy_params = (
+                    mode,
+                    randomize_boss_spawned,
+                    randomize_miniboss,
+                    randomize_non_ability,
+                    no_ability_weight,
+                    randomize_statues,
+                )
+            else:
+                # Standard Shuffled repairs the initial assignment without drawing a
+                # new seed. Other modes and Advanced retain their existing policy.
+                self._enemy_copy_ability_policy = select_source_assignment(
+                    self._enemy_copy_ability_policy,
+                    lambda: build_enemy_copy_ability_policy(
+                        self.random, mode, randomize_boss_spawned, randomize_miniboss,
+                        include_passive_enemies=randomize_non_ability,
+                        no_ability_weight=no_ability_weight,
+                    ), randomize_statues, require_all_witnesses=True,
+                    # Room16 adds a rare joint source constraint. Keep the existing
+                    # deterministic policy stream, with a bounded larger search.
+                    max_attempts=16384 if mode == 1 and (
+                        self.options.room_sanity.value or self.options.goal.value == Goal.option_full_completion
+                    ) else 8192,
+                    advanced=self.options.advanced_logic.value == 1,
+                    require_room16=bool(self.options.room_sanity.value),
+                    room16_for_completion=self.options.goal.value == Goal.option_full_completion,
+                    allow_room16_shuffle_repair=True,
+                    logic_aware_shuffle=(mode == AbilityRandomizationMode.option_shuffled
+                                         and not self.options.advanced_logic.value),
+                    area_keys=self._area_keys_enabled(),
+                )
+                from .conditional_routes import CANDY_FUSE
+                self._candy912_linked_west_fuse = CANDY_FUSE.needs_linked_fuse(
+                    self._enemy_copy_ability_policy, minor_chests=self.ENABLE_MINOR_CHESTS,
+                )
+                validate_phone_profile(self)
+                validate_mini_sources(self._enemy_copy_ability_policy, randomize_statues)
             if not static_source_assignment(self._enemy_copy_ability_policy):
                 logger.warning(
                     "[P%s] Live-random traversal uses only reviewed repeatable sources with positive ability support; "
@@ -589,25 +618,8 @@ class KirbyAmWorld(World):
                     randomize_statues,
                     no_ability_weight,
                 )
-                spoiler_rows = build_enemy_copy_spoiler_rows(
-                    self._enemy_copy_ability_policy,
-                    include_statues=randomize_statues,
-                )
-                if spoiler_rows:
-                    spoiler_header = "Enemy copy-ability shuffled assignments"
-                    if randomize_statues:
-                        spoiler_header = (
-                            "Enemy and world statue copy-ability shuffled assignments (Copy Ability Room excluded)"
-                        )
-                    logger.info("[P%s] %s (kind | source -> ability):", self.player, spoiler_header)
-                    for source_kind, source_key, ability_name in spoiler_rows:
-                        logger.info(
-                            "[P%s]   %s | %s -> %s",
-                            self.player,
-                            source_kind,
-                            source_key,
-                            ability_name,
-                        )
+                if not self._room_transition_randomization_enabled():
+                    self._log_shuffled_ability_spoiler_rows(randomize_statues)
             else:
                 logger.info(
                     "[P%s] Enemy copy-ability randomization: completely_random "
@@ -716,7 +728,10 @@ class KirbyAmWorld(World):
         if location is None:
             raise ValueError("Random Starting Mirror requires the Tutorial - Big Chest location.")
 
-        candidates = starting_mirror_candidates(self._area_keys_enabled())
+        candidates = starting_mirror_candidates(
+            self._area_keys_enabled(),
+            hub_mirrors_shuffled=self._hub_mirrors_shuffled(),
+        )
         restored = getattr(self, "_starting_mirror_tutorial_item", None)
         if restored is None:
             # The tutorial reward is locked before AP installs locality rules.
@@ -767,7 +782,10 @@ class KirbyAmWorld(World):
             if item.player == self.player and item.name not in planned and not from_pool.get(item.name)
         }
         draw = [
-            owned[name] for name in starting_mirror_candidates(self._area_keys_enabled())
+            owned[name] for name in starting_mirror_candidates(
+                self._area_keys_enabled(),
+                hub_mirrors_shuffled=self._hub_mirrors_shuffled(),
+            )
             if name in owned and (eligible is None or name in eligible) and chest.item_rule(owned[name][1])
         ]
         if not draw:
@@ -800,7 +818,10 @@ class KirbyAmWorld(World):
         if item is None or not chest.can_reach(state):
             raise ValueError("Random Starting Mirror tutorial reward is not reachable.")
         edge = self.multiworld.get_entrance(
-            starting_mirror_candidates(self._area_keys_enabled())[item.name],
+            starting_mirror_candidates(
+                self._area_keys_enabled(),
+                hub_mirrors_shuffled=self._hub_mirrors_shuffled(),
+            )[item.name],
             self.player,
         )
         state.collect(item, True, chest)
@@ -1140,6 +1161,27 @@ class KirbyAmWorld(World):
                 len(itempool) - pool_shard_count,
             )
 
+    def _log_shuffled_ability_spoiler_rows(self, randomize_statues: bool) -> None:
+        spoiler_rows = build_enemy_copy_spoiler_rows(
+            self._enemy_copy_ability_policy,
+            include_statues=randomize_statues,
+        )
+        if spoiler_rows:
+            spoiler_header = "Enemy copy-ability shuffled assignments"
+            if randomize_statues:
+                spoiler_header = (
+                    "Enemy and world statue copy-ability shuffled assignments (Copy Ability Room excluded)"
+                )
+            logger.info("[P%s] %s (kind | source -> ability):", self.player, spoiler_header)
+            for source_kind, source_key, ability_name in spoiler_rows:
+                logger.info(
+                    "[P%s]   %s | %s -> %s",
+                    self.player,
+                    source_kind,
+                    source_key,
+                    ability_name,
+                )
+
     @classmethod
     def stage_create_items(cls, multiworld: MultiWorld) -> None:
         """Install rules early, grant fallback Area Key if needed, and verify starting mirror."""
@@ -1149,8 +1191,9 @@ class KirbyAmWorld(World):
         for world in worlds:
             world.set_rules()
         for world in worlds:
-            world._ensure_starting_area_key()
-            world._verify_tutorial_hub_connection()
+            if not world._room_transition_randomization_enabled():
+                world._ensure_starting_area_key()
+                world._verify_tutorial_hub_connection()
 
     # Rules are applied in stage_create_items so starting reachability checks work;
     # the normal set_rules stage stays idempotent and will not stack predicates.
@@ -1161,6 +1204,153 @@ class KirbyAmWorld(World):
         from .rules import set_rules as set_rules_impl
         set_rules_impl(self)
         self._rules_applied = True
+
+    def connect_entrances(self) -> None:
+        if not self._room_transition_randomization_enabled():
+            return
+
+        from collections import defaultdict
+        from random import Random
+        from entrance_rando import EntranceRandomizationError
+        from .conditional_routes import CANDY_FUSE, Room16TimerContract
+        from .dynamic_traversal import build_dynamic_traversal
+        from .mini_traversal import validate_mini_sources
+        from .phone_traversal import validate_phone_profile
+        from .regions import attach_phone_returns, detach_phone_returns
+        from .room_randomizer import (
+            apply_room_transition_plan,
+            quick_pre_check_er_graph,
+            randomize_room_transitions,
+            verify_post_er_graph,
+        )
+        from .rules import set_post_er_rules
+
+        regions: dict[str, Any] = self._regions_by_name
+
+        # Universal Tracker passthrough replays saved pairings deterministically
+        if self._restored_room_transition_plan is not None:
+            plan = self._restored_room_transition_plan
+            apply_room_transition_plan(regions, plan)
+            attach_phone_returns(self, regions)
+            build_dynamic_traversal(self, regions)
+            set_post_er_rules(self)
+            self.room_transition_plan = plan
+            return
+
+        # Snapshot pre-ER graph + rule state for atomic retries
+        saved_connections = [
+            (ex, ex.connected_region, ex.randomization_type, ex.randomization_group)
+            for reg in regions.values()
+            for ex in reg.exits
+        ]
+        saved_exit_rules = {ex: ex.access_rule for reg in regions.values() for ex in reg.exits}
+        saved_loc_rules = {loc: loc.access_rule for reg in regions.values() for loc in reg.locations}
+        saved_indirect = {r: set(es) for r, es in self.multiworld.indirect_connections.items()}
+        saved_policy = dict(self._enemy_copy_ability_policy)
+        saved_phone_sig = getattr(self, "_phone_route_signature", None)
+        saved_candy_fuse = self._candy912_linked_west_fuse
+
+        def rollback() -> None:
+            detach_phone_returns(self, regions)
+            for reg in regions.values():
+                reg.entrances = [e for e in reg.entrances if e.parent_region is not None]
+                reg.entrances.clear()
+            for ex, orig_dest, orig_etype, orig_group in saved_connections:
+                ex.connected_region = orig_dest
+                ex.randomization_type = orig_etype
+                ex.randomization_group = orig_group
+                if orig_dest is not None:
+                    orig_dest.entrances.append(ex)
+            for ex, rule in saved_exit_rules.items():
+                ex.access_rule = rule
+            for loc, rule in saved_loc_rules.items():
+                loc.access_rule = rule
+            self.multiworld.indirect_connections = defaultdict(
+                set, {r: set(es) for r, es in saved_indirect.items()}
+            )
+            self._enemy_copy_ability_policy = dict(saved_policy)
+            if saved_phone_sig is None:
+                self.__dict__.pop("_phone_route_signature", None)
+            else:
+                self._phone_route_signature = saved_phone_sig
+            self._candy912_linked_west_fuse = saved_candy_fuse
+            self._dynamic_traversal_bundle = None
+
+        max_attempts = 64
+        last_error: Exception | None = None
+        for _attempt in range(max_attempts):
+            attempt_seed = self.random.getrandbits(64)
+            original_random = self.random
+            try:
+                self.random = Random(attempt_seed)
+                plan = randomize_room_transitions(self, regions)
+                attach_phone_returns(self, regions)
+                if not quick_pre_check_er_graph(self):
+                    rollback()
+                    continue
+                bundle = build_dynamic_traversal(self, regions)
+
+                params = self._deferred_ability_policy_params
+                assert params is not None
+                (
+                    mode, randomize_boss_spawned, randomize_miniboss,
+                    randomize_non_ability, no_ability_weight, randomize_statues,
+                ) = params
+                policy_rng = Random(attempt_seed ^ 0xA5A55A5A)
+
+                def _build_er_policy_candidate() -> dict[str, Any]:
+                    cand = build_enemy_copy_ability_policy(
+                        policy_rng, mode, randomize_boss_spawned, randomize_miniboss,
+                        include_passive_enemies=randomize_non_ability,
+                        no_ability_weight=no_ability_weight,
+                    )
+                    cand = Room16TimerContract.configure_policy(cand)
+                    return Room16TimerContract.select_stock_fire(self, cand)
+
+                initial_candidate = dict(saved_policy)
+                self._enemy_copy_ability_policy = select_source_assignment(
+                    initial_candidate,
+                    _build_er_policy_candidate,
+                    randomize_statues,
+                    require_all_witnesses=True,
+                    max_attempts=64,
+                    advanced=self.options.advanced_logic.value == 1,
+                    require_room16=bool(self.options.room_sanity.value),
+                    room16_for_completion=self.options.goal.value == Goal.option_full_completion,
+                    allow_room16_shuffle_repair=True,
+                    logic_aware_shuffle=False,
+                    area_keys=self._area_keys_enabled(),
+                    dynamic_witnesses=bundle,
+                )
+                self._candy912_linked_west_fuse = CANDY_FUSE.needs_linked_fuse(
+                    self._enemy_copy_ability_policy, minor_chests=self.ENABLE_MINOR_CHESTS,
+                )
+                validate_phone_profile(self)
+                validate_mini_sources(self._enemy_copy_ability_policy, randomize_statues)
+                set_post_er_rules(self)
+
+                if not verify_post_er_graph(self):
+                    rollback()
+                    continue
+                self._verify_tutorial_hub_connection()
+                self._ensure_starting_area_key()
+                if mode == AbilityRandomizationMode.option_shuffled:
+                    self._log_shuffled_ability_spoiler_rows(randomize_statues)
+                self.room_transition_plan = plan
+                return
+            except (EntranceRandomizationError, ValueError) as exc:
+                last_error = exc
+                rollback()
+                if getattr(exc, "_kirby_unsupported_options", False):
+                    raise
+            finally:
+                self.random = original_random
+
+        raise EntranceRandomizationError(
+            f"[P{self.player}] Failed to generate reachable room transition layout "
+            f"after {max_attempts} attempts"
+            + (f": {last_error}" if last_error is not None else "")
+        )
 
     # Helper methods for generation and output
     def generate_basic(self) -> None:
@@ -1314,7 +1504,20 @@ class KirbyAmWorld(World):
         connect_names[key] = connect_names[self.player_name]
 
     def write_spoiler(self, spoiler_handle: TextIO) -> None:
-        """Write enemy/statue copy-ability shuffle mappings to the spoiler log."""
+        """Write room transition and enemy/statue copy-ability shuffle mappings to the spoiler log."""
+        if self.room_transition_plan is not None:
+            from .data import format_region_label
+            from .room_randomizer import portals_by_id
+            pby_id = portals_by_id()
+            spoiler_handle.write(f"\n\n{self.player_name}'s Room Transitions ({self.room_transition_plan.mode}):\n\n")
+            for src_pid, arrival_pid in sorted(self.room_transition_plan.portal_assignments.items()):
+                src_p = pby_id[src_pid]
+                arr_p = pby_id[arrival_pid]
+                arr_spawn = arr_p.safe_landing_tiles or arr_p.vanilla_spawn_tiles
+                spoiler_handle.write(
+                    f"  {src_p.human_label} -> {format_region_label(arr_p.vanilla_dest_region)} "
+                    f"[{arrival_pid} @{list(arr_spawn)}]\n"
+                )
         mode = int(self.options.ability_randomization_mode.value)
         if mode != AbilityRandomizationMode.option_shuffled:
             return
@@ -1446,6 +1649,9 @@ class KirbyAmWorld(World):
                 if "Unique" in item_data.tags
             }
         )
+
+        if self.room_transition_plan is not None:
+            slot_data["room_transitions"] = self.room_transition_plan.to_dict()
 
         tracker = export_tracker_data(self, precollected_items)
         slot_data["tracker"] = tracker

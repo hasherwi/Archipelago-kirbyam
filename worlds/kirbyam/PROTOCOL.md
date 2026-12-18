@@ -372,6 +372,12 @@ Server → Client: ConnectionRefused | Connected
 - `locations` (dict): tracker-facing location metadata keyed by KirbyAM location key.
 - `rooms` (dict): tracker-facing room metadata keyed by room region key, exported regardless of `room_sanity` option.
 - `unique_items` (list[str]): tracker-facing list of KirbyAM unique item labels.
+- `experimental_room_transition_randomization` (int): Experimental Room Transition Randomization mode (`0=off`, `1=coupled`, `2=uncoupled`).
+- `experimental_room_transition_hub_mirrors` (bool): when true, Central Circle <-> Hub and Hub <-> Hub mirrors join the two-way shuffle pool.
+- `experimental_room_transition_bosses` (int): Boss Arena door handling (`0=keep_with_lobby`, `1=shuffle_bosses`, `2=mix_one_way`).
+- `experimental_room_transition_warp_stars` (bool): when true, one-way Warp Stars are included in the room transition shuffle.
+- `experimental_room_transition_cannons` (bool): when true, Fuse Cannons are included in the room transition shuffle.
+- `room_transitions` (optional dict): exported when `experimental_room_transition_randomization` is enabled; contains `schema`, `mode`, `coupled`, `hub_mirrors`, `bosses`, `warp_stars`, `cannons`, `portal_assignments`, and `entrance_pairs` for ROM patching, Universal Tracker passthrough, and `/entrances` validation.
 
 Minny always grants Mini:
 - Minny is excluded from randomized assignments and from the native enemy-source bitmap. The generator writes zero to its reserved ROM option word. No YAML option or slot flag changes this behavior.

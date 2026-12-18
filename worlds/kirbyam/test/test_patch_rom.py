@@ -192,7 +192,7 @@ def test_patch_installs_popup_and_spray_paint_hooks(monkeypatch: pytest.MonkeyPa
         {},
         [],
         [],
-        [], [], [], [], [], [],
+        [], [], [], [], [], [], [],
         {"unknown83_transition_hook_target": 0x08100600, "hub_trap_hook_target": 0x08100500,
          "starting_color_start_game_hook_target": 0x08100000,
          "treasure_paint_hook_target": 0x08100400,
@@ -295,7 +295,7 @@ def test_door_to_hub_init_state_lookup_is_separate_and_left_native(monkeypatch: 
         {},
         [],
         [],
-        [], [], [], [], [], [],
+        [], [], [], [], [], [], [],
         {"unknown83_transition_hook_target": 0x08100600, "starting_color_start_game_hook_target": 0x08100000,
          "health_hud_hook_target": 0x08100100, "initial_health_hook_target": 0x08100200,
          "vitality_menu_hook_target": 0x08100300,
@@ -573,7 +573,7 @@ def test_extended_payload_padding_rejects_unexpected_native_bytes() -> None:
     rom = bytearray(0x200000)
     rom[patch_rom.PAYLOAD_OFFSET + 9] = 1
     with pytest.raises(SystemExit, match="extended payload retail zero padding"):
-        patch_rom.patch_rom_with_payload(rom, b"", {}, {}, [], [], [], [], [], [], [], [], {}, 0x08000000)
+        patch_rom.patch_rom_with_payload(rom, b"", {}, {}, [], [], [], [], [], [], [], [], [], {}, 0x08000000)
 
 
 def test_hub_dispatch_table_rejects_shifted_or_changed_callbacks() -> None:

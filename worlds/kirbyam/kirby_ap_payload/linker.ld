@@ -27,7 +27,7 @@ SECTIONS
     KEEP(*(.text.ap_request_impl))
     *(EXCLUDE_FILE (color_payload.o) .text*)
     KEEP(*(.apinfo))
-    *(EXCLUDE_FILE (color_payload.o) .rodata*)
+    *(EXCLUDE_FILE (color_payload.o goal_game.o) .rodata*)
   }
 
   .data : { *(.data*) }
@@ -53,6 +53,7 @@ SECTIONS
     KEEP(*(.apcueinfo))
     KEEP(*(.apvisualinfo))
     color_payload.o(.text* .rodata*)
+    goal_game.o(.rodata*)
     *(.aphub)
     KEEP(*(.aphubboards))
     KEEP(*(.apchestart))
@@ -73,10 +74,16 @@ SECTIONS
     KEEP(*(.apstatueart))
     . = AP_EXT_WORLD_STATUE_CONFIG_OFF;
     KEEP(*(.apstatueconfig))
+    . = ALIGN(4);
+    KEEP(*(.aproomrandocode))
+    KEEP(*(.aproomrandodata))
+    ap_room_rando_code_end = .;
     . = AP_EXT_REWARD_ART_CONFIG_OFF;
     KEEP(*(.aprewardconfig))
     *(.apareaboss)
     ap_extension_tail_end = .;
+    . = AP_EXT_ROOM_RANDO_CONFIG_OFF;
+    KEEP(*(.aproomrando))
     . = AP_EXT_VISIT_ROOM_ART_CONFIG_OFF;
     KEEP(*(.aproomvisitconfig))
     . = AP_EXT_SLEEP_INFO_OFF;
@@ -100,8 +107,10 @@ ASSERT(ap_extension_code_end <= AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss go
 ASSERT(gApCandy912Fuse == AP_EXT_CANDY912_CONFIG_ADDR, "Candy 9-12 fuse config address changed")
 ASSERT(gApRetainAbilityConfig == AP_EXT_RETAIN_ABILITY_CONFIG_ADDR, "Retain Ability config address changed")
 ASSERT(gApAreaBossGoalConfig == AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss goal config address changed")
+ASSERT(ap_room_rando_code_end <= AP_EXT_REWARD_ART_CONFIG_ADDR, "Room rando code overlaps reward art config")
 ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
-ASSERT(ap_extension_tail_end <= AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Area Boss extension code overlaps visit room config")
+ASSERT(ap_extension_tail_end <= AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Extension tail code overlaps room rando config")
+ASSERT(gApRoomRandoConfig == AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Room rando config address changed")
 ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
 ASSERT(gApSleepInfo == AP_EXT_SLEEP_INFO_ADDR, "Sleep marker address changed")
 ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")

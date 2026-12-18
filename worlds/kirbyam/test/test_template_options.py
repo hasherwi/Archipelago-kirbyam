@@ -147,6 +147,23 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "priority_locations" in game_block
             assert "item_links" in game_block
             assert "plando_items" in game_block
+
+            for opt_name in (
+                "experimental_room_transition_randomization",
+                "experimental_room_transition_hub_mirrors",
+                "experimental_room_transition_bosses",
+                "experimental_room_transition_warp_stars",
+                "experimental_room_transition_cannons",
+            ):
+                assert opt_name in game_block
+            for old_name in (
+                "room_transition_randomization",
+                "room_transition_hub_mirrors",
+                "room_transition_bosses",
+                "room_transition_warp_stars",
+                "room_transition_cannons",
+            ):
+                assert old_name not in game_block
     finally:
         worlds.AutoWorld.AutoWorldRegister.world_types = old_world_types
 

@@ -1093,6 +1093,42 @@ def parse_rom_profile(
     rom_hooks = dict(raw["rom_hooks"])
     rom_assets = dict(raw["rom_assets"])
 
+    if "room_rando_config" not in linker.extension_slots:
+        raise ValueError(f"{source}: linker.extension_slots.room_rando_config is required")
+    if "cannon_launch" not in rom_functions:
+        raise ValueError(f"{source}: rom_functions.cannon_launch is required")
+    for table_key in (
+        "solidity_table",
+        "object_table",
+        "completion_table",
+        "foreground_table",
+        "area_map_tilemap_offsets",
+        "area_map_tilemaps",
+    ):
+        if table_key not in rom_tables:
+            raise ValueError(f"{source}: rom_tables.{table_key} is required")
+        table_addr = parse_hex_int(rom_tables[table_key], field=f"rom_tables.{table_key}")
+        _require_range(
+            table_addr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_tables.{table_key}", align=4,
+        )
+    for table_key, align in (
+        ("area_map_text_label_offsets", 2),
+        ("area_map_text_label_counts", 1),
+        ("area_map_text_labels", 4),
+    ):
+        if table_key not in rom_tables:
+            raise ValueError(f"{source}: rom_tables.{table_key} is required")
+        table_addr = parse_hex_int(rom_tables[table_key], field=f"rom_tables.{table_key}")
+        _require_range(
+            table_addr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_tables.{table_key}", align=align,
+        )
+    if int(rom_hooks["expected_cannon_launch_callsites"]) <= 0:
+        raise ValueError(
+            f"{source}: rom_hooks.expected_cannon_launch_callsites must be > 0"
+        )
+
     obj2_meta_offset = parse_hex_int(
         rom_tables["object2_metadata_table"], field="rom_tables.object2_metadata_table"
     ) - linker.rom_base

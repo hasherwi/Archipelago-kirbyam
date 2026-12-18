@@ -174,6 +174,14 @@ def test_no_rule_variable_capture_issues(tmp_path: Path) -> None:
             "require_dark_mind": "true",
             "configured_area_boss": "random",
         }),
+        (4242, {
+            "experimental_room_transition_randomization": "coupled",
+            "experimental_room_transition_hub_mirrors": "true",
+            "experimental_room_transition_bosses": "shuffle_bosses",
+            "experimental_room_transition_warp_stars": "true",
+            "experimental_room_transition_cannons": "true",
+            "area_keys": "true",
+        }),
     ]
 
     with _capture_rule_closures() as get_state:
@@ -241,6 +249,14 @@ def test_item_location_references_match_every_stage(tmp_path: Path, monkeypatch:
                     "force": True,
                 },
             ],
+        }),
+        (4242, {
+            "experimental_room_transition_randomization": "coupled",
+            "experimental_room_transition_hub_mirrors": "true",
+            "experimental_room_transition_bosses": "shuffle_bosses",
+            "experimental_room_transition_warp_stars": "true",
+            "experimental_room_transition_cannons": "true",
+            "area_keys": "true",
         }),
     ]
 
@@ -383,6 +399,14 @@ cases = [
             }],
         },
     ]),
+    (4242, [{
+        "experimental_room_transition_randomization": "coupled",
+        "experimental_room_transition_hub_mirrors": "true",
+        "experimental_room_transition_bosses": "shuffle_bosses",
+        "experimental_room_transition_warp_stars": "true",
+        "experimental_room_transition_cannons": "true",
+        "area_keys": "true",
+    }]),
 ]
 
 results = []

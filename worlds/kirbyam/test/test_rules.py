@@ -662,21 +662,21 @@ def test_set_rules_applies_item_gates_to_physical_entrances() -> None:
     with patch("worlds.kirbyam.rules.add_rule") as mock_add_rule:
         set_rules(world)
 
-    rules_by_entrance = {
-        call.args[0].name: call.args[1]
-        for call in mock_add_rule.call_args_list
-        if hasattr(call.args[0], "name")
-    }
+    rules_by_entrance: dict[str, list[Any]] = {}
+    for call in mock_add_rule.call_args_list:
+        if hasattr(call.args[0], "name"):
+            rules_by_entrance.setdefault(call.args[0].name, []).append(call.args[1])
     checked = 0
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
             if not isinstance(requirement, dict) or "item" not in requirement:
                 continue
             entrance_name = format_entrance_label(source_name, destination_name)
-            rule = rules_by_entrance[entrance_name]
             item_label = requirement["item"]
-            assert not rule(_FakeState())
-            assert rule(_FakeState({item_label}))
+            assert any(
+                not rule(_FakeState()) and rule(_FakeState({item_label}))
+                for rule in rules_by_entrance[entrance_name]
+            )
             checked += 1
 
     assert checked >= 20

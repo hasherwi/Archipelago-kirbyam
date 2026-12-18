@@ -1014,6 +1014,33 @@ def _try_room16_foley_repair(
     return None
 
 
+def _try_room16_foley_repair_dynamic(
+    repair_candidates: list[dict[str, Any]],
+    *,
+    include_statues: bool,
+    validate_static: bool,
+    dynamic_witnesses: Any,
+) -> dict[str, Any] | None:
+    from .enemy_ability_runtime_patch import ROOM16_FOLEY_SWAP, room16_foley_swap_candidates
+
+    room16 = room_traversal_target("switch_533_room16")
+    reviewed = frozenset(room16["requires_guaranteed_source"]["abilities"])
+
+    for raw in repair_candidates:
+        if validate_static and not dynamic_witnesses.all_witnesses_valid(
+            SourcePolicy(raw, include_statues), require_room16=False, validate_static=True,
+        ):
+            continue
+        for donor in room16_foley_swap_candidates(raw, reviewed):
+            corrected = {**raw, ROOM16_FOLEY_SWAP: donor}
+            policy = SourcePolicy(corrected, include_statues)
+            if dynamic_witnesses.all_witnesses_valid(
+                policy, require_room16=True, validate_static=validate_static,
+            ):
+                return corrected
+    return None
+
+
 def _validate_room16_assignment_prerequisites(
     initial: dict[str, Any], include_statues: bool,
     *, require_room16: bool, room16_for_completion: bool, advanced: bool,
@@ -1040,6 +1067,7 @@ def select_source_assignment(
     max_attempts: int = 8192, *, require_all_witnesses: bool = True, advanced: bool = False,
     require_room16: bool = False, room16_for_completion: bool = False,
     allow_room16_shuffle_repair: bool = False, logic_aware_shuffle: bool = False, area_keys: bool = False,
+    dynamic_witnesses: Any = None,
 ) -> dict[str, Any]:
     """Select a valid deterministic assignment without rerolling generation.
 
@@ -1056,8 +1084,104 @@ def select_source_assignment(
         raise ValueError("assignment search budget must be positive")
     require_room16 = require_room16 or room16_for_completion
     validate_static = require_all_witnesses and static_source_assignment(initial)
-    if not validate_static and not require_room16:
+    if not validate_static and not require_room16 and (dynamic_witnesses is None or not require_all_witnesses):
         return initial
+    if dynamic_witnesses is not None:
+        if not static_source_assignment(initial):
+            policy = SourcePolicy(initial, include_statues)
+            if require_room16 and not dynamic_witnesses.room16_witness_valid(policy):
+                raise source_planning_failure(KirbyAmRoom16SourceError(
+                    ROOM16_COMPLETION_LIVE_REJECTION if room16_for_completion else ROOM16_LIVE_REJECTION
+                ), "room16_live_random_unsupported", full_completion=room16_for_completion)
+            if require_all_witnesses:
+                failed_tid = dynamic_witnesses.first_unsatisfied_target(
+                    policy,
+                    require_room16=False,
+                    validate_static=False,
+                    check_mode2_all=True,
+                    gating=False,
+                    retries=True,
+                )
+                if failed_tid is not None:
+                    raise ValueError(
+                        f"No reviewed source witness for {failed_tid} in mode {initial.get('mode')}; "
+                        "unreviewed alternatives are not declared impossible. Try another seed."
+                    )
+            return initial
+        if (require_room16 and initial.get("mode") == 1
+                and initial.get("ability_randomization_no_ability_weight") == 100
+                and not dynamic_witnesses.room16_witness_valid(SourcePolicy(initial, include_statues))):
+            raise source_planning_failure(KirbyAmRoom16SourceError(
+                ROOM16_COMPLETION_WEIGHT_REJECTION if room16_for_completion else ROOM16_WEIGHT_REJECTION
+            ), "room16_shuffled_no_ability", full_completion=room16_for_completion)
+        empty_tid = dynamic_witnesses.first_empty_unconditional_target(
+            require_room16=require_room16, validate_static=validate_static
+        )
+        if empty_tid == "switch_533_room16":
+            raise _assignment_search_failure(
+                initial, 1, False, False, False, room16_for_completion,
+                room16_required=True,
+            )
+        if empty_tid is not None:
+            raise ValueError(f"No dynamic traversal witness for {empty_tid!r} on this room layout")
+        if initial.get("mode") == 1 and initial.get("ability_randomization_no_ability_weight") == 100:
+            unsat_tid = dynamic_witnesses.first_unsatisfiable_no_ability_target(
+                SourcePolicy(initial, include_statues),
+                require_room16=require_room16,
+                validate_static=validate_static,
+            )
+            if unsat_tid == "switch_533_room16":
+                raise _assignment_search_failure(
+                    initial, 1, False, False, False, room16_for_completion,
+                    room16_required=True,
+                )
+            if unsat_tid is not None:
+                raise ValueError(f"No statue/static traversal witness for {unsat_tid!r} with no_ability_weight=100")
+        repair_candidates: list[dict[str, Any]] | None = (
+            [] if allow_room16_shuffle_repair and require_room16 and initial.get("mode") == 1 else None
+        )
+        candidate = initial
+        attempt = 0
+        last_failed_target: str | None = None
+        saw_room16_failure = False
+        for attempt in range(max_attempts):
+            policy = SourcePolicy(candidate, include_statues)
+            failed_tid = dynamic_witnesses.first_unsatisfied_target(
+                policy,
+                require_room16=require_room16,
+                validate_static=validate_static,
+                priority_target=last_failed_target,
+            )
+            if failed_tid is None:
+                return candidate
+            last_failed_target = failed_tid
+            if failed_tid == "switch_533_room16":
+                saw_room16_failure = True
+                if repair_candidates is not None:
+                    repair_candidates.append(candidate)
+            if policy.mode != 1 or (
+                candidate.get("ability_randomization_no_ability_weight") == 100 and not include_statues
+            ):
+                break
+            if attempt + 1 < max_attempts:
+                candidate = factory()
+        if repair_candidates and (repaired := _try_room16_foley_repair_dynamic(
+            repair_candidates,
+            include_statues=include_statues,
+            validate_static=validate_static,
+            dynamic_witnesses=dynamic_witnesses,
+        )) is not None:
+            return repaired
+        raise _assignment_search_failure(
+            initial,
+            attempt + 1,
+            last_failed_target != "wheel_108_chest",
+            last_failed_target is not None and not last_failed_target.startswith("peg_"),
+            False,
+            room16_for_completion,
+            room16_required=(require_room16 and saw_room16_failure),
+        )
+
     if _validate_room16_assignment_prerequisites(
         initial, include_statues, require_room16=require_room16,
         room16_for_completion=room16_for_completion, advanced=advanced,

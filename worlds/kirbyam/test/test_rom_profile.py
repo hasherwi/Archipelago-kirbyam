@@ -773,6 +773,7 @@ def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> N
         "reward_art_config.py",
         "reward_art_types.py",
         "rom.py",
+        "room_transition_rom.py",
         "traversal.py",
         "vitality.py",
     )

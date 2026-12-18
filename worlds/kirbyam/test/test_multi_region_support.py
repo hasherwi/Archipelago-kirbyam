@@ -131,6 +131,9 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> byte
     buf[retain_off:retain_off + 4] = RETAIN_ABILITY_CONFIG_OFF
     ab_off = profile.extension_offset("area_boss_goal_config")
     buf[ab_off:ab_off + 4] = AREA_BOSS_GOAL_CONFIG_OFF
+    from ..room_transition_rom import ROOM_RANDO_CONFIG_OFF
+    rr_off = profile.extension_offset("room_rando_config")
+    buf[rr_off:rr_off + len(ROOM_RANDO_CONFIG_OFF)] = ROOM_RANDO_CONFIG_OFF
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")

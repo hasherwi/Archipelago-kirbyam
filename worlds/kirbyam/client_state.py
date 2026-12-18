@@ -230,6 +230,13 @@ class ClientPollState:
     room_transition_color_last_native_room_id: int | None = None
     current_room_key: str = ""
     last_room_region_key: str = ""
+    discovered_transitions_key: str = ""
+    discovered_transitions: set[tuple[int, int]] = field(default_factory=set)
+    discovered_transitions_synced_key: str = ""
+    discovered_transitions_pending: set[tuple[int, int]] = field(default_factory=set)
+    recent_portal_transition_events: dict[tuple[int, int], float] = field(default_factory=dict)
+    valid_transition_pairs: set[tuple[int, int]] | None = None
+    valid_transition_pairs_slot_id: int | None = None
     cached_room_visit_flags_view: memoryview | None = None
     unsafe_delivery_probe_stream_marker: object = None
     last_unsafe_delivery_counter_values: dict[str, int] = field(default_factory=dict)
@@ -252,6 +259,13 @@ class ClientPollState:
         self.last_sent_room_update_native_room_id = None
         self.room_transition_color_last_native_room_id = None
         self.current_room_key = ""
+        self.discovered_transitions_key = ""
+        self.discovered_transitions.clear()
+        self.discovered_transitions_synced_key = ""
+        self.discovered_transitions_pending.clear()
+        self.recent_portal_transition_events.clear()
+        self.valid_transition_pairs = None
+        self.valid_transition_pairs_slot_id = None
         self.last_minor_chest_event_counter = None
         self.logged_unknown_minor_chest_source_ptrs.clear()
         self.last_shard_poll_log = None

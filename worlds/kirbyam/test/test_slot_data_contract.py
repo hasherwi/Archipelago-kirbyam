@@ -76,6 +76,11 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_no_ability_weight": 55,
         "ability_randomization_statues": False,
         "room_sanity": False,
+        "experimental_room_transition_randomization": 0,
+        "experimental_room_transition_hub_mirrors": False,
+        "experimental_room_transition_bosses": 0,
+        "experimental_room_transition_warp_stars": True,
+        "experimental_room_transition_cannons": False,
     }
 
     for key in (
@@ -129,6 +134,11 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_no_ability_weight",
         "ability_randomization_statues",
         "room_sanity",
+        "experimental_room_transition_randomization",
+        "experimental_room_transition_hub_mirrors",
+        "experimental_room_transition_bosses",
+        "experimental_room_transition_warp_stars",
+        "experimental_room_transition_cannons",
         toggles_as_bools=True,
     )
     return slot_data
@@ -152,6 +162,7 @@ def test_protocol_slot_data_keys_match_emitted_slot_data_keys(goal: int, linked_
         keys.remove("full_completion_version")
     if not linked_candy_fuse:
         keys.remove(CANDY912_FUSE_SLOT_KEY)
+    keys.discard("room_transitions")
     slot_data = _emit_slot_data_for_contract_test(goal, linked_candy_fuse=linked_candy_fuse)
     if linked_candy_fuse:
         assert slot_data[CANDY912_FUSE_SLOT_KEY] is True

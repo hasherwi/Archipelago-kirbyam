@@ -100,9 +100,26 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
         regions_by_key[region_name] = region
         world.multiworld.regions.append(region)
 
-        # Collect region exits
-        for region_exit in region_data.exits:
-            connections.append((format_entrance_label(region_name, region_exit), region_name, region_exit))
+        room_rando_enabled = bool(
+            getattr(getattr(world.options, "experimental_room_transition_randomization", None), "value", 0)
+        )
+        # Collect region exits (supporting multiple parallel physical portals when transition rando is active)
+        if room_rando_enabled:
+            from .room_randomizer import edge_portals_map, portal_entrance_name
+
+            edge_map = edge_portals_map()
+            for region_exit in region_data.exits:
+                plist = edge_map.get((region_name, region_exit), ())
+                if len(plist) > 1:
+                    for p in plist:
+                        connections.append(
+                            (portal_entrance_name(region_name, region_exit, p.portal_id), region_name, region_exit)
+                        )
+                else:
+                    connections.append((format_entrance_label(region_name, region_exit), region_name, region_exit))
+        else:
+            for region_exit in region_data.exits:
+                connections.append((format_entrance_label(region_name, region_exit), region_name, region_exit))
 
     # 2) Connect regions (after all are created)
     for entrance_name, source_name, dest_name in connections:
@@ -117,13 +134,16 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
             if area is not None:
                 region.connect(area, f"{region.name} -> {area.name}")
 
+    world._regions_by_name = regions
+    world._regions_by_key = regions_by_key
+    world._region_key_by_name = {region.name: key for key, region in regions_by_key.items()}
+
     # Native L is free movement once Kirby can settle as Normal. It is not
     # a summon, an ability-carry edge, or a replacement for a physical exit.
-    return_routes = phone_return()
-    destination_region = regions_by_key[return_routes.destination]
-    for source in return_routes.sources:
-        source_region = regions_by_key[source]
-        source_region.connect(destination_region, f"{source_region.name} -> Central Circle (Phone L)")
+    # When room transition randomization is enabled, withhold Phone L until after
+    # entrance randomization so GER does not treat dead-end rooms as return hubs.
+    if not bool(getattr(getattr(world.options, "experimental_room_transition_randomization", None), "value", 0)):
+        attach_phone_returns(world, regions_by_key)
 
     # 3) Add Menu region and start connection
     menu = Region("Menu", world.player, world.multiworld)
@@ -135,3 +155,44 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
         menu.connect(start_region, "Start Game")
 
     return regions
+
+
+def _resolve_region_by_key(world: "KirbyAmWorld", regions: dict[str, Region], key: str) -> Region:
+    by_key = getattr(world, "_regions_by_key", None)
+    if isinstance(by_key, dict) and key in by_key:
+        return by_key[key]
+    if key in regions:
+        return regions[key]
+    return regions[format_region_label(key)]
+
+
+def attach_phone_returns(world: "KirbyAmWorld", regions: dict[str, Region]) -> list:
+    """Connect Phone L return edges back to Central Circle."""
+    return_routes = phone_return()
+    created = []
+    dest_region = _resolve_region_by_key(world, regions, return_routes.destination)
+    for source in return_routes.sources:
+        src_region = _resolve_region_by_key(world, regions, source)
+        name = f"{src_region.name} -> Central Circle (Phone L)"
+        existing = next((ex for ex in src_region.exits if ex.name == name), None)
+        if existing is not None:
+            created.append(existing)
+            continue
+        created.append(src_region.connect(dest_region, name))
+    return created
+
+
+def detach_phone_returns(world: "KirbyAmWorld", regions: dict[str, Region]) -> None:
+    """Remove Phone L return edges (used when rolling back failed ER attempts)."""
+    return_routes = phone_return()
+    dest_region = _resolve_region_by_key(world, regions, return_routes.destination)
+    for source in return_routes.sources:
+        src_region = _resolve_region_by_key(world, regions, source)
+        name = f"{src_region.name} -> Central Circle (Phone L)"
+        to_remove = [ex for ex in src_region.exits if ex.name == name]
+        for ex in to_remove:
+            src_region.exits.remove(ex)
+            if ex in dest_region.entrances:
+                dest_region.entrances.remove(ex)
+            ex.parent_region = None
+            ex.connected_region = None

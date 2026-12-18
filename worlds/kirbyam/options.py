@@ -558,6 +558,68 @@ class RandomStartingMirror(DefaultOnToggle):
     display_name = "Random Starting Mirror"
 
 
+class RoomTransitionRandomization(Choice):
+    """[Experimental] Randomize where room transitions lead once you leave the Central Circle.
+
+    See issue #1224 for removing the ``experimental_`` YAML prefix in v2.0.0.
+
+    - off: Vanilla room transitions.
+    - coupled: Two-way mirrors remain paired so stepping back through returns where you entered;
+      one-way mirrors, warp stars, boss doors, and cannons remain one-way.
+    - uncoupled: Two-way mirrors are randomized independently as separate transitions in and out,
+      in addition to one-way transitions.
+    """
+    display_name = "Experimental: Room Transition Randomization"
+    option_off = 0
+    option_coupled = 1
+    option_uncoupled = 2
+    default = 0
+
+
+class RoomTransitionHubMirrors(Toggle):
+    """[Experimental] Include Central Circle <-> Hub and Hub <-> Hub mirrors in the shuffle pool.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    In coupled mode, Hub Mirrors shuffle within their own dedicated hub-mirror pool rather
+    than mixing with ungated field mirrors, and each physical mirror still unlocks via its
+    Hub Connection item. When off (default), hub warp mirrors stay fixed while exits from
+    Hub rooms into each area still randomize when Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Hub Mirrors"
+
+
+class RoomTransitionBosses(Choice):
+    """[Experimental] Control how Boss Arena doors are handled by Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+
+    - keep_with_lobby: Boss doors remain fixed to their boss lobbies (default).
+    - shuffle_bosses: Boss doors shuffle only among the 8 boss arenas.
+    - mix_one_way: Boss doors enter the general one-way transition pool.
+    """
+    display_name = "Experimental: Shuffle Boss Doors"
+    option_keep_with_lobby = 0
+    option_shuffle_bosses = 1
+    option_mix_one_way = 2
+    default = 0
+
+
+class RoomTransitionWarpStars(DefaultOnToggle):
+    """[Experimental] Include one-way Warp Stars in Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Warp Stars"
+
+
+class RoomTransitionCannons(Toggle):
+    """[Experimental] Include Fuse Cannons in Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Fuse Cannons"
+
+
 @dataclass
 class KirbyAmOptions(PerGameCommonOptions):
     """Player configuration schema for Kirby & The Amazing Mirror."""
@@ -617,6 +679,16 @@ class KirbyAmOptions(PerGameCommonOptions):
     ability_randomization_statues: AbilityRandomizationStatues
 
     room_sanity: RoomSanity
+
+    experimental_room_transition_randomization: RoomTransitionRandomization
+
+    experimental_room_transition_hub_mirrors: RoomTransitionHubMirrors
+
+    experimental_room_transition_bosses: RoomTransitionBosses
+
+    experimental_room_transition_warp_stars: RoomTransitionWarpStars
+
+    experimental_room_transition_cannons: RoomTransitionCannons
 
     death_link: KirbyAmDeathLink
 
@@ -689,6 +761,13 @@ OPTION_GROUPS = [
         AbilityRandomizationNoAbilityWeight,
         AbilityRandomizationBossSpawns,
         AbilityRandomizationMinibosses,
+    ]),
+    OptionGroup("Experimental: Room Transition Randomization", [
+        RoomTransitionRandomization,
+        RoomTransitionHubMirrors,
+        RoomTransitionBosses,
+        RoomTransitionWarpStars,
+        RoomTransitionCannons,
     ]),
     OptionGroup("Make the game more interactive", [
         KirbyAmDeathLink,

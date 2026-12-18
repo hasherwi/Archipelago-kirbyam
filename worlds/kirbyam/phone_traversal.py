@@ -470,6 +470,16 @@ def heave_ho_hammer_graphs(area_keys: bool) -> tuple[TraversalGraph, ...]:
     )
 
 
+_VANILLA_COOP_ROOM_EDGES = frozenset({
+    (801, 190),
+    (190, 143),
+    (143, 142),
+    (142, 141),
+    (141, 144),
+    (144, 146),
+})
+
+
 def install_phone_rules(world: Any) -> None:
     """Validate phone shuffle options and attach phone access rules to world regions."""
     from worlds.generic.Rules import add_rule
@@ -478,6 +488,10 @@ def install_phone_rules(world: Any) -> None:
     from .traversal_rules import advanced_traversal_enabled, witness_access_rule
 
     qualified = validate_phone_profile(world, require_policy=True)
+    bundle = getattr(world, "_dynamic_traversal_bundle", None)
+    if qualified and bundle is not None:
+        if not (_VANILLA_COOP_ROOM_EDGES <= bundle.unchanged_room_edges):
+            qualified = False
     values = {name: _value(world, name) for name in _SIGNATURE_OPTIONS}
     world._phone_route_signature = (tuple(values.items()), json.dumps(
         world._enemy_copy_ability_policy, sort_keys=True, separators=(",", ":")))
@@ -502,16 +516,23 @@ def install_phone_rules(world: Any) -> None:
     if qualified:
         dependencies.add(mw.get_region(SOURCE_REGION, player))
     if advanced_traversal_enabled(world):
+        from .traversal_rules import _graph_still_live
+
         hammer_graphs = heave_ho_hammer_graphs(bool(world._area_keys_enabled()))
-        policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
-        hammer_rule = witness_access_rule(
-            world, policy, hammer_graphs, bool(world._ability_gating_enabled()),
-            retries=True, advanced=True, shared_route_items=True,
-        )
-        add_rule(entrance, lambda state: phone_rule(state) or hammer_rule(state))
-        for graph in hammer_graphs:
-            for region_name in graph_access_regions(graph):
-                dependencies.add(mw.get_region(format_region_label(region_name), player))
+        if getattr(world, "_dynamic_traversal_bundle", None) is not None:
+            hammer_graphs = tuple(g for g in hammer_graphs if _graph_still_live(world, g))
+        if hammer_graphs:
+            policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+            hammer_rule = witness_access_rule(
+                world, policy, hammer_graphs, bool(world._ability_gating_enabled()),
+                retries=True, advanced=True, shared_route_items=True,
+            )
+            add_rule(entrance, lambda state: phone_rule(state) or hammer_rule(state))
+            for graph in hammer_graphs:
+                for region_name in graph_access_regions(graph):
+                    dependencies.add(mw.get_region(format_region_label(region_name), player))
+        else:
+            add_rule(entrance, phone_rule)
     else:
         add_rule(entrance, phone_rule)
     for region in sorted(dependencies, key=lambda region: region.name):
