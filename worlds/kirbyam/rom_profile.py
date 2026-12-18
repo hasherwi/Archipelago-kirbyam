@@ -1112,6 +1112,18 @@ def parse_rom_profile(
             table_addr, _ROM_BUS_START, _ROM_BUS_END,
             field=f"rom_tables.{table_key}", align=4,
         )
+    for table_key, align in (
+        ("area_map_text_label_offsets", 2),
+        ("area_map_text_label_counts", 1),
+        ("area_map_text_labels", 4),
+    ):
+        if table_key not in rom_tables:
+            raise ValueError(f"{source}: rom_tables.{table_key} is required")
+        table_addr = parse_hex_int(rom_tables[table_key], field=f"rom_tables.{table_key}")
+        _require_range(
+            table_addr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_tables.{table_key}", align=align,
+        )
     if int(rom_hooks["expected_cannon_launch_callsites"]) <= 0:
         raise ValueError(
             f"{source}: rom_hooks.expected_cannon_launch_callsites must be > 0"

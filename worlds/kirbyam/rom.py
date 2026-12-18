@@ -574,7 +574,7 @@ class KirbyAmPatchExtension(APPatchExtension):
         rom: bytes,
         transitions_file: str,
     ) -> bytes:
-        """Apply randomized room transitions and clear pause-map arrows when enabled."""
+        """Apply randomized room transitions and clear pause-map arrows and AREA-X badges when enabled."""
         try:
             raw = caller.get_file(transitions_file)
         except (KeyError, FileNotFoundError):

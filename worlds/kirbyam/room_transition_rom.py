@@ -21,6 +21,8 @@ _FUSE_CANNON_TYPE = 0x8A
 _RL_COMPRESSION_TYPE = 0x30
 _PAUSE_MAP_CONNECTING_TILE_MIN = 0xA0
 _PAUSE_MAP_AREA_COUNT = 11
+_PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE = 12
+_PAUSE_MAP_TEXT_LABEL_AREA_BADGE_MIN = 2  # 0=BOSS, 1=GOAL, 2..10=AREA-1..AREA-9
 
 
 def decode_gba_rl(rom: bytes | bytearray, offset: int) -> tuple[bytes, int]:
@@ -167,8 +169,37 @@ def _arrival_target_coords(arrival_portal: PortalDef) -> tuple[int, int, int]:
     return arrival_portal.vanilla_dest_native_room, sx, sy
 
 
+def _blank_pause_area_map_area_badges(buf: bytearray, profile: RomProfile) -> None:
+    """Drop AREA-1..AREA-9 destination badges from Pause Area Maps 1..9 while preserving BOSS/GOAL."""
+    offsets_table = profile.table_offset("area_map_text_label_offsets")
+    counts_table = profile.table_offset("area_map_text_label_counts")
+    labels_base = profile.table_offset("area_map_text_labels")
+    offsets = struct.unpack_from(f"<{_PAUSE_MAP_AREA_COUNT}H", buf, offsets_table)
+
+    for area_id in range(1, 10):
+        orig_count = buf[counts_table + area_id]
+        if orig_count == 0:
+            continue
+        slice_start = labels_base + offsets[area_id] * _PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE
+        kept: list[bytes] = []
+        for idx in range(orig_count):
+            entry_off = slice_start + idx * _PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE
+            entry = bytes(buf[entry_off:entry_off + _PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE])
+            label_type = entry[3]
+            if label_type < _PAUSE_MAP_TEXT_LABEL_AREA_BADGE_MIN:
+                kept.append(entry)
+        for idx, entry in enumerate(kept):
+            dest_off = slice_start + idx * _PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE
+            buf[dest_off:dest_off + _PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE] = entry
+        cleared_len = (orig_count - len(kept)) * _PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE
+        if cleared_len > 0:
+            cleared_off = slice_start + len(kept) * _PAUSE_MAP_TEXT_LABEL_ENTRY_SIZE
+            buf[cleared_off:cleared_off + cleared_len] = bytes(cleared_len)
+        buf[counts_table + area_id] = len(kept)
+
+
 def _blank_pause_area_maps(buf: bytearray, profile: RomProfile) -> None:
-    """Erase connecting arrows/lines (>= 0xA0) from Pause Area Maps 1..9 in-place."""
+    """Erase connecting arrows/lines and AREA-X badges from Pause Area Maps 1..9 in-place."""
     offsets_table = profile.table_offset("area_map_tilemap_offsets")
     tilemaps_base = profile.table_offset("area_map_tilemaps")
     offsets = struct.unpack_from(f"<{_PAUSE_MAP_AREA_COUNT}I", buf, offsets_table)
@@ -186,6 +217,8 @@ def _blank_pause_area_maps(buf: bytearray, profile: RomProfile) -> None:
         buf[start:start + len(reencoded)] = reencoded
         if len(reencoded) < consumed_len:
             buf[start + len(reencoded):start + consumed_len] = bytes(consumed_len - len(reencoded))
+
+    _blank_pause_area_map_area_badges(buf, profile)
 
 
 def apply_room_transitions_to_rom(

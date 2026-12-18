@@ -86,6 +86,9 @@ def test_apply_room_transitions_synthetic_rom(region: str) -> None:
     comp_tbl = profile.table_offset("completion_table")
     map_offs_tbl = profile.table_offset("area_map_tilemap_offsets")
     map_base = profile.table_offset("area_map_tilemaps")
+    label_offs_tbl = profile.table_offset("area_map_text_label_offsets")
+    label_cnts_tbl = profile.table_offset("area_map_text_label_counts")
+    label_base = profile.table_offset("area_map_text_labels")
     room_rando_off = profile.extension_offset("room_rando_config")
 
     needed_end = max(
@@ -95,6 +98,8 @@ def test_apply_room_transitions_synthetic_rom(region: str) -> None:
         comp_tbl + 300 * 4,
         map_offs_tbl + 11 * 4,
         map_base + 0x2000,
+        label_cnts_tbl + 11,
+        label_base + 74 * 12,
         room_rando_off + 64,
     )
     buf = bytearray(needed_end)
@@ -123,6 +128,26 @@ def test_apply_room_transitions_synthetic_rom(region: str) -> None:
         buf[cursor:cursor + len(enc)] = enc
         cursor += len(enc) + 4
     struct.pack_into("<11I", buf, map_offs_tbl, *offsets)
+
+    # Text labels: each Area 1..9 has BOSS (0), an AREA-X badge (>=2), and GOAL (1).
+    label_offsets: list[int] = [0]
+    label_counts: list[int] = [0]
+    lbl_idx = 0
+    for aid in range(1, 10):
+        label_offsets.append(lbl_idx)
+        entries = (
+            (0x100 + aid, aid, 0, 0x20 + aid, 0x40),
+            (0x200 + aid, aid, 2 + (aid % 9), 0x60 + aid, 0x80),
+            (0x300 + aid, aid, 1, 0xA0 + aid, 0xC0),
+        )
+        for rec in entries:
+            struct.pack_into("<HBBii", buf, label_base + lbl_idx * 12, *rec)
+            lbl_idx += 1
+        label_counts.append(len(entries))
+    label_offsets.append(lbl_idx)
+    label_counts.append(0)
+    struct.pack_into("<11H", buf, label_offs_tbl, *label_offsets)
+    buf[label_cnts_tbl:label_cnts_tbl + 11] = bytes(label_counts)
 
     def _alloc(size: int) -> int:
         nonlocal cursor
@@ -238,6 +263,13 @@ def test_apply_room_transitions_synthetic_rom(region: str) -> None:
         orig, _ = decode_gba_rl(clean_bytes, map_base + offsets[aid])
         assert all(b < 0xA0 for b in dec)
         assert [b for b in dec if b != 0] == [b for b in orig if 0 < b < 0xA0]
+        assert mutated[label_cnts_tbl + aid] == 2
+        slice_off = label_base + label_offsets[aid] * 12
+        kept0 = struct.unpack_from("<HBBii", mutated, slice_off)
+        kept1 = struct.unpack_from("<HBBii", mutated, slice_off + 12)
+        assert kept0 == (0x100 + aid, aid, 0, 0x20 + aid, 0x40)
+        assert kept1 == (0x300 + aid, aid, 1, 0xA0 + aid, 0xC0)
+        assert mutated[slice_off + 24:slice_off + 36] == bytes(12)
 
 
 def test_patch_extension_no_op_when_disabled() -> None:
