@@ -90,4 +90,26 @@ static inline uint32_t ap_enemy_shuffled_ability_flags(
     return (ability_flags & ~31u) | ability;
 }
 
+#ifndef AP_MASTER_ABILITY_ID
+#define AP_MASTER_ABILITY_ID 26u
+#endif
+#ifndef AP_DARK_MIND_ROOM_MIN
+#define AP_DARK_MIND_ROOM_MIN 909u
+#endif
+#ifndef AP_DARK_MIND_ROOM_MAX
+#define AP_DARK_MIND_ROOM_MAX 919u
+#endif
+#ifndef AP_KIRBY_STRUCT_ROOM_OFFSET
+#define AP_KIRBY_STRUCT_ROOM_OFFSET 0x60u
+#endif
+
+static inline uint8_t ap_is_dark_mind_master_exempt(const void *kirby, uint8_t ability_id) {
+    uint16_t room;
+    if (ability_id != AP_MASTER_ABILITY_ID || kirby == (const void *)0) {
+        return 0u;
+    }
+    room = *(const volatile uint16_t *)((uintptr_t)kirby + AP_KIRBY_STRUCT_ROOM_OFFSET);
+    return (room >= AP_DARK_MIND_ROOM_MIN && room <= AP_DARK_MIND_ROOM_MAX) ? 1u : 0u;
+}
+
 #endif

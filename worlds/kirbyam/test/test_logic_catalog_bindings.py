@@ -213,14 +213,18 @@ def test_invalid_permission_binding_fails_validation(replacement) -> None:
 
 
 def test_ability_unlock_manifest_preserves_public_item_ids_and_labels() -> None:
-    from ..enemy_ability_data import ABILITY_NAME_TO_ID, GATEABLE_ENEMY_COPY_ABILITIES
+    from ..enemy_ability_data import (
+        ABILITY_NAME_TO_ID, ALL_GATEABLE_ABILITIES, GATEABLE_ENEMY_COPY_ABILITIES, OPTIONAL_GATEABLE_ABILITIES,
+    )
     from ..items import ABILITY_UNLOCK_ITEM_ID_BY_NAME, ABILITY_UNLOCK_ITEM_LABEL_BY_NAME
 
-    assert tuple(ABILITY_UNLOCK_ITEM_ID_BY_NAME) == GATEABLE_ENEMY_COPY_ABILITIES
+    assert ALL_GATEABLE_ABILITIES == GATEABLE_ENEMY_COPY_ABILITIES + OPTIONAL_GATEABLE_ABILITIES
+    assert OPTIONAL_GATEABLE_ABILITIES == ("Master",)
+    assert set(ABILITY_UNLOCK_ITEM_ID_BY_NAME) == set(ALL_GATEABLE_ABILITIES)
     assert ABILITY_UNLOCK_ITEM_ID_BY_NAME == {
-        name: 3860100 + ABILITY_NAME_TO_ID[name] for name in GATEABLE_ENEMY_COPY_ABILITIES
+        name: 3860100 + ABILITY_NAME_TO_ID[name] for name in ALL_GATEABLE_ABILITIES
     }
-    assert ABILITY_UNLOCK_ITEM_LABEL_BY_NAME == {name: f"{name} Ability" for name in GATEABLE_ENEMY_COPY_ABILITIES}
+    assert ABILITY_UNLOCK_ITEM_LABEL_BY_NAME == {name: f"{name} Ability" for name in ALL_GATEABLE_ABILITIES}
 
 
 @pytest.mark.parametrize("bad_binding", [None, "NOT_AN_ITEM", "BATTERY", "ABILITY_UNLOCK_FIRE"])

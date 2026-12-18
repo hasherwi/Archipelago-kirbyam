@@ -35,9 +35,9 @@ and separates historical evidence from current-head validation.
    Starting items subsequently come from the server's received-item history,
    including multiplicity; do not manually grant the same starting abilities.
    When both copies are present, Tracker and the current client reject
-   contradictory goal or graph options (for example Room Sanity, Area Keys, or
-   ability gating) rather than disagree about the victory condition, enabled
-   checks, or how to reach them.
+   contradictory goal or graph options (for example Room Sanity, Area Keys,
+   ability gating, or `gate_master_ability`) rather than disagree about the
+   victory condition, enabled checks, or how to reach them.
 
 The current Kirby release has a fixed entrance topology. Area Keys, Hub
 Connections, RoomSanity, enemy-source assignments and goal options change access

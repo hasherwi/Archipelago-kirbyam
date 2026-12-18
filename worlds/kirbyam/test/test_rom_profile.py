@@ -611,6 +611,7 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     from .. import amnesia
     assert amnesia.AMNESIA_ROM_MARKER_OFFSET == p.extension_offset("amnesia_info")
     assert p.transport_addr("amnesia_state") == 0x0203B540
+    assert rom.MASTER_GATE_INFO_ROM_OFFSET == p.extension_offset("master_gate_info")
 
     assert retain_ability.RETAIN_ABILITY_CONFIG_ROM_OFFSET == p.extension_offset(
         "retain_ability_config"

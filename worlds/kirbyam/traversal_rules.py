@@ -484,7 +484,11 @@ def install_extra_traversal_rules(world: Any) -> None:
         _install_unbacked_extra_rules(world, "bomb_733_yellow", "MINOR_CHEST_SPRAY_PAINT_02")
         return
     policy = SourcePolicy.for_world(world, raw)
-    gating = world._ability_gating_enabled()
+    gating = (
+        world._any_ability_gating_enabled()
+        if hasattr(world, "_any_ability_gating_enabled")
+        else world._ability_gating_enabled()
+    )
     active_contracts = frozenset(name for name, enabled in (
         (conditional_routes.CANDY_FUSE.CONTRACT, getattr(world, "_candy912_linked_west_fuse", False)),
         (Room16TimerContract.CONTRACT, Room16TimerContract.enabled(policy)),

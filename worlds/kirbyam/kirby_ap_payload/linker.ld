@@ -116,6 +116,8 @@ SECTIONS
     KEEP(*(.apabilitydecayconfig))
     . = AP_EXT_AMNESIA_INFO_OFF;
     KEEP(*(.apamnesiainfo))
+    . = AP_EXT_MASTER_GATE_INFO_OFF;
+    KEEP(*(.apmastergateinfo))
   }
 }
 

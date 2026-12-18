@@ -346,10 +346,19 @@ def _apply_relocated_token(
 
 def _initial_ability_gate_mask(world: "KirbyAmWorld") -> int:
     """Return the seed's gateable ability-ID mask, or zero when gating is off."""
-    if not bool(world.options.ability_gating.value):
-        return 0
+    if hasattr(world, "_active_gateable_abilities"):
+        return runtime_ability_mask(world._active_gateable_abilities())
 
-    return runtime_ability_mask(getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
+    gating_opt = getattr(getattr(world, "options", None), "ability_gating", True)
+    gating = bool(getattr(gating_opt, "value", gating_opt))
+    master_opt = getattr(getattr(world, "options", None), "gate_master_ability", False)
+    gate_master = bool(getattr(master_opt, "value", master_opt))
+    names: tuple[str, ...] = (GATEABLE_ENEMY_COPY_ABILITIES if gating else ()) + (("Master",) if gate_master else ())
+    return runtime_ability_mask(names)
+
+
+MASTER_GATE_INFO_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("master_gate_info")
+MASTER_GATE_INFO_MARKER = b"APM1"
 
 
 @dataclass(frozen=True)
@@ -429,6 +438,11 @@ _BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
         offset_for_profile=lambda profile: profile.extension_offset("ability_decay_config"),
         expected=ABILITY_DECAY_CONFIG_OFF,
         error_message="Ability Decay config marker missing from base patch; rebuild the base patch",
+    ),
+    "master_gate_info": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("master_gate_info"),
+        expected=MASTER_GATE_INFO_MARKER,
+        error_message="Master Ability gate marker missing from base patch; rebuild the base patch",
     ),
 }
 
@@ -584,6 +598,11 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "ability_decay")
 
     @staticmethod
+    def validate_master_gate_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Master Ability gate ABI."""
+        return _validate_base_abi(rom, "master_gate_info")
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
@@ -711,6 +730,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_battery_capacity_base", []),
         ("validate_player_palette_base", []),
         ("validate_ability_decay_base", []),
+        ("validate_master_gate_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),

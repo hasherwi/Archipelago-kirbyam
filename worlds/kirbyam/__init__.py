@@ -65,6 +65,7 @@ from .groups import ITEM_GROUPS, LOCATION_GROUPS, resolve_item_group
 from .health import HealthRange, MAXIMUM_HEALTH_DEFAULT, MINIMUM_HEALTH_DEFAULT, resolve_health_range
 from .item_pool_policy import ITEM_POOL_POLICY, trap_slots
 from .items import (
+    ABILITY_UNLOCK_ITEM_ID_BY_NAME,
     ABILITY_UNLOCK_ITEM_LABEL_BY_NAME,
     KirbyAmItem,
     capture_pool_plando,
@@ -365,6 +366,22 @@ class KirbyAmWorld(World):
             return True
         return bool(value)
 
+    def _gate_master_ability_enabled(self) -> bool:
+        option = getattr(getattr(self, "options", None), "gate_master_ability", None)
+        value = getattr(option, "value", option)
+        return bool(value) if value is not None else False
+
+    def _active_gateable_abilities(self) -> tuple[str, ...]:
+        if (seed := getattr(self, "_seed_gateable_abilities", None)) is not None:
+            return tuple(seed)
+        abilities: list[str] = list(GATEABLE_ENEMY_COPY_ABILITIES) if self._ability_gating_enabled() else []
+        if self._gate_master_ability_enabled():
+            abilities.append("Master")
+        return tuple(abilities)
+
+    def _any_ability_gating_enabled(self) -> bool:
+        return bool(self._active_gateable_abilities())
+
     def _trap_fill_percentage(self) -> int:
         option = getattr(getattr(self, "options", None), "trap_fill_percentage", None)
         value = getattr(option, "value", option)
@@ -566,13 +583,20 @@ class KirbyAmWorld(World):
         count = self.options.random_starting_abilities.value
         if not count:
             return []
-        if not self._ability_gating_enabled():
-            raise OptionError(f"KirbyAM ({self.player_name}): random_starting_abilities requires ability_gating.")
+        if not self._any_ability_gating_enabled():
+            raise OptionError(
+                f"KirbyAM ({self.player_name}): random_starting_abilities requires "
+                "ability_gating or gate_master_ability."
+            )
         reserved = {name for name, quantity in self.options.start_inventory.value.items() if quantity > 0}
         from_pool = getattr(getattr(self.options, "start_inventory_from_pool", None), "value", {})
         reserved.update(name for name, quantity in from_pool.items() if quantity > 0)
         reserved.update(raw_pool_plando_requests(self.options.plando_items.value))
-        candidates = [label for label in ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.values() if label not in reserved]
+        candidates = [
+            ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name]
+            for name in self._active_gateable_abilities()
+            if ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name] not in reserved
+        ]
         if count > len(candidates):
             raise OptionError(
                 f"KirbyAM ({self.player_name}): random_starting_abilities requests {count}, "
@@ -1124,13 +1148,25 @@ class KirbyAmWorld(World):
                 non_filler_item_codes = [
                     code for code in non_filler_item_codes if code not in ITEM_POOL_POLICY.pool_exclusions["always"]
                 ]
-                # A reconstructed seed retains its original gate catalog.
-                if (seed_gateable := getattr(self, "_seed_gateable_abilities", None)) is not None:
-                    seed_unlocks = {ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name] for name in seed_gateable}
-                    non_filler_item_codes = [
-                        code for code in non_filler_item_codes
-                        if "Abilities" not in kirby_data.items[code].tags or self.item_id_to_name[code] in seed_unlocks
-                    ]
+                active_ability_unlock_codes = {
+                    ABILITY_UNLOCK_ITEM_ID_BY_NAME[name] for name in self._active_gateable_abilities()
+                }
+                excluded_ability_count = sum(
+                    1
+                    for code in non_filler_item_codes
+                    if "Abilities" in kirby_data.items[code].tags and code not in active_ability_unlock_codes
+                )
+                non_filler_item_codes = [
+                    code
+                    for code in non_filler_item_codes
+                    if "Abilities" not in kirby_data.items[code].tags or code in active_ability_unlock_codes
+                ]
+                if not self._ability_gating_enabled():
+                    logger.info(
+                        "[P%s] ability_gating: removed %s ability unlock item(s) from non-filler pool",
+                        self.player,
+                        excluded_ability_count,
+                    )
                 if not self._area_keys_enabled():
                     excluded_key_codes = ITEM_POOL_POLICY.pool_exclusions["area_keys_off"]
                     non_filler_item_codes = [code for code in non_filler_item_codes if code not in excluded_key_codes]
@@ -1140,20 +1176,6 @@ class KirbyAmWorld(World):
                         code for code in non_filler_item_codes
                         if code not in COMBINED_HUB_CONNECTION_EXCLUDED_ITEM_IDS
                     ]
-
-                if not self._ability_gating_enabled():
-                    excluded_ability_codes = ITEM_POOL_POLICY.pool_exclusions["ability_gating_off"]
-                    excluded_ability_count = sum(
-                        1 for code in non_filler_item_codes if code in excluded_ability_codes
-                    )
-                    non_filler_item_codes = [
-                        code for code in non_filler_item_codes if code not in excluded_ability_codes
-                    ]
-                    logger.info(
-                        "[P%s] ability_gating: removed %s ability unlock item(s) from non-filler pool",
-                        self.player,
-                        excluded_ability_count,
-                    )
 
                 non_filler_item_codes = [
                     code for code in non_filler_item_codes if code != PROGRESSIVE_CELL_BATTERY_ITEM_ID
@@ -1763,7 +1785,9 @@ class KirbyAmWorld(World):
             if "CoreLandmark" in location.tags
         )
         ability_gating_enabled = self._ability_gating_enabled()
+        gate_master_enabled = self._gate_master_ability_enabled()
         slot_data["ability_gating"] = ability_gating_enabled
+        slot_data["gate_master_ability"] = gate_master_enabled
         policy = getattr(self, "_enemy_copy_ability_policy", None)
         assert policy is not None, (
             "Enemy copy ability policy must be initialized before fill_slot_data is called."
@@ -1780,12 +1804,7 @@ class KirbyAmWorld(World):
         slot_data["stake_breaking_abilities"] = list(get_stake_breaking_abilities())
         slot_data["stake_gated_transitions"] = list(get_stake_gated_transition_entrance_names())
 
-        if ability_gating_enabled:
-            slot_data["ability_gateable_abilities"] = list(
-                getattr(self, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES)
-            )
-        else:
-            slot_data["ability_gateable_abilities"] = []
+        slot_data["ability_gateable_abilities"] = list(self._active_gateable_abilities())
         # Ownership is represented even when gates are disabled; it never equips.
         slot_data["ability_unlock_items"] = dict(sorted(ABILITY_UNLOCK_ITEM_LABEL_BY_NAME.items()))
 

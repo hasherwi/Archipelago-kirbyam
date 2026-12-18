@@ -253,6 +253,7 @@ class ClientPollState:
     starting_kirby_color_logged_signature: tuple[int, str] | None = None
     starting_kirby_color_revalidate_counter: int = 0
     player_palette_rom_confirmed: bool | None = None
+    master_gate_rom_confirmed: bool | None = None
     color_trigger_prev_hp: int | None = None
     color_trigger_was_dead: bool = False
     last_challenge_runtime_config_signature: tuple[int, int] | None = None
@@ -320,6 +321,7 @@ class ClientPollState:
         self.starting_kirby_color_logged_signature = None
         self.starting_kirby_color_revalidate_counter = 0
         self.player_palette_rom_confirmed = None
+        self.master_gate_rom_confirmed = None
         self.color_trigger_prev_hp = None
         self.color_trigger_was_dead = False
         self.last_challenge_runtime_config_signature = None

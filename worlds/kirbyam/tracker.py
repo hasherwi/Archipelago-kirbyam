@@ -55,6 +55,7 @@ SLOT_OPTION_NAMES = (
     "starting_kirby_color",
     "no_extra_lives",
     "ability_gating",
+    "gate_master_ability",
     "advanced_logic",
     "enable_traps",
     "trap_fill_percentage",
@@ -94,6 +95,7 @@ _ROOM_TRANSITION_OPTION_NAMES = (
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
 # Retained optional for schema-3 seeds generated before these options were added.
 _OPTIONAL_TRACKER_OPTIONS = {
+    "gate_master_ability",
     "random_starting_abilities",
     "retain_ability_on_hit",
     "damage_link",
@@ -145,6 +147,18 @@ def validate_tracker_option_binding(
         if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
             raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
+    if "gate_master_ability" in slot_data or "gate_master_ability" in options:
+        if not _matches_slot_option(
+            "gate_master_ability",
+            slot_data.get("gate_master_ability", False),
+            options.get("gate_master_ability", 0),
+            tracker=True,
+        ):
+            raise ValueError(
+                "Invalid Kirby tracker gate_master_ability: it must match the generated slot option. "
+                "Use the matching KirbyAM APWorld and regenerate the seed if needed."
+            )
+
     if "item_sanity" in slot_data or "item_sanity" in options:
         if not _matches_slot_option(
             "item_sanity",
@@ -260,7 +274,8 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         gateable_items = {ABILITY_UNLOCK_ITEM_LABEL_BY_NAME[name] for name in resolve_slot_gateable_abilities(
             slot_data.get("ability_gateable_abilities"))}
         inventory = tracker["precollected_items"]
-        if (not options["ability_gating"] or not set(selected) <= gateable_items
+        if (not (options["ability_gating"] or options.get("gate_master_ability", False))
+                or not set(selected) <= gateable_items
                 or any(type(inventory.get(name)) is not int or inventory[name] != 1 for name in selected)):
             raise ValueError("Kirby tracker random starting unlocks do not match the seed's starting inventory.")
     if options["random_starting_mirror"]:

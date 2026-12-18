@@ -100,9 +100,11 @@
     }
   },
   "Master": {
+    "unlock_item": "ABILITY_UNLOCK_MASTER",
     "runtime_ability_id": 26,
     "enemy_copy_allowed": false,
-    "safe_to_gate": false
+    "safe_to_gate": false,
+    "optional_gate": true
   },
   "Mini": {
     "unlock_item": "ABILITY_UNLOCK_MINI",

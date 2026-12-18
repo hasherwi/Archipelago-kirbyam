@@ -16,6 +16,7 @@ def test_items_projection_accepts_lf_and_crlf_only():
                 raw.replace(b'3860301', b'3860304'),
                 raw.replace(b'3860302', b'3860304'),
                 raw.replace(b'3860303', b'3860304'),
+                raw.replace(b'3860126', b'3860127'),
                 raw.replace(b'3860416', b'3860417'),
                 raw.replace(b'3860056', b'3860057'),
                 raw.replace(b'3860111', b'3860112'),

@@ -43,6 +43,7 @@ from ..reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_O
 from ..rom import (
     AREA_KEYS_CONFIG_ON, AREA_KEYS_CONFIG_ROM_OFFSET, ENEMY_HEALTH_MULTIPLIER_FILE,
     HEALTH_INITIAL_ROM_OFFSET, KirbyAmPatchExtension, KirbyAmProcedurePatch,
+    MASTER_GATE_INFO_MARKER, MASTER_GATE_INFO_ROM_OFFSET,
     ROOM_TRANSITIONS_FILE, ROOM_VISIT_ART_CONFIG_ROM_OFFSET, ROOM_VISIT_ART_CORE_ONLY,
 )
 from ..room_transition_rom import ROOM_RANDO_CONFIG_OFF, ROOM_RANDO_CONFIG_ROM_OFFSET
@@ -78,6 +79,7 @@ def synthetic_post_base() -> bytes:
             BATTERY_CAPACITY_CONFIG_ROM_OFFSET + BATTERY_CAPACITY_CONFIG_SIZE,
             PLAYER_PALETTE_TABLE_ROM_OFFSET + PLAYER_PALETTE_TABLE_SIZE,
             ABILITY_DECAY_CONFIG_ROM_OFFSET + ABILITY_DECAY_CONFIG_SIZE,
+            MASTER_GATE_INFO_ROM_OFFSET + len(MASTER_GATE_INFO_MARKER),
         )
     )
     buffer[:len(_SYNTHETIC_USA_HEADER)] = _SYNTHETIC_USA_HEADER
@@ -104,6 +106,9 @@ def synthetic_post_base() -> bytes:
     buffer[
         ABILITY_DECAY_CONFIG_ROM_OFFSET:ABILITY_DECAY_CONFIG_ROM_OFFSET + ABILITY_DECAY_CONFIG_SIZE
     ] = ABILITY_DECAY_CONFIG_OFF
+    buffer[
+        MASTER_GATE_INFO_ROM_OFFSET:MASTER_GATE_INFO_ROM_OFFSET + len(MASTER_GATE_INFO_MARKER)
+    ] = MASTER_GATE_INFO_MARKER
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -221,6 +226,19 @@ def test_player_palette_base_guard_rejects_stale_or_corrupt_table(synthetic_post
             KirbyAmPatchExtension.validate_player_palette_base(patch, bytes(malformed))
 
 
+def test_master_gate_base_guard_rejects_stale_or_corrupt_marker(synthetic_post_base: bytes) -> None:
+    offset = MASTER_GATE_INFO_ROM_OFFSET
+    patch = KirbyAmProcedurePatch()
+    assert KirbyAmPatchExtension.validate_master_gate_base(patch, synthetic_post_base) is synthetic_post_base
+    steps = KirbyAmProcedurePatch.procedure
+    assert steps.index(("validate_master_gate_base", [])) < steps.index(("apply_tokens", ["token_data.bin"]))
+    for bad_bytes in (b"\x00" * 4, b"APM0", b"XXXX"):
+        malformed = bytearray(synthetic_post_base)
+        malformed[offset:offset + len(MASTER_GATE_INFO_MARKER)] = bad_bytes
+        with pytest.raises(ValueError, match="Master Ability gate marker missing"):
+            KirbyAmPatchExtension.validate_master_gate_base(patch, bytes(malformed))
+
+
 def _write_archive(patch: KirbyAmProcedurePatch, tmp_path: Path) -> Path:
     patch.write_file("token_data.bin", patch.get_token_binary())
     archive = tmp_path / "synthetic.apkirbyam"
@@ -265,6 +283,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_battery_capacity_base", []),
                 ("validate_player_palette_base", []),
                 ("validate_ability_decay_base", []),
+                ("validate_master_gate_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
                 *HISTORICAL_PROCEDURE[5:],

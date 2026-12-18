@@ -184,7 +184,7 @@ def test_enabled_key_cannot_disappear_in_raw_schema(guard: list[str] | None) -> 
 
 def test_master_does_not_enter_pool_permissions_or_other_targets() -> None:
     assert 'Master' not in GATEABLE_ENEMY_COPY_ABILITIES
-    assert not any('Master' in item.label for item in data.items.values())
+    assert data.items[3860126].label == 'Master Ability'
     rows = traversal_rules.extra_traversal_targets()
     new_rows = [row['id'] for row in rows if any(
         source.source_key == CENTRAL_MASTER_SOURCE

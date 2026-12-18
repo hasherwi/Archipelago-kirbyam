@@ -192,8 +192,12 @@ class SourcePolicy:
     @classmethod
     def for_world(cls, world: Any, policy: dict[str, Any]) -> SourcePolicy:
         """Construct a ``SourcePolicy`` bound to *world*'s statue toggle and gateable abilities."""
+        if hasattr(world, "_active_gateable_abilities"):
+            gateable = world._active_gateable_abilities()
+        else:
+            gateable = getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES)
         return cls(policy, bool(world.options.ability_randomization_statues.value),
-                   gateable_abilities=getattr(world, "_seed_gateable_abilities", GATEABLE_ENEMY_COPY_ABILITIES))
+                   gateable_abilities=gateable)
 
     def grant(self, key: str, permitted: Callable[[str], bool],
               native_grants: tuple[str, ...] = (), *, native_room: int | None = None) -> Grant:
@@ -201,6 +205,8 @@ class SourcePolicy:
         if key == CENTRAL_MASTER_SOURCE:
             # Conditional output only. Physical Normal contact and availability
             # are enforced by the bounded witness, not ordinary permission RNG.
+            if "Master" in self.gateable_abilities and not permitted("Master"):
+                return Grant(frozenset())
             return Grant(frozenset({"Master"}))
         if key in _STATUE_DEFAULTS:
             address, native_name = _STATUE_DEFAULTS[key]

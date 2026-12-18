@@ -215,7 +215,8 @@ def test_evidence_binds_current_graph_and_exact_owned_items(keys: bool) -> None:
     assert graph_items(graph) == owned
     for label, item_id in zip((RAINBOW_WEST_HUB, CARROT_HUB, CARROT_KEY), h['carrier_item_ids']):
         assert next(item for item in data.items.values() if item.label == label).item_id == item_id
-    assert 'Master Ability' not in {item.label for item in data.items.values()}
+    assert data.items[3860126].label == 'Master Ability'
+    assert 'Master Ability' not in owned
     assert graph.evaluate(policy(2, weight=100), owned, True).reaches('bomb_719_master:left_door')
     for missing in owned:
         assert not graph.evaluate(policy(2, weight=100), owned - {missing}, True).reaches('bomb_719_master:left_door')
