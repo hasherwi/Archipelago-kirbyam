@@ -661,6 +661,15 @@ class ItemSanity(Toggle):
     default = 0
 
 
+class MinibossChecks(Toggle):
+    """Adds an Archipelago check for defeating each of the 34 eligible Adventure
+    mini-boss encounters (including the 12 in Goal Rooms). Defeat is tracked per
+    encounter room rather than globally by mini-boss species. Off by default.
+    """
+    display_name = "Mini-Boss Checks"
+    default = 0
+
+
 class AdvancedLogic(Toggle):
     """Off by default. When enabled, generation can require these verified routes:
     - Using Crash or Magic to clear an obstacle.
@@ -864,6 +873,7 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     room_sanity: RoomSanity
     item_sanity: ItemSanity
+    miniboss_checks: MinibossChecks
 
     experimental_room_transition_randomization: RoomTransitionRandomization
 
@@ -931,6 +941,7 @@ OPTION_GROUPS = [
     OptionGroup("Make the game longer", [
         RoomSanity,
         ItemSanity,
+        MinibossChecks,
     ]),
     OptionGroup("Make the game harder", [
         AdvancedLogic,

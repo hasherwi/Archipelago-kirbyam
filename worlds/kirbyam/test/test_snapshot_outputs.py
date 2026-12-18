@@ -91,6 +91,7 @@ def _build_representative_slot_data() -> dict[str, object]:
         "ability_randomization_statues": False,
         "room_sanity": False,
         "item_sanity": False,
+        "miniboss_checks": False,
         "combine_area_keys_and_hub_connections": False,
         "ability_decay_mode": 0,
         "ability_decay_timer": 60,

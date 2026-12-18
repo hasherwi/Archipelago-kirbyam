@@ -449,6 +449,7 @@ class LocationCategory(IntEnum):
     LEVER = 16
     GOAL_GAME = 17
     GROUND_ITEM = 18
+    MINIBOSS_DEFEAT = 19
 
 
 class ItemData(NamedTuple):
@@ -750,6 +751,30 @@ def _load_locations_into(catalog: KirbyAmData, authored_rooms: dict[str, Any]) -
             category=LocationCategory.GROUND_ITEM,
             tags=frozenset({"GroundItem"}),
             source_rom_offset=int(entry["us_rom_offset"], 16),
+        )
+
+    miniboss_manifest = load_json_data("miniboss_manifest.json")
+    if not isinstance(miniboss_manifest, dict):
+        raise ValueError("miniboss_manifest.json must contain a JSON object")
+    miniboss_entries = miniboss_manifest.get("entries")
+    if not isinstance(miniboss_entries, list) or not miniboss_entries:
+        raise ValueError("miniboss_manifest.json must contain a nonempty 'entries' list")
+    for entry in miniboss_entries:
+        loc_key = entry["location_key"]
+        if loc_key in catalog.locations:
+            raise ValueError(f"Duplicate miniboss location key {loc_key!r}")
+        tags = {"Miniboss"}
+        if entry.get("is_goal_room"):
+            tags.add("GoalRoom")
+        catalog.locations[loc_key] = LocationData(
+            name=loc_key,
+            label=entry["label"],
+            parent_region=entry["parent_region"],
+            default_item=None,
+            bit_index=int(entry["bit_index"]),
+            location_id=int(entry["location_id"]),
+            category=LocationCategory.MINIBOSS_DEFEAT,
+            tags=frozenset(tags),
         )
     return locations_json
 

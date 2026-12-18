@@ -1001,7 +1001,7 @@ class KirbyAmWorld(World):
                     LocationCategory.VITALITY_CHEST, LocationCategory.SOUND_PLAYER_CHEST,
                     LocationCategory.HUB_SWITCH, LocationCategory.LEVER, LocationCategory.MINOR_CHEST,
                     LocationCategory.ROOM_SANITY, LocationCategory.AREA_VISIT, LocationCategory.GOAL_GAME,
-                    LocationCategory.GROUND_ITEM,
+                    LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT,
                 )
             }
             location_by_key: dict[str, KirbyAmLocation] = {}

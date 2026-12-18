@@ -132,6 +132,7 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             longer_section = content.split("# Make the game longer #", 1)[1].split("# Make the game harder #", 1)[0]
             assert "room_sanity:" in longer_section
             assert "item_sanity:" in longer_section
+            assert "miniboss_checks:" in longer_section
 
             harder_section = (
                 content.split("# Make the game harder #", 1)[1].split("# Make the game more random #", 1)[0]
@@ -192,6 +193,7 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         ItemSanity,
         KirbyAmDeathLink,
         KnockbackLink,
+        MinibossChecks,
         OPTION_GROUPS,
         RequireDarkMind,
         RequiredAreaBosses,
@@ -236,7 +238,11 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         ("energy_link", EnergyLink),
         ("knockback_link", KnockbackLink),
     ]
-    assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity), ("item_sanity", ItemSanity)]
+    assert list(groups["Make the game longer"].items()) == [
+        ("room_sanity", RoomSanity),
+        ("item_sanity", ItemSanity),
+        ("miniboss_checks", MinibossChecks),
+    ]
     assert [(k, v.__name__) for k, v in groups["Cosmetics"].items()] == [
         ("starting_kirby_color", "StartingKirbyColor"),
         ("user_provided_color", "UserProvidedColor"),

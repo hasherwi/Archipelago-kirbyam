@@ -28,6 +28,7 @@ def _populate_region(
     room_sanity: bool,
     enable_minor_chests: bool,
     item_sanity: bool,
+    miniboss_checks: bool,
     bosses_are_events: bool,
 ) -> None:
     # Populate real checks before event locations so event source_check lookups always resolve.
@@ -38,6 +39,7 @@ def _populate_region(
             room_sanity=room_sanity,
             minor_chests=enable_minor_chests,
             item_sanity=item_sanity,
+            miniboss_checks=miniboss_checks,
         ):
             continue
         is_event_location = (
@@ -85,6 +87,7 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
     enable_minor_chests = bool(getattr(world, "ENABLE_MINOR_CHESTS", False))
     room_sanity = bool(world.options.room_sanity.value)
     item_sanity = bool(getattr(getattr(world.options, "item_sanity", None), "value", False))
+    miniboss_checks = bool(getattr(getattr(world.options, "miniboss_checks", None), "value", False))
     goal_value = getattr(getattr(world.options, "goal", None), "value", None)
     require_dark_mind = getattr(getattr(world.options, "require_dark_mind", None), "value", True)
     bosses_are_events = area_boss_dark_mind_mode(
@@ -102,6 +105,7 @@ def create_regions(world: "KirbyAmWorld") -> dict[str, Region]:
             room_sanity=room_sanity,
             enable_minor_chests=enable_minor_chests,
             item_sanity=item_sanity,
+            miniboss_checks=miniboss_checks,
             bosses_are_events=bosses_are_events,
         )
         regions[region_label] = region

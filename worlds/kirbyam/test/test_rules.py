@@ -887,7 +887,10 @@ def test_logical_exit_overrides_route_to_synthetic_subregions() -> None:
         "SOUND_PLAYER_CHEST",
         "ROOM_SANITY_9_CHEST_1",
     ]
-    assert kirby_data.regions[room_9_chest_2_from_9_09].locations == ["VITALITY_CHEST_CANDY_CONSTELLATION"]
+    assert [
+        k for k in kirby_data.regions[room_9_chest_2_from_9_09].locations
+        if kirby_data.locations[k].category != LocationCategory.MINIBOSS_DEFEAT
+    ] == ["VITALITY_CHEST_CANDY_CONSTELLATION"]
     assert traversal_exits(room_8_07_from_8_04) == ["REGION_RADISH_RUINS/ROOM_8_04"]
     assert traversal_exits(room_8_07_from_8_09) == ["REGION_RADISH_RUINS/ROOM_8_08"]
     assert traversal_exits(room_8_09_from_8_06) == [
@@ -908,7 +911,7 @@ def test_logical_exit_overrides_route_to_synthetic_subregions() -> None:
     assert kirby_data.regions["REGION_OLIVE_OCEAN/ROOM_6_05__ROOM_CHECK"].locations == ["ROOM_SANITY_6_05"]
     assert [
         k for k in kirby_data.regions[room_6_05_from_6_04_or_6_06].locations
-        if kirby_data.locations[k].category != LocationCategory.GROUND_ITEM
+        if kirby_data.locations[k].category not in {LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT}
     ] == []
 
 

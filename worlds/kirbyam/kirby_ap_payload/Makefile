@@ -54,7 +54,7 @@ profile-headers: $(PROFILE_GEN_DEPS)
 
 $(GENERATED_PROFILE_FILES): | profile-headers
 
-payload.elf: ap_payload.o ap_hook.o color_payload.o copy_room.o goal_game.o phone.o battery.o battery_hook.o fileselect.o candy912_fuse.o retain_ability.o ground_item.o ability_decay.o amnesia.o linker.ld generated_rom_layout.ld
+payload.elf: ap_payload.o ap_hook.o color_payload.o copy_room.o goal_game.o phone.o battery.o battery_hook.o fileselect.o candy912_fuse.o retain_ability.o ground_item.o ability_decay.o amnesia.o miniboss.o linker.ld generated_rom_layout.ld
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.o,$^) -lgcc
 
 ap_payload.o: ap_payload.c generated_rom_symbols.h generated_minor_chests.inc ground_item.h ground_item_runtime_logic.h title_badge_runtime_logic.h random_teleport_runtime_logic.h boss_shard_art_runtime.h reward_art.h shard_award_runtime.h trap_reward_art.h reward_art_config.h visit_reward_art_runtime.h generated_visit_reward_art_rooms.inc chest_reward_art.h chest_reward_art_runtime.h receipt_sound_runtime.h receipt_visual_runtime.h goal_game_runtime_logic.h copy_room.h phone.h battery.h battery_runtime_logic.h area_key_objects.inc statue_runtime_logic.h statue_art_runtime.h statue_logo.h minor_chest_runtime_logic.h lever_runtime_logic.h vitality_runtime_logic.h hub_connection_runtime_logic.h hub_save_logic.h area_boss_goal_runtime_logic.h generated_hub_switch_tables.inc color_runtime_logic.h color_tables.h enemy_runtime_logic.h candy_runtime_logic.h transition_runtime_logic.h transition_route_logic.h room_rando_runtime_logic.h ability_decay.h ability_decay_runtime_logic.h amnesia.h amnesia_runtime_logic.h dark_mind_eye_skip_runtime_logic.h
@@ -78,7 +78,7 @@ color_payload.o: color_payload.c generated_rom_symbols.h color_runtime_logic.h c
 color_payload.bin: payload.elf
 	$(OBJCOPY) -O binary --only-section=.apcolors $< $@
 
-copy_room.o: copy_room.c generated_rom_symbols.h copy_room.h battery.h battery_runtime_logic.h phone.h
+copy_room.o: copy_room.c generated_rom_symbols.h copy_room.h battery.h battery_runtime_logic.h phone.h miniboss_runtime_logic.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 phone.o: phone.c generated_rom_symbols.h phone.h phone_runtime_logic.h copy_room.h
@@ -109,4 +109,7 @@ ability_decay.o: ability_decay.c ability_decay.h ability_decay_runtime_logic.h c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 amnesia.o: amnesia.c amnesia.h amnesia_runtime_logic.h ability_decay.h ability_decay_runtime_logic.h copy_room.h generated_rom_symbols.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+miniboss.o: miniboss.c miniboss_runtime_logic.h copy_room.h reward_art.h reward_art_config.h generated_rom_symbols.h
 	$(CC) $(CFLAGS) -c -o $@ $<

@@ -120,6 +120,17 @@ ap_on_cannon_launch_entry:
 
 .section .text.ap_transition_entries,"ax",%progbits
 .balign 4
+.global ap_miniboss_defeat_entry
+.type ap_miniboss_defeat_entry, %function
+.thumb_func
+ap_miniboss_defeat_entry:
+    ldr  r3, 1f
+    bx   r3
+1:  .word ap_on_miniboss_defeat
+.size ap_miniboss_defeat_entry, .-ap_miniboss_defeat_entry
+
+.section .text.ap_transition_entries,"ax",%progbits
+.balign 4
 .global ap_area_spawn_level_entry
 .type ap_area_spawn_level_entry, %function
 .thumb_func

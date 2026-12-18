@@ -2,6 +2,7 @@
 #include "copy_room.h"
 #include "battery.h"
 #include "perf_cache.h"
+#include "miniboss_runtime_logic.h"
 #define U32(a) (*(volatile uint32_t *)(a))
 #define U16(a) (*(volatile uint16_t *)(a))
 #define U8(a) (*(volatile uint8_t *)(a))
@@ -17,6 +18,9 @@
 #define KIRBY KIRBY_EWRAM_KIRBYS
 #define INCOMING_FLAG U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x04u)
 #define INCOMING_ITEM U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x08u)
+/* WORLD words 16..17 persist optional Mini-Boss Defeat Checks (bits 0..33) in SRAM. */
+#define MINIBOSS_FLAGS_LO U32(KIRBY_EWRAM_WORLD_PROPS_MINIBOSS_FLAGS)
+#define MINIBOSS_FLAGS_HI U32(KIRBY_EWRAM_WORLD_PROPS_MINIBOSS_FLAGS + 4u)
 #define WORD18 U32(KIRBY_EWRAM_WORLD_PROPS_COPY_ROOM_WORD)
 /* WORLD word 19 persists Progressive Cell Battery upgrades (0..3) in SRAM. */
 #define BATTERY_CAP_WORD U32(KIRBY_EWRAM_WORLD_PROPS_COPY_ROOM_WORD + 4u)
@@ -223,6 +227,8 @@ AP_COPY_EXT void ap_copy_room_start(uint8_t humans, uint8_t local, const uint16_
         RECORD[4]=0u;
         PROGRESS=0u; /* Old/foreign ownership must not bind to the new token. */
         BATTERY_CAP_WORD=0u;
+        MINIBOSS_FLAGS_LO=0u;
+        MINIBOSS_FLAGS_HI=0u;
         for (uint32_t i=0u; i<4u; ++i) RECORD[i]=AUTH[i];
         RECORD[4]=AP_COPY_TAG;
         CTX->dirty=1u;
@@ -285,6 +291,19 @@ AP_COPY_EXT uint8_t ap_copy_room_complete_goal(uint32_t bit) {
     flag = 1u << (bit + 2u);
     if (RECORD[4] & flag) return 0u;
     RECORD[4] |= flag;
+    CTX->dirty = 1u;
+    CTX->retry = 0u;
+    return 1u;
+}
+
+AP_V11_EXT uint8_t ap_copy_room_complete_miniboss(uint32_t bit) {
+    uint32_t lo, hi;
+    if (bit >= AP_MINIBOSS_COUNT || !ap_copy_room_epoch() || CTX->slot > 2u) return 0u;
+    lo = MINIBOSS_FLAGS_LO;
+    hi = MINIBOSS_FLAGS_HI;
+    if (!ap_miniboss_record_bit(&lo, &hi, (uint16_t)CTX->slot, bit)) return 0u;
+    MINIBOSS_FLAGS_LO = lo;
+    MINIBOSS_FLAGS_HI = hi;
     CTX->dirty = 1u;
     CTX->retry = 0u;
     return 1u;

@@ -58,7 +58,8 @@
       "ability_decay_config": "0x0901F500",
       "amnesia_info": "0x0901F510",
       "master_gate_info": "0x0901F520",
-      "dark_mind_eye_skip_config": "0x0901F530"
+      "dark_mind_eye_skip_config": "0x0901F530",
+      "miniboss_config": "0x0901F540"
     }
   },
   "ram_transport": {
@@ -95,6 +96,7 @@
       "viewport_p1": "0x0202353C",
       "current_room": "0x02023B28",
       "boss_mirror_table": "0x02028C14",
+      "world_props_miniboss_flags": "0x02028C50",
       "world_props_copy_room_word": "0x02028C58",
       "world_props_progress_word": "0x02028C64",
       "world_props_auth_record": "0x02028C68",
@@ -218,6 +220,7 @@
     "create_effect_object": "0x0808B5A4",
     "object_task_main": "0x08099AF8",
     "object_reload_sprite": "0x0809A5A8",
+    "miniboss_defeat": "0x0809CFD8",
     "object_init_sprite": "0x0809F358",
     "unknown83_transport_update": "0x080A9B2C",
     "world_statue_setup": "0x080AA464",
@@ -811,6 +814,10 @@
     "bonus_code_range": [
       "0x00120000",
       "0x00125000"
+    ],
+    "miniboss_defeat_callsites": [
+      "0x0009B0EE",
+      "0x0009EF8C"
     ]
   },
   "rom_assets": {

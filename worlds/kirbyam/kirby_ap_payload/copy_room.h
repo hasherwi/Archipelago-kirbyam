@@ -44,5 +44,6 @@ AP_COPY_EXT uint8_t ap_progress_receive(uint32_t bit);
 AP_V11_EXT uint8_t ap_progress_receive_mask(uint32_t mask);
 AP_V11_EXT uint32_t ap_battery_upgrades_owned(void);
 AP_V11_EXT uint8_t ap_battery_set_upgrades(uint32_t upgrades);
+AP_V11_EXT uint8_t ap_copy_room_complete_miniboss(uint32_t bit);
 void __attribute__((long_call)) ap_project_hub_doors(uint32_t owned);
 #endif

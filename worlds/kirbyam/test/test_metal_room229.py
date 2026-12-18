@@ -48,7 +48,10 @@ def test_exact_left_target_does_not_regate_other_channels() -> None:
     assert region.location_requirements.get(LOCATION) is None
     assert right.location_requirements.get("MINOR_CHEST_SPRAY_PAINT_09") is None
     assert region.location_requirements.get("MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_03") is None
-    assert len([k for k in region.locations if data.locations[k].category != LocationCategory.GROUND_ITEM]) == 2
+    assert len([
+        k for k in region.locations
+        if data.locations[k].category not in {LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT}
+    ]) == 2
     assert not any(r.get("location") in {"MINOR_CHEST_SPRAY_PAINT_09",
                    "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_03"}
                    or r.get("exit") == "REGION_PEPPERMINT_PALACE/ROOM_7_WARP"

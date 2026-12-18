@@ -65,7 +65,8 @@ def test_matrix_preserves_current_ap_checks_and_compartment_exits() -> None:
             assert set(part["item_checks"]) == {
                 key
                 for key in source.locations
-                if data.locations[key].category not in {LocationCategory.ROOM_SANITY, LocationCategory.GROUND_ITEM}
+                if data.locations[key].category
+                not in {LocationCategory.ROOM_SANITY, LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT}
             }
             assert part["room_sanity"] == any(
                 data.locations[key].category == LocationCategory.ROOM_SANITY for key in source.locations)

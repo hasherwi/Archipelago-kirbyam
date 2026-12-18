@@ -116,6 +116,12 @@ from .dark_mind_eye_skip import (
     dark_mind_eye_skip_config_bytes,
     skip_to_dark_mind_eye_enabled,
 )
+from .miniboss_checks import (
+    MINIBOSS_CONFIG_OFF,
+    MINIBOSS_CONFIG_ROM_OFFSET,
+    miniboss_checks_enabled,
+    miniboss_config_bytes,
+)
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 if TYPE_CHECKING:
@@ -455,6 +461,11 @@ _BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
         expected=DARK_MIND_EYE_SKIP_CONFIG_OFF,
         error_message="Dark Mind Eye skip config marker missing from base patch; rebuild the base patch",
     ),
+    "miniboss_config": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("miniboss_config"),
+        expected=MINIBOSS_CONFIG_OFF,
+        error_message="Mini-Boss Checks config marker missing from base patch; rebuild the base patch",
+    ),
 }
 
 
@@ -619,6 +630,11 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "dark_mind_eye_skip_config")
 
     @staticmethod
+    def validate_miniboss_checks_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Mini-Boss Checks config ABI."""
+        return _validate_base_abi(rom, "miniboss_config")
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
@@ -748,6 +764,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_ability_decay_base", []),
         ("validate_master_gate_base", []),
         ("validate_dark_mind_eye_skip_base", []),
+        ("validate_miniboss_checks_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
@@ -950,6 +967,12 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
         APTokenTypes.WRITE,
         DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET,
         dark_mind_eye_skip_config_bytes(skip_to_dark_mind_eye_enabled(world)),
+    )
+
+    patch.write_token(
+        APTokenTypes.WRITE,
+        MINIBOSS_CONFIG_ROM_OFFSET,
+        miniboss_config_bytes(miniboss_checks_enabled(world)),
     )
 
     decay_mode_opt = getattr(world.options, "ability_decay_mode", ABILITY_DECAY_MODE_OFF)

@@ -74,7 +74,7 @@ def test_only_native512_sub_arrival_is_redirected_and_check_identity_is_unchange
     assert checks[0].bit_index == 185
     assert not [
         k for k in data.regions[MAIN].locations
-        if data.locations[k].category != LocationCategory.GROUND_ITEM
+        if data.locations[k].category not in {LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT}
     ] and not data.regions[UPPER_LEFT].locations
     assert data.regions[CHECK].locations == [checks[0].name]
     assert not data.regions[CHECK].exits

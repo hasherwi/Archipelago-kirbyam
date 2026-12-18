@@ -135,6 +135,12 @@ def audit():
                 ap_bit=loc.bit_index,
                 enabled="item_sanity",
             )
+        elif loc.category == Kind.MINIBOSS_DEFEAT:
+            row.update(
+                trigger="defeat_miniboss_encounter",
+                ap_bit=loc.bit_index,
+                enabled="miniboss_checks",
+            )
         elif loc.category == Kind.GOAL:
             if key == "GOAL_HIDDEN_AREA_BOSS":
                 row["role"] = "legacy_goal_event"

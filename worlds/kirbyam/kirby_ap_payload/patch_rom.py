@@ -3068,6 +3068,38 @@ def build_retain_ability_writes(
     return writes
 
 
+def _miniboss_defeat_callsites(profile: Any) -> tuple[int, ...]:
+    return tuple(
+        _parse_hex_int(offset, field="rom_hooks.miniboss_defeat_callsites")
+        for offset in profile.rom_hooks["miniboss_defeat_callsites"]
+    )
+
+
+def build_miniboss_defeat_writes(
+    rom: bytes | bytearray,
+    target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """Validate and build BL writes for universal mini-boss defeat callsites (#1149)."""
+    rom_base = profile.linker.rom_base
+    payload_start = profile.linker.payload_rom_addr
+    config_start = profile.linker.ap_config_addr
+    if not payload_start <= (target & ~1) < config_start:
+        raise SystemExit("Mini-boss defeat trampoline is outside the base payload window")
+    miniboss_defeat_fn = profile.fn("miniboss_defeat")
+    writes: dict[int, bytes] = {}
+    for offset in _miniboss_defeat_callsites(profile):
+        validate_thumb_bl_callsite_target(
+            rom,
+            offset,
+            "mini-boss defeat",
+            miniboss_defeat_fn,
+            rom_base=rom_base,
+        )
+        writes[offset] = thumb_bl_bytes(rom_base + offset, target)
+    return writes
+
+
 def build_engine_optimization_writes(
     rom: bytes | bytearray,
     targets: dict[str, int],
@@ -3354,6 +3386,11 @@ def apply_color_extension(
     if (resolve_elf_symbol_address(elf_path, "gApDarkMindEyeSkipConfig") != eye_skip_addr
             or extension[eye_skip_off:eye_skip_off + 4] != (0x444D4500).to_bytes(4, "little")):
         raise SystemExit("Error: missing versioned Dark Mind Eye skip config marker")
+    miniboss_addr = slots["miniboss_config"]
+    miniboss_off = miniboss_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApMinibossConfig") != miniboss_addr
+            or extension[miniboss_off:miniboss_off + 4] != (0x4D423100).to_bytes(4, "little")):
+        raise SystemExit("Error: missing versioned Mini-Boss Checks config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),
@@ -3564,6 +3601,13 @@ def main() -> None:
             )
             for offset, data in opt_writes.items():
                 rom[offset:offset + len(data)] = data
+        miniboss_writes = build_miniboss_defeat_writes(
+            rom,
+            resolve_elf_symbol_address(payload_elf_path, "ap_miniboss_defeat_entry"),
+            profile,
+        )
+        for offset, data in miniboss_writes.items():
+            rom[offset:offset + len(data)] = data
         apply_color_extension(rom, payload_elf_path, profile)
 
         with open(INTERMEDIARY_ROM, "wb") as f:

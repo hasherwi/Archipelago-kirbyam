@@ -134,6 +134,7 @@ from .copy_room_protocol import (
     copy_room_slot_version, decode_copy_room_snapshot, sync_copy_room_ownership,
 )
 from .goal_game_protocol import GOAL_MARKER, GOAL_MARKER_OFFSET, goal_slot_version, poll_goal_games
+from .miniboss_checks import poll_miniboss_checks
 from .starting_mirror import STARTING_MIRROR_MASK_BIT
 from .hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, hub_slot_version
 from .data import BASE_OFFSET, LocationCategory, data, format_room_region_label, load_json_data, normalize_gba_rom_address
@@ -2433,6 +2434,7 @@ class KirbyAmClient(BizHawkClient):
 
             await self._reconcile_lever_activations(ctx)
             await poll_goal_games(ctx)
+            await poll_miniboss_checks(ctx)
             # Physical lever checks remain independent of native wall ownership.
             await self._poll_lever_locations(ctx)
 

@@ -52,6 +52,7 @@
 #define AP_REWARD_AREA 15u
 #define AP_REWARD_LEVER 3u
 #define AP_REWARD_GOAL 4u
+#define AP_REWARD_MINIBOSS 5u
 #define AP_REWARD_KEY(kind, id) (((uint32_t)(kind) << 24) | (uint32_t)(id))
 
 static inline uint8_t ap_reward_art_value_valid(uint8_t art) {
