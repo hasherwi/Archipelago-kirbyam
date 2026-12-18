@@ -21,6 +21,8 @@ from Options import (
 )
 
 from .colors import (
+    STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
+    STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
     kirby_color_names_for_docs,
     load_kirby_colors,
@@ -445,6 +447,8 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     `starting_kirby_color` weight mapping with that one line.
 
     Set to `random_color_per_room` to randomize Kirby's color every time you enter a new room.
+    Set to `random_color_per_hit` to randomize Kirby's color whenever Kirby takes non-lethal damage while connected.
+    Set to `random_color_per_death` to randomize Kirby's color whenever Kirby respawns after dying while connected.
     """
         % kirby_color_names_for_docs()
     )
@@ -455,6 +459,8 @@ def _build_starting_kirby_color_option() -> type[Choice]:
         "display_name": "Starting Kirby Color",
         "default": 0,
         "option_random_color_per_room": STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+        "option_random_color_per_hit": STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
+        "option_random_color_per_death": STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
     }
     for color in load_kirby_colors():
         attrs[f"option_{color.key}"] = color.color_id

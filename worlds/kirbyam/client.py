@@ -371,6 +371,8 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "retain_ability_on_hit",
     "starting_kirby_color",
     "starting_kirby_color_randomize_on_room_transition",
+    "starting_kirby_color_randomize_on_hit",
+    "starting_kirby_color_randomize_on_death",
     "no_extra_lives",
     "ability_gating",
     "enable_traps",
@@ -588,6 +590,8 @@ class KirbyAmClient(BizHawkClient):
     _starting_kirby_color_synced_id = poll_field("starting_kirby_color_synced_id")
     _starting_kirby_color_logged_signature = poll_field("starting_kirby_color_logged_signature")
     _starting_kirby_color_revalidate_counter = poll_field("starting_kirby_color_revalidate_counter")
+    _color_trigger_prev_hp = poll_field("color_trigger_prev_hp")
+    _color_trigger_was_dead = poll_field("color_trigger_was_dead")
     _last_challenge_runtime_config_signature = poll_field("last_challenge_runtime_config_signature")
     _challenge_runtime_config_revalidate_counter = poll_field("challenge_runtime_config_revalidate_counter")
 
@@ -1282,6 +1286,31 @@ class KirbyAmClient(BizHawkClient):
             False,
         )
 
+    def _hit_random_color_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return False
+        return self._coerce_bool(
+            slot_data.get("starting_kirby_color_randomize_on_hit", False),
+            False,
+        )
+
+    def _death_random_color_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return False
+        return self._coerce_bool(
+            slot_data.get("starting_kirby_color_randomize_on_death", False),
+            False,
+        )
+
+    def _dynamic_random_color_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        return (
+            self._room_transition_random_color_enabled(ctx)
+            or self._hit_random_color_enabled(ctx)
+            or self._death_random_color_enabled(ctx)
+        )
+
     def _get_starting_kirby_color_config(self, ctx: "BizHawkClientContext") -> tuple[int, str] | None:
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
@@ -1373,10 +1402,10 @@ class KirbyAmClient(BizHawkClient):
         if color_transport_addr is None:
             return
 
-        room_transition_random = self._room_transition_random_color_enabled(ctx)
+        dynamic_random = self._dynamic_random_color_enabled(ctx)
         color_is_synced = (
             self._starting_kirby_color_synced_id is not None
-            if room_transition_random
+            if dynamic_random
             else self._starting_kirby_color_synced_id == color_id
         )
         if color_is_synced:
@@ -1386,15 +1415,15 @@ class KirbyAmClient(BizHawkClient):
         self._starting_kirby_color_revalidate_counter = 0
 
         # Read back the current mailbox value so soft resets are handled correctly.
-        # In per-room random mode, any supported live color is authoritative until
-        # the next room change; only an invalid/reset sentinel restores the generated
-        # initial color.
+        # In dynamic random modes (per-room, on-hit, on-death), any supported live
+        # color stays authoritative until the next trigger; only an invalid/reset
+        # sentinel restores the generated initial color.
         current_raw = (
             await runtime.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, "System Bus")])
         )[0]
         current_color_id = int.from_bytes(current_raw, "little")
         if (
-            room_transition_random
+            dynamic_random
             and current_color_id in kirby_color_name_by_id()
         ):
             self._starting_kirby_color_synced_id = current_color_id
@@ -2195,10 +2224,14 @@ class KirbyAmClient(BizHawkClient):
             if not gameplay_active:
                 if defer_reason == "non_gameplay_kirby_dead":
                     # Keep real death observation active while delivery is paused.
+                    self._color_trigger_was_dead = True
+                    self._color_trigger_prev_hp = 0
                     await self._poll_and_send_local_death_link(ctx)
                 else:
                     self._last_local_alive_state = None
                     self._suppress_next_local_death_send = False
+                    self._color_trigger_prev_hp = None
+                    self._color_trigger_was_dead = False
                     self._reset_interactive_link_baselines()
                 was_deferred = self._last_runtime_gate_reason is not None
                 if self._last_runtime_gate_reason != defer_reason:
@@ -2313,6 +2346,7 @@ class KirbyAmClient(BizHawkClient):
                     self._delivery_burst_active = False
 
             await self._poll_interactive_links(ctx)
+            await self._poll_kirby_color_damage_and_respawn_triggers(ctx)
 
             # Audio is best-effort and runs after delivery. A connector error
             # cannot change the receipt cursor or defer any gameplay work.
@@ -2773,6 +2807,7 @@ class KirbyAmClient(BizHawkClient):
             if not applied:
                 return  # Re-read and reconcile on the next gameplay tick.
             self._session.damage_link_prev_hp = desired_hp
+            self._color_trigger_prev_hp = desired_hp
             self._log_verbose(
                 "info",
                 "KirbyAM debug: health range %s..%s reconciled vitality %s->%s, max_hp %s->%s, hp %s->%s",
@@ -4967,38 +5002,27 @@ class KirbyAmClient(BizHawkClient):
             last_log_attr="_last_lever_poll_log",
         )
 
-    async def _maybe_randomize_kirby_color_on_room_transition(
+    async def _apply_dynamic_kirby_color_reroll(
         self,
         ctx: KirbyAmBizHawkClientContext,
-        native_room_id: int,
-    ) -> None:
-        """Change Kirby to a different supported color after a native room change."""
-        if not self._room_transition_random_color_enabled(ctx):
-            self._room_transition_color_last_native_room_id = None
-            return
-
+        *,
+        trigger: str,
+        native_room_id: int | None = None,
+    ) -> bool:
+        """Choose a different supported color, write it to EWRAM, and clear the apply latch."""
         if not await self._color_catalog_ready(ctx):
-            return
-
-        previous_room_id = self._room_transition_color_last_native_room_id
-        if previous_room_id is None:
-            # Establish a reconnect/startup baseline without treating connection
-            # itself as a room transition.
-            self._room_transition_color_last_native_room_id = native_room_id
-            return
-        if native_room_id == previous_room_id:
-            return
+            return False
 
         color_transport_addr = self._transport_addr("starting_kirby_color_id")
         color_applied_addr = self._transport_addr("starting_kirby_color_applied")
         if color_transport_addr is None or color_applied_addr is None:
-            return
+            return False
 
         current_color_id = self._starting_kirby_color_synced_id
         if current_color_id is None or current_color_id not in kirby_color_name_by_id():
             config = self._get_starting_kirby_color_config(ctx)
             if config is None:
-                return
+                return False
             current_color_id = config[0]
 
         next_color = choose_different_kirby_color(
@@ -5029,22 +5053,109 @@ class KirbyAmClient(BizHawkClient):
             TypeError,
             AttributeError,
         ):
+            return False
+
+        self._starting_kirby_color_synced_id = next_color.color_id
+        self._starting_kirby_color_revalidate_counter = 0
+        if native_room_id is not None:
+            self._log_verbose(
+                "info",
+                "KirbyAM: %s requested Kirby color %s -> %s (%s) (native=0x%04X)",
+                trigger,
+                current_color_id,
+                next_color.display_name,
+                next_color.color_id,
+                native_room_id,
+            )
+        else:
+            self._log_verbose(
+                "info",
+                "KirbyAM: %s requested Kirby color %s -> %s (%s)",
+                trigger,
+                current_color_id,
+                next_color.display_name,
+                next_color.color_id,
+            )
+        return True
+
+    async def _maybe_randomize_kirby_color_on_room_transition(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        native_room_id: int,
+    ) -> None:
+        """Change Kirby to a different supported color after a native room change."""
+        if not self._room_transition_random_color_enabled(ctx):
+            self._room_transition_color_last_native_room_id = None
+            return
+
+        if not await self._color_catalog_ready(ctx):
+            return
+
+        previous_room_id = self._room_transition_color_last_native_room_id
+        if previous_room_id is None:
+            # Establish a reconnect/startup baseline without treating connection
+            # itself as a room transition.
+            self._room_transition_color_last_native_room_id = native_room_id
+            return
+        if native_room_id == previous_room_id:
+            return
+
+        if not await self._apply_dynamic_kirby_color_reroll(
+            ctx,
+            trigger="room transition",
+            native_room_id=native_room_id,
+        ):
             # Leave the old room baseline in place so the next watcher tick can
             # retry the same transition.
             return
 
         self._room_transition_color_last_native_room_id = native_room_id
-        self._starting_kirby_color_synced_id = next_color.color_id
-        self._starting_kirby_color_revalidate_counter = 0
-        self._log_verbose(
-            "info",
-            "KirbyAM: room transition requested Kirby color %s -> %s (%s) "
-            "(native=0x%04X)",
-            current_color_id,
-            next_color.display_name,
-            next_color.color_id,
-            native_room_id,
-        )
+
+    async def _poll_kirby_color_damage_and_respawn_triggers(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+    ) -> None:
+        """Reroll Kirby's color once on non-lethal HP loss and/or respawn after death."""
+        hit_enabled = self._hit_random_color_enabled(ctx)
+        death_enabled = self._death_random_color_enabled(ctx)
+        if not hit_enabled and not death_enabled:
+            self._color_trigger_prev_hp = None
+            self._color_trigger_was_dead = False
+            return
+
+        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
+        if hp_addr is None:
+            return
+
+        raw_values = await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")])
+        if not raw_values or len(raw_values[0]) < _KIRBY_HP_READ_WIDTH:
+            return
+        hp = self._s8(raw_values[0])
+
+        if hp <= 0:
+            self._color_trigger_was_dead = True
+            self._color_trigger_prev_hp = 0
+            return
+
+        if self._color_trigger_was_dead:
+            if death_enabled:
+                applied = await self._apply_dynamic_kirby_color_reroll(ctx, trigger="respawn")
+                if not applied:
+                    return
+            self._color_trigger_was_dead = False
+            self._color_trigger_prev_hp = hp
+            return
+
+        prev_hp = self._color_trigger_prev_hp
+        if prev_hp is None:
+            self._color_trigger_prev_hp = hp
+            return
+
+        if hp < prev_hp and hit_enabled:
+            applied = await self._apply_dynamic_kirby_color_reroll(ctx, trigger="damage")
+            if not applied:
+                return
+        self._color_trigger_prev_hp = hp
 
     async def _poll_tutorial_color_room_transition(
         self,

@@ -10,6 +10,8 @@ import pytest
 from .. import KirbyAmWorld
 from ..client import KirbyAmClient
 from ..colors import (
+    STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
+    STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
     choose_different_kirby_color,
     load_kirby_colors,
@@ -33,24 +35,40 @@ def test_starting_kirby_color_framework_random_resolves_to_concrete_color() -> N
     assert KirbyAmWorld._get_resolved_starting_kirby_color(world) == (7, "Sapphire")
 
 
-def test_starting_kirby_color_has_only_room_transition_custom_random_choice() -> None:
+def test_starting_kirby_color_has_expected_dynamic_random_choices() -> None:
     supported_ids = {color.color_id for color in load_kirby_colors()}
 
     assert set(StartingKirbyColor.name_lookup) == {
         *supported_ids,
         STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+        STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
+        STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
     }
     assert "random_color" not in StartingKirbyColor.options
     assert StartingKirbyColor.options["random_color_per_room"] == STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION
+    assert StartingKirbyColor.options["random_color_per_hit"] == STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION
+    assert StartingKirbyColor.options["random_color_per_death"] == STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION
 
 
-def test_world_helper_resolves_room_transition_random_mode_to_initial_color() -> None:
+@pytest.mark.parametrize(
+    ("option_key", "option_value", "expected_flags"),
+    [
+        ("random_color_per_room", STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION, (True, False, False)),
+        ("random_color_per_hit", STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION, (False, True, False)),
+        ("random_color_per_death", STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION, (False, False, True)),
+    ],
+)
+def test_world_helper_resolves_dynamic_random_modes_to_initial_color(
+    option_key: str,
+    option_value: int,
+    expected_flags: tuple[bool, bool, bool],
+) -> None:
     world = KirbyAmWorld.__new__(KirbyAmWorld)
     world.random = Random(0)
     world.options = cast(Any, SimpleNamespace(
         starting_kirby_color=SimpleNamespace(
-            current_key="random_color_per_room",
-            value=STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+            current_key=option_key,
+            value=option_value,
         ),
     ))
 
@@ -59,7 +77,12 @@ def test_world_helper_resolves_room_transition_random_mode_to_initial_color() ->
 
     assert resolved_color_id in supported
     assert resolved_color_name == supported[resolved_color_id]
-    assert KirbyAmWorld._starting_kirby_color_randomize_on_room_transition_enabled(world) is True
+    assert (
+        KirbyAmWorld._starting_kirby_color_randomize_on_room_transition_enabled(world),
+        KirbyAmWorld._starting_kirby_color_randomize_on_hit_enabled(world),
+        KirbyAmWorld._starting_kirby_color_randomize_on_death_enabled(world),
+    ) == expected_flags
+    assert KirbyAmWorld._dynamic_kirby_color_enabled(world) is True
 
 
 def test_choose_different_kirby_color_never_repeats_current_color() -> None:
