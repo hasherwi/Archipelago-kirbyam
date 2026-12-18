@@ -11,7 +11,7 @@ Kirby & The Amazing Mirror:
   starting_kirby_color: cotton_candy
 ```
 
-**Pink** is the in-game default. Use `random` to pick a color when the seed is generated, `random_color_per_room` to change color between rooms, `random_color_per_hit` to reroll whenever Kirby takes a non-lethal hit, or `random_color_per_death` to reroll when Kirby respawns after dying while connected through the KirbyAM client for BizHawk or mGBA. To bring your own RGB555 or `#RRGGBB` palettes directly in `starting_kirby_color`, see [custom player palettes](custom-color-palettes.md). Without a connected client, the patched ROM applies only the initial color. These are modes, not separate palettes.
+**Pink** is the in-game default. Use `random` to pick a color when the seed is generated, `random_color_per_room` to change color between rooms, `random_color_per_hit` to reroll whenever Kirby takes a non-lethal hit, or `random_color_per_death` to reroll when Kirby respawns after dying while connected through the KirbyAM client for BizHawk or mGBA. To supply your own custom hex color(s) (`user_provided_custom` + `user_provided_color`), see [custom player palettes](custom-color-palettes.md). Without a connected client, the patched ROM applies only the initial color. These are modes, not separate palettes.
 
 ## Original colors
 

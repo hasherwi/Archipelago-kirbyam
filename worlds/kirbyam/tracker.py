@@ -88,7 +88,12 @@ _ROOM_TRANSITION_OPTION_NAMES = (
     "experimental_room_transition_cannons",
 )
 
-TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
+_NON_TRACKER_OPTIONS = frozenset({"user_provided_color"})
+TRACKER_OPTIONS = (
+    *(name for name in KirbyAmOptions.__annotations__ if name not in _NON_TRACKER_OPTIONS),
+    "accessibility",
+    "exclude_locations",
+)
 # Retained optional for schema-3 seeds generated before these options were added.
 _OPTIONAL_TRACKER_OPTIONS = {
     "random_starting_abilities",
@@ -290,8 +295,6 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
         value = getattr(world.options, name).value
         if name == "random_starting_abilities" and value == RandomStartingAbilities.default:
             continue
-        if name == "starting_kirby_color" and isinstance(value, str):
-            value = KirbyAmOptions.type_hints[name].default
         options[name] = sorted(value) if isinstance(value, (set, frozenset)) else deepcopy(value)
     return {
         "version": TRACKER_SCHEMA_VERSION,

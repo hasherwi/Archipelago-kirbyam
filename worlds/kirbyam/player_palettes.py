@@ -1,4 +1,4 @@
-"""Validated player-provided custom color palette schema, loader, and ROM encoder (#600)."""
+"""Validated player-provided custom color palette parser, shorthand synthesizer, and ROM encoder (#600)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import re
 import struct
 from collections.abc import Sequence, Set
 from dataclasses import dataclass
-from pathlib import Path
 
 from .rom_profile import DEFAULT_ROM_PROFILE
 
@@ -31,9 +30,13 @@ PLAYER_PALETTE_EMPTY_TABLE = (
 )
 PLAYER_PALETTE_TABLE_ROM_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("player_palette_table")
 
+USER_PROVIDED_CUSTOM_KEY = "user_provided_custom"
+USER_PROVIDED_CUSTOM_NAME = "User Provided Custom"
+STANDARD_NEUTRAL_EYE_SLOTS: tuple[int, int, int, int] = (0x3273, 0x4EF7, 0x6BBD, 0x7FFF)
+
 _KEY_PATTERN = re.compile(r"^[a-z_][a-z0-9_]{0,47}$")
 _HEX_COLOR_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}$")
-_SAFE_FILENAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_SHORTHAND_HEX_PATTERN = re.compile(r"^#?[0-9A-Fa-f]{6}$")
 _TOP_SINGLE_KEYS = frozenset({"schema_version", "key", "name", "palettes"})
 _TOP_PACK_KEYS = frozenset({"schema_version", "colors", "selected"})
 _ENTRY_KEYS = frozenset({"key", "name", "palettes"})
@@ -305,88 +308,173 @@ def parse_player_palette_json(
     return ResolvedPlayerPaletteSelection(palettes=tuple(parsed), selected=selected_palette)
 
 
-def load_player_palette_file(
-    path: Path,
-    *,
-    reserved_keys: Set[str],
-    base_dir: Path | None = None,
-) -> ResolvedPlayerPaletteSelection:
-    """Load and validate a palette JSON file while enforcing directory confinement."""
-    resolved = path.resolve(strict=False)
-    if base_dir is not None:
-        base_resolved = base_dir.resolve(strict=False)
-        if not resolved.is_relative_to(base_resolved):
-            raise ValueError(f"Custom Kirby palette path '{path.name}' escapes configured palette directory.")
-    if not resolved.exists() or not resolved.is_file():
-        raise ValueError(f"Custom Kirby palette file not found: '{path.name}'.")
-    size = resolved.stat().st_size
-    if size > PLAYER_PALETTE_MAX_BYTES:
+def _parse_hex_rgb888(token: str) -> tuple[int, int, int]:
+    """Parse a ``#RRGGBB`` or ``RRGGBB`` hex token into 8-bit RGB channels."""
+    cleaned = token.strip()
+    if _SHORTHAND_HEX_PATTERN.fullmatch(cleaned) is None:
         raise ValueError(
-            f"Custom Kirby palette file '{path.name}' exceeds {PLAYER_PALETTE_MAX_BYTES} bytes ({size} bytes)."
+            f"Invalid hex color {token!r} in user_provided_color; expected '#RRGGBB' or 'RRGGBB' "
+            "(for example '#38B6FF' or '#38B6FF, #FF4FA3')."
         )
-    try:
-        raw_text = resolved.read_text(encoding="utf-8")
-    except UnicodeDecodeError as exc:
-        raise ValueError(f"Custom Kirby palette file '{path.name}' is not valid UTF-8.") from exc
-    return parse_player_palette_json(raw_text, reserved_keys=reserved_keys, source_origin=f"file:{path.name}")
+    hex_digits = cleaned[1:] if cleaned.startswith("#") else cleaned
+    return (
+        int(hex_digits[0:2], 16),
+        int(hex_digits[2:4], 16),
+        int(hex_digits[4:6], 16),
+    )
 
 
-def validate_custom_kirby_palette_text(
-    raw_option: str,
-    *,
-    reserved_keys: Set[str],
-) -> None:
-    """Validate custom `StartingKirbyColor` text during YAML/WebHost parsing."""
-    stripped = raw_option.strip()
+def _rgb888_to_rgb555(rgb: tuple[int, int, int]) -> int:
+    """Convert an 8-bit RGB triple into a GBA 15-bit RGB555 integer."""
+    red, green, blue = rgb
+    return (red >> 3) | ((green >> 3) << 5) | ((blue >> 3) << 10)
+
+
+def _blend_rgb888(
+    base: tuple[int, int, int],
+    target: tuple[int, int, int],
+    target_weight: float,
+) -> tuple[int, int, int]:
+    """Linearly interpolate between two 8-bit RGB colors, clamped to 0..255."""
+    inv = 1.0 - target_weight
+    return (
+        max(0, min(255, round(base[0] * inv + target[0] * target_weight))),
+        max(0, min(255, round(base[1] * inv + target[1] * target_weight))),
+        max(0, min(255, round(base[2] * inv + target[2] * target_weight))),
+    )
+
+
+def _scale_rgb888(base: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
+    """Scale each RGB channel by *factor*, clamped to 0..255."""
+    return (
+        max(0, min(255, round(base[0] * factor))),
+        max(0, min(255, round(base[1] * factor))),
+        max(0, min(255, round(base[2] * factor))),
+    )
+
+
+def _build_body_ramp(body_rgb: tuple[int, int, int]) -> tuple[int, ...]:
+    """Synthesize Kirby's 7-shade body ramp (`normal[2..8]`) around *body_rgb* at `normal[4]`."""
+    white = (255, 255, 255)
+    hi2 = _blend_rgb888(body_rgb, white, 0.65)
+    hi3 = _blend_rgb888(body_rgb, white, 0.30)
+    if max(body_rgb) < 32:
+        hi2 = (max(hi2[0], 110), max(hi2[1], 110), max(hi2[2], 120))
+        hi3 = (max(hi3[0], 64), max(hi3[1], 64), max(hi3[2], 72))
+    ramp_rgb = (
+        hi2,
+        hi3,
+        body_rgb,
+        _scale_rgb888(body_rgb, 0.84),
+        _scale_rgb888(body_rgb, 0.66),
+        _scale_rgb888(body_rgb, 0.46),
+        _scale_rgb888(body_rgb, 0.28),
+    )
+    return tuple(_rgb888_to_rgb555(rgb) for rgb in ramp_rgb)
+
+
+def _build_feet_ramp(feet_rgb: tuple[int, int, int]) -> tuple[int, ...]:
+    """Synthesize Kirby's 3-shade feet/cheek ramp (`normal[9..11]`) centered at *feet_rgb*."""
+    white = (255, 255, 255)
+    ramp_rgb = (
+        _blend_rgb888(feet_rgb, white, 0.22),
+        feet_rgb,
+        _scale_rgb888(feet_rgb, 0.68),
+    )
+    return tuple(_rgb888_to_rgb555(rgb) for rgb in ramp_rgb)
+
+
+def build_palette_from_shorthand_hex(hex_tokens: Sequence[str]) -> PlayerPalette:
+    """Build a complete custom Kirby palette from 1, 2, 3, 15, or 16 `#RRGGBB`/`RRGGBB` tokens."""
+    count = len(hex_tokens)
+    if count not in (1, 2, 3, 15, 16):
+        raise ValueError(
+            f"user_provided_color expects 1 (Body), 2 (Body, Feet), 3 (Body, Feet, Outline), "
+            f"15 (slots 1..15), or 16 (slots 0..15) hex colors; got {count}."
+        )
+
+    parsed_rgb = [_parse_hex_rgb888(token) for token in hex_tokens]
+    if count <= 3:
+        body_rgb = parsed_rgb[0]
+        if count >= 2:
+            feet_rgb = parsed_rgb[1]
+        else:
+            feet_rgb = (96, 96, 112) if max(body_rgb) < 32 else _scale_rgb888(body_rgb, 0.62)
+        outline_rgb = parsed_rgb[2] if count == 3 else (0, 0, 0)
+        normal = (
+            0,
+            _rgb888_to_rgb555(outline_rgb),
+            *_build_body_ramp(body_rgb),
+            *_build_feet_ramp(feet_rgb),
+            *STANDARD_NEUTRAL_EYE_SLOTS,
+        )
+    elif count == 15:
+        normal = (0, *(_rgb888_to_rgb555(rgb) for rgb in parsed_rgb))
+    else:
+        slot0 = _rgb888_to_rgb555(parsed_rgb[0])
+        if slot0 != 0:
+            raise ValueError(
+                f"user_provided_color slot 0 must be transparent ('#000000'), got {hex_tokens[0]!r}."
+            )
+        normal = (0, *(_rgb888_to_rgb555(rgb) for rgb in parsed_rgb[1:]))
+
+    return PlayerPalette(
+        key=USER_PROVIDED_CUSTOM_KEY,
+        color_id=PLAYER_COLOR_ID_BASE,
+        display_name=USER_PROVIDED_CUSTOM_NAME,
+        palettes=(
+            normal,
+            derive_default_ufo_palette(normal),
+            derive_default_hud_palette(normal),
+        ),
+        source_origin="user_provided_color",
+    )
+
+
+def _split_shorthand_hex_tokens(stripped: str) -> list[str]:
+    """Split comma/whitespace-separated hex color tokens cleanly."""
     if not stripped:
-        raise ValueError("Custom starting_kirby_color value cannot be empty.")
-    if stripped.startswith("{"):
-        parse_player_palette_json(stripped, reserved_keys=reserved_keys, source_origin="inline")
-        return
-    if (
-        not stripped.lower().endswith(".json")
-        or ".." in stripped
-        or "/" in stripped
-        or "\\" in stripped
-        or _SAFE_FILENAME_PATTERN.fullmatch(stripped) is None
-    ):
+        return []
+    tokens = [tok for tok in re.split(r"[\s,]+", stripped.strip(" ,")) if tok]
+    if not tokens:
         raise ValueError(
-            f"Invalid starting_kirby_color '{stripped}': choose a supported color name, "
-            "'random', 'random_color_per_room', 'random_color_per_hit', "
-            "'random_color_per_death', an inline JSON palette ('{...}'), or a .json "
-            "filename inside custom_palettes_dir."
+            "user_provided_color contains no hex colors; provide 1–3 '#RRGGBB' colors "
+            "(for example '#38B6FF, #FF4FA3')."
         )
+    return tokens
 
 
-def resolve_custom_kirby_palette_input(
+def resolve_user_provided_color_input(
     raw_option: str,
     *,
     reserved_keys: Set[str],
-    palettes_dir: Path | None = None,
 ) -> ResolvedPlayerPaletteSelection | None:
-    """Resolve custom `starting_kirby_color` text (inline JSON object or safe `.json` filename)."""
+    """Parse ``UserProvidedColor`` input (1/2/3/15/16 hex shorthand or Schema v1 ``{...}`` JSON)."""
+    encoded = raw_option.encode("utf-8")
+    if len(encoded) > PLAYER_PALETTE_MAX_BYTES:
+        raise ValueError(
+            f"user_provided_color exceeds maximum allowed size ({PLAYER_PALETTE_MAX_BYTES} bytes)."
+        )
     stripped = raw_option.strip()
     if not stripped:
         return None
     if stripped.startswith("{"):
-        return parse_player_palette_json(stripped, reserved_keys=reserved_keys, source_origin="inline")
-    if (
-        not stripped.lower().endswith(".json")
-        or ".." in stripped
-        or "/" in stripped
-        or "\\" in stripped
-        or _SAFE_FILENAME_PATTERN.fullmatch(stripped) is None
-    ):
-        raise ValueError(
-            "Custom starting_kirby_color value must be an inline JSON object ('{...}') "
-            "or a safe .json filename (letters/digits/._-) inside the custom palettes directory."
+        return parse_player_palette_json(
+            stripped,
+            reserved_keys=reserved_keys,
+            source_origin="user_provided_color",
         )
-    if palettes_dir is None:
-        raise ValueError(
-            f"Custom Kirby palette file '{stripped}' requires 'kirby_am_settings.custom_palettes_dir' "
-            "or a valid palettes folder."
-        )
-    return load_player_palette_file(palettes_dir / stripped, reserved_keys=reserved_keys, base_dir=palettes_dir)
+    palette = build_palette_from_shorthand_hex(_split_shorthand_hex_tokens(stripped))
+    return ResolvedPlayerPaletteSelection(palettes=(palette,), selected=palette)
+
+
+def validate_user_provided_color_text(
+    raw_option: str,
+    *,
+    reserved_keys: Set[str],
+) -> None:
+    """Validate ``UserProvidedColor`` text during YAML/WebHost parsing (empty allowed)."""
+    resolve_user_provided_color_input(raw_option, reserved_keys=reserved_keys)
 
 
 def encode_player_palette_table(palettes: Sequence[PlayerPalette]) -> bytes:

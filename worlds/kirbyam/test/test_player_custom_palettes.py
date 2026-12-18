@@ -1,4 +1,4 @@
-"""Tests for player-provided custom Kirby color palettes via StartingKirbyColor (#600)."""
+"""Tests for UserProvidedColor, user_provided_custom, and APPLP01 ROM custom palettes (#600)."""
 
 from __future__ import annotations
 
@@ -18,15 +18,20 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from Fill import distribute_items_restrictive
-from Options import OptionError, TextChoice
+from Options import Choice, FreeText, OptionError
 from test.general import gen_steps, setup_multiworld
 from worlds.AutoWorld import call_all
 from worlds.Files import APTokenTypes
 
 from .. import KirbyAmWorld
-from ..colors import choose_different_kirby_color, encode_color_config, reserved_kirby_color_keys
+from ..colors import (
+    STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION,
+    choose_different_kirby_color,
+    encode_color_config,
+    reserved_kirby_color_keys,
+)
 from ..data import data
-from ..options import KirbyAmOptions, StartingKirbyColor
+from ..options import KirbyAmOptions, StartingKirbyColor, UserProvidedColor
 from ..player_palettes import (
     PLAYER_COLOR_ID_BASE,
     PLAYER_PALETTE_EMPTY_TABLE,
@@ -37,15 +42,16 @@ from ..player_palettes import (
     PLAYER_PALETTE_MAX_COUNT,
     PLAYER_PALETTE_TABLE_ROM_OFFSET,
     PLAYER_PALETTE_TABLE_SIZE,
+    STANDARD_NEUTRAL_EYE_SLOTS,
     PlayerPalette,
+    build_palette_from_shorthand_hex,
     classify_kirby_color_source,
     derive_default_hud_palette,
     derive_default_ufo_palette,
     encode_player_palette_table,
-    load_player_palette_file,
     parse_player_palette_json,
     parse_rgb555_color,
-    resolve_custom_kirby_palette_input,
+    resolve_user_provided_color_input,
 )
 from ..rom import STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET, write_tokens
 from ..tracker import validate_tracker_data
@@ -91,8 +97,71 @@ def _hex_row() -> list[str]:
     ]
 
 
+def test_shorthand_hex_1_2_3_15_16_synthesis_and_validation() -> None:
+    """1/2/3/15/16 hex color inputs synthesize full Kirby normal/ufo/hud palettes and reject bad inputs."""
+    reserved = reserved_kirby_color_keys()
+
+    # 1 color: Body (#38B6FF) -> normal[4], highlights/shades, auto-derived feet, outline=0, standard 12..15.
+    sel1 = resolve_user_provided_color_input("#38B6FF", reserved_keys=reserved)
+    assert sel1 is not None and len(sel1.palettes) == 1
+    pal1 = sel1.selected
+    assert pal1.color_id == 240
+    assert pal1.key == "user_provided_custom"
+    assert pal1.display_name == "User Provided Custom"
+    assert pal1.palettes[0][0] == 0
+    assert pal1.palettes[0][1] == 0
+    assert pal1.palettes[0][4] == parse_rgb555_color("#38B6FF", context="normal", index=4)
+    assert pal1.palettes[0][12:] == STANDARD_NEUTRAL_EYE_SLOTS
+    assert pal1.palettes[1] == derive_default_ufo_palette(pal1.palettes[0])
+    assert pal1.palettes[2] == derive_default_hud_palette(pal1.palettes[0])
+
+    # Pure/near-black body (#000000) keeps readable specular highlights and feet rather than flat black.
+    sel_black = resolve_user_provided_color_input("000000", reserved_keys=reserved)
+    assert sel_black is not None
+    assert sel_black.selected.palettes[0][2] > 0
+    assert sel_black.selected.palettes[0][3] > 0
+    assert sel_black.selected.palettes[0][10] > 0
+
+    # 2 colors: Body, Feet (comma or whitespace, # optional).
+    sel2_comma = resolve_user_provided_color_input("#38B6FF, #FF4FA3", reserved_keys=reserved)
+    sel2_ws = resolve_user_provided_color_input("38B6FF FF4FA3", reserved_keys=reserved)
+    assert sel2_comma == sel2_ws
+    assert sel2_comma is not None
+    assert sel2_comma.selected.palettes[0][4] == parse_rgb555_color("#38B6FF", context="normal", index=4)
+    assert sel2_comma.selected.palettes[0][10] == parse_rgb555_color("#FF4FA3", context="normal", index=10)
+    assert sel2_comma.selected.palettes[0][1] == 0
+
+    # 3 colors: Body, Feet, Outline.
+    sel3 = resolve_user_provided_color_input("#38B6FF, #FF4FA3, #102040", reserved_keys=reserved)
+    assert sel3 is not None
+    assert sel3.selected.palettes[0][1] == parse_rgb555_color("#102040", context="normal", index=1)
+
+    # 15 colors: direct slots 1..15 with transparent slot 0.
+    row = _hex_row()
+    pal15 = build_palette_from_shorthand_hex(row[1:])
+    assert pal15.palettes[0][0] == 0
+    assert pal15.palettes[0][2] == parse_rgb555_color(row[2], context="normal", index=2)
+
+    # 16 colors: direct slots 0..15 requiring slot 0 == #000000.
+    pal16 = build_palette_from_shorthand_hex(row)
+    assert pal16 == pal15
+
+    # Bad hex, wrong counts, non-black slot 0 in 16-color list, and empty punctuation reject clearly.
+    for bad in (
+        "not_a_color",
+        "#12345",
+        "#38B6FF, #FF4FA3, #102040, #FFFFFF",
+        " ".join(["#112233"] * 14),
+        " ".join(["#112233"] * 17),
+        " ".join(["#100000", *row[1:]]),
+        ",,,",
+    ):
+        with pytest.raises(ValueError):
+            resolve_user_provided_color_input(bad, reserved_keys=reserved)
+
+
 def test_parse_single_player_palette_derives_ufo_and_hud_and_encodes_rom_table() -> None:
-    """Valid single palette parses RGB555 words, auto-derives ufo/hud, and encodes cleanly."""
+    """Advanced Schema v1 JSON parses RGB555 words, auto-derives ufo/hud, and encodes cleanly."""
     reserved = reserved_kirby_color_keys()
     sel = parse_player_palette_json(json.dumps(_SAMPLE_SINGLE), reserved_keys=reserved)
 
@@ -119,7 +188,7 @@ def test_parse_single_player_palette_derives_ufo_and_hud_and_encodes_rom_table()
 
 
 def test_parse_hex_palette_pack_with_selected_and_explicit_contexts() -> None:
-    """Palette pack parses #RRGGBB hex rows, respects `selected`, and assigns IDs 240..247."""
+    """Schema v1 palette pack parses #RRGGBB hex rows, respects `selected`, and assigns IDs 240..247."""
     hex_normal = _hex_row()
     pack = {
         "schema_version": 1,
@@ -155,6 +224,7 @@ def test_parse_hex_palette_pack_with_selected_and_explicit_contexts() -> None:
     lambda d: d.update({"key": "random_color_per_room"}),
     lambda d: d.update({"key": "random_color_per_hit"}),
     lambda d: d.update({"key": "random_color_per_death"}),
+    lambda d: d.update({"key": "user_provided_custom"}),
     lambda d: d.update({"key": "custom"}),
     lambda d: d.update({"key": "custom_color"}),
     lambda d: d.update({"key": "bad-key!"}),
@@ -179,7 +249,7 @@ def test_parse_player_palette_rejects_malformed_or_unsafe_definitions(mutator: A
 
 
 def test_parse_player_palette_rejects_nan_oversized_and_pack_errors() -> None:
-    """Reject NaN constants, oversized JSON payloads, duplicate keys, missing selection, and >8 items."""
+    """Reject NaN constants, oversized inputs, duplicate keys, missing selection, and >8 items."""
     reserved = reserved_kirby_color_keys()
     with pytest.raises(ValueError):
         parse_player_palette_json("not json", reserved_keys=reserved)
@@ -197,6 +267,8 @@ def test_parse_player_palette_rejects_nan_oversized_and_pack_errors() -> None:
     }) + (" " * PLAYER_PALETTE_MAX_BYTES)
     with pytest.raises(ValueError, match="maximum allowed size"):
         parse_player_palette_json(oversized, reserved_keys=reserved)
+    with pytest.raises(ValueError, match="maximum allowed size"):
+        resolve_user_provided_color_input(oversized, reserved_keys=reserved)
 
     too_many = {
         "schema_version": 1,
@@ -227,90 +299,62 @@ def test_parse_player_palette_rejects_nan_oversized_and_pack_errors() -> None:
         parse_player_palette_json(json.dumps(missing_sel), reserved_keys=reserved)
 
 
-def test_player_palette_file_loading_and_path_confinement(tmp_path: Path) -> None:
-    """Safe directory-confined .json filenames load cleanly; traversal, symlinks, and oversized files fail."""
-    reserved = reserved_kirby_color_keys()
-    pal_dir = tmp_path / "palettes"
-    pal_dir.mkdir()
-    outside = tmp_path / "outside.json"
-    outside.write_text(json.dumps(_SAMPLE_SINGLE), encoding="utf-8")
+def test_user_provided_color_options_and_coupling_rules() -> None:
+    """StartingKirbyColor (Choice) + UserProvidedColor (FreeText) couple cleanly and exclude random."""
+    assert issubclass(StartingKirbyColor, Choice)
+    assert issubclass(UserProvidedColor, FreeText)
+    assert "user_provided_color" in KirbyAmOptions.__annotations__
+    assert "user_provided_color" in KirbyAmOptions.type_hints
+    assert StartingKirbyColor.options["user_provided_custom"] == STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION
 
-    good = pal_dir / "aqua_star.json"
-    good.write_text(json.dumps(_SAMPLE_SINGLE), encoding="utf-8")
+    # `starting_kirby_color: random` never includes user_provided_custom in candidates.
+    with patch("Options.random.choice", side_effect=lambda seq: seq[0]) as mock_choice:
+        for _ in range(10):
+            picked = StartingKirbyColor.from_text("random")
+            assert picked.value != STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION
+    assert STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION not in mock_choice.call_args.args[0]
 
-    loaded = resolve_custom_kirby_palette_input("aqua_star.json", reserved_keys=reserved, palettes_dir=pal_dir)
-    assert loaded is not None and loaded.selected.key == "aqua_star"
+    # Empty, string, list[str], and None parse cleanly in UserProvidedColor; bad inputs fail with OptionError.
+    assert UserProvidedColor.from_any(None).value == ""
+    assert UserProvidedColor.from_any("").value == ""
+    assert UserProvidedColor.from_any(["#38B6FF", "#FF4FA3"]).value == "#38B6FF, #FF4FA3"
+    assert UserProvidedColor.from_text("#38B6FF, #FF4FA3").value == "#38B6FF, #FF4FA3"
 
-    for bad_ref in ("aqua_star", "../outside.json", "/etc/passwd", "sub/aqua.json", "[1,2]", "missing.json"):
-        with pytest.raises(ValueError):
-            resolve_custom_kirby_palette_input(bad_ref, reserved_keys=reserved, palettes_dir=pal_dir)
-
-    escape_candidate = pal_dir / "escape.json"
-    escape_link: Path | None = None
-    try:
-        escape_candidate.symlink_to(outside)
-        escape_link = escape_candidate
-    except OSError:
-        pass
-    if escape_link is not None:
-        with pytest.raises(ValueError, match="escapes configured palette directory"):
-            load_player_palette_file(escape_link, reserved_keys=reserved, base_dir=pal_dir)
-
-    big_file = pal_dir / "big.json"
-    big_file.write_bytes(b"{}" + b" " * PLAYER_PALETTE_MAX_BYTES)
-    with pytest.raises(ValueError, match="exceeds"):
-        resolve_custom_kirby_palette_input("big.json", reserved_keys=reserved, palettes_dir=pal_dir)
-
-
-def test_starting_kirby_color_text_choice_validation_and_file_resolution(tmp_path: Path) -> None:
-    """StartingKirbyColor is a TextChoice (no separate CustomKirbyPalette option) validating custom inputs."""
-    assert issubclass(StartingKirbyColor, TextChoice)
-    assert "custom_kirby_palette" not in KirbyAmOptions.__annotations__
-    assert "custom_kirby_palette" not in KirbyAmOptions.type_hints
-
-    raw_json = json.dumps(_SAMPLE_SINGLE)
-    opt_inline = StartingKirbyColor.from_text(raw_json)
-    assert opt_inline.value == raw_json
-    assert opt_inline.current_key == raw_json
-
-    opt_file = StartingKirbyColor.from_text("aqua_star.json")
-    assert opt_file.value == "aqua_star.json"
-
-    for _ in range(30):
-        rolled = StartingKirbyColor.from_text("random")
-        assert isinstance(rolled.value, int)
-
-    for bad_text in ("", "not_a_color", '{"schema_version":99}', "../evil.json", "dir/pal.json"):
+    for bad_text in ("not_a_color", '{"schema_version":99}', "#12345"):
         with pytest.raises(OptionError):
-            StartingKirbyColor.from_text(bad_text)
+            UserProvidedColor.from_text(bad_text)
 
-    pal_dir = tmp_path / "palettes"
-    pal_dir.mkdir()
-    (pal_dir / "aqua_star.json").write_text(raw_json, encoding="utf-8")
+    # Choosing user_provided_custom without supplying user_provided_color fails clearly.
+    world_empty = KirbyAmWorld.__new__(KirbyAmWorld)
+    world_empty.multiworld = cast(Any, SimpleNamespace(player_name={1: "Test"}))
+    world_empty.player = 1
+    world_empty.options = cast(
+        Any,
+        SimpleNamespace(
+            starting_kirby_color=StartingKirbyColor.from_text("user_provided_custom"),
+            user_provided_color=UserProvidedColor.from_text(""),
+        ),
+    )
+    with pytest.raises(OptionError, match="user_provided_color"):
+        world_empty._resolve_player_palettes()
 
-    world = KirbyAmWorld.__new__(KirbyAmWorld)
-    world.options = cast(Any, SimpleNamespace(starting_kirby_color=opt_file))
-    with patch.object(world, "_custom_palettes_dir", return_value=pal_dir):
-        palettes = world._resolve_player_palettes()
-        assert len(palettes) == 1
-        assert world._get_resolved_starting_kirby_color_metadata() == (240, "Aqua Star", "aqua_star", "player")
-        assert world._dynamic_kirby_color_enabled() is False
-
-    # Missing file on disk still fails cleanly with OptionError during generate_early / resolution.
-    world_missing = KirbyAmWorld.__new__(KirbyAmWorld)
-    world_missing.multiworld = cast(Any, SimpleNamespace(player_name={1: "Test"}))
-    world_missing.player = 1
-    world_missing.options = cast(Any, SimpleNamespace(starting_kirby_color=StartingKirbyColor.from_text("absent.json")))
-    with patch.object(world_missing, "_custom_palettes_dir", return_value=pal_dir):
-        with pytest.raises(OptionError, match="not found"):
-            world_missing._resolve_player_palettes()
+    # Choosing a built-in color ignores user_provided_color cleanly and writes the empty table.
+    world_ignored = KirbyAmWorld.__new__(KirbyAmWorld)
+    world_ignored.options = cast(
+        Any,
+        SimpleNamespace(
+            starting_kirby_color=StartingKirbyColor.from_text("pink"),
+            user_provided_color=UserProvidedColor.from_text("#38B6FF, #FF4FA3"),
+        ),
+    )
+    assert world_ignored._resolve_player_palettes() == ()
+    assert world_ignored._get_resolved_starting_kirby_color_metadata() == (0, "Pink", "pink", "native")
 
 
 def test_custom_palette_generation_determinism_logging_and_ut_roundtrip(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Generation resolves StartingKirbyColor JSON deterministically, embeds ROM tokens, logs source, and UT roundtrips."""
-    raw_json = json.dumps(_SAMPLE_SINGLE)
+    """Generation with user_provided_custom + hex UserProvidedColor is deterministic and UT-compatible."""
     slots: list[dict[str, Any]] = []
     tokens_list: list[list[tuple[int, int, bytes]]] = []
 
@@ -319,7 +363,10 @@ def test_custom_palette_generation_determinism_logging_and_ut_roundtrip(
             mw = setup_multiworld(
                 KirbyAmWorld,
                 seed=6001,
-                options={"starting_kirby_color": raw_json},
+                options={
+                    "starting_kirby_color": "user_provided_custom",
+                    "user_provided_color": "#38B6FF, #FF4FA3",
+                },
             )
             distribute_items_restrictive(mw)
             call_all(mw, "post_fill")
@@ -333,21 +380,26 @@ def test_custom_palette_generation_determinism_logging_and_ut_roundtrip(
     assert slots[0] == slots[1]
     assert tokens_list[0] == tokens_list[1]
     assert slots[0]["starting_kirby_color"] == 240
-    assert slots[0]["starting_kirby_color_name"] == "Aqua Star"
-    assert slots[0]["starting_kirby_color_key"] == "aqua_star"
+    assert slots[0]["starting_kirby_color_name"] == "User Provided Custom"
+    assert slots[0]["starting_kirby_color_key"] == "user_provided_custom"
     assert slots[0]["starting_kirby_color_source"] == "player"
     assert slots[0]["player_kirby_palette_count"] == 1
-    assert slots[0]["player_kirby_palettes"] == [{"id": 240, "key": "aqua_star", "name": "Aqua Star"}]
+    assert slots[0]["player_kirby_palettes"] == [
+        {"id": 240, "key": "user_provided_custom", "name": "User Provided Custom"}
+    ]
     assert slots[0]["starting_kirby_color_randomize_on_room_transition"] is False
     assert slots[0]["starting_kirby_color_randomize_on_hit"] is False
     assert slots[0]["starting_kirby_color_randomize_on_death"] is False
-    assert any("key=aqua_star, id=240, source=player" in rec.getMessage() for rec in caplog.records)
+    assert any("key=user_provided_custom, id=240, source=player" in rec.getMessage() for rec in caplog.records)
 
     table_writes = [
         payload for _, off, payload in tokens_list[0]
         if off == PLAYER_PALETTE_TABLE_ROM_OFFSET
     ]
     assert len(table_writes) == 1 and table_writes[0][:8] == PLAYER_PALETTE_MARKER
+    decoded_normal = struct.unpack_from("<16H", table_writes[0], 16)
+    assert decoded_normal[4] == parse_rgb555_color("#38B6FF", context="normal", index=4)
+    assert decoded_normal[10] == parse_rgb555_color("#FF4FA3", context="normal", index=10)
     cfg_writes = [
         payload for _, off, payload in tokens_list[0]
         if off == STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET
@@ -355,8 +407,7 @@ def test_custom_palette_generation_determinism_logging_and_ut_roundtrip(
     assert cfg_writes == [(0xC0100000 | 240).to_bytes(4, "little")]
 
     validated = validate_tracker_data(slots[0])
-    # Tracker options store the sanitized built-in default int, never leaking raw JSON/filenames.
-    assert validated["options"]["starting_kirby_color"] == StartingKirbyColor.default
+    assert validated["options"]["starting_kirby_color"] == STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION
     rebuilt: Any = setup_multiworld(KirbyAmWorld, steps=(), seed=999999)
     rebuilt.re_gen_passthrough = {KirbyAmWorld.game: KirbyAmWorld.interpret_slot_data(slots[0])}
     rebuilt.generation_is_fake = True
@@ -394,12 +445,12 @@ async def test_client_validates_player_palette_rom_logs_source_and_rerolls_pool(
     mock_bizhawk_context.slot_data = {
         "kirby_color_catalog_version": 4,
         "starting_kirby_color": 240,
-        "starting_kirby_color_key": "aqua_star",
-        "starting_kirby_color_name": "Aqua Star",
+        "starting_kirby_color_key": "user_provided_custom",
+        "starting_kirby_color_name": "User Provided Custom",
         "starting_kirby_color_source": "player",
         "player_kirby_palette_count": 2,
         "player_kirby_palettes": [
-            {"id": 240, "key": "aqua_star", "name": "Aqua Star"},
+            {"id": 240, "key": "user_provided_custom", "name": "User Provided Custom"},
             {"id": 241, "key": "second_star", "name": "Second Star"},
         ],
         "starting_kirby_color_randomize_on_room_transition": True,
@@ -408,7 +459,12 @@ async def test_client_validates_player_palette_rom_logs_source_and_rerolls_pool(
     with patch("worlds.kirbyam.client._DIAGNOSTIC_LOGGER.info") as mock_info:
         client._log_starting_kirby_color_config_once(mock_bizhawk_context)
     assert mock_info.call_count == 1
-    assert mock_info.call_args.args[1:] == ("Aqua Star", 240, "aqua_star", "player")
+    assert mock_info.call_args.args[1:] == (
+        "User Provided Custom",
+        240,
+        "user_provided_custom",
+        "player",
+    )
 
     # Missing APPLP01 marker in ROM fails closed with a warning.
     with (

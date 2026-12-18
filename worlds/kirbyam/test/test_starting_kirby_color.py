@@ -13,6 +13,7 @@ from ..colors import (
     STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+    STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION,
     choose_different_kirby_color,
     load_kirby_colors,
 )
@@ -24,9 +25,10 @@ from .conftest import admit_test_slot
 def test_starting_kirby_color_framework_random_resolves_to_concrete_color() -> None:
     # Match ConfiguredAreaBoss: use Archipelago Choice's built-in literal `random`
     # rather than a world-specific random_color sentinel.
-    with patch("Options.random.choice", return_value=7):
+    with patch("Options.random.choice", return_value=7) as mock_choice:
         resolved_option = StartingKirbyColor.from_text("random")
 
+    assert STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION not in mock_choice.call_args.args[0]
     assert resolved_option.value == 7
     assert resolved_option.current_key == "sapphire"
 
@@ -43,11 +45,13 @@ def test_starting_kirby_color_has_expected_dynamic_random_choices() -> None:
         STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
         STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
         STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
+        STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION,
     }
     assert "random_color" not in StartingKirbyColor.options
     assert StartingKirbyColor.options["random_color_per_room"] == STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION
     assert StartingKirbyColor.options["random_color_per_hit"] == STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION
     assert StartingKirbyColor.options["random_color_per_death"] == STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION
+    assert StartingKirbyColor.options["user_provided_custom"] == STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION
 
 
 @pytest.mark.parametrize(

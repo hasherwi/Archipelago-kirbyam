@@ -1,74 +1,62 @@
 # Custom Player Color Palettes
 
-You can supply your own custom Kirby palettes directly via `starting_kirby_color` during seed generation without modifying the APWorld.
+Create a custom Kirby color in your YAML or WebHost options using just two settings under **Cosmetics**:
 
-## Quick Start
+1. Set `starting_kirby_color` to `user_provided_custom`.
+2. Set `user_provided_color` to 1, 2, or 3 hex colors (`#RRGGBB` or `RRGGBB`).
 
-1. **Inline JSON** (works in any YAML, including remote multiworlds):
+## Quick Start Examples
 
-```yaml
-Kirby & The Amazing Mirror:
-  starting_kirby_color: '{"schema_version":1,"key":"aqua_star","name":"Aqua Star","palettes":{"normal":["#000000","#000000","#B8F8F8","#68E0F0","#30B8E8","#1088C8","#085898","#003060","#001838","#48D0FF","#1890E0","#085098","#949438","#C8C858","#ECEC78","#FFFFFF"]}}'
-```
-
-2. **Palette file in your palettes folder** (convenient for local/self-hosted generation):
-
-Set `kirby_am_settings.custom_palettes_dir` in `host.yaml` (or place files under `<Archipelago user dir>/kirbyam_palettes/`), then reference only the `.json` filename:
+**Body + Feet colors (recommended — 2 hex colors):**
 
 ```yaml
 Kirby & The Amazing Mirror:
-  starting_kirby_color: aqua_star.json
+  starting_kirby_color: user_provided_custom
+  user_provided_color: "#38B6FF, #FF4FA3"
 ```
 
-For security, file references only allow flat `.json` filenames (`[A-Za-z0-9][A-Za-z0-9._-]*\.json`) resolved strictly inside your configured `custom_palettes_dir` (path separators, `..`, symlinks escaping the folder, and files over 16 KiB are rejected).
+> **YAML tip:** Always quote values containing `#` (such as `"#38B6FF, #FF4FA3"`), because an unquoted `#` starts a YAML comment. You may also omit the `#` sign (`38B6FF, FF4FA3`) without quotes.
 
-## JSON Schema (Version 1)
+**Single Main Body color (1 hex color — feet & shading auto-generated):**
 
-### Single Palette
-
-```json
-{
-  "schema_version": 1,
-  "key": "aqua_star",
-  "name": "Aqua Star",
-  "palettes": {
-    "normal": [0, 0, 31710, 30477, 29414, 25122, 19625, 12486, 7200, 32585, 28739, 19529, 12915, 20215, 27581, 32767],
-    "ufo": [...],
-    "hud": [...]
-  }
-}
+```yaml
+Kirby & The Amazing Mirror:
+  starting_kirby_color: user_provided_custom
+  user_provided_color: "#38B6FF"
 ```
 
-### Multi-Palette Pack (1–8 entries)
+**Body + Feet + Outline colors (3 hex colors):**
 
-You can also bundle 1–8 palettes in a single file with `"colors"` and an optional `"selected"` key:
-
-```json
-{
-  "schema_version": 1,
-  "selected": "aqua_star",
-  "colors": [
-    {
-      "key": "aqua_star",
-      "name": "Aqua Star",
-      "palettes": { "normal": [0, "#000000", "#B8F8F8", "#68E0F0", "#30B8E8", "#1088C8", "#085898", "#003060", "#001838", "#48D0FF", "#1890E0", "#085098", "#949438", "#C8C858", "#ECEC78", "#FFFFFF"] }
-    },
-    {
-      "key": "violet_star",
-      "name": "Violet Star",
-      "palettes": { "normal": [0, "#000000", "#F8C8FF", "#D888F0", "#A848D0", "#7820A0", "#481070", "#280848", "#180028", "#E090FF", "#A840D8", "#681898", "#949438", "#C8C858", "#ECEC78", "#FFFFFF"] }
-    }
-  ]
-}
+```yaml
+Kirby & The Amazing Mirror:
+  starting_kirby_color: user_provided_custom
+  user_provided_color: "#38B6FF, #FF4FA3, #102040"
 ```
 
-`selected` is optional; when omitted, the first entry in `colors` is chosen as your initial color. All entries in the pack (`240..247`) are embedded into the ROM and available to dynamic reroll helpers in the client.
+## How Shorthand Color Synthesis Works
 
-## Field Rules & Validation
+| Colors provided | Slots controlled | Automatic synthesis |
+| --- | --- | --- |
+| **1 color** (`Body`) | Main body color | Synthesizes a 7-shade body ramp (`normal[2..8]`), complementary feet ramp (`normal[9..11]`), `#000000` outline (`normal[1]`), standard neutral/eye-shine accents (`normal[12..15]`), and matching UFO saucer (`ufo`) and HUD (`hud`) palettes. |
+| **2 colors** (`Body, Feet`) | Main body + feet | Uses your 1st color for the 7-shade body ramp and your 2nd color for the 3-shade feet ramp, with `#000000` outline and derived UFO/HUD rows. |
+| **3 colors** (`Body, Feet, Outline`) | Main body + feet + outline | Uses your 3rd color for Kirby's outline (`normal[1]`). |
+| **15 colors** (`c1..c15`) | Full sprite palette (`slots 1..15`) | Maps your 15 hex colors directly to `normal[1..15]` with transparent `slot 0` and derived UFO/HUD rows. |
+| **16 colors** (`c0..c15`) | Complete sprite row (`slots 0..15`) | Maps all 16 hex colors directly; `slot 0` must decode to `#000000` (transparent). |
 
-- `schema_version`: must equal integer `1`.
-- `key`: `1..48` lowercase `[a-z_][a-z0-9_]*` identifier, unique within packs, and cannot collide with built-in palette keys or mode names (`pink`, `shadow`, `random`, `random_color_per_room`, `random_color_per_hit`, `random_color_per_death`, `custom`, `custom_color`, etc.).
-- `name`: `1..48` non-control printable characters shown in generation and client logs.
-- `palettes`: object requiring `"normal"` (16 colors). `"ufo"` and `"hud"` are optional—when omitted, compatible saucer and HUD rows are automatically derived from `"normal"`.
-- **Color values:** Each slot may be an integer GBA RGB555 word (`0..32767` / `0x7FFF`) or a `"#RRGGBB"` hex string (converted cleanly to RGB555). Index `0` in every row **must** decode to `0` (`0` or `"#000000"`, transparent).
-- **ROM & Slot Behavior:** Player palettes are embedded directly in the generated ROM (`0x0901F100`, max 8 entries). No palette pixel arrays are ever downloaded or trusted from network packets.
+When `starting_kirby_color` is set to anything else (including `pink`, curated colors, `random`, or any dynamic `random_color_per_*` mode), `user_provided_color` is ignored and no custom palette is embedded. Note also that `starting_kirby_color: random` never rolls `user_provided_custom`.
+
+## Advanced Option: Schema v1 JSON
+
+For full control over `ufo` and `hud` rows, custom palette names, or multi-palette dynamic reroll packs (`240..247`), `user_provided_color` also accepts a Schema v1 inline JSON object:
+
+```yaml
+Kirby & The Amazing Mirror:
+  starting_kirby_color: user_provided_custom
+  user_provided_color: '{"schema_version":1,"key":"aqua_star","name":"Aqua Star","palettes":{"normal":["#000000","#000000","#B8F8F8","#68E0F0","#30B8E8","#1088C8","#085898","#003060","#001838","#48D0FF","#1890E0","#085098","#949438","#C8C858","#ECEC78","#FFFFFF"]}}'
+```
+
+- `schema_version`: integer `1`.
+- `key`: `1..48` lowercase `[a-z_][a-z0-9_]*` identifier (cannot collide with built-in color keys or mode names such as `pink`, `user_provided_custom`, `random`, etc.).
+- `name`: `1..48` printable characters.
+- `palettes`: requires `"normal"` (16 colors: RGB555 integers `0..32767` or `"#RRGGBB"` hex); optional `"ufo"` and `"hud"` rows are auto-derived if omitted. Slot `0` must decode to `0`.
+- Multi-palette pack: pass `"colors": [...]` (1–8 entries) and optional `"selected": "<key>"`.

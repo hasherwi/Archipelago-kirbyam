@@ -13,6 +13,7 @@ from .player_palettes import PLAYER_COLOR_ID_BASE, PLAYER_PALETTE_MAX_COUNT
 STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION = 254
 STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION = 253
 STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION = 252
+STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION = 251
 DYNAMIC_STARTING_KIRBY_COLOR_OPTIONS = frozenset({
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
@@ -62,6 +63,7 @@ def reserved_kirby_color_keys() -> frozenset[str]:
         "random_color_per_room",
         "random_color_per_hit",
         "random_color_per_death",
+        "user_provided_custom",
         "custom",
         "custom_color",
     }) | {color.key for color in load_kirby_colors()}

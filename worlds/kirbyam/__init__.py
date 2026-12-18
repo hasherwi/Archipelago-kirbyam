@@ -6,7 +6,6 @@ import os
 import pkgutil
 import time
 from collections import Counter
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, TextIO
 
 import settings
@@ -32,13 +31,14 @@ from .colors import (
     STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+    STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION,
     reserved_kirby_color_keys,
     resolve_kirby_color,
 )
 from .player_palettes import (
     PlayerPalette,
     classify_kirby_color_source,
-    resolve_custom_kirby_palette_input,
+    resolve_user_provided_color_input,
 )
 from .data import (
     LocationCategory,
@@ -148,7 +148,6 @@ class KirbyAmSettings(settings.Group):
             raise RuntimeError("KirbyAmProcedurePatch.hashes is missing")
 
     rom_file: KirbyAmRomFile = KirbyAmRomFile(KirbyAmRomFile.copy_to)
-    custom_palettes_dir: str = ""
 
 
 class KirbyAmWorld(World):
@@ -406,44 +405,39 @@ class KirbyAmWorld(World):
         value = self._starting_kirby_color_option_value()
         return value in DYNAMIC_STARTING_KIRBY_COLOR_OPTIONS
 
-    def _custom_palettes_dir(self) -> Path | None:
-        """Return configured or default local custom Kirby palettes directory if set/present."""
-        settings_obj = getattr(self, "settings", None)
-        configured = getattr(settings_obj, "custom_palettes_dir", "")
-        if isinstance(configured, str) and configured.strip():
-            return Path(configured.strip()).expanduser()
-        try:
-            import Utils
-            return Path(Utils.user_path("kirbyam_palettes"))
-        except Exception:
-            return None
-
     def _resolve_player_palettes(self) -> tuple[PlayerPalette, ...]:
-        """Validate and cache player-provided custom palettes for this world."""
+        """Validate and cache player-provided custom palettes when ``user_provided_custom`` is selected."""
         if getattr(self, "_player_palettes_resolved", False):
             return tuple(getattr(self, "_resolved_player_palettes", ()) or ())
 
-        option = getattr(getattr(self, "options", None), "starting_kirby_color", None)
-        raw_text = getattr(option, "value", option)
-        if not isinstance(raw_text, str) or not raw_text.strip():
+        if self._starting_kirby_color_option_value() != STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION:
             self._resolved_player_palettes = ()
             self._player_palettes_resolved = True
             return ()
 
+        player_name = getattr(self, "player_name", "Player")
+        color_opt = getattr(getattr(self, "options", None), "user_provided_color", None)
+        raw_text = getattr(color_opt, "value", color_opt)
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            raise OptionError(
+                f"KirbyAM ({player_name}): starting_kirby_color is set to 'user_provided_custom', "
+                "so user_provided_color must supply at least one hex color (for example: "
+                "user_provided_color: \"#38B6FF, #FF4FA3\")."
+            )
+
         try:
-            selection = resolve_custom_kirby_palette_input(
+            selection = resolve_user_provided_color_input(
                 raw_text,
                 reserved_keys=reserved_kirby_color_keys(),
-                palettes_dir=self._custom_palettes_dir(),
             )
         except ValueError as exc:
-            player_name = getattr(self, "player_name", "Player")
             raise OptionError(f"KirbyAM ({player_name}): {exc}") from exc
 
         if selection is None:
-            self._resolved_player_palettes = ()
-            self._player_palettes_resolved = True
-            return ()
+            raise OptionError(
+                f"KirbyAM ({player_name}): user_provided_color cannot be empty when "
+                "starting_kirby_color is set to 'user_provided_custom'."
+            )
 
         self._resolved_player_palettes = selection.palettes
         self._player_palettes_resolved = True
@@ -488,9 +482,9 @@ class KirbyAmWorld(World):
     def _get_resolved_starting_kirby_color(self) -> tuple[int, str]:
         """Return the concrete color selected by Archipelago option parsing.
 
-        `StartingKirbyColor` is a `TextChoice` option: built-in `random` resolves
-        to a concrete built-in/dynamic choice before world generation, while custom
-        text inputs resolve validated player palettes during `generate_early`.
+        `StartingKirbyColor` is a `Choice` option: built-in `random` resolves
+        to a concrete built-in/dynamic color before world generation, while
+        `user_provided_custom` resolves `user_provided_color` during `generate_early`.
         """
         resolved_id = getattr(self, "_resolved_starting_kirby_color_id", None)
         resolved_name = getattr(self, "_resolved_starting_kirby_color_name", None)

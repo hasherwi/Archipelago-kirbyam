@@ -6,30 +6,33 @@ Option definitions for Kirby & The Amazing Mirror
 # substrings on those strings. Put developer notes in ``#`` comments instead.
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Self, cast
+from typing import Any, Self, cast
 
+import Options as _ap_options
 from Options import (
     Choice,
     DeathLink,
     DefaultOnToggle,
+    FreeText,
     OptionError,
     OptionGroup,
     OptionSet,
     PerGameCommonOptions,
     Range,
-    TextChoice,
     Toggle,
+    Visibility,
 )
 
 from .colors import (
     STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+    STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION,
     kirby_color_names_for_docs,
     load_kirby_colors,
     reserved_kirby_color_keys,
 )
-from .player_palettes import validate_custom_kirby_palette_text
+from .player_palettes import validate_user_provided_color_text
 from .data import LocationCategory, data as kirby_data
 from .enemy_health_scaling import (
     ENEMY_HEALTH_MULTIPLIER_DEFAULT,
@@ -428,7 +431,23 @@ class RetainAbilityOnHit(Toggle):
     default = 0
 
 
-def _build_starting_kirby_color_option() -> type[TextChoice]:
+class _StartingKirbyColorBase(Choice):
+    """Base Choice behavior ensuring ``starting_kirby_color: random`` never rolls ``user_provided_custom``."""
+
+    @classmethod
+    def from_text(cls, text: str) -> Self:
+        lowered = text.lower()
+        if lowered == "random":
+            candidates = [
+                opt_id
+                for opt_id in cls.name_lookup
+                if opt_id != STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION
+            ]
+            return cls(_ap_options.random.choice(candidates))
+        return cast(Self, super().from_text(lowered))
+
+
+def _build_starting_kirby_color_option() -> type[Choice]:
     doc = (
         """
     Choose Kirby's default starting color palette.
@@ -444,7 +463,8 @@ def _build_starting_kirby_color_option() -> type[TextChoice]:
     All original spray-paint appearances, including Chalk, are unchanged.
 
     Set the entire option to `random` to let Archipelago choose one supported
-    color during option parsing. In a YAML, the shorthand is:
+    color during option parsing (never picks `user_provided_custom`). In a YAML,
+    the shorthand is:
       `starting_kirby_color: random`
     If you start from the generated weighted template, replace the entire
     `starting_kirby_color` weight mapping with that one line.
@@ -453,20 +473,11 @@ def _build_starting_kirby_color_option() -> type[TextChoice]:
     Set to `random_color_per_hit` to randomize Kirby's color whenever Kirby takes non-lethal damage while connected.
     Set to `random_color_per_death` to randomize Kirby's color whenever Kirby respawns after dying while connected.
 
-    You can also supply your own Schema v1 custom palette directly as inline
-    JSON (`'{...}'`) or as a `.json` filename (e.g. `aqua_star.json`) inside
-    `kirby_am_settings.custom_palettes_dir` (see
-    `worlds/kirbyam/docs/custom-color-palettes.md`).
+    Set to `user_provided_custom` and fill in `user_provided_color` to use your
+    own custom hex color(s).
     """
         % kirby_color_names_for_docs()
     )
-
-    @classmethod  # type: ignore[misc]
-    def _validate_text(cls: type[TextChoice], value: str) -> None:
-        try:
-            validate_custom_kirby_palette_text(value, reserved_keys=reserved_kirby_color_keys())
-        except ValueError as exc:
-            raise OptionError(str(exc)) from exc
 
     attrs: dict[str, object] = {
         "__module__": __name__,
@@ -476,15 +487,55 @@ def _build_starting_kirby_color_option() -> type[TextChoice]:
         "option_random_color_per_room": STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
         "option_random_color_per_hit": STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
         "option_random_color_per_death": STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
-        "validate_text": _validate_text,
+        "option_user_provided_custom": STARTING_KIRBY_COLOR_USER_PROVIDED_CUSTOM_OPTION,
     }
     for color in load_kirby_colors():
         attrs[f"option_{color.key}"] = color.color_id
 
-    return type("StartingKirbyColor", (TextChoice,), attrs)
+    return type("StartingKirbyColor", (_StartingKirbyColorBase,), attrs)
 
 
 StartingKirbyColor = _build_starting_kirby_color_option()
+
+
+class UserProvidedColor(FreeText):
+    """
+    Supply your own custom Kirby color(s) when `starting_kirby_color` is set to
+    `user_provided_custom` (ignored otherwise).
+
+    YAML Example (Body and Feet):
+      starting_kirby_color: user_provided_custom
+      user_provided_color: "#38B6FF, #FF4FA3"
+
+    Formats accepted:
+      - 1 hex color (`"#38B6FF"`): Main body color; darker/lighter shading and
+        matching feet are generated automatically.
+      - 2 hex colors (`"#38B6FF, #FF4FA3"`): Main body color, then feet/cheek color.
+      - 3 hex colors (`"#38B6FF, #FF4FA3, #102040"`): Body, feet, and outline color.
+      - Note: In YAML, quote values starting with `#` (or omit `#`: `38B6FF, FF4FA3`).
+      - Advanced: 15 or 16 comma-separated `#RRGGBB` colors, or a Schema v1 `{...}`
+        JSON object (see `worlds/kirbyam/docs/custom-color-palettes.md`).
+    """
+    display_name = "User Provided Color"
+    default = ""
+    visibility = Visibility.all
+
+    @classmethod
+    def from_any(cls, data: Any) -> Self:
+        if data is None:
+            return cls("")
+        if isinstance(data, list) and all(isinstance(item, str) for item in data):
+            return cls.from_text(", ".join(item.strip() for item in data))
+        return cls.from_text(str(data))
+
+    @classmethod
+    def validate_text(cls, text: str) -> None:
+        if not text.strip():
+            return
+        try:
+            validate_user_provided_color_text(text, reserved_keys=reserved_kirby_color_keys())
+        except ValueError as exc:
+            raise OptionError(str(exc)) from exc
 
 
 class AreaKeys(DefaultOnToggle):
@@ -698,6 +749,8 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     starting_kirby_color: StartingKirbyColor  # type: ignore[valid-type]
 
+    user_provided_color: UserProvidedColor
+
     no_extra_lives: NoExtraLives
 
     advanced_logic: AdvancedLogic
@@ -832,5 +885,6 @@ OPTION_GROUPS = [
     ]),
     OptionGroup("Cosmetics", [
         StartingKirbyColor,
+        UserProvidedColor,
     ]),
 ]
