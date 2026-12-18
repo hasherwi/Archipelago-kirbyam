@@ -84,8 +84,8 @@ def witness_access_rule(
     scopes explicitly while keeping the same read-only rule for generation and
     Tracker reconstruction.
     """
-    use_cache = getattr(world, "_dynamic_traversal_bundle", None) is not None
-    base_items = _ABILITY_PERMISSION_ITEMS if (gating or not use_cache) else frozenset()
+    base_items = _ABILITY_PERMISSION_ITEMS if gating else frozenset()
+    persistent_cache = getattr(world, "_dynamic_traversal_bundle", None) is not None
     all_items = base_items.union(*(graph_items(graph) for graph in graphs))
     candidates = tuple(
         (
@@ -95,14 +95,10 @@ def witness_access_rule(
         )
         for idx, graph in enumerate(graphs)
     )
-    eval_cache: dict[tuple[int, frozenset[str]], bool] | None = {} if use_cache else None
+    eval_cache: dict[tuple[int, frozenset[str]], bool] = {}
+    cache_ctx: list[Any] = [None, None]
 
     def _eval(idx: int, graph: TraversalGraph, relevant_owned: frozenset[str]) -> bool:
-        if eval_cache is None:
-            return graph_succeeds(
-                graph, policy, relevant_owned, gating,
-                retries=retries, advanced=advanced, enforce_carry_limit=enforce_carry_limit,
-            )
         key = (idx, relevant_owned)
         cached = eval_cache.get(key)
         if cached is None:
@@ -114,6 +110,16 @@ def witness_access_rule(
         return cached
 
     def rule(state: Any) -> bool:
+        hooks = (
+            TraversalGraph.evaluate,
+            SourcePolicy.grant,
+            SourcePolicy.dropped_star_grant,
+            traversal.STANDARD_CARRY_LIMIT,
+        )
+        if hooks != cache_ctx[1] or (not persistent_cache and state is not cache_ctx[0]):
+            eval_cache.clear()
+            cache_ctx[0] = state
+            cache_ctx[1] = hooks
         owned = frozenset(item for item in all_items if state.has(item, world.player))
         return any(
             has_graph_access(world, state, graph) and _eval(idx, graph, owned & relevant)
