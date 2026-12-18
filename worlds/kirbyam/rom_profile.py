@@ -367,6 +367,7 @@ class RomProfile:
     rom_hooks: Mapping[str, Any]
     rom_assets: Mapping[str, Any]
     minor_chest_source_ptrs: tuple[int, ...]
+    ground_item_source_ptrs: tuple[int, ...]
     levers: tuple[LeverSpec, ...]
     goal_game_doors: tuple[GoalGameDoorSpec, ...]
 
@@ -515,6 +516,27 @@ class RomProfile:
             return offset if offset in _canonical_minor_chest_offset_set() else None
         return _minor_chest_offset_to_canonical_map(self.region).get(offset)
 
+    def ground_item_offset_to_regional(self, canonical_offset: int) -> int | None:
+        """Translate a canonical USA ground-item file offset onto this profile."""
+        if self.base_region == DEFAULT_ROM_PROFILE.region:
+            return canonical_offset
+        return _ground_item_offset_to_regional_map(self.region).get(canonical_offset)
+
+    def ground_item_ptr_to_canonical(self, regional_ptr: int) -> int | None:
+        """Translate a regional ground-item bus pointer or file offset to its canonical USA offset."""
+        offset = regional_ptr - self.linker.rom_base if regional_ptr >= self.linker.rom_base else regional_ptr
+        if self.base_region == DEFAULT_ROM_PROFILE.region:
+            return offset if offset in _canonical_ground_item_offset_set() else None
+        return _ground_item_offset_to_canonical_map(self.region).get(offset)
+
+    def bonus_code_range(self) -> tuple[int, int]:
+        """Return validated (start, end) ROM file-offset bounds for native bonus code."""
+        raw_range = self.rom_hooks["bonus_code_range"]
+        return (
+            parse_hex_int(raw_range[0], field="rom_hooks.bonus_code_range[0]"),
+            parse_hex_int(raw_range[1], field="rom_hooks.bonus_code_range[1]"),
+        )
+
     def enemy_health_table_offsets(self) -> EnemyHealthTableOffsets:
         """Return all ROM file offsets required for per-seed enemy health scaling."""
         return EnemyHealthTableOffsets(
@@ -558,6 +580,42 @@ def _minor_chest_offset_to_canonical_map(region: str) -> dict[int, int]:
         for canonical_ptr, regional_ptr in zip(
             DEFAULT_ROM_PROFILE.minor_chest_source_ptrs,
             profile.minor_chest_source_ptrs,
+            strict=True,
+        )
+    }
+
+
+@lru_cache(maxsize=1)
+def _canonical_ground_item_offset_set() -> frozenset[int]:
+    rom_base = DEFAULT_ROM_PROFILE.linker.rom_base
+    return frozenset(ptr - rom_base for ptr in DEFAULT_ROM_PROFILE.ground_item_source_ptrs)
+
+
+@lru_cache(maxsize=16)
+def _ground_item_offset_to_regional_map(region: str) -> dict[int, int]:
+    profile = load_rom_profile(region)
+    default_base = DEFAULT_ROM_PROFILE.linker.rom_base
+    target_base = profile.linker.rom_base
+    return {
+        canonical_ptr - default_base: regional_ptr - target_base
+        for canonical_ptr, regional_ptr in zip(
+            DEFAULT_ROM_PROFILE.ground_item_source_ptrs,
+            profile.ground_item_source_ptrs,
+            strict=True,
+        )
+    }
+
+
+@lru_cache(maxsize=16)
+def _ground_item_offset_to_canonical_map(region: str) -> dict[int, int]:
+    profile = load_rom_profile(region)
+    default_base = DEFAULT_ROM_PROFILE.linker.rom_base
+    target_base = profile.linker.rom_base
+    return {
+        regional_ptr - target_base: canonical_ptr - default_base
+        for canonical_ptr, regional_ptr in zip(
+            DEFAULT_ROM_PROFILE.ground_item_source_ptrs,
+            profile.ground_item_source_ptrs,
             strict=True,
         )
     }
@@ -807,6 +865,18 @@ def _parse_ram_and_functions(
             f"{source}: ram_transport.title_badge_state (0x{title_badge_state:08X}) overlaps "
             f"perf_cache window (0x{ram_transport['perf_cache']:08X}..0x{ram_transport['perf_cache'] + 0x1FF:08X})"
         )
+    if "ground_item_state" not in ram_transport:
+        raise ValueError(f"{source}: ram_transport.ground_item_state is required")
+    ground_item_state = ram_transport["ground_item_state"]
+    if ground_item_state + 0x70 > _EWRAM_END:
+        raise ValueError(
+            f"{source}: ram_transport.ground_item_state 0x{ground_item_state:08X} + 0x70 exceeds EWRAM"
+        )
+    if ground_item_state < title_badge_state + 8:
+        raise ValueError(
+            f"{source}: ram_transport.ground_item_state (0x{ground_item_state:08X}) overlaps "
+            f"title_badge_state (0x{title_badge_state:08X}..0x{title_badge_state + 7:08X})"
+        )
 
     ram_native_raw = raw["ram_native"]
     ram_ewram = _parse_int_mapping(ram_native_raw["ewram"], section="ram_native.ewram")
@@ -1005,7 +1075,7 @@ def _validate_engine_optimizations(
 
 def _parse_pointer_tables(
     raw: Mapping[str, Any], *, source: str
-) -> tuple[tuple[int, ...], tuple[LeverSpec, ...], tuple[GoalGameDoorSpec, ...]]:
+) -> tuple[tuple[int, ...], tuple[int, ...], tuple[LeverSpec, ...], tuple[GoalGameDoorSpec, ...]]:
     minor_chest_source_ptrs = tuple(
         parse_hex_int(ptr, field=f"minor_chest_source_ptrs[{i}]")
         for i, ptr in enumerate(raw["minor_chest_source_ptrs"])
@@ -1016,6 +1086,28 @@ def _parse_pointer_tables(
         _require_range(
             chest_ptr, _ROM_BUS_START, _ROM_BUS_END,
             field="minor_chest_source_ptrs", align=4,
+        )
+
+    ground_item_source_ptrs = tuple(
+        parse_hex_int(ptr, field=f"ground_item_source_ptrs[{i}]")
+        for i, ptr in enumerate(raw["ground_item_source_ptrs"])
+    )
+    if len(ground_item_source_ptrs) != 371:
+        raise ValueError(
+            f"{source}: ground_item_source_ptrs must have 371 entries, got {len(ground_item_source_ptrs)}"
+        )
+    if len(set(ground_item_source_ptrs)) != len(ground_item_source_ptrs):
+        raise ValueError(f"{source}: duplicate pointer in ground_item_source_ptrs")
+    for item_ptr in ground_item_source_ptrs:
+        _require_range(
+            item_ptr, _ROM_BUS_START, _ROM_BUS_END,
+            field="ground_item_source_ptrs", align=4,
+        )
+    if not all(a < b for a, b in zip(ground_item_source_ptrs, ground_item_source_ptrs[1:])):
+        raise ValueError(f"{source}: ground_item_source_ptrs must be strictly ascending")
+    if (ground_item_source_ptrs[-1] - ground_item_source_ptrs[0]) > 0x3FFFC:
+        raise ValueError(
+            f"{source}: ground_item_source_ptrs span exceeds u16 word-offset range (0x3FFFC)"
         )
 
     levers = tuple(
@@ -1045,7 +1137,7 @@ def _parse_pointer_tables(
     for d in goal_game_doors:
         _require_range(d.door_ptr, _ROM_BUS_START, _ROM_BUS_END, field="goal_game_doors", align=2)
 
-    return minor_chest_source_ptrs, levers, goal_game_doors
+    return minor_chest_source_ptrs, ground_item_source_ptrs, levers, goal_game_doors
 
 
 def _require_known_functions(
@@ -1092,6 +1184,42 @@ def parse_rom_profile(
     rom_tables = dict(raw["rom_tables"])
     rom_hooks = dict(raw["rom_hooks"])
     rom_assets = dict(raw["rom_assets"])
+
+    if "room_rando_config" not in linker.extension_slots:
+        raise ValueError(f"{source}: linker.extension_slots.room_rando_config is required")
+    if "cannon_launch" not in rom_functions:
+        raise ValueError(f"{source}: rom_functions.cannon_launch is required")
+    for table_key in (
+        "solidity_table",
+        "object_table",
+        "completion_table",
+        "foreground_table",
+        "area_map_tilemap_offsets",
+        "area_map_tilemaps",
+    ):
+        if table_key not in rom_tables:
+            raise ValueError(f"{source}: rom_tables.{table_key} is required")
+        table_addr = parse_hex_int(rom_tables[table_key], field=f"rom_tables.{table_key}")
+        _require_range(
+            table_addr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_tables.{table_key}", align=4,
+        )
+    for table_key, align in (
+        ("area_map_text_label_offsets", 2),
+        ("area_map_text_label_counts", 1),
+        ("area_map_text_labels", 4),
+    ):
+        if table_key not in rom_tables:
+            raise ValueError(f"{source}: rom_tables.{table_key} is required")
+        table_addr = parse_hex_int(rom_tables[table_key], field=f"rom_tables.{table_key}")
+        _require_range(
+            table_addr, _ROM_BUS_START, _ROM_BUS_END,
+            field=f"rom_tables.{table_key}", align=align,
+        )
+    if int(rom_hooks["expected_cannon_launch_callsites"]) <= 0:
+        raise ValueError(
+            f"{source}: rom_hooks.expected_cannon_launch_callsites must be > 0"
+        )
 
     obj2_meta_offset = parse_hex_int(
         rom_tables["object2_metadata_table"], field="rom_tables.object2_metadata_table"
@@ -1254,7 +1382,26 @@ def parse_rom_profile(
         for i, c in enumerate(rom_hooks["hub_teleport"]["contracts"])
     )
 
-    minor_chest_source_ptrs, levers, goal_game_doors = _parse_pointer_tables(raw, source=source)
+    minor_chest_source_ptrs, ground_item_source_ptrs, levers, goal_game_doors = _parse_pointer_tables(
+        raw, source=source
+    )
+    bonus_table_off = parse_hex_int(
+        rom_hooks["bonus_spawn_table_offset"], field="rom_hooks.bonus_spawn_table_offset"
+    )
+    _require_range(
+        bonus_table_off, 0, provenance.expected_rom_size - 28,
+        field="rom_hooks.bonus_spawn_table_offset", align=4,
+    )
+    bonus_count = int(rom_hooks["bonus_spawn_table_count"])
+    if bonus_count != 7:
+        raise ValueError(f"{source}: rom_hooks.bonus_spawn_table_count must be 7, got {bonus_count}")
+    bonus_range_raw = rom_hooks["bonus_code_range"]
+    if not isinstance(bonus_range_raw, list) or len(bonus_range_raw) != 2:
+        raise ValueError(f"{source}: rom_hooks.bonus_code_range must be a 2-element list")
+    bonus_start = parse_hex_int(bonus_range_raw[0], field="rom_hooks.bonus_code_range[0]")
+    bonus_end = parse_hex_int(bonus_range_raw[1], field="rom_hooks.bonus_code_range[1]")
+    _require_range(bonus_start, 0, provenance.expected_rom_size, field="rom_hooks.bonus_code_range[0]", align=2)
+    _require_range(bonus_end, bonus_start + 2, provenance.expected_rom_size, field="rom_hooks.bonus_code_range[1]", align=2)
     linker.extension_slot_bounds()
 
     return RomProfile(
@@ -1271,6 +1418,7 @@ def parse_rom_profile(
         rom_hooks=rom_hooks,
         rom_assets=rom_assets,
         minor_chest_source_ptrs=minor_chest_source_ptrs,
+        ground_item_source_ptrs=ground_item_source_ptrs,
         levers=levers,
         goal_game_doors=goal_game_doors,
         boss_shard_art_hook_groups=boss_shard_art_hook_groups,

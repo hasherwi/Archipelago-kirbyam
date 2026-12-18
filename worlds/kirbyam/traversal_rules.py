@@ -84,21 +84,76 @@ def witness_access_rule(
     scopes explicitly while keeping the same read-only rule for generation and
     Tracker reconstruction.
     """
-    all_items = witness_items(graphs)
+    base_items = _ABILITY_PERMISSION_ITEMS if gating else frozenset()
+    persistent_cache = getattr(world, "_dynamic_traversal_bundle", None) is not None
+    all_items = base_items.union(*(graph_items(graph) for graph in graphs))
     candidates = tuple(
-        (graph, all_items if shared_route_items else witness_items((graph,))) for graph in graphs
+        (
+            idx,
+            graph,
+            all_items if shared_route_items else (base_items | graph_items(graph)),
+        )
+        for idx, graph in enumerate(graphs)
     )
+    eval_cache: dict[tuple[int, frozenset[str]], bool] = {}
+    cache_ctx: list[Any] = [None, None]
+
+    def _eval(idx: int, graph: TraversalGraph, relevant_owned: frozenset[str]) -> bool:
+        key = (idx, relevant_owned)
+        cached = eval_cache.get(key)
+        if cached is None:
+            cached = graph_succeeds(
+                graph, policy, relevant_owned, gating,
+                retries=retries, advanced=advanced, enforce_carry_limit=enforce_carry_limit,
+            )
+            eval_cache[key] = cached
+        return cached
+
+    from .area_keys import effective_hub_connection_item_label
+
+    combined = bool(getattr(world, "_combine_area_keys_and_hub_connections_enabled", lambda: False)())
 
     def rule(state: Any) -> bool:
-        owned = frozenset(item for item in all_items if state.has(item, world.player))
+        hooks = (
+            TraversalGraph.evaluate,
+            SourcePolicy.grant,
+            SourcePolicy.dropped_star_grant,
+            traversal.STANDARD_CARRY_LIMIT,
+        )
+        if hooks != cache_ctx[1] or (not persistent_cache and state is not cache_ctx[0]):
+            eval_cache.clear()
+            cache_ctx[0] = state
+            cache_ctx[1] = hooks
+        owned = frozenset(
+            item for item in all_items
+            if state.has(effective_hub_connection_item_label(item, combined=combined), world.player)
+        )
         return any(
-            has_graph_access(world, state, graph)
-            and graph_succeeds(graph, policy, owned & relevant, gating, retries=retries,
-                               advanced=advanced, enforce_carry_limit=enforce_carry_limit)
-            for graph, relevant in candidates
+            has_graph_access(world, state, graph) and _eval(idx, graph, owned & relevant)
+            for idx, graph, relevant in candidates
         )
 
     return rule
+
+
+def matching_entrances(world: Any, region_name: str, exit_name: str) -> list[Any]:
+    """Return the canonical entrance and any parallel physical portal siblings."""
+    from .data import format_region_label
+
+    base = format_entrance_label(region_name, exit_name)
+    get_region = getattr(world.multiworld, "get_region", None)
+    if callable(get_region):
+        region_label = format_region_label(region_name)
+        try:
+            region = get_region(region_label, world.player)
+        except KeyError:
+            region = None
+        exits = getattr(region, "exits", None)
+        if exits is not None:
+            matches = [ex for ex in exits if ex.name == base or ex.name.startswith(f"{base} [")]
+            if matches:
+                return matches
+    return [world.multiworld.get_entrance(base, world.player)]
 
 
 def register_witness_dependencies(world: Any, entrance: Any, graphs: tuple[TraversalGraph, ...]) -> None:
@@ -268,6 +323,13 @@ def _entity_exists_predicate(world: Any, kind: str, value: Any) -> bool:
 
 
 def _reviewed_graph_source_predicate(world: Any, raw: dict[str, Any], ability: str, value: dict[str, Any]) -> bool:
+    rt_opt = getattr(getattr(world, "options", None), "experimental_room_transition_randomization", None)
+    if getattr(rt_opt, "value", 0) != 0 and getattr(world, "_dynamic_traversal_bundle", None) is None:
+        if ability in traversal.ADVANCED_ONLY_ABILITIES and not advanced_traversal_enabled(world):
+            return False
+        weight = int(raw.get("ability_randomization_no_ability_weight", 0))
+        allowed = raw.get("allowed_abilities", ())
+        return weight < 100 and (not allowed or ability in allowed)
     statues = getattr(getattr(world, "options", None), "ability_randomization_statues", None)
     policy = SourcePolicy(raw, bool(getattr(statues, "value", 0)))
     row = room_traversal_target(value["target"])
@@ -391,8 +453,8 @@ def _install_unbacked_extra_rules(world: Any, target_id: str, location_key: str)
             else:
                 add_rule(yellow, lambda state: False)
         if row.get("new_connection") or row.get("fail_closed"):
-            target = world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
-            add_rule(target, lambda state: False)
+            for target in matching_entrances(world, row["region"], row["exit"]):
+                add_rule(target, lambda state: False)
 
 
 def _or_access_rule(primary: Callable[[Any], bool], secondary: Callable[[Any], bool]) -> Callable[[Any], bool]:
@@ -401,13 +463,13 @@ def _or_access_rule(primary: Callable[[Any], bool], secondary: Callable[[Any], b
     return rule
 
 
-def _resolve_extra_target(world: Any, row: dict[str, Any]) -> Any:
+def _resolve_extra_targets(world: Any, row: dict[str, Any]) -> list[Any]:
     if row.get("exit"):
-        return world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
+        return matching_entrances(world, row["region"], row["exit"])
     try:
-        return world.multiworld.get_location(data.locations[row["location"]].label, world.player)
+        return [world.multiworld.get_location(data.locations[row["location"]].label, world.player)]
     except KeyError:
-        return None  # This optional location category is disabled.
+        return []  # This optional location category is disabled.
 
 
 def install_extra_traversal_rules(world: Any) -> None:
@@ -429,6 +491,7 @@ def install_extra_traversal_rules(world: Any) -> None:
         (conditional_routes.MUSTARD_MAP_LIVE_CUTTER, conditional_routes.mustard_map_live_cutter_enabled(world, policy)),
     ) if enabled)
     advanced = advanced_traversal_enabled(world)
+    bundle = getattr(world, "_dynamic_traversal_bundle", None)
     for row in extra_traversal_targets():
         profile_graphs = (conditional_routes.active_graphs(row, active_contracts, policy)
                           + conditional_routes.mode_scoped_graphs(row, policy, area_keys=world._area_keys_enabled(),
@@ -436,15 +499,30 @@ def install_extra_traversal_rules(world: Any) -> None:
         applies = target_applies(row, policy)
         if not applies and not profile_graphs:
             if row.get("fail_closed"):
-                target = world.multiworld.get_entrance(format_entrance_label(row['region'], row['exit']), world.player)
-                add_rule(target, lambda state: False)
+                for target in matching_entrances(world, row["region"], row["exit"]):
+                    add_rule(target, lambda state: False)
             continue
-        target = _resolve_extra_target(world, row)
-        if target is None:
+        targets = _resolve_extra_targets(world, row)
+        if not targets:
             continue
-        graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
-                   if applies else ()) + profile_graphs)
-        carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
+        if bundle is not None:
+            extra_live = tuple(
+                g for g in profile_graphs
+                if _graph_still_live(world, g)
+            )
+            if applies:
+                dyn_graphs = bundle.graphs_for_target(row["id"], policy=policy)
+                graphs, carry_limited = bundle.effective_graphs_and_carry_limit(
+                    row["id"], policy, gating=gating, retries=True,
+                    extra_graphs=tuple(g for g in extra_live if g not in dyn_graphs),
+                )
+            else:
+                graphs = extra_live
+                carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
+        else:
+            graphs = ((target_graphs(row, world._area_keys_enabled(), advanced=advanced)
+                       if applies else ()) + profile_graphs)
+            carry_limited = target_uses_standard_carry_limit(row, advanced=advanced, policy=policy)
         required_items = witness_items(graphs)
         if (requires_all_traversal_witnesses(world) and row.get("required_for_generation", True)
                 and not any(graph_succeeds(graph, policy, required_items, gating, retries=True,
@@ -463,9 +541,23 @@ def install_extra_traversal_rules(world: Any) -> None:
                                           advanced=advanced, enforce_carry_limit=carry_limited,
                                           shared_route_items=True)
         phone_alt = phone_alternative_rule(world, row["location"]) if row.get("location") else None
-        if phone_alt is not None:
-            add_rule(target, _or_access_rule(graphs_rule, phone_alt))
-        else:
-            add_rule(target, graphs_rule)
-        if row.get("exit"):
-            register_witness_dependencies(world, target, graphs)
+        rule = _or_access_rule(graphs_rule, phone_alt) if phone_alt is not None else graphs_rule
+        for target in targets:
+            add_rule(target, rule)
+            if row.get("exit"):
+                register_witness_dependencies(world, target, graphs)
+
+
+def _graph_still_live(world: Any, graph: TraversalGraph) -> bool:
+    from .dynamic_traversal import _vanilla_graph_matches_live, compute_unchanged_room_edges
+
+    rooms = {n.room for n in graph.nodes}
+    if len(rooms) <= 1 and not any(r.room_transition for r in graph.routes):
+        return True
+    bundle = getattr(world, "_dynamic_traversal_bundle", None)
+    unchanged_edges = (
+        bundle.unchanged_room_edges
+        if (bundle is not None and bundle.unchanged_room_edges)
+        else compute_unchanged_room_edges(world)
+    )
+    return _vanilla_graph_matches_live(graph, unchanged_edges)

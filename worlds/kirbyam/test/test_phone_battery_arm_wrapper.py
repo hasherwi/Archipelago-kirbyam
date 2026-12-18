@@ -40,7 +40,7 @@ def test_battery_thumb_arm_wrapper_abi(tmp_path: Path) -> None:
         if len(fields) == 3:
             symbols[fields[2]] = int(fields[0], 16)
     # A synthetic address space only: no retail ROM, copyrighted assets, or saves.
-    rom = bytearray(0x1010000)
+    rom = bytearray(0x1020000)
     for section, address in ((".text", 0x0815DB00), (".apcolors", 0x09000000)):
         binary = tmp_path / (section + ".bin")
         subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", "--only-section=" + section,

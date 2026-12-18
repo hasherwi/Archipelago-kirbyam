@@ -3,9 +3,11 @@ from __future__ import annotations
 
 from argparse import Namespace
 import base64
+import hashlib
 import importlib.util
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -214,9 +216,59 @@ int main(void) {
 
 
 def test_base_patch_has_area_boss_goal_off_marker() -> None:
-    patch_bytes = (Path(__file__).parents[1] / "data/base_patch_us.bsdiff4").read_bytes()
-    image = bsdiff4.patch(bytes(0x1000000), patch_bytes)
-    assert image[AREA_BOSS_GOAL_CONFIG_ROM_OFFSET:AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4] == AREA_BOSS_GOAL_CONFIG_OFF
+    from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch
+    from ..rom_profile import all_rom_profiles, base_patch_member_name
+
+    # bsdiff4 matches substrings of the appended extension against the 16 MiB retail source ROM,
+    # so patching bytes(0x1000000) does not reliably recover diff-encoded extension bytes.
+    world_root = Path(__file__).parents[1]
+    for profile in all_rom_profiles():
+        patch_bytes = (world_root / "data" / base_patch_member_name(profile.region)).read_bytes()
+        magic, _ctrl_len, _diff_len, new_size = struct.unpack_from("<8sQQQ", patch_bytes, 0)
+        assert magic == b"BSDIFF40"
+        assert new_size >= profile.extension_offset("area_boss_goal_config") + 4
+
+    steps = KirbyAmProcedurePatch.procedure
+    assert steps.index(("apply_regional_base_patch", [])) < steps.index(("validate_area_boss_goal_base", []))
+    assert steps.index(("validate_area_boss_goal_base", [])) < steps.index(("apply_tokens", ["token_data.bin"]))
+
+    patch_inst = KirbyAmProcedurePatch()
+    synthetic = bytearray(AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4)
+    synthetic[0xAC:0xB0] = b"B8KE"
+    synthetic[0xB0:0xB2] = b"01"
+    synthetic[AREA_BOSS_GOAL_CONFIG_ROM_OFFSET:AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4] = AREA_BOSS_GOAL_CONFIG_OFF
+    assert KirbyAmPatchExtension.validate_area_boss_goal_base(patch_inst, bytes(synthetic)) == bytes(synthetic)
+
+    for bad_marker in (b"\x00B\x00\x00", bytes(4)):
+        bad = bytearray(synthetic)
+        bad[AREA_BOSS_GOAL_CONFIG_ROM_OFFSET:AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4] = bad_marker
+        with pytest.raises(ValueError, match="Area Boss goal"):
+            KirbyAmPatchExtension.validate_area_boss_goal_base(patch_inst, bytes(bad))
+
+    payload_dir = world_root / "kirby_ap_payload"
+    expected_u32_hex = f"0x{int.from_bytes(AREA_BOSS_GOAL_CONFIG_OFF, 'little'):08X}u".lower()
+    assert expected_u32_hex in (payload_dir / "area_boss_goal_runtime_logic.h").read_text(encoding="utf-8").lower()
+    payload_c = (payload_dir / "ap_payload.c").read_text(encoding="utf-8")
+    assert "gApAreaBossGoalConfig" in payload_c
+    assert '.apareabossgoalconfig' in payload_c
+    assert "AP_AREA_BOSS_GOAL_CONFIG_OFF" in payload_c
+    assert "ASSERT(gApAreaBossGoalConfig == AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR" in (
+        payload_dir / "linker.ld"
+    ).read_text(encoding="utf-8")
+    assert 'extension[area_boss_off:area_boss_off + 4] != b"AB\\x00\\x00"' in (
+        payload_dir / "patch_rom.py"
+    ).read_text(encoding="utf-8")
+
+    local_us_rom = payload_dir / "kirby.gba"
+    if local_us_rom.is_file():
+        rom_bytes = local_us_rom.read_bytes()
+        us_profile = next(p for p in all_rom_profiles() if p.region == "us")
+        if hashlib.md5(rom_bytes).hexdigest().lower() == us_profile.provenance.md5.lower():
+            patch_bytes = (world_root / "data/base_patch_us.bsdiff4").read_bytes()
+            image = bsdiff4.patch(rom_bytes, patch_bytes)
+            assert image[AREA_BOSS_GOAL_CONFIG_ROM_OFFSET:AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4] == (
+                AREA_BOSS_GOAL_CONFIG_OFF
+            )
 
 
 @pytest.mark.parametrize("require_dark_mind", [True, False])

@@ -72,7 +72,10 @@ def test_only_native512_sub_arrival_is_redirected_and_check_identity_is_unchange
     checks = [loc for loc in data.locations.values() if loc.location_id == 3961090]
     assert len(checks) == 1 and checks[0].category == LocationCategory.ROOM_SANITY
     assert checks[0].bit_index == 185
-    assert not data.regions[MAIN].locations and not data.regions[UPPER_LEFT].locations
+    assert not [
+        k for k in data.regions[MAIN].locations
+        if data.locations[k].category != LocationCategory.GROUND_ITEM
+    ] and not data.regions[UPPER_LEFT].locations
     assert data.regions[CHECK].locations == [checks[0].name]
     assert not data.regions[CHECK].exits
 

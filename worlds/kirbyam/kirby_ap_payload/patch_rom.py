@@ -1408,6 +1408,8 @@ def resolve_payload_hook_targets(
             payload_elf_path, "ap_on_warp_star_transition_entry"),
         "cannon_board_transition_hook_target": resolve_elf_symbol_address(
             payload_elf_path, "ap_on_cannon_board_transition"),
+        "cannon_launch_hook_target": resolve_elf_symbol_address(
+            payload_elf_path, "ap_on_cannon_launch_entry"),
         "unknown83_transition_hook_target": resolve_elf_symbol_address(
             payload_elf_path, "ap_on_unknown83_transport_update"),
         "mirror_shard_transition_hook_target": resolve_elf_symbol_address(
@@ -1463,6 +1465,7 @@ _PAYLOAD_TARGET_LABELS = {
     "explicit_room_transition_hook_target": "Area Key explicit-room-transition hook",
     "warp_star_transition_hook_target": "Area Key warp-star transition hook",
     "cannon_board_transition_hook_target": "Area Key cannon pre-boarding hook",
+    "cannon_launch_hook_target": "Room Rando cannon launch override hook",
     "unknown83_transition_hook_target": "Area Key Unknown 83 transport hook",
     "mirror_shard_transition_hook_target": "Area Key Mirror Shard transition hook",
     "ability_transition_hook_target": "ability transition hook",
@@ -2137,6 +2140,22 @@ def discover_cannon_board_callsites(
     return callsites
 
 
+def discover_cannon_launch_callsites(
+    rom: bytes | bytearray,
+    rom_base: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> list[int]:
+    """Discover all native calls to the cannon room-launch helper."""
+    return discover_required_callsites(
+        rom,
+        rom_base,
+        profile.fn("cannon_launch"),
+        int(profile.rom_hooks["expected_cannon_launch_callsites"]),
+        "cannon launch",
+        profile=profile,
+    )
+
+
 def discover_runtime_callsites(
     rom: bytes | bytearray,
     rom_base: int,
@@ -2358,6 +2377,7 @@ def patch_rom_with_payload(
     explicit_transition_callsites: list[int],
     warp_star_transition_callsites: list[int],
     cannon_board_callsites: list[int],
+    cannon_launch_callsites: list[int],
     mirror_shard_callback_pointers: list[int],
     hook_targets: dict[str, int],
     rom_base: int,
@@ -2468,6 +2488,10 @@ def patch_rom_with_payload(
         rom[offset:offset + 4] = thumb_bl_bytes(
             rom_base + offset, hook_targets["cannon_board_transition_hook_target"]
         )
+    for offset in cannon_launch_callsites:
+        rom[offset:offset + 4] = thumb_bl_bytes(
+            rom_base + offset, hook_targets["cannon_launch_hook_target"]
+        )
     for offset in _starting_color_call_offsets(profile):
         rom[offset:offset + 4] = thumb_bl_bytes(
             rom_base + offset, hook_targets["starting_color_start_game_hook_target"]
@@ -2485,6 +2509,7 @@ def print_patch_summary(
     explicit_transition_callsites: list[int],
     warp_star_transition_callsites: list[int],
     cannon_board_callsites: list[int],
+    cannon_launch_callsites: list[int],
     mirror_shard_callback_pointers: list[int],
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
@@ -2621,6 +2646,12 @@ def print_patch_summary(
         len(cannon_board_callsites),
         "target=",
         hex(hook_targets["cannon_board_transition_hook_target"]),
+    )
+    print(
+        "Room Rando cannon launch callsites patched:",
+        len(cannon_launch_callsites),
+        "target=",
+        hex(hook_targets["cannon_launch_hook_target"]),
     )
     print(
         "Area Key Unknown 83 transport callback patched at:",
@@ -2901,7 +2932,7 @@ def build_starting_mirror_object_writes(
     """Attach an AreaDoor decoration to the verified native Central warp tile."""
     base = profile.linker.rom_base
     min_addr = profile.linker.extension_slots["receipt_visual_info"]
-    max_addr = profile.linker.extension_slots["narcolepsy_info"]
+    max_addr = profile.linker.extension_slots["sleep_info"]
     if (address & 3 or not min_addr <= address
             or address + STARTING_MIRROR_OBJECT_SIZE > max_addr):
         raise SystemExit("Starting Mirror object metadata is outside its reserved extension")
@@ -3134,6 +3165,51 @@ def merge_non_overlapping_writes(
     return merged
 
 
+def build_item_sanity_bonus_table_writes(
+    rom: bytes | bytearray,
+    hook_target: int,
+    profile: Any = DEFAULT_PROFILE,
+) -> dict[int, bytes]:
+    """Validate gSpawnFuncTable1[0x5E..0x64] CreateBonus pointers and patch them for Item Sanity."""
+    rom_base = profile.linker.rom_base
+    ext_addr = profile.linker.extension_addr
+    ext_limit = profile.linker.extension_limit
+    if (hook_target & 1) != 0 or not (ext_addr <= hook_target < ext_addr + ext_limit):
+        raise SystemExit(
+            f"Error: invalid ap_create_bonus_hook address 0x{hook_target:08X} for {profile.region}"
+        )
+
+    bonus_table_off = profile.hook_int("bonus_spawn_table_offset")
+    bonus_count = int(profile.rom_hooks["bonus_spawn_table_count"])
+    if bonus_count != 7:
+        raise SystemExit(f"Error: unexpected bonus_spawn_table_count={bonus_count}")
+    bonus_start, bonus_end = profile.bonus_code_range()
+
+    raw_ptrs = [
+        int.from_bytes(rom[bonus_table_off + i * 4:bonus_table_off + (i + 1) * 4], "little")
+        for i in range(bonus_count)
+    ]
+    if len(set(raw_ptrs)) != 1:
+        raise SystemExit(
+            "Error: expected all 7 gSpawnFuncTable1[0x5E..0x64] entries to match CreateBonus, "
+            f"got {[hex(p) for p in raw_ptrs]}"
+        )
+    orig_create_bonus = raw_ptrs[0]
+    code_offset = orig_create_bonus - rom_base
+    if (orig_create_bonus & 1) != 1 or not (bonus_start <= code_offset < bonus_end):
+        raise SystemExit(
+            f"Error: unexpected CreateBonus pointer 0x{orig_create_bonus:08X} at "
+            f"0x{bonus_table_off:06X} (expected Thumb address in "
+            f"0x{rom_base + bonus_start:08X}..0x{rom_base + bonus_end:08X})"
+        )
+
+    hook_info_off = profile.linker.extension_slots["item_sanity_hook_info"] - rom_base
+    return {
+        bonus_table_off: struct.pack("<7I", *([hook_target | 1] * bonus_count)),
+        hook_info_off + 4: struct.pack("<I", orig_create_bonus),
+    }
+
+
 def apply_extension_writes(
     rom: bytearray,
     writes: Mapping[int, bytes],
@@ -3148,6 +3224,8 @@ def apply_extension_writes(
     statue_writes: Mapping[int, bytes],
     title_writes: Mapping[int, bytes],
     profile: Any,
+    *,
+    item_sanity_writes: Mapping[int, bytes] | None = None,
 ) -> None:
     """Write the base ROM extension image and overlay non-overlapping sub-slot writes."""
     ext_offset = profile.linker.extension_offset
@@ -3175,20 +3253,23 @@ def apply_extension_writes(
         ("collectible_writes:shard_anim_table", "collectible_writes:area_key_art_table",
          area_key_off, area_key_off + 8),
     })
+    write_groups = [
+        ("color_hooks", color_hook_writes),
+        ("board_writes", board_writes),
+        ("chest_writes", chest_writes),
+        ("switch_writes", switch_writes),
+        ("visit_writes", visit_writes),
+        ("boss_writes", boss_writes),
+        *collectible_groups,
+        ("custom_statue_writes", custom_statue_writes),
+        ("starting_mirror_writes", starting_mirror_writes),
+        ("statue_writes", statue_writes),
+        ("title_writes", title_writes),
+    ]
+    if item_sanity_writes:
+        write_groups.append(("item_sanity_writes", item_sanity_writes))
     merged = merge_non_overlapping_writes(
-        [
-            ("color_hooks", color_hook_writes),
-            ("board_writes", board_writes),
-            ("chest_writes", chest_writes),
-            ("switch_writes", switch_writes),
-            ("visit_writes", visit_writes),
-            ("boss_writes", boss_writes),
-            *collectible_groups,
-            ("custom_statue_writes", custom_statue_writes),
-            ("starting_mirror_writes", starting_mirror_writes),
-            ("statue_writes", statue_writes),
-            ("title_writes", title_writes),
-        ],
+        write_groups,
         allowed_overlaps=legacy_shard_overlap,
     )
     if base_ext is not None:
@@ -3202,7 +3283,7 @@ def apply_color_extension(
     elf_path: Path,
     profile: Any = DEFAULT_PROFILE,
 ) -> None:
-    """Verify art/sound native contracts and write the 64 KiB ROM extension tables and hooks."""
+    """Verify art/sound native contracts and write the ROM extension tables and hooks."""
     # This module also supports callers that import patch_rom.py by filename.
     import importlib.util
     spec = importlib.util.spec_from_file_location(
@@ -3214,7 +3295,6 @@ def apply_color_extension(
     validate_receipt_sound_native_contract(rom, profile)
     extension = elf_path.with_name("color_payload.bin").read_bytes()
     ext_addr = profile.linker.extension_addr
-    ext_limit = profile.linker.extension_limit
     slots = profile.linker.extension_slots
 
     cue_addr = slots["receipt_cue_info"]
@@ -3242,7 +3322,7 @@ def apply_color_extension(
     enemy_addr = slots["enemy_source_config"]
     enemy_off = enemy_addr - ext_addr
     if (resolve_elf_symbol_address(elf_path, "gApEnemySourceConfig") != enemy_addr
-            or extension[enemy_off:ext_limit] != (0x41534500).to_bytes(4, "little") + bytes(32)):
+            or extension[enemy_off:enemy_off + 36] != (0x41534500).to_bytes(4, "little") + bytes(32)):
         raise SystemExit("Error: missing versioned enemy source policy config")
     retain_addr = slots["retain_ability_config"]
     retain_off = retain_addr - ext_addr
@@ -3254,6 +3334,16 @@ def apply_color_extension(
     if (resolve_elf_symbol_address(elf_path, "gApAreaBossGoalConfig") != area_boss_addr
             or extension[area_boss_off:area_boss_off + 4] != b"AB\x00\x00"):
         raise SystemExit("Error: missing versioned Area Boss goal config marker")
+    room_rando_addr = slots["room_rando_config"]
+    room_rando_off = room_rando_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApRoomRandoConfig") != room_rando_addr
+            or extension[room_rando_off:room_rando_off + 40] != b"PAMR\x01\x00\x00\x00" + bytes(32)):
+        raise SystemExit("Error: missing versioned Room Rando config marker")
+    bat_cfg_addr = slots["battery_capacity_config"]
+    bat_cfg_off = bat_cfg_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApBatteryCapacityConfig") != bat_cfg_addr
+            or extension[bat_cfg_off:bat_cfg_off + 16] != b"APBAT02\x00\x01\x00\x00\x00" + bytes(4)):
+        raise SystemExit("Error: missing versioned Battery Capacity config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),
@@ -3303,10 +3393,20 @@ def apply_color_extension(
     start = statue_offset - collectible_offset
     if start < 0 or collectible_table[start:start + len(statue_table)] != statue_table:
         raise SystemExit("World statue art does not match the shared collectible tile table")
+    item_sanity_hook_off = slots["item_sanity_hook_info"] - ext_addr
+    if extension[item_sanity_hook_off:item_sanity_hook_off + 8] != b"AIB1\0\0\0\0":
+        raise SystemExit("Error: missing Item Sanity hook descriptor in extension image")
+    item_sanity_cfg_off = slots["item_sanity_config"] - ext_addr
+    expected_item_sanity_cfg = b"AIS1\0\0" + (371).to_bytes(2, "little") + bytes(0x180 - 8)
+    if extension[item_sanity_cfg_off:item_sanity_cfg_off + 0x180] != expected_item_sanity_cfg:
+        raise SystemExit("Error: missing Item Sanity config block in extension image")
+    item_sanity_writes = build_item_sanity_bonus_table_writes(
+        rom, resolve_elf_symbol_address(elf_path, "ap_create_bonus_hook"), profile)
     apply_extension_writes(
         rom, writes, board_writes, chest_writes, switch_writes, visit_writes, boss_writes,
         collectible_writes, build_custom_statue_art_extension(extension, profile),
         starting_mirror_writes, statue_writes, title_writes, profile,
+        item_sanity_writes=item_sanity_writes,
     )
 
 
@@ -3374,6 +3474,7 @@ def main() -> None:
         ) = discover_area_key_callsites(rom, rom_base, profile)
         mirror_shard_callback_pointers = discover_mirror_shard_callback_pointers(rom, profile)
         cannon_board_callsites = discover_cannon_board_callsites(rom, rom_base, profile)
+        cannon_launch_callsites = discover_cannon_launch_callsites(rom, rom_base, profile)
         validate_exact_rom_bytes(
             rom,
             profile.hook_int("unknown83_callback_pointer_offset"),
@@ -3413,6 +3514,7 @@ def main() -> None:
             explicit_transition_callsites,
             warp_star_transition_callsites,
             cannon_board_callsites,
+            cannon_launch_callsites,
             mirror_shard_callback_pointers,
             hook_targets,
             rom_base,
@@ -3482,6 +3584,7 @@ def main() -> None:
             explicit_transition_callsites,
             warp_star_transition_callsites,
             cannon_board_callsites,
+            cannon_launch_callsites,
             mirror_shard_callback_pointers,
             profile,
         )

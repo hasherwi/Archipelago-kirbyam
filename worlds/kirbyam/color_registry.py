@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 
 _KIRBY_COLOR_ID_MIN = 0
-_KIRBY_COLOR_ID_MAX = 253
+_KIRBY_COLOR_ID_MAX = 239
 _COLOR_KEY_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 

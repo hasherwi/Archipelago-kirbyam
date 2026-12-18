@@ -27,6 +27,8 @@ REGENERATE_SEED_MESSAGE = (
     "KirbyAM: This seed is not compatible with this client. "
     "Regenerate the seed and ROM patch; game writes are paused."
 )
+DISCOVERED_TRANSITIONS_KEY_PREFIX = "kirbyam_discovered_transitions_"
+_NATIVE_ROOM_LABEL_CACHE: dict[int, str] | None = None
 
 
 def _resolve_client_cls(client_cls: type[Any] | None) -> type[Any]:
@@ -349,23 +351,373 @@ def _handle_receipt_command(
     return True
 
 
+def _native_room_labels() -> dict[int, str]:
+    """Lazily build native room ID to human-readable room label map."""
+    global _NATIVE_ROOM_LABEL_CACHE
+    if _NATIVE_ROOM_LABEL_CACHE is None:
+        from .data import format_region_label
+        from .room_randomizer import load_transition_portals
+
+        labels: dict[int, str] = {
+            801: "Rainbow Route - Central Circle",
+            803: "Tutorial Room 1",
+            804: "Tutorial Room 2",
+            805: "Tutorial Room 3",
+            909: "Dimension Mirror",
+            970: "Copy Ability Room",
+        }
+        for portal in load_transition_portals():
+            parts = portal.human_label.split(" -> ", 1)
+            src_reg = portal.source_regions[0].split("__LOGIC__", 1)[0] if portal.source_regions else ""
+            src_label = (
+                format_region_label(src_reg)
+                if src_reg.startswith("REGION_")
+                else parts[0].strip()
+            )
+            dst_reg = portal.vanilla_dest_region.split("__LOGIC__", 1)[0]
+            dst_label = (
+                format_region_label(dst_reg)
+                if dst_reg.startswith("REGION_")
+                else (parts[1].split(" @[", 1)[0].strip() if len(parts) == 2 else "")
+            )
+            if src_label and portal.source_native_room not in labels:
+                labels[portal.source_native_room] = src_label
+            if dst_label and portal.vanilla_dest_native_room not in labels:
+                labels[portal.vanilla_dest_native_room] = dst_label
+        _NATIVE_ROOM_LABEL_CACHE = labels
+    return _NATIVE_ROOM_LABEL_CACHE
+
+
+def _format_native_room_name(native_room_id: int) -> str:
+    """Format a native room ID with its human-readable label when known."""
+    label = _native_room_labels().get(native_room_id)
+    if label:
+        return f"{label} ({native_room_id})"
+    return f"Room {native_room_id}"
+
+
+def _handle_entrances_command(
+    processor: Any,
+    filter_words: tuple[str, ...],
+    *,
+    client_cls: type[Any],
+) -> bool:
+    """List discovered randomized room transitions, optionally filtered by substring."""
+    if getattr(processor.ctx, "game", None) != client_cls.game:
+        return False
+
+    slot_data = getattr(processor.ctx, "slot_data", None)
+    if not isinstance(slot_data, dict):
+        processor.output("Entrances unavailable: waiting for KirbyAM slot data from the server.")
+        return True
+    if not slot_data.get("experimental_room_transition_randomization", 0):
+        processor.output("Room Transition Randomization is not enabled for this slot.")
+        return True
+
+    pairs: set[tuple[int, int]] = set()
+    client = getattr(processor.ctx, "client_handler", None)
+    if isinstance(client, client_cls):
+        pairs.update(getattr(client, "_discovered_transitions", ()))
+        discovered_key = client._get_discovered_transitions_key(processor.ctx)
+    else:
+        team = getattr(processor.ctx, "team", None)
+        slot = getattr(processor.ctx, "slot", None)
+        discovered_key = (
+            f"{DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}"
+            if team is not None and slot is not None
+            else ""
+        )
+    stored_data = getattr(processor.ctx, "stored_data", None)
+    if discovered_key and isinstance(stored_data, dict):
+        raw_list = stored_data.get(discovered_key)
+        if isinstance(raw_list, list):
+            for entry in raw_list:
+                if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                    pairs.add((int(entry[0]), int(entry[1])))
+
+    needle = " ".join(filter_words).strip().lower()
+    lines = sorted(
+        f"{_format_native_room_name(src)} -> {_format_native_room_name(dst)}"
+        for src, dst in pairs
+    )
+    if needle:
+        lines = [line for line in lines if needle in line.lower()]
+
+    processor.output(f"Discovered Room Transitions ({len(lines)})")
+    if not lines:
+        processor.output("None discovered yet." if not needle else f"No discovered transitions match '{needle}'.")
+        return True
+    for line in lines:
+        processor.output(line)
+    return True
+
+
+def _resolve_kirby_command_client(processor: Any, *, client_cls: type[Any]) -> Any | None:
+    """Return the active KirbyAM client handler for *processor*, or None if inactive."""
+    if getattr(processor.ctx, "game", None) != client_cls.game:
+        return None
+    handler = getattr(processor.ctx, "client_handler", None)
+    if isinstance(handler, client_cls):
+        return handler
+    return None
+
+
+def _handle_link_toggle_command(
+    processor: Any,
+    *,
+    link_label: str,
+    override_attr: str,
+    slot_key: str,
+    arg: str,
+    client_cls: type[Any],
+) -> bool:
+    """Toggle or report status for a runtime interactive link override."""
+    client = _resolve_kirby_command_client(processor, client_cls=client_cls)
+    if client is None:
+        processor.output(f"{link_label} unavailable: no active KirbyAM client.")
+        return False
+
+    slot_data = getattr(processor.ctx, "slot_data", None)
+    if not isinstance(slot_data, dict):
+        processor.output(f"{link_label} unavailable: waiting for KirbyAM slot data from the server.")
+        return False
+
+    session = client._session
+    default_enabled = bool(client._coerce_bool(slot_data.get(slot_key, False), False))
+    current_override = getattr(session, override_attr, None)
+    current_effective = default_enabled if current_override is None else bool(current_override)
+
+    normalized = arg.strip().lower()
+    if normalized in ("status", "?"):
+        processor.output(f"{link_label} is currently {'enabled' if current_effective else 'disabled'}.")
+        return True
+    if not normalized:
+        next_value = not current_effective
+    elif normalized in ("on", "true", "1", "enable", "enabled"):
+        next_value = True
+    elif normalized in ("off", "false", "0", "disable", "disabled"):
+        next_value = False
+    else:
+        processor.output(f"Usage: /{link_label.lower().replace(' ', '')} [on|off|status]")
+        return False
+
+    setattr(session, override_attr, next_value)
+    processor.output(f"{link_label} {'enabled' if next_value else 'disabled'}.")
+    return True
+
+
+def _resolve_energy_pool(ctx: Any, session: Any) -> int:
+    """Return the latest known non-negative EnergyLink team pool value in joules."""
+    pool = session.energy_link_pool
+    if pool is None and isinstance(getattr(ctx, "stored_data", None), dict):
+        raw_pool = ctx.stored_data.get(f"EnergyLink{getattr(ctx, 'team', 0)}")
+        if type(raw_pool) is int:
+            pool = raw_pool
+    return max(0, int(pool or 0))
+
+
+def _parse_battery_amount(processor: Any, amount_raw: str) -> int | None:
+    """Parse a positive integer charge count for /battery, defaulting empty input to 1."""
+    stripped = amount_raw.strip()
+    if not stripped:
+        return 1
+    try:
+        amount = int(stripped)
+    except ValueError:
+        processor.output("Amount must be a positive integer.")
+        return None
+    if amount <= 0:
+        processor.output("Amount must be a positive integer.")
+        return None
+    return amount
+
+
+def _handle_battery_command(
+    processor: Any,
+    action: str,
+    amount_raw: str,
+    *,
+    client_cls: type[Any],
+) -> bool:
+    """Handle /battery [status|deposit [n]|withdraw [n]] EnergyLink commands."""
+    from .client_links import (
+        BATTERY_STANDARD_CAPACITY,
+        ENERGY_LINK_CHARGE_COST,
+        ENERGY_LINK_DEPOSIT_VALUE,
+        format_energy_joules,
+    )
+
+    client = _resolve_kirby_command_client(processor, client_cls=client_cls)
+    if client is None:
+        processor.output("EnergyLink battery status unavailable: no active KirbyAM client.")
+        return False
+
+    session = client._session
+    enabled = client._effective_energy_link_enabled(processor.ctx)
+    pool_value = _resolve_energy_pool(processor.ctx, session)
+    available_charges = pool_value // ENERGY_LINK_CHARGE_COST
+    observed_battery = session.energy_link_last_observed_battery
+    battery_capacity = int(
+        getattr(client, "_effective_battery_capacity", lambda _ctx: BATTERY_STANDARD_CAPACITY)(processor.ctx)
+    )
+
+    verb = action.strip().lower()
+    if not verb or verb == "status":
+        battery_text = str(observed_battery) if observed_battery is not None else "unknown"
+        processor.output(
+            f"EnergyLink is {'enabled' if enabled else 'disabled'}. "
+            f"Team pool: {format_energy_joules(pool_value)} ({available_charges} battery charge(s)). "
+            f"Kirby battery: {battery_text}/{battery_capacity}."
+        )
+        return True
+
+    if verb not in ("deposit", "withdraw"):
+        processor.output("Usage: /battery [deposit [amount] | withdraw [amount]]")
+        return False
+
+    if not enabled:
+        processor.output("EnergyLink is disabled. Enable it with /energylink on first.")
+        return False
+
+    if session.energy_link_phone_owned is False:
+        processor.output("Progressive Cell Battery must be unlocked before transferring battery charges via EnergyLink.")
+        return False
+
+    server = getattr(processor.ctx, "server", None)
+    socket = getattr(server, "socket", None)
+    if server is None or socket is None or getattr(socket, "closed", False):
+        processor.output("Must be connected to an Archipelago server to transfer EnergyLink charges.")
+        return False
+
+    amount = _parse_battery_amount(processor, amount_raw)
+    if amount is None:
+        return False
+
+    if verb == "withdraw" and available_charges <= 0:
+        processor.output(
+            f"EnergyLink pool has {format_energy_joules(pool_value)} "
+            f"(need {format_energy_joules(ENERGY_LINK_CHARGE_COST)} per battery charge)."
+        )
+        return False
+    if (
+        verb == "withdraw"
+        and session.energy_link_phone_owned is True
+        and observed_battery is not None
+        and observed_battery >= battery_capacity
+    ):
+        processor.output(
+            f"Kirby's cell phone battery is already full ({observed_battery}/{battery_capacity})."
+        )
+        return False
+    if verb == "deposit" and observed_battery is not None and observed_battery <= 0:
+        processor.output("Kirby's cell phone battery is empty; nothing to deposit.")
+        return False
+
+    session.energy_link_manual_commands.append((verb, amount))
+    if verb == "deposit":
+        taxed = format_energy_joules(amount * ENERGY_LINK_DEPOSIT_VALUE)
+        processor.output(
+            f"Queued deposit of up to {amount} battery charge(s) (up to {taxed} after 25% tax) during active gameplay."
+        )
+    else:
+        processor.output(f"Queued withdrawal of up to {amount} battery charge(s) during active gameplay.")
+    return True
+
+
+def _should_suppress_toggle_text_off(
+    ctx: Any,
+    category: str | None,
+    toggle: str | None,
+    *,
+    client_cls: type[Any] | None,
+) -> bool:
+    """Return True when KirbyAM should suppress base /toggle_text off for non-passthrough categories."""
+    from worlds._bizhawk.context import TextCategory
+
+    resolved = _resolve_client_cls(client_cls)
+    return (
+        getattr(ctx, "game", None) == resolved.game
+        and category is not None
+        and toggle is not None
+        and toggle.lower() in ("off", "false")
+        and category.lower() in {value.value for value in TextCategory if value != TextCategory.ALL}
+        and category.lower() not in ctx.text_passthrough_categories
+    )
+
+
+def _build_interactive_link_commands(client_cls: type[Any] | None) -> dict[str, Any]:
+    """Construct slash-command method bindings for DamageLink, EnergyLink, KnockbackLink, and /battery."""
+    def _cmd_damagelink(self: Any, mode: str = "") -> bool:
+        """Toggle or inspect DamageLink: /damagelink [on|off|status]."""
+        return _handle_link_toggle_command(
+            self,
+            link_label="DamageLink",
+            override_attr="damage_link_override",
+            slot_key="damage_link",
+            arg=mode,
+            client_cls=_resolve_client_cls(client_cls),
+        )
+
+    def _cmd_energylink(self: Any, mode: str = "") -> bool:
+        """Toggle or inspect EnergyLink: /energylink [on|off|status]."""
+        return _handle_link_toggle_command(
+            self,
+            link_label="EnergyLink",
+            override_attr="energy_link_override",
+            slot_key="energy_link",
+            arg=mode,
+            client_cls=_resolve_client_cls(client_cls),
+        )
+
+    def _cmd_knockbacklink(self: Any, mode: str = "") -> bool:
+        """Toggle or inspect KnockbackLink: /knockbacklink [on|off|status]."""
+        return _handle_link_toggle_command(
+            self,
+            link_label="KnockbackLink",
+            override_attr="knockback_link_override",
+            slot_key="knockback_link",
+            arg=mode,
+            client_cls=_resolve_client_cls(client_cls),
+        )
+
+    def _cmd_battery(self: Any, action: str = "", amount: str = "") -> bool:
+        """Inspect or transfer cell phone battery charges via EnergyLink: /battery [deposit|withdraw [n]]."""
+        return _handle_battery_command(
+            self, action, amount, client_cls=_resolve_client_cls(client_cls)
+        )
+
+    def _cmd_energy(self: Any, action: str = "", amount: str = "") -> bool:
+        """Alias for /battery."""
+        return _handle_battery_command(
+            self, action, amount, client_cls=_resolve_client_cls(client_cls)
+        )
+
+    return {
+        "_cmd_damagelink": _cmd_damagelink,
+        "_cmd_energylink": _cmd_energylink,
+        "_cmd_knockbacklink": _cmd_knockbacklink,
+        "_cmd_battery": _cmd_battery,
+        "_cmd_energy": _cmd_energy,
+    }
+
+
 def build_kirbyam_command_processor(
     base_command_processor: type[Any],
     *,
     client_cls: type[Any] | None = None,
 ) -> type[Any]:
     """Wrap *base_command_processor* with KirbyAM's slash commands and safe fallbacks."""
-    _base_toggle_text = getattr(
+    _base_toggle_text: Any = getattr(
         base_command_processor,
         "_kirbyam_original__cmd_toggle_text",
         getattr(base_command_processor, "_cmd_toggle_text", None),
     )
-    _base_missing = getattr(
+    _base_missing: Any = getattr(
         base_command_processor,
         "_kirbyam_original__cmd_missing",
         getattr(base_command_processor, "_cmd_missing", None),
     )
-    _base_locations = getattr(
+    _base_locations: Any = getattr(
         base_command_processor,
         "_kirbyam_original__cmd_locations",
         getattr(base_command_processor, "_cmd_locations", None),
@@ -383,18 +735,12 @@ def build_kirbyam_command_processor(
 
     def _cmd_toggle_text(self: Any, category: str | None = None, toggle: str | None = None) -> Any:
         """Sets types of incoming messages to forward to the emulator."""
-        from worlds._bizhawk.context import TextCategory, logger
+        from worlds._bizhawk import context as bizhawk_context
 
-        resolved = _resolve_client_cls(client_cls)
-        if (
-            getattr(self.ctx, "game", None) == resolved.game
-            and category is not None
-            and toggle is not None
-            and toggle.lower() in ("off", "false")
-            and category.lower() in {value.value for value in TextCategory if value != TextCategory.ALL}
-            and category.lower() not in self.ctx.text_passthrough_categories
-        ):
-            logger.info(f"Currently Showing Categories: {', '.join(self.ctx.text_passthrough_categories)}")
+        if _should_suppress_toggle_text_off(self.ctx, category, toggle, client_cls=client_cls):
+            getattr(bizhawk_context, "logger").info(
+                f"Currently Showing Categories: {', '.join(self.ctx.text_passthrough_categories)}"
+            )
             return None
         return _base_toggle_text(self, category, toggle)
 
@@ -416,6 +762,10 @@ def build_kirbyam_command_processor(
         """Resolve an interrupted consumable: /receipt received or /receipt retry."""
         return _handle_receipt_command(self, decision, client_cls=_resolve_client_cls(client_cls))
 
+    def _cmd_entrances(self: Any, *filter_words: str) -> bool:
+        """List discovered randomized room transitions, optionally filtered by name."""
+        return _handle_entrances_command(self, filter_words, client_cls=_resolve_client_cls(client_cls))
+
     return type(
         "KirbyAmCommandProcessor",
         (base_command_processor,),
@@ -424,6 +774,8 @@ def build_kirbyam_command_processor(
             "_cmd_goal": _cmd_goal,
             "_cmd_abilities": _cmd_abilities,
             "_cmd_receipt": _cmd_receipt,
+            "_cmd_entrances": _cmd_entrances,
+            **_build_interactive_link_commands(client_cls),
             "_cmd_toggle_text": _cmd_toggle_text,
             "_cmd_missing": _cmd_missing,
             "_kirbyam_original__cmd_locations": _base_locations,

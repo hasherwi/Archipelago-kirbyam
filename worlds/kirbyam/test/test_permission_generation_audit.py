@@ -108,9 +108,10 @@ def assert_generation_contract(
     placed = Counter(item[0] for locations in decoded["locations"].values()
                      for item in locations.values() if item[1] == player)
     assert not gateable.intersection(inventory)
-    assert placed[3860501] == 1 and inventory[3860501] == 0
-    assert decoded["slot_data"][player]["phone_protocol_version"] == 1
+    assert placed[3860502] == 3 and inventory[3860502] == 0
+    assert decoded["slot_data"][player]["phone_protocol_version"] == 2
     assert decoded["slot_data"][player]["starting_phone_access"] is False
+    assert decoded["slot_data"][player]["starting_battery_capacity"] == 0
     assert "phone_progression" not in decoded["slot_data"][player]
 
     assert {code: placed[code] for code in gateable} == {code: int(gating) for code in gateable}
@@ -235,7 +236,11 @@ def test_seed105101_is_now_safe_after_source_backed_goal_reconstruction(
     }
     multiworld, decoded, archive = _generate(monkeypatch, tmp_path, 105101, [options])
     location = multiworld.get_location("Moonlight Mansion - Room 05", 1)
-    assert location.item and bool(location.item.tags & {"Consumable", "Filler"}) and not location.item.advancement
+    assert (
+        location.item
+        and bool(location.item.tags & {"Consumable", "Filler", "Useful"})
+        and not location.item.advancement
+    )
     audit, _ = assert_generation_contract(multiworld, decoded, archive, 1)
     assert audit.inventory_unreachable == audit.progression_unreachable == ()
 

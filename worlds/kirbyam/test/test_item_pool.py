@@ -366,7 +366,7 @@ def test_available_trap_item_labels_include_all_traps_from_items_json() -> None:
         "Battery Drain Trap",
         "Life Wipeout Trap",
         "Hub Teleport Trap",
-        "Narcolepsy Trap",
+        "Sleep Trap",
         "Random Teleport Trap",
     )
 
@@ -399,7 +399,7 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
         "Bomb Trap",
         "Battery Drain Trap",
         "Hub Teleport Trap",
-        "Narcolepsy Trap",
+        "Sleep Trap",
         "Random Teleport Trap",
     )
 
@@ -418,7 +418,7 @@ def test_one_hp_removes_health_down_from_active_trap_pool() -> None:
         "Battery Drain Trap",
         "Life Wipeout Trap",
         "Hub Teleport Trap",
-        "Narcolepsy Trap",
+        "Sleep Trap",
         "Random Teleport Trap",
     )
 
@@ -435,7 +435,7 @@ def test_combined_modes_remove_life_and_health_traps_from_active_trap_pool() -> 
         "Bomb Trap",
         "Battery Drain Trap",
         "Hub Teleport Trap",
-        "Narcolepsy Trap",
+        "Sleep Trap",
         "Random Teleport Trap",
     )
 
@@ -689,6 +689,7 @@ def test_vanilla_shards_are_locked_to_boss_defeats() -> None:
     _lever_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.LEVER)
     _room_sanity_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.ROOM_SANITY)
     _area_visit_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.AREA_VISIT)
+    _ground_item_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.GROUND_ITEM)
     _expected_pool_size = (
         _map_chest_count
         + _vitality_chest_count
@@ -698,6 +699,7 @@ def test_vanilla_shards_are_locked_to_boss_defeats() -> None:
         + _lever_count
         + _room_sanity_count
         + _area_visit_count
+        + _ground_item_count
         + sum(1 for m in data.locations.values() if m.category == LocationCategory.GOAL_GAME)
     )
     assert len(world.multiworld.itempool) == _expected_pool_size
@@ -728,6 +730,7 @@ def test_completely_random_pool_contains_all_shards_but_bosses_are_unlocked() ->
     _lever_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.LEVER)
     _room_sanity_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.ROOM_SANITY)
     _area_visit_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.AREA_VISIT)
+    _ground_item_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.GROUND_ITEM)
     _shard_item_count = len(KirbyAmWorld._SHARD_ITEM_LABEL_ORDER)
     _open_non_goal_location_count = (
         _boss_defeat_count
@@ -739,6 +742,7 @@ def test_completely_random_pool_contains_all_shards_but_bosses_are_unlocked() ->
         + _lever_count
         + _room_sanity_count
         + _area_visit_count
+        + _ground_item_count
         + sum(1 for m in data.locations.values() if m.category == LocationCategory.GOAL_GAME)
     )
     _expected_pool_size = _open_non_goal_location_count
@@ -759,14 +763,16 @@ def test_completely_random_pool_contains_each_non_filler_item_exactly_once() -> 
     expected_non_filler_codes.discard(STARTING_MIRROR_ITEM_ID)  # Fixture has Random Starting Mirror off.
     expected_non_filler_codes.discard(data.item_key_to_id["AREA_KEY_1"])  # Always precollected, never randomized.
     expected_non_filler_codes -= set(range(3860224, 3860229))  # Default 6..10 uses four identities.
-    assert 3860501 in expected_non_filler_codes  # Phone is a standard item.
+    assert 3860501 not in expected_non_filler_codes
+    assert 3860502 in expected_non_filler_codes  # Progressive Cell Battery is always active (3 copies).
     pool_codes = [item.code for item in world.multiworld.itempool if item.code is not None]
     pool_non_filler_codes = [code for code in pool_codes
                              if "Filler" not in data.items[code].tags
                              and get_item_classification(code) != ItemClassification.trap]
 
     assert set(pool_non_filler_codes) == expected_non_filler_codes
-    assert len(pool_non_filler_codes) == len(expected_non_filler_codes)
+    assert pool_non_filler_codes.count(3860502) == 3
+    assert len(pool_non_filler_codes) == len(expected_non_filler_codes) + 2
     assert len(pool_codes) >= len(expected_non_filler_codes)
 
 
@@ -789,14 +795,16 @@ def test_vanilla_pool_contains_each_non_shard_non_filler_item_exactly_once() -> 
     expected_non_filler_codes.discard(STARTING_MIRROR_ITEM_ID)  # Fixture has Random Starting Mirror off.
     expected_non_filler_codes.discard(data.item_key_to_id["AREA_KEY_1"])  # Always precollected, never randomized.
     expected_non_filler_codes -= set(range(3860224, 3860229))  # Default 6..10 uses four identities.
-    assert 3860501 in expected_non_filler_codes  # Phone is a standard item.
+    assert 3860501 not in expected_non_filler_codes
+    assert 3860502 in expected_non_filler_codes  # Progressive Cell Battery is always active (3 copies).
     pool_codes = [item.code for item in world.multiworld.itempool if item.code is not None]
     pool_non_filler_codes = [code for code in pool_codes
                              if "Filler" not in data.items[code].tags
                              and get_item_classification(code) != ItemClassification.trap]
 
     assert set(pool_non_filler_codes) == expected_non_filler_codes
-    assert len(pool_non_filler_codes) == len(expected_non_filler_codes)
+    assert pool_non_filler_codes.count(3860502) == 3
+    assert len(pool_non_filler_codes) == len(expected_non_filler_codes) + 2
     assert shard_codes.isdisjoint(set(pool_codes)), "Vanilla shard mode should not randomize shard items"
 
 

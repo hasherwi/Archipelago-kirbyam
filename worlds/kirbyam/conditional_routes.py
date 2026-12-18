@@ -239,6 +239,9 @@ class Room16TimerContract:
         # and before regions/fill. Do not use hints, pool plans or random draws.
         starting = world.options.start_inventory.value
         required = set(graph_items(witness))
+        if getattr(world, "_combine_area_keys_and_hub_connections_enabled", lambda: False)():
+            from .area_keys import effective_hub_connection_item_label
+            required = {effective_hub_connection_item_label(item, combined=True) for item in required}
         if world._ability_gating_enabled():
             required.add("Fire Ability")
         if (not all(starting.get(item, 0) > 0 for item in required)

@@ -85,6 +85,10 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "random" not in color_weights
             assert "random_color" not in color_weights
             assert "random_color_per_room" in color_weights
+            assert "random_color_per_hit" in color_weights
+            assert "random_color_per_death" in color_weights
+            assert "random_kirby_color_on_hit" not in game_block
+            assert "random_kirby_color_on_death" not in game_block
 
             assert "100% Save File" not in content
             assert "DEBUG: Testing-only goal" not in content
@@ -120,6 +124,24 @@ def test_kirbyam_template_surface_options_visibility() -> None:
 
             longer_section = content.split("# Make the game longer #", 1)[1].split("# Make the game harder #", 1)[0]
             assert "room_sanity:" in longer_section
+            assert "item_sanity:" in longer_section
+
+            harder_section = (
+                content.split("# Make the game harder #", 1)[1].split("# Make the game more random #", 1)[0]
+            )
+            assert "death_link:" not in harder_section
+
+            assert "# Make the game more interactive #" in content
+            interactive_section = content.split("# Make the game more interactive #", 1)[1].split("# Cosmetics #", 1)[0]
+            for opt_key, opt_name in (
+                ("death_link", "death_link:"),
+                ("damage_link", "damage_link:"),
+                ("energy_link", "energy_link:"),
+                ("knockback_link", "knockback_link:"),
+            ):
+                assert opt_name in interactive_section
+                assert game_block[opt_key]["false"] == 50
+                assert game_block[opt_key]["true"] == 0
 
             assert "local_items" in game_block
             assert "non_local_items" in game_block
@@ -130,6 +152,23 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "priority_locations" in game_block
             assert "item_links" in game_block
             assert "plando_items" in game_block
+
+            for opt_name in (
+                "experimental_room_transition_randomization",
+                "experimental_room_transition_hub_mirrors",
+                "experimental_room_transition_bosses",
+                "experimental_room_transition_warp_stars",
+                "experimental_room_transition_cannons",
+            ):
+                assert opt_name in game_block
+            for old_name in (
+                "room_transition_randomization",
+                "room_transition_hub_mirrors",
+                "room_transition_bosses",
+                "room_transition_warp_stars",
+                "room_transition_cannons",
+            ):
+                assert old_name not in game_block
     finally:
         worlds.AutoWorld.AutoWorldRegister.world_types = old_world_types
 
@@ -140,7 +179,12 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
     from worlds.kirbyam import KirbyAmWorld
     from worlds.kirbyam.options import (
         ConfiguredAreaBoss,
+        DamageLink,
+        EnergyLink,
         Goal,
+        ItemSanity,
+        KirbyAmDeathLink,
+        KnockbackLink,
         OPTION_GROUPS,
         RequireDarkMind,
         RequiredAreaBosses,
@@ -174,4 +218,11 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         ("required_goal_rooms", RequiredGoalRooms),
     ]
     assert "shards" in groups["Game Options"]
-    assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity)]
+    assert "death_link" not in groups["Make the game harder"]
+    assert list(groups["Make the game more interactive"].items()) == [
+        ("death_link", KirbyAmDeathLink),
+        ("damage_link", DamageLink),
+        ("energy_link", EnergyLink),
+        ("knockback_link", KnockbackLink),
+    ]
+    assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity), ("item_sanity", ItemSanity)]

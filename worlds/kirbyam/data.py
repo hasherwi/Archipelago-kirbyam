@@ -448,6 +448,7 @@ class LocationCategory(IntEnum):
     AREA_VISIT = 15
     LEVER = 16
     GOAL_GAME = 17
+    GROUND_ITEM = 18
 
 
 class ItemData(NamedTuple):
@@ -730,6 +731,26 @@ def _load_locations_into(catalog: KirbyAmData, authored_rooms: dict[str, Any]) -
     for loc_key, attrs in merged_locations_json.items():
         source = "locations.json" if loc_key in locations_json else "regions/rooms.json"
         catalog.locations[loc_key] = _parse_location_entry(catalog, loc_key, attrs, source=source)
+
+    ground_item_manifest = load_json_data("ground_item_manifest.json")
+    ground_entries = ground_item_manifest.get("entries")
+    if not isinstance(ground_entries, list) or not ground_entries:
+        raise ValueError("ground_item_manifest.json must contain a nonempty 'entries' list")
+    for entry in ground_entries:
+        loc_key = entry["location_key"]
+        if loc_key in catalog.locations:
+            raise ValueError(f"Duplicate ground-item location key {loc_key!r}")
+        catalog.locations[loc_key] = LocationData(
+            name=loc_key,
+            label=entry["label"],
+            parent_region=entry["parent_region"],
+            default_item=_parse_default_item_id(catalog, entry["vanilla_item_key"]),
+            bit_index=int(entry["bit_index"]),
+            location_id=int(entry["location_id"]),
+            category=LocationCategory.GROUND_ITEM,
+            tags=frozenset({"GroundItem"}),
+            source_rom_offset=int(entry["us_rom_offset"], 16),
+        )
     return locations_json
 
 
@@ -1029,6 +1050,53 @@ def _init() -> None:
             )
     # Pass 2: attach locations whose parent_region is a __LOGIC__ subregion created above.
     _claim_locations_from_parent_regions(data, claimed_locations)
+    ground_item_manifest = load_json_data("ground_item_manifest.json")
+    for entry in ground_item_manifest["entries"]:
+        loc_key = entry["location_key"]
+        parent = data.locations[loc_key].parent_region
+        if parent not in data.regions:
+            raise ValueError(
+                f"KirbyAM ground item {loc_key!r} references unknown parent_region {parent!r}"
+            )
+        requirement = entry.get("logic_requirement")
+        if requirement is not None:
+            _validate_logic_requirement(requirement, context=f"ground_item_manifest.json [{loc_key}]")
+            data.regions[parent].location_requirements[loc_key] = requirement
+        obstacle_rule = entry.get("obstacle_rule")
+        if obstacle_rule is not None:
+            if not isinstance(obstacle_rule, dict):
+                raise ValueError(f"Invalid ground-item obstacle_rule for {loc_key!r}: expected dict")
+            kind = obstacle_rule.get("kind")
+            if kind == "shared_traversal_target":
+                target_id = obstacle_rule.get("target_id")
+                if not isinstance(target_id, str) or not target_id:
+                    raise ValueError(f"Invalid shared_traversal_target in ground_item_manifest.json [{loc_key}]")
+            elif kind == "conservative_obstacle":
+                if obstacle_rule.get("obstacle") not in {
+                    "peg",
+                    "peg_after_metal",
+                    "metal_wall",
+                    "metal_floor",
+                    "metal_after_peg",
+                    "metal_underwater",
+                    "rope",
+                }:
+                    raise ValueError(
+                        f"Unknown conservative obstacle {obstacle_rule.get('obstacle')!r} "
+                        f"in ground_item_manifest.json [{loc_key}]"
+                    )
+            elif kind == "heave_ho_phone_or_advanced_hammer":
+                pass
+            elif kind == "rope_with_upstream_entry":
+                rope_entry_region = obstacle_rule.get("rope_entry_region")
+                if not isinstance(rope_entry_region, str) or rope_entry_region not in data.regions:
+                    raise ValueError(
+                        f"Invalid rope_entry_region {rope_entry_region!r} in ground_item_manifest.json [{loc_key}]"
+                    )
+            else:
+                raise ValueError(
+                    f"Unknown obstacle_rule kind {kind!r} in ground_item_manifest.json [{loc_key}]"
+                )
     _attach_room_sanity_regions(
         data, merged_regions, logical_subregions_by_parent, logical_region_names, claimed_locations
     )

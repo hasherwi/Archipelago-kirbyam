@@ -18,6 +18,11 @@
 #define INCOMING_FLAG U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x04u)
 #define INCOMING_ITEM U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x08u)
 #define WORD18 U32(KIRBY_EWRAM_WORLD_PROPS_COPY_ROOM_WORD)
+/* WORLD word 19 persists Progressive Cell Battery upgrades (0..3) in SRAM. */
+#define BATTERY_CAP_WORD U32(KIRBY_EWRAM_WORLD_PROPS_COPY_ROOM_WORD + 4u)
+#define BATTERY_CAP_TAG 0x42430000u
+#define BATTERY_CAP_SLOT_SHIFT 8u
+#define BATTERY_CAP_MAX_UPGRADES 3u
 /* WORLD word 21 shares the full seed token in words 22..25. Do not
  * alias native words 1..15, Copy Room word 18, or goal/switch records. */
 #define PROGRESS U32(KIRBY_EWRAM_WORLD_PROPS_PROGRESS_WORD)
@@ -105,6 +110,49 @@ AP_COPY_EXT uint8_t ap_progress_receive(uint32_t bit) {
     return ap_copy_room_epoch() && bit < 23u && progress_apply(1u << bit);
 }
 
+AP_V11_EXT uint8_t ap_progress_receive_mask(uint32_t mask) {
+    return ap_copy_room_epoch() && mask && !(mask & ~PROGRESS_BITS) && progress_apply(mask);
+}
+
+static AP_V11_EXT uint32_t battery_upgrades_for_slot(uint16_t slot) {
+    uint32_t raw;
+    if (slot > 2u || !record_valid()) return 0u;
+    raw = BATTERY_CAP_WORD;
+    if ((raw & 0xFFFFFF00u) != (BATTERY_CAP_TAG | ((uint32_t)slot << BATTERY_CAP_SLOT_SHIFT))) {
+        return 0u;
+    }
+    raw &= 0xFFu;
+    return raw > BATTERY_CAP_MAX_UPGRADES ? BATTERY_CAP_MAX_UPGRADES : raw;
+}
+
+AP_V11_EXT uint32_t ap_battery_upgrades_owned(void) {
+    return ap_copy_room_epoch() ? battery_upgrades_for_slot((uint16_t)CTX->slot) : 0u;
+}
+
+AP_V11_EXT uint8_t ap_battery_set_upgrades(uint32_t upgrades) {
+    uint32_t old_word, old_rec, cur;
+    if (!ap_copy_room_epoch()) return 0u;
+    if (upgrades > BATTERY_CAP_MAX_UPGRADES) upgrades = BATTERY_CAP_MAX_UPGRADES;
+    cur = battery_upgrades_for_slot((uint16_t)CTX->slot);
+    if (upgrades <= cur && (upgrades == 0u || (RECORD[4] & AP_PHONE_OWNED))) return 1u;
+    old_word = BATTERY_CAP_WORD;
+    old_rec = RECORD[4];
+    BATTERY_CAP_WORD = BATTERY_CAP_TAG | (CTX->slot << BATTERY_CAP_SLOT_SHIFT) | upgrades;
+    if (upgrades >= 1u) {
+        RECORD[4] = old_rec | AP_PHONE_OWNED;
+    }
+    if (NATIVE_SAVE(1u, (uint16_t)CTX->slot) != 0) {
+        BATTERY_CAP_WORD = old_word;
+        RECORD[4] = old_rec;
+        return 0u;
+    }
+    CTX->dirty = 0u;
+    if (upgrades >= 1u) {
+        CTX->retry = 0u;
+    }
+    return 1u;
+}
+
 AP_COPY_EXT uint32_t ap_copy_room_owned(void) {
     return ap_copy_room_epoch() ? (RECORD[4] & AP_COPY_OWNED) : 0u;
 }
@@ -174,6 +222,7 @@ AP_COPY_EXT void ap_copy_room_start(uint8_t humans, uint8_t local, const uint16_
     if (!record_valid()) {
         RECORD[4]=0u;
         PROGRESS=0u; /* Old/foreign ownership must not bind to the new token. */
+        BATTERY_CAP_WORD=0u;
         for (uint32_t i=0u; i<4u; ++i) RECORD[i]=AUTH[i];
         RECORD[4]=AP_COPY_TAG;
         CTX->dirty=1u;

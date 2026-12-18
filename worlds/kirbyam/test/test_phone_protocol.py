@@ -14,7 +14,7 @@ from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
 def _ctx(items: Sequence[int] = (), precollected: bool = False) -> SimpleNamespace:
     return SimpleNamespace(auth=base64.b64encode(bytes(range(16))).decode(),
                            server=SimpleNamespace(socket=object()), bizhawk_ctx=object(),
-                           slot_data={"copy_ability_room_protocol_version": 2, "phone_protocol_version": 1,
+                           slot_data={"copy_ability_room_protocol_version": 2, "phone_protocol_version": 2,
                                       "starting_phone_access": precollected},
                            items_received=[SimpleNamespace(item=item) for item in items])
 
@@ -33,9 +33,10 @@ def _reads(ctx: SimpleNamespace, slot: int = 0, owned: int = 0) -> tuple[list[by
 def test_capability_and_native_save_layout_are_required() -> None:
     with pytest.raises(ValueError):
         protocol.phone_slot_version({})
-    assert protocol.phone_slot_version(_ctx().slot_data) == 1
-    for slot in ({"phone_protocol_version": True}, {"phone_protocol_version": 2},
-                 {"phone_protocol_version": 1}, {"unique_items": ["Phone a Friend"]},
+    assert protocol.phone_slot_version(_ctx().slot_data) == 2
+    for slot in ({"phone_protocol_version": True}, {"phone_protocol_version": 1},
+                 {"phone_protocol_version": 3},
+                 {"phone_protocol_version": 2}, {"unique_items": ["Progressive Cell Battery"]},
                  {**_ctx().slot_data, "shared_save_protocol_version": 1}):
         with pytest.raises(ValueError):
             protocol.phone_slot_version(slot)
@@ -43,7 +44,7 @@ def test_capability_and_native_save_layout_are_required() -> None:
 
 @pytest.mark.parametrize("slot", [0, 1, 2])
 @pytest.mark.parametrize("precollected", [False, True])
-@pytest.mark.parametrize("saved", [0, 1])
+@pytest.mark.parametrize("saved", [0, 1, 2, 3])
 def test_grant_only_transport_in_all_native_files(
         monkeypatch: pytest.MonkeyPatch, slot: int, precollected: bool, saved: int) -> None:
     ctx = _ctx([] if precollected else [protocol.PHONE_ITEM_ID], precollected)
@@ -52,7 +53,7 @@ def test_grant_only_transport_in_all_native_files(
     write = AsyncMock(return_value=True)
     monkeypatch.setattr(bizhawk, "guarded_write", write)
     assert asyncio.run(protocol.sync_phone_ownership(ctx, lambda _: True))
-    if saved:
+    if saved >= 1:
         write.assert_not_called()
     else:
         assert write.call_args is not None
@@ -61,6 +62,26 @@ def test_grant_only_transport_in_all_native_files(
             (protocol.PHONE_REQUEST_ADDRESS, _words(7), "System Bus"),
         ]
         assert len(write.call_args.args[2]) == 4
+
+
+@pytest.mark.parametrize("received_count", [1, 2, 3])
+@pytest.mark.parametrize("saved", [0, 1, 2, 3])
+def test_progressive_battery_syncs_target_level_monotonically(
+        monkeypatch: pytest.MonkeyPatch, received_count: int, saved: int) -> None:
+    ctx = _ctx([protocol.PHONE_ITEM_ID] * received_count)
+    raw, fence = _reads(ctx, slot=0, owned=saved)
+    monkeypatch.setattr(bizhawk, "read", AsyncMock(side_effect=[raw, fence]))
+    write = AsyncMock(return_value=True)
+    monkeypatch.setattr(bizhawk, "guarded_write", write)
+    assert asyncio.run(protocol.sync_phone_ownership(ctx, lambda _: True))
+    if saved >= received_count:
+        write.assert_not_called()
+    else:
+        assert write.call_args is not None
+        assert write.call_args.args[1] == [
+            (protocol.PHONE_REQUEST_ADDRESS + 4, _words(received_count), "System Bus"),
+            (protocol.PHONE_REQUEST_ADDRESS, _words(7), "System Bus"),
+        ]
 
 
 @pytest.mark.parametrize("mutation", ["epoch", "slot", "context", "cookie", "owned", "rom_auth",
@@ -79,7 +100,7 @@ def test_stale_or_mismatched_grants_fail_closed(monkeypatch: pytest.MonkeyPatch,
             return raw
         phone_values = {
             "slot": _words(7, 1, 0, protocol.PHONE_COOKIE), "cookie": _words(7, 0, 0, 0),
-            "owned": _words(7, 0, 2, protocol.PHONE_COOKIE), "short": b"",
+            "owned": _words(7, 0, 4, protocol.PHONE_COOKIE), "short": b"",
         }
         if mutation in phone_values:
             raw[1] = fence[1] = phone_values[mutation]
@@ -129,7 +150,7 @@ def test_legacy_and_disabled_rom_pairing(config: bytes) -> None:
 
 
 def test_enabled_and_malformed_rom_pairing() -> None:
-    assert protocol.validate_phone_pairing(_ctx().slot_data, protocol.PHONE_ENABLED_CONFIG) == 1
+    assert protocol.validate_phone_pairing(_ctx().slot_data, protocol.PHONE_ENABLED_CONFIG) == 2
     for config in (b"", bytes(11), protocol.PHONE_ENABLED_CONFIG,
                    b"APPHN02\0" + bytes(4), protocol.PHONE_MARKER + _words(2)):
         with pytest.raises(ValueError):
@@ -175,7 +196,7 @@ async def test_reverse_pairing_stops_watcher_side_effects(monkeypatch: pytest.Mo
     ctx.send_msgs.assert_not_called()
 
 
-@pytest.mark.parametrize("version", [None, False, True, -1, 2, "1", 1.0, [], {}])
+@pytest.mark.parametrize("version", [None, False, True, -1, 1, 3, "2", 2.0, [], {}])
 def test_malformed_capability_never_reads_memory(monkeypatch: pytest.MonkeyPatch, version: Any) -> None:
     ctx = _ctx([protocol.PHONE_ITEM_ID])
     ctx.slot_data["phone_protocol_version"] = version
@@ -190,6 +211,21 @@ def test_malformed_capability_never_reads_memory(monkeypatch: pytest.MonkeyPatch
 def test_malformed_starting_ownership_never_reads_memory(monkeypatch: pytest.MonkeyPatch, owned: Any) -> None:
     ctx = _ctx([protocol.PHONE_ITEM_ID])
     ctx.slot_data["starting_phone_access"] = owned
+    read = AsyncMock()
+    monkeypatch.setattr(bizhawk, "read", read)
+    with pytest.raises(ValueError):
+        asyncio.run(protocol.sync_phone_ownership(ctx, lambda _: True))
+    read.assert_not_called()
+
+
+@pytest.mark.parametrize("access,cap", [
+    (False, -1), (False, 4), (False, True), (False, "1"), (False, 1), (True, 0),
+])
+def test_malformed_starting_battery_capacity_never_reads_memory(
+        monkeypatch: pytest.MonkeyPatch, access: bool, cap: Any) -> None:
+    ctx = _ctx([protocol.PHONE_ITEM_ID])
+    ctx.slot_data["starting_phone_access"] = access
+    ctx.slot_data["starting_battery_capacity"] = cap
     read = AsyncMock()
     monkeypatch.setattr(bizhawk, "read", read)
     with pytest.raises(ValueError):

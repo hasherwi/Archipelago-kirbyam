@@ -43,6 +43,7 @@ EWRAM Layout (0x02000000 - 0x02040000):
         ├─ 0x0203B000 - 0x0203B16F   AP Mailboxes and Copy Room context (368 bytes)
         ├─ 0x0203B280 - 0x0203B47F   AP EWRAM performance cache (`perf_cache`, max 512 bytes, ROM internal)
         ├─ 0x0203B480 - 0x0203B487   AP title-screen badge state (`title_badge_state`: `owner_task`, `vram`, ROM internal)
+        ├─ 0x0203B490 - 0x0203B4FF   AP Item Sanity ground-item state (`ground_item_state`, 112 bytes, Client ↔ ROM)
         └─ Remaining EWRAM (excluding AP mailbox/internal blocks)
 ```
 
@@ -104,7 +105,7 @@ EWRAM Layout (0x02000000 - 0x02040000):
 
 #### Area Key transition runtime contract (Issue #42)
 
-The generated ROM stores immutable Area Keys flags at file offset `0x15F688`. Under `0x414B0100` base version 1, bit 0 enables Area Keys, bit 1 selects the Random Starting Mirror, and bit 2 enables Rainbow Route area-mirror gating and its guaranteed starting ownership. New enabled seeds write `0x414B0105` (or `0x414B0107` with Random Starting Mirror); legacy seeds without bit 2 retain the old unlocked Rainbow return. Missing or invalid words preserve the historical Areas 2–9 gating policy. With Area Keys off, the shared Area Key predicate is bypassed before connection and across native saves/resets; no key is granted and Hub, lever, ability and Dimension Mirror gates are unchanged. The client ignores stale key bits when disabled and suppresses missing-key overlays. Gates for Areas 2–9 use durable save ownership, not the client runtime mirror. Rainbow Route is precollected, so its usable ownership begins at ROM boot and does not require an earned-item save entry. Telemetry reason 6 means Area Keys disabled.
+The generated ROM stores immutable Area Keys flags at file offset `0x15F688`. Under `0x414B0100` base version 1, bit 0 enables Area Keys, bit 1 selects the Random Starting Mirror, bit 2 enables Rainbow Route area-mirror gating and its guaranteed starting ownership, and bit 3 (`0x08`) enables combined Area Keys + Areas 2–9 Hub Connections. New enabled seeds write `0x414B0105` (or `0x414B0107` with Random Starting Mirror, and `0x414B010D` / `0x414B010F` when combined mode is also active); legacy seeds without bit 2 retain the old unlocked Rainbow return. Receiving Area Key 2–9 with bit 3 active persists both its Area Key bit and all associated Areas 2–9 Hub Connection progress bits via `ap_progress_receive_mask`. Missing or invalid words preserve the historical Areas 2–9 gating policy. With Area Keys off, the shared Area Key predicate is bypassed before connection and across native saves/resets; no key is granted and Hub, lever, ability and Dimension Mirror gates are unchanged. The client ignores stale key bits when disabled and suppresses missing-key overlays. Gates for Areas 2–9 use durable save ownership, not the client runtime mirror. Rainbow Route is precollected, so its usable ownership begins at ROM boot and does not require an earned-item save entry. Telemetry reason 6 means Area Keys disabled.
 
 Newly generated ROMs also store an immutable enemy-source eligibility config at file offset `0x100FFDC` (runtime address `0x0900FFDC`). Its 36 bytes contain little-endian version marker `0x41534501` followed by eight 32-bit words, one bit per native Object2 type. The generator uses the same source inclusion policy as static enemy-table patching. In Completely Random mode, verified ordinary-swallow sources reroll only when their bit is set; excluded sources preserve their native grant before independent ability gating. Ability stars and unverified callers retain their previous behavior. The base-patch marker `0x41534500` and absent/unknown versions preserve legacy source behavior. New patch procedures validate the base marker before writing tokens. The linker reserves these bytes inside the existing 64 KiB ROM extension; this adds no RAM mailbox or save field.
 
@@ -115,6 +116,16 @@ Functional denial occurs before native transition state mutates on the patched a
 Wind chute admission resolves the four verified `(source, chute, spawn)` tuples to the room at the end of the entered lane: `743→180 (5,3)` checks Olive (`824`), `824→180 (12,49)` checks Moonlight (`743`), `170→181 (5,3)` checks Radish (`619`), and `619→181 (12,49)` checks Carrot (`170`). Permission and telemetry use that endpoint; native execution retains the original chute destination and spawn. This denies entry before forced motion, while the eventual automatic exit retains its destination gate. Cannon objects may reside in IWRAM or EWRAM; both validated ranges use the destination predicate before native boarding. All four currently inventoried retail cannon jumps remain same-area and require no new key.
 
 Visual state is independent of functional denial. Calls to native `sub_08002BA8` are wrapped only to report the Area Key predicate for keyed inter-area edges; all other queries return the native visited-door result. Consequently keyed mirrors remain instantiated and use the door object's existing visible inactive/active variants (including `0x294` variants `0xA`/`9` for boarded area doors and `3`/`2` for regular mirrors). Sprite hiding and the former runtime-only `doorsIdx` warp blacklist are not part of this contract.
+
+#### Item Sanity runtime contract (Issue #382)
+
+- **ROM slots (`rom_profiles/*.json`):**
+  - `ground_item_source_table` (`0x0900C9C0`, 742 bytes): 371 sorted `uint16_t` 4-byte word offsets relative to `KIRBY_GROUND_ITEM_SOURCE_BASE` mapping each static ground/floating pickup (`OBJ_SMALL_FOOD`..`OBJ_INVINCIBLE_CANDY`, types `0x5E`..`0x64`, `subtype2 == 0`, excluding rooms `{804, 911, 913, 915, 951}`) to its bit index `0..370` (Location ID `3962000 + bit_index`).
+  - `item_sanity_hook_info` (`0x0900EE78`, 8 bytes): `"AIB1"` magic + patched-in `orig_create_bonus` Thumb pointer from `gSpawnFuncTable1[0x5E..0x64]`.
+  - `item_sanity_config` (`0x0900EE80`, 384 bytes): `"AIS1"` magic, `u8 enabled`, `u8 reserved`, `u16 count (371)`, `u8 variants[371]` (`RewardArt` enum per bit), `u8 pad[5]`. Base patches leave `enabled = 0` and all variants `0`.
+- **EWRAM transport (`ground_item_state` @ `0x0203B490`, 112 bytes):**
+  - `+0x00` `u32 magic` (`0x31494741` / `"AGI1"`), `+0x04` `u32 event_nonce` (ROM → Client), `+0x08` `u32 sync_nonce` (Client → ROM), `+0x0C` `u32 native_idle_fn` (ROM internal), `+0x10` `u32 collected_bits[12]` (48 B, ROM → Client), `+0x40` `u32 synced_bits[12]` (48 B, Client → ROM).
+  - Uncollected static items display AP reward art and suppress their native consumable effect on first pickup while setting their `collected_bits` bit and incrementing `event_nonce`. Once collected (in `collected_bits` or server-reconciled `synced_bits`), subsequent spawns render and behave as vanilla consumables.
 
 ### Native Game State (Referenced by AP; some fields are client-reconciled)
 
@@ -164,11 +175,12 @@ KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog i
 | SPRAY_PAINT_01 .. SPRAY_PAINT_14 | 3860200 - 3860213 | Unique useful collection items; OR native Spray Paint ownership bits 0..13 |
 | MUSIC_SHEET_01 .. MUSIC_SHEET_10 | 3860214 - 3860223 | Unique useful collection items; OR native Music Player/Sheets bits 1..10, leaving bit 0 unchanged |
 | TRAP_HUB_TELEPORT | 3860300 | Native warp-star return with receipt deferral |
-| TRAP_NARCOLEPSY | 3860301 | Native Sleep transition with receipt deferral |
+| TRAP_SLEEP | 3860301 | Native Sleep transition with receipt deferral |
 | TRAP_RANDOM_TELEPORT | 3860302 | Teleport to an eligible Hub mirror, with receipt deferral |
 | HUB_CONNECTION_STARTING_MIRROR | 3860416 | Starting Mirror connection, separate from native door indices 1–15 |
 | COPY_ABILITY_ROOM_ACCESS | 3860500 | Copy Ability Room access |
-| PHONE_A_FRIEND | 3860501 | Phone a Friend unlock |
+| *Retired Phone a Friend* | 3860501 | Reserved ID; replaced by `PROGRESSIVE_CELL_BATTERY` (`3860502`, 3 copies) |
+| PROGRESSIVE_CELL_BATTERY | 3860502 | Progressive cell phone battery (`3` copies; copy 1 unlocks Phone a Friend + 1 bar, copies 2–3 raise max capacity to `2`–`3`) |
 | *Retired Hub draft* | 3860049 - 3860055 | Not current item IDs. Draft IDs 3860041–3860048 are now used for Area Keys, distinguished by the slot protocol. |
 
 Check [`data/item_id_reservations.json`](data/item_id_reservations.json) and validate candidate catalogs before assigning new IDs.
@@ -181,6 +193,30 @@ WORLD word 21 (`0x02028C64`) stores tag `0xA8000000`, native file number
 (bits 24–25, zero-based), Area Key bits 0–7 for areas 2–9, and Hub item bits
 8–22 for native WorldMapDoor indices 1–15. The record shares the existing
 four-word ROM auth token and record validation in WORLD words 22–26.
+
+#### Progressive Cell Battery contract (issue #1147)
+
+Always enabled in every v1.1+ seed (`battery_capacity_config` extension slot at
+`0x0901F000`, 16 bytes: `"APBAT02\0"`, `u32 enabled = 1`, `u32 reserved`),
+replacing the single `Phone a Friend` (`3860501`) item with three copies of
+`Progressive Cell Battery` (`3860502`):
+- **0 copies owned:** Phone a Friend is locked and battery capacity outside the
+  tutorial rooms (`803..805`) is `0` charges (tutorial rooms temporarily retain
+  vanilla 3-charge tutorial behavior and drop back to `0` on entering Central
+  Circle).
+- **1 copy owned:** Unlocks Phone a Friend (`RECORD[4] & 2`) and sets maximum
+  cell phone battery capacity to `1`.
+- **2–3 copies owned:** Raises maximum cell phone battery capacity to `2` then
+  `3` charges and grants `+1` charge per gained copy up to the new cap.
+
+Persisted ownership count (`0..3`) lives in WORLD word 19 (`0x02028C5C`) as
+`0x42430000 | (slot << 8) | count`, saved atomically with `RECORD[4] |= 2`
+upon reaching `>= 1` (with rollback on `NATIVE_SAVE` failure and reset on
+foreign/cleared files). `ApPhoneContext.owned` exposes `0..3` so both client
+ownership sync and EnergyLink / `/battery` enforce the exact active ceiling.
+Session replay counter `AP_BATTERY_SESSION_UPGRADES` at EWRAM `0x0203B1C8`
+prevents reconnect replays from double-counting already persisted items, while
+AI CPU Kirbys remain vanilla (`0..3`).
 Native WORLD sections, sizes, duplicate offsets and checksum remain unchanged;
 physical Big Switch/lever records (words 27–31) are independent.
 
@@ -293,6 +329,7 @@ All location IDs use **BASE_OFFSET + 100_000** as the auto-assignment start (= 3
 | MINOR_CHEST_* (verified ordinary small chests) | 3960566 - 3960606 | 41 ordinary item chests, each matched to one exact ROM object pointer and AP room. |
 | *Reserved/retired minor chest IDs* | 3960524 - 3960565 | Do not reuse historical minor-chest location IDs. |
 | ROOM_SANITY_* | 3961000+ | Room visit checks (`<Area> - <RoomLabel>`) keyed by native `doorsIdx` and polled from `gVisitedDoors[doorsIdx]` bit 15; includes designed goal/warp rooms |
+| GROUND_ITEM_* | 3962000 - 3962370 | 371 static ground/floating consumable checks (`<Area> <RoomLabel> - <Item>[ #N]`) mapped by `ground_item_manifest.json` `bit_index` (`0..370`) to `ground_item_state.collected_bits` / `synced_bits` |
 | *Reserved*    | 3960460 - 3960499, 3960607 - 3960999 | Future location families |
 
 Minor chest status:
@@ -327,12 +364,14 @@ Server → Client: ConnectionRefused | Connected
 - `goal_configured_area_boss_key` (str | null): internal boss-defeat key selected for `defeat_area_boss` (`BOSS_DEFEAT_1 .. BOSS_DEFEAT_8`). The field name is retained for compatibility. Default target is `BOSS_DEFEAT_3` (Master Hand + Crazy Hand pair).
 - `shards` (int): shard randomization mode.
 - `start_with_all_maps` (bool): when true, all map items are precollected and removed from randomized placement, and the BizHawk client reasserts all native area-map bits during gameplay reconciliation.
-- `retain_ability_on_hit` (bool): when true, human players (`kirby->base.unk56 < gNumHumanPlayers`) keep their current Copy Ability across all seven native non-lethal damage/knockback/grab drop paths instead of spawning an ability star. Writes `01 48 41 52` (`0x52414801`) at ROM offset `0x1006FFC` (runtime address `0x09006FFC`); the stock base-patch marker `00 48 41 52` (`0x52414800`) keeps vanilla behavior. Sleep (including Narcolepsy Trap), Select drops, single-use abilities, Droppy's ability steal, death, CPU Kirbys, and room-transition strips stay vanilla; UFO recovery/water/palette and Sword/Master/Hammer/Parasol hurt-body animations are guarded natively. Requires no EWRAM mailbox field and works offline.
+- `retain_ability_on_hit` (bool): when true, human players (`kirby->base.unk56 < gNumHumanPlayers`) keep their current Copy Ability across all seven native non-lethal damage/knockback/grab drop paths instead of spawning an ability star. Writes `01 48 41 52` (`0x52414801`) at ROM offset `0x1006FFC` (runtime address `0x09006FFC`); the stock base-patch marker `00 48 41 52` (`0x52414800`) keeps vanilla behavior. Sleep (including Sleep Trap), Select drops, single-use abilities, Droppy's ability steal, death, CPU Kirbys, and room-transition strips stay vanilla; UFO recovery/water/palette and Sword/Master/Hammer/Parasol hurt-body animations are guarded natively. Requires no EWRAM mailbox field and works offline.
 - `random_starting_mirror` (bool): when true, the native starting exit needs its Hub Connection and `Tutorial - Big Chest` supplies one eligible connection. Tracker schema 3 records this choice as `tracker.starting_mirror_tutorial_item`.
 - `kirby_color_catalog_version` (int): `4` enables the 65-color catalog after the client verifies the ROM extension marker `APCOL04\0` at file offset `0x1000000`. Only catalog 4 is supported. The catalog includes 14 native and 51 custom colors. Custom logical IDs still use native fallback Pink and never become paint ownership/save IDs.
 - `starting_kirby_color` (int): resolved Kirby starting color ID (`0..64` in catalog 4) after Archipelago option parsing. The ID and per-room mode are encoded into the ROM configuration; startup resolves precedence before creating Kirby.
 - `starting_kirby_color_name` (str): resolved Kirby starting color display name for logs/tracker surfaces.
 - `starting_kirby_color_randomize_on_room_transition` (bool): true when `starting_kirby_color` was configured as `random_color_per_room`. The connected BizHawk client keeps the first observed room as a baseline; each later native room-ID change chooses a different supported color, writes it to `starting_kirby_color_id`, and clears `starting_kirby_color_applied` so the payload refreshes Kirby's live OBJ and matching HUD BG palettes, including Pink. Reconnect alone does not reroll the color.
+- `starting_kirby_color_randomize_on_hit` (bool): true when `starting_kirby_color` was configured as `random_color_per_hit`. During active gameplay while Kirby remains alive (`HP > 0`), each observed HP drop (including Health Down traps and incoming `DamageLink` hits) chooses a different supported color and clears `starting_kirby_color_applied`, without re-triggering on invulnerability frames, continuous contact, healing, or health-range clamping.
+- `starting_kirby_color_randomize_on_death` (bool): true when `starting_kirby_color` was configured as `random_color_per_death`. Observing Kirby dead (`HP <= 0` / `non_gameplay_kirby_dead`, including organic deaths, Bomb Traps, and `DeathLink`) arms a pending respawn reroll that triggers once on the first alive active gameplay tick after respawn.
 - `no_extra_lives` (bool): when true, exclude `1-Up` filler generation and have the BizHawk client clamp the native life counter to `0` during gameplay.
 - `goal_game_protocol_version` (int): `3` enables sixteen Goal Game checks with `APGOAL3\0` at ROM offset `0x1000010`; version 1 single-save prototypes must regenerate.
 - `copy_ability_room_protocol_version` (int): `2` requires the native three-file Copy Room ROM capability and authenticated ownership mailbox; prototype version `1` must regenerate.
@@ -345,6 +384,9 @@ Server → Client: ConnectionRefused | Connected
 - `trap_fill_percentage` (int): percentage (`0..100`) of eligible filler slots that are replaced by trap items when `enable_traps` is true.
 - `enemy_health_multiplier` (int): generation-resolved enemy HP percentage (`50..500`, default `100`). The value is baked into the `.apkirbyam` patch procedure; the client receives it for diagnostics/logging only.
 - `death_link` (bool): enables/disables AP DeathLink tag synchronization in the client.
+- `damage_link` (bool): enables/disables AP `SharedDamage` (Damage Link) synchronization in the client.
+- `energy_link` (bool): enables/disables AP `EnergyLink` cell phone battery pool synchronization in the client.
+- `knockback_link` (bool): enables/disables AP `KnockbackLink` synchronization in the client.
 - `ability_randomization_mode` (int): enemy copy-ability mode (`0=off`, `1=shuffled`, `2=completely_random`).
 - `ability_randomization_boss_spawns` (bool): include/exclude ability-granting boss-spawned objects.
 - `ability_randomization_minibosses` (bool): include/exclude mini-boss ability grants.
@@ -352,11 +394,14 @@ Server → Client: ConnectionRefused | Connected
 - `ability_randomization_no_ability_weight` (int): percentage chance from `0` to `100` that an included randomized enemy grant resolves to no ability instead of a copy ability. Default: `55`.
 - `ability_randomization_statues` (bool): include/exclude ordinary world statues; excluded statues remain native, including the Master Sword stand and all statues in the Copy Ability Room (native room 970). Shuffled world statues display the assigned ability using native or Aarcayne Art's custom tiles; Completely Random world statues show the question mark without revealing or changing the eventual grant. The matching runtime assignment mode and 19 native subtype grants are written to the immutable `APST01` seed config at ROM `0x100EE00`; Copy Ability Room grants use the unchanged stock ability table. Ability gating still applies.
 - `room_sanity` (bool): enables/disables the full room-visit location set (`Room X-<room code>`, 263 checks). The eight keyed-area hub landmarks remain active when this option is off.
+- `item_sanity` (bool): enables/disables the 371 static ground/floating item locations (`GROUND_ITEM_*`, location IDs `3962000..3962370`).
 - `area_keys` (bool): default-on Area Key destination gates. Off removes the eight shuffled keys and the guaranteed Rainbow Route key and rebalances filler while retaining Hub, lever, ability and Dimension Mirror rules. The slot must provide an explicit boolean.
+- `combine_area_keys_and_hub_connections` (bool): when true alongside `area_keys`, absorbs the eleven Areas 2–9 Hub Connection items into their matching Area Key items (Areas 2–9) while keeping Rainbow Route's four Hub Connections and all fifteen Big Switch checks independent. Sets bit 3 (`0x08`) in the ROM Area Keys word at `0x15F688`; when `area_keys` is false, this option is inactive.
 - `starting_area_key_bitfield` (int): Area Key bits already owned at generation, including user starting inventory, the guaranteed Rainbow Route key and any early Moonlight Mansion fallback. Bits `1..9` correspond to Areas `1..9`; this value is zero when `area_keys` is false.
 - `core_landmark_location_ids` (list[int]): the eight always-active keyed-area hub landmark checks. The client derives the canonical eight room-visit bits from its location catalog when full Room Sanity is off and filters reports against the server’s active locations. This exported list is informational and cannot suppress those checks.
-- `phone_protocol_version` (int): Phone ownership protocol version, currently 1 for all new seeds.
-- `starting_phone_access` (bool): whether precollected inventory grants Phone ownership.
+- `phone_protocol_version` (int): Phone ownership protocol version, currently `2` for all new seeds (`0..3` `Progressive Cell Battery` progression levels).
+- `starting_phone_access` (bool): whether precollected inventory grants Phone ownership (`starting_battery_capacity >= 1`).
+- `starting_battery_capacity` (int): precollected `Progressive Cell Battery` capacity level (`0..3`).
 - `advanced_logic` (int): `0` off (default), `1` on. Enabling Advanced Logic allows only reviewed Crash-dependent traversal witnesses; it does not change physical ability sources or client permissions.
 - `ability_gating` (bool): enables safe-to-gate ability lock/unlock behavior. Default on.
 - `enemy_copy_ability_whitelist` (list[str]): validated ability pool (must exclude `Wait`).
@@ -369,6 +414,12 @@ Server → Client: ConnectionRefused | Connected
 - `locations` (dict): tracker-facing location metadata keyed by KirbyAM location key.
 - `rooms` (dict): tracker-facing room metadata keyed by room region key, exported regardless of `room_sanity` option.
 - `unique_items` (list[str]): tracker-facing list of KirbyAM unique item labels.
+- `experimental_room_transition_randomization` (int): Experimental Room Transition Randomization mode (`0=off`, `1=coupled`, `2=uncoupled`).
+- `experimental_room_transition_hub_mirrors` (bool): when true, Central Circle <-> Hub and Hub <-> Hub mirrors join the two-way shuffle pool.
+- `experimental_room_transition_bosses` (int): Boss Arena door handling (`0=keep_with_lobby`, `1=shuffle_bosses`, `2=mix_one_way`).
+- `experimental_room_transition_warp_stars` (bool): when true, one-way Warp Stars are included in the room transition shuffle.
+- `experimental_room_transition_cannons` (bool): when true, Fuse Cannons are included in the room transition shuffle.
+- `room_transitions` (optional dict): exported when `experimental_room_transition_randomization` is enabled; contains `schema`, `mode`, `coupled`, `hub_mirrors`, `bosses`, `warp_stars`, `cannons`, `portal_assignments`, and `entrance_pairs` for ROM patching, Universal Tracker passthrough, and `/entrances` validation.
 
 Minny always grants Mini:
 - Minny is excluded from randomized assignments and from the native enemy-source bitmap. The generator writes zero to its reserved ROM option word. No YAML option or slot flag changes this behavior.
@@ -413,6 +464,23 @@ DeathLink runtime behavior contract:
 - Outgoing DeathLink cause text is selected randomly from `worlds/kirbyam/data/deathlink_flavor_text.json`.
     Each template should use the `{player}` placeholder for the sender name.
 - Incoming-application echo suppression prevents immediate re-broadcast loops.
+
+DamageLink runtime behavior contract:
+- Opt-in via `damage_link` slot option or `/damagelink [on|off|status]`, using Archipelago's `SharedDamage` Bounce protocol (`20` damage points per Kirby HP).
+- Incoming `SharedDamage` packets are deduplicated by `(source, uuid, time)` with self-filtering (`uuid` or local player name fallback), capped at `60` damage points per packet and `120` buffered points total, and applied with a `1.0s` cooldown only when gameplay is safe (alive, above `1` HP, without Invincibility Candy or active i-frames, and outside menus/cutscenes/doorways/dying states).
+- Incoming DamageLink damage is always clamped to leave at least `1` HP so it never directly kills Kirby or triggers `DeathLink`.
+- Outgoing `SharedDamage` reports organic HP drops (and organic HP lost on death) while subtracting attribution from local `Health Down Trap`, `Bomb Trap`, incoming `DamageLink`, incoming `DeathLink`, and client health-range reconciliation.
+
+EnergyLink runtime behavior contract:
+- Opt-in via `energy_link` slot option or `/energylink [on|off|status]`, subscribing to DataStorage key `EnergyLink{team}` (`EnergyLink` tag) with `SetNotify`/`Get` and backing Kirby's cell phone battery at `500_000_000` J (`500 MJ`) per charge (`375_000_000` J / `375 MJ` credited per deposit after the 25% transfer tax).
+- Battery reads and guarded writes validate `ApCopyContext`, `ApPhoneContext`, `ApBatteryContext`, and Kirby's native battery byte (`+0xDC`) atomically.
+- Excess battery charges above the active battery ceiling (`0..3` from `ApPhoneContext.owned` / `WORLD[19]`) are auto-deposited into `EnergyLink{team}` after decrementing WRAM via `guarded_write`; once at least one Progressive Cell Battery is owned (`>= 1`) and battery reaches `0`, the client auto-withdraws `1` charge when the pool holds at least `500 MJ` (respecting a `2.0s` cooldown and a `5.0s` cooldown after a `Battery Drain Trap`).
+- Concurrent withdrawal races against `EnergyLink{team}` compute confirmed whole charges via `original_value - value` and automatically refund unspent partial remainder joules; `/battery [status|deposit [n]|withdraw [n]]` and `/energy` allow manual transfers during active gameplay once `Progressive Cell Battery` is owned, and already-paid queued grants continue delivering even if EnergyLink is toggled off mid-flight.
+
+KnockbackLink runtime behavior contract:
+- Opt-in via `knockback_link` slot option or `/knockbacklink [on|off|status]`, using Archipelago's `KnockbackLink` Bounce protocol.
+- Outgoing `KnockbackLink` fires on rising edges into hurt animation indices (`39`, `123`, `124`, `125`) with a `1.5s` cooldown, scaling Kirby's velocity vector (or facing fallback) to magnitude `40.0`.
+- Incoming `KnockbackLink` packets are deduplicated by `(source, uuid, time)` with a `30s` seen window, expire after `3.0s`, observe a `1.5s` receive cooldown, map/clamp onto Kirby's native `movementOverride` (`s16, s16`) without dealing damage or dropping Copy Abilities, and only apply when gameplay is safe and `movementOverride == (0, 0)`.
 
 `no_extra_lives` runtime behavior contract:
 - Generation removes `1 Up` from the active filler pool when the option is enabled.
@@ -882,7 +950,7 @@ only after reading the target RAM bitfield and verifying the bit is already set:
   has the item's unique identity bit set.
 
 All other items—including `AREA_KEY_2..9`, `HUB_CONNECTION_*`,
-`HUB_CONNECTION_STARTING_MIRROR`, `COPY_ABILITY_ROOM_ACCESS`, `PHONE_A_FRIEND`,
+`HUB_CONNECTION_STARTING_MIRROR`, `COPY_ABILITY_ROOM_ACCESS`, `PROGRESSIVE_CELL_BATTERY`,
 `SHARD_1..8`, `LEVER_WALL_*`, `SOUND_PLAYER`, `SPRAY_PAINT_*`, `MUSIC_SHEET_*`,
 maps when `start_with_all_maps` is off, and all `TRANSIENT_ITEM_IDS`—always
 traverse the normal mailbox protocol with existing native-file fencing and
@@ -1023,10 +1091,10 @@ special rooms/restricted ability bodies acknowledge without moving. The AP
 transition wrapper and retail transition routine still validate the warp and
 retain the native file, ability, and health rather than loading a new save.
 
-### Narcolepsy Trap deferral (item 3860301)
+### Sleep Trap deferral (item 3860301)
 
 The client requires the ROM's `APN1` marker at ROM offset `0x0100FFC0` before
-reserving Narcolepsy Trap. The native hook leaves the mailbox pending during
+reserving Sleep Trap. The native hook leaves the mailbox pending during
 transitions, death and other incompatible states, so the normal journal and
 native acknowledgment preserve delivery order. The local player's next
 eligible grounded state (or stable, dry UFO hover) starts the stock Sleep transition, without granting
@@ -1185,8 +1253,9 @@ acceptance of the integrated three-file payload remains outstanding.
 
 ### Phone progression capability
 
-All newly generated slots carry `phone_protocol_version: 1` and
-`starting_phone_access` as an exact boolean from actual precollected ownership.
+All newly generated slots carry `phone_protocol_version: 2`,
+`starting_phone_access` as an exact boolean, and `starting_battery_capacity`
+(`0..3`) from actual precollected `Progressive Cell Battery` ownership.
 They require authenticated Copy Room protocol 2 and matching `APPHN01` enabled ROM
 configuration. Old slots without this contract are not supported.
 Patch archives validate the disabled base marker, then compare the final Phone

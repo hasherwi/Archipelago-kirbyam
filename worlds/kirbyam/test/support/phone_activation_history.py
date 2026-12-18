@@ -1,6 +1,7 @@
 """Exact test-only reversal of Phone activation, not refreshed native evidence."""
 import hashlib
 import re
+from typing import Any
 
 PHONE_ITEM_SUFFIX = b'''  },
   "PHONE_A_FRIEND": {
@@ -76,10 +77,38 @@ _ITEM_LABEL_RENAMES_1150 = (
     (b'"label": "Copy Ability Room"', b'"label": "Copy Ability Room Access"'),
 )
 
+PROGRESSIVE_CELL_BATTERY_CATALOG_SUFFIX = b'''  },
+  "PROGRESSIVE_CELL_BATTERY": {
+    "label": "Progressive Cell Battery",
+    "classification": "PROGRESSION",
+    "item_id": 3860502,
+    "tags": ["Phone", "Battery"],
+    "reward_art": "PHONE"
+  }
+}
+'''
+
 
 def items_before_phone(raw: bytes) -> bytes:
-    """Reverse the Issue #1150 label renames, battery classification, and prior catalog additions."""
+    """Reverse Issue #1147, Issue #1227, Issue #1150 label renames, battery classification, and prior catalog additions."""
     raw = raw.replace(b'\r\n', b'\n')
+    assert raw.endswith(PROGRESSIVE_CELL_BATTERY_CATALOG_SUFFIX)
+    raw = raw[:-len(PROGRESSIVE_CELL_BATTERY_CATALOG_SUFFIX)] + b'''  },
+  "PHONE_A_FRIEND": {
+    "label": "Phone a Friend",
+    "classification": "PROGRESSION",
+    "item_id": 3860501,
+    "tags": ["Phone", "Unique"],
+    "reward_art": "PHONE"
+  }
+}
+'''
+    for current_token, historical_token in (
+        (b'"TRAP_SLEEP":', b'"TRAP_NARCOLEPSY":'),
+        (b'"label": "Sleep Trap"', b'"label": "Narcolepsy Trap"'),
+    ):
+        assert raw.count(current_token) == 1
+        raw = raw.replace(current_token, historical_token, 1)
     for current_label, historical_label in _ITEM_LABEL_RENAMES_1150:
         assert raw.count(current_label) == 1
         raw = raw.replace(current_label, historical_label, 1)
@@ -125,3 +154,11 @@ def items_before_phone(raw: bytes) -> bytes:
     assert hashlib.sha256(result).hexdigest() == (
         '8c55b3b53f973bee4a6ecd5b8409d6ec4204e60cae13f676077d111d1630ddea')
     return result
+
+
+def use_legacy_single_phone_pool_count(monkeypatch: Any) -> None:
+    """Project Progressive Cell Battery pool multiplicity (3 -> 1) for pre-#1147 RNG replays."""
+    import worlds.kirbyam as kirbyam_pkg
+
+    monkeypatch.setattr(kirbyam_pkg, "BATTERY_CAPACITY_ITEM_COUNT", 1)
+

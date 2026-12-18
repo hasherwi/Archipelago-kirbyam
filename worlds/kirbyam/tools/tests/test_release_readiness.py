@@ -269,6 +269,31 @@ class ReadinessTests(unittest.TestCase):
              self.assertRaisesRegex(ValueError, 'manifest'):
             r.source_check(TAG, SHA)
 
+    def test_source_validation_supports_hotfix_off_released_main_ancestor(self):
+        import subprocess
+        base_sha = '1' * 40
+        target_sha = '2' * 40
+
+        def fake_run(cmd, check=False, capture_output=False, text=False):
+            if cmd[:3] == ['git', 'merge-base', '--is-ancestor']:
+                anc, head = cmd[3], cmd[4]
+                ok = (anc == base_sha and head in ('origin/main', target_sha))
+                if not ok and check:
+                    raise subprocess.CalledProcessError(1, cmd)
+                return SimpleNamespace(returncode=0 if ok else 1, stdout='', stderr='')
+            if cmd[:3] == ['git', 'rev-parse', '--verify']:
+                ok = cmd[4] == 'refs/tags/kirbyam-v1.0.0^{commit}'
+                return SimpleNamespace(returncode=0 if ok else 1, stdout=(base_sha + '\n') if ok else '', stderr='')
+            raise AssertionError(f'Unexpected command: {cmd}')
+
+        with patch.object(r.subprocess, 'run', side_effect=fake_run), \
+             patch.object(r, 'command', side_effect=[json.dumps({'world_version': '1.0.1'}), '## v1.0.1\nNotes']):
+            r.source_check('kirbyam-v1.0.1', target_sha)
+
+        with patch.object(r.subprocess, 'run', side_effect=fake_run), \
+             self.assertRaisesRegex(ValueError, 'not approved'):
+            r.source_check('kirbyam-v1.1.0', target_sha)
+
 
 if __name__ == '__main__':
     unittest.main()

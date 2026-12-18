@@ -66,6 +66,9 @@ def _emit_slot_data_for_contract_test(
         "minimum_health": 6,
         "maximum_health": 10,
         "death_link": True,
+        "damage_link": False,
+        "energy_link": False,
+        "knockback_link": False,
         "ability_randomization_mode": 1,
         "ability_randomization_boss_spawns": True,
         "ability_randomization_minibosses": False,
@@ -73,6 +76,13 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_no_ability_weight": 55,
         "ability_randomization_statues": False,
         "room_sanity": False,
+        "item_sanity": False,
+        "combine_area_keys_and_hub_connections": False,
+        "experimental_room_transition_randomization": 0,
+        "experimental_room_transition_hub_mirrors": False,
+        "experimental_room_transition_bosses": 0,
+        "experimental_room_transition_warp_stars": True,
+        "experimental_room_transition_cannons": False,
     }
 
     for key in (
@@ -82,6 +92,8 @@ def _emit_slot_data_for_contract_test(
         "maximum_health",
         "enemy_health_multiplier",
         "room_sanity",
+        "item_sanity",
+        "combine_area_keys_and_hub_connections",
     ):
         setattr(options, key, Mock(value=int(options.as_dict.return_value[key])))
     world.options = options
@@ -116,6 +128,9 @@ def _emit_slot_data_for_contract_test(
         "minimum_health",
         "maximum_health",
         "death_link",
+        "damage_link",
+        "energy_link",
+        "knockback_link",
         "ability_randomization_mode",
         "ability_randomization_boss_spawns",
         "ability_randomization_minibosses",
@@ -123,6 +138,13 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_no_ability_weight",
         "ability_randomization_statues",
         "room_sanity",
+        "item_sanity",
+        "combine_area_keys_and_hub_connections",
+        "experimental_room_transition_randomization",
+        "experimental_room_transition_hub_mirrors",
+        "experimental_room_transition_bosses",
+        "experimental_room_transition_warp_stars",
+        "experimental_room_transition_cannons",
         toggles_as_bools=True,
     )
     return slot_data
@@ -146,6 +168,7 @@ def test_protocol_slot_data_keys_match_emitted_slot_data_keys(goal: int, linked_
         keys.remove("full_completion_version")
     if not linked_candy_fuse:
         keys.remove(CANDY912_FUSE_SLOT_KEY)
+    keys.discard("room_transitions")
     slot_data = _emit_slot_data_for_contract_test(goal, linked_candy_fuse=linked_candy_fuse)
     if linked_candy_fuse:
         assert slot_data[CANDY912_FUSE_SLOT_KEY] is True
@@ -186,6 +209,8 @@ def test_starting_kirby_color_contract_fields_present_with_expected_shapes() -> 
     assert isinstance(slot_data["starting_kirby_color_name"], str)
     assert slot_data["starting_kirby_color_name"]
     assert isinstance(slot_data["starting_kirby_color_randomize_on_room_transition"], bool)
+    assert isinstance(slot_data["starting_kirby_color_randomize_on_hit"], bool)
+    assert isinstance(slot_data["starting_kirby_color_randomize_on_death"], bool)
 
     assert "goal_configured_area_boss_key" in slot_data
     assert slot_data["goal_configured_area_boss_key"] is None or isinstance(

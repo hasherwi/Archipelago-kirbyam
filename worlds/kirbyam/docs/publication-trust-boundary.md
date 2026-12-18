@@ -14,9 +14,11 @@ Tag protection is optional: it is no longer a condition for starting the staging
 
 The staging checkout selects main, disables persisted credentials and executes main's
 publisher policy. That policy checks repository/event/ref again, requires the tagged
-commit in main history, reads its manifest/changelog as data and derives metadata
-independently of build outputs. The manifest must already match; the writer cannot
-repair versions or create PRs. Forks, branch builds and manual dispatches cannot stage.
+commit to be in main history (or, for patch hotfixes where `PATCH > 0`, to descend from
+a prior same-minor `kirbyam-v*` release tag whose peeled commit is in main history), reads
+its manifest/changelog as data and derives metadata independently of build outputs. The
+manifest must already match; the writer cannot repair versions or create PRs. Forks, branch
+builds and manual dispatches cannot stage.
 
 Build/dependency jobs have read-only contents access and no signing rights. Only the
 staging job has contents:write, id-token:write and attestations:write. The latter two

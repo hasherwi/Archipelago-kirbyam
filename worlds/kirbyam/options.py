@@ -21,6 +21,8 @@ from Options import (
 )
 
 from .colors import (
+    STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
+    STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
     kirby_color_names_for_docs,
     load_kirby_colors,
@@ -344,9 +346,9 @@ class ExcludeTrapTypes(OptionSet):
     remain, eligible slots get ordinary filler instead, even with Trap Fill Percentage at 100.
 
     Traps which can be excluded are: Bomb Trap, Random Teleport Trap, Hub Teleport Trap,
-    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Narcolepsy Trap.
+    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Sleep Trap.
 
-    Formatting to exclude traps ["Bomb Trap", "Narcolepsy Trap"]
+    Formatting to exclude traps ["Bomb Trap", "Sleep Trap"]
     """
     display_name = "Exclude Trap Types"
     # Keep trap labels above in sync with data/items.json trap definitions.
@@ -445,6 +447,8 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     `starting_kirby_color` weight mapping with that one line.
 
     Set to `random_color_per_room` to randomize Kirby's color every time you enter a new room.
+    Set to `random_color_per_hit` to randomize Kirby's color whenever Kirby takes non-lethal damage while connected.
+    Set to `random_color_per_death` to randomize Kirby's color whenever Kirby respawns after dying while connected.
     """
         % kirby_color_names_for_docs()
     )
@@ -455,6 +459,8 @@ def _build_starting_kirby_color_option() -> type[Choice]:
         "display_name": "Starting Kirby Color",
         "default": 0,
         "option_random_color_per_room": STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+        "option_random_color_per_hit": STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
+        "option_random_color_per_death": STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
     }
     for color in load_kirby_colors():
         attrs[f"option_{color.key}"] = color.color_id
@@ -475,6 +481,24 @@ class AreaKeys(DefaultOnToggle):
     display_name = "Area Keys"
 
 
+class CombineAreaKeysAndHubConnections(Toggle):
+    """Combine each area's Area Key with its own Central Circle Hub Connection shortcuts.
+
+    When enabled alongside Area Keys, each Area 2–9 Area Key unlocks both travel
+    into that area and its matching Hub Connection warp mirror(s) (including areas
+    with multiple shortcuts like Cabbage Cavern and Peppermint Palace, or chained
+    shortcuts reached from another area like Mustard Mountain, Carrot Castle,
+    Olive Ocean, and Radish Ruins).
+
+    Rainbow Route's four Hub Connections (and the Starting Mirror Hub Connection)
+    remain separate items because you start with Rainbow Route - Area Key. Native
+    Big Switch checks remain separate locations that still require pressing their
+    in-game switches. Inactive when Area Keys is disabled.
+    """
+    display_name = "Combine Area Keys and Hub Connections"
+    default = 0
+
+
 _OPTIONAL_ROOM_CHECK_COUNT = sum(
     location.category == LocationCategory.ROOM_SANITY and "CoreLandmark" not in location.tags
     for location in kirby_data.locations.values()
@@ -488,6 +512,15 @@ class RoomSanity(Toggle):
         "beyond the always-active core hub landmarks."
     )
     display_name = "Room Sanity"
+    default = 0
+
+
+class ItemSanity(Toggle):
+    """Randomizes all 371 static ground and floating items (Food, Energy Drink,
+    Hunk of Meat, Max Tomato, Battery, 1-Up, Invincibility Candy) into Archipelago
+    locations. Shadow Kirby's dynamic drops remain vanilla. Off by default.
+    """
+    display_name = "Item Sanity"
     default = 0
 
 
@@ -514,6 +547,41 @@ class KirbyAmDeathLink(DeathLink):
     __doc__ = DeathLink.__doc__
 
 
+class DamageLink(Toggle):
+    """Enable Damage Link using Archipelago's SharedDamage protocol.
+
+    Taking damage broadcasts damage points to linked slots, and incoming SharedDamage
+    packets reduce Kirby's HP (clamped at 1 HP so incoming Damage Link never directly
+    kills Kirby or chains into DeathLink). Can also be toggled at runtime with `/damagelink`.
+    """
+    display_name = "Damage Link"
+    default = 0
+
+
+class EnergyLink(Toggle):
+    """Enable Energy Link wired to Kirby's cell phone battery.
+
+    Shares energy with your team's `EnergyLink{team}` pool (500 MJ per battery charge,
+    25% deposit tax). Automatically deposits excess battery charges above your active
+    Progressive Cell Battery capacity, automatically recharges an empty battery once at
+    least one Progressive Cell Battery is owned, and supports `/battery` and `/energylink`
+    client commands.
+    """
+    display_name = "Energy Link"
+    default = 0
+
+
+class KnockbackLink(Toggle):
+    """Enable Knockback Link using Archipelago's KnockbackLink protocol.
+
+    Taking knockback broadcasts a directional impulse to linked slots, and incoming
+    KnockbackLink packets apply a safe directional knockback to Kirby without dealing
+    damage or dropping Copy Abilities. Can also be toggled at runtime with `/knockbacklink`.
+    """
+    display_name = "Knockback Link"
+    default = 0
+
+
 class RandomStartingMirror(DefaultOnToggle):
     """Place a random usable Central Circle connection in `Tutorial - Big Chest`.
 
@@ -522,6 +590,68 @@ class RandomStartingMirror(DefaultOnToggle):
     The tutorial reward can be that item or another equally weighted eligible connection.
     """
     display_name = "Random Starting Mirror"
+
+
+class RoomTransitionRandomization(Choice):
+    """[Experimental] Randomize where room transitions lead once you leave the Central Circle.
+
+    See issue #1224 for removing the ``experimental_`` YAML prefix in v2.0.0.
+
+    - off: Vanilla room transitions.
+    - coupled: Two-way mirrors remain paired so stepping back through returns where you entered;
+      one-way mirrors, warp stars, boss doors, and cannons remain one-way.
+    - uncoupled: Two-way mirrors are randomized independently as separate transitions in and out,
+      in addition to one-way transitions.
+    """
+    display_name = "Experimental: Room Transition Randomization"
+    option_off = 0
+    option_coupled = 1
+    option_uncoupled = 2
+    default = 0
+
+
+class RoomTransitionHubMirrors(Toggle):
+    """[Experimental] Include Central Circle <-> Hub and Hub <-> Hub mirrors in the shuffle pool.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    In coupled mode, Hub Mirrors shuffle within their own dedicated hub-mirror pool rather
+    than mixing with ungated field mirrors, and each physical mirror still unlocks via its
+    Hub Connection item. When off (default), hub warp mirrors stay fixed while exits from
+    Hub rooms into each area still randomize when Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Hub Mirrors"
+
+
+class RoomTransitionBosses(Choice):
+    """[Experimental] Control how Boss Arena doors are handled by Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+
+    - keep_with_lobby: Boss doors remain fixed to their boss lobbies (default).
+    - shuffle_bosses: Boss doors shuffle only among the 8 boss arenas.
+    - mix_one_way: Boss doors enter the general one-way transition pool.
+    """
+    display_name = "Experimental: Shuffle Boss Doors"
+    option_keep_with_lobby = 0
+    option_shuffle_bosses = 1
+    option_mix_one_way = 2
+    default = 0
+
+
+class RoomTransitionWarpStars(DefaultOnToggle):
+    """[Experimental] Include one-way Warp Stars in Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Warp Stars"
+
+
+class RoomTransitionCannons(Toggle):
+    """[Experimental] Include Fuse Cannons in Room Transition Randomization.
+
+    Only applies when Experimental Room Transition Randomization is enabled.
+    """
+    display_name = "Experimental: Shuffle Fuse Cannons"
 
 
 @dataclass
@@ -545,6 +675,8 @@ class KirbyAmOptions(PerGameCommonOptions):
     retain_ability_on_hit: RetainAbilityOnHit
 
     area_keys: AreaKeys
+
+    combine_area_keys_and_hub_connections: CombineAreaKeysAndHubConnections
 
     random_starting_mirror: RandomStartingMirror
 
@@ -583,8 +715,25 @@ class KirbyAmOptions(PerGameCommonOptions):
     ability_randomization_statues: AbilityRandomizationStatues
 
     room_sanity: RoomSanity
+    item_sanity: ItemSanity
+
+    experimental_room_transition_randomization: RoomTransitionRandomization
+
+    experimental_room_transition_hub_mirrors: RoomTransitionHubMirrors
+
+    experimental_room_transition_bosses: RoomTransitionBosses
+
+    experimental_room_transition_warp_stars: RoomTransitionWarpStars
+
+    experimental_room_transition_cannons: RoomTransitionCannons
 
     death_link: KirbyAmDeathLink
+
+    damage_link: DamageLink
+
+    energy_link: EnergyLink
+
+    knockback_link: KnockbackLink
 
 
 def require_supported_goal(value: object) -> int:
@@ -623,6 +772,7 @@ OPTION_GROUPS = [
         StartWithAllMaps,
         RandomStartingAbilities,
         AreaKeys,
+        CombineAreaKeysAndHubConnections,
         RetainAbilityOnHit,
     ]),
     OptionGroup("Kirby Health", [
@@ -631,6 +781,7 @@ OPTION_GROUPS = [
     ]),
     OptionGroup("Make the game longer", [
         RoomSanity,
+        ItemSanity,
     ]),
     OptionGroup("Make the game harder", [
         AdvancedLogic,
@@ -640,7 +791,6 @@ OPTION_GROUPS = [
         ExcludeTrapTypes,
         NoExtraLives,
         EnemyHealthMultiplier,
-        KirbyAmDeathLink,
     ]),
     OptionGroup("Make the game more random", [
         RandomStartingMirror,
@@ -650,6 +800,19 @@ OPTION_GROUPS = [
         AbilityRandomizationNoAbilityWeight,
         AbilityRandomizationBossSpawns,
         AbilityRandomizationMinibosses,
+    ]),
+    OptionGroup("Experimental: Room Transition Randomization", [
+        RoomTransitionRandomization,
+        RoomTransitionHubMirrors,
+        RoomTransitionBosses,
+        RoomTransitionWarpStars,
+        RoomTransitionCannons,
+    ]),
+    OptionGroup("Make the game more interactive", [
+        KirbyAmDeathLink,
+        DamageLink,
+        EnergyLink,
+        KnockbackLink,
     ]),
     OptionGroup("Cosmetics", [
         StartingKirbyColor,

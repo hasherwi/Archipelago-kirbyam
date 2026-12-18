@@ -12,6 +12,7 @@ import release_artifacts as artifacts
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / '.github/scripts'))
+import kirbyam_publish_policy as policy
 import kirbyam_release_metadata as metadata
 
 REPO = artifacts.REPOSITORY
@@ -32,7 +33,7 @@ def source_check(tag, sha):
     release = metadata.build_release_metadata('refs/tags/' + tag)
     if not release.release_enabled:
         raise ValueError('expected a Kirby release tag')
-    subprocess.run(['git', 'merge-base', '--is-ancestor', sha, 'origin/main'], check=True)
+    policy.verify_approved_source(release, sha, 'origin/main', run=subprocess.run)
     manifest = json.loads(command('git', 'show', f'{sha}:worlds/kirbyam/archipelago.json'))
     if manifest.get('world_version') != release.manifest_version:
         raise ValueError('tagged manifest version must already match release')

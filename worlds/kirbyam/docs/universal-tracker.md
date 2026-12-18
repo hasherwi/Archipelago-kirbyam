@@ -48,7 +48,7 @@ room telemetry, to calculate reachability.
 
 ## Older slots
 
-Trap catalog version 3 covers `Narcolepsy Trap` and `Random Teleport Trap` alongside the other trap items, with user-selected exclusions. Unsupported trap catalog versions are rejected rather than rerolled.
+Trap catalog version 3 covers `Sleep Trap` and `Random Teleport Trap` alongside the other trap items, with user-selected exclusions. Unsupported trap catalog versions are rejected rather than rerolled.
 
 Use the latest KirbyAM APWorld on the generator and tracker machines. Slots
 with earlier tracker schemas are unsupported and rejected explicitly; generate
@@ -80,7 +80,7 @@ validation because `Mustard Mountain - Room 16` has no qualifying source. That i
 restriction, not a UT reconstruction failure; these tests do not bypass it.
 
 The integration includes main's merged Phone progression. Reconstruction tests
-cover starting and received `Phone a Friend` ownership, both qualified and
+cover starting and received `Progressive Cell Battery` ownership, both qualified and
 unqualified Phone route profiles, and exact profile signatures/edge access.
 Actual upstream UT generation also covers the qualified profile and starting
 Phone inventory; Cell Phone Battery multiplicity remains covered.

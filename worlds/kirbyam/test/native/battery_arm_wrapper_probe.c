@@ -36,7 +36,7 @@ static void setup(struct mCore*m,const struct Site*s,unsigned flags,unsigned val
 }
 int main(int argc,char**argv){
  assert(argc==4);uint32_t visible=strtoul(argv[1],0,0),native=strtoul(argv[2],0,0);
- size_t size=0x1010000;unsigned char*rom=malloc(size);assert(rom&&fread(rom,1,size,stdin)==size);
+ size_t size=0x1020000;unsigned char*rom=malloc(size);assert(rom&&fread(rom,1,size,stdin)==size);
  struct mCore*m=GBACoreCreate();assert(m&&m->init(m));mCoreInitConfig(m,"battery-abi-only");assert(m->loadROM(m,VFileFromMemory(rom,size)));
  const unsigned values[]={0,1,2,3,254,255};unsigned cases=0;
  for(unsigned i=0;i<13;i++)for(unsigned f=0;f<16;f++)for(unsigned v=0;v<6;v++)for(unsigned masked=0;masked<2;masked++){

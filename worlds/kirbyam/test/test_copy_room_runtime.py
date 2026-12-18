@@ -77,7 +77,7 @@ int main(void) {
     CHECK(mmap((void*)0x02000000,0x40000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
     CHECK(mmap((void*)0x03000000,0x8000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
     CHECK(mmap((void*)0x08F00000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
-    CHECK(mmap((void*)0x09000000,0x10000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
+    CHECK(mmap((void*)0x09000000,0x20000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
     memcpy((void*)AUTH,"0123456789abcdef",16);
     for(unsigned slot=0;slot<3;slot++) {
         for(unsigned i=0;i<32;i++) files[slot][i]=0xA5000000+slot*256+i;
@@ -94,7 +94,7 @@ int main(void) {
         CHECK(saves[slot]==before+1 && (files[slot][26]&~1u)!=AP_COPY_TAG);
         fail_save=0;for(unsigned i=0;i<61;i++)ap_copy_room_poll();
         CHECK(!CTX->dirty && saves[slot]==before+2 && files[slot][26]==(AP_COPY_TAG|1));
-        for(unsigned i=0;i<32;i++) if(i!=18 && i!=21 && (i==0 || i>=16) && (i<22 || i>26))
+        for(unsigned i=0;i<32;i++) if(i!=18 && i!=19 && i!=21 && (i==0 || i>=16) && (i<22 || i>26))
             CHECK(files[slot][i]==0xA5000000+slot*256+i); /* Hub and all other words preserved. */
         before=saves[slot];COMMAND(1);CHECK(!CTX->dirty && saves[slot]==before);
         for(unsigned i=0;i<5;i++)ap_copy_room_poll();CHECK(ap_copy_room_owned());

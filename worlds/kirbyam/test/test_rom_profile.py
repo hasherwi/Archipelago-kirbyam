@@ -153,6 +153,7 @@ def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
         "generated_rom_layout.ld",
         "generated_minor_chests.inc",
         "generated_goal_game_doors.inc",
+        "generated_ground_items.inc",
     }
     for filename, expected in rendered.items():
         actual = (PAYLOAD_DIR / filename).read_text(encoding="utf-8")
@@ -160,6 +161,10 @@ def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
             f"{filename} is out of sync with rom_profiles/us.json; "
             "run `python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region us`"
         )
+    for region_name in ("us", "eu", "jp-rev1", "us-vc", "eu-vc"):
+        reg = rom_profile.load_rom_profile(region_name)
+        assert len(reg.ground_item_source_ptrs) == 371
+        assert list(reg.ground_item_source_ptrs) == sorted(set(reg.ground_item_source_ptrs))
 
 
 def test_patch_output_path_varies_by_region() -> None:
@@ -602,7 +607,7 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     assert receipt_visuals.VISUAL_ROM_OFFSET == p.extension_offset("receipt_visual_info")
     assert receipt_visuals.VISUAL_MAILBOX == p.transport_addr("visual_mailbox")
     assert receipt_visuals.AREA_KEY_ART_HEADER_OFFSET == p.extension_offset("area_key_art_table")
-    assert receipts.NARCOLEPSY_ROM_MARKER_OFFSET == p.extension_offset("narcolepsy_info")
+    assert receipts.SLEEP_ROM_MARKER_OFFSET == p.extension_offset("sleep_info")
 
     assert retain_ability.RETAIN_ABILITY_CONFIG_ROM_OFFSET == p.extension_offset(
         "retain_ability_config"
@@ -773,6 +778,7 @@ def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> N
         "reward_art_config.py",
         "reward_art_types.py",
         "rom.py",
+        "room_transition_rom.py",
         "traversal.py",
         "vitality.py",
     )

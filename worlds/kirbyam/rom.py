@@ -13,6 +13,7 @@ patch is applied, so all native table consumers see the same per-seed values.
 """
 
 import hashlib
+import json
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -67,6 +68,11 @@ from .enemy_health_scaling import (
     scale_enemy_health_tables,
     scale_hp_value,
 )
+from .item_sanity import (
+    ITEM_SANITY_CONFIG_ROM_OFFSET,
+    build_item_sanity_config,
+    validate_item_sanity_base_bytes,
+)
 from .options import AbilityRandomizationMode
 from .phone_protocol import (
     PHONE_CONFIG_FILE, PHONE_CONFIG_OFFSET, PHONE_DISABLED_CONFIG, PHONE_ENABLED_CONFIG, validate_phone_patch_intent,
@@ -81,6 +87,7 @@ from .reward_art_config import (
     build_reward_art_config,
     relocate_reward_art_config,
 )
+from .room_transition_rom import ROOM_RANDO_CONFIG_OFF, ROOM_TRANSITIONS_FILE, apply_room_transitions_to_rom
 from .rom_profile import (
     DEFAULT_ROM_PROFILE,
     RomProfile,
@@ -89,6 +96,7 @@ from .rom_profile import (
     load_rom_profile_by_md5,
     supported_rom_md5s,
 )
+from .battery_capacity import BATTERY_CAPACITY_CONFIG_ALWAYS_ON
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 if TYPE_CHECKING:
@@ -104,6 +112,7 @@ AREA_KEYS_CONFIG_OFF = 0x414B0100
 AREA_KEYS_CONFIG_ON = 0x414B0101
 RANDOM_STARTING_MIRROR_CONFIG_BIT = 0x2
 STARTING_RAINBOW_ROUTE_KEY_CONFIG_BIT = 4
+COMBINED_AREA_KEY_HUB_CONFIG_BIT = 8
 
 HEALTH_INITIAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.health_config_offset
 STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.starting_color_config_offset
@@ -393,6 +402,11 @@ _BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
         expected=REWARD_ART_CONFIG_EMPTY,
         error_message="Location reward art config missing from base patch; rebuild the base patch",
     ),
+    "battery_capacity": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("battery_capacity_config"),
+        expected=BATTERY_CAPACITY_CONFIG_ALWAYS_ON,
+        error_message="Progressive Cell Battery config marker missing from base patch; rebuild the base patch",
+    ),
 }
 
 
@@ -523,9 +537,29 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "area_boss_goal")
 
     @staticmethod
+    def validate_room_rando_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Room Transition Randomizer ABI."""
+        profile = _resolve_rom_profile(rom)
+        offset = profile.extension_offset("room_rando_config")
+        if rom[offset:offset + len(ROOM_RANDO_CONFIG_OFF)] != ROOM_RANDO_CONFIG_OFF:
+            raise ValueError("Room transition config marker missing from base patch; rebuild the base patch")
+        return rom
+
+    @staticmethod
+    def validate_battery_capacity_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Progressive Cell Battery ABI."""
+        return _validate_base_abi(rom, "battery_capacity")
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
+
+    @staticmethod
+    def validate_item_sanity_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Item Sanity hook/config ABI."""
+        validate_item_sanity_base_bytes(rom, _resolve_rom_profile(rom))
+        return rom
 
     @staticmethod
     def finalize_health_header(caller: APProcedurePatch, rom: bytes) -> bytes:
@@ -556,6 +590,23 @@ class KirbyAmPatchExtension(APPatchExtension):
         percent = int.from_bytes(multiplier_data, "little")
         profile = _resolve_rom_profile(rom)
         return _scale_enemy_health_tables_for_profile(rom, percent, profile)
+
+    @staticmethod
+    def apply_room_transitions(
+        caller: APProcedurePatch,
+        rom: bytes,
+        transitions_file: str,
+    ) -> bytes:
+        """Apply randomized room transitions and clear pause-map arrows and AREA-X badges when enabled."""
+        try:
+            raw = caller.get_file(transitions_file)
+        except (KeyError, FileNotFoundError):
+            return rom
+        payload = json.loads(raw.decode("utf-8"))
+        if not payload.get("enabled"):
+            return rom
+        profile = _resolve_rom_profile(rom)
+        return apply_room_transitions_to_rom(rom, payload, profile)
 
 
 _BASE_ROM_PROMPT: ContextVar[bool | None] = ContextVar("kirbyam_base_rom_prompt", default=None)
@@ -622,8 +673,12 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_candy912_fuse_base", []),
         ("validate_retain_ability_base", []),
         ("validate_area_boss_goal_base", []),
+        ("validate_item_sanity_base", []),
+        ("validate_room_rando_base", []),
+        ("validate_battery_capacity_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
+        ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
         ("finalize_health_header", []),
         # Keep this last: no later mutation may bypass artifact rejection.
         ("validate_phone_seed_config", []),
@@ -696,6 +751,13 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
                       ROOM_VISIT_ART_ALL if all_rooms else ROOM_VISIT_ART_CORE_ONLY)
     patch.write_token(APTokenTypes.WRITE, REWARD_ART_CONFIG_ROM_OFFSET,
                       build_reward_art_config(filled_locations))
+    item_sanity_opt = getattr(world.options, "item_sanity", False)
+    item_sanity_enabled = bool(getattr(item_sanity_opt, "value", item_sanity_opt))
+    patch.write_token(
+        APTokenTypes.WRITE,
+        ITEM_SANITY_CONFIG_ROM_OFFSET,
+        build_item_sanity_config(item_sanity_enabled, filled_locations),
+    )
     health_multiplier = int(world.options.enemy_health_multiplier.value)
     if not ENEMY_HEALTH_MULTIPLIER_MIN <= health_multiplier <= ENEMY_HEALTH_MULTIPLIER_MAX:
         raise ValueError(
@@ -738,10 +800,14 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
 
     area_keys_option = getattr(world.options, "area_keys", True)
     area_keys_enabled = bool(getattr(area_keys_option, "value", area_keys_option))
+    combine_option = getattr(world.options, "combine_area_keys_and_hub_connections", False)
+    combine_enabled = area_keys_enabled and bool(getattr(combine_option, "value", combine_option))
     from .starting_mirror import random_starting_mirror_enabled
     area_keys_config = AREA_KEYS_CONFIG_ON if area_keys_enabled else AREA_KEYS_CONFIG_OFF
     if area_keys_enabled:
         area_keys_config |= STARTING_RAINBOW_ROUTE_KEY_CONFIG_BIT
+        if combine_enabled:
+            area_keys_config |= COMBINED_AREA_KEY_HUB_CONFIG_BIT
     if random_starting_mirror_enabled(world):
         area_keys_config |= RANDOM_STARTING_MIRROR_CONFIG_BIT
     patch.write_token(
@@ -756,11 +822,27 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     )
 
     resolved_color_id, _ = world._get_resolved_starting_kirby_color()
+    dynamic_color = (
+        world._dynamic_kirby_color_enabled()
+        if hasattr(world, "_dynamic_kirby_color_enabled")
+        else (
+            world._starting_kirby_color_randomize_on_room_transition_enabled()
+            or (
+                world._starting_kirby_color_randomize_on_hit_enabled()
+                if hasattr(world, "_starting_kirby_color_randomize_on_hit_enabled")
+                else False
+            )
+            or (
+                world._starting_kirby_color_randomize_on_death_enabled()
+                if hasattr(world, "_starting_kirby_color_randomize_on_death_enabled")
+                else False
+            )
+        )
+    )
     patch.write_token(
         APTokenTypes.WRITE,
         STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET,
-        encode_color_config(int(resolved_color_id),
-                            world._starting_kirby_color_randomize_on_room_transition_enabled()).to_bytes(4, "little"),
+        encode_color_config(int(resolved_color_id), dynamic_color).to_bytes(4, "little"),
     )
 
     mode = int(world.options.ability_randomization_mode.value)
@@ -831,5 +913,16 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     for rom_offset, ability_id in sorted(ability_writes.items()):
         if rom_offset not in STATUE_SLOT_ADDRESSES:
             patch.write_token(APTokenTypes.WRITE, rom_offset, bytes([ability_id]))
+
+    room_plan = getattr(world, "room_transition_plan", None)
+    room_payload = (
+        {"enabled": True, **room_plan.to_dict()}
+        if room_plan is not None
+        else {"enabled": False}
+    )
+    patch.write_file(
+        ROOM_TRANSITIONS_FILE,
+        json.dumps(room_payload, separators=(",", ":")).encode("utf-8"),
+    )
 
     patch.write_file("token_data.bin", patch.get_token_binary())

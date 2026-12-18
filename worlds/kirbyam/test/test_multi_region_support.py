@@ -55,6 +55,7 @@ from ..goal_game_protocol import (
 )
 from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF
 from ..hub_protocol import HUB_MARKER, HUB_MARKER_OFFSET, HUB_PROTOCOL_VERSION
+from ..item_sanity import ITEM_SANITY_CONFIG_OFF, ITEM_SANITY_HOOK_INFO_MAGIC
 from ..options import AbilityRandomizationMode
 from ..phone_protocol import (
     PHONE_CONFIG_BUS_ADDRESS,
@@ -96,7 +97,7 @@ from .support.fake_bizhawk_connector import FakeBizHawkConnector
 from .test_rom_tokens import _make_world
 
 
-def _synthetic_clean_rom(profile: RomProfile, size: int = 0x1010000) -> bytes:
+def _synthetic_clean_rom(profile: RomProfile, size: int = 0x1020000) -> bytes:
     buf = bytearray(size)
     buf[0xA0:0xAC] = profile.provenance.rom_title.encode("ascii").ljust(12, b"\0")
     buf[0xAC:0xB0] = profile.provenance.game_code.encode("ascii")
@@ -120,7 +121,7 @@ def _synthetic_clean_rom(profile: RomProfile, size: int = 0x1010000) -> bytes:
     return bytes(buf)
 
 
-def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> bytes:
+def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1020000) -> bytes:
     buf = bytearray(_synthetic_clean_rom(profile, size=size))
     buf[profile.extension_offset("phone_config"):profile.extension_offset("phone_config") + 12] = PHONE_DISABLED_CONFIG
     statue_off = profile.extension_offset("world_statue_config")
@@ -131,6 +132,18 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> byte
     buf[retain_off:retain_off + 4] = RETAIN_ABILITY_CONFIG_OFF
     ab_off = profile.extension_offset("area_boss_goal_config")
     buf[ab_off:ab_off + 4] = AREA_BOSS_GOAL_CONFIG_OFF
+    item_hook_off = profile.extension_offset("item_sanity_hook_info")
+    buf[item_hook_off:item_hook_off + 8] = (
+        ITEM_SANITY_HOOK_INFO_MAGIC + (profile.linker.rom_base + profile.bonus_code_range()[0] + 1).to_bytes(4, "little")
+    )
+    item_cfg_off = profile.extension_offset("item_sanity_config")
+    buf[item_cfg_off:item_cfg_off + len(ITEM_SANITY_CONFIG_OFF)] = ITEM_SANITY_CONFIG_OFF
+    from ..room_transition_rom import ROOM_RANDO_CONFIG_OFF
+    rr_off = profile.extension_offset("room_rando_config")
+    buf[rr_off:rr_off + len(ROOM_RANDO_CONFIG_OFF)] = ROOM_RANDO_CONFIG_OFF
+    from ..battery_capacity import BATTERY_CAPACITY_CONFIG_ALWAYS_ON
+    bat_off = profile.extension_offset("battery_capacity_config")
+    buf[bat_off:bat_off + len(BATTERY_CAPACITY_CONFIG_ALWAYS_ON)] = BATTERY_CAPACITY_CONFIG_ALWAYS_ON
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")
@@ -148,6 +161,10 @@ def test_rom_profile_multi_region_lookup_helpers() -> None:
     jp = load_rom_profile("jp-rev1")
     us_vc = load_rom_profile("us-vc")
     eu_vc = load_rom_profile("eu-vc")
+
+    for regional in (us, eu, jp, us_vc, eu_vc):
+        assert len(regional.ground_item_source_ptrs) == 371
+        assert list(regional.ground_item_source_ptrs) == sorted(set(regional.ground_item_source_ptrs))
 
     assert [p.region for p in all_rom_profiles()] == ["us", "eu", "jp-rev1", "eu-vc", "us-vc"]
     assert supported_rom_md5s() == (

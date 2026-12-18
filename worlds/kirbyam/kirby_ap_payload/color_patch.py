@@ -16,6 +16,7 @@ from typing import Any
 
 
 def _load_default_profile() -> Any:
+    """Load the default USA ROM profile whether imported as package or script."""
     try:
         from ..rom_profile import DEFAULT_ROM_PROFILE
         return DEFAULT_ROM_PROFILE
@@ -73,7 +74,7 @@ def build_color_extension_writes(
     if len(rom) != ext_offset:
         raise ValueError("Color extension requires the original 16 MiB ROM size")
     if not extension or len(extension) > ext_limit:
-        raise ValueError("Color extension must occupy 1..65536 bytes")
+        raise ValueError(f"Color extension must occupy 1..{ext_limit} bytes")
     if extension[:8] != b"APCOL04\0":
         raise ValueError("Color extension catalog marker mismatch")
     for target in (sprite_target, hud_target):

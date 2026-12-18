@@ -33,13 +33,17 @@ def random_starting_mirror_enabled(world: "KirbyAmWorld") -> bool:
     return bool(getattr(option, "value", option))
 
 
-def starting_mirror_candidates(area_keys_enabled: bool) -> dict[str, str]:
+def starting_mirror_candidates(area_keys_enabled: bool, *, hub_mirrors_shuffled: bool = False) -> dict[str, str]:
     """Map eligible rewards to the entrances they open, in stable item order.
 
     A connection needing an Area Key is not an immediate tutorial exit when
-    keys are enabled. Do not rely on a particular start inventory or fallback.
+    keys are enabled. When hub mirrors themselves are randomized under Area Keys,
+    only the fixed Central Circle exit to Room 1-01 is guaranteed to remain in
+    Rainbow Route before ER runs.
     """
     candidates = {STARTING_MIRROR_ITEM: STARTING_MIRROR_ENTRANCE}
+    if area_keys_enabled and hub_mirrors_shuffled:
+        return candidates
     keyed_edges = area_key_entrance_area_ids() if area_keys_enabled else {}
     for target, rule in data.regions[CENTRAL_CIRCLE].exit_requirements.items():
         edge = format_entrance_label(CENTRAL_CIRCLE, target)
@@ -69,7 +73,15 @@ def deferred_tutorial_candidates(world: "KirbyAmWorld", planned: AbstractSet[str
     """
     multiworld = world.multiworld
     starts = pool_start_counts(world)
-    candidates = starting_mirror_candidates(world._area_keys_enabled())
+    opts = getattr(world, "options", None)
+    hub_mirrors_shuffled = (
+        bool(getattr(getattr(opts, "experimental_room_transition_randomization", None), "value", 0))
+        and bool(getattr(getattr(opts, "experimental_room_transition_hub_mirrors", None), "value", False))
+    )
+    candidates = starting_mirror_candidates(
+        world._area_keys_enabled(),
+        hub_mirrors_shuffled=hub_mirrors_shuffled,
+    )
     eligible = {
         item.name for item in multiworld.itempool
         if item.player == world.player and item.name in candidates

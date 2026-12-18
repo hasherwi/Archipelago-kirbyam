@@ -192,7 +192,7 @@ def test_patch_installs_popup_and_spray_paint_hooks(monkeypatch: pytest.MonkeyPa
         {},
         [],
         [],
-        [], [], [], [], [], [],
+        [], [], [], [], [], [], [],
         {"unknown83_transition_hook_target": 0x08100600, "hub_trap_hook_target": 0x08100500,
          "starting_color_start_game_hook_target": 0x08100000,
          "treasure_paint_hook_target": 0x08100400,
@@ -295,7 +295,7 @@ def test_door_to_hub_init_state_lookup_is_separate_and_left_native(monkeypatch: 
         {},
         [],
         [],
-        [], [], [], [], [], [],
+        [], [], [], [], [], [], [],
         {"unknown83_transition_hook_target": 0x08100600, "starting_color_start_game_hook_target": 0x08100000,
          "health_hud_hook_target": 0x08100100, "initial_health_hook_target": 0x08100200,
          "vitality_menu_hook_target": 0x08100300,
@@ -573,7 +573,7 @@ def test_extended_payload_padding_rejects_unexpected_native_bytes() -> None:
     rom = bytearray(0x200000)
     rom[patch_rom.PAYLOAD_OFFSET + 9] = 1
     with pytest.raises(SystemExit, match="extended payload retail zero padding"):
-        patch_rom.patch_rom_with_payload(rom, b"", {}, {}, [], [], [], [], [], [], [], [], {}, 0x08000000)
+        patch_rom.patch_rom_with_payload(rom, b"", {}, {}, [], [], [], [], [], [], [], [], [], {}, 0x08000000)
 
 
 def test_hub_dispatch_table_rejects_shifted_or_changed_callbacks() -> None:
@@ -684,3 +684,37 @@ def test_apply_extension_writes_overlays_subslots_over_base_extension() -> None:
             rom, writes, board_writes, {}, {}, {}, {},
             collectible_writes, {board_off + 2: b"CLASH"}, {}, {}, {}, profile,
         )
+
+
+def test_build_item_sanity_bonus_table_writes() -> None:
+    profile = patch_rom.DEFAULT_PROFILE
+    rom_base = profile.linker.rom_base
+    bonus_table_off = profile.hook_int("bonus_spawn_table_offset")
+    bonus_start, _ = profile.bonus_code_range()
+    orig_create_bonus = (rom_base + bonus_start + 0x10) | 1
+    hook_target = rom_base + 0x0100CF1E
+    hook_info_off = profile.linker.extension_slots["item_sanity_hook_info"] - rom_base
+
+    rom = bytearray(profile.linker.extension_offset + 0x10000)
+    rom[bonus_table_off:bonus_table_off + 28] = b"".join(orig_create_bonus.to_bytes(4, "little") for _ in range(7))
+
+    writes = patch_rom.build_item_sanity_bonus_table_writes(rom, hook_target, profile)
+    assert writes[bonus_table_off] == b"".join((hook_target | 1).to_bytes(4, "little") for _ in range(7))
+    assert writes[hook_info_off + 4] == orig_create_bonus.to_bytes(4, "little")
+
+    bad_mismatch = bytearray(rom)
+    bad_mismatch[bonus_table_off:bonus_table_off + 4] = (orig_create_bonus + 4).to_bytes(4, "little")
+    with pytest.raises(SystemExit, match="gSpawnFuncTable1"):
+        patch_rom.build_item_sanity_bonus_table_writes(bad_mismatch, hook_target, profile)
+
+    bad_arm = bytearray(rom)
+    non_thumb = orig_create_bonus & ~1
+    bad_arm[bonus_table_off:bonus_table_off + 28] = b"".join(non_thumb.to_bytes(4, "little") for _ in range(7))
+    with pytest.raises(SystemExit, match="unexpected CreateBonus pointer"):
+        patch_rom.build_item_sanity_bonus_table_writes(bad_arm, hook_target, profile)
+
+    bad_range = bytearray(rom)
+    oob_ptr = (rom_base + 0x100) | 1
+    bad_range[bonus_table_off:bonus_table_off + 28] = b"".join(oob_ptr.to_bytes(4, "little") for _ in range(7))
+    with pytest.raises(SystemExit, match="unexpected CreateBonus pointer"):
+        patch_rom.build_item_sanity_bonus_table_writes(bad_range, hook_target, profile)

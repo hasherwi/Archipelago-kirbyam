@@ -9,7 +9,7 @@ from .conftest import admit_test_slot
 from ..client import KirbyAmClient, _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX
 from ..data import data
 from ..copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS
-from ..receipts import NARCOLEPSY_ROM_MARKER, NARCOLEPSY_ROM_MARKER_OFFSET
+from ..receipts import SLEEP_ROM_MARKER, SLEEP_ROM_MARKER_OFFSET
 from ..random_teleport import RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ROM_MARKER_OFFSET
 from ..phone_protocol import PHONE_CONFIG_BUS_ADDRESS, PHONE_ENABLED_CONFIG
 from ..completion import FULL_COMPLETION_MARKER, FULL_COMPLETION_MARKER_OFFSET
@@ -29,7 +29,7 @@ async def validated_client(ctx):
     ctx.slot_data.update(
         health_protocol_version=2, minimum_health=6, maximum_health=10,
         goal_game_protocol_version=3, hub_connection_protocol_version=2, copy_ability_room_protocol_version=2,
-        phone_protocol_version=1, physical_check_save_version=2,
+        phone_protocol_version=2, physical_check_save_version=2,
         ability_gating=False, ability_gateable_abilities=[],
     )
     admit_test_slot(ctx)
@@ -213,7 +213,7 @@ async def test_all_starting_item_ids_keep_mailbox_order_before_normal_history(
     client.on_package(ctx, 'ReceivedItems', packet)
     memory = mailbox(client)
     memory.update({
-        NARCOLEPSY_ROM_MARKER_OFFSET: NARCOLEPSY_ROM_MARKER,
+        SLEEP_ROM_MARKER_OFFSET: SLEEP_ROM_MARKER,
         RANDOM_TELEPORT_ROM_MARKER_OFFSET: RANDOM_TELEPORT_ROM_MARKER,
         COPY_ROOM_CONTEXT_ADDRESS: b"".join(word.to_bytes(4, "little") for word in
                                              (1, 1, 0, 0, 0, 0x03001000, 0, 0x43504332, 0)),

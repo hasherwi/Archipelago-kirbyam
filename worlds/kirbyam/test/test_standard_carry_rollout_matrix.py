@@ -71,7 +71,10 @@ def wheel_shuffle_control(monkeypatch, tmp_path, keys):
     if keys:
         without_fill = tmp_path / "no-restrictive-fill"
         without_fill.mkdir()
+        from .support.phone_activation_history import use_legacy_single_phone_pool_count
+
         with monkeypatch.context() as control:
+            use_legacy_single_phone_pool_count(control)
             control.setattr(KirbyAmWorld, "fill_hook", lambda *args: None)
             with pytest.raises(KirbyAmCheckAccessibilityError) as error:
                 _generate(control, without_fill, 105104, [opts])

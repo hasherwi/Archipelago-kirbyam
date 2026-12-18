@@ -261,6 +261,14 @@ def _write_vitality_and_battery_fixtures(
     for offset_str in profile.rom_hooks["health_hud_callsites"]:
         put_bl(int(str(offset_str), 16), health_hud_fn)
 
+    bonus_table_off = profile.hook_int("bonus_spawn_table_offset")
+    bonus_count = int(profile.rom_hooks["bonus_spawn_table_count"])
+    bonus_start, _ = profile.bonus_code_range()
+    synthetic_create_bonus = (rom_base + bonus_start + 0x2AF0) | 1
+    rom[bonus_table_off:bonus_table_off + bonus_count * 4] = (
+        synthetic_create_bonus.to_bytes(4, "little") * bonus_count
+    )
+
 
 def build_dummy_rom(profile: Any | None = None) -> bytearray:
     """Build enough synthetic retail structure to exercise every strict guard."""

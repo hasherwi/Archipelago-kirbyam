@@ -19,6 +19,7 @@ import re
 import time
 import json
 import sqlite3
+import struct
 from struct import unpack_from
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
@@ -29,11 +30,17 @@ import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import BizHawkClient
 
 from . import runtime_session as runtime
-from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, AREA_NAME_BY_ID
+from .area_keys import (
+    AREA_KEY_AREA_ID_BY_LABEL,
+    AREA_NAME_BY_ID,
+    combined_hub_door_mask_for_area_id,
+    combined_hub_progress_mask_for_area_id,
+)
 from .receipts import (
     ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,
 )
 from .client_commands import (
+    DISCOVERED_TRANSITIONS_KEY_PREFIX,
     REGENERATE_SEED_MESSAGE,
     acknowledged_area_boss_count,
     acknowledged_goal_game_count,
@@ -41,6 +48,46 @@ from .client_commands import (
     patch_kirbyam_command_processor,
 )
 from .client_delivery import DeliveryConfig, deliver_items, deliver_items_step
+from .client_links import (
+    AP_BATTERY_CONTEXT_SIZE,
+    AP_COPY_CONTEXT_SIZE,
+    AP_PHONE_CONTEXT_SIZE,
+    BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS,
+    BATTERY_MAX_SAFE_COUNT,
+    BATTERY_STANDARD_CAPACITY,
+    DAMAGE_LINK_APPLY_COOLDOWN_SECONDS,
+    DAMAGE_LINK_MAX_BUFFERED_POINTS,
+    DAMAGE_LINK_TAG,
+    DAMAGE_POINTS_PER_HP,
+    ENERGY_LINK_AUTO_WITHDRAW_COOLDOWN_SECONDS,
+    ENERGY_LINK_CHARGE_COST,
+    ENERGY_LINK_TAG,
+    KIRBY_BATTERY_OFFSET,
+    KIRBY_HP_OFFSET,
+    KIRBY_HURT_ANIMATION_INDICES,
+    KIRBY_MOVEMENT_OVERRIDE_OFFSET,
+    KIRBY_ROOM_ID_OFFSET,
+    KIRBY_STRUCT_SNAPSHOT_SIZE,
+    KNOCKBACK_LINK_LIFETIME_SECONDS,
+    KNOCKBACK_LINK_RECEIVE_COOLDOWN_SECONDS,
+    KNOCKBACK_LINK_SEND_COOLDOWN_SECONDS,
+    KNOCKBACK_LINK_TAG,
+    KirbyPhysicsSnapshot,
+    build_energy_deposit_packet,
+    build_energy_refund_packet,
+    build_energy_withdraw_packet,
+    build_outgoing_damage_link_packet,
+    build_outgoing_knockback_link_packet,
+    can_apply_damage_link,
+    can_apply_knockback_link,
+    decode_battery_context_snapshot,
+    decode_kirby_physics_snapshot,
+    energy_link_storage_key,
+    map_knockback_to_kirby_override,
+    parse_incoming_damage_link_packet,
+    parse_incoming_knockback_link_packet,
+    resolve_withdraw_reply,
+)
 from .client_polling import (
     compute_event_ring_window,
     decode_bitfield_locations,
@@ -92,6 +139,13 @@ from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET, 
                        HEALTH_ROM_TITLE, VitalityPlan, decode_health_config, resolve_vitality_plan,
                        validate_health_protocol)
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
+from .item_sanity import (
+    GROUND_ITEM_BITFIELD_BYTES,
+    GROUND_ITEM_STATE_MAGIC,
+    GROUND_ITEM_STATE_SIZE,
+    decode_ground_item_bitfield,
+    encode_ground_item_bitfield,
+)
 from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
 from .options import Goal
 from .area_boss_goal import (
@@ -271,9 +325,16 @@ _TRAP_ITEM_IDS: frozenset[int] = frozenset(
 )
 # Historical pre-v2 Hub drafts reused some IDs now assigned to Area Keys.
 _MAILBOX_DEFERRAL_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (
-    "TRAP_HUB_TELEPORT", "INVINCIBILITY_CANDY", "BATTERY", "HUB_CONNECTION_STARTING_MIRROR",
+    "TRAP_HUB_TELEPORT",
+    "INVINCIBILITY_CANDY",
+    "BATTERY",
+    "HUB_CONNECTION_STARTING_MIRROR",
 ))
 _NON_REDELIVERABLE_ITEM_IDS = TRANSIENT_ITEM_IDS
+_TRAP_HEALTH_DOWN_ITEM_ID = data.item_key_to_id["TRAP_HEALTH_DOWN"]
+_TRAP_BOMB_ITEM_ID = data.item_key_to_id["TRAP_BOMB"]
+_TRAP_BATTERY_DRAIN_ITEM_ID = data.item_key_to_id["TRAP_BATTERY_DRAIN"]
+_link_monotonic = time.monotonic
 _ROOM_PROPS_ROM_BASE = DEFAULT_ROM_PROFILE.table_offset("room_props_offset")
 _ROOM_PROPS_STRIDE = 0x28  # sizeof(struct RoomProps)
 _ROOM_PROPS_DOORS_IDX_OFFSET = 0x24  # offsetof(struct RoomProps, doorsIdx)
@@ -310,6 +371,8 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "retain_ability_on_hit",
     "starting_kirby_color",
     "starting_kirby_color_randomize_on_room_transition",
+    "starting_kirby_color_randomize_on_hit",
+    "starting_kirby_color_randomize_on_death",
     "no_extra_lives",
     "ability_gating",
     "enable_traps",
@@ -318,6 +381,9 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "minimum_health",
     "maximum_health",
     "death_link",
+    "damage_link",
+    "energy_link",
+    "knockback_link",
     "ability_randomization_mode",
     "ability_randomization_boss_spawns",
     "ability_randomization_minibosses",
@@ -325,6 +391,12 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "ability_randomization_no_ability_weight",
     "ability_randomization_statues",
     "room_sanity",
+    "item_sanity",
+    "experimental_room_transition_randomization",
+    "experimental_room_transition_hub_mirrors",
+    "experimental_room_transition_bosses",
+    "experimental_room_transition_warp_stars",
+    "experimental_room_transition_cannons",
 )
 
 
@@ -380,6 +452,7 @@ _acknowledged_goal_game_count = acknowledged_goal_game_count
 
 
 def _build_kirbyam_command_processor(base_command_processor: type) -> type:
+    """Build wrapped command processor delegating to :mod:`.client_commands`."""
     return build_kirbyam_command_processor(base_command_processor, client_cls=KirbyAmClient)
 
 
@@ -495,6 +568,13 @@ class KirbyAmClient(BizHawkClient):
     _room_transition_color_last_native_room_id = poll_field("room_transition_color_last_native_room_id")
     _current_room_key = poll_field("current_room_key")
     _last_room_region_key = poll_field("last_room_region_key")
+    _discovered_transitions_key = poll_field("discovered_transitions_key")
+    _discovered_transitions = poll_field("discovered_transitions")
+    _discovered_transitions_synced_key = poll_field("discovered_transitions_synced_key")
+    _discovered_transitions_pending = poll_field("discovered_transitions_pending")
+    _recent_portal_transition_events = poll_field("recent_portal_transition_events")
+    _valid_transition_pairs = poll_field("valid_transition_pairs")
+    _valid_transition_pairs_slot_id = poll_field("valid_transition_pairs_slot_id")
     _cached_room_visit_flags_view = poll_field("cached_room_visit_flags_view")
     _unsafe_delivery_probe_stream_marker = poll_field("unsafe_delivery_probe_stream_marker")
     _last_unsafe_delivery_counter_values = poll_field("last_unsafe_delivery_counter_values")
@@ -505,9 +585,15 @@ class KirbyAmClient(BizHawkClient):
     _ability_runtime_config_revalidate_counter = poll_field("ability_runtime_config_revalidate_counter")
     _last_ability_reroll_event_counter = poll_field("last_ability_reroll_event_counter")
     _last_transition_event_counter = poll_field("last_transition_event_counter")
+    _ground_item_session_key = poll_field("ground_item_session_key")
+    _last_ground_item_poll_log = poll_field("last_ground_item_poll_log")
+    _last_ground_item_event_nonce = poll_field("last_ground_item_event_nonce")
+    _last_ground_item_synced_bytes = poll_field("last_ground_item_synced_bytes")
     _starting_kirby_color_synced_id = poll_field("starting_kirby_color_synced_id")
     _starting_kirby_color_logged_signature = poll_field("starting_kirby_color_logged_signature")
     _starting_kirby_color_revalidate_counter = poll_field("starting_kirby_color_revalidate_counter")
+    _color_trigger_prev_hp = poll_field("color_trigger_prev_hp")
+    _color_trigger_was_dead = poll_field("color_trigger_was_dead")
     _last_challenge_runtime_config_signature = poll_field("last_challenge_runtime_config_signature")
     _challenge_runtime_config_revalidate_counter = poll_field("challenge_runtime_config_revalidate_counter")
 
@@ -594,6 +680,7 @@ class KirbyAmClient(BizHawkClient):
 
         # Room-sanity bitfield index (doorsIdx) -> location IDs.
         self._room_sanity_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.ROOM_SANITY)
+        self._ground_item_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.GROUND_ITEM)
         self._core_landmark_location_ids_by_bit = self._build_location_ids_by_bit(
             LocationCategory.ROOM_SANITY,
             lambda location: "CoreLandmark" in getattr(location, "tags", ()),
@@ -912,6 +999,20 @@ class KirbyAmClient(BizHawkClient):
             return True
         return self._coerce_bool(slot_data.get("area_keys", False), False)
 
+    def _combine_area_keys_and_hub_connections_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        """Return True when this slot combines Areas 2-9 Area Keys with their Hub Connections."""
+        if not self._area_keys_enabled(ctx):
+            return False
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return False
+        return self._coerce_bool(slot_data.get("combine_area_keys_and_hub_connections", False), False)
+
+    def _effective_battery_capacity(self, ctx: "BizHawkClientContext") -> int:
+        """Return the current cell phone battery maximum charge capacity (0..3)."""
+        del ctx
+        return int(getattr(self._session, "energy_link_battery_capacity", 0))
+
     def _starting_area_key_bits(self, ctx: "BizHawkClientContext") -> int:
         if not self._area_keys_enabled(ctx):
             return 0
@@ -1187,6 +1288,31 @@ class KirbyAmClient(BizHawkClient):
             False,
         )
 
+    def _hit_random_color_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return False
+        return self._coerce_bool(
+            slot_data.get("starting_kirby_color_randomize_on_hit", False),
+            False,
+        )
+
+    def _death_random_color_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return False
+        return self._coerce_bool(
+            slot_data.get("starting_kirby_color_randomize_on_death", False),
+            False,
+        )
+
+    def _dynamic_random_color_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        return (
+            self._room_transition_random_color_enabled(ctx)
+            or self._hit_random_color_enabled(ctx)
+            or self._death_random_color_enabled(ctx)
+        )
+
     def _get_starting_kirby_color_config(self, ctx: "BizHawkClientContext") -> tuple[int, str] | None:
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
@@ -1278,10 +1404,10 @@ class KirbyAmClient(BizHawkClient):
         if color_transport_addr is None:
             return
 
-        room_transition_random = self._room_transition_random_color_enabled(ctx)
+        dynamic_random = self._dynamic_random_color_enabled(ctx)
         color_is_synced = (
             self._starting_kirby_color_synced_id is not None
-            if room_transition_random
+            if dynamic_random
             else self._starting_kirby_color_synced_id == color_id
         )
         if color_is_synced:
@@ -1291,15 +1417,15 @@ class KirbyAmClient(BizHawkClient):
         self._starting_kirby_color_revalidate_counter = 0
 
         # Read back the current mailbox value so soft resets are handled correctly.
-        # In per-room random mode, any supported live color is authoritative until
-        # the next room change; only an invalid/reset sentinel restores the generated
-        # initial color.
+        # In dynamic random modes (per-room, on-hit, on-death), any supported live
+        # color stays authoritative until the next trigger; only an invalid/reset
+        # sentinel restores the generated initial color.
         current_raw = (
             await runtime.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, "System Bus")])
         )[0]
         current_color_id = int.from_bytes(current_raw, "little")
         if (
-            room_transition_random
+            dynamic_random
             and current_color_id in kirby_color_name_by_id()
         ):
             self._starting_kirby_color_synced_id = current_color_id
@@ -2016,6 +2142,12 @@ class KirbyAmClient(BizHawkClient):
             self._death_link_enabled = None
             self._last_local_alive_state = None
             self._suppress_next_local_death_send = False
+            self._session.damage_link_enabled = None
+            self._session.energy_link_enabled = None
+            self._session.knockback_link_enabled = None
+            self._session.energy_link_subscribed_key = None
+            self._session.energy_link_pending_withdraw_requests.clear()
+            self._reset_interactive_link_baselines()
             return
 
         admission = runtime.admitted_slot(ctx)
@@ -2046,6 +2178,8 @@ class KirbyAmClient(BizHawkClient):
                 self._watcher_requires_bizhawk_resync = False
 
             await self._sync_death_link_setting(ctx)
+            poll.check()
+            await self._sync_interactive_link_settings(ctx)
             poll.check()
             await self._sync_enemy_copy_ability_runtime_config(ctx)
             poll.check()
@@ -2092,10 +2226,15 @@ class KirbyAmClient(BizHawkClient):
             if not gameplay_active:
                 if defer_reason == "non_gameplay_kirby_dead":
                     # Keep real death observation active while delivery is paused.
+                    self._color_trigger_was_dead = True
+                    self._color_trigger_prev_hp = 0
                     await self._poll_and_send_local_death_link(ctx)
                 else:
                     self._last_local_alive_state = None
                     self._suppress_next_local_death_send = False
+                    self._color_trigger_prev_hp = None
+                    self._color_trigger_was_dead = False
+                    self._reset_interactive_link_baselines()
                 was_deferred = self._last_runtime_gate_reason is not None
                 if self._last_runtime_gate_reason != defer_reason:
                     self._log_verbose(
@@ -2118,6 +2257,8 @@ class KirbyAmClient(BizHawkClient):
                                               allow_starting_abilities=True)
                 else:
                     await self._deliver_items(ctx, allow_new_writes=False)
+                if defer_reason == "non_gameplay_kirby_dead":
+                    await self._handle_dead_tick_damage_link(ctx)
                 # Goal detection remains active because native goal signals may only
                 # be observable in post-clear non-gameplay phases.
                 await self._maybe_report_goal(ctx, ai_state_override=ai_state)
@@ -2151,6 +2292,9 @@ class KirbyAmClient(BizHawkClient):
             # Minor chest location polling via exact source events
             await self._poll_minor_chest_locations(ctx)
 
+            # Ground item location polling & server sync (Issue #382)
+            await self._poll_ground_item_locations(ctx)
+
             # Vitality chest location polling via dedicated vitality_chest_flags transport register
             await self._poll_vitality_chest_locations(ctx)
 
@@ -2174,11 +2318,11 @@ class KirbyAmClient(BizHawkClient):
             # Room-sanity location polling via native gVisitedDoors bit 15.
             await self._poll_room_sanity_locations(ctx)
 
-            # Room entry logging (always file-only via NoStream=True).
-            await self._poll_room_entry_logging(ctx)
-
             # Native transition attempts, including Area Key denials.
             await self._poll_transition_attempt_events(ctx)
+
+            # Room entry logging (always file-only via NoStream=True).
+            await self._poll_room_entry_logging(ctx)
 
             # Candidate discovery for non-shard boss defeat signals.
             await self._probe_boss_defeat_candidates(ctx)
@@ -2202,6 +2346,9 @@ class KirbyAmClient(BizHawkClient):
                     await self._deliver_items(ctx)
                 finally:
                     self._delivery_burst_active = False
+
+            await self._poll_interactive_links(ctx)
+            await self._poll_kirby_color_damage_and_respawn_triggers(ctx)
 
             # Audio is best-effort and runs after delivery. A connector error
             # cannot change the receipt cursor or defer any gameplay work.
@@ -2426,6 +2573,10 @@ class KirbyAmClient(BizHawkClient):
                 destination_room,
                 reason,
             )
+            if allowed and method_id in (0, 1, 2, 5):
+                if not hasattr(self, "_recent_portal_transition_events"):
+                    self._recent_portal_transition_events = {}
+                self._recent_portal_transition_events[(source_room, destination_room)] = time.monotonic()
             if not allowed and reason_id == 2 and self._area_keys_enabled(ctx):
                 # Resolve the destination's ROM doorsIdx through the same room
                 # metadata table used by room-entry reporting. Unknown rooms
@@ -2657,6 +2808,8 @@ class KirbyAmClient(BizHawkClient):
             ])
             if not applied:
                 return  # Re-read and reconcile on the next gameplay tick.
+            self._session.damage_link_prev_hp = desired_hp
+            self._color_trigger_prev_hp = desired_hp
             self._log_verbose(
                 "info",
                 "KirbyAM debug: health range %s..%s reconciled vitality %s->%s, max_hp %s->%s, hp %s->%s",
@@ -2871,6 +3024,8 @@ class KirbyAmClient(BizHawkClient):
             return
         self._incoming_death_link_pending = False
         self._suppress_next_local_death_send = True
+        self._session.damage_link_suppress_until_respawn = True
+        self._session.damage_link_prev_hp = 0
         self._log_verbose("info", "KirbyAM: applied incoming DeathLink (hp_addr=0x%08X)", hp_addr)
 
     async def _poll_and_send_local_death_link(self, ctx: "BizHawkClientContext") -> None:
@@ -2922,6 +3077,794 @@ class KirbyAmClient(BizHawkClient):
             "cmd": "Bounce", "tags": ["DeathLink"],
             "data": {"time": event_time, "source": source, "cause": cause},
         }])
+
+    # --------------------------
+    # Interactive links (DamageLink, EnergyLink, KnockbackLink)
+    # --------------------------
+
+    def _effective_damage_link_enabled(self, ctx: Any) -> bool:
+        """Return whether DamageLink is enabled via runtime override or slot data."""
+        override = self._session.damage_link_override
+        if override is not None:
+            return bool(override)
+        slot_data = getattr(ctx, "slot_data", None)
+        return isinstance(slot_data, dict) and self._coerce_bool(slot_data.get("damage_link", False), False)
+
+    def _effective_energy_link_enabled(self, ctx: Any) -> bool:
+        """Return whether EnergyLink is enabled via runtime override or slot data."""
+        override = self._session.energy_link_override
+        if override is not None:
+            return bool(override)
+        slot_data = getattr(ctx, "slot_data", None)
+        return isinstance(slot_data, dict) and self._coerce_bool(slot_data.get("energy_link", False), False)
+
+    def _effective_knockback_link_enabled(self, ctx: Any) -> bool:
+        """Return whether KnockbackLink is enabled via runtime override or slot data."""
+        override = self._session.knockback_link_override
+        if override is not None:
+            return bool(override)
+        slot_data = getattr(ctx, "slot_data", None)
+        return isinstance(slot_data, dict) and self._coerce_bool(slot_data.get("knockback_link", False), False)
+
+    def _reset_interactive_link_baselines(self) -> None:
+        """Reset transient gameplay baselines for interactive links without dropping queued packets."""
+        session = self._session
+        session.damage_link_prev_hp = None
+        session.damage_link_self_inflicted_hp = 0
+        session.damage_link_suppress_until_respawn = False
+        session.interactive_link_armed_trap_index = None
+        session.knockback_link_in_hurt_anim = False
+        session.energy_link_last_observed_battery = None
+        session.energy_link_phone_owned = None
+
+    def _sync_interactive_link_session(self, ctx: Any) -> None:
+        """Reset interactive link state when switching to a different authenticated slot session."""
+        session_key = self._authenticated_session_key(ctx)
+        session = self._session
+        if session_key == session.interactive_links_session:
+            return
+        session.interactive_links_session = session_key
+        session.damage_link_enabled = None
+        session.damage_link_override = None
+        session.damage_link_buffered_points = 0
+        session.damage_link_last_source = ""
+        session.damage_link_last_applied_at = 0.0
+        session.damage_link_prev_hp = None
+        session.damage_link_self_inflicted_hp = 0
+        session.damage_link_suppress_until_respawn = False
+        session.interactive_link_armed_trap_index = None
+        session.received_damage_links.clear()
+        session.energy_link_enabled = None
+        session.energy_link_override = None
+        session.energy_link_subscribed_key = None
+        session.energy_link_pool = None
+        session.energy_link_pending_withdraw_requests.clear()
+        session.energy_link_pending_refunds.clear()
+        session.energy_link_queued_grants = 0
+        session.energy_link_manual_commands.clear()
+        session.energy_link_last_auto_withdraw_at = 0.0
+        session.energy_link_drain_cooldown_until = 0.0
+        session.energy_link_last_observed_battery = None
+        session.energy_link_phone_owned = None
+        session.knockback_link_enabled = None
+        session.knockback_link_override = None
+        session.knockback_link_pending = None
+        session.knockback_link_last_applied_at = 0.0
+        session.knockback_link_last_sent_at = 0.0
+        session.knockback_link_in_hurt_anim = False
+        session.received_knockback_links.clear()
+
+    def _clear_disabled_interactive_link_state(
+        self,
+        *,
+        damage_on: bool,
+        energy_on: bool,
+        knockback_on: bool,
+    ) -> None:
+        """Clear volatile buffers/subscriptions for any interactive link currently disabled."""
+        session = self._session
+        if not damage_on:
+            session.damage_link_buffered_points = 0
+            session.damage_link_last_source = ""
+            session.damage_link_prev_hp = None
+            session.damage_link_self_inflicted_hp = 0
+            session.damage_link_suppress_until_respawn = False
+        if not energy_on:
+            session.energy_link_subscribed_key = None
+            session.energy_link_manual_commands.clear()
+            session.energy_link_last_observed_battery = None
+            session.energy_link_phone_owned = None
+            session.energy_link_pending_withdraw_requests.clear()
+        if not knockback_on:
+            session.knockback_link_pending = None
+            session.knockback_link_in_hurt_anim = False
+
+    def _current_energy_link_pool(self, ctx: Any) -> int | None:
+        """Return the latest non-negative EnergyLink team pool balance from session or server data."""
+        session = self._session
+        if session.energy_link_pool is not None:
+            return session.energy_link_pool
+        stored = getattr(ctx, "stored_data", None)
+        if isinstance(stored, dict):
+            key = energy_link_storage_key(int(getattr(ctx, "team", 0) or 0))
+            val = stored.get(key)
+            if type(val) is int:
+                return max(0, val)
+        return None
+
+    async def _sync_interactive_link_settings(self, ctx: "BizHawkClientContext") -> None:
+        """Synchronize AP SharedDamage/EnergyLink/KnockbackLink tags and DataStorage subscription."""
+        self._sync_interactive_link_session(ctx)
+        session = self._session
+        damage_on = self._effective_damage_link_enabled(ctx)
+        energy_on = self._effective_energy_link_enabled(ctx)
+        knockback_on = self._effective_knockback_link_enabled(ctx)
+        team = int(getattr(ctx, "team", 0) or 0)
+        storage_key = energy_link_storage_key(team)
+
+        tags = getattr(ctx, "tags", None)
+        current_tags = tags if isinstance(tags, set) else set()
+        link_tags = {DAMAGE_LINK_TAG, ENERGY_LINK_TAG, KNOCKBACK_LINK_TAG}
+
+        if (
+            session.damage_link_enabled is damage_on
+            and session.energy_link_enabled is energy_on
+            and session.knockback_link_enabled is knockback_on
+            and (not energy_on or session.energy_link_subscribed_key == storage_key)
+        ):
+            return
+
+        if not damage_on and not energy_on and not knockback_on and not (current_tags & link_tags):
+            session.damage_link_enabled = False
+            session.energy_link_enabled = False
+            session.knockback_link_enabled = False
+            self._clear_disabled_interactive_link_state(
+                damage_on=False, energy_on=False, knockback_on=False
+            )
+            return
+
+        new_tags = set(current_tags)
+        for enabled, tag in (
+            (damage_on, DAMAGE_LINK_TAG),
+            (energy_on, ENERGY_LINK_TAG),
+            (knockback_on, KNOCKBACK_LINK_TAG),
+        ):
+            if enabled:
+                new_tags.add(tag)
+            else:
+                new_tags.discard(tag)
+
+        msgs: list[dict[str, Any]] = []
+        if new_tags != current_tags:
+            msgs.append({"cmd": "ConnectUpdate", "tags": sorted(new_tags)})
+        if energy_on and session.energy_link_subscribed_key != storage_key:
+            msgs.append({"cmd": "SetNotify", "keys": [storage_key]})
+            msgs.append({"cmd": "Get", "keys": [storage_key]})
+
+        if msgs:
+            server = getattr(ctx, "server", None)
+            socket = getattr(server, "socket", None)
+            if server is None or socket is None:
+                return
+            session_key = self._authenticated_session_key(ctx)
+            await runtime.send_msgs(ctx, msgs)
+            runtime.check_poll()
+            if (
+                not self._server_session_ready(ctx)
+                or getattr(getattr(ctx, "server", None), "socket", None) is not socket
+                or self._authenticated_session_key(ctx) != session_key
+            ):
+                return
+            if isinstance(tags, set):
+                tags.clear()
+                tags.update(new_tags)
+
+        session.damage_link_enabled = damage_on
+        session.energy_link_enabled = energy_on
+        session.knockback_link_enabled = knockback_on
+        if energy_on:
+            session.energy_link_subscribed_key = storage_key
+            if session.energy_link_pool is None:
+                pool = self._current_energy_link_pool(ctx)
+                if pool is not None:
+                    session.energy_link_pool = pool
+        self._clear_disabled_interactive_link_state(
+            damage_on=damage_on, energy_on=energy_on, knockback_on=knockback_on
+        )
+
+    def _queue_incoming_damage_link(self, ctx: Any, args: dict[str, Any]) -> None:
+        """Validate and buffer an incoming SharedDamage bounce packet."""
+        if not self._effective_damage_link_enabled(ctx):
+            return
+        local_name = self._player_name(ctx, int(getattr(ctx, "slot", 0) or 0))
+        parsed = parse_incoming_damage_link_packet(
+            args,
+            local_uuid=self._session.link_instance_uuid,
+            local_player_name=local_name,
+            seen_identities=self._session.received_damage_links,
+        )
+        if parsed is None:
+            return
+        points, source, _cause = parsed
+        self._session.damage_link_buffered_points = min(
+            DAMAGE_LINK_MAX_BUFFERED_POINTS,
+            self._session.damage_link_buffered_points + points,
+        )
+        self._session.damage_link_last_source = source
+
+    def _queue_incoming_knockback_link(self, ctx: Any, args: dict[str, Any]) -> None:
+        """Validate and stage an incoming KnockbackLink bounce packet."""
+        if not self._effective_knockback_link_enabled(ctx):
+            return
+        local_name = self._player_name(ctx, int(getattr(ctx, "slot", 0) or 0))
+        now = _link_monotonic()
+        parsed = parse_incoming_knockback_link_packet(
+            args,
+            local_uuid=self._session.link_instance_uuid,
+            local_player_name=local_name,
+            seen_identities=self._session.received_knockback_links,
+            now=now,
+        )
+        if parsed is None:
+            return
+        vx, vy, source, cause = parsed
+        self._session.knockback_link_pending = (vx, vy, source, cause, now)
+
+    def _handle_energy_link_retrieved(self, ctx: Any, args: dict[str, Any]) -> None:
+        """Update cached EnergyLink team balance from a Retrieved DataStorage reply."""
+        keys = args.get("keys")
+        if not isinstance(keys, dict):
+            return
+        storage_key = energy_link_storage_key(int(getattr(ctx, "team", 0) or 0))
+        if storage_key not in keys:
+            return
+        value = keys[storage_key]
+        self._session.energy_link_pool = max(0, value) if type(value) is int else 0
+
+    def _handle_energy_link_set_reply(self, ctx: Any, args: dict[str, Any]) -> None:
+        """Update cached EnergyLink balance and resolve any pending battery withdrawal reply."""
+        storage_key = energy_link_storage_key(int(getattr(ctx, "team", 0) or 0))
+        if args.get("key") != storage_key:
+            return
+        value = args.get("value")
+        new_value = max(0, value) if type(value) is int else 0
+        self._session.energy_link_pool = new_value
+
+        req_id = args.get("kirbyam_energy_req")
+        if not isinstance(req_id, str):
+            return
+        requested = self._session.energy_link_pending_withdraw_requests.pop(req_id, None)
+        if requested is None:
+            return
+        orig_raw = args.get("original_value")
+        orig_value = max(0, orig_raw) if type(orig_raw) is int else 0
+        granted, refund = resolve_withdraw_reply(requested, orig_value, new_value)
+        if granted > 0:
+            self._session.energy_link_queued_grants += granted
+        if refund > 0:
+            self._session.energy_link_pending_refunds.append(refund)
+
+    def _pending_delivery_item_id(self, ctx: Any) -> int | None:
+        """Return the AP item ID currently pending acknowledgement in the ROM mailbox, if any."""
+        if not self._delivery_pending:
+            return None
+        pending_index = self._delivery_pending_item_index
+        items = getattr(ctx, "items_received", None)
+        if (
+            not isinstance(items, (list, tuple))
+            or pending_index is None
+            or not (0 <= pending_index < len(items))
+        ):
+            return None
+        return self._coerce_u32(getattr(items[pending_index], "item", None))
+
+    def _arm_trap_link_effect(self, ctx: Any, item_index: int, *, from_ack: bool) -> None:
+        """Attribute local trap HP/battery effects so interactive links avoid echo or recharge races."""
+        items = getattr(ctx, "items_received", None)
+        if not isinstance(items, (list, tuple)) or not (0 <= item_index < len(items)):
+            return
+        item_id = self._coerce_u32(getattr(items[item_index], "item", None))
+        if item_id is None:
+            return
+        session = self._session
+        already_armed = session.interactive_link_armed_trap_index == item_index
+        if from_ack and already_armed:
+            session.interactive_link_armed_trap_index = None
+            if item_id == _TRAP_BATTERY_DRAIN_ITEM_ID:
+                session.energy_link_drain_cooldown_until = max(
+                    session.energy_link_drain_cooldown_until,
+                    _link_monotonic() + BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS,
+                )
+            return
+        if item_id == _TRAP_HEALTH_DOWN_ITEM_ID:
+            session.damage_link_self_inflicted_hp += 2
+        elif item_id == _TRAP_BOMB_ITEM_ID:
+            session.damage_link_suppress_until_respawn = True
+        elif item_id == _TRAP_BATTERY_DRAIN_ITEM_ID:
+            session.energy_link_drain_cooldown_until = max(
+                session.energy_link_drain_cooldown_until,
+                _link_monotonic() + BATTERY_DRAIN_TRAP_COOLDOWN_SECONDS,
+            )
+        else:
+            return
+        session.interactive_link_armed_trap_index = None if from_ack else item_index
+
+    def _on_delivered_item_offered(self, ctx: Any, offered_index: int) -> None:
+        """Pre-arm interactive link trap suppression as soon as a trap enters the ROM mailbox."""
+        self._arm_trap_link_effect(ctx, offered_index, from_ack=False)
+
+    def _on_delivered_item_acknowledged(self, ctx: Any, delivered_index: int) -> None:
+        """Finalize interactive link trap suppression when the ROM acknowledges delivery."""
+        self._arm_trap_link_effect(ctx, delivered_index, from_ack=True)
+
+    async def _send_local_damage_link(self, ctx: "BizHawkClientContext", damage_hp: int) -> None:
+        """Broadcast an outbound SharedDamage bounce packet for *damage_hp* HP lost."""
+        server = getattr(ctx, "server", None)
+        if server is None or getattr(server, "socket", None) is None or damage_hp <= 0:
+            return
+        source = self._player_name(ctx, int(getattr(ctx, "slot", 0) or 0))
+        packet = build_outgoing_damage_link_packet(
+            damage_hp=damage_hp,
+            source=source,
+            local_uuid=self._session.link_instance_uuid,
+            event_time=time.time(),
+        )
+        await runtime.send_msgs(ctx, [packet])
+
+    async def _send_local_knockback_link(
+        self, ctx: "BizHawkClientContext", snapshot: KirbyPhysicsSnapshot
+    ) -> None:
+        """Broadcast an outbound KnockbackLink bounce packet derived from *snapshot*."""
+        server = getattr(ctx, "server", None)
+        if server is None or getattr(server, "socket", None) is None:
+            return
+        source = self._player_name(ctx, int(getattr(ctx, "slot", 0) or 0))
+        packet = build_outgoing_knockback_link_packet(
+            xspeed=snapshot.xspeed,
+            yspeed=snapshot.yspeed,
+            facing_left=snapshot.facing_left,
+            source=source,
+            local_uuid=self._session.link_instance_uuid,
+            event_time=time.time(),
+        )
+        await runtime.send_msgs(ctx, [packet])
+
+    async def _read_kirby_physics_snapshot(
+        self, ctx: "BizHawkClientContext"
+    ) -> tuple[KirbyPhysicsSnapshot, int, bytes, list[tuple[int, bytes, str]]] | None:
+        """Read Player 1 Kirby WRAM and global gameplay flags along with write-guard expectations."""
+        profile = self._active_rom_profile(ctx)
+        kirby_base = profile.ewram_addr("kirbys")
+        current_room_addr = profile.ewram_addr("current_room")
+        interlude_addr = profile.ewram_addr("in_game_interlude_task")
+        pause_addr = profile.iwram_addr("pause_flags")
+        main_flags_addr = profile.iwram_addr("main_flags")
+
+        reads = [
+            (kirby_base, KIRBY_STRUCT_SNAPSHOT_SIZE, "System Bus"),
+            (current_room_addr, 2, "System Bus"),
+            (interlude_addr, 4, "System Bus"),
+            (pause_addr, 1, "System Bus"),
+            (main_flags_addr, 4, "System Bus"),
+        ]
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
+        if len(raw_values) != 5:
+            return None
+        kirby_raw, current_room_raw, interlude_raw, pause_raw, main_flags_raw = raw_values
+        snapshot = decode_kirby_physics_snapshot(
+            kirby_raw,
+            current_room_raw=current_room_raw,
+            interlude_raw=interlude_raw,
+            pause_raw=pause_raw,
+            main_flags_raw=main_flags_raw,
+        )
+        if snapshot is None:
+            return None
+        shared_guards = [
+            (
+                kirby_base + KIRBY_ROOM_ID_OFFSET,
+                kirby_raw[KIRBY_ROOM_ID_OFFSET:KIRBY_ROOM_ID_OFFSET + 2],
+                "System Bus",
+            ),
+            (current_room_addr, current_room_raw[:2], "System Bus"),
+            (interlude_addr, interlude_raw[:4], "System Bus"),
+            (pause_addr, pause_raw[:1], "System Bus"),
+            (main_flags_addr, main_flags_raw[:4], "System Bus"),
+        ]
+        return snapshot, kirby_base, kirby_raw, shared_guards
+
+    async def _handle_dead_tick_damage_link(self, ctx: "BizHawkClientContext") -> None:
+        """Report organic HP lost on transition to 0 HP while suppressing trap/DeathLink echoes."""
+        session = self._session
+        if session.damage_link_enabled is not True:
+            return
+        if session.damage_link_suppress_until_respawn:
+            session.damage_link_prev_hp = 0
+            session.damage_link_self_inflicted_hp = 0
+            return
+        prev_hp = session.damage_link_prev_hp
+        if prev_hp is not None and prev_hp > 0:
+            hp_drop = prev_hp
+            absorbed = min(hp_drop, session.damage_link_self_inflicted_hp)
+            session.damage_link_self_inflicted_hp -= absorbed
+            organic_drop = hp_drop - absorbed
+            session.damage_link_prev_hp = 0
+            if organic_drop > 0:
+                await self._send_local_damage_link(ctx, organic_drop)
+        else:
+            session.damage_link_prev_hp = 0
+            session.damage_link_self_inflicted_hp = 0
+
+    async def _poll_damage_link(
+        self,
+        ctx: "BizHawkClientContext",
+        snapshot: KirbyPhysicsSnapshot,
+        kirby_base: int,
+        kirby_raw: bytes,
+        shared_guards: list[tuple[int, bytes, str]],
+    ) -> None:
+        """Broadcast organic local HP losses and apply buffered DamageLink hits non-lethally."""
+        session = self._session
+        hp = snapshot.hp
+        if hp <= 0:
+            await self._handle_dead_tick_damage_link(ctx)
+            return
+
+        prev_hp = session.damage_link_prev_hp
+        pending_item_id = self._pending_delivery_item_id(ctx)
+        if (
+            session.damage_link_suppress_until_respawn
+            and pending_item_id != _TRAP_BOMB_ITEM_ID
+            and (prev_hp is None or prev_hp <= 0 or hp > prev_hp)
+        ):
+            session.damage_link_suppress_until_respawn = False
+            session.damage_link_self_inflicted_hp = 0
+
+        if prev_hp is not None and hp < prev_hp:
+            hp_drop = prev_hp - hp
+            absorbed = min(hp_drop, session.damage_link_self_inflicted_hp)
+            session.damage_link_self_inflicted_hp -= absorbed
+            organic_drop = hp_drop - absorbed
+            if organic_drop > 0 and not session.damage_link_suppress_until_respawn:
+                await self._send_local_damage_link(ctx, organic_drop)
+        elif (
+            prev_hp is not None
+            and session.damage_link_self_inflicted_hp > 0
+            and pending_item_id != _TRAP_HEALTH_DOWN_ITEM_ID
+        ):
+            session.damage_link_self_inflicted_hp = 0
+
+        session.damage_link_prev_hp = hp
+
+        if session.damage_link_buffered_points < DAMAGE_POINTS_PER_HP:
+            return
+        now = _link_monotonic()
+        if (now - session.damage_link_last_applied_at) < DAMAGE_LINK_APPLY_COOLDOWN_SECONDS:
+            return
+        can_apply, _reason = can_apply_damage_link(snapshot)
+        if not can_apply:
+            return
+
+        requested_hp = session.damage_link_buffered_points // DAMAGE_POINTS_PER_HP
+        apply_hp = min(hp - 1, requested_hp)
+        if apply_hp <= 0:
+            return
+
+        new_hp = hp - apply_hp
+        hp_addr = kirby_base + KIRBY_HP_OFFSET
+        guards = [*shared_guards, (hp_addr, kirby_raw[KIRBY_HP_OFFSET:KIRBY_HP_OFFSET + 1], "System Bus")]
+        if not await runtime.guarded_write(ctx.bizhawk_ctx, [(hp_addr, bytes([new_hp]), "System Bus")], guards):
+            return
+
+        session.damage_link_buffered_points -= apply_hp * DAMAGE_POINTS_PER_HP
+        session.damage_link_last_applied_at = now
+        session.damage_link_prev_hp = new_hp
+        source = session.damage_link_last_source or "an ally"
+        await self._display_client_message(ctx, f"Damage Link: -{apply_hp} HP from {source}")
+
+    async def _poll_knockback_link(
+        self,
+        ctx: "BizHawkClientContext",
+        snapshot: KirbyPhysicsSnapshot,
+        kirby_base: int,
+        kirby_raw: bytes,
+        shared_guards: list[tuple[int, bytes, str]],
+    ) -> None:
+        """Broadcast hurt-animation knockback edges and apply pending KnockbackLink impulses."""
+        session = self._session
+        now = _link_monotonic()
+        in_hurt = snapshot.hp > 0 and snapshot.animation_index in KIRBY_HURT_ANIMATION_INDICES
+        was_in_hurt = session.knockback_link_in_hurt_anim
+        session.knockback_link_in_hurt_anim = in_hurt
+
+        if (
+            in_hurt
+            and not was_in_hurt
+            and (now - session.knockback_link_last_sent_at) >= KNOCKBACK_LINK_SEND_COOLDOWN_SECONDS
+        ):
+            session.knockback_link_last_sent_at = now
+            await self._send_local_knockback_link(ctx, snapshot)
+
+        pending = session.knockback_link_pending
+        if pending is None:
+            return
+        vx_in, vy_in, source, _cause, received_at = pending
+        if (now - received_at) > KNOCKBACK_LINK_LIFETIME_SECONDS:
+            session.knockback_link_pending = None
+            return
+        if (now - session.knockback_link_last_applied_at) < KNOCKBACK_LINK_RECEIVE_COOLDOWN_SECONDS:
+            return
+        if not can_apply_knockback_link(snapshot):
+            return
+
+        override_x, override_y = map_knockback_to_kirby_override(
+            vx_in, vy_in, facing_left=snapshot.facing_left
+        )
+        override_addr = kirby_base + KIRBY_MOVEMENT_OVERRIDE_OFFSET
+        hp_addr = kirby_base + KIRBY_HP_OFFSET
+        guards = [
+            *shared_guards,
+            (
+                override_addr,
+                kirby_raw[KIRBY_MOVEMENT_OVERRIDE_OFFSET:KIRBY_MOVEMENT_OVERRIDE_OFFSET + 4],
+                "System Bus",
+            ),
+            (hp_addr, kirby_raw[KIRBY_HP_OFFSET:KIRBY_HP_OFFSET + 1], "System Bus"),
+        ]
+        payload = struct.pack("<hh", override_x, override_y)
+        if not await runtime.guarded_write(ctx.bizhawk_ctx, [(override_addr, payload, "System Bus")], guards):
+            return
+
+        session.knockback_link_pending = None
+        session.knockback_link_last_applied_at = now
+        await self._display_client_message(ctx, f"Knockback Link from {source}")
+
+    async def _write_energy_link_battery_count(
+        self,
+        ctx: "BizHawkClientContext",
+        *,
+        battery_addr: int,
+        battery_proxy_addr: int,
+        battery_guards: list[tuple[int, bytes, str]],
+        new_count: int,
+    ) -> bool:
+        """Atomically update ``ApBatteryContext.count`` and Kirby's native battery byte."""
+        clamped_proxy = min(max(0, new_count), BATTERY_MAX_SAFE_COUNT)
+        writes = [
+            (battery_addr + 12, new_count.to_bytes(4, "little"), "System Bus"),
+            (battery_proxy_addr, bytes([clamped_proxy]), "System Bus"),
+        ]
+        return bool(await runtime.guarded_write(ctx.bizhawk_ctx, writes, battery_guards))
+
+    async def _deliver_queued_energy_grants(
+        self,
+        ctx: "BizHawkClientContext",
+        *,
+        bat_count: int,
+        battery_capacity: int,
+        battery_addr: int,
+        battery_proxy_addr: int,
+        battery_guards: list[tuple[int, bytes, str]],
+    ) -> bool:
+        """Apply already-withdrawn EnergyLink battery charges to WRAM; return True if handled."""
+        session = self._session
+        if session.energy_link_queued_grants <= 0:
+            return False
+        headroom = max(0, min(battery_capacity, BATTERY_MAX_SAFE_COUNT) - bat_count)
+        grant = min(session.energy_link_queued_grants, headroom)
+        if grant <= 0:
+            return True
+        new_count = bat_count + grant
+        if not await self._write_energy_link_battery_count(
+            ctx,
+            battery_addr=battery_addr,
+            battery_proxy_addr=battery_proxy_addr,
+            battery_guards=battery_guards,
+            new_count=new_count,
+        ):
+            return True
+        session.energy_link_queued_grants -= grant
+        if session.energy_link_enabled is True:
+            session.energy_link_last_observed_battery = new_count
+        await self._display_client_message(ctx, f"EnergyLink: +{grant} battery charge(s)")
+        return True
+
+    async def _process_energy_link_manual_command(
+        self,
+        ctx: "BizHawkClientContext",
+        *,
+        team: int,
+        phone_owned: bool,
+        bat_count: int,
+        battery_capacity: int,
+        battery_addr: int,
+        battery_proxy_addr: int,
+        battery_guards: list[tuple[int, bytes, str]],
+    ) -> bool:
+        """Execute one queued /battery deposit or withdraw command during active gameplay."""
+        session = self._session
+        verb, amount = session.energy_link_manual_commands[0]
+        if not phone_owned:
+            session.energy_link_manual_commands.popleft()
+            await self._display_client_message(
+                ctx, "EnergyLink: unlock Progressive Cell Battery before transferring battery charges"
+            )
+            return True
+        if verb == "deposit":
+            actual = min(amount, bat_count)
+            if actual <= 0:
+                session.energy_link_manual_commands.popleft()
+                return True
+            new_count = bat_count - actual
+            if not await self._write_energy_link_battery_count(
+                ctx,
+                battery_addr=battery_addr,
+                battery_proxy_addr=battery_proxy_addr,
+                battery_guards=battery_guards,
+                new_count=new_count,
+            ):
+                return True
+            session.energy_link_manual_commands.popleft()
+            session.energy_link_last_observed_battery = new_count
+            session.energy_link_request_seq += 1
+            req_id = f"dep-{session.energy_link_request_seq}"
+            await runtime.send_msgs(ctx, [build_energy_deposit_packet(team, actual, request_id=req_id)])
+            await self._display_client_message(ctx, f"EnergyLink: deposited {actual} charge(s)")
+            return True
+        if verb == "withdraw":
+            if session.energy_link_pending_withdraw_requests:
+                return True
+            room = max(0, battery_capacity - bat_count)
+            pool = self._current_energy_link_pool(ctx)
+            affordable = (pool // ENERGY_LINK_CHARGE_COST) if pool is not None else 0
+            charges = min(amount, room, affordable)
+            session.energy_link_manual_commands.popleft()
+            if charges > 0:
+                session.energy_link_request_seq += 1
+                req_id = f"wd-{session.energy_link_request_seq}"
+                session.energy_link_pending_withdraw_requests[req_id] = charges
+                await runtime.send_msgs(ctx, [build_energy_withdraw_packet(team, charges, request_id=req_id)])
+            else:
+                await self._display_client_message(
+                    ctx, "EnergyLink: withdrawal skipped (battery full or insufficient team energy)"
+                )
+            return True
+        session.energy_link_manual_commands.popleft()
+        return False
+
+    async def _poll_energy_link(self, ctx: "BizHawkClientContext") -> None:
+        """Synchronize EnergyLink battery grants, refunds, manual transfers, overflow, and auto-recharge."""
+        session = self._session
+        team = int(getattr(ctx, "team", 0) or 0)
+        server = getattr(ctx, "server", None)
+        socket = getattr(server, "socket", None)
+
+        while session.energy_link_pending_refunds and server is not None and socket is not None:
+            refund = session.energy_link_pending_refunds[0]
+            await runtime.send_msgs(ctx, [build_energy_refund_packet(team, refund)])
+            session.energy_link_pending_refunds.popleft()
+
+        energy_on = session.energy_link_enabled is True
+        if not energy_on and session.energy_link_queued_grants <= 0:
+            return
+
+        profile = self._active_rom_profile(ctx)
+        copy_addr = profile.transport_addr("copy_room_context")
+        phone_addr = profile.transport_addr("phone_context")
+        battery_addr = profile.transport_addr("battery_context")
+        battery_proxy_addr = profile.ewram_addr("kirbys") + KIRBY_BATTERY_OFFSET
+
+        reads = [
+            (copy_addr, AP_COPY_CONTEXT_SIZE, "System Bus"),
+            (phone_addr, AP_PHONE_CONTEXT_SIZE, "System Bus"),
+            (battery_addr, AP_BATTERY_CONTEXT_SIZE, "System Bus"),
+            (battery_proxy_addr, 1, "System Bus"),
+        ]
+        raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
+        if len(raw_values) != len(reads):
+            return
+        copy_raw, phone_raw, battery_raw, proxy_raw = raw_values
+        bat = decode_battery_context_snapshot(copy_raw, phone_raw, battery_raw, proxy_raw)
+        if bat is None:
+            return
+
+        if energy_on:
+            session.energy_link_last_observed_battery = bat.count
+            session.energy_link_phone_owned = bat.phone_owned
+        session.energy_link_battery_capacity = bat.battery_capacity
+        battery_guards = [
+            (copy_addr, copy_raw[:12], "System Bus"),
+            (phone_addr, phone_raw, "System Bus"),
+            (battery_addr, battery_raw, "System Bus"),
+            (battery_proxy_addr, proxy_raw, "System Bus"),
+        ]
+        battery_capacity = bat.battery_capacity
+
+        if await self._deliver_queued_energy_grants(
+            ctx,
+            bat_count=bat.count,
+            battery_capacity=battery_capacity,
+            battery_addr=battery_addr,
+            battery_proxy_addr=battery_proxy_addr,
+            battery_guards=battery_guards,
+        ):
+            return
+
+        if not energy_on:
+            return
+
+        if session.energy_link_manual_commands and await self._process_energy_link_manual_command(
+            ctx,
+            team=team,
+            phone_owned=bat.phone_owned,
+            bat_count=bat.count,
+            battery_capacity=battery_capacity,
+            battery_addr=battery_addr,
+            battery_proxy_addr=battery_proxy_addr,
+            battery_guards=battery_guards,
+        ):
+            return
+
+        if bat.phone_owned and bat.count > battery_capacity:
+            excess = bat.count - battery_capacity
+            new_count = battery_capacity
+            if not await self._write_energy_link_battery_count(
+                ctx,
+                battery_addr=battery_addr,
+                battery_proxy_addr=battery_proxy_addr,
+                battery_guards=battery_guards,
+                new_count=new_count,
+            ):
+                return
+            session.energy_link_last_observed_battery = new_count
+            session.energy_link_request_seq += 1
+            req_id = f"ovf-{session.energy_link_request_seq}"
+            await runtime.send_msgs(ctx, [build_energy_deposit_packet(team, excess, request_id=req_id)])
+            return
+
+        now = _link_monotonic()
+        pool = self._current_energy_link_pool(ctx)
+        if (
+            bat.phone_owned
+            and bat.count == 0
+            and not session.energy_link_pending_withdraw_requests
+            and session.energy_link_queued_grants == 0
+            and now >= session.energy_link_drain_cooldown_until
+            and (now - session.energy_link_last_auto_withdraw_at) >= ENERGY_LINK_AUTO_WITHDRAW_COOLDOWN_SECONDS
+            and pool is not None
+            and pool >= ENERGY_LINK_CHARGE_COST
+        ):
+            session.energy_link_last_auto_withdraw_at = now
+            session.energy_link_request_seq += 1
+            req_id = f"auto-{session.energy_link_request_seq}"
+            session.energy_link_pending_withdraw_requests[req_id] = 1
+            await runtime.send_msgs(ctx, [build_energy_withdraw_packet(team, 1, request_id=req_id)])
+
+    async def _poll_interactive_links(self, ctx: "BizHawkClientContext") -> None:
+        """Poll active DamageLink, KnockbackLink, and EnergyLink handlers for one gameplay tick."""
+        session = self._session
+        damage_on = session.damage_link_enabled is True
+        energy_on = session.energy_link_enabled is True
+        knockback_on = session.knockback_link_enabled is True
+        has_energy_work = (
+            energy_on
+            or bool(session.energy_link_pending_refunds)
+            or session.energy_link_queued_grants > 0
+        )
+        if not (damage_on or knockback_on or has_energy_work):
+            return
+
+        if damage_on or knockback_on:
+            physics = await self._read_kirby_physics_snapshot(ctx)
+            if physics is not None:
+                snapshot, kirby_base, kirby_raw, shared_guards = physics
+                if damage_on:
+                    await self._poll_damage_link(ctx, snapshot, kirby_base, kirby_raw, shared_guards)
+                if knockback_on:
+                    await self._poll_knockback_link(ctx, snapshot, kirby_base, kirby_raw, shared_guards)
+
+        if has_energy_work:
+            await self._poll_energy_link(ctx)
 
     async def _post_clear_player_task_active(self, ctx: KirbyAmBizHawkClientContext, expected_hp: int,
                                              *, evidence_guards: list | None = None) -> bool:
@@ -3249,6 +4192,7 @@ class KirbyAmClient(BizHawkClient):
                 self._hub_connection_unknown_mask_socket = socket
             return
 
+        combined_enabled = self._combine_area_keys_and_hub_connections_enabled(ctx)
         item_mask = 0
         for network_item in getattr(ctx, "items_received", ()):
             item_fields = self._extract_delivery_item_fields(network_item)
@@ -3257,6 +4201,10 @@ class KirbyAmClient(BizHawkClient):
             door_index = _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item_fields[0])
             if door_index is not None and 1 <= door_index <= STARTING_MIRROR_MASK_BIT:
                 item_mask |= 1 << door_index
+            elif combined_enabled:
+                area_id = _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item_fields[0])
+                if area_id is not None:
+                    item_mask |= combined_hub_door_mask_for_area_id(area_id)
 
         await runtime.write(
             ctx.bizhawk_ctx,
@@ -3783,6 +4731,90 @@ class KirbyAmClient(BizHawkClient):
                 "cmd": "LocationChecks", "locations": sorted(self._pending_minor_chest_locations),
             }])
 
+    async def _poll_ground_item_locations(self, ctx: KirbyAmBizHawkClientContext) -> None:
+        """Poll EWRAM collected ground-item bits and sync server-checked bits back to ROM."""
+        if not self._ground_item_location_ids_by_bit:
+            return
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict) or not self._coerce_bool(slot_data.get("item_sanity", False), False):
+            return
+
+        session_key = self._authenticated_session_key(ctx)
+        if self._ground_item_session_key != session_key:
+            self._ground_item_session_key = session_key
+            self._last_ground_item_poll_log = None
+            self._last_ground_item_event_nonce = None
+            self._last_ground_item_synced_bytes = None
+
+        state_addr = self._transport_addr("ground_item_state")
+        if state_addr is None:
+            return
+
+        raw_values = await runtime.read(ctx.bizhawk_ctx, [(state_addr, GROUND_ITEM_STATE_SIZE, "System Bus")])
+        if len(raw_values) != 1 or len(raw_values[0]) != GROUND_ITEM_STATE_SIZE:
+            return
+        raw = raw_values[0]
+
+        magic, event_nonce, sync_nonce = unpack_from("<3I", raw, 0)
+        if magic != GROUND_ITEM_STATE_MAGIC:
+            return
+
+        collected_raw = raw[0x10:0x10 + GROUND_ITEM_BITFIELD_BYTES]
+        synced_raw = raw[0x40:0x40 + GROUND_ITEM_BITFIELD_BYTES]
+        self._last_ground_item_event_nonce = event_nonce
+
+        collected_bits = decode_ground_item_bitfield(collected_raw)
+        active_location_ids = self._active_location_id_set(ctx)
+        mapped_checked_locations: set[int] = set()
+        for bit in collected_bits:
+            for location_id in self._ground_item_location_ids_by_bit.get(bit, ()):
+                if active_location_ids is None or location_id in active_location_ids:
+                    mapped_checked_locations.add(location_id)
+
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
+            ctx,
+            label="ground-item",
+            mapped_checked_locations=mapped_checked_locations,
+            last_log_attr="_last_ground_item_poll_log",
+        )
+
+        synced_checks = self._synced_server_checks(ctx)
+        if synced_checks is None:
+            return
+        checked_bits = {
+            bit
+            for bit, loc_ids in self._ground_item_location_ids_by_bit.items()
+            if any(loc_id in synced_checks for loc_id in loc_ids)
+        }
+        expected_synced_bytes = encode_ground_item_bitfield(checked_bits)
+        if synced_raw != expected_synced_bytes:
+            import base64
+            auth = self._health_rom_auth
+            if (
+                not isinstance(auth, bytes)
+                or len(auth) != _AUTH_TOKEN_SIZE
+                or base64.b64encode(auth).decode() != getattr(ctx, "auth", None)
+            ):
+                return
+            auth_addr = self._require_auth_token_offset(ctx)
+            next_sync_nonce = (sync_nonce + 1) & 0xFFFFFFFF
+            applied = await runtime.guarded_write(
+                ctx.bizhawk_ctx,
+                [
+                    (state_addr + 0x40, expected_synced_bytes, "System Bus"),
+                    (state_addr + 0x08, next_sync_nonce.to_bytes(4, "little"), "System Bus"),
+                ],
+                [
+                    (state_addr, GROUND_ITEM_STATE_MAGIC.to_bytes(4, "little"), "System Bus"),
+                    (state_addr + 0x08, raw[0x08:0x0C], "System Bus"),
+                    (state_addr + 0x40, synced_raw, "System Bus"),
+                    (auth_addr, auth, "ROM"),
+                ],
+            )
+            if applied:
+                self._last_ground_item_synced_bytes = expected_synced_bytes
+
     async def _poll_sound_player_chest_locations(self, ctx: KirbyAmBizHawkClientContext) -> None:
         """
         Read transport sound_player_chest_flags and map set bits to Sound Player chest locations.
@@ -3972,38 +5004,27 @@ class KirbyAmClient(BizHawkClient):
             last_log_attr="_last_lever_poll_log",
         )
 
-    async def _maybe_randomize_kirby_color_on_room_transition(
+    async def _apply_dynamic_kirby_color_reroll(
         self,
         ctx: KirbyAmBizHawkClientContext,
-        native_room_id: int,
-    ) -> None:
-        """Change Kirby to a different supported color after a native room change."""
-        if not self._room_transition_random_color_enabled(ctx):
-            self._room_transition_color_last_native_room_id = None
-            return
-
+        *,
+        trigger: str,
+        native_room_id: int | None = None,
+    ) -> bool:
+        """Choose a different supported color, write it to EWRAM, and clear the apply latch."""
         if not await self._color_catalog_ready(ctx):
-            return
-
-        previous_room_id = self._room_transition_color_last_native_room_id
-        if previous_room_id is None:
-            # Establish a reconnect/startup baseline without treating connection
-            # itself as a room transition.
-            self._room_transition_color_last_native_room_id = native_room_id
-            return
-        if native_room_id == previous_room_id:
-            return
+            return False
 
         color_transport_addr = self._transport_addr("starting_kirby_color_id")
         color_applied_addr = self._transport_addr("starting_kirby_color_applied")
         if color_transport_addr is None or color_applied_addr is None:
-            return
+            return False
 
         current_color_id = self._starting_kirby_color_synced_id
         if current_color_id is None or current_color_id not in kirby_color_name_by_id():
             config = self._get_starting_kirby_color_config(ctx)
             if config is None:
-                return
+                return False
             current_color_id = config[0]
 
         next_color = choose_different_kirby_color(
@@ -4034,22 +5055,109 @@ class KirbyAmClient(BizHawkClient):
             TypeError,
             AttributeError,
         ):
+            return False
+
+        self._starting_kirby_color_synced_id = next_color.color_id
+        self._starting_kirby_color_revalidate_counter = 0
+        if native_room_id is not None:
+            self._log_verbose(
+                "info",
+                "KirbyAM: %s requested Kirby color %s -> %s (%s) (native=0x%04X)",
+                trigger,
+                current_color_id,
+                next_color.display_name,
+                next_color.color_id,
+                native_room_id,
+            )
+        else:
+            self._log_verbose(
+                "info",
+                "KirbyAM: %s requested Kirby color %s -> %s (%s)",
+                trigger,
+                current_color_id,
+                next_color.display_name,
+                next_color.color_id,
+            )
+        return True
+
+    async def _maybe_randomize_kirby_color_on_room_transition(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        native_room_id: int,
+    ) -> None:
+        """Change Kirby to a different supported color after a native room change."""
+        if not self._room_transition_random_color_enabled(ctx):
+            self._room_transition_color_last_native_room_id = None
+            return
+
+        if not await self._color_catalog_ready(ctx):
+            return
+
+        previous_room_id = self._room_transition_color_last_native_room_id
+        if previous_room_id is None:
+            # Establish a reconnect/startup baseline without treating connection
+            # itself as a room transition.
+            self._room_transition_color_last_native_room_id = native_room_id
+            return
+        if native_room_id == previous_room_id:
+            return
+
+        if not await self._apply_dynamic_kirby_color_reroll(
+            ctx,
+            trigger="room transition",
+            native_room_id=native_room_id,
+        ):
             # Leave the old room baseline in place so the next watcher tick can
             # retry the same transition.
             return
 
         self._room_transition_color_last_native_room_id = native_room_id
-        self._starting_kirby_color_synced_id = next_color.color_id
-        self._starting_kirby_color_revalidate_counter = 0
-        self._log_verbose(
-            "info",
-            "KirbyAM: room transition requested Kirby color %s -> %s (%s) "
-            "(native=0x%04X)",
-            current_color_id,
-            next_color.display_name,
-            next_color.color_id,
-            native_room_id,
-        )
+
+    async def _poll_kirby_color_damage_and_respawn_triggers(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+    ) -> None:
+        """Reroll Kirby's color once on non-lethal HP loss and/or respawn after death."""
+        hit_enabled = self._hit_random_color_enabled(ctx)
+        death_enabled = self._death_random_color_enabled(ctx)
+        if not hit_enabled and not death_enabled:
+            self._color_trigger_prev_hp = None
+            self._color_trigger_was_dead = False
+            return
+
+        hp_addr = self._native_addr(_KIRBY_HP_ADDR_KEY)
+        if hp_addr is None:
+            return
+
+        raw_values = await runtime.read(ctx.bizhawk_ctx, [(hp_addr, _KIRBY_HP_READ_WIDTH, "System Bus")])
+        if not raw_values or len(raw_values[0]) < _KIRBY_HP_READ_WIDTH:
+            return
+        hp = self._s8(raw_values[0])
+
+        if hp <= 0:
+            self._color_trigger_was_dead = True
+            self._color_trigger_prev_hp = 0
+            return
+
+        if self._color_trigger_was_dead:
+            if death_enabled:
+                applied = await self._apply_dynamic_kirby_color_reroll(ctx, trigger="respawn")
+                if not applied:
+                    return
+            self._color_trigger_was_dead = False
+            self._color_trigger_prev_hp = hp
+            return
+
+        prev_hp = self._color_trigger_prev_hp
+        if prev_hp is None:
+            self._color_trigger_prev_hp = hp
+            return
+
+        if hp < prev_hp and hit_enabled:
+            applied = await self._apply_dynamic_kirby_color_reroll(ctx, trigger="damage")
+            if not applied:
+                return
+        self._color_trigger_prev_hp = hp
 
     async def _poll_tutorial_color_room_transition(
         self,
@@ -4110,6 +5218,10 @@ class KirbyAmClient(BizHawkClient):
         native_room_id = unpack_from("<H", raw)[0]
         await self._maybe_randomize_kirby_color_on_room_transition(ctx, native_room_id)
         room_key = self._get_current_room_key(ctx)
+        if getattr(self, "_discovered_transitions_pending", None):
+            discovered_key = self._get_discovered_transitions_key(ctx)
+            if discovered_key and getattr(self, "_discovered_transitions_synced_key", "") == discovered_key:
+                await self._flush_discovered_transitions(ctx, discovered_key)
         tracker_room_pending = self._is_tracker_room_update_pending(ctx, room_key, native_room_id)
         room_changed = native_room_id != self._last_native_room_id
         send_pending = native_room_id != self._last_sent_room_update_native_room_id
@@ -4146,6 +5258,7 @@ class KirbyAmClient(BizHawkClient):
         self._last_room_region_key = room_region_key
 
         if room_changed:
+            prev_native_room_id = self._last_native_room_id
             self._last_native_room_id = native_room_id
             self._log_verbose(
                 "info",
@@ -4154,6 +5267,7 @@ class KirbyAmClient(BizHawkClient):
                 native_room_id,
                 doors_idx,
             )
+            await self._maybe_record_discovered_transition(ctx, prev_native_room_id, native_room_id)
 
         if ctx.slot is not None and send_pending:
             try:
@@ -4214,6 +5328,164 @@ class KirbyAmClient(BizHawkClient):
             if callable(set_notify):
                 set_notify(room_key)
         return room_key
+
+    def _get_discovered_transitions_key(self, ctx: KirbyAmBizHawkClientContext) -> str:
+        """Return and subscribe to the DataStorage key for discovered room transitions."""
+        if not hasattr(self, "_discovered_transitions_key"):
+            self._discovered_transitions_key = ""
+        if not hasattr(self, "_discovered_transitions"):
+            self._discovered_transitions = set()
+        if not hasattr(self, "_discovered_transitions_synced_key"):
+            self._discovered_transitions_synced_key = ""
+        if not hasattr(self, "_discovered_transitions_pending"):
+            self._discovered_transitions_pending = set()
+        team = getattr(ctx, "team", None)
+        slot = getattr(ctx, "slot", None)
+        if team is None or slot is None:
+            return ""
+
+        key = f"{DISCOVERED_TRANSITIONS_KEY_PREFIX}{team}_{slot}"
+        if key != self._discovered_transitions_key:
+            if self._discovered_transitions_key:
+                self._discovered_transitions.clear()
+                self._discovered_transitions_pending.clear()
+            self._discovered_transitions_synced_key = ""
+            self._discovered_transitions_key = key
+            set_notify = getattr(ctx, "set_notify", None)
+            if callable(set_notify):
+                set_notify(key)
+        stored_data = getattr(ctx, "stored_data", None)
+        if isinstance(stored_data, dict) and key in stored_data:
+            self._discovered_transitions_synced_key = key
+            if isinstance(stored_data[key], list):
+                for entry in stored_data[key]:
+                    if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                        self._discovered_transitions.add((int(entry[0]), int(entry[1])))
+        return key
+
+    def _sync_discovered_transitions_from_server(self, key: str, value: Any) -> None:
+        """Merge server-stored discovered transition pairs from Retrieved/SetReply."""
+        if not key or key != getattr(self, "_discovered_transitions_key", ""):
+            return
+        if not hasattr(self, "_discovered_transitions"):
+            self._discovered_transitions = set()
+        self._discovered_transitions_synced_key = key
+        if isinstance(value, list):
+            for entry in value:
+                if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                    self._discovered_transitions.add((int(entry[0]), int(entry[1])))
+
+    async def _flush_discovered_transitions(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        discovered_key: str,
+    ) -> None:
+        """Push locally discovered room transitions to DataStorage once server state synced."""
+        if not discovered_key or getattr(self, "_discovered_transitions_synced_key", "") != discovered_key:
+            return
+        try:
+            await runtime.send_msgs(ctx, [{
+                "cmd": "Set",
+                "key": discovered_key,
+                "default": [],
+                "want_reply": False,
+                "operations": [
+                    {
+                        "operation": "replace",
+                        "value": [[src, dst] for src, dst in sorted(self._discovered_transitions)],
+                    },
+                ],
+            }])
+            if hasattr(self, "_discovered_transitions_pending"):
+                self._discovered_transitions_pending.clear()
+        except Exception as exc:
+            self._log_verbose(
+                "warning",
+                "KirbyAM: failed to send discovered transitions update (%s): %s",
+                discovered_key,
+                exc,
+            )
+
+    def _get_valid_transition_pairs(self, slot_data: dict[str, Any]) -> set[tuple[int, int]] | None:
+        """Build cached allowed (source_room, dest_room) pairs from slot room_transitions."""
+        rt = slot_data.get("room_transitions")
+        if not isinstance(rt, dict):
+            tracker = slot_data.get("tracker")
+            rt = tracker.get("room_transitions") if isinstance(tracker, dict) else None
+        if not isinstance(rt, dict):
+            return None
+        assignments = rt.get("portal_assignments")
+        if not isinstance(assignments, dict) or not assignments:
+            return None
+        slot_id = id(slot_data)
+        if (
+            getattr(self, "_valid_transition_pairs_slot_id", None) == slot_id
+            and getattr(self, "_valid_transition_pairs", None) is not None
+        ):
+            return self._valid_transition_pairs
+        from .room_randomizer import portals_by_id
+        pby_id = portals_by_id()
+        pairs: set[tuple[int, int]] = set()
+        for src_pid, dst_pid in assignments.items():
+            src_portal = pby_id.get(str(src_pid))
+            arr_portal = pby_id.get(str(dst_pid))
+            if src_portal is not None and arr_portal is not None:
+                pairs.add((src_portal.source_native_room, arr_portal.vanilla_dest_native_room))
+        self._valid_transition_pairs = pairs
+        self._valid_transition_pairs_slot_id = slot_id
+        return pairs
+
+    async def _maybe_record_discovered_transition(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        prev_native_room_id: int | None,
+        native_room_id: int,
+    ) -> None:
+        """Record an observed portal room transition and queue/flush server persistence."""
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict) or not slot_data.get("experimental_room_transition_randomization", 0):
+            return
+        if prev_native_room_id is None or prev_native_room_id == 0xFFFF or native_room_id == 0xFFFF:
+            return
+        if prev_native_room_id == native_room_id:
+            return
+        if prev_native_room_id >= 980 or native_room_id >= 980:
+            return
+
+        pair = (int(prev_native_room_id), int(native_room_id))
+        valid_pairs = self._get_valid_transition_pairs(slot_data)
+        if valid_pairs is not None and pair not in valid_pairs:
+            return
+        if getattr(self, "_last_transition_event_counter", None) is not None:
+            now = time.monotonic()
+            recent = getattr(self, "_recent_portal_transition_events", None)
+            if not isinstance(recent, dict):
+                return
+            for stale_pair in [k for k, ts in recent.items() if now - ts > 10.0]:
+                del recent[stale_pair]
+            event_ts = recent.get(pair)
+            if event_ts is None or now - event_ts > 10.0:
+                return
+            recent.pop(pair, None)
+
+        discovered_key = self._get_discovered_transitions_key(ctx)
+        if pair in self._discovered_transitions:
+            if (
+                discovered_key
+                and getattr(self, "_discovered_transitions_pending", None)
+                and getattr(self, "_discovered_transitions_synced_key", "") == discovered_key
+            ):
+                await self._flush_discovered_transitions(ctx, discovered_key)
+            return
+        self._discovered_transitions.add(pair)
+        if not discovered_key:
+            return
+        if getattr(self, "_discovered_transitions_synced_key", "") != discovered_key:
+            if not hasattr(self, "_discovered_transitions_pending"):
+                self._discovered_transitions_pending = set()
+            self._discovered_transitions_pending.add(pair)
+            return
+        await self._flush_discovered_transitions(ctx, discovered_key)
 
     @staticmethod
     def _is_tracker_room_update_pending(
@@ -4471,19 +5743,22 @@ class KirbyAmClient(BizHawkClient):
         streams = getattr(ctx.bizhawk_ctx, "streams", None)
         session = self._authenticated_session_key(ctx)
         keys_enabled = self._area_keys_enabled(ctx)
+        combined_enabled = self._combine_area_keys_and_hub_connections_enabled(ctx)
         mask = 0
         try:
             for index in range(cursor):
                 item = getattr(history[index], "item", None)
                 area = _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item, 0)
                 if keys_enabled and 2 <= area <= 9:
-                    bit = area - 2
+                    bits = 1 << (area - 2)
+                    if combined_enabled:
+                        bits |= combined_hub_progress_mask_for_area_id(area)
                 elif 1 <= (door := _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item, 0)) <= 15:
-                    bit = door + 7
+                    bits = 1 << (door + 7)
                 else:
                     continue
-                if not mask & (1 << bit) and journal.acknowledged(receipt_key(history, index)):
-                    mask |= 1 << bit
+                if (mask & bits) != bits and journal.acknowledged(receipt_key(history, index)):
+                    mask |= bits
         except (OSError, sqlite3.Error, ValueError) as exc:
             self._receipt_failure(f"could not verify previously received Area Keys or Hub Connections ({exc})")
             return False
@@ -4801,7 +6076,10 @@ class KirbyAmClient(BizHawkClient):
             return
         history = tuple(ctx.items_received)
         item_ids = [fields[0] for item in history if (fields := self._extract_delivery_item_fields(item)) is not None]
-        if not ownership_complete(item_ids):
+        if not ownership_complete(
+            item_ids,
+            combined_area_keys_hub=self._combine_area_keys_and_hub_connections_enabled(ctx),
+        ):
             return
 
         def session_valid():
@@ -5008,6 +6286,7 @@ class KirbyAmClient(BizHawkClient):
                 return
             self._receipt_visuals = ReceiptVisuals()
             self._sync_death_link_event_session(ctx)
+            self._sync_interactive_link_session(ctx)
             self._lever_checked_session = self._authenticated_session_key(ctx)
             try:
                 # CommonClient processes the standard Connect batch before
@@ -5039,10 +6318,27 @@ class KirbyAmClient(BizHawkClient):
                 cursor = self._delivered_item_index if ready else None
                 self._receipt_visuals.packet(socket, self._authenticated_session_key(ctx),
                                              ctx.items_received, index, len(items), cursor, ctx.slot)
-        if cmd == "Bounced" and self._death_link_slot_enabled(ctx):
+        if cmd == "Bounced":
             # Reconnect sends the previous AP tags in Connect, so a live link
             # can arrive between Connected and the next watcher's tag sync.
-            self._sync_death_link_event_session(ctx)
-            self._queue_incoming_death_link(args)
+            if self._death_link_slot_enabled(ctx):
+                self._sync_death_link_event_session(ctx)
+                self._queue_incoming_death_link(args)
+            if self._effective_damage_link_enabled(ctx) or self._effective_knockback_link_enabled(ctx):
+                self._sync_interactive_link_session(ctx)
+            if self._effective_damage_link_enabled(ctx):
+                self._queue_incoming_damage_link(ctx, args)
+            if self._effective_knockback_link_enabled(ctx):
+                self._queue_incoming_knockback_link(ctx, args)
+        if cmd == "Retrieved":
+            self._handle_energy_link_retrieved(ctx, args)
+        if cmd == "SetReply":
+            self._handle_energy_link_set_reply(ctx, args)
         if cmd == "PrintJSON":
             self._maybe_emit_send_notification(ctx, args)
+        if cmd == "Retrieved" and isinstance(args.get("keys"), dict):
+            for key, value in args["keys"].items():
+                if isinstance(key, str):
+                    self._sync_discovered_transitions_from_server(key, value)
+        if cmd == "SetReply" and isinstance(args.get("key"), str):
+            self._sync_discovered_transitions_from_server(args["key"], args.get("value"))

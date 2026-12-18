@@ -121,7 +121,7 @@ def test_cabbage_active_cap_probe(
                            for pos in result.positions)
     if seed == 105100 and mode == keys == 1:
         chest = next(loc for loc in original.get_locations(1) if loc.address == CHECK)
-        assert chest.item is not None and chest.item.name == "Energy Drink"
+        assert chest.item is not None and not chest.item.advancement
         graph_ids = _candidate_graphs(row, bool(keys))  # type: ignore[no-untyped-call]
         evaluate = TraversalGraph.evaluate
 

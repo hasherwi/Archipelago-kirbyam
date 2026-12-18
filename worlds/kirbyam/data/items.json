@@ -166,8 +166,8 @@
     "tags": ["Trap"],
     "transient_receipt": true
   },
-  "TRAP_NARCOLEPSY": {
-    "label": "Narcolepsy Trap",
+  "TRAP_SLEEP": {
+    "label": "Sleep Trap",
     "classification": "TRAP",
     "item_id": 3860301,
     "tags": ["Trap"],
@@ -1039,11 +1039,11 @@
     "tags": ["RoomAccess"],
     "reward_art": "KEY_COPY_ROOM"
   },
-  "PHONE_A_FRIEND": {
-    "label": "Phone a Friend",
+  "PROGRESSIVE_CELL_BATTERY": {
+    "label": "Progressive Cell Battery",
     "classification": "PROGRESSION",
-    "item_id": 3860501,
-    "tags": ["Phone", "Unique"],
+    "item_id": 3860502,
+    "tags": ["Phone", "Battery"],
     "reward_art": "PHONE"
   }
 }

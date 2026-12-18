@@ -662,21 +662,21 @@ def test_set_rules_applies_item_gates_to_physical_entrances() -> None:
     with patch("worlds.kirbyam.rules.add_rule") as mock_add_rule:
         set_rules(world)
 
-    rules_by_entrance = {
-        call.args[0].name: call.args[1]
-        for call in mock_add_rule.call_args_list
-        if hasattr(call.args[0], "name")
-    }
+    rules_by_entrance: dict[str, list[Any]] = {}
+    for call in mock_add_rule.call_args_list:
+        if hasattr(call.args[0], "name"):
+            rules_by_entrance.setdefault(call.args[0].name, []).append(call.args[1])
     checked = 0
     for source_name, region_data in data.regions.items():
         for destination_name, requirement in region_data.exit_requirements.items():
             if not isinstance(requirement, dict) or "item" not in requirement:
                 continue
             entrance_name = format_entrance_label(source_name, destination_name)
-            rule = rules_by_entrance[entrance_name]
             item_label = requirement["item"]
-            assert not rule(_FakeState())
-            assert rule(_FakeState({item_label}))
+            assert any(
+                not rule(_FakeState()) and rule(_FakeState({item_label}))
+                for rule in rules_by_entrance[entrance_name]
+            )
             checked += 1
 
     assert checked >= 20
@@ -856,7 +856,7 @@ def test_area_two_split_rooms_are_first_class_regions() -> None:
 
 
 def test_logical_exit_overrides_route_to_synthetic_subregions() -> None:
-    from ..data import data as kirby_data
+    from ..data import LocationCategory, data as kirby_data
 
     def traversal_exits(name: str) -> list[str]:
         check = name.split("__LOGIC__")[0] + "__ROOM_CHECK"
@@ -906,7 +906,10 @@ def test_logical_exit_overrides_route_to_synthetic_subregions() -> None:
     assert traversal_exits(room_6_05_from_6_04_or_6_06) == ["REGION_OLIVE_OCEAN/ROOM_6_06"]
     assert kirby_data.regions["REGION_OLIVE_OCEAN/ROOM_6_05"].locations == []
     assert kirby_data.regions["REGION_OLIVE_OCEAN/ROOM_6_05__ROOM_CHECK"].locations == ["ROOM_SANITY_6_05"]
-    assert kirby_data.regions[room_6_05_from_6_04_or_6_06].locations == []
+    assert [
+        k for k in kirby_data.regions[room_6_05_from_6_04_or_6_06].locations
+        if kirby_data.locations[k].category != LocationCategory.GROUND_ITEM
+    ] == []
 
 
 def test_stake_breaking_abilities_are_shared_and_expected() -> None:

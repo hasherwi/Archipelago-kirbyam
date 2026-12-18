@@ -285,18 +285,20 @@ def test_historical_ownership_snapshot_and_current_union_are_separate():
         'regions': 366, 'mapped_native_definitions': 343, 'locations': 384,
         'surfaces': 1059, 'room_sanity_locations': 263, 'installed_target_definitions': 38}
     assert current['counts'] == {
-        'regions': 418, 'mapped_native_definitions': 354, 'locations': 402,
-        'surfaces': 1180, 'room_sanity_locations': 263, 'installed_target_definitions': 68}
+        'regions': 418, 'mapped_native_definitions': 354, 'locations': 773,
+        'surfaces': 1551, 'room_sanity_locations': 263, 'installed_target_definitions': 68}
     # Later host data (including the placement census) is not Beam native evidence.
     assert set(current['input_sha256']) - set(snapshot['input_sha256']) == {
         'data/full_completion.json',
         'data/goal_game_doors.json',
+        'data/ground_item_manifest.json',
         'data/ability_source_inventory.json',
         'data/room_requirements.json',
         'data/goal_logic.json', 'data/mirror_access.json',
         'data/phone_logic.json',
         'data/traversal_capabilities.json', 'data/traversal_source_scopes.json',
-        'data/item_pool_policy.json', 'data/phone_return.json'}
+        'data/item_pool_policy.json', 'data/phone_return.json',
+        'data/transition_portals.json'}
     assert set(snapshot['input_sha256']) - {'data/native_address_policy.json'} <= set(current['input_sha256'])
     # Exact current target/part/source bytes are pinned against both reviewed
     # parents by test_main_ranged_union, not labeled as fresh native evidence.

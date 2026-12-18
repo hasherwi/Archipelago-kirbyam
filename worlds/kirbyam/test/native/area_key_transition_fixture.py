@@ -90,6 +90,10 @@ def populate_area_key_transition_fixture(rom: bytearray, *, profile: Any = None)
             active_profile.hook_int("expected_warp_star_transition_callsites"),
             active_profile.fn("warp_star_transition"),
         ),
+        (
+            active_profile.hook_int("expected_cannon_launch_callsites"),
+            active_profile.fn("cannon_launch"),
+        ),
     ):
         for _ in range(count):
             put_bl(callsite_offset, target)

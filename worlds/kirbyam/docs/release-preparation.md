@@ -53,9 +53,10 @@ python worlds/kirbyam/tools/release_readiness.py --preflight \
   --tag "$TAG" --source "$SOURCE"
 ```
 
-Preflight checks main ancestry, the source manifest and release notes. It reads tagged
-files as data, never runs tagged project code, and never repairs an inconsistent
-manifest. It does not create a tag or release or prove that assets are ready.
+Preflight checks main ancestry (or, for `PATCH > 0` hotfixes, descent from a prior
+same-minor release tag whose peeled commit is in `main`), the source manifest and release
+notes. It reads tagged files as data, never runs tagged project code, and never repairs an
+inconsistent manifest. It does not create a tag or release or prove that assets are ready.
 
 For `kirbyam-v0.5.0-rc3`, notes prefer `## v0.5.0-rc3` and otherwise use `## v0.5.0`.
 Final `kirbyam-v0.5.0` requires `## v0.5.0`. Another RC/version or `Unreleased` cannot

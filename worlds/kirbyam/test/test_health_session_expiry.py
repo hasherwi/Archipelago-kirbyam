@@ -293,7 +293,7 @@ def stock_admission(monkeypatch):
                 death_link=True, health_protocol_version=2,
                 physical_check_save_version=PHYSICAL_CHECK_SAVE_VERSION,
                 goal_game_protocol_version=3, hub_connection_protocol_version=2,
-                copy_ability_room_protocol_version=2, phone_protocol_version=1,
+                copy_ability_room_protocol_version=2, phone_protocol_version=2,
                 goal=Goal.option_full_completion, require_dark_mind=True, required_goal_rooms=8,
                 area_keys=False, starting_area_key_bitfield=0,
                 ability_gating=False, ability_gateable_abilities=[], minimum_health=6, maximum_health=10,

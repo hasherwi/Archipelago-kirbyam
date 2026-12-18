@@ -30,6 +30,8 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "statue_runtime_logic.h"
 #include "statue_art_runtime.h"
 #include "statue_logo.h"
+#include "ground_item.h"
+#include "room_rando_runtime_logic.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
 #define AP_STATUE_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
@@ -103,9 +105,10 @@ AP_STATUE_FX __attribute__((used)) void ap_reload_world_statue_sprite(void *obj)
     uint8_t before = *AP_STATUE_UPLOAD_HEAD;
     ((void (*)(void*))KIRBY_FN_OBJECT_RELOAD_SPRITE_THUMB)(obj); /* Native object residency reload. */
     ap_world_statue_redirect((const uint8_t*)obj + 0x10u, before);
+    ap_ground_item_redirect_object(obj, before);
 }
 
-static AP_STATUE_FX uint8_t ap_statue_tiles_confirmed_cached(
+AP_STATUE_FX uint8_t ap_statue_tiles_confirmed_cached(
     uint16_t room,
     uint32_t destination,
     uint32_t tiles
@@ -404,6 +407,7 @@ const unsigned char gArchipelagoInfo[16] = {0};
 #define AP_AREA_KEYS_CONFIG_ON 0x414B0101u
 #define AP_STARTING_MIRROR_CONFIG_BIT 2u
 #define AP_RAINBOW_ROUTE_KEY_CONFIG_BIT 4u
+#define AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT 8u
 #define AP_RAINBOW_ROUTE_KEY_ITEM 3860056u
 #define AP_RAINBOW_ROUTE_KEY_BIT (1u << 1)
 __attribute__((used, section(".apconfig.area_keys")))
@@ -419,14 +423,33 @@ static inline uint8_t ap_is_starting_mirror(uint16_t source, uint16_t destinatio
 
 static inline uint8_t ap_area_keys_enabled(void) {
     return (uint8_t)((gApAreaKeysConfig & ~(AP_STARTING_MIRROR_CONFIG_BIT
-        | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT)) != AP_AREA_KEYS_CONFIG_OFF);
+        | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT
+        | AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT)) != AP_AREA_KEYS_CONFIG_OFF);
 }
 
 static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_rainbow_route_gate_enabled(void) {
     /* Older seed configurations keep the historical unlocked return. */
-    return gApAreaKeysConfig == (AP_AREA_KEYS_CONFIG_ON | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT)
-        || gApAreaKeysConfig == (AP_AREA_KEYS_CONFIG_ON | AP_STARTING_MIRROR_CONFIG_BIT
-                                | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT);
+    return (gApAreaKeysConfig & ~(AP_STARTING_MIRROR_CONFIG_BIT
+        | AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT)) == (AP_AREA_KEYS_CONFIG_ON | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT);
+}
+
+static inline uint8_t ap_combined_area_keys_hub_enabled(void) {
+    return ap_area_keys_enabled()
+        && ((gApAreaKeysConfig & AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT) != 0u);
+}
+
+static __attribute__((noinline, long_call, section(".aproomrandocode"))) uint32_t ap_combined_hub_door_mask(uint32_t area_index) {
+    switch (area_index) {
+        case 0u: return 1u << 2;                              /* Moonlight Mansion */
+        case 1u: return (1u << 4) | (1u << 9) | (1u << 13);   /* Cabbage Cavern */
+        case 2u: return 1u << 8;                              /* Mustard Mountain */
+        case 3u: return 1u << 6;                              /* Carrot Castle */
+        case 4u: return 1u << 14;                             /* Olive Ocean */
+        case 5u: return (1u << 11) | (1u << 12);              /* Peppermint Palace */
+        case 6u: return 1u << 10;                             /* Radish Ruins */
+        case 7u: return 1u << 15;                             /* Candy Constellation */
+        default: return 0u;
+    }
 }
 
 /* Per-seed Minny inclusion, defaulting to the safe vanilla exception. */
@@ -530,6 +553,14 @@ uint8_t ap_reward_native_vram_available(void) {
 __attribute__((used, section(".aprewardconfig")))
 const volatile struct ApRewardArtConfig gApRewardArtConfig = {.marker = AP_REWARD_ART_MAGIC};
 
+__attribute__((used, section(".aproomrando")))
+const volatile ApRoomRandoConfig gApRoomRandoConfig = {
+    .magic = AP_ROOM_RANDO_MAGIC,
+    .version = AP_ROOM_RANDO_VERSION,
+    .enabled = 0u,
+    .cannon_override_count = 0u,
+};
+
 static inline uint8_t ap_collectible_palette_tiles_available(void) {
     const volatile uint32_t *header = (const volatile uint32_t*)AP_COLLECTIBLE_ART_ROM_ADDRESS;
     return header[0] == AP_COLLECTIBLE_ART_MARKER_FIRST && header[1] == AP_COLLECTIBLE_ART_MARKER_LAST;
@@ -541,7 +572,7 @@ AP_REWARD_FX uint8_t ap_reward_art_for_key(uint32_t key) {
 
 /* Native chest animation 0x2D1 uses this shared sequence of 16x16,
  * bank-F graphics. The clean-ROM patcher validates all seven scripts. */
-static AP_REWARD_FX uint32_t ap_reward_tiles_for_art(uint8_t art) {
+AP_REWARD_FX uint32_t ap_reward_tiles_for_art(uint8_t art) {
     switch (art) {
         case AP_REWARD_TRAP: return (uint32_t)(uintptr_t)gApTrapRewardArt;
         case AP_REWARD_ONE_UP: return AP_CHEST_NATIVE_TILES + 0u * AP_CHEST_ART_SIZE;
@@ -1060,6 +1091,7 @@ AP_REWARD_FX __attribute__((used)) int32_t ap_update_reward_or_statue_sprite(voi
         ap_replace_boss_shard_tiles(data - 0x10u, data, before);
     } else {
         ap_world_statue_redirect(data, before);
+        ap_ground_item_redirect_object(data - 0x10u, before);
     }
     return result;
 }
@@ -1099,6 +1131,8 @@ static AP_REWARD_FX void ap_draw_boss_shard_sprite(void *sprite) {
 AP_REWARD_FX __attribute__((used)) void ap_draw_reward_or_statue_sprite(void *sprite) {
     if (*(const volatile uint16_t*)((const uint8_t*)sprite + 0xCu) == AP_STATUE_NATIVE_ANIM) {
         ap_draw_world_statue_sprite(sprite);
+    } else if (ap_ground_item_draw_sprite(sprite)) {
+        return;
     } else {
         ap_draw_boss_shard_sprite(sprite);
     }
@@ -1341,6 +1375,8 @@ typedef void (*KirbyMirrorShardUpdateFn)(void *);
 #define KIRBY_MIRROR_SHARD_UPDATE_FN ((KirbyMirrorShardUpdateFn)KIRBY_FN_MIRROR_SHARD_UPDATE_THUMB)
 typedef uint8_t (*KirbyCannonBoardFn)(void *);
 #define KIRBY_CANNON_BOARD_FN ((KirbyCannonBoardFn)KIRBY_FN_CANNON_BOARD_HELPER_THUMB)
+typedef void (*KirbyCannonLaunchFn)(void *, uint16_t, uint8_t, uint8_t, uint8_t);
+#define KIRBY_CANNON_LAUNCH_FN ((KirbyCannonLaunchFn)KIRBY_FN_CANNON_LAUNCH_THUMB)
 
 static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_native_area_for_room(uint16_t room_id) {
     uint32_t info_addr;
@@ -1390,13 +1426,26 @@ static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_is_rai
     }
 }
 
+static __attribute__((noinline, long_call, section(".aproomrandocode"))) uint8_t ap_is_rainbow_return_gated_for_mode(
+    uint16_t source_room, uint16_t destination_room, uint8_t source_area
+) {
+    if (ap_room_rando_is_enabled(&gApRoomRandoConfig) != 0u) {
+        return (uint8_t)(
+            source_area >= 1u && source_area <= 8u
+            && ap_room_rando_is_excluded_rainbow_return_source(source_room) == 0u
+        );
+    }
+    return ap_is_rainbow_return_mirror(source_room, destination_room);
+}
+
 static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_is_keyed_inter_area_edge(uint16_t source_room, uint16_t destination_room) {
     if (ap_area_keys_enabled() == 0u) return 0u;
     uint8_t source_area = ap_native_area_for_room(source_room);
     uint8_t destination_area = ap_native_area_for_room(destination_room);
 
     if (destination_area == 0u) {
-        return ap_rainbow_route_gate_enabled() && ap_is_rainbow_return_mirror(source_room, destination_room);
+        return ap_rainbow_route_gate_enabled()
+            && ap_is_rainbow_return_gated_for_mode(source_room, destination_room, source_area);
     }
     return (uint8_t)(
         source_area != KIRBY_NATIVE_AREA_UNKNOWN
@@ -1484,7 +1533,7 @@ static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_transi
     if (source_area == KIRBY_NATIVE_AREA_UNKNOWN || destination_area == KIRBY_NATIVE_AREA_UNKNOWN) return 5u;
     if (source_area == destination_area) return 0u;
     if (destination_area == 0u && (!ap_rainbow_route_gate_enabled()
-        || !ap_is_rainbow_return_mirror(source_room, destination_room)))
+        || !ap_is_rainbow_return_gated_for_mode(source_room, destination_room, source_area)))
         return 1u; /* unkeyed Rainbow Route return */
     if (destination_area > 8u) return 4u; /* other unkeyed area */
     return allowed ? 3u : 2u; /* destination key present / missing */
@@ -1791,6 +1840,31 @@ __attribute__((used, noinline, long_call, section(".aphub"))) uint32_t ap_on_war
         }
     }
     return KIRBY_WARP_STAR_TRANSITION_FN(warp_star, human_only);
+}
+
+/* Intercept Fuse Cannon room launch after boarding so shuffled cannons can
+ * route to any destination room and validated safe landing tile. */
+__attribute__((used, noinline, long_call, section(".aproomrandocode"))) void ap_on_cannon_launch(
+    void *kirby,
+    uint16_t dest_room,
+    uint8_t spawn_x,
+    uint8_t spawn_y,
+    uint8_t launch_mode
+) {
+    uint16_t source_room = *(volatile uint16_t *)((uint32_t)kirby + KIRBY_STRUCT_ROOM_OFFSET);
+    const ApCannonOverride *override = ap_room_rando_find_cannon_override(&gApRoomRandoConfig, source_room);
+    if (override != 0) {
+        KIRBY_CANNON_LAUNCH_FN(
+            kirby,
+            override->dest_room,
+            override->spawn_x,
+            override->spawn_y,
+            launch_mode
+        );
+        ap_room_rando_fixup_cannon_spawn(kirby, override->spawn_x, override->spawn_y);
+        return;
+    }
+    KIRBY_CANNON_LAUNCH_FN(kirby, dest_room, spawn_x, spawn_y, launch_mode);
 }
 
 __attribute__((used)) uint32_t ap_on_query_special_door_state(
@@ -2877,10 +2951,10 @@ static HUB_EXT uint8_t ap_receipt_cue_gameplay_ready(void) {
 
 /* APN1: receipt 3860301 is implemented by this payload. The client checks the
  * marker before reserving the trap so an older ROM cannot strand a receipt. */
-__attribute__((used, section(".apnarcolepsyinfo")))
-const uint8_t gApNarcolepsyInfo[4] = {'A', 'P', 'N', '1'};
+__attribute__((used, section(".apsleepinfo")))
+const uint8_t gApSleepInfo[4] = {'A', 'P', 'N', '1'};
 
-#define AP_NARCOLEPSY_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 301u)
+#define AP_SLEEP_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 301u)
 #define KIRBY_ABILITY_SLEEP 11u
 #define KIRBY_ABILITY_UFO 14u
 #define KIRBY_ABILITY_MINI 23u
@@ -2890,7 +2964,7 @@ const uint8_t gApNarcolepsyInfo[4] = {'A', 'P', 'N', '1'};
 #define KIRBY_NATIVE_GROUNDED_RUN  KIRBY_FN_KIRBY_GROUNDED_RUN_THUMB
 #define KIRBY_NATIVE_UFO_HOVER KIRBY_FN_KIRBY_UFO_HOVER_THUMB
 
-static HUB_EXT uint8_t ap_trap_narcolepsy(void) {
+static HUB_EXT uint8_t ap_trap_sleep(void) {
     uint32_t kirby = KIRBY_STRUCTS_ADDR; /* Only the local, human-controlled Kirby. */
     uint8_t ability, stage;
     uint32_t state, collision;
@@ -3135,9 +3209,11 @@ HUB_EXT void ap_hub_tasks(void) {
 // Returns 1 if item was processed, 0 if unrecognized or temporarily deferred.
 static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
     /* Only authenticated complete history may grant this access item. */
-    if (ap_item_id == AP_PHONE_ITEM) return (uint8_t)ap_phone_owned();
+    if (ap_item_id == AP_PHONE_ITEM || ap_item_id == AP_PROGRESSIVE_CELL_BATTERY_ITEM) {
+        return (uint8_t)ap_phone_owned();
+    }
     if (ap_item_id == AP_COPY_ROOM_ITEM) return (uint8_t)ap_copy_room_owned();
-    if (ap_item_id == AP_NARCOLEPSY_ITEM) return ap_trap_narcolepsy();
+    if (ap_item_id == AP_SLEEP_ITEM) return ap_trap_sleep();
     if (ap_item_id == AP_RANDOM_TELEPORT_ITEM) return ap_trap_random_teleport();
     // 1_UP = BASE+1
     if (ap_item_id == (KIRBY_ITEM_ID_BASE_OFFSET + 1u)) {
@@ -3282,10 +3358,22 @@ static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
         return 1u;
     }
 
-    // AREA_KEY_2..AREA_KEY_9 = BASE+41 .. BASE+48 (Issue #42).
+    // AREA_KEY_2..AREA_KEY_9 = BASE+41 .. BASE+48 (Issue #42, combined #1153).
     if (ap_item_id >= (KIRBY_ITEM_ID_BASE_OFFSET + 41u)
         && ap_item_id <= (KIRBY_ITEM_ID_BASE_OFFSET + 48u)) {
-        return ap_progress_receive(ap_item_id - (KIRBY_ITEM_ID_BASE_OFFSET + 41u));
+        uint32_t area_index = ap_item_id - (KIRBY_ITEM_ID_BASE_OFFSET + 41u);
+        if (ap_combined_area_keys_hub_enabled()) {
+            uint32_t door_mask = ap_combined_hub_door_mask(area_index);
+            uint32_t owned_mask = AP_HUB_CONNECTION_ITEM_MASK;
+            if (owned_mask == AP_HUB_CONNECTION_ITEM_MASK_UNINITIALIZED
+                || (owned_mask & door_mask) != door_mask
+                || !ap_progress_receive_mask((1u << area_index) | (door_mask << 7u))) {
+                return 0u;
+            }
+            ap_project_hub_doors(ap_progress_owned());
+            return 1u;
+        }
+        return ap_progress_receive(area_index);
     }
 
     if (ap_item_id == AP_STARTING_MIRROR_ITEM) {
@@ -3384,9 +3472,11 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
                 *(volatile uint32_t*)(AP_MINOR_CHEST_EVENT_RING_BASE + (i << 2)) = 0u;
             }
         }
+        ap_ground_item_reset_state();
         AP_MAILBOX_INIT_COOKIE = AP_MAILBOX_INIT_COOKIE_VALUE;
     }
 
+    ap_ground_item_init_state();
     ap_visit_reward_art_poll_epoch(epoch);
 
     // Native startup/receipt projects durable door ownership. Item history alone

@@ -104,6 +104,22 @@ ap_on_warp_star_transition_entry:
 
 .section .text.ap_transition_entries,"ax",%progbits
 .balign 4
+.global ap_on_cannon_launch_entry
+.type ap_on_cannon_launch_entry, %function
+.thumb_func
+ap_on_cannon_launch_entry:
+    // Preserve r0-r3 and [sp] (5th argument launch_mode) across long branch.
+    push {r0}
+    ldr  r0, 1f
+    mov  ip, r0
+    pop  {r0}
+    bx   ip
+    nop
+1:  .word ap_on_cannon_launch
+.size ap_on_cannon_launch_entry, .-ap_on_cannon_launch_entry
+
+.section .text.ap_transition_entries,"ax",%progbits
+.balign 4
 .global ap_area_spawn_level_entry
 .type ap_area_spawn_level_entry, %function
 .thumb_func
@@ -299,6 +315,11 @@ BOSS_SHARD_ART_ENTRY ap_init_boss_shard_sprite_entry, ap_init_boss_shard_sprite
     lsls r3, r3, #2
     cmp r2, r3
     beq 1f
+    movs r3, #0x72
+    ldrb r2, [r0, r3]
+    subs r2, #0x5E
+    cmp r2, #6
+    bls 1f
     ldr r3, 2f
     bx r3
 1:  ldr r3, 3f

@@ -54,6 +54,7 @@ _LOCATION_CATEGORY_TO_GROUP_NAME = {
     LocationCategory.BOSS_DEFEAT: "Bosses",
     LocationCategory.AREA_VISIT: "Area First Visits",
     LocationCategory.ROOM_SANITY: "Room Sanity",
+    LocationCategory.GROUND_ITEM: "Ground Items",
 }
 
 _REGION_PREFIX_TO_AREA_GROUP: dict[str, str] = {
