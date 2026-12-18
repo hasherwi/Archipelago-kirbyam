@@ -25,7 +25,14 @@ from .area_keys import (
     RAINBOW_ROUTE_AREA_KEY_LABEL,
     area_key_bitfield_from_items,
 )
-from .colors import COLOR_CATALOG_VERSION, STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION, resolve_kirby_color
+from .colors import (
+    COLOR_CATALOG_VERSION,
+    DYNAMIC_STARTING_KIRBY_COLOR_OPTIONS,
+    STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
+    STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
+    STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
+    resolve_kirby_color,
+)
 from .data import (
     LocationCategory,
     data as kirby_data,
@@ -364,15 +371,29 @@ class KirbyAmWorld(World):
         value = getattr(option, "value", option)
         return bool(value)
 
-    def _starting_kirby_color_randomize_on_room_transition_enabled(self) -> bool:
+    def _starting_kirby_color_option_value(self) -> int | None:
         option = getattr(getattr(self, "options", None), "starting_kirby_color", None)
         option_value = getattr(option, "value", option)
         if option_value is None:
-            return False
+            return None
         try:
-            return int(option_value) == STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION
+            return int(option_value)
         except (TypeError, ValueError):
-            return False
+            return None
+
+    def _starting_kirby_color_randomize_on_room_transition_enabled(self) -> bool:
+        return self._starting_kirby_color_option_value() == STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION
+
+    def _starting_kirby_color_randomize_on_hit_enabled(self) -> bool:
+        return self._starting_kirby_color_option_value() == STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION
+
+    def _starting_kirby_color_randomize_on_death_enabled(self) -> bool:
+        return self._starting_kirby_color_option_value() == STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION
+
+    def _dynamic_kirby_color_enabled(self) -> bool:
+        """Return whether any client-driven dynamic Kirby color mode is active."""
+        value = self._starting_kirby_color_option_value()
+        return value in DYNAMIC_STARTING_KIRBY_COLOR_OPTIONS
 
     def _get_resolved_starting_kirby_color(self) -> tuple[int, str]:
         """Return the concrete color selected by Archipelago option parsing.
@@ -386,14 +407,10 @@ class KirbyAmWorld(World):
         if isinstance(resolved_id, int) and isinstance(resolved_name, str) and resolved_name:
             return resolved_id, resolved_name
 
-        option = getattr(getattr(self, "options", None), "starting_kirby_color", None)
-        option_value = getattr(option, "value", option)
-        try:
-            choice_value = int(option_value) if option_value is not None else 0
-        except (TypeError, ValueError):
-            choice_value = 0
+        option_value = self._starting_kirby_color_option_value()
+        choice_value = option_value if option_value is not None else 0
 
-        rng = self.random if choice_value == STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION else None
+        rng = self.random if choice_value in DYNAMIC_STARTING_KIRBY_COLOR_OPTIONS else None
         color = resolve_kirby_color(choice_value, rng)
         self._resolved_starting_kirby_color_id = color.color_id
         self._resolved_starting_kirby_color_name = color.display_name
@@ -1599,6 +1616,12 @@ class KirbyAmWorld(World):
         slot_data["starting_kirby_color_name"] = resolved_color_name
         slot_data["starting_kirby_color_randomize_on_room_transition"] = (
             self._starting_kirby_color_randomize_on_room_transition_enabled()
+        )
+        slot_data["starting_kirby_color_randomize_on_hit"] = (
+            self._starting_kirby_color_randomize_on_hit_enabled()
+        )
+        slot_data["starting_kirby_color_randomize_on_death"] = (
+            self._starting_kirby_color_randomize_on_death_enabled()
         )
         slot_data[CONFIGURED_AREA_BOSS_KEY] = self._get_resolved_configured_area_boss_goal_key()
         if (self.options.goal.value == Goal.option_defeat_area_boss

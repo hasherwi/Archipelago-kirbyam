@@ -252,6 +252,8 @@ class ClientPollState:
     starting_kirby_color_synced_id: int | None = None
     starting_kirby_color_logged_signature: tuple[int, str] | None = None
     starting_kirby_color_revalidate_counter: int = 0
+    color_trigger_prev_hp: int | None = None
+    color_trigger_was_dead: bool = False
     last_challenge_runtime_config_signature: tuple[int, int] | None = None
     challenge_runtime_config_revalidate_counter: int = 0
     ground_item_session_key: tuple[object, ...] | None = None
@@ -300,6 +302,8 @@ class ClientPollState:
         self.starting_kirby_color_synced_id = None
         self.starting_kirby_color_logged_signature = None
         self.starting_kirby_color_revalidate_counter = 0
+        self.color_trigger_prev_hp = None
+        self.color_trigger_was_dead = False
         self.last_challenge_runtime_config_signature = None
         self.challenge_runtime_config_revalidate_counter = 0
         self.cached_room_visit_flags_view = None

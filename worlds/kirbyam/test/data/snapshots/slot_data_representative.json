@@ -9376,6 +9376,8 @@
   "starting_copy_ability_room_access": false,
   "starting_kirby_color": 0,
   "starting_kirby_color_name": "Pink",
+  "starting_kirby_color_randomize_on_death": false,
+  "starting_kirby_color_randomize_on_hit": false,
   "starting_kirby_color_randomize_on_room_transition": false,
   "starting_phone_access": false,
   "tracker": {

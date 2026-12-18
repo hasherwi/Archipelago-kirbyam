@@ -209,6 +209,8 @@ def test_starting_kirby_color_contract_fields_present_with_expected_shapes() -> 
     assert isinstance(slot_data["starting_kirby_color_name"], str)
     assert slot_data["starting_kirby_color_name"]
     assert isinstance(slot_data["starting_kirby_color_randomize_on_room_transition"], bool)
+    assert isinstance(slot_data["starting_kirby_color_randomize_on_hit"], bool)
+    assert isinstance(slot_data["starting_kirby_color_randomize_on_death"], bool)
 
     assert "goal_configured_area_boss_key" in slot_data
     assert slot_data["goal_configured_area_boss_key"] is None or isinstance(

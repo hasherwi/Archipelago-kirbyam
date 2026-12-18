@@ -822,11 +822,27 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     )
 
     resolved_color_id, _ = world._get_resolved_starting_kirby_color()
+    dynamic_color = (
+        world._dynamic_kirby_color_enabled()
+        if hasattr(world, "_dynamic_kirby_color_enabled")
+        else (
+            world._starting_kirby_color_randomize_on_room_transition_enabled()
+            or (
+                world._starting_kirby_color_randomize_on_hit_enabled()
+                if hasattr(world, "_starting_kirby_color_randomize_on_hit_enabled")
+                else False
+            )
+            or (
+                world._starting_kirby_color_randomize_on_death_enabled()
+                if hasattr(world, "_starting_kirby_color_randomize_on_death_enabled")
+                else False
+            )
+        )
+    )
     patch.write_token(
         APTokenTypes.WRITE,
         STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET,
-        encode_color_config(int(resolved_color_id),
-                            world._starting_kirby_color_randomize_on_room_transition_enabled()).to_bytes(4, "little"),
+        encode_color_config(int(resolved_color_id), dynamic_color).to_bytes(4, "little"),
     )
 
     mode = int(world.options.ability_randomization_mode.value)
