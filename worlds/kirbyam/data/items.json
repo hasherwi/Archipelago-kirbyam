@@ -166,8 +166,8 @@
     "tags": ["Trap"],
     "transient_receipt": true
   },
-  "TRAP_NARCOLEPSY": {
-    "label": "Narcolepsy Trap",
+  "TRAP_SLEEP": {
+    "label": "Sleep Trap",
     "classification": "TRAP",
     "item_id": 3860301,
     "tags": ["Trap"],

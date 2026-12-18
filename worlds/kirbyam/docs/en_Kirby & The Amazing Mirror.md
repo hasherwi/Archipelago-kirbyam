@@ -1,4 +1,4 @@
-\# Kirby \& The Amazing Mirror
+# Kirby & The Amazing Mirror
 
 
 
@@ -8,6 +8,7 @@
 
 - As this is a custom AP world you will need to first install Kirby & The Amazing Mirror's apworld, then run the Archipelago launcher and open Options Creator. Select Kirby & The Amazing Mirror and your options and then choose your save destination.
 - If you prefer to setup your options via a standard yaml file, you will need to first install Kirby & The Amazing Mirror's apworld, run the Archipelago launcher, and select the Generate Template Options. A file explorer will open which you can then locate the Kirby & The Amazing Mirror yaml file to edit.
+- Ready-to-play preset templates (`Beginner`, `Standard`, and `Challenge`) are also generated in the `Presets` subfolder alongside the default template YAML.
 
 
 
@@ -40,12 +41,12 @@ Locations in which items can be found:
 See the [location requirements reference](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/location-requirements.md) for a full table of item requirements from Central Circle under Standard Logic and Advanced Logic.
 Items that can be shuffled:
 - All Mirror Shards
-- All Maps, Sound Player, Spray Paints, Music Notes
+- All Maps, Sound Player, Spray Paints, Music Sheets
 - All Vitality Counters (`Vitality Counter #1`–`#9`)
-- All Hub Connections, Area Keys, and Lever Walls, and Copy Ability Room
+- All Hub Connections, Area Keys, Lever Walls, Copy Ability Room, and Phone a Friend
 - All Copy Ability Unlocks (Optional)
 - All consumable items (`1-Up`, `Small Food`, `Energy Drink`, `Hunk of Meat`, `Cell Phone Battery`, `Max Tomato`, `Invincibility Candy`)
-- Optional traps (`Health Down Trap`, `Life Down Trap`, `Bomb Trap`, `Battery Drain Trap`, `Life Wipeout Trap`, `Hub Teleport Trap`, `Narcolepsy Trap`, `Random Teleport Trap`)
+- Optional traps (`Health Down Trap`, `Life Down Trap`, `Bomb Trap`, `Battery Drain Trap`, `Life Wipeout Trap`, `Hub Teleport Trap`, `Sleep Trap`, `Random Teleport Trap`)
 
 
 ## Common Item/Location Options
@@ -62,7 +63,7 @@ KirbyAM supports the standard Archipelago common options for item and location c
 - `item_links`: configure linked/shared item pools across players.
 - `plando_items`: explicitly plan item placement.
 
-Use exact item/location names from this world (or the item groups listed above) when configuring these fields.
+Use exact item/location names from this world—or item groups such as `Abilities`, `AreaKeys`, `HubConnections`, `Levers`, `Maps`, `MusicSheet`, `Shards`, `SprayPaint`, `Trap`, `Vitality`, `Filler`, `Progression`, and `Useful`—when configuring these fields.
 
 
 
@@ -79,6 +80,10 @@ Use exact item/location names from this world (or the item groups listed above) 
 - Various custom sprites have been added to the game by Aarcayne Art.
 - Optional Experimental Room Transition Randomization (`experimental_room_transition_randomization`) shuffles where room exits, warp stars, hub mirrors, boss doors, and fuse cannons lead (`coupled` or `uncoupled`); use `/entrances` in the connected client to view discovered transitions.
 - Filler items use weighted generation rather than equal odds. Current whole-number weights are: Cell Phone Battery 25, Energy Drink 17, 1-Up 15, Max Tomato 15, Small Food 14, Hunk of Meat 9, Invincibility Candy 5.
+- Interactive multiworld links live under **Make the game more interactive** (`death_link`, `damage_link`, `energy_link`, and `knockback_link`):
+  - **Damage Link** (`SharedDamage`): shares non-lethal damage across linked players (incoming hits stop at 1 HP) and can be toggled in the client with `/damagelink`.
+  - **Energy Link** (`EnergyLink`): shares your team's energy pool using Kirby's cell phone battery (auto-depositing excess charges over 3, auto-recharging empty batteries and allowing `/battery` transfers once Phone a Friend is unlocked, with `/energylink` toggling).
+  - **Knockback Link** (`KnockbackLink`): shares knockback impulses across linked players without dealing extra damage or dropping your Copy Ability, and can be toggled in the client with `/knockbacklink`.
 
 See the [Kirby color palette gallery](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/color-palettes.md) to compare the original and additional KirbyAM starting colors. The `random_color_per_room` mode changes colors between rooms with a connected KirbyAM client on either BizHawk or mGBA. Without a connected client, the patched ROM applies only the initial color.
 
@@ -118,7 +123,7 @@ Enter `/goal` in the connected client to see your seed's victory condition or pr
 
 
 
-\# Can I play offline?
+## Can I play offline?
 
 
 
@@ -132,4 +137,4 @@ you're playing a multiworld game, the client will sync your game with the server
 
 
 
-\[jiangzhengwenjz](https://github.com/jiangzhengwenjz) and other contributors — creators of the \[Kirby \& The Amazing Mirror disassembly](https://github.com/jiangzhengwenjz/katam), which was instrumental in understanding ROM internals for this integration.
+[jiangzhengwenjz](https://github.com/jiangzhengwenjz) and other contributors — creators of the [Kirby & The Amazing Mirror disassembly](https://github.com/jiangzhengwenjz/katam), which was instrumental in understanding ROM internals for this integration.

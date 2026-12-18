@@ -794,3 +794,115 @@ def test_single_archive_patches_jp_rev1_and_rejects_v0(
     monkeypatch.setattr(KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(lambda cls: bytes(jp_v0)))
     with pytest.raises(ValueError, match="Unsupported KirbyAM base ROM"):
         KirbyAmProcedurePatch(str(archive)).patch(str(tmp_path / "out_v0.gba"))
+
+
+@pytest.mark.parametrize("region", ["eu", "eu-vc", "jp-rev1"])
+def test_reward_art_config_relocates_minor_chest_keys_for_eu_and_jp(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, region: str,
+) -> None:
+    import struct
+    from BaseClasses import Item, ItemClassification
+    from ..data import LocationCategory, data
+    from ..locations import KirbyAmLocation
+    from ..reward_art_config import (
+        REWARD_ART_CONFIG_MAGIC,
+        REWARD_ART_CONFIG_VARIANT_OFFSET,
+        reward_art_location_key,
+    )
+    from ..reward_art_types import RewardArt
+
+    profile = load_rom_profile(region)
+    clean = _synthetic_clean_rom(profile)
+    post = _synthetic_post_base_rom(profile)
+    world = _make_world(AbilityRandomizationMode.option_off)
+
+    minor_meta = data.locations["MINOR_CHEST_RAINBOW_ROUTE_1_02"]
+    assert minor_meta.source_rom_offset is not None
+    minor_loc = KirbyAmLocation(1, minor_meta.label, minor_meta.location_id, key=minor_meta.name)
+    minor_loc.place_locked_item(Item("Bomb Trap", ItemClassification.trap, 3860702, 1))
+
+    switch_meta = data.locations["HUB_SWITCH_MOONLIGHT"]
+    switch_loc = KirbyAmLocation(1, switch_meta.label, switch_meta.location_id, key=switch_meta.name)
+    switch_loc.place_locked_item(Item("Candy Trap", ItemClassification.trap, 3860703, 1))
+
+    patch_obj = KirbyAmProcedurePatch(player=1, player_name=f"Art_{region}")
+    patch_obj.write_file(base_patch_member_name(region), bsdiff4.diff(clean, post))
+    write_tokens(cast(Any, world), patch_obj, filled_locations=[minor_loc, switch_loc])
+    archive = tmp_path / f"art_{region}.apkirbyam"
+    patch_obj.write(str(archive))
+
+    if region == "eu-vc":
+        class _Md5Override:
+            def __init__(self, payload: bytes) -> None:
+                self._hex = profile.provenance.md5.lower() if payload == clean else "0" * 32
+
+            def hexdigest(self) -> str:
+                return self._hex
+
+        monkeypatch.setattr("worlds.kirbyam.rom.hashlib.md5", lambda payload: _Md5Override(payload))
+
+    monkeypatch.setattr(KirbyAmProcedurePatch, "get_source_data_with_cache", classmethod(lambda cls: clean))
+    out_path = tmp_path / f"art_{region}.gba"
+    KirbyAmProcedurePatch(str(archive)).patch(str(out_path))
+    patched = out_path.read_bytes()
+
+    cfg_off = profile.extension_offset("reward_art_config")
+    magic, count = struct.unpack_from("<4sI", patched, cfg_off)
+    assert magic == REWARD_ART_CONFIG_MAGIC
+    assert count == 2
+    keys = list(struct.unpack_from("<2I", patched, cfg_off + 8))
+    assert keys == sorted(keys)
+
+    minor_idx = DEFAULT_ROM_PROFILE.minor_chest_source_ptrs.index(0x08000000 + minor_meta.source_rom_offset)
+    expected_minor_offset = profile.minor_chest_source_ptrs[minor_idx] - profile.linker.rom_base
+    expected_minor_key = (int(LocationCategory.MINOR_CHEST) << 24) | expected_minor_offset
+    expected_switch_key = reward_art_location_key(switch_meta)
+    assert expected_switch_key is not None
+    assert set(keys) == {expected_minor_key, expected_switch_key}
+    for index in range(count):
+        assert patched[cfg_off + REWARD_ART_CONFIG_VARIANT_OFFSET + index] == RewardArt.TRAP
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("region", ["eu", "eu-vc", "jp-rev1"])
+async def test_client_minor_chest_event_ring_maps_eu_and_jp_source_ptrs(
+    mock_bizhawk_context: Any, region: str,
+) -> None:
+    from ..data import data
+
+    profile = load_rom_profile(region)
+    target = data.locations["MINOR_CHEST_RAINBOW_ROUTE_1_02"]
+    assert target.source_rom_offset is not None and target.location_id is not None
+    idx = DEFAULT_ROM_PROFILE.minor_chest_source_ptrs.index(0x08000000 + target.source_rom_offset)
+    regional_ptr = profile.minor_chest_source_ptrs[idx]
+
+    client = KirbyAmClient()
+    client.initialize_client()
+    mock_bizhawk_context.kirbyam_rom_profile = profile
+    mock_bizhawk_context.checked_locations = set()
+    ring = regional_ptr.to_bytes(4, "little").ljust(32, b"\0")
+
+    with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
+         patch.object(mock_bizhawk_context, "send_msgs", new_callable=AsyncMock) as mock_send:
+        mock_read.return_value = [(1).to_bytes(4, "little"), ring]
+        await client._poll_minor_chest_locations(mock_bizhawk_context)
+
+    mock_send.assert_awaited_once_with([{"cmd": "LocationChecks", "locations": [target.location_id]}])
+    assert not client._logged_unknown_minor_chest_source_ptrs
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("region", ["us", "eu", "jp-rev1", "us-vc", "eu-vc"])
+async def test_client_rejects_unpatched_base_roms_by_mgba_crc32(region: str) -> None:
+    profile = load_rom_profile(region)
+    client = KirbyAmClient()
+    crc_unpadded = hex(int(profile.provenance.crc32, 16))[2:]
+    for candidate_hash in (profile.provenance.crc32.lower(), crc_unpadded):
+        ctx: Any = SimpleNamespace(bizhawk_ctx=SimpleNamespace(), rom_hash=candidate_hash)
+        with patch("worlds.kirbyam.client.bizhawk.read", new_callable=AsyncMock) as mock_read, \
+             patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock) as display:
+            assert await client.validate_rom(ctx) is False
+        mock_read.assert_not_awaited()
+        if display.await_args is not None:
+            assert "base ROM detected" in display.await_args.args[1]
+        client._last_validation_failure_reason = None

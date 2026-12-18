@@ -2,34 +2,27 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, Iterable, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from BaseClasses import Region
 
 from .area_keys import (
-    AREA_KEY_CONFIG,
-    AREA_KEY_ITEMS,
     AREA_KEY_LABEL_BY_AREA_ID,
-    FORCED_ROUTE_KEYS,
-    RAINBOW_ROUTE_AREA_ID,
-    area_id_from_region_key,
     area_key_entrance_area_ids_for_world,
 )
 from .data import (
-    LocationCategory,
+    counts_as_carry_transition,
     data as kirby_data,
-    format_entrance_key,
-    format_region_label,
     load_json_data,
 )
+from .master_source import CENTRAL_MASTER_CAPABILITIES, CENTRAL_MASTER_SOURCE
 from .starting_mirror import STARTING_MIRROR_ENTRANCE, STARTING_MIRROR_ITEM
 from .traversal import (
     ADVANCED_ONLY_ABILITIES,
     CAPABILITY_ABILITIES,
-    CENTRAL_MASTER_CAPABILITIES,
-    CENTRAL_MASTER_SOURCE,
     MOVEMENT_RESTRICTIONS,
     Node,
     Placement,
@@ -45,7 +38,6 @@ from .traversal import (
 )
 from .traversal_data import (
     _room_catalog,
-    compile_room_graph,
     graph_items,
     room_traversal_graph,
 )
@@ -135,6 +127,16 @@ class TerminalActionSpec:
     local_object_placement: Placement | None = None
 
 
+def _carry_transition_count(graph: TraversalGraph) -> int:
+    """Count carry-limited room transitions in *graph* (exempting hub-to-hub hops)."""
+    room_by_key = {node.key: node.room for node in graph.nodes}
+    return sum(
+        int(counts_as_carry_transition(room_by_key[route.source], room_by_key[route.target]))
+        for route in graph.routes
+        if route.room_transition
+    )
+
+
 @dataclass
 class DynamicTraversalBundle:
     """Resolved per-target TraversalGraphs + metadata for one randomized ER graph."""
@@ -152,6 +154,7 @@ class DynamicTraversalBundle:
         *,
         policy: SourcePolicy | None = None,
     ) -> tuple[TraversalGraph, ...]:
+        """Return candidate graphs matching *target_id* and *policy* source conditions."""
         graphs = self.graphs_by_target.get(target_id, ())
         if policy is None:
             return graphs
@@ -167,6 +170,7 @@ class DynamicTraversalBundle:
         extra_graphs: tuple[TraversalGraph, ...] = (),
         enforce_carry_limit: bool | None = None,
     ) -> tuple[tuple[TraversalGraph, ...], bool]:
+        """Select active witnesses and carry-limit enforcement mode for *target_id*."""
         from .traversal_rules import graph_succeeds, witness_items
 
         graphs = self.graphs_for_target(target_id, policy=policy) + extra_graphs
@@ -188,7 +192,7 @@ class DynamicTraversalBundle:
 
         short_graphs = tuple(
             g for g in graphs
-            if sum(1 for r in g.routes if r.room_transition) <= STANDARD_CARRY_LIMIT
+            if _carry_transition_count(g) <= STANDARD_CARRY_LIMIT
         )
         short_ok = tuple(
             g for g in short_graphs
@@ -215,7 +219,7 @@ class DynamicTraversalBundle:
                 advanced=self.advanced,
                 enforce_carry_limit=False,
             ):
-                hops = sum(1 for r in g.routes if r.room_transition)
+                hops = _carry_transition_count(g)
                 satisfiable.append((hops, g))
         if not satisfiable:
             return graphs, False
@@ -234,6 +238,7 @@ class DynamicTraversalBundle:
         retries: bool = False,
         enforce_carry_limit: bool | None = None,
     ) -> bool:
+        """Return True iff *target_id* has at least one satisfied graph under *policy*."""
         from .traversal_rules import graph_succeeds
 
         graphs = self.graphs_for_target(target_id, policy=policy)
@@ -252,6 +257,7 @@ class DynamicTraversalBundle:
         return False
 
     def room16_witness_valid(self, policy: SourcePolicy) -> bool:
+        """Return True if Mustard Room 16 has a valid witness or Room16TimerContract."""
         from .conditional_routes import Room16TimerContract, mode_scoped_graphs
         from .traversal_data import room_traversal_target
         from .traversal_rules import graph_succeeds, target_applies
@@ -294,10 +300,9 @@ class DynamicTraversalBundle:
         from .wheel_traversal import RACE
 
         if require_room16 and not self.graphs_by_target.get("switch_533_room16"):
-            from .conditional_routes import Room16TimerContract
             from .traversal_data import room_traversal_target
             row16 = room_traversal_target("switch_533_room16")
-            if row16.get("requires_guaranteed_source") is None and not Room16TimerContract.SUPPORT_MODES:
+            if row16.get("requires_guaranteed_source") is None:
                 return "switch_533_room16"
         if not validate_static:
             return None
@@ -342,6 +347,7 @@ class DynamicTraversalBundle:
         from .wheel_traversal import RACE
 
         def _can_pass_no_ability(tid: str) -> bool:
+            """Return True if target ``tid`` is reachable under the active no-ability policy."""
             if tid == "switch_533_room16":
                 if self.room16_witness_valid(policy):
                     return True
@@ -358,7 +364,7 @@ class DynamicTraversalBundle:
             from .conditional_routes import Room16TimerContract
             from .traversal_data import room_traversal_target
             row16 = room_traversal_target("switch_533_room16")
-            if row16.get("requires_guaranteed_source") is None and not Room16TimerContract.SUPPORT_MODES:
+            if row16.get("requires_guaranteed_source") is None and not Room16TimerContract.enabled(policy):
                 return "switch_533_room16"
         if not validate_static:
             return None
@@ -387,6 +393,7 @@ class DynamicTraversalBundle:
         gating: bool = False,
         retries: bool = False,
     ) -> str | None:
+        """Return first required traversal target failing under *policy*, if any."""
         from .peg_traversal import PEG_ROUTES
         from .traversal_rules import extra_traversal_targets, target_applies
         from .wheel_traversal import RACE
@@ -423,6 +430,7 @@ class DynamicTraversalBundle:
         require_room16: bool,
         validate_static: bool,
     ) -> bool:
+        """Return True iff every required traversal witness validates under *policy*."""
         return (
             self.first_unsatisfied_target(
                 policy,
@@ -439,6 +447,7 @@ def region_native_room_map() -> dict[str, int]:
     from .room_randomizer import load_transition_portals
 
     inv = load_json_data("ability_source_inventory.json")
+    assert isinstance(inv, dict)
     mapping: dict[str, int] = {
         "REGION_COPY_ABILITY_ROOM/MAIN": 970,
         "REGION_DIMENSION_MIRROR/MAIN": 909,
@@ -490,7 +499,9 @@ def region_native_room_map() -> dict[str, int]:
 
 @lru_cache(maxsize=1)
 def _wall_token_to_item_label() -> dict[str, str]:
+    """Map Lever Wall requirement tokens in room_requirements.json to item labels."""
     payload = load_json_data("room_requirements.json")
+    assert isinstance(payload, dict)
     labels: dict[str, str] = {}
     for token, item_key in (payload.get("required_item_by_wall_token") or {}).items():
         item_id = kirby_data.item_key_to_id.get(str(item_key))
@@ -502,6 +513,7 @@ def _wall_token_to_item_label() -> dict[str, str]:
 
 
 def _extract_items_only(req: Any) -> frozenset[str]:
+    """Extract minimal required AP item labels from a compact room_requirements rule."""
     if isinstance(req, str):
         label = _wall_token_to_item_label().get(req)
         return frozenset({label}) if label is not None else frozenset()
@@ -524,6 +536,7 @@ def _intersect_equipment(
     a: frozenset[str] | None,
     b: frozenset[str] | None,
 ) -> frozenset[str] | None:
+    """Intersect optional equipment constraint sets, treating None as unconstrained."""
     if a is None:
         return b
     if b is None:
@@ -683,7 +696,10 @@ def _static_exit_item_table() -> dict[tuple[str, str], _StaticEdgeSpec | None]:
                     table[edge] = _StaticEdgeSpec(base_items, None, water_state, movement, None)
                 elif cap_tag is not None:
                     table[edge] = _StaticEdgeSpec(base_items, cap_tag, water_state, movement, None)
-                elif edge == ("REGION_MOONLIGHT_MANSION/ROOM_2_01", "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS"):
+                elif edge == (
+                    "REGION_MOONLIGHT_MANSION/ROOM_2_01",
+                    "REGION_MOONLIGHT_MANSION/ROOM_2_01_PAST_METAL_BLOCKS",
+                ):
                     table[edge] = _StaticEdgeSpec(base_items, "metal", water_state, movement, None)
                 else:
                     table[edge] = None
@@ -795,9 +811,11 @@ def _origin_sources_and_specs() -> tuple[
                         )
 
     def _eff_abilities(entry: dict[str, Any]) -> frozenset[str]:
-        if entry["allowed"] is not None:
-            return entry["allowed"]
-        return CAPABILITY_ABILITIES.get(entry["capability"], frozenset())
+        """Return effective copy abilities allowed for synthesized spec ``entry``."""
+        allowed_abs: frozenset[str] | None = entry["allowed"]
+        if allowed_abs is not None:
+            return allowed_abs
+        return CAPABILITY_ABILITIES.get(str(entry["capability"]), frozenset())
 
     specs_by_target: dict[str, list[TerminalActionSpec]] = defaultdict(list)
     for tid, entries_by_key in grouped_by_target.items():
@@ -848,12 +866,14 @@ def _origin_sources_and_specs() -> tuple[
 
 
 def _is_single_room_graph(g: TraversalGraph, target_room: int) -> bool:
+    """Return True if ``g`` contains only nodes inside ``target_room`` and no room transitions."""
     if any(r.room_transition for r in g.routes):
         return False
     return all(n.room == target_room for n in g.nodes)
 
 
-def _vanilla_graph_matches_live(g: TraversalGraph, live_room_edges: set[tuple[int, int]]) -> bool:
+def _vanilla_graph_matches_live(g: TraversalGraph, live_room_edges: Collection[tuple[int, int]]) -> bool:
+    """Return True if every cross-room edge used by ``g`` still matches ``live_room_edges``."""
     nmap = {n.key: n.room for n in g.nodes}
     for r in g.routes:
         sr = nmap[r.source]
@@ -869,6 +889,7 @@ def _vanilla_target_key_from_entrance(
     key_by_name: dict[str, str],
     fallback_dst: str,
 ) -> str:
+    """Extract the vanilla destination region key encoded in an entrance name."""
     if " [" in ex_name and " -> " in ex_name:
         base_target_label = ex_name.split(" -> ", 1)[1].rsplit(" [", 1)[0]
         return key_by_name.get(base_target_label, base_target_label)
@@ -931,6 +952,7 @@ def _non_check_compartments_by_room() -> dict[int, frozenset[str]]:
 
 
 def _effective_targets() -> tuple[dict[str, Any], ...]:
+    """Return all static and dynamic cross-room traversal targets deduplicated by ID."""
     from .peg_traversal import PEG_ROUTES
     from .traversal_rules import extra_traversal_targets
     from .wheel_traversal import RACE
@@ -1074,7 +1096,7 @@ def build_dynamic_traversal(
         live_room_edges=frozenset(live_room_edges),
         unchanged_room_edges=frozenset(unchanged_room_edges),
     )
-    world._dynamic_traversal_bundle = bundle  # type: ignore[attr-defined]
+    world._dynamic_traversal_bundle = bundle
     return bundle
 
 
@@ -1082,6 +1104,7 @@ def _edge_compatible_abilities(
     e_spec: _StaticEdgeSpec,
     current_abs: frozenset[str],
 ) -> frozenset[str]:
+    """Narrow ``current_abs`` to copy abilities compatible with ``e_spec``."""
     out = current_abs
     if e_spec.intra_cap is not None:
         out = out & CAPABILITY_ABILITIES.get(e_spec.intra_cap, frozenset())
@@ -1117,12 +1140,14 @@ def _synthesize_carry_graphs(
         orig_reg: str,
         next_map: dict[str, tuple[str, _StaticEdgeSpec, bool]],
     ) -> tuple[list[str], list[tuple[_StaticEdgeSpec, bool]]] | None:
+        """Reconstruct a cycle-free region and edge sequence from ``orig_reg`` to target."""
         path_regs: list[str] = [orig_reg]
         path_edges: list[tuple[_StaticEdgeSpec, bool]] = []
         cursor = orig_reg
+        max_steps = max(carry_limit + 16, 32)
         while cursor != target_region:
             step = next_map.get(cursor)
-            if step is None or len(path_regs) > carry_limit:
+            if step is None or len(path_regs) > max_steps:
                 return None
             nxt, e_spec, is_rt = step
             if nxt in path_regs:
@@ -1135,7 +1160,9 @@ def _synthesize_carry_graphs(
         return path_regs, path_edges
 
     synthesized: list[TraversalGraph] = []
-    seen_source_cap_path: set[tuple[str, str, str, tuple[str, ...]]] = set()
+    seen_source_cap_path: set[
+        tuple[str, str, str, frozenset[str] | None, str | None, tuple[str, ...]]
+    ] = set()
 
     for spec_abs, group_specs in specs_by_abs.items():
         # 1. Clean 0-1 BFS: zero ability narrowing (no swim/ladder/block/intra_cap pollution)
@@ -1146,16 +1173,21 @@ def _synthesize_carry_graphs(
             curr, hops = cq.popleft()
             if hops > clean_hops.get(curr, carry_limit + 1):
                 continue
+            curr_room = nat_map.get(curr, -1)
             for prev_reg, e_spec, is_rt in rev_adj.get(curr, ()):
                 if _edge_compatible_abilities(e_spec, spec_abs) != spec_abs:
                     continue
-                nhops = hops + (1 if is_rt else 0)
+                step_cost = (
+                    int(counts_as_carry_transition(nat_map.get(prev_reg, -1), curr_room))
+                    if is_rt else 0
+                )
+                nhops = hops + step_cost
                 if nhops > carry_limit:
                     continue
                 if nhops < clean_hops.get(prev_reg, carry_limit + 1):
                     clean_hops[prev_reg] = nhops
                     clean_next[prev_reg] = (curr, e_spec, is_rt)
-                    if is_rt:
+                    if step_cost > 0:
                         cq.append((prev_reg, nhops))
                     else:
                         cq.appendleft((prev_reg, nhops))
@@ -1169,12 +1201,17 @@ def _synthesize_carry_graphs(
             curr, hops = kq.popleft()
             if hops > compat_hops.get(curr, carry_limit + 1):
                 continue
+            curr_room = nat_map.get(curr, -1)
             cur_abs = compat_abs[curr]
             for prev_reg, e_spec, is_rt in rev_adj.get(curr, ()):
                 next_abs = _edge_compatible_abilities(e_spec, cur_abs)
                 if not next_abs:
                     continue
-                nhops = hops + (1 if is_rt else 0)
+                step_cost = (
+                    int(counts_as_carry_transition(nat_map.get(prev_reg, -1), curr_room))
+                    if is_rt else 0
+                )
+                nhops = hops + step_cost
                 if nhops > carry_limit:
                     continue
                 best_h = compat_hops.get(prev_reg, carry_limit + 1)
@@ -1182,7 +1219,7 @@ def _synthesize_carry_graphs(
                     compat_hops[prev_reg] = nhops
                     compat_abs[prev_reg] = next_abs
                     compat_next[prev_reg] = (curr, e_spec, is_rt)
-                    if is_rt:
+                    if step_cost > 0:
                         kq.append((prev_reg, nhops))
                     else:
                         kq.appendleft((prev_reg, nhops))

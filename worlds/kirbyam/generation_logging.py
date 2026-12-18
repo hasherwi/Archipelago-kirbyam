@@ -46,7 +46,8 @@ class GenerationStageLogger:
             # emit a second traceback that a reader must match against this one.
             terminal_logged = getattr(exc_val, "_kirby_terminal_logged", False)
             logger.error(
-                f"[P{self.player}] Generation stage '{self.stage_name}' failed after {elapsed:.2f}s: {exc_type.__name__}: {exc_val}",
+                f"[P{self.player}] Generation stage '{self.stage_name}' failed after {elapsed:.2f}s: "
+                f"{exc_type.__name__}: {exc_val}",
                 exc_info=None if terminal_logged else (exc_type, exc_val, exc_tb),
             )
         else:
@@ -85,6 +86,7 @@ def _rolled_option_value(value: Any) -> Any:
 
 
 def log_rolled_options(world) -> None:
+    """Emit a single-line JSON snapshot of rolled Option values before generation mutates state."""
     # The fuzzer uses this independently of the terminal rejection proof.
     # Emit before Kirby changes resolved player options for runtime generation.
     options = {
@@ -120,7 +122,7 @@ def log_generation_error(player: int, player_name: str, error: str) -> None:
 
 
 def log_regions_created(player: int, region_count: int, item_count: int) -> None:
-    """Log region and item creation."""
+    """Log created region count and fillable location count."""
     logger.info(f"[P{player}] Created {region_count} regions with {item_count} fillable locations")
 
 
@@ -157,6 +159,7 @@ GENERATION_DIAGNOSTIC = "KirbyAM generation diagnostic: "
 
 
 def log_generation_diagnostic(world, kind: str, **evidence) -> None:
+    """Emit a structured JSON generation diagnostic with rolled profile context."""
     # Emit a separate line so existing validation messages and fuzz signatures
     # remain intact. Do not infer a configuration from generic failure text.
     options = getattr(world, "options", None)
@@ -188,6 +191,7 @@ def log_terminal_rejection(world, stage: str, kind: str, **evidence) -> None:
 
 @contextmanager
 def log_option_validation_rejections(world) -> Iterator[None]:
+    """Log structured diagnostics and terminal rejection proofs on OptionError."""
     try:
         yield
     except OptionError as error:
@@ -200,6 +204,7 @@ def log_option_validation_rejections(world) -> Iterator[None]:
 
 
 def source_planning_failure(error: ValueError, kind: str, **evidence) -> ValueError:
+    """Attach structured source-planning failure metadata to *error* before re-raising."""
     # Preserve the original class, text and traceback for callers. The world
     # that owns generation adds the exact rolled options to this evidence.
     setattr(error, "_kirby_source_planning", (kind, evidence))
@@ -208,6 +213,7 @@ def source_planning_failure(error: ValueError, kind: str, **evidence) -> ValueEr
 
 @contextmanager
 def log_source_planning_failures(world) -> Iterator[None]:
+    """Emit structured diagnostics and terminal proofs for tagged source-planning ValueErrors."""
     try:
         yield
     except ValueError as error:

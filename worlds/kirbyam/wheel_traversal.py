@@ -1,10 +1,11 @@
-"""Rainbow108 closing-chain route with local and item-gated statue sources.
+"""Rainbow 108 closing-chain route with local and item-gated statue sources.
 
-The local Wheelie also has a direct native140-to-108 race witness. The
-separate carry detour uses a fresh, unoccupied108 reset. This is an explicit
+The local Wheelie also has a direct native 140-to-108 race witness. The
+separate carry detour uses a fresh, unoccupied 108 reset. This is an explicit
 single-player opportunity assumption, not every door transition or a bounded
-AI-vacancy guarantee. Native level.c318-358 rebuilds collision only for a fresh
-slot. The race itself has a Wheel emulator witness from110 arrival34,19.
+AI-vacancy guarantee. Native ``level.c`` lines 318-358 rebuild collision only
+for a fresh slot. The race itself has a Wheel emulator witness from room 110
+arrival (34, 19).
 """
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ MISSILE_PROFILE = "rainbow_wheel_race_missile"
 
 
 def wheel_graph(statue_room: bool) -> TraversalGraph:
+    """Return the compiled local or Copy-Room statue traversal graph for the Wheel race."""
     return room_traversal_graph(RACE["id"], "statues" if statue_room else "local")
 
 
@@ -42,6 +44,7 @@ assert len(HUB_SWITCH_LABELS) == 15
 
 
 def static_wheel_witness(policy: SourcePolicy, *, advanced: bool = False) -> bool:
+    """Return True if any baseline Wheel race witness succeeds under *policy*."""
     carry_limited = target_uses_standard_carry_limit(RACE, advanced=advanced, policy=policy)
     return any(
         graph_succeeds(graph, policy, graph_items(graph), False, retries=False,
@@ -58,12 +61,14 @@ def missile_graph() -> TraversalGraph:
 
 
 def missile_allowed(world: Any, policy: SourcePolicy) -> bool:
+    """Return True when the Advanced Missile carry exception may count for the Wheel race."""
     # The graph resolves the actual Bang-Bang grant and permission; an
     # unlock is not equipment and a live draw is not a fixed assignment.
     return advanced_traversal_enabled(world) and fixed_source_profile_enabled(world, MISSILE_PROFILE, policy.mode)
 
 
 def install_wheel_rules(world: Any) -> None:
+    """Attach the combined Wheel-race traversal access rule to the closing-chain exit."""
     from worlds.generic.Rules import add_rule
 
     raw = getattr(world, "_enemy_copy_ability_policy", None)

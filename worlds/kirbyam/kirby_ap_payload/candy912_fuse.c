@@ -1,3 +1,4 @@
+/* Optional Bomb Block chain fuse linking Candy 9-12 chests when seeded. */
 #include <stdint.h>
 #include "generated_rom_symbols.h"
 

@@ -15,6 +15,7 @@ BUS = "System Bus"
 
 
 def cue_for_receipt(item: object) -> int:
+    """Return sound cue ID (1=progression, 2=useful/filler, 3=trap, 0=none) for *item*."""
     # A real found check has a nonnegative location. Archipelago sends
     # precollected inventory at location -2, with no finder.
     location = getattr(item, "location", None)
@@ -26,17 +27,21 @@ def cue_for_receipt(item: object) -> int:
 
 
 class ReceiptSounds:
+    """Non-blocking, ACK-gated mailbox pump for native item-receipt sound cues."""
+
     def __init__(self) -> None:
         self.pending: deque[int] = deque()
         self.in_flight = 0
         self.supported: bool | None = None
 
     def enqueue(self, item: object) -> None:
+        """Queue the sound cue corresponding to *item* if cues are supported."""
         cue = cue_for_receipt(item)
         if cue and self.supported is not False:
             self.pending.append(cue)
 
     async def pump(self, transport: Any, *, auth_offset: int, auth: bytes, frame_addr: int) -> None:
+        """Poll native mailbox completion and dispatch the next queued sound cue if ready."""
         if not self.pending or self.supported is False:
             return
         if self.supported is None:

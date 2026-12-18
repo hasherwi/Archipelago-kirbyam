@@ -1,3 +1,14 @@
+/*
+ * Primary C runtime payload injected into the Kirby & The Amazing Mirror ROM.
+ *
+ * Regions & Memory Map:
+ * - Relocated per-region symbols and transport addresses come from generated_rom_symbols.h.
+ * - Primary payload (.text/.apinfo) lives in verified retail ROM padding; .apconfig
+ *   occupies the final 24 bytes of that window as the immutable per-seed token ABI.
+ * - Extended features (.apcolors / .aphub / art & marker slots) live in the 64 KiB
+ *   appended ROM extension (.apcolors in linker.ld).
+ * - Host-to-ROM communication uses fenced EWRAM mailboxes (no static .data/.bss).
+ */
 #include <stdint.h>
 #include "generated_rom_symbols.h"
 #include "perf_cache.h"
@@ -377,7 +388,7 @@ static const uint32_t AP_OWNED_MINOR_CHEST_SOURCE_PTRS[] = {
  * Shard changes below affect gTreasures in EWRAM; normal game save flow persists
  * them. Reset before that save requires AP history replay, not raw SRAM edits. */
 
-// Archipelago info structure (not used in this payload)
+// 16-byte per-seed authentication token stamped into .apinfo by rom.py and checked by client set_auth().
 __attribute__((section(".apinfo")))
 const unsigned char gArchipelagoInfo[16] = {0};
 
@@ -434,19 +445,19 @@ __attribute__((used, section(".apconfig.gate")))
 volatile const uint32_t gApAbilityGateMaskInitial = 0u;
 
 /*
- * Per-seed statue-specific ability mask at ROM address 0x0815F69C
- * (file offset 0x0015F69C), so each generated world can carry its exact statue
- * pool without rebuilding the shared payload.  Zero disables live statue
- * rerolls.  Nonzero masks already incorporate the statue toggle, selected
- * randomization mode, custom whitelist, and Minny option.  Volatile prevents
- * the compiler from constant-folding the default zero value.
+ * Per-seed statue-specific ability mask (canonical USA ROM address 0x0815F69C /
+ * file offset 0x0015F69C; relocated via generated_rom_symbols.h), so each
+ * generated world can carry its exact statue pool without rebuilding the shared
+ * payload. Zero disables live statue rerolls. Nonzero masks already incorporate
+ * the statue toggle, selected randomization mode, custom whitelist, and Minny
+ * option. Volatile prevents the compiler from constant-folding the default zero.
  */
 __attribute__((used, section(".apconfig.statue")))
 volatile const uint32_t gApAbilityRandomizationStatueAllowedMask = 0u;
 
 
-// Issue #35: Set the boss-defeat flag for <boss_index> (0â€“7) in the transport register.
-// This function is the intended hook target for sub_0801D948 (ROM address 0x0801D948):
+// Issue #35: Set the boss-defeat flag for <boss_index> (0-7) in the transport register.
+// Target of canonical USA sub_0801D948 (0x0801D948; relocated per region):
 //   intercept the CollectShard(var->unk218) call site, call this instead, and let AP
 //   item delivery (SHARD_N) grant the actual shard progression.
 static void ap_set_boss_defeat_flag(uint32_t boss_index) {
@@ -2915,10 +2926,10 @@ static HUB_EXT uint8_t ap_receipt_cue_gameplay_ready(void) {
 
 /* APN1: receipt 3860301 is implemented by this payload. The client checks the
  * marker before reserving the trap so an older ROM cannot strand a receipt. */
-__attribute__((used, section(".apnarcolepsyinfo")))
-const uint8_t gApNarcolepsyInfo[4] = {'A', 'P', 'N', '1'};
+__attribute__((used, section(".apsleepinfo")))
+const uint8_t gApSleepInfo[4] = {'A', 'P', 'N', '1'};
 
-#define AP_NARCOLEPSY_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 301u)
+#define AP_SLEEP_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 301u)
 #define KIRBY_ABILITY_SLEEP 11u
 #define KIRBY_ABILITY_UFO 14u
 #define KIRBY_ABILITY_MINI 23u
@@ -2928,7 +2939,7 @@ const uint8_t gApNarcolepsyInfo[4] = {'A', 'P', 'N', '1'};
 #define KIRBY_NATIVE_GROUNDED_RUN  KIRBY_FN_KIRBY_GROUNDED_RUN_THUMB
 #define KIRBY_NATIVE_UFO_HOVER KIRBY_FN_KIRBY_UFO_HOVER_THUMB
 
-static HUB_EXT uint8_t ap_trap_narcolepsy(void) {
+static HUB_EXT uint8_t ap_trap_sleep(void) {
     uint32_t kirby = KIRBY_STRUCTS_ADDR; /* Only the local, human-controlled Kirby. */
     uint8_t ability, stage;
     uint32_t state, collision;
@@ -3170,12 +3181,12 @@ HUB_EXT void ap_hub_tasks(void) {
     AP_IN_FLAG = 0u;
 }
 
-// Returns 1 if item was successfully processed, 0 if unrecognized
+// Returns 1 if item was processed, 0 if unrecognized or temporarily deferred.
 static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
     /* Only authenticated complete history may grant this access item. */
     if (ap_item_id == AP_PHONE_ITEM) return (uint8_t)ap_phone_owned();
     if (ap_item_id == AP_COPY_ROOM_ITEM) return (uint8_t)ap_copy_room_owned();
-    if (ap_item_id == AP_NARCOLEPSY_ITEM) return ap_trap_narcolepsy();
+    if (ap_item_id == AP_SLEEP_ITEM) return ap_trap_sleep();
     if (ap_item_id == AP_RANDOM_TELEPORT_ITEM) return ap_trap_random_teleport();
     // 1_UP = BASE+1
     if (ap_item_id == (KIRBY_ITEM_ID_BASE_OFFSET + 1u)) {
@@ -3490,13 +3501,12 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
     AP_DEBUG_LAST_FROM = from;
 
     // Apply the received item
-    // Returns 1 if item was recognized and processed, 0 if unrecognized.
+    // Returns 1 if processed, 0 if unrecognized or temporarily deferred (e.g. unready transient/ownership check).
     uint8_t item_was_processed = ap_apply_item(item);
 
     // Acknowledge / consume: clear flag to signal completion.
-    // We ONLY clear the flag after successfully processing a valid item.
-    // If the item was unrecognized (item_was_processed==0), the flag is NOT cleared,
-    // allowing the client to detect a protocol mismatch and retry/stall appropriately.
+    // ONLY clear the flag after processing succeeds. When item_was_processed == 0
+    // (unrecognized or deferred), leave the flag set so the client retries or times out.
     if (item_was_processed) {
         if (item == AP_RANDOM_TELEPORT_ITEM) {
             AP_RANDOM_TELEPORT_NONCE = AP_RANDOM_TELEPORT_EPOCH = 0u;

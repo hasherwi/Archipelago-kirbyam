@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, TimeoutError as FutureTimeoutError, as_completed
-from dataclasses import dataclass
 import gc
 import io
 import json
@@ -45,6 +44,7 @@ _WORKER_INITIALIZED = False
 
 
 def _init_worker() -> None:
+    """Pre-import KirbyAM world modules and portal tables once per worker process."""
     global _WORKER_INITIALIZED
     if _WORKER_INITIALIZED:
         return
@@ -64,6 +64,7 @@ _NO_ABILITY_WEIGHTS = (0, 25, 55, 85, 99, 100)
 
 
 def _is_expected_unsupported_combo(opts: dict[str, Any]) -> bool:
+    """Return True if ``opts`` hits an intentionally rejected option combination."""
     return (
         int(opts.get("goal", 0)) == 5
         and int(opts.get("ability_randomization_mode", 0)) == 2
@@ -72,6 +73,7 @@ def _is_expected_unsupported_combo(opts: dict[str, Any]) -> bool:
 
 
 def _catalog_pools() -> dict[str, list[str]]:
+    """Return categorized KirbyAM item name pools for start-inventory fuzz cases."""
     _ensure_kirbyam_import_env()
     from worlds.kirbyam.copy_room_protocol import COPY_ROOM_ITEM_LABEL
     from worlds.kirbyam.data import LocationCategory, data as kirby_data
@@ -109,6 +111,7 @@ def _catalog_pools() -> dict[str, list[str]]:
 
 
 def _sample_random_options(rng: random.Random, *, force_avoid_unsupported: bool = True) -> dict[str, Any]:
+    """Sample a randomized KirbyAM option dictionary covering ER and core logic modes."""
     goal = rng.choice(_GOALS)
     min_hp = rng.randint(1, 10)
     max_hp = rng.randint(min_hp, 10)
@@ -222,7 +225,9 @@ def build_campaign(preset: str) -> list[dict[str, Any]]:
                 opts["ability_randomization_no_ability_weight"] = 100
             else:
                 opts["ability_randomization_mode"] = rng.choice((1, 2))
-                opts["ability_randomization_no_ability_weight"] = 99 if (opts["goal"] == 5 and opts["ability_randomization_mode"] == 2) else 100
+                opts["ability_randomization_no_ability_weight"] = (
+                    99 if (opts["goal"] == 5 and opts["ability_randomization_mode"] == 2) else 100
+                )
             cases.append({
                 "id": f"cal-B3-{idx:02d}",
                 "suite": "B3_starvation",
@@ -426,6 +431,7 @@ def build_campaign(preset: str) -> list[dict[str, Any]]:
 
 
 def _world_topology(mw: Any, player: int) -> list[tuple[str, str | None]]:
+    """Return sorted ``(exit_name, connected_region_name)`` pairs for ``player``."""
     return sorted(
         (ex.name, ex.connected_region.name if ex.connected_region else None)
         for reg in mw.get_regions(player)
@@ -439,6 +445,7 @@ def _setup_multiworld_with_start_inventory(
     seed: int,
     options: list[dict[str, Any]],
 ) -> Any:
+    """Create a multiworld at ``seed``, push configured start inventory, and finish generation."""
     from Options import StartInventoryPool
     from test.general import gen_steps, setup_multiworld
     from worlds.AutoWorld import call_all
@@ -471,7 +478,7 @@ def _check_oracles(case: dict[str, Any]) -> dict[str, Any]:
     from worlds.kirbyam.area_keys import FORCED_ROUTE_KEYS, area_key_entrance_area_ids_for_world
     from worlds.kirbyam.data import format_entrance_key, format_region_label
     from worlds.kirbyam.dynamic_traversal import region_native_room_map
-    from worlds.kirbyam.options import RoomTransitionBosses, RoomTransitionRandomization
+    from worlds.kirbyam.options import RoomTransitionBosses
     from worlds.kirbyam.room_randomizer import (
         ALWAYS_FIXED_MECHANISMS,
         _portal_pool_spec,
@@ -580,10 +587,14 @@ def _check_oracles(case: dict[str, Any]) -> dict[str, Any]:
 
                 if not (prev_locs[p] <= cur_locs_by_p[p]):
                     lost = sorted(prev_locs[p] - cur_locs_by_p[p])[:5]
-                    raise AssertionError(f"Non-monotonic location reachability for P{p} at sphere {spheres}: lost {lost}")
+                    raise AssertionError(
+                        f"Non-monotonic location reachability for P{p} at sphere {spheres}: lost {lost}"
+                    )
                 if not (prev_regs[p] <= cur_regs_by_p[p]):
                     lost_r = sorted(prev_regs[p] - cur_regs_by_p[p])[:5]
-                    raise AssertionError(f"Non-monotonic region reachability for P{p} at sphere {spheres}: lost {lost_r}")
+                    raise AssertionError(
+                        f"Non-monotonic region reachability for P{p} at sphere {spheres}: lost {lost_r}"
+                    )
                 prev_locs[p] = cur_locs_by_p[p]
                 prev_regs[p] = cur_regs_by_p[p]
 
@@ -627,7 +638,10 @@ def _check_oracles(case: dict[str, Any]) -> dict[str, Any]:
             if w.room_transition_plan is not None:
                 if not verify_post_er_graph(w):
                     raise AssertionError(f"verify_post_er_graph returned False for P{p}")
-            if w.options.random_starting_mirror.value and TUTORIAL_WORLD_MAP_NAME not in set(w.options.exclude_locations.value):
+            if (
+                w.options.random_starting_mirror.value
+                and TUTORIAL_WORLD_MAP_NAME not in set(w.options.exclude_locations.value)
+            ):
                 w._verify_tutorial_hub_connection(after_plando=True)
 
         # Shared portal/region metadata for Oracles 3, 4, 5
@@ -759,9 +773,13 @@ def _check_oracles(case: dict[str, Any]) -> dict[str, Any]:
                     raise AssertionError(f"P{p} missing object_slot_index on {src_id}")
                 if sp.kind == "fuse_cannon" and src_id != arr_id:
                     sx, sy = ap.safe_landing_tiles or ap.vanilla_spawn_tiles
-                    cannon_overrides.append((sp.source_native_room, ap.vanilla_dest_native_room, sx, sy, 0))
+                    cannon_overrides.append(
+                        (sp.source_native_room, ap.vanilla_dest_native_room, sx, sy, 0)
+                    )
             if len(cannon_overrides) > AP_ROOM_RANDO_MAX_CANNON_OVERRIDES:
-                raise AssertionError(f"P{p} cannon overrides {len(cannon_overrides)} > {AP_ROOM_RANDO_MAX_CANNON_OVERRIDES}")
+                raise AssertionError(
+                    f"P{p} cannon overrides {len(cannon_overrides)} > {AP_ROOM_RANDO_MAX_CANNON_OVERRIDES}"
+                )
             packed = pack_room_rando_config(True, cannon_overrides)
             if len(packed) != 40:
                 raise AssertionError(f"P{p} pack_room_rando_config len={len(packed)}")
@@ -894,18 +912,23 @@ def _check_oracles(case: dict[str, Any]) -> dict[str, Any]:
         "ut_checked": bool(case.get("check_ut")),
         "warnings": sorted(set(warnings_list)),
         "er_modes": [mw.worlds[p].options.experimental_room_transition_randomization.value for p in mw.player_ids],
-        "hub_mirrors": [bool(mw.worlds[p].options.experimental_room_transition_hub_mirrors.value) for p in mw.player_ids],
+        "hub_mirrors": [
+            bool(mw.worlds[p].options.experimental_room_transition_hub_mirrors.value)
+            for p in mw.player_ids
+        ],
         "bosses": [mw.worlds[p].options.experimental_room_transition_bosses.value for p in mw.player_ids],
     }
 
 
 def _run_case_isolated(case: dict[str, Any], timeout_s: float = 120.0) -> dict[str, Any]:
+    """Execute ``case`` under a ``SIGALRM`` deadline and collect failures cleanly."""
     import signal
 
     class _CaseTimeout(BaseException):
-        pass
+        """Internal timeout exception raised when a fuzz case exceeds ``timeout_s``."""
 
     def _alarm_handler(_signum: int, _frame: Any) -> None:
+        """Raise ``_CaseTimeout`` when the per-case alarm fires."""
         raise _CaseTimeout(f"Exceeded per-case timeout of {timeout_s}s")
 
     prev_handler = signal.signal(signal.SIGALRM, _alarm_handler)
@@ -933,6 +956,7 @@ def _run_case_isolated(case: dict[str, Any], timeout_s: float = 120.0) -> dict[s
 
 
 def _build_summary(results: list[dict[str, Any]], wall_s: float) -> dict[str, Any]:
+    """Aggregate fuzz run metrics, timing percentiles, and failing cases."""
     status_counts = Counter(r["status"] for r in results)
     by_suite: dict[str, Counter[str]] = defaultdict(Counter)
     by_er_mode: dict[str, Counter[str]] = defaultdict(Counter)
@@ -1000,12 +1024,18 @@ def _build_summary(results: list[dict[str, Any]], wall_s: float) -> dict[str, An
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse CLI arguments for the room transition fuzzer."""
     parser = argparse.ArgumentParser(description="Massive logic fuzzer for KirbyAM room transition randomization.")
     parser.add_argument("--preset", choices=("calibration", "massive"), default="calibration")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--limit", type=int, default=0, help="Optional max cases from campaign.")
-    parser.add_argument("--batch-size", type=int, default=0, help="Optional max remaining cases to run in this invocation.")
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=0,
+        help="Optional max remaining cases to run in this invocation.",
+    )
     parser.add_argument(
         "--case-ids",
         type=str,
@@ -1022,6 +1052,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for running presets or single reproducer seeds."""
     args = _parse_args(argv)
 
     if args.repro_json is not None or args.seed is not None:
@@ -1128,9 +1159,10 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     elif completed % 40 == 0 or completed == len(pending_cases):
                         fails = sum(1 for r in results if r["status"] not in ("PASS", "PASS_EXPECTED_REJECT"))
+                        elapsed = time.perf_counter() - t_wall0
                         print(
-                            f"[{completed}/{len(pending_cases)}] total_done={len(results)} elapsed={time.perf_counter() - t_wall0:.1f}s "
-                            f"failures={fails}",
+                            f"[{completed}/{len(pending_cases)}] total_done={len(results)} "
+                            f"elapsed={elapsed:.1f}s failures={fails}",
                             flush=True,
                         )
     finally:

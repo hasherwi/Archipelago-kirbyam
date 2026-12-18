@@ -1,4 +1,4 @@
-"""Versioned physical 100% contract for the USA ROM (issue #204).
+"""Versioned physical 100% contract (canonical USA defaults, relocated via RomProfile).
 
 Native percentage/AI 10000 alone cannot prove AP physical lever/switch actions.
 Keep native completion, acknowledged checks and AP item ownership independent.
@@ -17,12 +17,17 @@ FULL_COMPLETION_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("full_compl
 PHYSICAL_CHECK_SAVE_VERSION = 2
 FULL_COMPLETION_MARKER = b"APFULL02"
 PHYSICAL_SAVE_ADDRESS = DEFAULT_ROM_PROFILE.ewram_addr("world_props_saved_checks")
+# Authenticated 32-bit physical save word layout (low bits + versioned high tag):
+# - bits 0..14:  hub switch checks (_HUB_ONLY_SAVE_TAG, 15 bits)
+# - bits 15..18: lever checks (PHYSICAL_SAVE_TAG, 19 bits total)
+# - bits 19..26: 8 area-boss defeat history bits (PHYSICAL_SAVE_AREA_BOSS_TAG, 27 bits)
+# PHYSICAL_SAVE_V3_TAG covers the 27-bit mask when high bits beyond 18 are set
+# without the area-boss tag; keep the shipped read ABI until native saves rebuild.
 PHYSICAL_SAVE_TAG = 0x48400000
 PHYSICAL_SAVE_MASK = 0x7FFFF
 PHYSICAL_SAVE_V3_TAG = 0x50000000
 PHYSICAL_SAVE_V3_MASK = 0x07FFFFFF
 PHYSICAL_SAVE_AREA_BOSS_TAG = 0x58000000
-# Keep the shipped payload's read ABI until the native save reader is rebuilt.
 _HUB_ONLY_SAVE_TAG = 0x48530000
 _HUB_ONLY_SAVE_MASK = 0x7FFF
 MANIFEST: dict[str, Any] = dict(load_json_data("full_completion.json"))
@@ -111,6 +116,8 @@ def merge_acknowledged_levers(raw: bytes, auth: bytes, levers: int) -> bytes:
 
 @dataclass(frozen=True)
 class CompletionProgress:
+    """Snapshot of in-game physical completion counters read from GBA WRAM."""
+
     chests: int
     rooms: int
     switches: int
@@ -119,6 +126,7 @@ class CompletionProgress:
 
     @property
     def complete(self) -> bool:
+        """Return True when all physical chests, rooms, switches, shards, and Dark Mind are cleared."""
         return self.final_clear and (self.chests, self.rooms, self.switches, self.shards) == (
             CHEST_MASK.bit_count(), len(ROOM_INDICES), len(_SWITCH_OFFSETS), SHARD_MASK.bit_count(),
         )
@@ -130,6 +138,8 @@ def native_progress(values: list[bytes]) -> CompletionProgress | None:
         return None
     chests, shards, visits, switches, save, ai, demo = values
     state = int.from_bytes(ai, "little")
+    # Reject out-of-range save slots (>2), active demo/title-screen bits (0x70),
+    # and uninitialized/title AI states (<300) before interpreting RAM counters.
     if int.from_bytes(save, "little") > 2 or int.from_bytes(demo, "little") & 0x70 or state < 300:
         return None
     return CompletionProgress(
@@ -138,9 +148,11 @@ def native_progress(values: list[bytes]) -> CompletionProgress | None:
         sum(bool(int.from_bytes(switches[offset:offset + _SWITCH_WORD_BYTES], "little"))
             for offset in _SWITCH_OFFSETS),
         (int.from_bytes(shards, "little") & SHARD_MASK).bit_count(),
+        # Native AI states 9999 and 10000 indicate the final Dark Mind clear sequence.
         state in (9999, 10000),
     )
 
 
 def ownership_complete(item_ids: Iterable[int]) -> bool:
+    """Return True when *item_ids* includes every Shards, Levers, and HubConnections item."""
     return REQUIRED_ITEM_IDS.issubset(item_ids)

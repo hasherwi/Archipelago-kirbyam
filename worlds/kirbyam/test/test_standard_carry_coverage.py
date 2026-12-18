@@ -16,20 +16,16 @@ from ..traversal_rules import target_applies, target_uses_standard_carry_limit
 # migrated, remove only its resolved witnesses and keep the exact audit diff.
 _UNCAPPED_STOCK_WITNESSES = {
     "bomb_733_yellow": ("copy_room_statues", "stock_cupid_5_13"),
-    "metal_708_743_dead_end": ("cabbage592_statues", "central_statues"),
-    "metal_708_743_main": ("cabbage592_statues", "central_statues"),
-    "metal_708_forward": ("cabbage592_statues", "central_statues"),
-    "peg_204_62_4": ("carry",),
 }
 _ACTIVE_STOCK_CONTROLS = {
-    ("fuse_126", "rainbow_hub592_burning"),
-    ("fuse_827", "olive_hub592_burning"),
-    ("metal_141_left_forward", "central_statues"),
-    ("metal_141_right_forward", "central_statues"),
-    ("metal_205_to_209_top", "central_statues"),
-    ("metal_707_to_712", "central_statues"),
+    ("frozen_825_sound_effects", "central_statues"),
+    ("metal_228_chest", "bonkers_joint"),
+    ("metal_537_beginning_notes", "central_statues"),
+    ("metal_742_sparerib", "central_statues"),
     ("peg_149_35_18", "statues"),
-    ("peg_605_12_24", "carry"),
+    ("peg_510_7_7", "carry"),
+    ("peg_816_26_3", "carry"),
+    ("rope_316_35_5", "hub_statues"),
     ("wheel_108_chest", "statues"),
 }
 
@@ -237,21 +233,24 @@ def test_issue1090_newly_capped_metal_targets_enforce_three_transition_limit(
     assert target_uses_standard_carry_limit(row, advanced=True) is False
 
     vanilla = SourcePolicy({"mode": 0})
-    for witness, expected_max in ((local_witness, 0), (master_witness, 3)):
+    for witness, expected_max in ((local_witness, 0), (master_witness, 2), ("central_statues", 2)):
         short_graph = room_traversal_graph(target_id, witness, True)
         end, = short_graph.required_targets
-        short_owned = graph_items(short_graph) | ({"Burning Ability"} if witness == local_witness else set())
+        extra = ({"Burning Ability"} if witness == local_witness
+                 else {f"{ability} Ability" for ability in GATEABLE_ENEMY_COPY_ABILITIES}
+                 if witness == "central_statues" else set())
+        short_owned = graph_items(short_graph) | extra
         short_result = short_graph.evaluate(vanilla, short_owned, True, advanced_logic=False)
         assert short_result.reaches(end)
         assert any(
             pos.node == end and pos.carried_room_transitions <= expected_max for pos in short_result.positions
         )
 
-    statues_graph = room_traversal_graph(target_id, "central_statues", True)
-    statues_owned = graph_items(statues_graph) | {f"{ability} Ability" for ability in GATEABLE_ENEMY_COPY_ABILITIES}
-    statues_end, = statues_graph.required_targets
-    assert not statues_graph.evaluate(vanilla, statues_owned, True, advanced_logic=False).reaches(statues_end)
-    assert statues_graph.evaluate(vanilla, statues_owned, True, advanced_logic=True).reaches(statues_end)
+    long_graph = room_traversal_graph("metal_742_sparerib", "central_statues", True)
+    long_owned = graph_items(long_graph) | {f"{ability} Ability" for ability in GATEABLE_ENEMY_COPY_ABILITIES}
+    long_end, = long_graph.required_targets
+    assert not long_graph.evaluate(vanilla, long_owned, True, advanced_logic=False).reaches(long_end)
+    assert long_graph.evaluate(vanilla, long_owned, True, advanced_logic=True).reaches(long_end)
 
 
 def test_issue1090_universal_and_mode_scoped_carry_limits() -> None:
@@ -291,3 +290,85 @@ def test_issue1090_universal_and_mode_scoped_carry_limits() -> None:
     with pytest.raises(ValueError, match="mutually exclusive"):
         _validate_target({**base, "enforce_standard_carry_limit": True,
                           "enforce_standard_carry_limit_modes": [0]})
+
+
+def test_hub_to_hub_transitions_do_not_count_toward_carry_limit() -> None:
+    from ..data import HUB_CARRY_ROOMS, counts_as_carry_transition
+    from ..master_source import CENTRAL_MASTER_PROFILES
+    from ..traversal import HUB_CARRY_ROOMS as TRAVERSAL_HUB_ROOMS
+
+    assert HUB_CARRY_ROOMS == TRAVERSAL_HUB_ROOMS
+    assert len(HUB_CARRY_ROOMS) == 17
+    assert counts_as_carry_transition(970, 801) is False
+    assert counts_as_carry_transition(801, 190) is False
+    assert counts_as_carry_transition(190, 140) is True
+    assert counts_as_carry_transition(401, 801) is True
+    assert counts_as_carry_transition(140, 140) is False
+
+    carrot = CENTRAL_MASTER_PROFILES["bomb_719_room13"]
+    assert carrot.enforce_carry_limit is True
+    assert carrot.carry_transitions == 2
+
+    vanilla = SourcePolicy({"mode": 0})
+    for gameplay_hops in (3, 4):
+        hub_nodes = (Node("h0", 970), Node("h1", 801), Node("h2", 190))
+        play_nodes = tuple(Node(f"r{i}", 140 + i) for i in range(gameplay_hops))
+        nodes = hub_nodes + play_nodes + (Node("goal", 140 + gameplay_hops - 1),)
+        routes = tuple(
+            Route(a.key, b.key, room_transition=True)
+            for a, b in zip(hub_nodes + play_nodes, (hub_nodes + play_nodes)[1:])
+        ) + (Route(play_nodes[-1].key, "goal", capability="peg"),)
+        graph = TraversalGraph(
+            nodes=nodes, routes=routes,
+            placements=(Placement(node="h0", source_key="BONKERS"),),
+            starts=(Position("h0"),), required_targets=frozenset({"goal"}),
+        )
+        std = graph.evaluate(vanilla, frozenset(), False, advanced_logic=False)
+        adv = graph.evaluate(vanilla, frozenset(), False, advanced_logic=True)
+        assert adv.reaches("goal")
+        assert std.reaches("goal") is (gameplay_hops == 3)
+        if gameplay_hops == 3:
+            assert {p.carried_room_transitions for p in std.positions
+                    if p.node == "goal" and p.equipped == "Hammer"} == {3}
+
+
+def test_enemy_to_hub_detour_counts_entry_and_exit_but_not_hub_to_hub() -> None:
+    vanilla = SourcePolicy({"mode": 0})
+    for trailing_play_rooms in (2, 3):
+        prefix = (Node("r0", 401), Node("h1", 801), Node("h2", 190))
+        play = tuple(Node(f"p{i}", 140 + i) for i in range(trailing_play_rooms))
+        nodes = prefix + play + (Node("goal", 140 + trailing_play_rooms - 1),)
+        routes = tuple(
+            Route(a.key, b.key, room_transition=True)
+            for a, b in zip(prefix + play, (prefix + play)[1:])
+        ) + (Route(play[-1].key, "goal", capability="peg"),)
+        graph = TraversalGraph(
+            nodes=nodes, routes=routes,
+            placements=(Placement(node="r0", source_key="BONKERS"),),
+            starts=(Position("r0"),), required_targets=frozenset({"goal"}),
+        )
+        std = graph.evaluate(vanilla, frozenset(), False, advanced_logic=False)
+        adv = graph.evaluate(vanilla, frozenset(), False, advanced_logic=True)
+        assert adv.reaches("goal")
+        # 401->801 (1) + 801->190 (0) + 190->p0 (1) + ... = 1 + trailing_play_rooms
+        assert std.reaches("goal") is (trailing_play_rooms == 2)
+        if trailing_play_rooms == 2:
+            assert {p.carried_room_transitions for p in std.positions
+                    if p.node == "goal" and p.equipped == "Hammer"} == {3}
+
+
+def test_mini_still_stripped_on_hub_to_hub_transition() -> None:
+    graph = TraversalGraph(
+        nodes=(Node("h1", 801), Node("h2", 190), Node("goal", 190)),
+        routes=(
+            Route("h1", "h2", room_transition=True),
+            Route("h2", "goal", capability="mini_corridor"),
+        ),
+        placements=(),
+        starts=(Position("h1", "Mini"),),
+        required_targets=frozenset({"goal"}),
+    )
+    for adv in (False, True):
+        res = graph.evaluate(SourcePolicy({"mode": 0}), frozenset(), False, advanced_logic=adv)
+        assert not res.reaches("goal")
+        assert Position("h2", "Normal") in res.positions

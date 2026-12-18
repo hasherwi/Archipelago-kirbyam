@@ -43,7 +43,7 @@
       "reward_art_config": "0x0900F000",
       "room_rando_config": "0x0900FF90",
       "visit_room_art_config": "0x0900FFBC",
-      "narcolepsy_info": "0x0900FFC0",
+      "sleep_info": "0x0900FFC0",
       "random_teleport_info": "0x0900FFC4",
       "phone_config": "0x0900FFC8",
       "phone_config_enabled": "0x0900FFD0",

@@ -27,6 +27,7 @@ def rom_auth_token_offset(ctx: Any = None) -> int:
 
 
 def copy_room_slot_version(slot: dict[str, Any]) -> int:
+    """Validate and return the required Copy Room protocol version from *slot*."""
     version = slot.get("copy_ability_room_protocol_version")
     if type(version) is not int or version != COPY_ROOM_PROTOCOL_VERSION:
         raise ValueError("unsupported Copy Ability Room protocol; regenerate seed and patch")
@@ -37,6 +38,8 @@ def copy_room_slot_version(slot: dict[str, Any]) -> int:
 
 @dataclass(frozen=True)
 class CopyRoomSnapshot:
+    """Fenced snapshot of native Copy Room ownership and dirty state from WRAM."""
+
     epoch: int
     slot: int
     owned: bool
@@ -44,6 +47,7 @@ class CopyRoomSnapshot:
 
 
 def decode_copy_room_snapshot(raw: bytes, fence: bytes) -> CopyRoomSnapshot | None:
+    """Decode and fence-validate a 36-byte Copy Room context read against a 12-byte fence."""
     if len(raw) != 36 or len(fence) != 12 or raw[:12] != fence:
         return None
     epoch, serial, slot, dirty, loaded_slot, task, owned, cookie, _retry = (

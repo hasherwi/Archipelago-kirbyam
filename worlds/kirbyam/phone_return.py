@@ -7,6 +7,8 @@ from .data import data, load_json_data
 
 
 class PhoneReturn(NamedTuple):
+    """Validated Central Circle floor destination and eligible Normal-return source compartments."""
+
     destination: str
     sources: tuple[str, ...]
 
@@ -16,6 +18,7 @@ def _room_id(value: object) -> bool:
 
 
 def compile_phone_return(raw: object) -> PhoneReturn:
+    """Validate schema-1 ``phone_return.json`` and build a ``PhoneReturn`` contract."""
     if (not isinstance(raw, dict) or type(raw.get("schema")) is not int or raw["schema"] != 1
             or set(raw) != {"schema", "destination_region", "destination_native_room",
                             "room_flag_disallows_return", "encounter_rooms_not_modeled",
@@ -56,4 +59,5 @@ def compile_phone_return(raw: object) -> PhoneReturn:
 
 @lru_cache(maxsize=1)
 def phone_return() -> PhoneReturn:
+    """Load and cache the validated ``data/phone_return.json`` return contract."""
     return compile_phone_return(load_json_data("phone_return.json"))

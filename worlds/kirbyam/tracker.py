@@ -62,6 +62,9 @@ SLOT_OPTION_NAMES = (
     "minimum_health",
     "maximum_health",
     "death_link",
+    "damage_link",
+    "energy_link",
+    "knockback_link",
     *ENEMY_SOURCE_OPTION_NAMES,
     "ability_randomization_statues",
     "room_sanity",
@@ -84,9 +87,13 @@ _ROOM_TRANSITION_OPTION_NAMES = (
 )
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
+# Retained optional for schema-3 seeds generated before these options were added.
 _OPTIONAL_TRACKER_OPTIONS = {
     "random_starting_abilities",
     "retain_ability_on_hit",
+    "damage_link",
+    "energy_link",
+    "knockback_link",
     *_ROOM_TRANSITION_OPTION_NAMES,
 }
 # Only options that also appear as the same setting in the public slot. Resolved
@@ -122,6 +129,7 @@ def validate_tracker_option_binding(
     slot_data: Mapping[str, object], options: Mapping[str, object], *, active_ids: Set[int] | None = None,
 ) -> None:
     """Keep the live client and Tracker bound to the same generated graph."""
+    # active_ids is retained for external caller signature compatibility.
     validate_tracker_goal_binding(slot_data, options)
     for name in _MIRRORED_GRAPH_OPTIONS:
         if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
@@ -167,6 +175,7 @@ def validate_seed_start_contract(slot_data: Mapping[str, object],
 
 
 def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
+    """Validate ``slot_data['tracker']`` schema, option bindings, policy, and start contract."""
     tracker = slot_data.get("tracker")
     if (not isinstance(tracker, dict)
             or type(version := tracker.get("version")) is not int or version != TRACKER_SCHEMA_VERSION):
@@ -209,14 +218,17 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         if (not options["ability_gating"] or not set(selected) <= gateable_items
                 or any(type(inventory.get(name)) is not int or inventory[name] != 1 for name in selected)):
             raise ValueError("Kirby tracker random starting unlocks do not match the seed's starting inventory.")
-    if options["random_starting_mirror"] and tracker.get("starting_mirror_tutorial_item") not in starting_mirror_candidates(
-        bool(options["area_keys"]),
-        hub_mirrors_shuffled=(
+    if options["random_starting_mirror"]:
+        hub_mirrors_shuffled = (
             bool(options.get("experimental_room_transition_randomization", 0))
             and bool(options.get("experimental_room_transition_hub_mirrors", False))
-        ),
-    ):
-        raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
+        )
+        valid_tutorial_items = starting_mirror_candidates(
+            bool(options["area_keys"]),
+            hub_mirrors_shuffled=hub_mirrors_shuffled,
+        )
+        if tracker.get("starting_mirror_tutorial_item") not in valid_tutorial_items:
+            raise ValueError("Missing or invalid Kirby tracker tutorial Hub Connection.")
     raw_plan = slot_data.get("room_transitions")
     if raw_plan is None:
         raw_plan = tracker.get("room_transitions")
@@ -231,6 +243,7 @@ def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:
 
 
 def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[str, Any]:
+    """Serialize rolled options, resolved starting grants, and precollected items for UT."""
     # Keep resolved Option values separate from client fields, and encode
     # sets in a stable JSON form without changing their generation semantics.
     options = {}
@@ -253,6 +266,7 @@ def export_tracker_data(world: "KirbyAmWorld", items: Iterable[Item]) -> dict[st
 
 
 def restore_tracker_data(world: "KirbyAmWorld", slot_data: dict[str, Any]) -> None:
+    """Rehydrate *world* options and resolved starting state from *slot_data* without RNG."""
     tracker = validate_tracker_data(slot_data)
     world._random_starting_ability_items = tuple(tracker.get("random_starting_ability_items", ()))
     for name, option_type in KirbyAmOptions.type_hints.items():

@@ -1,4 +1,5 @@
 -- KirbyAM adaptation of Zunawe/bhc-substitutes at 8954261f63f8032893b3a9a28a049a718ee480fc.
+-- Protocol: newline-delimited JSON batches with base64 memory payloads over 127.0.0.1 ports 43055..43059.
 -- See README.md for provenance, changes and acceptance limits.
 --[[
 This is a beta version of a connector script that will allow mGBA to
@@ -360,6 +361,7 @@ function tick()
                 ["IWRAM"] = emu.memory.iwram,
                 ["VRAM"] = emu.memory.vram,
                 ["OAM"] = emu.memory.oam,
+                -- BizHawk exposes GBA's 256 KiB on-board WRAM as "Combined WRAM"; map it to mGBA's emu.memory.wram.
                 ["Combined WRAM"] = emu.memory.wram,
                 ["System Bus"] = emu,
                 -- ["SRAM"] = emu.memory.cart0,

@@ -602,7 +602,7 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     assert receipt_visuals.VISUAL_ROM_OFFSET == p.extension_offset("receipt_visual_info")
     assert receipt_visuals.VISUAL_MAILBOX == p.transport_addr("visual_mailbox")
     assert receipt_visuals.AREA_KEY_ART_HEADER_OFFSET == p.extension_offset("area_key_art_table")
-    assert receipts.NARCOLEPSY_ROM_MARKER_OFFSET == p.extension_offset("narcolepsy_info")
+    assert receipts.SLEEP_ROM_MARKER_OFFSET == p.extension_offset("sleep_info")
 
     assert retain_ability.RETAIN_ABILITY_CONFIG_ROM_OFFSET == p.extension_offset(
         "retain_ability_config"
@@ -753,6 +753,10 @@ def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> N
     runtime_modules = (
         "area_boss_goal.py",
         "client.py",
+        "client_commands.py",
+        "client_delivery.py",
+        "client_polling.py",
+        "client_state.py",
         "completion.py",
         "conditional_routes.py",
         "copy_room_protocol.py",
@@ -787,3 +791,46 @@ def test_no_hardcoded_regional_addresses_in_parameterized_runtime_modules() -> N
                 if in_bus and value not in allowed_bus_bounds:
                     offenders.append(f"{rel}:{node.lineno}: 0x{value:08X}")
     assert not offenders, "Hardcoded regional addresses found in runtime modules:\n" + "\n".join(offenders)
+
+
+def test_rom_profile_extension_bounds_reads_and_minor_chest_translation() -> None:
+    from dataclasses import replace
+
+    default = rom_profile.DEFAULT_ROM_PROFILE
+    canon_offset = next(iter(rom_profile._canonical_minor_chest_offset_set()))
+    for region in rom_profile.available_rom_profiles():
+        profile = rom_profile.load_rom_profile(region)
+        bounds = profile.extension_slot_bounds()
+        ordered = sorted(bounds.values(), key=lambda entry: entry.start_addr)
+        assert ordered[0].start_addr >= profile.linker.extension_addr
+        assert ordered[-1].end_addr == profile.linker.extension_addr + profile.linker.extension_limit
+        for prev, curr in zip(ordered, ordered[1:]):
+            assert prev.capacity > 0
+            assert prev.end_addr == curr.start_addr
+            assert prev.end_offset == curr.start_offset
+        assert profile.extension_slot_capacity("collectible_art_table") == bounds["collectible_art_table"].capacity
+
+        assert profile.room_props_doors_idx_read(3) == (profile.room_props_offset + 3 * 0x28 + 0x24, 2, "ROM")
+        assert profile.auth_token_read() == (profile.linker.auth_token_offset, 16, "ROM")
+        assert profile.health_config_read() == (profile.linker.health_config_offset, 4, "ROM")
+        assert profile.extension_read("phone_config", 12) == (profile.extension_offset("phone_config"), 12, "ROM")
+
+        regional = profile.minor_chest_offset_to_regional(canon_offset)
+        assert regional is not None
+        assert profile.minor_chest_ptr_to_canonical(profile.linker.rom_base + regional) == canon_offset
+        assert profile.minor_chest_ptr_to_canonical(regional) == canon_offset
+        assert profile.minor_chest_ptr_to_canonical(profile.linker.rom_base + 0x100) is None
+
+    dup_linker = replace(
+        default.linker,
+        extension_slots={"a": default.linker.extension_addr, "b": default.linker.extension_addr},
+    )
+    with pytest.raises(ValueError, match="share 0x"):
+        dup_linker.extension_slot_bounds()
+
+    oob_linker = replace(
+        default.linker,
+        extension_slots={"oob": default.linker.extension_addr + default.linker.extension_limit},
+    )
+    with pytest.raises(ValueError, match="falls outside"):
+        oob_linker.extension_slot_bounds()

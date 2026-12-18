@@ -6282,3 +6282,163 @@ async def test_completely_random_ability_rng_resets_only_for_roll_policy(mock_bi
         if change in {"unlock", "ownership_drift"}:
             unlock = addr("ability_unlock_mask_runtime")
             assert unlock in writes and bool(int.from_bytes(memory[unlock], "little")) == (change == "unlock")
+
+
+def test_patched_command_processor_locations_fallback_does_not_recurse(mock_bizhawk_context):
+    from ..client import _patch_kirbyam_command_processor
+
+    calls = []
+
+    class DummyCommandProcessor:
+        def __init__(self, ctx):
+            self.ctx = ctx
+
+        def _cmd_locations(self):
+            calls.append(self.ctx.game)
+            return True
+
+        def _cmd_missing(self, *_args):
+            return True
+
+        def _cmd_toggle_text(self, *_args):
+            return True
+
+        def output(self, _text):
+            return None
+
+    patched = _patch_kirbyam_command_processor(DummyCommandProcessor)
+    proc = patched(mock_bizhawk_context)
+
+    mock_bizhawk_context.game = "Other Game"
+    assert proc._cmd_locations() is True
+
+    mock_bizhawk_context.game = KirbyAmClient.game
+    mock_bizhawk_context.slot_data = None
+    assert proc._cmd_locations() is True
+
+    mock_bizhawk_context.slot_data = {"locations": {}}
+    mock_bizhawk_context.server_locations = set()
+    assert proc._cmd_locations() is True
+    assert calls == ["Other Game", KirbyAmClient.game, KirbyAmClient.game]
+
+
+@pytest.mark.asyncio
+async def test_connected_resets_goal_reported_and_goal_displays_after_send(mock_bizhawk_context):
+    from NetUtils import ClientStatus
+
+    client = KirbyAmClient()
+    client.initialize_client()
+    mock_bizhawk_context.slot_data.update(goal=0)
+    mock_bizhawk_context.finished_game = False
+
+    with patch.object(client, "_native_goal_signal_active", AsyncMock(return_value=True)), \
+         patch.object(client, "_display_client_message", AsyncMock()) as display, \
+         patch.object(mock_bizhawk_context, "send_msgs", AsyncMock(side_effect=RuntimeError("socket lost"))):
+        with pytest.raises(RuntimeError, match="socket lost"):
+            await client._maybe_report_goal(mock_bizhawk_context)
+    display.assert_not_awaited()
+    assert mock_bizhawk_context.finished_game is False
+    assert client._goal_reported is False
+
+    with patch.object(client, "_native_goal_signal_active", AsyncMock(return_value=True)), \
+         patch.object(client, "_display_client_message", AsyncMock()) as display, \
+         patch.object(mock_bizhawk_context, "send_msgs", AsyncMock()) as send_msgs:
+        await client._maybe_report_goal(mock_bizhawk_context)
+    send_msgs.assert_awaited_once_with([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+    display.assert_awaited_once_with(mock_bizhawk_context, "Goal complete")
+    assert client._goal_reported is True
+
+    mock_bizhawk_context.finished_game = False
+    client.on_package(mock_bizhawk_context, "Connected", {})
+    assert client._goal_reported is False
+    assert client._native_goal_signal_seen is False
+
+    with patch.object(client, "_native_goal_signal_active", AsyncMock(return_value=True)), \
+         patch.object(client, "_display_client_message", AsyncMock()) as display, \
+         patch.object(mock_bizhawk_context, "send_msgs", AsyncMock()) as send_msgs:
+        await client._maybe_report_goal(mock_bizhawk_context)
+    send_msgs.assert_awaited_once()
+    assert client._goal_reported is True
+
+
+def test_client_state_descriptors_sync_and_reset_baselines():
+    client = KirbyAmClient()
+    client.initialize_client()
+
+    client._delivered_item_index = 4
+    client._last_native_room_id = 0x0123
+    client._goal_reported = True
+    client._incoming_death_link_pending = True
+    client._last_transition_event_counter = 9
+
+    assert client._delivery.delivered_item_index == 4
+    assert client._poll.last_native_room_id == 0x0123
+    assert client._session.goal_reported is True
+
+    client._reset_reconnect_transient_state()
+    assert client._delivered_item_index == 4
+    assert client._last_native_room_id is None
+    assert client._goal_reported is True
+    assert client._incoming_death_link_pending is True
+    assert client._last_transition_event_counter == 9
+
+
+def test_client_polling_bitfield_reconcile_and_event_ring_helpers():
+    from .. import client_polling
+
+    by_bit = {0: [10], 2: [20, 21], 3: [30]}
+    decoded = client_polling.decode_bitfield_locations(0b0101, by_bit, active_location_ids={10, 21})
+    assert decoded == {10, 21}
+
+    first = client_polling.reconcile_polled_locations({10, 21}, {10}, None)
+    assert first.missing == (21,)
+    assert first.acknowledged == (10,)
+    assert first.log_event == "resend"
+
+    same = client_polling.reconcile_polled_locations({10, 21}, {10}, first.next_log)
+    assert same.missing == (21,)
+    assert same.log_event is None
+
+    dedupe = client_polling.reconcile_polled_locations({10, 21}, {10, 21}, first.next_log)
+    assert dedupe.missing == ()
+    assert dedupe.log_event == "dedupe"
+
+    cleared = client_polling.reconcile_polled_locations(set(), {10, 21}, dedupe.next_log)
+    assert cleared.next_log is None
+    assert cleared.log_event is None
+
+    w_base = client_polling.compute_event_ring_window(
+        None, 5, 16, replay_on_baseline=True, replay_on_regression=True
+    )
+    assert list(w_base.sequences) == [0, 1, 2, 3, 4]
+    w_drop = client_polling.compute_event_ring_window(
+        2, 20, 16, replay_on_baseline=True, replay_on_regression=True
+    )
+    assert w_drop.dropped == 2
+    assert list(w_drop.sequences) == list(range(4, 20))
+
+    w_inc_base = client_polling.compute_event_ring_window(
+        None, 4, 8, replay_on_baseline=False, replay_on_regression=False, inclusive_start=True
+    )
+    assert w_inc_base.rebaselined and not list(w_inc_base.sequences)
+    w_inc = client_polling.compute_event_ring_window(
+        1, 12, 8, replay_on_baseline=False, replay_on_regression=False, inclusive_start=True
+    )
+    assert w_inc.dropped == 3
+    assert list(w_inc.sequences) == list(range(5, 13))
+
+
+def test_validate_base_abi_accepts_expected_and_rejects_tampered_marker():
+    from .. import rom as kirby_rom
+    from ..rom_profile import DEFAULT_ROM_PROFILE
+
+    buf = bytearray(0x01010000)
+    spec = kirby_rom._BASE_ABI_CHECKS["area_boss_goal"]
+    off = spec.offset_for_profile(DEFAULT_ROM_PROFILE)
+    buf[off:off + len(spec.expected)] = spec.expected
+    assert kirby_rom._validate_base_abi(bytes(buf), "area_boss_goal") == bytes(buf)
+
+    buf[off] ^= 0xFF
+    with pytest.raises(ValueError, match="Area Boss goal config marker"):
+        kirby_rom._validate_base_abi(bytes(buf), "area_boss_goal")
+

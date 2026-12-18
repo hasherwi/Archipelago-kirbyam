@@ -5,12 +5,11 @@ from collections import defaultdict, deque
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Iterable, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from BaseClasses import CollectionState, Entrance, EntranceType, Region
 from entrance_rando import (
     ERPlacementState,
-    EntranceRandomizationError,
     disconnect_entrance_for_randomization,
     randomize_entrances,
 )
@@ -21,7 +20,6 @@ from .options import (
     RoomTransitionRandomization,
 )
 from .starting_mirror import (
-    CENTRAL_CIRCLE,
     STARTING_MIRROR_ENTRANCE,
     STARTING_MIRROR_ITEM,
     TUTORIAL_WORLD_MAP_NAME,
@@ -84,6 +82,7 @@ def _post_er_gated_location_labels() -> frozenset[str]:
         for row in _effective_targets()
         if row.get("location") and row["location"] in data.locations
     )
+
 
 # Mechanisms that are never shuffled regardless of user options.
 ALWAYS_FIXED_MECHANISMS = frozenset({
@@ -148,6 +147,7 @@ class RoomTransitionPlan:
     entrance_pairs: tuple[tuple[str, str], ...]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this transition plan to a JSON-compatible dictionary."""
         return {
             "schema": 1,
             "mode": self.mode,
@@ -162,6 +162,7 @@ class RoomTransitionPlan:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "RoomTransitionPlan":
+        """Reconstruct a ``RoomTransitionPlan`` from a serialized dictionary."""
         return cls(
             mode=str(raw["mode"]),
             coupled=bool(raw["coupled"]),
@@ -176,7 +177,9 @@ class RoomTransitionPlan:
 
 @lru_cache(maxsize=1)
 def load_transition_portals() -> tuple[PortalDef, ...]:
+    """Load all verified transition portal definitions from ``transition_portals.json``."""
     raw = load_json_data("transition_portals.json")
+    assert isinstance(raw, dict)
     portals: list[PortalDef] = []
     for p in raw["portals"]:
         pos = p.get("object_position_pixels")
@@ -215,6 +218,7 @@ def load_transition_portals() -> tuple[PortalDef, ...]:
 
 @lru_cache(maxsize=1)
 def portals_by_id() -> dict[str, PortalDef]:
+    """Return mapping from portal ID string to ``PortalDef``."""
     return {p.portal_id: p for p in load_transition_portals()}
 
 
@@ -260,10 +264,10 @@ def _resolve_region(
     world: "KirbyAmWorld | None" = None,
 ) -> Region:
     """Resolve an internal region key or formatted label to its AP Region."""
-    by_key = getattr(world, "_regions_by_key", None) if world is not None else None
+    by_key: dict[str, Region] | None = getattr(world, "_regions_by_key", None) if world is not None else None
     if isinstance(by_key, dict) and region_key in by_key:
         return by_key[region_key]
-    by_name = getattr(world, "_regions_by_name", None) if world is not None else None
+    by_name: dict[str, Region] | None = getattr(world, "_regions_by_name", None) if world is not None else None
     formatted = format_region_label(region_key)
     if isinstance(by_name, dict):
         if region_key in by_name:
@@ -289,6 +293,7 @@ def _portal_pool_spec(
     warp_stars: bool,
     cannons: bool,
 ) -> tuple[EntranceType, int] | None:
+    """Determine the Archipelago entrance type and shuffle group for *portal*, or None if fixed."""
     mech = portal.mechanism
     if mech in ALWAYS_FIXED_MECHANISMS or mech not in SHUFFLEABLE_MECHANISMS:
         return None
@@ -320,11 +325,14 @@ def _portal_pool_spec(
 
 @dataclass(frozen=True)
 class _TargetMeta:
+    """Metadata linking a shuffled target socket back to its arrival portal."""
+
     arrival_portal_id: str
     dest_region_name: str
 
 
 def _mode_and_boss_labels(world: "KirbyAmWorld") -> tuple[str, bool, str]:
+    """Return ``(mode_name, coupled, boss_mode_name)`` from *world* options."""
     mode_val = world.options.experimental_room_transition_randomization.value
     if mode_val == RoomTransitionRandomization.option_coupled:
         mode_name = "coupled"
@@ -558,6 +566,7 @@ def randomize_room_transitions(
         placed_exits: list[Entrance],
         paired_targets: list[Entrance],
     ) -> bool:
+        """Record connected exit -> target pairs for arrival portal resolution."""
         changed = False
         # Record exit -> target pairs for arrival portal resolution.
         # ERPlacementState._connect_one_way pops target from target_region and connects exit -> target_region.
@@ -774,6 +783,7 @@ def _is_rainbow_sphere0_target_eligible(
     target_by_primary_exit: dict[Entrance, Entrance],
     er_exits: list[Entrance],
 ) -> bool:
+    """Return True if ``target_t`` can safely extend the Sphere-0 Rainbow Route cluster."""
     if target_t.randomization_group not in TARGET_GROUP_LOOKUP.get(exit_e.randomization_group, ()):
         return False
     dest_name = target_meta[target_t].dest_region_name
@@ -885,6 +895,7 @@ def _seed_sphere0_rainbow_route(
     post_er_gated = _post_er_gated_location_labels()
 
     def _expand_from(seed_item: str, preferred_first_exit: Entrance | None) -> None:
+        """Greedily link up to four Rainbow Route exits reachable with ``seed_item``."""
         for hop in range(4):
             state, reachable, open_count, keyed_gates = _sphere0_reachable_with_area_keys(
                 world,
@@ -906,8 +917,12 @@ def _seed_sphere0_rainbow_route(
                     ex for ex in er_exits
                     if ex.parent_region is not None
                     and ex.parent_region in reachable
-                    and key_by_name.get(ex.parent_region.name, ex.parent_region.name).startswith("REGION_RAINBOW_ROUTE/")
-                    and not key_by_name.get(ex.parent_region.name, ex.parent_region.name).startswith("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE")
+                    and key_by_name.get(
+                        ex.parent_region.name, ex.parent_region.name
+                    ).startswith("REGION_RAINBOW_ROUTE/")
+                    and not key_by_name.get(
+                        ex.parent_region.name, ex.parent_region.name
+                    ).startswith("REGION_RAINBOW_ROUTE/ROOM_1_CENTRAL_CIRCLE")
                     and (
                         (ka := keyed_gates.get(ex.name)) is None
                         or state.has(AREA_KEY_LABEL_BY_AREA_ID[ka], player)
@@ -943,7 +958,11 @@ def _seed_sphere0_rainbow_route(
                         and loc.access_rule(state)
                     )
                     # Estimate passive expansion through unshuffled local edges & remaining ER exits.
-                    more_exits = sum(1 for e in dest_reg.exits if e in ex_set and e is not primary_exit_by_target.get(tgt))
+                    more_exits = sum(
+                        1
+                        for e in dest_reg.exits
+                        if e in ex_set and e is not primary_exit_by_target.get(tgt)
+                    )
                     unshuffled_checks = 0
                     for sub_ex in dest_reg.exits:
                         key_area_id = keyed_gates.get(sub_ex.name)
@@ -996,6 +1015,7 @@ def _seed_sphere0_rainbow_route(
 
 
 def _find_exit(region: Region, entrance_name: str) -> Entrance:
+    """Return the exit named ``entrance_name`` inside ``region`` or raise KeyError."""
     for ex in region.exits:
         if ex.name == entrance_name:
             return ex
@@ -1003,7 +1023,7 @@ def _find_exit(region: Region, entrance_name: str) -> Entrance:
 
 
 def quick_pre_check_er_graph(world: "KirbyAmWorld") -> bool:
-    """Fast pre-check before heavy dynamic traversal synthesis: rejects structurally trapped rooms or <3 Sphere-0 checks."""
+    """Fast pre-check before traversal synthesis: reject trapped rooms or <3 Sphere-0 checks."""
     # 1. Structural connectivity check (ignoring rules): under full accessibility, every
     # location's parent_region must be reachable via connected exits from Menu.
     if world.options.accessibility.value != world.options.accessibility.option_minimal:

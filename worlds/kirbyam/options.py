@@ -1,6 +1,9 @@
 """
 Option definitions for Kirby & The Amazing Mirror
 """
+# NOTE FOR MAINTAINERS: Archipelago renders every Option subclass ``__doc__``
+# verbatim into generated YAML templates and WebHost UI, and tests assert exact
+# substrings on those strings. Put developer notes in ``#`` comments instead.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Self, cast
@@ -62,6 +65,7 @@ class Goal(Choice):
 
     @classmethod
     def get_option_name(cls, value: int) -> str:
+        """Return display names for multi-word goal modes."""
         if value == cls.option_full_completion:
             return "100% Game Completion"
         if value == cls.option_defeat_area_boss_count:
@@ -104,6 +108,7 @@ class ConfiguredAreaBoss(Choice):
 
     @classmethod
     def from_text(cls, text: str) -> Self:
+        """Parse option text and record whether literal ``random`` was requested."""
         # Keep Archipelago's ordinary draw and seed behavior. Only remember
         # whether the result came from the literal 'random' option.
         choice = cast(Self, super().from_text(text))
@@ -192,6 +197,7 @@ class AbilityRandomizationMode(Choice):
     option_off = 0
     option_shuffled = 1
     option_completely_random = 2
+    # Hidden from YAML weight tables while still directly selectable by name.
     template_excluded_choices = frozenset({"completely_random"})
 
 
@@ -338,11 +344,12 @@ class ExcludeTrapTypes(OptionSet):
     remain, eligible slots get ordinary filler instead, even with Trap Fill Percentage at 100.
 
     Traps which can be excluded are: Bomb Trap, Random Teleport Trap, Hub Teleport Trap,
-    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Narcolepsy Trap.
+    Life Wipeout Trap, Health Down Trap, Life Down Trap, Battery Drain Trap, Sleep Trap.
 
-    Formatting to exclude traps ["Bomb Trap", "Narcolepsy Trap"]
+    Formatting to exclude traps ["Bomb Trap", "Sleep Trap"]
     """
     display_name = "Exclude Trap Types"
+    # Keep trap labels above in sync with data/items.json trap definitions.
     valid_keys = kirby_data.available_trap_item_labels
 
     def __init__(self, value: Iterable[object], random_str: str | None = None) -> None:
@@ -437,7 +444,7 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     If you start from the generated weighted template, replace the entire
     `starting_kirby_color` weight mapping with that one line.
 
-    Set to `random_color_per_room` to randomize Kirby's color everytime you enter a new room.
+    Set to `random_color_per_room` to randomize Kirby's color every time you enter a new room.
     """
         % kirby_color_names_for_docs()
     )
@@ -488,8 +495,9 @@ class AdvancedLogic(Toggle):
     """Off by default. When enabled, generation can require these verified routes:
     - Using Crash or Magic to clear an obstacle.
     - Copying an ability from an enemy projectile, including boss and miniboss projectiles.
-    - Carrying a needed ability through more than three room transitions, regardless of
-      ability randomization mode, where the route has been verified and modeled.
+    - Carrying a needed ability through more than three room transitions (not counting
+      hub-to-hub transitions), regardless of ability randomization mode, where the route
+      has been verified and modeled.
     - Specific exceptions, such as using Missile for the Wheel Race and its lower chest
       when its alternate route is supported by your settings.
 
@@ -502,7 +510,42 @@ class AdvancedLogic(Toggle):
 
 
 class KirbyAmDeathLink(DeathLink):
+    # Copy Archipelago's canonical DeathLink docstring verbatim (tested by template tests).
     __doc__ = DeathLink.__doc__
+
+
+class DamageLink(Toggle):
+    """Enable Damage Link using Archipelago's SharedDamage protocol.
+
+    Taking damage broadcasts damage points to linked slots, and incoming SharedDamage
+    packets reduce Kirby's HP (clamped at 1 HP so incoming Damage Link never directly
+    kills Kirby or chains into DeathLink). Can also be toggled at runtime with `/damagelink`.
+    """
+    display_name = "Damage Link"
+    default = 0
+
+
+class EnergyLink(Toggle):
+    """Enable Energy Link wired to Kirby's cell phone battery.
+
+    Shares energy with your team's `EnergyLink{team}` pool (500 MJ per battery charge,
+    25% deposit tax). Automatically deposits excess battery charges above 3, automatically
+    recharges an empty battery once Phone a Friend is owned, and supports `/battery`
+    and `/energylink` client commands.
+    """
+    display_name = "Energy Link"
+    default = 0
+
+
+class KnockbackLink(Toggle):
+    """Enable Knockback Link using Archipelago's KnockbackLink protocol.
+
+    Taking knockback broadcasts a directional impulse to linked slots, and incoming
+    KnockbackLink packets apply a safe directional knockback to Kirby without dealing
+    damage or dropping Copy Abilities. Can also be toggled at runtime with `/knockbacklink`.
+    """
+    display_name = "Knockback Link"
+    default = 0
 
 
 class RandomStartingMirror(DefaultOnToggle):
@@ -579,6 +622,8 @@ class RoomTransitionCannons(Toggle):
 
 @dataclass
 class KirbyAmOptions(PerGameCommonOptions):
+    """Player configuration schema for Kirby & The Amazing Mirror."""
+
     goal: Goal
 
     require_dark_mind: RequireDarkMind
@@ -647,6 +692,12 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     death_link: KirbyAmDeathLink
 
+    damage_link: DamageLink
+
+    energy_link: EnergyLink
+
+    knockback_link: KnockbackLink
+
 
 def require_supported_goal(value: object) -> int:
     """Keep invalid or retired modes from reaching rule or slot generation."""
@@ -667,6 +718,7 @@ def validate_generation_options(options: KirbyAmOptions, player_name: str) -> No
             "required Mustard Mountain Map. Lower No Ability Weight below 100, choose a different "
             "ability randomization mode, or choose a different goal."
         )
+        # Signals generation_logging.log_option_validation_rejections to emit TERMINAL_REJECTION.
         setattr(error, "_kirby_unsupported_options", True)
         raise error
 
@@ -700,7 +752,6 @@ OPTION_GROUPS = [
         ExcludeTrapTypes,
         NoExtraLives,
         EnemyHealthMultiplier,
-        KirbyAmDeathLink,
     ]),
     OptionGroup("Make the game more random", [
         RandomStartingMirror,
@@ -717,6 +768,12 @@ OPTION_GROUPS = [
         RoomTransitionBosses,
         RoomTransitionWarpStars,
         RoomTransitionCannons,
+    ]),
+    OptionGroup("Make the game more interactive", [
+        KirbyAmDeathLink,
+        DamageLink,
+        EnergyLink,
+        KnockbackLink,
     ]),
     OptionGroup("Cosmetics", [
         StartingKirbyColor,

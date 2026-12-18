@@ -20,6 +20,8 @@ def _identity(ctx):
 
 @dataclass(frozen=True, eq=False)
 class ConnectedSlot:
+    """Immutable admission snapshot binding an AP WebSocket, seed/team/slot, auth, and slot_data."""
+
     socket: Any
     identity: tuple[str, int, int]
     auth: str
@@ -27,6 +29,7 @@ class ConnectedSlot:
 
     @classmethod
     def from_context(cls, ctx):
+        """Construct a ``ConnectedSlot`` from *ctx* if socket and identity are valid, else ``None``."""
         socket = getattr(getattr(ctx, "server", None), "socket", None)
         seed, team, slot = _identity(ctx)
         auth = getattr(ctx, "auth", None)
@@ -39,6 +42,7 @@ class ConnectedSlot:
         return cls(socket, (seed, team, slot), auth, data)
 
     def current(self, ctx):
+        """Return True if *ctx* is still bound to this exact open socket and slot identity."""
         from worlds._bizhawk.context import AuthStatus
 
         # Stock server_auth can write PENDING after Connected while the Connect
@@ -53,6 +57,7 @@ class ConnectedSlot:
 
 
 def admitted_slot(ctx) -> ConnectedSlot | None:
+    """Return *ctx*'s active ``ConnectedSlot`` if it is still current, else ``None``."""
     slot = getattr(ctx, "_kirby_connected_slot", None)
     return slot if isinstance(slot, ConnectedSlot) and slot.current(ctx) else None
 
@@ -63,6 +68,8 @@ class PollExpired(asyncio.CancelledError):
 
 @dataclass(frozen=True, eq=False)
 class RuntimePoll:
+    """Per-iteration poll token fencing emulator I/O against slot/ROM/connector swaps."""
+
     ctx: Any
     slot: ConnectedSlot
     connector: Any
@@ -70,10 +77,12 @@ class RuntimePoll:
     rom_guard: tuple[int, bytes, str] | None
 
     def current(self):
+        """Return True if the slot admission, connector, and Lua stream remain unchanged."""
         return (self.slot.current(self.ctx) and self.ctx.bizhawk_ctx is self.connector
                 and getattr(self.connector, "streams", None) is self.streams)
 
     def check(self):
+        """Raise ``PollExpired`` if this poll snapshot has been invalidated."""
         if not self.current():
             raise PollExpired
 
@@ -114,6 +123,7 @@ class _PollLock:
 
 
 def bind_connector(connector):
+    """Wrap *connector._lock* with ``_PollLock`` to fence queued I/O against stream swaps."""
     # The stock transport looks up streams inside this lock. Recheck on
     # acquisition so a request queued behind a different task cannot use a
     # replacement stream. Leave non-Kirby and handshake traffic unchanged.
@@ -132,6 +142,7 @@ def _check(connector=None):
 
 
 def check_poll():
+    """Raise ``PollExpired`` if an active poll has been invalidated."""
     _check()
 
 
@@ -157,6 +168,7 @@ async def _request(connector, operation, *args):
 
 
 async def read(connector, requests):
+    """Perform a poll-fenced emulator read, appending the ROM auth guard if bound."""
     poll = _check(connector)
     if poll is None or poll.rom_guard is None:
         result = await _request(connector, bizhawk.read, requests)
@@ -173,6 +185,7 @@ async def read(connector, requests):
 
 
 async def guarded_read(connector, requests, guards):
+    """Perform a poll-fenced ``guarded_read`` prepending any active ROM auth guard."""
     poll = _check(connector)
     if poll is not None and poll.rom_guard is not None:
         guards = [poll.rom_guard, *guards]
@@ -184,6 +197,7 @@ async def guarded_read(connector, requests, guards):
 
 
 async def guarded_write(connector, writes, guards):
+    """Perform a poll-fenced ``guarded_write`` prepending any active ROM auth guard."""
     poll = _check(connector)
     if poll is not None and poll.rom_guard is not None:
         guards = [poll.rom_guard, *guards]
@@ -195,6 +209,7 @@ async def guarded_write(connector, writes, guards):
 
 
 async def write(connector, writes):
+    """Perform a poll-fenced emulator write guarded by the bound ROM auth token."""
     poll = _check(connector)
     if poll is not None and poll.rom_guard is not None:
         if not await guarded_write(connector, writes, []):
@@ -205,6 +220,7 @@ async def write(connector, writes):
 
 
 async def display_message(connector, message):
+    """Display an in-emulator OSD message guarded against mid-poll ROM swaps."""
     poll = _check(connector)
     if poll is None or poll.rom_guard is None:
         await _request(connector, bizhawk.display_message, message)
@@ -220,6 +236,7 @@ async def display_message(connector, message):
 
 
 async def send_msgs(ctx, messages):
+    """Re-verify the active ROM before sending AP packets to prevent cross-ROM leaks."""
     poll = _check()
     if poll is not None and poll.ctx is not ctx:
         raise PollExpired

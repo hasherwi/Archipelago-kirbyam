@@ -437,3 +437,24 @@ def test_export_does_not_overwrite_target_created_after_preflight(tmp_path, monk
         assert mgba_launcher.export_connector(tmp_path) == target
         assert mgba_launcher.export_connector(tmp_path) == target
     assert not list(tmp_path.glob(".*.tmp"))
+
+
+@pytest.mark.asyncio
+async def test_gui_init_failure_shuts_down_server_task():
+    from ..mgba_transport import KirbyMGBATransport
+
+    ctx = Mock()
+    ctx.exit_event = asyncio.Event()
+    ctx.shutdown = AsyncMock()
+    ctx.ui = None
+    with patch("CommonClient.server_loop", new_callable=AsyncMock), \
+            patch.object(context, "BizHawkClientContext", return_value=ctx), \
+            patch("worlds._bizhawk.disconnect") as disconnect:
+        with pytest.raises(RuntimeError, match="mGBA client window"):
+            await launcher._run_client(
+                argparse.Namespace(connect=None, password=None), Path("connector.lua"), None, use_gui=True,
+            )
+    assert ctx.exit_event.is_set()
+    assert isinstance(ctx.bizhawk_ctx, KirbyMGBATransport)
+    disconnect.assert_called_once_with(ctx.bizhawk_ctx)
+    ctx.shutdown.assert_awaited_once()

@@ -10,6 +10,8 @@ _HASH_REQUEST = json.dumps([{"type": "HASH"}])
 
 
 class KirbyMGBATransport(BizHawkContext):
+    """BizHawkContext transport subclass hardening mGBA VERSION/HASH/self-connect checks."""
+
     async def _send_message(self, message: str) -> str:
         if message != "VERSION":
             response = cast(str, await super()._send_message(message))

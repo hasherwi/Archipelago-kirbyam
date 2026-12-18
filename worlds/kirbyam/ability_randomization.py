@@ -1,9 +1,10 @@
 """Enemy copy-ability randomization helpers for KirbyAM.
 
 Issue #111 defines three enemy randomization modes:
-- vanilla
-- shuffled (enemy type deterministic)
-- completely random (deterministic per source/event key)
+- off (0): vanilla enemy copy abilities
+- shuffled (1): deterministic per enemy type
+- completely_random (2): rolls live per swallow in gameplay (per-event hashes
+  populate static fallback ROM table entries only)
 
 Ability statue/stand randomization is intentionally out of scope for this
 module (issue #209); this module covers enemy-granted copy abilities only.
@@ -197,6 +198,7 @@ def ability_for_enemy_grant_event(policy: dict[str, Any], event_index: int | str
 
 
 def policy_is_whitelist_preserving(policy: dict[str, Any], whitelist: Iterable[str]) -> bool:
+    """Return True iff *policy* allows the exact normalized *whitelist* abilities."""
     ordered = set(_normalize_whitelist(whitelist))
     allowed = set(policy.get("allowed_abilities", []))
     return allowed == ordered

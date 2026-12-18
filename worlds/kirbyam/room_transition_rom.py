@@ -153,7 +153,8 @@ ROOM_RANDO_CONFIG_ROM_OFFSET: int = DEFAULT_ROM_PROFILE.extension_offset("room_r
 
 
 def _read_ptr(rom: bytes | bytearray, offset: int, rom_base: int) -> int:
-    addr = struct.unpack_from("<I", rom, offset)[0]
+    """Read a little-endian 32-bit ROM pointer at *offset* and convert to file offset."""
+    addr = int(struct.unpack_from("<I", rom, offset)[0])
     rel = addr - rom_base
     if not (0 <= rel < len(rom)):
         raise ValueError(f"ROM pointer 0x{addr:08X} at offset 0x{offset:06X} out of range")
@@ -161,6 +162,7 @@ def _read_ptr(rom: bytes | bytearray, offset: int, rom_base: int) -> int:
 
 
 def _arrival_target_coords(arrival_portal: PortalDef) -> tuple[int, int, int]:
+    """Return ``(native_room, spawn_tile_x, spawn_tile_y)`` for *arrival_portal*."""
     sx, sy = arrival_portal.safe_landing_tiles or arrival_portal.vanilla_spawn_tiles
     return arrival_portal.vanilla_dest_native_room, sx, sy
 

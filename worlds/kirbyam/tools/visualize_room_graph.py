@@ -96,16 +96,19 @@ class NodeStyleSpec:
     stroke_width: float = 1.6
 
     def __post_init__(self) -> None:
+        """Validate style node shape and positive radius."""
         if self.shape not in VALID_SHAPES:
             raise ValueError(f"Unsupported node shape {self.shape!r}; expected one of {VALID_SHAPES}")
         if self.radius <= 0:
             raise ValueError(f"Node radius must be positive, got {self.radius}")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this node style specification to a JSON-friendly dictionary."""
         return asdict(self)
 
     @classmethod
     def from_mapping(cls, base: "NodeStyleSpec", overrides: Mapping[str, Any]) -> "NodeStyleSpec":
+        """Create a style specification by overlaying ``overrides`` onto ``base``."""
         return cls(
             label=str(overrides.get("label", base.label)),
             fill=str(overrides.get("fill", base.fill)),
@@ -127,10 +130,12 @@ class EdgeStyleSpec:
     dasharray: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this edge style specification to a JSON-friendly dictionary."""
         return asdict(self)
 
     @classmethod
     def from_mapping(cls, base: "EdgeStyleSpec", overrides: Mapping[str, Any]) -> "EdgeStyleSpec":
+        """Create an edge style specification by overlaying ``overrides`` onto ``base``."""
         return cls(
             label=str(overrides.get("label", base.label)),
             color=str(overrides.get("color", base.color)),
@@ -158,12 +163,14 @@ class GraphStyleConfig:
     unidirectional_edge: EdgeStyleSpec
 
     def __post_init__(self) -> None:
+        """Verify that every required node style category is configured."""
         missing = [k for k in NODE_STYLE_KEYS if k not in self.node_styles]
         if missing:
             raise ValueError(f"GraphStyleConfig missing required node style options: {missing}")
 
     @classmethod
     def preset(cls, theme: str = "dark") -> "GraphStyleConfig":
+        """Return the built-in ``dark`` or ``light`` graph style preset."""
         if theme == "light":
             return cls(
                 theme="light",
@@ -318,6 +325,7 @@ class GraphStyleConfig:
         )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the complete graph style configuration to a dictionary."""
         return {
             "theme": self.theme,
             "background": self.background,
@@ -357,6 +365,7 @@ class RoomNode:
     bidirectional_degree: int = 0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this room node record to a JSON-friendly dictionary."""
         return asdict(self)
 
 
@@ -373,6 +382,7 @@ class RoomEdge:
     randomized: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this edge record to a JSON-friendly dictionary."""
         return asdict(self)
 
 
@@ -392,6 +402,7 @@ class RoomGraph:
     edge_counts: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the complete room transition graph to a JSON-friendly dictionary."""
         return {
             "title": self.title,
             "seed": self.seed,
@@ -587,6 +598,7 @@ def compute_central_circle_layout(
     subtree_weight: dict[int, int] = {}
 
     def _calc_weight(u: int) -> int:
+        """Compute recursive leaf weight of node ``u`` for angular wedge allocation."""
         children = tree_children.get(u, ())
         if not children:
             subtree_weight[u] = 1
@@ -607,6 +619,7 @@ def compute_central_circle_layout(
     angles: dict[int, float] = {CENTRAL_CIRCLE_ROOM_ID: 0.0}
 
     def _assign_angles(u: int, start_a: float, end_a: float) -> None:
+        """Recursively assign angular sector midpoints to children of node ``u``."""
         children = tree_children.get(u, ())
         if not children:
             return
@@ -960,6 +973,7 @@ def _node_shape_svg(
     stroke_width: float,
     extra_attrs: str = "",
 ) -> str:
+    """Render an SVG shape primitive centered at ``(cx, cy)`` for a room node."""
     if shape == "circle":
         return (
             f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r:.2f}" '
@@ -1006,6 +1020,7 @@ def _node_shape_svg(
 
 
 def _effective_node_radius(node: RoomNode, style: GraphStyleConfig) -> float:
+    """Return the rendered radius for ``node`` under ``style``."""
     if node.is_central_circle:
         return style.central_radius
     return style.node_styles[node.style_category].radius
@@ -1173,6 +1188,7 @@ def render_svg(
     canvas_scale = (width / 2200.0) * scale
 
     def _pos(node: RoomNode) -> tuple[float, float]:
+        """Compute scaled SVG canvas coordinates for ``node``."""
         if node.is_central_circle:
             return cx, cy
         return cx + node.x * canvas_scale, cy + node.y * canvas_scale
@@ -1984,11 +2000,17 @@ def render_html(
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse CLI arguments for the KirbyAM room-transition graph visualizer."""
     parser = argparse.ArgumentParser(
         description="Visualize Kirby & The Amazing Mirror room-transition graphs centered on Central Circle (801)."
     )
     src = parser.add_mutually_exclusive_group()
-    src.add_argument("--seed", type=int, default=1001, help="Seed integer to generate via Archipelago ER (default: 1001).")
+    src.add_argument(
+        "--seed",
+        type=int,
+        default=1001,
+        help="Seed integer to generate via Archipelago ER (default: 1001).",
+    )
     src.add_argument("--input", type=Path, help="Load an existing RoomTransitionPlan or slot_data JSON file.")
     src.add_argument("--vanilla", action="store_true", help="Render the unshuffled vanilla room graph.")
 
@@ -2009,7 +2031,11 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
     parser.add_argument("--include-special-rooms", action="store_true", default=False)
     parser.add_argument("--theme", choices=("dark", "light"), default="dark")
-    parser.add_argument("--style-config", type=Path, help="Optional JSON file overriding any of the 4 node/edge styles.")
+    parser.add_argument(
+        "--style-config",
+        type=Path,
+        help="Optional JSON file overriding any of the 4 node/edge styles.",
+    )
     parser.add_argument("--labels", choices=("landmarks", "all", "none"), default="landmarks")
     parser.add_argument("--title", type=str, default=None)
     parser.add_argument("--width", type=int, default=2200)
@@ -2022,6 +2048,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry point to render SVG/PNG/HTML/JSON room-transition graphs."""
     args = _parse_args(argv)
     style = GraphStyleConfig.preset(args.theme)
     if args.style_config is not None:

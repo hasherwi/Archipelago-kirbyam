@@ -336,7 +336,7 @@ def test_qualified_mode2_stock_fire_archive(tmp_path, monkeypatch, gating, keys,
     owned = graph_items(witness) | {fire}
     standard = witness.evaluate(eligible, owned, bool(gating), advanced_logic=False)
     advanced = witness.evaluate(eligible, owned, bool(gating), advanced_logic=True)
-    assert any(p.node == target and p.carried_room_transitions == 3 for p in standard.positions)
+    assert any(p.node == target and p.carried_room_transitions == 2 for p in standard.positions)
     assert any(p.node == landing and p.equipped == "Normal" and p.carried_room_transitions == 0
                for p in standard.positions)
     assert advanced.reaches(target) and advanced.reaches(landing)

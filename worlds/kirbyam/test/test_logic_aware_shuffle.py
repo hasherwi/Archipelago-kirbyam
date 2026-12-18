@@ -349,6 +349,7 @@ def test_hosted_fuzz_210_proves_historical_joint_enemy_roster_shortage(tmp_path,
 
 
 def test_hosted_fuzz_210_recovers_from_independent_short_sparky(tmp_path, monkeypatch):
+    _omit_gsheet_playtest_routes(monkeypatch)
     _omit_short_flamer_557(monkeypatch)
     from ..traversal_data import has_graph_access, room_traversal_graph
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
@@ -954,7 +955,10 @@ def test_archived_fuzz_2_recovers_with_the_fixed_olive_map_route(
     tracker = _rebuild_filled_archive(decoded, original)
     raw = decoded["slot_data"][1]["enemy_copy_ability_policy"]
     assert raw["seed"] == replay["policy_seed"]
-    assert not raw.get(SHUFFLE_POOL_EXCHANGE)
+    before = shuffled_source_grants(
+        {k: v for k, v in raw.items() if k not in (SHUFFLE_POOL_EXCHANGE, SHUFFLE_SOURCE_SWAPS)}, True,
+    )
+    assert Counter(shuffled_source_grants(raw, True).values()) == Counter(before.values())
     assert raw.get(SHUFFLE_SOURCE_SWAPS)
     assert shuffled_source_grants(raw, True)["BONKERS"] == "UFO"
     olive = room_traversal_graph(olive_map, witnesses[olive_map], area_keys=True)
@@ -1127,9 +1131,11 @@ def test_archived_fuzz_463_recovers_with_exact_wheelie_beam(
     target_id = "peg_605_12_24"
     wheel = SPECIAL_ROUTE_PROFILES["short_peg_witnesses"][target_id]["alternatives"][0]
     with monkeypatch.context() as prior:
-        # Restore the immediate predecessor; lower Foley was reviewed later.
+        # Restore the immediate predecessor; lower Foley was reviewed later and
+        # Central Master is now Standard-eligible after hub-to-hub carry exemption.
         radish = next(row for row in room_traversal_targets("peg") if row["id"] == target_id)
         prior.delitem(radish["graphs"], "short_lower_foley_hammer")
+        prior.delitem(radish["graphs"], "central_master")
         prior.delitem(wheel, "equipment_alternatives")
         short_peg_graphs.cache_clear()
         try:

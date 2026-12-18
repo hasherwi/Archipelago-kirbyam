@@ -8,9 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
-import struct
 import sys
 from collections import defaultdict, deque
 from pathlib import Path
@@ -31,9 +29,9 @@ if __package__ in (None, ""):
             sys.modules[pkg_name] = pkg
     __package__ = "worlds.kirbyam.tools"
 
-from ..rom_profile import RomProfile, load_rom_profile
-from .extract_room_evidence import ROM_BASE, USA_SHA1, unpack
-from .review_parallel_door_geometry import PLAIN_SOLID_CELLS, decode_rl, reachable_cells
+from ..rom_profile import RomProfile, load_rom_profile  # noqa: E402
+from .extract_room_evidence import ROM_BASE, unpack  # noqa: E402
+from .review_parallel_door_geometry import PLAIN_SOLID_CELLS, decode_rl  # noqa: E402
 
 ROOMS_JSON = ROOT / "data/regions/rooms.json"
 WIKIMAP_JSON = ROOT / "dev-docs/native-room-wikirby-map.json"
@@ -43,6 +41,7 @@ DEFAULT_OUT = ROOT / "data/transition_portals.json"
 
 
 def _profile_tables(profile: RomProfile) -> dict[str, int]:
+    """Extract ROM table offsets needed for portal extraction from ``profile``."""
     return {
         "room_props": profile.room_props_offset,
         "solidity_table": profile.table_offset("solidity_table"),
@@ -137,6 +136,7 @@ EXPLICIT_PORTAL_BINDINGS: dict[tuple[int, int, tuple[int, int]], tuple[list[str]
 
 
 def _ptr(rom: bytes, offset: int) -> int:
+    """Read a little-endian GBA ROM pointer at ``offset`` and return a file offset."""
     val = unpack(rom, "<I", offset)[0] - ROM_BASE
     if not 0 <= val < len(rom):
         raise ValueError(f"Invalid ROM pointer at {offset:#x}")
@@ -144,6 +144,7 @@ def _ptr(rom: bytes, offset: int) -> int:
 
 
 def _room_grid(rom: bytes, room_id: int, tables: dict[str, int]) -> tuple[int, int, bytes]:
+    """Decode and return ``(width, height, solidity_grid)`` for ``room_id``."""
     props = tables["room_props"] + room_id * 0x28
     fields = unpack(rom, "<20H", props)
     fg_idx, sol_idx = fields[12], fields[13]
@@ -157,6 +158,7 @@ def _room_grid(rom: bytes, room_id: int, tables: dict[str, int]) -> tuple[int, i
 
 def _is_safe_landing(rom: bytes, room_id: int, sx: int, sy: int, tables: dict[str, int],
                      auto_tiles: set[tuple[int, int]]) -> bool:
+    """Return True if tile ``(sx, sy)`` in ``room_id`` is non-solid and not an auto-trigger."""
     w, h, grid = _room_grid(rom, room_id, tables)
     if not (0 <= sx < w and 0 <= sy < h):
         return False
@@ -168,7 +170,11 @@ def _is_safe_landing(rom: bytes, room_id: int, sx: int, sy: int, tables: dict[st
     return True
 
 
-def _extract_raw_portals(rom: bytes, tables: dict[str, int]) -> tuple[list[dict[str, Any]], dict[int, set[tuple[int, int]]]]:
+def _extract_raw_portals(
+    rom: bytes,
+    tables: dict[str, int],
+) -> tuple[list[dict[str, Any]], dict[int, set[tuple[int, int]]]]:
+    """Extract raw portal records and auto-trigger tile sets across all rooms in ``rom``."""
     raw_portals: list[dict[str, Any]] = []
     auto_tiles_by_room: dict[int, set[tuple[int, int]]] = defaultdict(set)
 
@@ -307,8 +313,12 @@ def build_portals(
     eu_rom: bytes | None = None,
     verify_roms: dict[str, bytes] | None = None,
 ) -> dict[str, Any]:
+    """Build the full ``transition_portals.json`` payload from clean regional GBA ROMs."""
     us_profile = load_rom_profile("us")
-    if len(rom) != us_profile.provenance.expected_rom_size or hashlib.sha1(rom).hexdigest() != us_profile.provenance.sha1:
+    if (
+        len(rom) != us_profile.provenance.expected_rom_size
+        or hashlib.sha1(rom).hexdigest() != us_profile.provenance.sha1
+    ):
         raise ValueError("Expected unmodified USA ROM (SHA-1 mismatch)")
 
     raw_portals, auto_tiles = _extract_raw_portals(rom, _profile_tables(us_profile))
@@ -473,6 +483,7 @@ def build_portals(
     # 3. P's spawn lands within Chebyshev distance <= 2 of Q's trigger tiles, AND
     #    Q's spawn lands within Chebyshev distance <= 2 of P's trigger tiles.
     def lands_near(spawn: list[int], triggers: list[list[int]]) -> bool:
+        """Return True if ``spawn`` lands within Chebyshev distance 2 of any trigger tile."""
         sx, sy = spawn
         return any(max(abs(sx - tx), abs(sy - ty)) <= 2 for tx, ty in triggers)
 
@@ -498,8 +509,15 @@ def build_portals(
         if candidates:
             if len(candidates) > 1:
                 def dist(q_cand: dict[str, Any]) -> int:
-                    d1 = min(abs(p["vanilla_spawn_tiles"][0]-tx)+abs(p["vanilla_spawn_tiles"][1]-ty) for tx, ty in q_cand["trigger_tiles"])
-                    d2 = min(abs(q_cand["vanilla_spawn_tiles"][0]-tx)+abs(q_cand["vanilla_spawn_tiles"][1]-ty) for tx, ty in p["trigger_tiles"])
+                    """Compute symmetric Manhattan spawn-to-trigger distance for tie-breaking."""
+                    d1 = min(
+                        abs(p["vanilla_spawn_tiles"][0] - tx) + abs(p["vanilla_spawn_tiles"][1] - ty)
+                        for tx, ty in q_cand["trigger_tiles"]
+                    )
+                    d2 = min(
+                        abs(q_cand["vanilla_spawn_tiles"][0] - tx) + abs(q_cand["vanilla_spawn_tiles"][1] - ty)
+                        for tx, ty in p["trigger_tiles"]
+                    )
                     return d1 + d2
                 candidates.sort(key=dist)
             q = candidates[0]
@@ -594,6 +612,7 @@ def build_portals(
 
 
 def main() -> None:
+    """CLI entry point to extract ``transition_portals.json`` from a clean USA ROM."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", type=Path, required=True, help="Clean USA GBA ROM")
     parser.add_argument("--eu-rom", type=Path, help="Optional clean EU GBA ROM for parity check")
@@ -620,7 +639,12 @@ def main() -> None:
 
     from collections import Counter
     mechs = Counter(p["mechanism"] for p in payload["portals"])
-    unsafe = [p["portal_id"] for p in payload["portals"] if p["safe_landing_tiles"] is None and p["mechanism"] not in ("goal_game_door", "fuse_cannon", "wind_chute_entry", "unmodeled_fixed", "fixed_special")]
+    ignored_mechs = ("goal_game_door", "fuse_cannon", "wind_chute_entry", "unmodeled_fixed", "fixed_special")
+    unsafe = [
+        p["portal_id"]
+        for p in payload["portals"]
+        if p["safe_landing_tiles"] is None and p["mechanism"] not in ignored_mechs
+    ]
     print(f"Wrote {len(payload['portals'])} portals to {args.output}")
     print("Verified regions:", sorted(payload["verified_rom_sha1s"]))
     print("By mechanism:", dict(sorted(mechs.items())))

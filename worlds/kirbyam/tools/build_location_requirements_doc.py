@@ -733,7 +733,7 @@ def render_doc(precollected: Sequence[str], rows: Sequence[LocationRow]) -> str:
         "`random_starting_mirror`, and `room_sanity`).",
         f"- **Starting inventory:** With `area_keys` enabled, players start with {pre_text}.",
         "- **Copy abilities & switches:** Enemy copy abilities use vanilla assignments "
-        "(`ability_randomization_mode: none`), and in-world switches and levers are satisfied along the listed "
+        "(`ability_randomization_mode: off`), and in-world switches and levers are satisfied along the listed "
         "item routes.",
         "- **Columns:**",
         "  - **Area Key(s):** `<Area> - Area Key` items required by *every* route in both Standard and Advanced "

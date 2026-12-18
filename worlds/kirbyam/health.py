@@ -14,6 +14,8 @@ VITALITY_COUNTER_COUNT = HEALTH_MAX - HEALTH_MIN
 
 @dataclass(frozen=True)
 class HealthRange:
+    """Validated inclusive ``minimum..maximum`` HP range for a seed."""
+
     minimum: int
     maximum: int
 
@@ -26,12 +28,14 @@ class HealthRange:
 
     @property
     def vitality_count(self) -> int:
+        """Number of Vitality increments between ``minimum`` and ``maximum`` HP."""
         return self.maximum - self.minimum
 
 def resolve_health_range(
     minimum: int = MINIMUM_HEALTH_DEFAULT,
     maximum: int = MAXIMUM_HEALTH_DEFAULT,
 ) -> HealthRange:
+    """Construct and validate a ``HealthRange`` from minimum and maximum HP."""
     return HealthRange(minimum, maximum)
 
 

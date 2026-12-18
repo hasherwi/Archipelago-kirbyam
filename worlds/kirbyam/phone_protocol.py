@@ -35,6 +35,7 @@ def validate_phone_patch_intent(raw: bytes) -> bytes:
 
 
 def phone_slot_version(slot: dict[str, Any]) -> int:
+    """Validate Phone and underlying Copy Room protocol versions from *slot*."""
     version = slot.get("phone_protocol_version")
     if type(version) is not int or version != PHONE_PROTOCOL_VERSION:
         raise ValueError("unsupported Phone protocol; regenerate seed and patch")

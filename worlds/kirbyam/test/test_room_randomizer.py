@@ -794,3 +794,97 @@ def test_area_keys_sphere0_seeding_and_precheck_respect_area_keys() -> None:
     _, _, sphere0_open, _ = _sphere0_reachable_with_area_keys(world, STARTING_MIRROR_ITEM)
     assert 3 <= sphere0_open < 40
 
+
+def test_dynamic_traversal_exempts_hub_to_hub_transitions_from_carry_limit() -> None:
+    """Hub-to-hub hops (e.g. 970 -> 801 -> 190) must cost 0 Standard carry transitions."""
+    from ..dynamic_traversal import (
+        DynamicTraversalBundle,
+        OriginSource,
+        TerminalActionSpec,
+        _StaticEdgeSpec,
+        _carry_transition_count,
+        _synthesize_carry_graphs,
+    )
+    from ..traversal import (
+        Node,
+        Placement,
+        Position,
+        Route,
+        STANDARD_CARRY_LIMIT,
+        SourcePolicy,
+        TraversalGraph,
+        _STATUE_DEFAULTS,
+    )
+
+    hammer_statue_key = next(key for key, (_, ability) in _STATUE_DEFAULTS.items() if ability == "Hammer")
+    graph = TraversalGraph(
+        nodes=(
+            Node("dyn_0", 970),
+            Node("dyn_1", 801),
+            Node("dyn_2", 190),
+            Node("dyn_3", 101),
+            Node("dyn_4", 102),
+            Node("dyn_5", 103),
+            Node("dyn_done", 103),
+        ),
+        routes=(
+            Route("dyn_0", "dyn_1", None, room_transition=True),
+            Route("dyn_1", "dyn_2", None, room_transition=True),
+            Route("dyn_2", "dyn_3", None, room_transition=True),
+            Route("dyn_3", "dyn_4", None, room_transition=True),
+            Route("dyn_4", "dyn_5", None, room_transition=True),
+            Route("dyn_5", "dyn_done", "peg", room_transition=False),
+        ),
+        placements=(
+            Placement(node="dyn_0", source_key=hammer_statue_key, renewable=True),
+        ),
+        starts=(Position("dyn_0"),),
+        required_targets=frozenset({"dyn_done"}),
+    )
+    assert _carry_transition_count(graph) == STANDARD_CARRY_LIMIT
+
+    bundle = DynamicTraversalBundle(
+        graphs_by_target={"peg_hub_exempt_test": (graph,)},
+        advanced=False,
+        area_keys=False,
+    )
+    policy = SourcePolicy({"mode": 0}, False)
+    effective, enforce_limit = bundle.effective_graphs_and_carry_limit(
+        "peg_hub_exempt_test", policy, gating=False, retries=False,
+    )
+    assert effective == (graph,)
+    assert enforce_limit is True
+    assert "peg_hub_exempt_test" not in bundle.carry_limit_fallback_targets
+
+    rev_adj = {
+        "R_103": [("R_102", _StaticEdgeSpec(frozenset()), True)],
+        "R_102": [("R_101", _StaticEdgeSpec(frozenset()), True)],
+        "R_101": [("R_190", _StaticEdgeSpec(frozenset()), True)],
+        "R_190": [("R_801", _StaticEdgeSpec(frozenset()), True)],
+        "R_801": [("R_970", _StaticEdgeSpec(frozenset()), True)],
+    }
+    nat_map = {"R_970": 970, "R_801": 801, "R_190": 190, "R_101": 101, "R_102": 102, "R_103": 103}
+    origins = {
+        "R_970": [
+            OriginSource(
+                region="R_970",
+                native_room=970,
+                source_key=hammer_statue_key,
+                requirements=frozenset(),
+                source_choices=(),
+                renewable=True,
+                requires_all_hub_switches=False,
+            )
+        ]
+    }
+    synthesized = _synthesize_carry_graphs(
+        target_region="R_103",
+        target_room=103,
+        specs=[TerminalActionSpec("peg", "dry", None, None, frozenset(), False)],
+        rev_adj=rev_adj,
+        origins_by_region=origins,
+        nat_map=nat_map,
+        carry_limit=STANDARD_CARRY_LIMIT,
+    )
+    assert len(synthesized) == 1
+    assert _carry_transition_count(synthesized[0]) == STANDARD_CARRY_LIMIT

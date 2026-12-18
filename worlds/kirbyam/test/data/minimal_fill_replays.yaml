@@ -35,7 +35,7 @@
       - Battery Drain Trap
       - Life Wipeout Trap
       - Bomb Trap
-      - Narcolepsy Trap
+      - Sleep Trap
       no_extra_lives: 'true'
       enemy_health_multiplier: 74
       death_link: 'true'
@@ -155,7 +155,7 @@
       enable_traps: 'false'
       trap_fill_percentage: 51
       exclude_trap_types:
-      - Narcolepsy Trap
+      - Sleep Trap
       - Hub Teleport Trap
       - Life Down Trap
       - Bomb Trap
@@ -335,7 +335,7 @@
       trap_fill_percentage: 52
       exclude_trap_types:
       - Bomb Trap
-      - Narcolepsy Trap
+      - Sleep Trap
       - Life Down Trap
       no_extra_lives: 'true'
       enemy_health_multiplier: 304
@@ -450,7 +450,7 @@
       enable_traps: 'false'
       trap_fill_percentage: 60
       exclude_trap_types:
-      - Narcolepsy Trap
+      - Sleep Trap
       - Life Wipeout Trap
       - Life Down Trap
       - Random Teleport Trap

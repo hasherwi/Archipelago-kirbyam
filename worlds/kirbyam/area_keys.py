@@ -139,6 +139,7 @@ def area_key_bitfield_from_items(items: Iterable[object]) -> int:
 
 
 def area_key_bitfield_from_labels(labels: Iterable[object]) -> int:
+    """Encode an iterable of item labels into the Area Key bitmask (1 << area_id)."""
     bitfield = 0
     for name in labels:
         area_id = AREA_KEY_AREA_ID_BY_LABEL.get(name) if isinstance(name, str) else None

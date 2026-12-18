@@ -2,8 +2,12 @@
 .cpu arm7tdmi
 /* Regional battery hook LR return addresses generated from rom_profiles/<region>.json. */
 .include "generated_rom_symbols.inc"
-/* Native BL sites have dead LR (saved by their containing functions). All
- * remaining registers and incoming flags are saved before calling C. */
+/*
+ * All patched BL sites share this ARM dispatcher: each Thumb stub pushes {r3}
+ * and branches to ARM mode, which pushes {r0-r12, lr}, restores the original r3
+ * from [sp,#56] into [sp,#12], pushes CPSR, and compares LR against generated
+ * return addresses (hottest per-frame HUD checks first) before calling C.
+ */
 .section .text.battery_entries,"ax",%progbits
 .thumb
 .balign 4

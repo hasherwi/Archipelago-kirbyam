@@ -19,6 +19,7 @@ from .traversal_data import (
 
 
 def extra_traversal_targets() -> tuple[dict[str, Any], ...]:
+    """Return catalog targets for fuse, rope, block, switch, reinforced, and metal obstacles."""
     return (room_traversal_targets("fuse") + room_traversal_targets("rope")
             + room_traversal_targets("block") + room_traversal_targets("switch")
             + room_traversal_targets("reinforced") + room_traversal_targets("metal"))
@@ -37,6 +38,7 @@ def fixed_source_profile_enabled(world: Any, profile_name: str, mode: int) -> bo
 
 
 def target_graphs(row: dict[str, Any], area_keys: bool, *, advanced: bool = False) -> tuple[TraversalGraph, ...]:
+    """Compile witness graphs for *row*, filtering out Advanced-only witnesses when *advanced* is False."""
     explicit_advanced = row.get("advanced_graphs", ())
     selected: list[TraversalGraph] = []
     for witness in row["graphs"]:
@@ -52,6 +54,7 @@ def target_graphs(row: dict[str, Any], area_keys: bool, *, advanced: bool = Fals
 def graph_succeeds(graph: TraversalGraph, policy: SourcePolicy, owned: frozenset[str], gating: bool,
                    *, retries: bool, advanced: bool = True,
                    enforce_carry_limit: bool | None = None) -> bool:
+    """Evaluate *graph* and return True iff all declared ``required_targets`` are reached."""
     if enforce_carry_limit is None:
         result = graph.evaluate(policy, owned, gating, allow_documented_retries=retries,
                                 advanced_logic=advanced)
@@ -135,6 +138,7 @@ def matching_entrances(world: Any, region_name: str, exit_name: str) -> list[Any
 
 
 def register_witness_dependencies(world: Any, entrance: Any, graphs: tuple[TraversalGraph, ...]) -> None:
+    """Register AP indirect region dependencies on *entrance* for all ``access_region`` nodes."""
     for name in {name for graph in graphs for name in graph_access_regions(graph)}:
         world.multiworld.register_indirect_condition(world.multiworld.get_region(name, world.player), entrance)
 
@@ -355,6 +359,12 @@ def _permission_predicate(world: Any, ability: str, clause: Any, routes: dict[st
 
 
 def permission_is_progression(world: Any, item_code: int) -> bool:
+    """Return True if Ability Unlock *item_code* gates a reachable route under *world*.
+
+    Called both during ``create_item_by_code`` and again in ``create_regions``
+    because ``check_exists``/``entrance_exists`` predicates cannot resolve before
+    regions and locations are instantiated.
+    """
     routes, by_code = _progression_permissions()
     names = by_code.get(item_code)
     if names is None or not world._ability_gating_enabled():
@@ -444,12 +454,14 @@ def _resolve_extra_targets(world: Any, row: dict[str, Any]) -> list[Any]:
 
 
 def install_extra_traversal_rules(world: Any) -> None:
+    """Install source-backed rules (and Phone alternatives) across extra catalog targets."""
     from worlds.generic.Rules import add_rule
     from . import conditional_routes
     from .conditional_routes import Room16TimerContract
 
     raw = getattr(world, "_enemy_copy_ability_policy", None)
     if not isinstance(raw, dict):
+        # Without a source policy, fail-closed exits and bomb_733_yellow stay closed.
         _install_unbacked_extra_rules(world, "bomb_733_yellow", "MINOR_CHEST_SPRAY_PAINT_02")
         return
     policy = SourcePolicy.for_world(world, raw)

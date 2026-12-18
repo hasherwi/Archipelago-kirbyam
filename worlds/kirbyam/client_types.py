@@ -33,10 +33,13 @@ class KirbyAmBizHawkClientContext(Protocol):
     watcher_timeout: float
 
     async def send_msgs(self, msgs: list[dict[str, Any]]) -> None:
+        """Send encoded Archipelago network packets to the active room server."""
         ...
 
     async def update_death_link(self, death_link: bool) -> None:
+        """Toggle the DeathLink tag subscription for the active server connection."""
         ...
 
     async def send_death(self, death_text: str = "") -> None:
+        """Broadcast a DeathLink packet to other DeathLink players."""
         ...

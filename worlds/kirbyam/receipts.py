@@ -19,13 +19,13 @@ from .rom_profile import DEFAULT_ROM_PROFILE
 TRANSIENT_ITEM_IDS = frozenset(item.item_id for item in data.items.values() if item.transient_receipt)
 
 CANDY_ITEM_ID = data.item_key_to_id["INVINCIBILITY_CANDY"]
-# Retail gUnk_0835105C[1:9]; patch construction verifies this table.
+# 9 excluded boss/special rooms: room 801 plus retail gUnk_0835105C[1:9]; patch construction verifies this table.
 CANDY_EXCLUDED_ROOMS = frozenset((801, 324, 710, 417, 822, 219, 516, 738, 129))
 
-NARCOLEPSY_ITEM_ID = data.item_key_to_id["TRAP_NARCOLEPSY"]
-NARCOLEPSY_ITEM_NAME = data.items[NARCOLEPSY_ITEM_ID].label
-NARCOLEPSY_ROM_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("narcolepsy_info")
-NARCOLEPSY_ROM_MARKER = b"APN1"
+SLEEP_ITEM_ID = data.item_key_to_id["TRAP_SLEEP"]
+SLEEP_ITEM_NAME = data.items[SLEEP_ITEM_ID].label
+SLEEP_ROM_MARKER_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("sleep_info")
+SLEEP_ROM_MARKER = b"APN1"
 
 
 def candy_delivery_ready(room: int, task: int, flags: int, hp: int) -> bool:
@@ -36,6 +36,7 @@ def candy_delivery_ready(room: int, task: int, flags: int, hp: int) -> bool:
 
 
 def receipt_key(items: Sequence[Any], index: int) -> str:
+    """Build a canonical JSON receipt key ``[item,location,player,occurrence]`` for *items[index]*."""
     def identity(item: Any) -> tuple[int, int, int] | None:
         try:
             return (int(item.item), int(item.location), int(item.player))
@@ -53,6 +54,7 @@ def receipt_key(items: Sequence[Any], index: int) -> str:
 
 
 def scope_key(seed: str, rom_auth: bytes, team: int, slot: int) -> str:
+    """Return the SHA-256 scope identifier binding a receipt journal to one seed, ROM, team, and slot."""
     # Store only a digest, never ROM authentication material.
     return hashlib.sha256(json.dumps(
         [seed, rom_auth.hex(), team, slot], separators=(",", ":")
@@ -60,6 +62,8 @@ def scope_key(seed: str, rom_auth: bytes, team: int, slot: int) -> str:
 
 
 class ReceiptJournal:
+    """SQLite write-ahead journal tracking transient item receipt delivery states."""
+
     def __init__(self, path: str, scope: str) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.scope = scope
@@ -71,18 +75,22 @@ class ReceiptJournal:
         self.db.commit()
 
     def close(self) -> None:
+        """Close the underlying SQLite connection."""
         self.db.close()
 
     def pending(self) -> list[str]:
+        """Return all pending (unacknowledged) receipt keys for this scope."""
         return [row[0] for row in self.db.execute(
             "SELECT receipt FROM receipts WHERE scope=? AND state='pending' ORDER BY receipt", (self.scope,))]
 
     def acknowledged(self, receipt: str) -> bool:
+        """Return True if *receipt* has already been acknowledged in this scope."""
         row = self.db.execute("SELECT state FROM receipts WHERE scope=? AND receipt=?",
                               (self.scope, receipt)).fetchone()
         return row is not None and row[0] == 'acked'
 
     def reserve(self, receipt: str) -> bool:
+        """Insert *receipt* as ``pending`` if absent, returning True if newly reserved."""
         with self.db:
             result = self.db.execute("INSERT OR IGNORE INTO receipts VALUES (?, ?, 'pending', 0)",
                                      (self.scope, receipt))
@@ -97,6 +105,7 @@ class ReceiptJournal:
         return result.rowcount == 1
 
     def claim_notice(self, receipt: str) -> bool:
+        """Atomically claim notification display for an acknowledged receipt."""
         with self.db:
             result = self.db.execute("UPDATE receipts SET notified=1 "
                                      "WHERE scope=? AND receipt=? AND state='acked' AND notified=0",
@@ -116,6 +125,7 @@ class ReceiptJournal:
             )
 
     def resolve(self, receipt: str, decision: str) -> None:
+        """Resolve an ambiguous pending receipt as ``'received'`` (acked) or ``'retry'`` (deleted)."""
         with self.db:
             if decision == 'received':
                 self.db.execute("UPDATE receipts SET state='acked', notified=1 "

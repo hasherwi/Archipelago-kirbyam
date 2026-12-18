@@ -28,6 +28,7 @@ TUTORIAL_WORLD_MAP_NAME = TUTORIAL_REWARD_LOCATION.label
 
 
 def random_starting_mirror_enabled(world: "KirbyAmWorld") -> bool:
+    """Return True when random_starting_mirror is enabled on *world*."""
     option = getattr(world.options, "random_starting_mirror", False)
     return bool(getattr(option, "value", option))
 
@@ -63,7 +64,13 @@ def item_link_touched_names(multiworld: "MultiWorld", player: int) -> set[str]:
 
 
 def deferred_tutorial_candidates(world: "KirbyAmWorld", planned: AbstractSet[str]) -> frozenset[str]:
-    """Keep a pre-link whitelist when alternatives prevent an immediate draw."""
+    """Return unlinked candidate names safe to defer into AP's pre-link early draw.
+
+    When at least one private (non-ItemLink) candidate survives pool plando
+    demand without requiring a fallback, AP's early-location placement can draw
+    from that whitelist rather than pre-committing a fixed reward before links
+    resolve. Returns an empty set if deferral is unsafe.
+    """
     multiworld = world.multiworld
     starts = pool_start_counts(world)
     opts = getattr(world, "options", None)

@@ -33,31 +33,40 @@ def health_config_offset(profile: RomProfile = DEFAULT_ROM_PROFILE) -> int:
 
 @dataclass(frozen=True)
 class VitalityPlan(HealthRange):
+    """Health configuration and Vitality-bit arithmetic derived from HealthRange."""
+
     @property
     def count(self) -> int:
+        """Number of Vitality Counter upgrades available for this seed."""
         return self.vitality_count
 
     @property
     def item_ids(self) -> tuple[int, ...]:
+        """Tuple of Vitality Counter item IDs enabled by this seed."""
         return VITALITY_ITEM_IDS[:self.count]
 
     @property
     def config_word(self) -> int:
+        """Encode ``HEALTH_CONFIG_MAGIC | (maximum << 8) | minimum`` for ROM patching."""
         return HEALTH_CONFIG_MAGIC | self.maximum << 8 | self.minimum
 
     def earned(self, mask: int) -> int:
+        """Return earned Vitality count clamped to this plan's maximum."""
         return min((mask & VITALITY_MASK).bit_count(), self.count)
 
     def capacity(self, saved_count: int) -> int:
+        """Return Kirby's max HP capacity for *saved_count* Vitality upgrades."""
         return self.minimum + min(max(saved_count, 0), self.count)
 
 
 def resolve_vitality_plan(minimum: int = MINIMUM_HEALTH_DEFAULT,
                           maximum: int = MAXIMUM_HEALTH_DEFAULT) -> VitalityPlan:
+    """Validate and construct a ``VitalityPlan`` from inclusive HP bounds."""
     return VitalityPlan(minimum, maximum)
 
 
 def decode_health_config(word: int) -> VitalityPlan:
+    """Decode a patched ROM health config word into its validated ``VitalityPlan``."""
     if type(word) is not int or word >> 16 != HEALTH_CONFIG_MAGIC >> 16:
         raise ValueError("unsupported health ROM config; regenerate/update")
     return VitalityPlan(word & 0xFF, (word >> 8) & 0xFF)

@@ -53,7 +53,7 @@ Every enabled Kirby check must be reachable in a generated seed, including when
 the same bounded search for full and minimal; it does not force individual
 grants. During AP's restrictive fill, Kirby requests full reachability for
 Minimal slots whose goal can finish without every check, including Dark Mind,
-area-boss goals and Capture the Flag. The existing Standard Shuffle guard
+area-boss goals, and Clear a Number of Goal Rooms. The existing Standard Shuffle guard
 also covers Minimal slots with the 100% Completion goal. Kirby restores the selected option before
 balancing, validation and output. Other worlds keep their accessibility settings.
 Nothing is moved to starting inventory to break a placement cycle.
@@ -1684,7 +1684,7 @@ Shares arrivals, exits, Giant Rocky, timed-gate observations, and route alternat
 - Arrivals: Source: 802; Records: 0x88a72ba, 0x88a72c8, 0x88a72d6, 0x88a72e4, 0x88a72f2, 0x88a7300; Spawn: 2, 4; Compartment: water_inlet_to_upper_hall.
 - Target: Kind: big_chest; Object: 0x88ce86c; Pixel position: 632, 240; Item: Olive Ocean Map.
 - Peg route: upper hall -> peg shaft -> lower map pocket.
-- Alternate: Obstacle: bomb_wall; Bounds: 44, 12, 50, 13; Bomb: 44, 13; Status: remote/piercing activation from far side or above untested; no ordinary walking bypass.
+- Alternate: Obstacle: bomb_wall; Bounds: 44, 12, 50, 13; Bomb: 44, 13; Status: reviewed via fixed Bonkers UFO dry east lane `(822, 212.992)` below; no ordinary walking bypass. With Master, top-left peg `0xf6(26, 3)` and chain `0xf2(26, 4)` break cleanly via aerial `Down+B`, standing `B` slash, 3-hit combo, charged wave, or dash `B` (grounded `Down+B` and `Up+B` from `(410, 57)` do not break it), opening Big Chest `0x088CE86C` with Master retained; Master cannot break East Bomb `F1(44, 13)` from the east/water side `(822.7, 204.8)` (across air-exhale slash/charged wave, water-surface slash/charged wave, or submerged slash), only from the west dry platform `(698, 233)` inside the chamber.
 - Source: Object: 0x88ce8fc; Kind: Bonkers; Vanilla: Hammer; Before peg: yes; Note: normal fight/arena behavior applies.
 - Exit gated: no.
 
@@ -2184,15 +2184,16 @@ The fuse accepts the heat attack bit and the Crash attack bit. Eight providers c
 it: Fire, Burning, Bomb, Laser, UFO, Master, Hammer Flip, and Crash. Ordinary Hammer swings are not the
 relevant Hammer move. Missile explosions, ordinary Sword, Smash, Fighter, and a Foley
 exploding on its own are not substitutes. A copied Bomb ability is a valid provider; the
-Foley enemy's own explosion has a different attack mask.
+Foley enemy's own explosion has a different attack mask. With Master, standing `B` slashes,
+charged waves, and aerial `Down+B` thrusts ignite fuses (`0x811e92d -> 0x811e4b5`),
+whereas Master `Up+B` does not ignite fuses.
 
-The production cannon witnesses currently admit the seven non-Crash providers. Crash
-ignition is proven, but its per-target traversal timing is not yet certified. Its long
-animation freezes same-room objects, apart from a short hit-processing interval, so
-animation length alone does not disqualify it. Nevertheless, attack-mask compatibility is
-not sufficient evidence that Kirby can finish the animation and enter each cannon in time.
-Crash must remain excluded from these traversal witnesses until that input/position check is
-completed. Any future Crash witness must consume Crash and leave Kirby Normal.
+The Standard-tier cannon witnesses admit the seven non-Crash reusable providers. Crash
+ignition freezes same-room objects apart from a short hit-processing interval, and
+per-target light-to-board timing has now been reviewed for all four fuse cannons
+(`fuse_126`, `fuse_323`, `fuse_502`, and `fuse_827`). Each Crash cannon witness is
+admitted only in Advanced Logic (`#1043`), consumes Crash, and leaves Kirby Normal to
+board the cannon.
 
 A fuse is not a permanent opened switch. Its native state machine burns, signals the cannon,
 pauses, and regrows. Each route abstracts an available cannon with a current fuse
@@ -2216,14 +2217,15 @@ or forced damage to Kirby is required by this clearing alternative. Alternativel
 firing an occupied cannon ejects Jack and consumes the current fuse signal, but
 not Kirby's equipped ability or HP. Let the fuse regrow and relight it with the
 same one of the seven credited reusable providers; source reacquisition is not
-required.
+required. Headless `libmgba` verification confirmed hitless ejection, regrow,
+boarding, and launch with Master retained (`ability = 26`, `hp = 6`) across all
+four fuse cannons (`126 -> 570`, `323 -> 300`, `827 -> 133`, `502 -> 525`).
 
 Ejection leaves Jack's HP positive. It must not be conflated with killing Jack,
 whose destruction can retain its original spawn bit. No permanent cleared-cannon
 state is credited, and no exactly-two-ignitions guarantee is claimed across
-viewport changes or room resets. Crash remains excluded from production cannon
-witnesses. This is native-code evidence, not a new emulator replay or a claim
-that Kirby must take damage.
+viewport changes or room resets. Standard-tier reusable cannon witnesses do not
+include Crash; one-use Crash cannon traversal is modeled only in Advanced Logic.
 
 Pinned evidence at native commit `7d969fbce14fdc838d2c1ea01389717fb96c3189`:
 
@@ -2315,9 +2317,10 @@ Burning starts; the current release separately validates its removal.
 
 Coverage is exhaustive for the four native fuse placements and their direct destinations.
 The carrier list is a reviewed sufficient set, not a claim to enumerate every possible
-imported ability route. Remaining gaps are Crash's target-specific timing, the Mustard
-Heave-Ho retained-ability passage, and remote carriers to the optional Radish cannon. No
-emulator timing validation is claimed.
+imported ability route. Advanced Logic adds reviewed one-use Crash cannon witnesses across
+all four fuse cannons (`fuse_126`, `fuse_323`, `fuse_502`, `fuse_827`) and post-clear
+Central Master routes including Radish Ruins Room 16 (`fuse_502`, optional shortcut), while
+retaining the Mustard Heave-Ho retained-ability passage as an unmodeled boundary.
 
 ### Sources
 
@@ -2637,33 +2640,46 @@ the key100 final-action omission, source-derived finite classes over50–500,
 and source-only mode1. Historical clear/Hub doors are imported prerequisites.
 Real local client initialization includes RNG mailbox initialization and actual
 acknowledged receipt rows; it is not a full watcher, external-server, reconnect
-or native BizHawk portability proof. At that historical checkpoint, coverage
-was 145 witnesses/five conditional-policy fallback targets. The current catalog
-has 146 witnesses and four declared conditional-policy fallback targets; these
-counts do not establish complete physical traversal coverage.
+or native BizHawk portability proof.
+
+The post-clear Central stand has since been expanded across 41 registered
+`CentralMasterProfile` targets (`master_source.py` / `traversal_source_scopes.json`:
+26 Standard `<= 3` gameplay transitions with hub-to-hub transitions exempt and
+post-capability room exits such as `metal_205_to_209_top` `205 -> 209` excluded, plus
+15 Advanced `> 3` gameplay transitions). Unmodified patched-ROM playtesting verified
+7 end-to-end multi-room carries from Room `801` (`402`, `411`, `143`, `141`, `310`,
+`517`, `513`) with `ability = 26` retained, plus Master underwater bomb-block and
+chain breaking via swimming thrust in Room `811` (`0xf1(25, 10)` -> `0xf2(25, 8)`).
+Note that Dimension Mirror Room `915` disallows Phone return in `phone_return.json`,
+so skipping or dropping Shadow Kirby's Room `914` Master Sword when wall-piercing
+abilities such as Sword are gated traps Kirby before gate `0x71` until Game Over.
 
 ## Standard and advanced traversal
 
 The **Advanced Logic** toggle appears under the existing **Make the game harder**
 option group. It is **off by default**. Set the game-level YAML option
 `advanced_logic: true` to opt in, or leave it at `false`; the option group is not
-a nested YAML key. Enabling it additionally allows the
-reviewed Crash witnesses for Rainbow Route room 126's fuse, Mustard Mountain
-room 533's switch, and room 310's map chest. These routes still require their
-actual physical source, independent entry, carry, one-use consumption, and
-reviewed timing. Owning Crash alone is not a route or a source. No helper combat
-or unreviewed Crash routes are assumed.
+a nested YAML key. Enabling it additionally allows the reviewed one-use Crash
+witnesses across all four fuse cannons (`fuse_126/lower_entry_crash`,
+`fuse_323/cannon_entry_crash`, `fuse_502/local_crash`, `fuse_827/upper_entry_crash`),
+Mustard Mountain room 533's switch (`switch_533_room16/hub4_crash_entry`), room 310's
+map chest (`switch_310_mustard_map/hub4_crash_entry`), and Olive Ocean Goal Room 2's
+frozen switch (`frozen_825_sound_effects/crash_entry`), the reviewed Magic witness
+(`switch_533_room16/hub4_magic_entry`), 1-HP Fighter Giga Force Blast switch routes,
+solo Hammer Heave-Ho nudging in Moonlight Mansion room 18, and carry witnesses
+exceeding 3 gameplay room transitions (`STANDARD_CARRY_LIMIT`). These routes still
+require their actual physical source, independent entry, carry, any one-use
+consumption, and reviewed timing. Owning Crash or Magic alone is not a route or a
+source. No helper combat or unreviewed Crash routes are assumed.
 
-With Advanced Logic off, logic excludes those three witnesses, not Crash from
-the game's random ability pool. Source selection, resampling, installed access rules, and Crash
-progression classification all use this toggle. For an applicable
-reviewed target, an assignment whose eligible witnesses require excluded Crash
-must fail validation or be resampled; it cannot regain a legacy fallback merely
-because advanced logic is disabled. The four declared partial-policy fallback
-targets still retain older rules for source policies outside their qualified
-applicability, including relevant mixed or non-guaranteed assignments. Historical
-physical-evidence graphs remain available for inspection;
-the target-level `advanced_graphs` list controls their inclusion in world logic.
+With Advanced Logic off, logic excludes those Advanced witnesses, not Crash or Magic
+from the game's random ability pool. Source selection, resampling, installed access
+rules, and Crash/Magic progression classification all use this toggle. For an
+applicable reviewed target, an assignment whose eligible witnesses require excluded
+Crash must fail validation or be resampled; it cannot regain a legacy fallback merely
+because advanced logic is disabled. Historical physical-evidence graphs remain
+available for inspection; the target-level `advanced_graphs` list and `graph_is_advanced_only`
+control their inclusion in world logic.
 
 
 ### Optional Mustard Mountain 4-11 crossing
@@ -2675,20 +2691,17 @@ far side adds no distinct AP check or room transition. See the
 
 ### Crash-route classification audit
 
-The complete compiled traversal catalog contains 57 targets and 146 witnesses
-(292 graph variants with Area Keys both off and on). Its only Crash-capable
-witnesses are the three advanced witnesses above. This is a source/catalog audit,
-not proof that every possible in-game Crash trick has been discovered or played.
-The regression enumerates the whole catalog, including non-extra target kinds,
-so an additional Crash-capable witness cannot silently enter standard logic.
-
-Three other cannon-fuse candidates explicitly exclude Crash: `fuse_323`
-(Mustard Mountain 4-13 left to 4-14 left), `fuse_827` (Olive Ocean 6-07 to 6-05),
-and `fuse_502` (Radish Ruins 8-16 to 8-17). Their entries in
-[`rooms.json`](../data/regions/rooms.json) record possible ignition but unreviewed
-light-to-board timing. They remain excluded even in advanced logic until a
-complete source/carry/consumption/boarding witness is supported. They are not
-additional currently enabled routes that need moving to advanced.
+The compiled traversal catalog contains 68 targets and 313 witnesses
+(626 graph variants with Area Keys both off and on). Its seven dedicated
+Crash-capable witnesses (`fuse_126/lower_entry_crash`, `fuse_323/cannon_entry_crash`,
+`fuse_502/local_crash`, `fuse_827/upper_entry_crash`, `switch_533_room16/hub4_crash_entry`,
+`switch_310_mustard_map/hub4_crash_entry`, and `frozen_825_sound_effects/crash_entry`)
+and one Magic witness (`switch_533_room16/hub4_magic_entry`) are all Advanced-only;
+reusable-provider fuse witnesses restrict `allowed_abilities` to non-Crash providers.
+This is a source/catalog audit, not proof that every possible in-game Crash trick
+has been discovered or played. The regression enumerates the whole catalog,
+including non-extra target kinds, so a Crash-capable witness cannot silently enter
+Standard Logic.
 
 
 The provisional, unreleased `traversal_logic` choice has been replaced by this
