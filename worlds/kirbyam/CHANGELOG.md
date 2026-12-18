@@ -21,6 +21,11 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 ### Improvements
 - **Sleep Trap Rename:** Renamed `Narcolepsy Trap` to `Sleep Trap` across options, items, docs, and internal runtime symbols (Issue #1227; PR #1231).
 
+## v1.0.1
+
+### Bug Fixes
+- Handles an edge case where receiving an Invincibility Candy can block further item delivery in Central Circle blocking any forward progression (Issue #1239) (Sorry, Mega Bomba).
+
 ## v1.0.0
 
 ### New Features

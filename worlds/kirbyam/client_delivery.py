@@ -97,6 +97,7 @@ def _offer_still_current(
     item_obj: Any,
     *,
     check_history_ready: bool = False,
+    expected_cursor: int | None = None,
 ) -> bool:
     if _session_signature(client, ctx) != dctx.receipt_session:
         return False
@@ -106,7 +107,8 @@ def _offer_still_current(
         return False
     if check_history_ready and not client._received_item_history_ready(ctx):
         return False
-    if client._delivered_item_index != delivery_index or delivery_index >= len(ctx.items_received):
+    cursor_target = delivery_index if expected_cursor is None else expected_cursor
+    if client._delivered_item_index != cursor_target or delivery_index >= len(ctx.items_received):
         return False
     return ctx.items_received[delivery_index] is item_obj
 
@@ -237,7 +239,8 @@ def _commit_journal_ack(client: Any, ctx: Any, delivered_index: int) -> bool:
             )
             return False
         first_ack = client._receipt_journal.acknowledge(confirmed_receipt)
-        fresh = first_ack and delivered_index >= client._max_delivered_item_index_seen
+        is_deferred_ack = delivered_index < client._delivered_item_index
+        fresh = first_ack and (is_deferred_ack or delivered_index >= client._max_delivered_item_index_seen)
         item = ctx.items_received[delivered_index]
         if fresh:
             client._receipt_sounds.enqueue(item)
@@ -270,7 +273,10 @@ async def _consume_pending_ack(
     if not _commit_journal_ack(client, ctx, delivered_index):
         return False, False, True
 
-    client._delivered_item_index = delivered_index + 1
+    if delivered_index >= client._delivered_item_index:
+        client._delivered_item_index = delivered_index + 1
+    client._deferred_candy_indices.discard(delivered_index)
+    client._deferred_candy_logged_indices.discard(delivered_index)
     if snapshot.rom_received_count is not None:
         client._delivery_counter_offset = max(
             0, client._delivered_item_index - snapshot.rom_received_count
@@ -327,6 +333,12 @@ async def _maybe_rewind_history(
         history_position,
     )
     client._delivered_item_index = history_position
+    client._deferred_candy_indices.difference_update(
+        idx for idx in tuple(client._deferred_candy_indices) if idx >= history_position
+    )
+    client._deferred_candy_logged_indices.difference_update(
+        idx for idx in tuple(client._deferred_candy_logged_indices) if idx >= history_position
+    )
     _clear_pending_offer_fields(client)
     client._delivery_timeout_streak = 0
     client._delivery_retry_not_before = 0.0
@@ -378,9 +390,14 @@ def _is_timeout_deferred(
         ):
             return True
         try:
+            valid_deferred_candy = (
+                index is not None
+                and 0 <= index < min(client._delivered_item_index, len(ctx.items_received))
+                and getattr(ctx.items_received[index], "item", None) == CANDY_ITEM_ID
+            )
             if (
                 index is None
-                or index != client._delivered_item_index
+                or (index != client._delivered_item_index and not valid_deferred_candy)
                 or receipt_key(ctx.items_received, index) != client._receipt_active
             ):
                 raise ValueError("in-flight item history changed")
@@ -848,6 +865,143 @@ async def _offer_single_item(
     return True
 
 
+def _is_deferred_candy_candidate(client: Any, ctx: Any, index: int) -> tuple[bool, bool]:
+    if index < 0 or index >= len(ctx.items_received):
+        return False, False
+    fields = client._extract_delivery_item_fields(ctx.items_received[index])
+    if fields is None or fields[0] != CANDY_ITEM_ID:
+        return False, False
+    if client._receipt_journal is not None:
+        try:
+            if client._receipt_journal.acknowledged(receipt_key(ctx.items_received, index)):
+                client._deferred_candy_indices.discard(index)
+                client._deferred_candy_logged_indices.discard(index)
+                return False, False
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            client._receipt_failure(f"could not read deferred candy receipt ({exc})")
+            return False, True
+        return True, False
+    if index not in client._deferred_candy_indices:
+        return False, False
+    if client._is_acknowledged_non_redeliverable_index(ctx, index):
+        client._deferred_candy_indices.discard(index)
+        client._deferred_candy_logged_indices.discard(index)
+        return False, False
+    return True, False
+
+
+def _find_deferred_candy_index(client: Any, ctx: Any) -> tuple[int | None, bool]:
+    limit = min(client._delivered_item_index, len(ctx.items_received))
+    if limit <= 0:
+        return None, False
+    if client._receipt_journal is None:
+        candidates = sorted(idx for idx in client._deferred_candy_indices if 0 <= idx < limit)
+    else:
+        candidates = [
+            idx
+            for idx in range(limit)
+            if (fields := client._extract_delivery_item_fields(ctx.items_received[idx])) is not None
+            and fields[0] == CANDY_ITEM_ID
+        ]
+    for idx in candidates:
+        eligible, abort_step = _is_deferred_candy_candidate(client, ctx, idx)
+        if abort_step:
+            return None, True
+        if eligible:
+            return idx, False
+    return None, False
+
+
+def _has_non_candy_item_after(client: Any, ctx: Any, index: int) -> bool:
+    for item in ctx.items_received[index + 1 :]:
+        fields = client._extract_delivery_item_fields(item)
+        if fields is not None and fields[0] != CANDY_ITEM_ID:
+            return True
+    return False
+
+
+def _log_deferred_candy_once(
+    client: Any,
+    ctx: Any,
+    delivery_index: int,
+    item_id: int,
+    player_id: int,
+) -> None:
+    if delivery_index in client._deferred_candy_logged_indices:
+        return
+    client._deferred_candy_logged_indices.add(delivery_index)
+    client._log_verbose(
+        "info",
+        "KirbyAM: Deferring %s at item index %s (from %s) until Kirby enters a supported room",
+        client._item_name(ctx, item_id, player_id),
+        delivery_index,
+        client._player_name(ctx, player_id),
+    )
+
+
+async def _offer_candy_item(
+    client: Any,
+    ctx: Any,
+    dctx: DeliveryContext,
+    snapshot: MailboxSnapshot,
+    config: DeliveryConfig,
+    delivery_index: int,
+    itm: Any,
+    item_fields: tuple[int, int],
+) -> tuple[bool, bool]:
+    cursor = client._delivered_item_index
+    item_id, player_id = item_fields
+    ready = await client._invincibility_candy_ready(ctx)
+    if not _offer_still_current(client, ctx, dctx, delivery_index, itm, expected_cursor=cursor):
+        return False, False
+    if not ready:
+        return False, True
+
+    if client._delivery_counter_ahead_fallback_active and not client._delivery_counter_ahead_resume_logged:
+        client._log_verbose(
+            "info",
+            "KirbyAM: ROM counter fallback active; continuing mailbox delivery "
+            "at item index %s (rom=%s, received=%s)",
+            delivery_index,
+            snapshot.rom_received_count,
+            len(ctx.items_received),
+        )
+        client._delivery_counter_ahead_resume_logged = True
+
+    label = "deferred mailbox" if delivery_index < cursor else "mailbox"
+    client._log_verbose(
+        "info",
+        "KirbyAM: Delivering %s item index %s (%s from %s)",
+        label,
+        delivery_index,
+        client._item_name(ctx, item_id, player_id),
+        client._player_name(ctx, player_id),
+    )
+    pending_receipt = _reserve_receipt_if_needed(client, ctx, item_id, delivery_index=delivery_index)
+    if pending_receipt is False:
+        return False, False
+
+    offer: list[MemoryTuple] = [
+        (dctx.id_addr, item_id.to_bytes(4, "little"), "System Bus"),
+        (dctx.player_addr, player_id.to_bytes(4, "little"), "System Bus"),
+        (dctx.flag_addr, (1).to_bytes(4, "little"), "System Bus"),
+    ]
+    await runtime.write(ctx.bizhawk_ctx, offer)
+    if _session_signature(client, ctx) != dctx.receipt_session:
+        return False, False
+    client._receipt_active = pending_receipt
+    client._receipt_offer_count = snapshot.rom_received_count
+    client._progress_receipt_fence = []
+    client._delivery_pending = True
+    client._delivery_pending_frame = snapshot.current_frame
+    client._delivery_pending_time = config.clock()
+    client._delivery_pending_item_index = delivery_index
+    client._receipt_error = None
+    if (on_offer := getattr(client, "_on_delivered_item_offered", None)) is not None:
+        on_offer(ctx, delivery_index)
+    return True, False
+
+
 async def _ready_to_offer(
     client: Any,
     ctx: Any,
@@ -862,7 +1016,12 @@ async def _ready_to_offer(
     if allow_new_writes and not await client._restore_confirmed_file_progress(ctx, dctx.flag_addr):
         return False, False
     if client._delivered_item_index >= len(ctx.items_received):
-        return False, False
+        if not allow_new_writes:
+            return False, False
+        deferred_index, abort_step = _find_deferred_candy_index(client, ctx)
+        if abort_step or deferred_index is None:
+            return False, False
+        return True, False
     fast_failed, fast_progress = await _run_fast_precollect_advance(
         client, ctx, dctx, snapshot, allow_new_writes=allow_new_writes
     )
@@ -886,11 +1045,31 @@ async def _offer_next_item(
     )
     if not ready:
         return False
+
+    candy_unready_this_step = False
+    if allow_new_writes:
+        deferred_index, abort_step = _find_deferred_candy_index(client, ctx)
+        if abort_step:
+            return fast_progress
+        if deferred_index is not None:
+            deferred_itm = ctx.items_received[deferred_index]
+            deferred_fields = client._extract_delivery_item_fields(deferred_itm)
+            if deferred_fields is not None:
+                offered, can_defer = await _offer_candy_item(
+                    client, ctx, dctx, snapshot, config, deferred_index, deferred_itm, deferred_fields
+                )
+                if offered:
+                    return True
+                if not can_defer:
+                    return fast_progress
+                candy_unready_this_step = True
+
     if fast_progress and client._delivered_item_index >= len(ctx.items_received):
         return True
 
     while client._delivered_item_index < len(ctx.items_received):
-        itm = ctx.items_received[client._delivered_item_index]
+        delivery_index = client._delivered_item_index
+        itm = ctx.items_received[delivery_index]
         if not allow_new_writes and not client._is_guaranteed_starting_ability_receipt(itm):
             return fast_progress
         should_continue, abort_step, item_fields = await _skip_malformed_or_acked_item(
@@ -901,15 +1080,41 @@ async def _offer_next_item(
         if should_continue or item_fields is None:
             fast_progress = True
             continue
+        if allow_new_writes and item_fields[0] == CANDY_ITEM_ID:
+            if candy_unready_this_step:
+                offered, can_defer = False, True
+            else:
+                offered, can_defer = await _offer_candy_item(
+                    client, ctx, dctx, snapshot, config, delivery_index, itm, item_fields
+                )
+                if offered:
+                    return True
+                if not can_defer:
+                    return fast_progress
+                candy_unready_this_step = True
+            _log_deferred_candy_once(client, ctx, delivery_index, item_fields[0], item_fields[1])
+            if _has_non_candy_item_after(client, ctx, delivery_index):
+                client._deferred_candy_indices.add(delivery_index)
+                await _advance_skipped_item(client, ctx, snapshot.rom_received_count)
+                fast_progress = True
+                continue
+            return fast_progress
         return await _offer_single_item(client, ctx, dctx, snapshot, config, itm, item_fields) or fast_progress
     return fast_progress
 
 
-def _reserve_receipt_if_needed(client: Any, ctx: Any, item_id: int) -> Any:
+def _reserve_receipt_if_needed(
+    client: Any,
+    ctx: Any,
+    item_id: int,
+    *,
+    delivery_index: int | None = None,
+) -> Any:
     if client._receipt_journal is None:
         return None
     try:
-        pending_receipt = receipt_key(ctx.items_received, client._delivered_item_index)
+        index = client._delivered_item_index if delivery_index is None else delivery_index
+        pending_receipt = receipt_key(ctx.items_received, index)
         if item_id in TRANSIENT_ITEM_IDS and not client._receipt_journal.reserve(pending_receipt):
             return False
         return pending_receipt
@@ -1040,7 +1245,11 @@ async def deliver_items_step(
 
 
 def _has_delivery_backlog(client: Any, ctx: Any) -> bool:
-    pending_offset = 1 if client._delivery_pending else 0
+    pending_at_cursor = (
+        client._delivery_pending
+        and client._delivery_pending_item_index == client._delivered_item_index
+    )
+    pending_offset = 1 if pending_at_cursor else 0
     return (client._delivered_item_index + pending_offset) < len(ctx.items_received)
 
 

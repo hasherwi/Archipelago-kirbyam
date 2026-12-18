@@ -232,6 +232,8 @@ async def test_all_starting_item_ids_keep_mailbox_order_before_normal_history(
         return True
     observed = []
     flag = client._transport_addr('incoming_item_flag')
+    candy_deferred = False
+    room_addr = None
     with (
         patch('worlds.kirbyam.client.bizhawk.read', side_effect=read),
         patch('worlds.kirbyam.client.bizhawk.write', side_effect=write),
@@ -240,24 +242,19 @@ async def test_all_starting_item_ids_keep_mailbox_order_before_normal_history(
         patch('worlds.kirbyam.client.Utils.user_path', return_value=str(tmp_path / 'receipts.sqlite3')),
     ):
         for index in range(len(ctx.items_received)):
-            if defer_starting_candy and ctx.items_received[index].item == 3860029:
+            if defer_starting_candy and ctx.items_received[index].item == 3860029 and not candy_deferred:
                 hp = client._native_addr('kirby_hp_native')
                 assert hp is not None
-                room = hp - 0x100 + 0x60
-                memory[room] = (801).to_bytes(2, 'little')
-                counter = client._transport_addr('debug_item_counter')
-                before_count = memory[counter]
-                for _ in range(3):
-                    await client._deliver_items(ctx)
-                    assert memory[flag] == bytes(4)
-                    assert memory[counter] == before_count
-                    assert client._delivered_item_index == index
-                    assert not client._delivery_pending
-                    assert observed == [item.item for item in packet['items'][:index]]
-                memory[room] = (101).to_bytes(2, 'little')
+                room_addr = hp - 0x100 + 0x60
+                memory[room_addr] = (801).to_bytes(2, 'little')
+                candy_deferred = True
+                # In room 801, Candy is deferred without blocking the remaining items.
+                continue
             await client._deliver_items(ctx)
             assert int.from_bytes(memory[flag], 'little') == 1
-            observed.append(int.from_bytes(memory[client._transport_addr('incoming_item_id')], 'little'))
+            offered_item = int.from_bytes(memory[client._transport_addr('incoming_item_id')], 'little')
+            assert offered_item == ctx.items_received[index].item
+            observed.append(offered_item)
             # Current native File 1 records Hub ownership before ACK.
             door = _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(observed[-1])
             if door is not None and 1 <= door <= 15:
@@ -267,6 +264,24 @@ async def test_all_starting_item_ids_keep_mailbox_order_before_normal_history(
             memory[flag] = bytes(4)
             counter = client._transport_addr('debug_item_counter')
             memory[counter] = (int.from_bytes(memory[counter], 'little') + 1).to_bytes(4, 'little')
+        if candy_deferred:
+            assert room_addr is not None
+            await client._deliver_items(ctx)
+            assert memory[flag] == bytes(4)
+            assert client._delivered_item_index == len(ctx.items_received)
+            memory[room_addr] = (101).to_bytes(2, 'little')
+            await client._deliver_items(ctx)
+            assert int.from_bytes(memory[flag], 'little') == 1
+            offered_item = int.from_bytes(memory[client._transport_addr('incoming_item_id')], 'little')
+            assert offered_item == 3860029
+            observed.append(offered_item)
+            memory[flag] = bytes(4)
+            counter = client._transport_addr('debug_item_counter')
+            memory[counter] = (int.from_bytes(memory[counter], 'little') + 1).to_bytes(4, 'little')
         await client._deliver_items(ctx)
-    assert observed == [item.item for item in packet['items']]
+    if defer_starting_candy:
+        expected = [item.item for item in packet['items'] if item.item != 3860029] + [3860029]
+    else:
+        expected = [item.item for item in packet['items']]
+    assert observed == expected
     assert client._delivered_item_index == len(observed)

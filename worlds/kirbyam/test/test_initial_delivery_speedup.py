@@ -499,7 +499,6 @@ async def test_burst_stops_safely_on_gameplay_gate_deathlink_or_preflight_deferr
         box.memory[hp - 0x100 + 0x60] = (801).to_bytes(2, "little")  # Candy excluded in Central Circle
         ctx.items_received = [
             NetworkItem(CANDY_ITEM_ID, 3960566, 1),
-            NetworkItem(data.item_key_to_id["SHARD_1"], 3960567, 1),
         ]
     else:
         ctx.items_received = [
@@ -536,6 +535,7 @@ async def test_burst_stops_safely_on_gameplay_gate_deathlink_or_preflight_deferr
     if interruption == "candy_preflight":
         assert box.offers == []
         assert client._delivered_item_index == 0
+        assert not ctx.watcher_event.is_set()
     else:
         # Step 1 offered SHARD_1 before the gate closed or DeathLink arrived during
         # _runtime_gameplay_state; the burst ACKed SHARD_1 with allow_new_writes=False
@@ -545,6 +545,54 @@ async def test_burst_stops_safely_on_gameplay_gate_deathlink_or_preflight_deferr
         assert client._delivered_item_index == 1
         assert client._delivery_pending is False
         assert not ctx.watcher_event.is_set()
+
+
+@pytest.mark.asyncio
+async def test_burst_defers_unready_candy_and_delivers_subsequent_items(
+    mock_bizhawk_context: Any, tmp_path: Any, monkeypatch: Any,
+) -> None:
+    monkeypatch.setattr("worlds.kirbyam.client.Utils.user_path", lambda *args: str(tmp_path / "receipts.sqlite3"))
+    ctx = mock_bizhawk_context
+    client, box = _setup_client(ctx, tmp_path)
+    box.set_u32("delivered_vitality_item_bits", 1 << 31)
+
+    hp = client._native_addr("kirby_hp_native")
+    assert hp is not None
+    room_addr = hp - 0x100 + 0x60
+    box.memory[room_addr] = (801).to_bytes(2, "little")
+    shard1 = data.item_key_to_id["SHARD_1"]
+    shard2 = data.item_key_to_id["SHARD_2"]
+    ctx.items_received = [
+        NetworkItem(CANDY_ITEM_ID, 3960566, 1),
+        NetworkItem(shard1, 3960567, 1),
+        NetworkItem(shard2, 3960568, 1),
+    ]
+
+    poll = RuntimePoll(ctx, ctx._kirby_connected_slot, ctx.bizhawk_ctx, ctx.bizhawk_ctx.streams, None)
+    token = active_poll.set(poll)
+    try:
+        with (
+            patch.object(client, "_runtime_gameplay_state", AsyncMock(return_value=(True, "gameplay_active", 300))),
+            patch("worlds.kirbyam.client.bizhawk.read", side_effect=box.read),
+            patch("worlds.kirbyam.client.bizhawk.write", side_effect=box.write),
+            patch("worlds.kirbyam.client.bizhawk.guarded_write", side_effect=box.guarded_write),
+            patch("worlds.kirbyam.client.bizhawk.display_message", new_callable=AsyncMock),
+        ):
+            await client._deliver_items(ctx, burst=True)
+            await client._deliver_items(ctx, burst=True)
+            assert box.applied == [shard1, shard2]
+            assert client._delivered_item_index == 3
+            assert not client._receipt_journal.acknowledged(receipt_key(ctx.items_received, 0))
+
+            box.memory[room_addr] = (101).to_bytes(2, "little")
+            await client._deliver_items(ctx, burst=True)
+            await client._deliver_items(ctx, burst=True)
+    finally:
+        active_poll.reset(token)
+
+    assert box.applied == [shard1, shard2, CANDY_ITEM_ID]
+    assert client._delivered_item_index == 3
+    assert client._receipt_journal.acknowledged(receipt_key(ctx.items_received, 0))
 
 
 @pytest.mark.asyncio
