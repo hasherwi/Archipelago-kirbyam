@@ -144,6 +144,19 @@ class RequireDarkMind(DefaultOnToggle):
     display_name = "Require Dark Mind (Area Boss goals only)"
 
 
+class SkipToDarkMindEye(Toggle):
+    """
+    When enabled, boarding Central Circle's Dimension Mirror Warp Star skips
+    the Dark Meta Knight rematch and the Dark Mind multi-phase gauntlet, taking
+    you directly to the Dark Mind Eye Phase fight and shooter finale.
+
+    Default off. Entering the final shooter section backfills native room-visit
+    flags for the eight skipped finale rooms so 100% completion remains
+    attainable without unlocking victory early.
+    """
+    display_name = "Skip to Dark Mind Eye Phase"
+
+
 class RequiredAreaBosses(Range):
     """
     Only applies when Goal is set to Defeat a Number of Area Bosses
@@ -786,6 +799,8 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     require_dark_mind: RequireDarkMind
 
+    skip_to_dark_mind_eye: SkipToDarkMindEye
+
     configured_area_boss: ConfiguredAreaBoss
 
     required_area_bosses: RequiredAreaBosses
@@ -897,6 +912,7 @@ OPTION_GROUPS = [
     OptionGroup("Goal Options", [
         Goal,
         RequireDarkMind,
+        SkipToDarkMindEye,
         ConfiguredAreaBoss,
         RequiredAreaBosses,
         RequiredGoalRooms,

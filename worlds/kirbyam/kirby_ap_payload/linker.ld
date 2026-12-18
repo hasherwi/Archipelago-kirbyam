@@ -118,6 +118,8 @@ SECTIONS
     KEEP(*(.apamnesiainfo))
     . = AP_EXT_MASTER_GATE_INFO_OFF;
     KEEP(*(.apmastergateinfo))
+    . = AP_EXT_DARK_MIND_EYE_SKIP_CONFIG_OFF;
+    KEEP(*(.apdarkmindeyeskiptoggle))
   }
 }
 
@@ -141,6 +143,7 @@ ASSERT(gApBatteryCapacityConfig == AP_EXT_BATTERY_CAPACITY_CONFIG_ADDR, "Battery
 ASSERT(gApPlayerPaletteTable == AP_EXT_PLAYER_PALETTE_TABLE_ADDR, "Player palette table address changed")
 ASSERT(gApAbilityDecayConfig == AP_EXT_ABILITY_DECAY_CONFIG_ADDR, "Ability decay config address changed")
 ASSERT(gApAmnesiaInfo == AP_EXT_AMNESIA_INFO_ADDR, "Amnesia marker address changed")
+ASSERT(gApDarkMindEyeSkipConfig == AP_EXT_DARK_MIND_EYE_SKIP_CONFIG_ADDR, "Dark Mind Eye skip config address changed")
 ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
 ASSERT(gApSleepInfo == AP_EXT_SLEEP_INFO_ADDR, "Sleep marker address changed")
 ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")

@@ -110,6 +110,12 @@ from .ability_decay import (
     ABILITY_DECAY_MODE_OFF,
     encode_ability_decay_config,
 )
+from .dark_mind_eye_skip import (
+    DARK_MIND_EYE_SKIP_CONFIG_OFF,
+    DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET,
+    dark_mind_eye_skip_config_bytes,
+    skip_to_dark_mind_eye_enabled,
+)
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 if TYPE_CHECKING:
@@ -444,6 +450,11 @@ _BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
         expected=MASTER_GATE_INFO_MARKER,
         error_message="Master Ability gate marker missing from base patch; rebuild the base patch",
     ),
+    "dark_mind_eye_skip_config": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("dark_mind_eye_skip_config"),
+        expected=DARK_MIND_EYE_SKIP_CONFIG_OFF,
+        error_message="Dark Mind Eye skip config marker missing from base patch; rebuild the base patch",
+    ),
 }
 
 
@@ -603,6 +614,11 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "master_gate_info")
 
     @staticmethod
+    def validate_dark_mind_eye_skip_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Dark Mind Eye skip config ABI."""
+        return _validate_base_abi(rom, "dark_mind_eye_skip_config")
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
@@ -731,6 +747,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_player_palette_base", []),
         ("validate_ability_decay_base", []),
         ("validate_master_gate_base", []),
+        ("validate_dark_mind_eye_skip_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
@@ -928,6 +945,12 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     retain_enabled = bool(getattr(retain_option, "value", retain_option))
     patch.write_token(APTokenTypes.WRITE, RETAIN_ABILITY_CONFIG_ROM_OFFSET,
                       retain_ability_config_bytes(retain_enabled))
+
+    patch.write_token(
+        APTokenTypes.WRITE,
+        DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET,
+        dark_mind_eye_skip_config_bytes(skip_to_dark_mind_eye_enabled(world)),
+    )
 
     decay_mode_opt = getattr(world.options, "ability_decay_mode", ABILITY_DECAY_MODE_OFF)
     decay_mode = int(getattr(decay_mode_opt, "value", decay_mode_opt))

@@ -33,7 +33,8 @@ def test_production_cannon_and_warp_guards_before_native_mutation(tmp_path: Path
     names = (
         "KIRBY_STRUCT_ROOM_OFFSET", "KIRBY_EWRAM_START", "KIRBY_EWRAM_END",
         "KIRBY_IWRAM_START", "KIRBY_IWRAM_END", "KIRBY_WARP_STAR_KIRBY_PTR_OFFSET",
-        "KIRBY_WARP_STAR_DESTINATION_ROOM_OFFSET",
+        "KIRBY_WARP_STAR_DESTINATION_ROOM_OFFSET", "KIRBY_WARP_STAR_SPAWN_X_OFFSET",
+        "KIRBY_WARP_STAR_SPAWN_Y_OFFSET",
     )
     constants = []
     for name in names:
@@ -46,7 +47,9 @@ def test_production_cannon_and_warp_guards_before_native_mutation(tmp_path: Path
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include "dark_mind_eye_skip_runtime_logic.h"
 #define CHECK(c) do { if (!(c)) { fprintf(stderr,"line %d: %s\n",__LINE__,#c); return 1; } } while (0)
+static uint32_t gApDarkMindEyeSkipConfig = AP_DARK_MIND_EYE_SKIP_OFF;
 static unsigned permitted, calls, predicates, logs;
 static uint16_t seen_source, seen_destination;
 static uint8_t seen_method, seen_allowed;
@@ -142,9 +145,32 @@ int main(void) {
     reset_observers();
     CHECK(ap_on_warp_star_transition(star,1)==0x12345678);
     CHECK(calls==1 && predicates==0 && logs==0);
+
+    /* Skip to Dark Mind Eye Phase must check the guard before mutating warp star fields. */
+    kirby=(void*)0x02001000;
+    memset(kirby,0x49,0x200); memset(star,0x69,0x200);
+    gApDarkMindEyeSkipConfig=AP_DARK_MIND_EYE_SKIP_ON;
+    *(uint32_t*)(star+8)=0x40000;
+    *(uint32_t*)(star+KIRBY_WARP_STAR_KIRBY_PTR_OFFSET)=0x02001000;
+    *(uint16_t*)(kirby+KIRBY_STRUCT_ROOM_OFFSET)=801;
+    *(uint16_t*)(star+KIRBY_WARP_STAR_DESTINATION_ROOM_OFFSET)=909;
+    *(uint16_t*)(star+KIRBY_WARP_STAR_SPAWN_X_OFFSET)=16;
+    *(uint16_t*)(star+KIRBY_WARP_STAR_SPAWN_Y_OFFSET)=16;
+    memcpy(object_original,star,sizeof(object_original));
+    reset_observers(); permitted=0;
+    CHECK(ap_on_warp_star_transition(star,1)==0);
+    CHECK(calls==0 && predicates==1 && logs==1 && seen_source==801 && seen_destination==918 && seen_allowed==0);
+    CHECK(memcmp(object_original,star,sizeof(object_original))==0);
+    permitted=1;
+    CHECK(ap_on_warp_star_transition(star,1)==0x12345678);
+    CHECK(calls==1 && predicates==2 && logs==2 && seen_allowed==1);
+    CHECK(*(uint16_t*)(star+KIRBY_WARP_STAR_DESTINATION_ROOM_OFFSET)==918);
+    CHECK(*(uint16_t*)(star+KIRBY_WARP_STAR_SPAWN_X_OFFSET)==4);
+    CHECK(*(uint16_t*)(star+KIRBY_WARP_STAR_SPAWN_Y_OFFSET)==4);
     return 0;
 }
 '''
+    payload_dir = Path(__file__).resolve().parents[1] / "kirby_ap_payload"
     source = tmp_path / "transport_guards.c"
     source.write_text("\n".join(constants) + preamble + "\n" +
                       _function(payload, "ap_on_cannon_board_transition") + "\n" +
@@ -152,7 +178,7 @@ int main(void) {
     executable = tmp_path / "transport_guards"
     compiled = subprocess.run(
         [cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-Wno-pointer-to-int-cast",
-         "-Wno-int-to-pointer-cast", str(source), "-o", str(executable)],
+         "-Wno-int-to-pointer-cast", "-I", str(payload_dir), str(source), "-o", str(executable)],
         capture_output=True, text=True,
     )
     assert compiled.returncode == 0, compiled.stdout + compiled.stderr

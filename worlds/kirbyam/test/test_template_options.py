@@ -120,6 +120,7 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "configured_area_boss:" in goal_section
             assert "required_area_bosses:" in goal_section
             assert "require_dark_mind:" in goal_section
+            assert "skip_to_dark_mind_eye:" in goal_section
             assert "required_goal_rooms:" in goal_section
             assert "shards:" not in goal_section
             assert "Only applies when Goal is set to Defeat Area Boss" in goal_section
@@ -196,12 +197,14 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         RequiredAreaBosses,
         RequiredGoalRooms,
         RoomSanity,
+        SkipToDarkMindEye,
     )
 
     assert OPTION_GROUPS[0].name == "Goal Options"
     assert OPTION_GROUPS[0].options == [
         Goal,
         RequireDarkMind,
+        SkipToDarkMindEye,
         ConfiguredAreaBoss,
         RequiredAreaBosses,
         RequiredGoalRooms,
@@ -210,6 +213,7 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
     assert ConfiguredAreaBoss.display_name == "Configured Area Boss (Defeat Area Boss only)"
     assert RequiredAreaBosses.display_name == "Required Area Bosses (Defeat a Number of Area Bosses only)"
     assert RequireDarkMind.display_name == "Require Dark Mind (Area Boss goals only)"
+    assert SkipToDarkMindEye.display_name == "Skip to Dark Mind Eye Phase"
     assert RequiredGoalRooms.display_name == "Required Goal Rooms (Clear a Number of Goal Rooms only)"
 
     groups = get_option_groups(KirbyAmWorld, visibility)
@@ -219,6 +223,7 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
     assert list(groups["Goal Options"].items()) == [
         ("goal", Goal),
         ("require_dark_mind", RequireDarkMind),
+        ("skip_to_dark_mind_eye", SkipToDarkMindEye),
         ("configured_area_boss", ConfiguredAreaBoss),
         ("required_area_bosses", RequiredAreaBosses),
         ("required_goal_rooms", RequiredGoalRooms),

@@ -72,6 +72,11 @@ _SYNTHETIC_USA_HEADER = b"\0" * 0xAC + b"B8KE01"
 @pytest.fixture(scope="module")
 def synthetic_post_base() -> bytes:
     """Enough synthetic bytes for all real procedure steps and their guards."""
+    from ..dark_mind_eye_skip import (
+        DARK_MIND_EYE_SKIP_CONFIG_OFF,
+        DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET,
+        DARK_MIND_EYE_SKIP_CONFIG_SIZE,
+    )
     buffer = bytearray(
         max(
             ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36,
@@ -80,6 +85,7 @@ def synthetic_post_base() -> bytes:
             PLAYER_PALETTE_TABLE_ROM_OFFSET + PLAYER_PALETTE_TABLE_SIZE,
             ABILITY_DECAY_CONFIG_ROM_OFFSET + ABILITY_DECAY_CONFIG_SIZE,
             MASTER_GATE_INFO_ROM_OFFSET + len(MASTER_GATE_INFO_MARKER),
+            DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET + DARK_MIND_EYE_SKIP_CONFIG_SIZE,
         )
     )
     buffer[:len(_SYNTHETIC_USA_HEADER)] = _SYNTHETIC_USA_HEADER
@@ -109,6 +115,10 @@ def synthetic_post_base() -> bytes:
     buffer[
         MASTER_GATE_INFO_ROM_OFFSET:MASTER_GATE_INFO_ROM_OFFSET + len(MASTER_GATE_INFO_MARKER)
     ] = MASTER_GATE_INFO_MARKER
+    buffer[
+        DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET:
+        DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET + DARK_MIND_EYE_SKIP_CONFIG_SIZE
+    ] = DARK_MIND_EYE_SKIP_CONFIG_OFF
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -284,6 +294,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_player_palette_base", []),
                 ("validate_ability_decay_base", []),
                 ("validate_master_gate_base", []),
+                ("validate_dark_mind_eye_skip_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
                 *HISTORICAL_PROCEDURE[5:],

@@ -76,6 +76,7 @@ def _build_representative_slot_data() -> dict[str, object]:
         "no_extra_lives": False,
         "ability_gating": True,
         "gate_master_ability": False,
+        "skip_to_dark_mind_eye": False,
         "enable_traps": False,
         "trap_fill_percentage": 25,
         "enemy_health_multiplier": 100,

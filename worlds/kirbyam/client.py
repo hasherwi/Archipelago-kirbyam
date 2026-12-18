@@ -396,6 +396,7 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "configured_area_boss",
     "required_area_bosses",
     "require_dark_mind",
+    "skip_to_dark_mind_eye",
     "required_goal_rooms",
     "shards",
     "start_with_all_maps",

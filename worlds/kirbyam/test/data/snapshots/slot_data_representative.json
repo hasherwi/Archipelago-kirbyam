@@ -9362,6 +9362,7 @@
     }
   },
   "shards": 2,
+  "skip_to_dark_mind_eye": false,
   "stake_breaking_abilities": [
     "Hammer",
     "Master",
@@ -9430,6 +9431,7 @@
       "retain_ability_on_hit": 0,
       "room_sanity": 0,
       "shards": 2,
+      "skip_to_dark_mind_eye": 0,
       "start_with_all_maps": 0,
       "starting_kirby_color": 0,
       "trap_fill_percentage": 25

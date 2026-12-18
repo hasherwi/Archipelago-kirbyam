@@ -51,6 +51,7 @@ def _emit_slot_data_for_contract_test(
         "configured_area_boss": 7,
         "required_area_bosses": 3,
         "require_dark_mind": True,
+        "skip_to_dark_mind_eye": False,
         "required_goal_rooms": 8,
         "shards": 2,
         "start_with_all_maps": False,
@@ -93,6 +94,7 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_mode",
         "ability_gating",
         "gate_master_ability",
+        "skip_to_dark_mind_eye",
         "minimum_health",
         "maximum_health",
         "enemy_health_multiplier",
@@ -119,6 +121,7 @@ def _emit_slot_data_for_contract_test(
     options.as_dict.assert_called_once_with(
         "goal",
         "require_dark_mind",
+        "skip_to_dark_mind_eye",
         "configured_area_boss",
         "required_area_bosses",
         "required_goal_rooms",
