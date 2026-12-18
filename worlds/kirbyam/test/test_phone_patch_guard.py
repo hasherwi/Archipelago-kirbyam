@@ -77,6 +77,10 @@ def synthetic_post_base() -> bytes:
         DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET,
         DARK_MIND_EYE_SKIP_CONFIG_SIZE,
     )
+    from ..miniboss_checks import (
+        MINIBOSS_CONFIG_OFF,
+        MINIBOSS_CONFIG_ROM_OFFSET,
+    )
     buffer = bytearray(
         max(
             ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36,
@@ -86,6 +90,7 @@ def synthetic_post_base() -> bytes:
             ABILITY_DECAY_CONFIG_ROM_OFFSET + ABILITY_DECAY_CONFIG_SIZE,
             MASTER_GATE_INFO_ROM_OFFSET + len(MASTER_GATE_INFO_MARKER),
             DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET + DARK_MIND_EYE_SKIP_CONFIG_SIZE,
+            MINIBOSS_CONFIG_ROM_OFFSET + len(MINIBOSS_CONFIG_OFF),
         )
     )
     buffer[:len(_SYNTHETIC_USA_HEADER)] = _SYNTHETIC_USA_HEADER
@@ -119,6 +124,9 @@ def synthetic_post_base() -> bytes:
         DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET:
         DARK_MIND_EYE_SKIP_CONFIG_ROM_OFFSET + DARK_MIND_EYE_SKIP_CONFIG_SIZE
     ] = DARK_MIND_EYE_SKIP_CONFIG_OFF
+    buffer[
+        MINIBOSS_CONFIG_ROM_OFFSET:MINIBOSS_CONFIG_ROM_OFFSET + len(MINIBOSS_CONFIG_OFF)
+    ] = MINIBOSS_CONFIG_OFF
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -295,6 +303,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_ability_decay_base", []),
                 ("validate_master_gate_base", []),
                 ("validate_dark_mind_eye_skip_base", []),
+                ("validate_miniboss_checks_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
                 *HISTORICAL_PROCEDURE[5:],

@@ -319,6 +319,10 @@ def build_dummy_rom(profile: Any | None = None) -> bytearray:
     for offset in patch_rom._starting_color_call_offsets(active_profile):
         put_bl(offset, start_game_fn)
 
+    miniboss_defeat_fn = active_profile.fn("miniboss_defeat")
+    for offset in patch_rom._miniboss_defeat_callsites(active_profile):
+        put_bl(offset, miniboss_defeat_fn)
+
     _write_goal_copy_and_sound_fixtures(rom, patch_rom, active_profile, put_bl)
     _write_reward_art_fixtures(rom, patch_rom, active_profile, put_bl)
 

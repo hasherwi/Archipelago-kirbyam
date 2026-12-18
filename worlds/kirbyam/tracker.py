@@ -71,6 +71,7 @@ SLOT_OPTION_NAMES = (
     "ability_randomization_statues",
     "room_sanity",
     "item_sanity",
+    "miniboss_checks",
     "combine_area_keys_and_hub_connections",
     "ability_decay_mode",
     "ability_decay_timer",
@@ -109,6 +110,7 @@ _OPTIONAL_TRACKER_OPTIONS = {
     "energy_link",
     "knockback_link",
     "item_sanity",
+    "miniboss_checks",
     "combine_area_keys_and_hub_connections",
     "ability_decay_mode",
     "ability_decay_timer",
@@ -154,39 +156,23 @@ def validate_tracker_option_binding(
         if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
             raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
-    if "gate_master_ability" in slot_data or "gate_master_ability" in options:
-        if not _matches_slot_option(
-            "gate_master_ability",
-            slot_data.get("gate_master_ability", False),
-            options.get("gate_master_ability", 0),
-            tracker=True,
-        ):
-            raise ValueError(
-                "Invalid Kirby tracker gate_master_ability: it must match the generated slot option. "
-                "Use the matching KirbyAM APWorld and regenerate the seed if needed."
-            )
-
-    if "item_sanity" in slot_data or "item_sanity" in options:
-        if not _matches_slot_option(
-            "item_sanity",
-            slot_data.get("item_sanity", False),
-            options.get("item_sanity", 0),
-            tracker=True,
-        ):
-            raise ValueError("Invalid Kirby tracker item_sanity: it must match the generated slot option. "
-                             "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
-
-    if "combine_area_keys_and_hub_connections" in slot_data or "combine_area_keys_and_hub_connections" in options:
-        if not _matches_slot_option(
-            "combine_area_keys_and_hub_connections",
-            slot_data.get("combine_area_keys_and_hub_connections", False),
-            options.get("combine_area_keys_and_hub_connections", 0),
-            tracker=True,
-        ):
-            raise ValueError(
-                "Invalid Kirby tracker combine_area_keys_and_hub_connections: it must match the "
-                "generated slot option. Use the matching KirbyAM APWorld and regenerate the seed if needed."
-            )
+    for name in (
+        "gate_master_ability",
+        "item_sanity",
+        "miniboss_checks",
+        "combine_area_keys_and_hub_connections",
+    ):
+        if name in slot_data or name in options:
+            if not _matches_slot_option(
+                name,
+                slot_data.get(name, False),
+                options.get(name, 0),
+                tracker=True,
+            ):
+                raise ValueError(
+                    f"Invalid Kirby tracker {name}: it must match the generated slot option. "
+                    "Use the matching KirbyAM APWorld and regenerate the seed if needed."
+                )
 
     if "experimental_room_transition_randomization" in slot_data:
         for name in _ROOM_TRANSITION_OPTION_NAMES:

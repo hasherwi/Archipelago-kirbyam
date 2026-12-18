@@ -25,6 +25,7 @@ def test_shipping_switch_callback_and_initializer(tmp_path: Path) -> None:
     source += "\n" + (payload / 'ground_item.c').read_text()
     source += "\n" + (payload / 'ability_decay.c').read_text()
     source += "\n" + (payload / 'amnesia.c').read_text()
+    source += "\n" + (payload / 'miniboss.c').read_text()
     source = re.sub(r'register uint32_t (\w+) asm\("r[458]"\);', r'uint32_t \1 = 0;', source)
     source = source.replace('__asm__ volatile("mov %0, lr" : "=r"(caller_lr_snapshot));',
                             'caller_lr_snapshot = 0;')

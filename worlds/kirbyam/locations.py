@@ -19,6 +19,7 @@ def location_enabled(
     room_sanity: bool,
     minor_chests: bool,
     item_sanity: bool = False,
+    miniboss_checks: bool = False,
 ) -> bool:
     """Whether this catalog entry participates in the generated location graph."""
     if location.category == LocationCategory.MINOR_CHEST:
@@ -28,6 +29,8 @@ def location_enabled(
         return room_sanity or "CoreLandmark" in location.tags
     if location.category == LocationCategory.GROUND_ITEM:
         return item_sanity
+    if location.category == LocationCategory.MINIBOSS_DEFEAT:
+        return miniboss_checks
     return True
 
 

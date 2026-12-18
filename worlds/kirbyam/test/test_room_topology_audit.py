@@ -210,7 +210,7 @@ def test_peppermint_10_channels_own_only_their_reviewed_objectives() -> None:
     def base_locations(region_key: str) -> list[str]:
         return [
             k for k in data.regions[region_key].locations
-            if data.locations[k].category != LocationCategory.GROUND_ITEM
+            if data.locations[k].category not in {LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT}
         ]
 
     for comp, arrival in ((left, [17, 29]), (middle, [23, 29]), (right, [29, 29])):

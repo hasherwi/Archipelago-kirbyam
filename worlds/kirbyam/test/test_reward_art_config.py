@@ -73,6 +73,7 @@ def test_location_families_have_disjoint_native_identities() -> None:
         LocationCategory.AREA_VISIT: 15,
         LocationCategory.LEVER: 3,
         LocationCategory.GOAL_GAME: 4,
+        LocationCategory.MINIBOSS_DEFEAT: 5,
     }
     keys: dict[int, str] = {}
     by_category: set[LocationCategory] = set()

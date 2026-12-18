@@ -287,13 +287,14 @@ def test_historical_ownership_snapshot_and_current_union_are_separate():
         'regions': 366, 'mapped_native_definitions': 343, 'locations': 384,
         'surfaces': 1059, 'room_sanity_locations': 263, 'installed_target_definitions': 38}
     assert current['counts'] == {
-        'regions': 418, 'mapped_native_definitions': 354, 'locations': 773,
-        'surfaces': 1551, 'room_sanity_locations': 263, 'installed_target_definitions': 68}
+        'regions': 418, 'mapped_native_definitions': 354, 'locations': 807,
+        'surfaces': 1585, 'room_sanity_locations': 263, 'installed_target_definitions': 68}
     # Later host data (including the placement census) is not Beam native evidence.
     assert set(current['input_sha256']) - set(snapshot['input_sha256']) == {
         'data/full_completion.json',
         'data/goal_game_doors.json',
         'data/ground_item_manifest.json',
+        'data/miniboss_manifest.json',
         'data/ability_source_inventory.json',
         'data/room_requirements.json',
         'data/goal_logic.json', 'data/mirror_access.json',

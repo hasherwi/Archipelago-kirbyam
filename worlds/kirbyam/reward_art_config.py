@@ -32,12 +32,14 @@ _BIT_INDEXED_CATEGORIES = frozenset({
     LocationCategory.AREA_VISIT,
     LocationCategory.LEVER,
     LocationCategory.GOAL_GAME,
+    LocationCategory.MINIBOSS_DEFEAT,
 })
 # Existing category values 16 and 17 do not fit the four-bit namespace.
 # Explicitly remap them to unused namespaces; key zero stays invalid.
 _CATEGORY_NAMESPACE_OVERRIDES = {
     LocationCategory.LEVER: 3,
     LocationCategory.GOAL_GAME: 4,
+    LocationCategory.MINIBOSS_DEFEAT: 5,
 }
 
 

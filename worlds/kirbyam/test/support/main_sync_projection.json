@@ -3003,6 +3003,277 @@
             "main": []
           }
         ]
+      },
+      {
+        "previous_sha256": "09c74a77a4062f072705ed494a525ffa2b5414a6ff2feed0834c28e6ca954faa",
+        "integrated_sha256": "c171960a31d4b0313c4f522f654c9732f31f9955099289405c5e30da1057b382",
+        "reverse_slices": [
+          {
+            "start": 10,
+            "stop": 11,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_02_BOX_BOXER\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 42,
+            "stop": 43,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_07_BATAFIRE\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 76,
+            "stop": 77,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_11_BONKERS\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 113,
+            "stop": 114,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_15_BONKERS\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 231,
+            "stop": 232,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_14_MASTER_HAND\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 267,
+            "stop": 268,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_CHEST_2__LOGIC__ENTRY_FROM_9_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_CHEST_2_PHAN_PHAN\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 274,
+            "stop": 275,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_GOAL_1_BOX_BOXER\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 278,
+            "stop": 279,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_GOAL_2_BONKERS\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 335,
+            "stop": 336,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_CARROT_CASTLE_5_10_PHAN_PHAN\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 424,
+            "stop": 425,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_02_MR_FROSTY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 515,
+            "stop": 516,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_13_BOXY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 521,
+            "stop": 522,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_14_BONKERS\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 575,
+            "stop": 576,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_GOAL_1_BATAFIRE\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 582,
+            "stop": 583,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_GOAL_2_BOXY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 604,
+            "stop": 605,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_01_BOMBAR\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 666,
+            "stop": 667,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_13_BATAFIRE\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 687,
+            "stop": 688,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_17_PHAN_PHAN\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 705,
+            "stop": 706,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_GOAL_1_BOXY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 713,
+            "stop": 714,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_GOAL_2_BOMBAR\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 722,
+            "stop": 723,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_WARP_BOX_BOXER\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 763,
+            "stop": 764,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_OLIVE_OCEAN_6_07_BOXY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 861,
+            "stop": 862,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_CHEST_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_OLIVE_OCEAN_6_CHEST_2_BONKERS\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 871,
+            "stop": 872,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_OLIVE_OCEAN_6_GOAL_2_MR_FROSTY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 911,
+            "stop": 913,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_05\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_05_BONKERS\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_05\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_05_BOX_BOXER\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 993,
+            "stop": 994,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_14_BOMBAR\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1077,
+            "stop": 1078,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_GOAL_2_PHAN_PHAN\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1093,
+            "stop": 1094,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_WARP_MR_FROSTY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1132,
+            "stop": 1133,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_07__LOGIC__ENTRY_FROM_8_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_RADISH_RUINS_8_07_BONKERS\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1189,
+            "stop": 1190,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_RADISH_RUINS_8_18_MASTER_HAND\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1225,
+            "stop": 1226,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_RADISH_RUINS_8_GOAL_2_BOXY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1539,
+            "stop": 1540,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_RAINBOW_ROUTE_1_GOAL_1_MASTER_HAND\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1546,
+            "stop": 1547,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_RAINBOW_ROUTE_1_GOAL_2_BATAFIRE\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1553,
+            "stop": 1554,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":null,\"room_sanity\":false,\"target\":\"MINIBOSS_DEFEAT_RAINBOW_ROUTE_1_GOAL_3_BOX_BOXER\"}"
+            ],
+            "main": []
+          }
+        ]
       }
     ]
   },

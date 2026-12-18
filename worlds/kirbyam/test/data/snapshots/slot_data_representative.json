@@ -3668,6 +3668,290 @@
         "BigChest"
       ]
     },
+    "MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_02_BOX_BOXER": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Cabbage Cavern Room 02 - Defeat Box Boxer",
+      "location_id": 3960808,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_07_BATAFIRE": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Cabbage Cavern Room 07 - Defeat Batafire",
+      "location_id": 3960809,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_11_BONKERS": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Cabbage Cavern Room 11 - Defeat Bonkers",
+      "location_id": 3960810,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CABBAGE_CAVERN_3_15_BONKERS": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Cabbage Cavern Room 15 - Defeat Bonkers",
+      "location_id": 3960811,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_14_MASTER_HAND": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Candy Constellation Room 14 - Defeat Master Hand",
+      "location_id": 3960830,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_CHEST_2_PHAN_PHAN": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Candy Constellation Chest Room 2 - Defeat Phan Phan",
+      "location_id": 3960831,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_GOAL_1_BOX_BOXER": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Candy Constellation Goal Room 1 - Defeat Box Boxer",
+      "location_id": 3960832,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CANDY_CONSTELLATION_9_GOAL_2_BONKERS": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Candy Constellation Goal Room 2 - Defeat Bonkers",
+      "location_id": 3960833,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_CARROT_CASTLE_5_10_PHAN_PHAN": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Carrot Castle Room 10 - Defeat Phan Phan",
+      "location_id": 3960818,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_02_MR_FROSTY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Moonlight Mansion Room 02 - Defeat Mr. Frosty",
+      "location_id": 3960803,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_13_BOXY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Moonlight Mansion Room 13 - Defeat Boxy",
+      "location_id": 3960804,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_14_BONKERS": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Moonlight Mansion Room 14 - Defeat Bonkers",
+      "location_id": 3960805,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_GOAL_1_BATAFIRE": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Moonlight Mansion Goal Room 1 - Defeat Batafire",
+      "location_id": 3960806,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MOONLIGHT_MANSION_2_GOAL_2_BOXY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Moonlight Mansion Goal Room 2 - Defeat Boxy",
+      "location_id": 3960807,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_01_BOMBAR": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Mustard Mountain Room 01 - Defeat Bombar",
+      "location_id": 3960812,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_13_BATAFIRE": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Mustard Mountain Room 13 - Defeat Batafire",
+      "location_id": 3960813,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_17_PHAN_PHAN": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Mustard Mountain Room 17 - Defeat Phan Phan",
+      "location_id": 3960814,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_GOAL_1_BOXY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Mustard Mountain Goal Room 1 - Defeat Boxy",
+      "location_id": 3960815,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_GOAL_2_BOMBAR": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Mustard Mountain Goal Room 2 - Defeat Bombar",
+      "location_id": 3960816,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_MUSTARD_MOUNTAIN_4_WARP_BOX_BOXER": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Mustard Mountain Warp Room - Defeat Box Boxer",
+      "location_id": 3960817,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_OLIVE_OCEAN_6_07_BOXY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Olive Ocean Room 07 - Defeat Boxy",
+      "location_id": 3960819,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_OLIVE_OCEAN_6_CHEST_2_BONKERS": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Olive Ocean Chest Room 2 - Defeat Bonkers",
+      "location_id": 3960820,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_OLIVE_OCEAN_6_GOAL_2_MR_FROSTY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Olive Ocean Goal Room 2 - Defeat Mr. Frosty",
+      "location_id": 3960821,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_05_BONKERS": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Peppermint Palace Room 05 - Defeat Bonkers",
+      "location_id": 3960822,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_05_BOX_BOXER": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Peppermint Palace Room 05 - Defeat Box Boxer",
+      "location_id": 3960823,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_14_BOMBAR": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Peppermint Palace Room 14 - Defeat Bombar",
+      "location_id": 3960824,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_GOAL_2_PHAN_PHAN": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Peppermint Palace Goal Room 2 - Defeat Phan Phan",
+      "location_id": 3960825,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_PEPPERMINT_PALACE_7_WARP_MR_FROSTY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Peppermint Palace Warp Room - Defeat Mr. Frosty",
+      "location_id": 3960826,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_RADISH_RUINS_8_07_BONKERS": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Radish Ruins Room 07 - Defeat Bonkers",
+      "location_id": 3960827,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_RADISH_RUINS_8_18_MASTER_HAND": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Radish Ruins Room 18 - Defeat Master Hand",
+      "location_id": 3960828,
+      "tags": [
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_RADISH_RUINS_8_GOAL_2_BOXY": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Radish Ruins Goal Room 2 - Defeat Boxy",
+      "location_id": 3960829,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_RAINBOW_ROUTE_1_GOAL_1_MASTER_HAND": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Rainbow Route Goal Room 1 - Defeat Master Hand",
+      "location_id": 3960800,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_RAINBOW_ROUTE_1_GOAL_2_BATAFIRE": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Rainbow Route Goal Room 2 - Defeat Batafire",
+      "location_id": 3960801,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
+    "MINIBOSS_DEFEAT_RAINBOW_ROUTE_1_GOAL_3_BOX_BOXER": {
+      "category": "MINIBOSS_DEFEAT",
+      "label": "Rainbow Route Goal Room 3 - Defeat Box Boxer",
+      "location_id": 3960802,
+      "tags": [
+        "GoalRoom",
+        "Miniboss"
+      ]
+    },
     "MINOR_CHEST_CABBAGE_CAVERN_3_09": {
       "category": "MINOR_CHEST",
       "label": "Cabbage Cavern Room 09 - Small Chest",
@@ -6506,6 +6790,7 @@
     }
   },
   "maximum_health": 10,
+  "miniboss_checks": false,
   "minimum_health": 6,
   "no_extra_lives": false,
   "phone_protocol_version": 2,
@@ -9422,6 +9707,7 @@
       "item_sanity": 0,
       "knockback_link": 0,
       "maximum_health": 10,
+      "miniboss_checks": 0,
       "minimum_health": 6,
       "no_extra_lives": 0,
       "random_starting_mirror": 1,

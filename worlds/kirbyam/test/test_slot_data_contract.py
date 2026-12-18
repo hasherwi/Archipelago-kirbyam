@@ -79,6 +79,7 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_statues": False,
         "room_sanity": False,
         "item_sanity": False,
+        "miniboss_checks": False,
         "combine_area_keys_and_hub_connections": False,
         "ability_decay_mode": 0,
         "ability_decay_timer": 60,
@@ -100,6 +101,7 @@ def _emit_slot_data_for_contract_test(
         "enemy_health_multiplier",
         "room_sanity",
         "item_sanity",
+        "miniboss_checks",
         "combine_area_keys_and_hub_connections",
     ):
         setattr(options, key, Mock(value=int(options.as_dict.return_value[key])))
@@ -151,6 +153,7 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_statues",
         "room_sanity",
         "item_sanity",
+        "miniboss_checks",
         "combine_area_keys_and_hub_connections",
         "ability_decay_mode",
         "ability_decay_timer",

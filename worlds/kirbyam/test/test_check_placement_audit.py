@@ -40,6 +40,8 @@ def test_region_builder_materializes_only_enabled_checks_and_addressless_goals(r
             assert actual is None
         elif definition.category == LocationCategory.GROUND_ITEM and not item_sanity:
             assert actual is None
+        elif definition.category == LocationCategory.MINIBOSS_DEFEAT:
+            assert actual is None
         else:
             assert actual is not None and actual.address == definition.location_id
 
@@ -141,7 +143,7 @@ def test_full_placement_audit_matches_exact_native_sources_and_important_compart
     from ..tools.audit_check_placement import audit
 
     report = audit()
-    assert len(report["locations"]) == 773
+    assert len(report["locations"]) == 807
     assert len(report["addressless_region_events"]) == 21
     by_key = {row["key"]: row for row in report["locations"]}
     assert by_key["MAJOR_CHEST_WORLD_MAP"]["native_room"] == 805
@@ -157,6 +159,11 @@ def test_inactive_minor_chests_leave_other_checks_unchanged(monkeypatch):
     monkeypatch.setattr(KirbyAmWorld, "ENABLE_MINOR_CHESTS", False)
     mw = setup_multiworld(KirbyAmWorld, steps=("create_regions",), options={"room_sanity": 1})
     checks = {loc.key for loc in mw.get_locations(1) if loc.address is not None}
-    assert checks == {key for key, loc in data.locations.items()
-                      if loc.category not in {LocationCategory.GOAL, LocationCategory.MINOR_CHEST, LocationCategory.GROUND_ITEM}}
+    assert checks == {
+        key for key, loc in data.locations.items()
+        if loc.category not in {
+            LocationCategory.GOAL, LocationCategory.MINOR_CHEST,
+            LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT,
+        }
+    }
     assert len(checks) == 330

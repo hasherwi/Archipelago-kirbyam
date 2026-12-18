@@ -617,6 +617,12 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
         "dark_mind_eye_skip_config"
     )
     assert p.extension_offset("dark_mind_eye_skip_config") == 0x101F530
+    from .. import miniboss_checks
+    assert miniboss_checks.MINIBOSS_CONFIG_ROM_OFFSET == p.extension_offset("miniboss_config")
+    assert p.extension_offset("miniboss_config") == 0x101F540
+    assert miniboss_checks.MINIBOSS_FLAGS_ADDRESS == p.ewram_addr("world_props_miniboss_flags")
+    assert p.fn("miniboss_defeat") == 0x0809D060
+    assert len(p.rom_hooks["miniboss_defeat_callsites"]) == 2
 
     assert retain_ability.RETAIN_ABILITY_CONFIG_ROM_OFFSET == p.extension_offset(
         "retain_ability_config"

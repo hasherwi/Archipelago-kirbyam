@@ -156,6 +156,9 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1020000) -> byte
     from ..dark_mind_eye_skip import DARK_MIND_EYE_SKIP_CONFIG_OFF
     dme_off = profile.extension_offset("dark_mind_eye_skip_config")
     buf[dme_off:dme_off + len(DARK_MIND_EYE_SKIP_CONFIG_OFF)] = DARK_MIND_EYE_SKIP_CONFIG_OFF
+    from ..miniboss_checks import MINIBOSS_CONFIG_OFF
+    mb_off = profile.extension_offset("miniboss_config")
+    buf[mb_off:mb_off + len(MINIBOSS_CONFIG_OFF)] = MINIBOSS_CONFIG_OFF
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")

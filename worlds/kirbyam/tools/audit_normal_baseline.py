@@ -19,7 +19,7 @@ def read_baseline(path: Path = BASELINE) -> dict:
     catalog = {
         row.location_id
         for row in data.locations.values()
-        if row.category not in {LocationCategory.GOAL, LocationCategory.GROUND_ITEM}
+        if row.category not in {LocationCategory.GOAL, LocationCategory.GROUND_ITEM, LocationCategory.MINIBOSS_DEFEAT}
     }
     groups = raw["addressed_checks"]
     if set(groups) != {"proven", "proven_with_patch", "not_normal_in_reviewed_layout", "unproven"}:

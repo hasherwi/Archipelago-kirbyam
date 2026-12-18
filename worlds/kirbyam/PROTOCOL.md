@@ -136,6 +136,7 @@ Visual state is independent of functional denial. Calls to native `sub_08002BA8`
 | 0x02038960 - 0x0203896F | 16B | other_chest_flags_native | Native small-chest/switch persistence block (128 chest bits). Small-chest bits are preserved by the payload but are not used to identify AP minor-chest checks because their mapping can be shared. |
 | 0x02038962 / 0x02038968 / 0x02038969 | 1B each | lever_*_flag_native | Native lever-controlled wall state. The four Lever Wall AP items set these bits using chest/state IDs 18 (Moonlight), 65 (Olive), 77 (Carrot), and 74 (Radish). Physical lever activation no longer sets these bits directly; AP lever locations use `lever_activation_flags` instead (Issue #859). |
 | 0x02028C14+ |  -  | Boss/Mirror table       | Native location flags (TBD - not yet mapped). The BizHawk client may probe rising edges here for diagnostics, but boss-defeat AP checks are transport-authoritative via `boss_defeat_flags`. |
+| 0x02028C50 | 8B | `world_props_miniboss_flags` (`WORLD[16..17]`) | Seed-authenticated optional mini-boss defeat bitfield (`bits 0..31` in word 16, `bits 32..33` + `0x4D420000 \| (slot << 8)` tag in word 17) |
 | 0x02028CA0 | 576B | gVisitedDoors (`room_visit_flags_native`) | Native room-visit array (`u16[0x120]`); bit 15 marks visited state by `doorsIdx` |
 | 0x02023B28 | 2B | current_room_native | Current native room ID (`gCurLevelInfo[0].currentRoom`) used for room-entry diagnostics |
 | 0x0203AD2C | 4B | AI_KIRBY_STATE          | Runtime phase classifier (Issue #56 gameplay gate) |
@@ -269,6 +270,22 @@ Eye Phase (`room 918`, verified multi-region default spawn `(4, 4)`). Entering
 the Shooter Finale (`room 919`) on an active Adventure epoch backfills native
 `gVisitedDoors` bits for the eight bypassed Dimension Mirror rooms (`909..916`).
 
+#### Optional Mini-Boss Defeat Checks runtime contract (issue #1149)
+
+The fixed ROM configuration slot `miniboss_config` (`0x0901F540`, 4 bytes) defaults
+to `0x4D423100` (`"\\x001BM"`, disabled) across all regional base patches and is
+patched to `0x4D423101` (`"\\x011BM"`, enabled) when `miniboss_checks` is true.
+Both native callers of `miniboss_defeat(void *obj)` (US `0x0809D060`, EU
+`0x0809D0A8`, JP-Rev1 `0x0809CFD8` — combat HP <= 0 and pit-fall KO) route
+through `ap_on_miniboss_defeat()`, which calls the native handler and (when
+enabled on an active single-player Adventure epoch) validates `obj[0x82]` in
+`0x38..0x3F`, `obj->room == gKirbys[0].room`, `tmpl->state_bank == 0`,
+`tmpl->state_bit != 31`, and exact `(native_room, state_bit)` match against
+the 34-entry manifest (`AP_REWARD_MINIBOSS = 5`, location IDs `3960800..3960833`,
+splitting `nr=210` `state_bit` 10 vs 13). On first defeat, bits `0..31` are
+persisted in `WORLD[16]` (`0x02028C50`) and bits `32..33` + tag
+`0x4D420000 | (slot << 8)` in `WORLD[17]` (`0x02028C54`) via `NATIVE_SAVE`.
+
 Only an active native single-player Adventure context can grant ownership.
 The connected client fences an offer against the current ROM authentication
 and native file epoch. The native code cancels any pending offer when the
@@ -375,11 +392,12 @@ All location IDs use **BASE_OFFSET + 100_000** as the auto-assignment start (= 3
 | LEVER_* | 3960415 - 3960418 | Physical lever checks sourced only from `lever_activation_flags` bits 0..3. Native chest bits are separate AP wall ownership and never imply a check. |
 | AREA_VISIT_* | 3960451 - 3960459 | First-visit checks for gameplay areas 1..9 (Rainbow Route through Candy Constellation), derived from first visited room per area via native `gVisitedDoors` |
 | MINOR_CHEST_SPRAY_PAINT_* / MINOR_CHEST_MUSIC_NOTE_* | 3960500 - 3960523 | 24 active fixed-collection checks with exact USA sources/rooms. Candy location 3960505 is in the Room 01 entry compartment; location 3960519 is in upper Carrot Castle Room 13 entered from Room 14. All historical identities/IDs are preserved. |
-| MINOR_CHEST_* (verified ordinary small chests) | 3960566 - 3960606 | 41 ordinary item chests, each matched to one exact ROM object pointer and AP room. |
+| `MINOR_CHEST_*` (verified ordinary small chests) | 3960566 - 3960606 | 41 ordinary item chests, each matched to one exact ROM object pointer and AP room. |
 | *Reserved/retired minor chest IDs* | 3960524 - 3960565 | Do not reuse historical minor-chest location IDs. |
+| MINIBOSS_DEFEAT_* | 3960800 - 3960833 | 34 optional Adventure mini-boss defeat checks mapped by `miniboss_manifest.json` `bit_index` (`0..33`) to `WORLD[16..17]` |
 | ROOM_SANITY_* | 3961000+ | Room visit checks (`<Area> - <RoomLabel>`) keyed by native `doorsIdx` and polled from `gVisitedDoors[doorsIdx]` bit 15; includes designed goal/warp rooms |
 | GROUND_ITEM_* | 3962000 - 3962370 | 371 static ground/floating consumable checks (`<Area> <RoomLabel> - <Item>[ #N]`) mapped by `ground_item_manifest.json` `bit_index` (`0..370`) to `ground_item_state.collected_bits` / `synced_bits` |
-| *Reserved*    | 3960460 - 3960499, 3960607 - 3960999 | Future location families |
+| *Reserved*    | 3960460 - 3960499, 3960607 - 3960699, 3960834 - 3960999 | Future location families |
 
 Minor chest status:
 - Fixed-item integration extends the active set to 64 verified small chests: 41 ordinary rewards plus 14 Spray Paint and 9 Music Sheet sources (now named `<Area> <RoomLabel>[ (<Compartment>)] - Small Chest[ #N]` without spoiling vanilla contents). `MINOR_CHEST_SPRAY_PAINT_06` (`Candy Constellation Chest Room 2 - Small Chest`) is isolated to `Candy Constellation - Chest Room 2 (Entry from Room 01)`. Music Sheet #6 remains native and excluded from the generated pool because its Carrot logical-region attribution is unresolved. Collection item numbers denote native collection indices, not the starting-color palette IDs.
@@ -449,6 +467,7 @@ Server → Client: ConnectionRefused | Connected
 - `ability_randomization_statues` (bool): include/exclude ordinary world statues; excluded statues remain native, including the Master Sword stand and all statues in the Copy Ability Room (native room 970). Shuffled world statues display the assigned ability using native or Aarcayne Art's custom tiles; Completely Random world statues show the question mark without revealing or changing the eventual grant. The matching runtime assignment mode and 19 native subtype grants are written to the immutable `APST01` seed config at ROM `0x100EE00`; Copy Ability Room grants use the unchanged stock ability table. Ability gating still applies.
 - `room_sanity` (bool): enables/disables the full room-visit location set (`Room X-<room code>`, 263 checks). The eight keyed-area hub landmarks remain active when this option is off.
 - `item_sanity` (bool): enables/disables the 371 static ground/floating item locations (`GROUND_ITEM_*`, location IDs `3962000..3962370`).
+- `miniboss_checks` (bool): enables/disables the 34 eligible Adventure mini-boss defeat locations (`MINIBOSS_DEFEAT_*`, location IDs `3960800..3960833`).
 - `area_keys` (bool): default-on Area Key destination gates. Off removes the eight shuffled keys and the guaranteed Rainbow Route key and rebalances filler while retaining Hub, lever, ability and Dimension Mirror rules. The slot must provide an explicit boolean.
 - `combine_area_keys_and_hub_connections` (bool): when true alongside `area_keys`, absorbs the eleven Areas 2–9 Hub Connection items into their matching Area Key items (Areas 2–9) while keeping Rainbow Route's four Hub Connections and all fifteen Big Switch checks independent. Sets bit 3 (`0x08`) in the ROM Area Keys word at `0x15F688`; when `area_keys` is false, this option is inactive.
 - `ability_decay_mode` (int): Ability Decay mode (`0=off`, `1=timer`, `2=transitions`). Default: `0`.

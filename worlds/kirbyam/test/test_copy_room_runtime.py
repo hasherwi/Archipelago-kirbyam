@@ -94,7 +94,8 @@ int main(void) {
         CHECK(saves[slot]==before+1 && (files[slot][26]&~1u)!=AP_COPY_TAG);
         fail_save=0;for(unsigned i=0;i<61;i++)ap_copy_room_poll();
         CHECK(!CTX->dirty && saves[slot]==before+2 && files[slot][26]==(AP_COPY_TAG|1));
-        for(unsigned i=0;i<32;i++) if(i!=18 && i!=19 && i!=21 && (i==0 || i>=16) && (i<22 || i>26))
+        CHECK(files[slot][16]==0u && files[slot][17]==0u); /* Foreign mini-boss flags cleared. */
+        for(unsigned i=0;i<32;i++) if(i!=16 && i!=17 && i!=18 && i!=19 && i!=21 && (i==0 || i>=16) && (i<22 || i>26))
             CHECK(files[slot][i]==0xA5000000+slot*256+i); /* Hub and all other words preserved. */
         before=saves[slot];COMMAND(1);CHECK(!CTX->dirty && saves[slot]==before);
         for(unsigned i=0;i<5;i++)ap_copy_room_poll();CHECK(ap_copy_room_owned());
@@ -271,9 +272,21 @@ int main(void) {
         START();CHECK(ap_copy_room_epoch() && RECORD[4]==AP_COPY_TAG);
         CHECK(!ap_copy_room_access_owned(AP_ACCESS_MASK));
     }
+    /* Mini-boss defeat flags persist per slot in WORLD[16..17] and clear on wrong seed. */
+    SAVE_SLOT=0;ap_copy_room_clear(1);START();
+    CHECK(ap_copy_room_complete_miniboss(0u) && ap_copy_room_complete_miniboss(33u));
+    CHECK(!ap_copy_room_complete_miniboss(0u) && !ap_copy_room_complete_miniboss(34u));
+    for(unsigned i=0;i<61;i++)ap_copy_room_poll();
+    CHECK(!CTX->dirty && files[0][16]==1u && files[0][17]==(AP_MINIBOSS_FLAGS_HI_TAG|2u));
+    memset((void*)CTX,0,sizeof(*CTX));
+    memset(WORLD,0,sizeof(files[0]));
+    CHECK(ap_copy_room_load(1,0)==0);START();
+    CHECK(MINIBOSS_FLAGS_LO==1u && MINIBOSS_FLAGS_HI==(AP_MINIBOSS_FLAGS_HI_TAG|2u));
     /* Wrong seed is never migrated from native word18 or old record. */
     ((uint32_t*)AUTH)[3]^=1;SAVE_SLOT=2;CHECK(ap_copy_room_load(1,2)==0);START();
     CHECK(!ap_copy_room_owned());COMMAND(0);CHECK(files[2][26]==AP_COPY_TAG);
+    SAVE_SLOT=0;CHECK(ap_copy_room_load(1,0)==0);START();
+    CHECK(MINIBOSS_FLAGS_LO==0u && MINIBOSS_FLAGS_HI==0u);
     for(unsigned slot=3;slot<5;slot++) {
         SAVE_SLOT=slot;ap_copy_room_clear(1);START();CHECK(!ap_copy_room_epoch());
     }
