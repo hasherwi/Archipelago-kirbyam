@@ -70,6 +70,9 @@ SLOT_OPTION_NAMES = (
     "room_sanity",
     "item_sanity",
     "combine_area_keys_and_hub_connections",
+    "ability_decay_mode",
+    "ability_decay_timer",
+    "ability_decay_transitions",
     "experimental_room_transition_randomization",
     "experimental_room_transition_hub_mirrors",
     "experimental_room_transition_bosses",
@@ -103,6 +106,9 @@ _OPTIONAL_TRACKER_OPTIONS = {
     "knockback_link",
     "item_sanity",
     "combine_area_keys_and_hub_connections",
+    "ability_decay_mode",
+    "ability_decay_timer",
+    "ability_decay_transitions",
     *_ROOM_TRANSITION_OPTION_NAMES,
 }
 # Only options that also appear as the same setting in the public slot. Resolved

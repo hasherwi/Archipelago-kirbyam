@@ -147,6 +147,9 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1020000) -> byte
     from ..player_palettes import PLAYER_PALETTE_EMPTY_TABLE
     pp_off = profile.extension_offset("player_palette_table")
     buf[pp_off:pp_off + 16] = PLAYER_PALETTE_EMPTY_TABLE[:16]
+    from ..ability_decay import ABILITY_DECAY_CONFIG_OFF
+    ad_off = profile.extension_offset("ability_decay_config")
+    buf[ad_off:ad_off + len(ABILITY_DECAY_CONFIG_OFF)] = ABILITY_DECAY_CONFIG_OFF
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")

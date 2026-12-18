@@ -90,6 +90,9 @@ def _build_representative_slot_data() -> dict[str, object]:
         "room_sanity": False,
         "item_sanity": False,
         "combine_area_keys_and_hub_connections": False,
+        "ability_decay_mode": 0,
+        "ability_decay_timer": 60,
+        "ability_decay_transitions": 5,
     }
 
     # Tracker export reads resolved Option values, not only as_dict. Give the

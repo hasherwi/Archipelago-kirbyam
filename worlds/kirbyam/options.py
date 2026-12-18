@@ -431,6 +431,47 @@ class RetainAbilityOnHit(Toggle):
     default = 0
 
 
+class AbilityDecayMode(Choice):
+    """
+    Optionally expire Kirby's active Copy Ability after a countdown.
+
+    - off: Copy Abilities never expire on their own (vanilla behavior, default).
+    - timer: Active Copy Abilities decay back to Normal after the configured
+      gameplay timer expires (paused during menus and cutscenes).
+    - transitions: Active Copy Abilities decay back to Normal after crossing
+      the configured number of room transitions.
+    """
+    display_name = "Ability Decay Mode"
+    option_off = 0
+    option_timer = 1
+    option_transitions = 2
+    default = 0
+
+
+class AbilityDecayTimer(Range):
+    """
+    Countdown in seconds before an active Copy Ability decays when
+    `ability_decay_mode` is set to `timer`.
+    Minimum is 10s, maximum is 300s, and default is 60s.
+    """
+    display_name = "Ability Decay Timer (Seconds)"
+    range_start = 10
+    range_end = 300
+    default = 60
+
+
+class AbilityDecayTransitions(Range):
+    """
+    Number of room transitions before an active Copy Ability decays when
+    `ability_decay_mode` is set to `transitions`.
+    Minimum is 1, maximum is 20, and default is 5.
+    """
+    display_name = "Ability Decay Transitions"
+    range_start = 1
+    range_end = 20
+    default = 5
+
+
 class _StartingKirbyColorBase(Choice):
     """Base Choice behavior ensuring ``starting_kirby_color: random`` never rolls ``user_provided_custom``."""
 
@@ -753,6 +794,11 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     no_extra_lives: NoExtraLives
 
+    ability_decay_mode: AbilityDecayMode
+
+    ability_decay_timer: AbilityDecayTimer
+
+    ability_decay_transitions: AbilityDecayTransitions
     advanced_logic: AdvancedLogic
 
     ability_gating: AbilityGating
@@ -859,6 +905,9 @@ OPTION_GROUPS = [
         TrapFillPercentage,
         ExcludeTrapTypes,
         NoExtraLives,
+        AbilityDecayMode,
+        AbilityDecayTimer,
+        AbilityDecayTransitions,
         EnemyHealthMultiplier,
     ]),
     OptionGroup("Make the game more random", [

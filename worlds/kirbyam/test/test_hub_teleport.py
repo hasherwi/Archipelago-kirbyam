@@ -49,6 +49,7 @@ def test_actual_mailbox_and_hub_dispatch(tmp_path: Path, optimization: str) -> N
     source += "\n" + (PAYLOAD / "phone.c").read_text()
     source += "\n" + (PAYLOAD / "battery.c").read_text()
     source += "\n" + (PAYLOAD / "ground_item.c").read_text()
+    source += "\n" + (PAYLOAD / "ability_decay.c").read_text()
     # Only platform calls/register bindings are substituted. All mailbox,
     # item effects, readiness guards and acknowledgement code run unchanged.
     source = re.sub(r'register uint32_t (\w+) asm\("r\d+"\);', r'uint32_t \1 = 0;', source)

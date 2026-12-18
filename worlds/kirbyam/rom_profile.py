@@ -877,6 +877,17 @@ def _parse_ram_and_functions(
             f"{source}: ram_transport.ground_item_state (0x{ground_item_state:08X}) overlaps "
             f"title_badge_state (0x{title_badge_state:08X}..0x{title_badge_state + 7:08X})"
         )
+    if "ability_decay_state" in ram_transport:
+        ability_decay_state = ram_transport["ability_decay_state"]
+        if ability_decay_state + 0x30 > _EWRAM_END:
+            raise ValueError(
+                f"{source}: ram_transport.ability_decay_state 0x{ability_decay_state:08X} + 0x30 exceeds EWRAM"
+            )
+        if ability_decay_state < ground_item_state + 0x70:
+            raise ValueError(
+                f"{source}: ram_transport.ability_decay_state (0x{ability_decay_state:08X}) overlaps "
+                f"ground_item_state (0x{ground_item_state:08X}..0x{ground_item_state + 0x6F:08X})"
+            )
 
     ram_native_raw = raw["ram_native"]
     ram_ewram = _parse_int_mapping(ram_native_raw["ewram"], section="ram_native.ewram")

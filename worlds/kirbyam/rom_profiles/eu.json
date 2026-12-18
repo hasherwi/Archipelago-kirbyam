@@ -54,7 +54,8 @@
       "enemy_source_config": "0x0900FFDC",
       "extension_v11_code": "0x09010000",
       "battery_capacity_config": "0x0901F000",
-      "player_palette_table": "0x0901F100"
+      "player_palette_table": "0x0901F100",
+      "ability_decay_config": "0x0901F500"
     }
   },
   "ram_transport": {
@@ -73,7 +74,8 @@
     "receipt_mailbox": "0x0203B200",
     "perf_cache": "0x0203B280",
     "title_badge_state": "0x0203B480",
-    "ground_item_state": "0x0203B490"
+    "ground_item_state": "0x0203B490",
+    "ability_decay_state": "0x0203B500"
   },
   "ram_native": {
     "ewram": {
@@ -170,15 +172,23 @@
     "start_single_player_game": "0x080332F8",
     "hud_task_main": "0x08033BD8",
     "draw_health_hud": "0x080351C8",
+    "hud_show_ability_box": "0x08034CD8",
+    "hud_load_ability_icon": "0x08035E64",
+    "hud_reset_ability_timer": "0x08035E7C",
     "world_map_transition_complete": "0x080396AC",
     "load_bg_palette": "0x0803D258",
     "effect_object_destructor": "0x0803DD08",
+    "kirby_set_hurtbox": "0x0803E2EC",
+    "kirby_set_hitbox": "0x0803E344",
     "clear_effect_object": "0x0803E3EC",
     "refresh_kirby_palette": "0x0803E594",
     "kirby_task_main": "0x0803EE54",
+    "kirby_enter_grounded_idle": "0x0803FEB0",
     "kirby_grounded_idle": "0x0803FFA0",
     "kirby_grounded_walk": "0x08041224",
     "kirby_grounded_run": "0x08041B44",
+    "kirby_enter_airborne_fall": "0x08044EE4",
+    "kirby_airborne_fall": "0x08045010",
     "kirby_recovery_hop": "0x0804CEB0",
     "cannon_board_helper": "0x08051128",
     "cannon_launch": "0x08051610",
@@ -190,10 +200,13 @@
     "hub_charge_state": "0x08057418",
     "hub_takeoff_state": "0x08057620",
     "kirby_start_water_movement": "0x08059858",
+    "kirby_water_swim": "0x08059930",
     "button_special_transition": "0x0805BCC0",
     "commit_ability_transition": "0x0805C660",
     "kirby_ufo_hover_start": "0x0806A7E0",
     "kirby_ufo_hover": "0x0806A8A4",
+    "kirby_reload_ability_sprite": "0x0806F040",
+    "kirby_cleanup_ability_obj": "0x0806F2A8",
     "effect_object_post_update": "0x0806FB10",
     "effect_sprite_init": "0x08070A40",
     "give_invincibility_candy": "0x08083294",
