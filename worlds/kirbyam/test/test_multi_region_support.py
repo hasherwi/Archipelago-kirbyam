@@ -144,6 +144,9 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1020000) -> byte
     from ..battery_capacity import BATTERY_CAPACITY_CONFIG_ALWAYS_ON
     bat_off = profile.extension_offset("battery_capacity_config")
     buf[bat_off:bat_off + len(BATTERY_CAPACITY_CONFIG_ALWAYS_ON)] = BATTERY_CAPACITY_CONFIG_ALWAYS_ON
+    from ..player_palettes import PLAYER_PALETTE_EMPTY_TABLE
+    pp_off = profile.extension_offset("player_palette_table")
+    buf[pp_off:pp_off + 16] = PLAYER_PALETTE_EMPTY_TABLE[:16]
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")

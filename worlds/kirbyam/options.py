@@ -17,6 +17,7 @@ from Options import (
     OptionSet,
     PerGameCommonOptions,
     Range,
+    TextChoice,
     Toggle,
 )
 
@@ -26,7 +27,9 @@ from .colors import (
     STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
     kirby_color_names_for_docs,
     load_kirby_colors,
+    reserved_kirby_color_keys,
 )
+from .player_palettes import validate_custom_kirby_palette_text
 from .data import LocationCategory, data as kirby_data
 from .enemy_health_scaling import (
     ENEMY_HEALTH_MULTIPLIER_DEFAULT,
@@ -425,7 +428,7 @@ class RetainAbilityOnHit(Toggle):
     default = 0
 
 
-def _build_starting_kirby_color_option() -> type[Choice]:
+def _build_starting_kirby_color_option() -> type[TextChoice]:
     doc = (
         """
     Choose Kirby's default starting color palette.
@@ -449,9 +452,21 @@ def _build_starting_kirby_color_option() -> type[Choice]:
     Set to `random_color_per_room` to randomize Kirby's color every time you enter a new room.
     Set to `random_color_per_hit` to randomize Kirby's color whenever Kirby takes non-lethal damage while connected.
     Set to `random_color_per_death` to randomize Kirby's color whenever Kirby respawns after dying while connected.
+
+    You can also supply your own Schema v1 custom palette directly as inline
+    JSON (`'{...}'`) or as a `.json` filename (e.g. `aqua_star.json`) inside
+    `kirby_am_settings.custom_palettes_dir` (see
+    `worlds/kirbyam/docs/custom-color-palettes.md`).
     """
         % kirby_color_names_for_docs()
     )
+
+    @classmethod  # type: ignore[misc]
+    def _validate_text(cls: type[TextChoice], value: str) -> None:
+        try:
+            validate_custom_kirby_palette_text(value, reserved_keys=reserved_kirby_color_keys())
+        except ValueError as exc:
+            raise OptionError(str(exc)) from exc
 
     attrs: dict[str, object] = {
         "__module__": __name__,
@@ -461,11 +476,12 @@ def _build_starting_kirby_color_option() -> type[Choice]:
         "option_random_color_per_room": STARTING_KIRBY_COLOR_RANDOM_PER_ROOM_OPTION,
         "option_random_color_per_hit": STARTING_KIRBY_COLOR_RANDOM_PER_HIT_OPTION,
         "option_random_color_per_death": STARTING_KIRBY_COLOR_RANDOM_PER_DEATH_OPTION,
+        "validate_text": _validate_text,
     }
     for color in load_kirby_colors():
         attrs[f"option_{color.key}"] = color.color_id
 
-    return type("StartingKirbyColor", (Choice,), attrs)
+    return type("StartingKirbyColor", (TextChoice,), attrs)
 
 
 StartingKirbyColor = _build_starting_kirby_color_option()

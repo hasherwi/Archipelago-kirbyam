@@ -111,8 +111,20 @@ from .rom_profile import (
     load_rom_profile_by_game_code,
     supported_rom_md5s,
 )
+from .color_registry import KirbyColor
 from .colors import (
-    COLOR_CATALOG_VERSION, COLOR_EXTENSION_MARKER, choose_different_kirby_color, kirby_color_name_by_id,
+    COLOR_CATALOG_VERSION,
+    COLOR_EXTENSION_MARKER,
+    choose_different_kirby_color,
+    kirby_color_name_by_id,
+    load_kirby_colors,
+)
+from .player_palettes import (
+    PLAYER_COLOR_ID_BASE,
+    PLAYER_PALETTE_MARKER,
+    PLAYER_PALETTE_MAX_COUNT,
+    PLAYER_PALETTE_TABLE_ROM_OFFSET,
+    classify_kirby_color_source,
 )
 from .phone_protocol import (
     PHONE_CONFIG_BUS_ADDRESS, sync_phone_ownership, validate_phone_pairing,
@@ -370,6 +382,9 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "start_with_all_maps",
     "retain_ability_on_hit",
     "starting_kirby_color",
+    "starting_kirby_color_key",
+    "starting_kirby_color_source",
+    "player_kirby_palette_count",
     "starting_kirby_color_randomize_on_room_transition",
     "starting_kirby_color_randomize_on_hit",
     "starting_kirby_color_randomize_on_death",
@@ -590,6 +605,7 @@ class KirbyAmClient(BizHawkClient):
     _starting_kirby_color_synced_id = poll_field("starting_kirby_color_synced_id")
     _starting_kirby_color_logged_signature = poll_field("starting_kirby_color_logged_signature")
     _starting_kirby_color_revalidate_counter = poll_field("starting_kirby_color_revalidate_counter")
+    _player_palette_rom_confirmed = poll_field("player_palette_rom_confirmed")
     _color_trigger_prev_hp = poll_field("color_trigger_prev_hp")
     _color_trigger_was_dead = poll_field("color_trigger_was_dead")
     _last_challenge_runtime_config_signature = poll_field("last_challenge_runtime_config_signature")
@@ -1311,19 +1327,74 @@ class KirbyAmClient(BizHawkClient):
             or self._death_random_color_enabled(ctx)
         )
 
+    def _slot_player_palettes(self, ctx: "BizHawkClientContext") -> tuple[KirbyColor, ...]:
+        """Return validated player custom palette metadata exposed by ``slot_data``."""
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return ()
+        count = slot_data.get("player_kirby_palette_count", 0)
+        if type(count) is not int or not (0 < count <= PLAYER_PALETTE_MAX_COUNT):
+            return ()
+        raw_list = slot_data.get("player_kirby_palettes")
+        if not isinstance(raw_list, list) or len(raw_list) != count:
+            return ()
+        palettes: list[KirbyColor] = []
+        for idx, item in enumerate(raw_list):
+            if not isinstance(item, dict):
+                return ()
+            expected_id = PLAYER_COLOR_ID_BASE + idx
+            pid = item.get("id")
+            key = item.get("key")
+            name = item.get("name")
+            if (
+                type(pid) is not int
+                or pid != expected_id
+                or not isinstance(key, str) or not key.strip()
+                or not isinstance(name, str) or not name.strip()
+            ):
+                return ()
+            palettes.append(KirbyColor(key=key.strip(), color_id=pid, display_name=name.strip()))
+        return tuple(palettes)
+
+    def _valid_color_ids_for_slot(self, ctx: "BizHawkClientContext") -> dict[int, str]:
+        """Return mapping of supported color ID -> display name for this slot."""
+        mapping = dict(kirby_color_name_by_id())
+        for palette in self._slot_player_palettes(ctx):
+            mapping[palette.color_id] = palette.display_name
+        return mapping
+
+    def _starting_color_identity_and_source(
+        self,
+        ctx: "BizHawkClientContext",
+        color_id: int,
+    ) -> tuple[str, str]:
+        """Resolve canonical `(key, source)` for client logs without trusting unvalidated text."""
+        slot_data = getattr(ctx, "slot_data", None)
+        player_palettes = self._slot_player_palettes(ctx)
+        source = classify_kirby_color_source(color_id, len(player_palettes))
+        key_raw = slot_data.get("starting_kirby_color_key") if isinstance(slot_data, dict) else None
+        if isinstance(key_raw, str) and key_raw.strip():
+            key = key_raw.strip()
+        else:
+            all_colors = (*load_kirby_colors(), *player_palettes)
+            matched = next((c for c in all_colors if c.color_id == color_id), None)
+            key = matched.key if matched is not None else f"color_{color_id}"
+        return key, source
+
     def _get_starting_kirby_color_config(self, ctx: "BizHawkClientContext") -> tuple[int, str] | None:
         slot_data = getattr(ctx, "slot_data", None)
         if not isinstance(slot_data, dict):
             return None
 
+        valid_colors = self._valid_color_ids_for_slot(ctx)
         color_value = self._coerce_u32(slot_data.get("starting_kirby_color"))
-        if color_value not in kirby_color_name_by_id():
+        if color_value not in valid_colors:
             return None
 
         color_name_raw = slot_data.get("starting_kirby_color_name", "")
         color_name = color_name_raw.strip() if isinstance(color_name_raw, str) else ""
         if not color_name:
-            color_name = f"Color {color_value}"
+            color_name = valid_colors.get(color_value, f"Color {color_value}")
 
         return int(color_value), color_name
 
@@ -1338,12 +1409,15 @@ class KirbyAmClient(BizHawkClient):
 
         self._starting_kirby_color_logged_signature = config
         color_id, color_name = config
+        color_key, color_source = self._starting_color_identity_and_source(ctx, color_id)
 
         self._log_verbose(
             "info",
-            "KirbyAM: configured starting Kirby color is %s (%s)",
+            "KirbyAM: configured starting Kirby color is %s (%s, key=%s, source=%s)",
             color_name,
             color_id,
+            color_key,
+            color_source,
         )
 
     def _log_slot_metadata_once(self, ctx: "BizHawkClientContext") -> None:
@@ -1373,6 +1447,26 @@ class KirbyAmClient(BizHawkClient):
             options_json,
         )
 
+    async def _player_palette_rom_ready(self, ctx: "BizHawkClientContext") -> bool:
+        """Require the seed ROM to carry the ``APPLP01`` table when player palettes exist."""
+        slot_data = getattr(ctx, "slot_data", None)
+        count = slot_data.get("player_kirby_palette_count", 0) if isinstance(slot_data, dict) else 0
+        start_id = self._coerce_u32(slot_data.get("starting_kirby_color")) if isinstance(slot_data, dict) else None
+        needs_player_table = (type(count) is int and count > 0) or (
+            start_id is not None and start_id >= PLAYER_COLOR_ID_BASE
+        )
+        if not needs_player_table:
+            return True
+        if self._player_palette_rom_confirmed is None:
+            try:
+                marker = (await runtime.read(ctx.bizhawk_ctx, [(PLAYER_PALETTE_TABLE_ROM_OFFSET, 8, "ROM")]))[0]
+            except bizhawk.RequestFailedError:
+                return False
+            self._player_palette_rom_confirmed = bytes(marker) == PLAYER_PALETTE_MARKER
+            if not self._player_palette_rom_confirmed:
+                self._log_client("warning", "KirbyAM: player custom palettes require a regenerated ROM patch.")
+        return self._player_palette_rom_confirmed
+
     async def _color_catalog_ready(self, ctx: "BizHawkClientContext") -> bool:
         """Require the current seed catalog and matching ROM marker before writing colors."""
         slot_data = getattr(ctx, "slot_data", None)
@@ -1388,7 +1482,9 @@ class KirbyAmClient(BizHawkClient):
             self._curated_color_rom_confirmed = bytes(marker) == expected
             if not self._curated_color_rom_confirmed:
                 self._log_client("warning", "KirbyAM: this color catalog requires a regenerated ROM patch.")
-        return self._curated_color_rom_confirmed
+        if not self._curated_color_rom_confirmed:
+            return False
+        return await self._player_palette_rom_ready(ctx)
 
     async def _sync_starting_kirby_color_runtime_config(self, ctx: "BizHawkClientContext") -> None:
         config = self._get_starting_kirby_color_config(ctx)
@@ -1422,9 +1518,10 @@ class KirbyAmClient(BizHawkClient):
             await runtime.read(ctx.bizhawk_ctx, [(color_transport_addr, 4, "System Bus")])
         )[0]
         current_color_id = int.from_bytes(current_raw, "little")
+        valid_colors = self._valid_color_ids_for_slot(ctx)
         if (
             dynamic_random
-            and current_color_id in kirby_color_name_by_id()
+            and current_color_id in valid_colors
         ):
             self._starting_kirby_color_synced_id = current_color_id
             return
@@ -5018,8 +5115,9 @@ class KirbyAmClient(BizHawkClient):
         if color_transport_addr is None or color_applied_addr is None:
             return False
 
+        valid_colors = self._valid_color_ids_for_slot(ctx)
         current_color_id = self._starting_kirby_color_synced_id
-        if current_color_id is None or current_color_id not in kirby_color_name_by_id():
+        if current_color_id is None or current_color_id not in valid_colors:
             config = self._get_starting_kirby_color_config(ctx)
             if config is None:
                 return False
@@ -5028,6 +5126,7 @@ class KirbyAmClient(BizHawkClient):
         next_color = choose_different_kirby_color(
             current_color_id,
             self._room_transition_color_rng,
+            extra_colors=self._slot_player_palettes(ctx),
         )
 
         try:

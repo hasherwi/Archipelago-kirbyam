@@ -3344,6 +3344,11 @@ def apply_color_extension(
     if (resolve_elf_symbol_address(elf_path, "gApBatteryCapacityConfig") != bat_cfg_addr
             or extension[bat_cfg_off:bat_cfg_off + 16] != b"APBAT02\x00\x01\x00\x00\x00" + bytes(4)):
         raise SystemExit("Error: missing versioned Battery Capacity config marker")
+    player_pal_addr = slots["player_palette_table"]
+    player_pal_off = player_pal_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApPlayerPaletteTable") != player_pal_addr
+            or extension[player_pal_off:player_pal_off + 16] != b"APPLP01\x00" + bytes(8)):
+        raise SystemExit("Error: missing versioned Player Palette table marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),

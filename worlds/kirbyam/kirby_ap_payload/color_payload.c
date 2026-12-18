@@ -16,6 +16,15 @@ const char ap_hub_protocol_marker[8] = "APHUB02";
 __attribute__((used, section(".apfullinfo")))
 const char ap_full_completion_marker[8] = "APFULL02";
 
+__attribute__((used, section(".applayerpalettes")))
+const volatile ApPlayerPaletteTable gApPlayerPaletteTable = {
+    AP_PLAYER_PALETTE_MAGIC0,
+    AP_PLAYER_PALETTE_MAGIC1,
+    0u,
+    0u,
+    {{{0}}},
+};
+
 #define U32(addr) (*(volatile uint32_t *)(addr))
 #define U16(addr) (*(volatile uint16_t *)(addr))
 #define U8(addr) (*(volatile uint8_t *)(addr))
@@ -25,13 +34,18 @@ const char ap_full_completion_marker[8] = "APFULL02";
 static uint32_t effective_color(void) {
     uint32_t runtime = U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x40u) == 0x4B41504Du
         ? U32(KIRBY_TRANSPORT_MAILBOX_BASE + 0x50u) : AP_COLOR_INVALID;
-    return ap_color_resolve(U32(KIRBY_STARTING_COLOR_CONFIG_ADDR), runtime,
-                            U16(KIRBY_EWRAM_TREASURES_PAINT_CHOICE),
-                            U32(KIRBY_EWRAM_TREASURES_SPRAY_PAINTS));
+    return ap_color_resolve_with_player(
+        U32(KIRBY_STARTING_COLOR_CONFIG_ADDR),
+        runtime,
+        U16(KIRBY_EWRAM_TREASURES_PAINT_CHOICE),
+        U32(KIRBY_EWRAM_TREASURES_SPRAY_PAINTS),
+        ap_player_palette_count(&gApPlayerPaletteTable)
+    );
 }
 
 static const uint16_t *curated_palette(uint32_t context) {
     uint32_t color;
+    uint32_t player_count;
     uint32_t hud = U32(KIRBY_IWRAM_HUD_TASK);
     /* Single-player gameplay only; demos/multiplayer/menu colors stay native. */
     if (U8(KIRBY_EWRAM_CURRENT_PLAYER) != 0u || (U32(KIRBY_EWRAM_DEMO_PLAYBACK_FLAGS) & 0x12u)) return 0;
@@ -39,6 +53,10 @@ static const uint16_t *curated_palette(uint32_t context) {
             && (hud < 0x03000000u || hud > 0x03007FECu || (hud & 3u)
                 || U32(hud + 8u) != KIRBY_FN_HUD_TASK_MAIN_THUMB)) return 0;
     color = effective_color();
+    player_count = ap_player_palette_count(&gApPlayerPaletteTable);
+    if (color >= AP_PLAYER_COLOR_ID_BASE && (color - AP_PLAYER_COLOR_ID_BASE) < player_count) {
+        return (const uint16_t *)gApPlayerPaletteTable.palettes[color - AP_PLAYER_COLOR_ID_BASE][context];
+    }
     if (color < 14u || color >= AP_COLOR_COUNT) return 0;
     return ap_color_palettes[color - 14u][context];
 }

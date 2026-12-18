@@ -371,7 +371,7 @@ def test_client_starting_color_config_log_emits_once_when_debug_enabled(mock_biz
         client._log_starting_kirby_color_config_once(mock_bizhawk_context)
 
     assert mock_info.call_count == 1
-    assert mock_info.call_args.args[0] == "KirbyAM: configured starting Kirby color is %s (%s)"
+    assert mock_info.call_args.args[0] == "KirbyAM: configured starting Kirby color is %s (%s, key=%s, source=%s)"
 
 
 def test_client_starting_color_config_log_emits_after_debug_toggle_on(mock_bizhawk_context: Any) -> None:
@@ -470,7 +470,7 @@ async def test_client_game_watcher_logs_starting_color_once_after_initial_ready_
 
     matching = [
         call for call in mock_info.call_args_list
-        if call.args and call.args[0] == "KirbyAM: configured starting Kirby color is %s (%s)"
+        if call.args and call.args[0] == "KirbyAM: configured starting Kirby color is %s (%s, key=%s, source=%s)"
     ]
     assert len(matching) == 1
 

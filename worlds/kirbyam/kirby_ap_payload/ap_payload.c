@@ -2555,11 +2555,18 @@ static void ap_sync_active_kirby_health_from_vitality(void) {
 #define KIRBY_TRANSFORM_BG_PALETTE_FN ((void (*)(const uint16_t*, uint8_t, uint16_t))KIRBY_FN_TRANSFORM_BG_PALETTE_THUMB)
 #define KIRBY_LOAD_BG_PALETTE_FN ((void (*)(const uint16_t*, uint8_t, uint16_t))KIRBY_FN_LOAD_BG_PALETTE_THUMB)
 
-static uint32_t ap_get_effective_starting_kirby_color(void) {
+static __attribute__((noinline, long_call, section(".aproomrandocode"))) uint32_t ap_get_effective_starting_kirby_color(void) {
     uint32_t runtime = AP_MAILBOX_INIT_COOKIE == AP_MAILBOX_INIT_COOKIE_VALUE
         ? AP_STARTING_KIRBY_COLOR_ID : AP_COLOR_INVALID;
-    return ap_color_resolve(gApStartingKirbyColorInitial, runtime,
-                            AP_SAVED_PAINT_CHOICE, KIRBY_SPRAY_PAINT_FLAGS);
+    const volatile ApPlayerPaletteTable *player_table =
+        (const volatile ApPlayerPaletteTable *)KIRBY_EXT_PLAYER_PALETTE_TABLE;
+    return ap_color_resolve_with_player(
+        gApStartingKirbyColorInitial,
+        runtime,
+        AP_SAVED_PAINT_CHOICE,
+        KIRBY_SPRAY_PAINT_FLAGS,
+        ap_player_palette_count(player_table)
+    );
 }
 
 /* Runs only at the treasure menu's A-button handler, after native save loading.

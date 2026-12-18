@@ -35,6 +35,11 @@ from .area_boss_goal import (
 )
 from .conditional_routes import CANDY_FUSE as candy912_fuse
 from .colors import encode_color_config
+from .player_palettes import (
+    PLAYER_PALETTE_EMPTY_TABLE,
+    PLAYER_PALETTE_TABLE_ROM_OFFSET,
+    encode_player_palette_table,
+)
 from .data import data
 from .enemy_ability_data import (
     ABILITY_SOURCES, GATEABLE_ENEMY_COPY_ABILITIES, runtime_ability_mask,
@@ -407,6 +412,11 @@ _BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
         expected=BATTERY_CAPACITY_CONFIG_ALWAYS_ON,
         error_message="Progressive Cell Battery config marker missing from base patch; rebuild the base patch",
     ),
+    "player_palette_table": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("player_palette_table"),
+        expected=PLAYER_PALETTE_EMPTY_TABLE[:16],
+        error_message="Player palette table marker missing from base patch; rebuild the base patch",
+    ),
 }
 
 
@@ -551,6 +561,11 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "battery_capacity")
 
     @staticmethod
+    def validate_player_palette_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Player Custom Palette table ABI."""
+        return _validate_base_abi(rom, "player_palette_table")
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
@@ -676,6 +691,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_item_sanity_base", []),
         ("validate_room_rando_base", []),
         ("validate_battery_capacity_base", []),
+        ("validate_player_palette_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
@@ -821,6 +837,13 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
         (HEALTH_CONFIG_MAGIC | (health.maximum << 8) | health.minimum).to_bytes(4, "little"),
     )
 
+    player_palettes = tuple(getattr(world, "_resolved_player_palettes", ()) or ())
+    patch.write_token(
+        APTokenTypes.WRITE,
+        PLAYER_PALETTE_TABLE_ROM_OFFSET,
+        encode_player_palette_table(player_palettes),
+    )
+
     resolved_color_id, _ = world._get_resolved_starting_kirby_color()
     dynamic_color = (
         world._dynamic_kirby_color_enabled()
@@ -842,7 +865,11 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     patch.write_token(
         APTokenTypes.WRITE,
         STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET,
-        encode_color_config(int(resolved_color_id), dynamic_color).to_bytes(4, "little"),
+        encode_color_config(
+            int(resolved_color_id),
+            dynamic_color,
+            player_palette_count=len(player_palettes),
+        ).to_bytes(4, "little"),
     )
 
     mode = int(world.options.ability_randomization_mode.value)
