@@ -120,6 +120,7 @@ def test_kirbyam_template_surface_options_visibility() -> None:
 
             longer_section = content.split("# Make the game longer #", 1)[1].split("# Make the game harder #", 1)[0]
             assert "room_sanity:" in longer_section
+            assert "item_sanity:" in longer_section
 
             harder_section = (
                 content.split("# Make the game harder #", 1)[1].split("# Make the game more random #", 1)[0]
@@ -177,6 +178,7 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         DamageLink,
         EnergyLink,
         Goal,
+        ItemSanity,
         KirbyAmDeathLink,
         KnockbackLink,
         OPTION_GROUPS,
@@ -219,4 +221,4 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         ("energy_link", EnergyLink),
         ("knockback_link", KnockbackLink),
     ]
-    assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity)]
+    assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity), ("item_sanity", ItemSanity)]

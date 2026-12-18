@@ -15,6 +15,13 @@ from worlds.Files import APTokenTypes, InvalidDataError
 from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF, AREA_BOSS_GOAL_CONFIG_ROM_OFFSET
 from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_LEGACY, ENEMY_SOURCE_CONFIG_ROM_OFFSET
 from ..enemy_health_scaling import BOSS_HEALTH_TABLE_OFFSET
+from ..item_sanity import (
+    ITEM_SANITY_CONFIG_OFF,
+    ITEM_SANITY_CONFIG_ROM_OFFSET,
+    ITEM_SANITY_CONFIG_SIZE,
+    ITEM_SANITY_HOOK_INFO_MAGIC,
+    ITEM_SANITY_HOOK_INFO_ROM_OFFSET,
+)
 from ..phone_protocol import PHONE_CONFIG_FILE
 from ..phone_protocol import PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, PHONE_MARKER
 from ..reward_art_config import REWARD_ART_CONFIG_EMPTY, REWARD_ART_CONFIG_ROM_OFFSET
@@ -56,6 +63,12 @@ def synthetic_post_base() -> bytes:
     buffer[candy912_fuse.ROM_OFFSET:candy912_fuse.ROM_OFFSET + 4] = candy912_fuse.STOCK_CONFIG
     buffer[RETAIN_ABILITY_CONFIG_ROM_OFFSET:RETAIN_ABILITY_CONFIG_ROM_OFFSET + 4] = RETAIN_ABILITY_CONFIG_OFF
     buffer[AREA_BOSS_GOAL_CONFIG_ROM_OFFSET:AREA_BOSS_GOAL_CONFIG_ROM_OFFSET + 4] = AREA_BOSS_GOAL_CONFIG_OFF
+    buffer[ITEM_SANITY_HOOK_INFO_ROM_OFFSET:ITEM_SANITY_HOOK_INFO_ROM_OFFSET + 8] = (
+        ITEM_SANITY_HOOK_INFO_MAGIC + (0x08122BE1).to_bytes(4, "little")
+    )
+    buffer[ITEM_SANITY_CONFIG_ROM_OFFSET:ITEM_SANITY_CONFIG_ROM_OFFSET + ITEM_SANITY_CONFIG_SIZE] = (
+        ITEM_SANITY_CONFIG_OFF
+    )
     buffer[ROOM_RANDO_CONFIG_ROM_OFFSET:ROOM_RANDO_CONFIG_ROM_OFFSET + len(ROOM_RANDO_CONFIG_OFF)] = (
         ROOM_RANDO_CONFIG_OFF
     )
@@ -184,6 +197,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_room_visit_art_base", []), ("validate_reward_art_base", []),
                 ("validate_statue_seed_base", []), ("validate_candy912_fuse_base", []),
                 ("validate_retain_ability_base", []), ("validate_area_boss_goal_base", []),
+                ("validate_item_sanity_base", []),
                 ("validate_room_rando_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),

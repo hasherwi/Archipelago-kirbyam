@@ -475,6 +475,24 @@ class AreaKeys(DefaultOnToggle):
     display_name = "Area Keys"
 
 
+class CombineAreaKeysAndHubConnections(Toggle):
+    """Combine each area's Area Key with its own Central Circle Hub Connection shortcuts.
+
+    When enabled alongside Area Keys, each Area 2–9 Area Key unlocks both travel
+    into that area and its matching Hub Connection warp mirror(s) (including areas
+    with multiple shortcuts like Cabbage Cavern and Peppermint Palace, or chained
+    shortcuts reached from another area like Mustard Mountain, Carrot Castle,
+    Olive Ocean, and Radish Ruins).
+
+    Rainbow Route's four Hub Connections (and the Starting Mirror Hub Connection)
+    remain separate items because you start with Rainbow Route - Area Key. Native
+    Big Switch checks remain separate locations that still require pressing their
+    in-game switches. Inactive when Area Keys is disabled.
+    """
+    display_name = "Combine Area Keys and Hub Connections"
+    default = 0
+
+
 _OPTIONAL_ROOM_CHECK_COUNT = sum(
     location.category == LocationCategory.ROOM_SANITY and "CoreLandmark" not in location.tags
     for location in kirby_data.locations.values()
@@ -488,6 +506,15 @@ class RoomSanity(Toggle):
         "beyond the always-active core hub landmarks."
     )
     display_name = "Room Sanity"
+    default = 0
+
+
+class ItemSanity(Toggle):
+    """Randomizes all 371 static ground and floating items (Food, Energy Drink,
+    Hunk of Meat, Max Tomato, Battery, 1-Up, Invincibility Candy) into Archipelago
+    locations. Shadow Kirby's dynamic drops remain vanilla. Off by default.
+    """
+    display_name = "Item Sanity"
     default = 0
 
 
@@ -642,6 +669,8 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     area_keys: AreaKeys
 
+    combine_area_keys_and_hub_connections: CombineAreaKeysAndHubConnections
+
     random_starting_mirror: RandomStartingMirror
 
     starting_kirby_color: StartingKirbyColor  # type: ignore[valid-type]
@@ -679,6 +708,7 @@ class KirbyAmOptions(PerGameCommonOptions):
     ability_randomization_statues: AbilityRandomizationStatues
 
     room_sanity: RoomSanity
+    item_sanity: ItemSanity
 
     experimental_room_transition_randomization: RoomTransitionRandomization
 
@@ -735,6 +765,7 @@ OPTION_GROUPS = [
         StartWithAllMaps,
         RandomStartingAbilities,
         AreaKeys,
+        CombineAreaKeysAndHubConnections,
         RetainAbilityOnHit,
     ]),
     OptionGroup("Kirby Health", [
@@ -743,6 +774,7 @@ OPTION_GROUPS = [
     ]),
     OptionGroup("Make the game longer", [
         RoomSanity,
+        ItemSanity,
     ]),
     OptionGroup("Make the game harder", [
         AdvancedLogic,

@@ -856,7 +856,7 @@ def test_area_two_split_rooms_are_first_class_regions() -> None:
 
 
 def test_logical_exit_overrides_route_to_synthetic_subregions() -> None:
-    from ..data import data as kirby_data
+    from ..data import LocationCategory, data as kirby_data
 
     def traversal_exits(name: str) -> list[str]:
         check = name.split("__LOGIC__")[0] + "__ROOM_CHECK"
@@ -906,7 +906,10 @@ def test_logical_exit_overrides_route_to_synthetic_subregions() -> None:
     assert traversal_exits(room_6_05_from_6_04_or_6_06) == ["REGION_OLIVE_OCEAN/ROOM_6_06"]
     assert kirby_data.regions["REGION_OLIVE_OCEAN/ROOM_6_05"].locations == []
     assert kirby_data.regions["REGION_OLIVE_OCEAN/ROOM_6_05__ROOM_CHECK"].locations == ["ROOM_SANITY_6_05"]
-    assert kirby_data.regions[room_6_05_from_6_04_or_6_06].locations == []
+    assert [
+        k for k in kirby_data.regions[room_6_05_from_6_04_or_6_06].locations
+        if kirby_data.locations[k].category != LocationCategory.GROUND_ITEM
+    ] == []
 
 
 def test_stake_breaking_abilities_are_shared_and_expected() -> None:

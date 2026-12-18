@@ -53,7 +53,6 @@ SECTIONS
     KEEP(*(.apcueinfo))
     KEEP(*(.apvisualinfo))
     color_payload.o(.text* .rodata*)
-    goal_game.o(.rodata*)
     *(.aphub)
     KEEP(*(.aphubboards))
     KEEP(*(.apchestart))
@@ -62,6 +61,7 @@ SECTIONS
     KEEP(*(.aphubteleportdata))
     KEEP(*(.apstatuefx))
     KEEP(*(.apstatuefx_data))
+    *(.apgrounditem_draw)
     ap_extension_code_end = .;
     . = AP_EXT_AREA_BOSS_GOAL_CONFIG_OFF;
     KEEP(*(.apareabossgoalconfig))
@@ -69,18 +69,24 @@ SECTIONS
     KEEP(*(.apcandy912config))
     . = AP_EXT_RETAIN_ABILITY_CONFIG_OFF;
     KEEP(*(.apretainabilityconfig))
+    . = AP_EXT_GROUND_ITEM_SOURCE_TABLE_OFF;
+    KEEP(*(.apgrounditemdata))
+    goal_game.o(.rodata*)
+    *(.apgrounditem_entry)
+    ap_ground_item_table_end = .;
     /* The shared pickup art table includes native statue frames at E388..ED07. */
     . = AP_EXT_WORLD_STATUE_LOGO_OFF;
     KEEP(*(.apstatueart))
     . = AP_EXT_WORLD_STATUE_CONFIG_OFF;
     KEEP(*(.apstatueconfig))
-    . = ALIGN(4);
-    KEEP(*(.aproomrandocode))
-    KEEP(*(.aproomrandodata))
-    ap_room_rando_code_end = .;
+    . = AP_EXT_ITEM_SANITY_HOOK_INFO_OFF;
+    KEEP(*(.apitemsanityhook))
+    . = AP_EXT_ITEM_SANITY_CONFIG_OFF;
+    KEEP(*(.apitemsanityconfig))
     . = AP_EXT_REWARD_ART_CONFIG_OFF;
     KEEP(*(.aprewardconfig))
     *(.apareaboss)
+    *(.apgrounditem_hook)
     ap_extension_tail_end = .;
     . = AP_EXT_ROOM_RANDO_CONFIG_OFF;
     KEEP(*(.aproomrando))
@@ -95,19 +101,27 @@ SECTIONS
     KEEP(*(.apcopyinfo))
     . = AP_EXT_ENEMY_SOURCE_CONFIG_OFF;
     KEEP(*(.apsourceconfig))
+    . = AP_EXT_EXTENSION_V11_CODE_OFF;
+    . = ALIGN(4);
+    KEEP(*(.aproomrandocode))
+    KEEP(*(.aproomrandodata))
+    ap_room_rando_code_end = .;
   }
 }
 
 ASSERT(SIZEOF(.apconfig) == 24, "KirbyAM runtime config must be exactly 24 bytes")
-ASSERT(SIZEOF(.apcolors) <= AP_EXTENSION_LIMIT, "Curated palette extension exceeds 64 KiB")
+ASSERT(SIZEOF(.apcolors) <= AP_EXTENSION_LIMIT, "Curated palette extension exceeds AP_EXTENSION_LIMIT")
 ASSERT(ADDR(.text) + SIZEOF(.text) <= AP_CONFIG_ADDR, "KirbyAM payload overlaps fixed configuration ABI")
 ASSERT(SIZEOF(.data) == 0 && SIZEOF(.bss) == 0, "KirbyAM ROM payload must not contain writable static storage")
 
 ASSERT(ap_extension_code_end <= AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss goal config overlaps extension code")
+ASSERT(ap_ground_item_table_end <= AP_EXT_COLLECTIBLE_ART_TABLE_ADDR, "Ground item source table overlaps collectible art")
+ASSERT(gApItemSanityHookInfo == AP_EXT_ITEM_SANITY_HOOK_INFO_ADDR, "Item sanity hook info address changed")
+ASSERT(gApItemSanityConfig == AP_EXT_ITEM_SANITY_CONFIG_ADDR, "Item sanity config address changed")
 ASSERT(gApCandy912Fuse == AP_EXT_CANDY912_CONFIG_ADDR, "Candy 9-12 fuse config address changed")
 ASSERT(gApRetainAbilityConfig == AP_EXT_RETAIN_ABILITY_CONFIG_ADDR, "Retain Ability config address changed")
 ASSERT(gApAreaBossGoalConfig == AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss goal config address changed")
-ASSERT(ap_room_rando_code_end <= AP_EXT_REWARD_ART_CONFIG_ADDR, "Room rando code overlaps reward art config")
+ASSERT(ap_room_rando_code_end <= AP_EXTENSION_ADDR + AP_EXTENSION_LIMIT, "Room rando code exceeds extension limit")
 ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
 ASSERT(ap_extension_tail_end <= AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Extension tail code overlaps room rando config")
 ASSERT(gApRoomRandoConfig == AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Room rando config address changed")

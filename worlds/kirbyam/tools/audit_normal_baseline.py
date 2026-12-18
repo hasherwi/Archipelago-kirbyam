@@ -16,7 +16,11 @@ def read_baseline(path: Path = BASELINE) -> dict:
     raw = json.loads(path.read_text(encoding="utf-8"))
     if type(raw.get("schema")) is not int or raw["schema"] != 1:
         raise ValueError("Unsupported Normal baseline schema")
-    catalog = {row.location_id for row in data.locations.values() if row.category != LocationCategory.GOAL}
+    catalog = {
+        row.location_id
+        for row in data.locations.values()
+        if row.category not in {LocationCategory.GOAL, LocationCategory.GROUND_ITEM}
+    }
     groups = raw["addressed_checks"]
     if set(groups) != {"proven", "proven_with_patch", "not_normal_in_reviewed_layout", "unproven"}:
         raise ValueError("Unknown Normal baseline evidence group")

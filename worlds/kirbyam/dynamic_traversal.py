@@ -1031,6 +1031,10 @@ def build_dynamic_traversal(
             if world.options.random_starting_mirror.value and ex.name == STARTING_MIRROR_ENTRANCE:
                 eff_items.add(STARTING_MIRROR_ITEM)
 
+            if world._combine_area_keys_and_hub_connections_enabled():
+                from .area_keys import effective_hub_connection_item_label
+                eff_items = {effective_hub_connection_item_label(item, combined=True) for item in eff_items}
+
             is_rt = src_room is not None and dst_room is not None and src_room != dst_room
             eff_spec = _StaticEdgeSpec(
                 items=frozenset(eff_items),

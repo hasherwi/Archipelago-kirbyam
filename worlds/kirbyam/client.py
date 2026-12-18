@@ -30,7 +30,12 @@ import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import BizHawkClient
 
 from . import runtime_session as runtime
-from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, AREA_NAME_BY_ID
+from .area_keys import (
+    AREA_KEY_AREA_ID_BY_LABEL,
+    AREA_NAME_BY_ID,
+    combined_hub_door_mask_for_area_id,
+    combined_hub_progress_mask_for_area_id,
+)
 from .receipts import (
     ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,
 )
@@ -134,6 +139,13 @@ from .vitality import (VITALITY_ITEM_BITS, VITALITY_MASK, HEALTH_CONFIG_OFFSET, 
                        HEALTH_ROM_TITLE, VitalityPlan, decode_health_config, resolve_vitality_plan,
                        validate_health_protocol)
 from .kirby_ap_payload.thumb_branch import is_thumb_bl_instruction
+from .item_sanity import (
+    GROUND_ITEM_BITFIELD_BYTES,
+    GROUND_ITEM_STATE_MAGIC,
+    GROUND_ITEM_STATE_SIZE,
+    decode_ground_item_bitfield,
+    encode_ground_item_bitfield,
+)
 from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
 from .options import Goal
 from .area_boss_goal import (
@@ -374,6 +386,7 @@ _GAME_OPTION_SLOT_DATA_KEYS: tuple[str, ...] = (
     "ability_randomization_no_ability_weight",
     "ability_randomization_statues",
     "room_sanity",
+    "item_sanity",
     "experimental_room_transition_randomization",
     "experimental_room_transition_hub_mirrors",
     "experimental_room_transition_bosses",
@@ -565,6 +578,10 @@ class KirbyAmClient(BizHawkClient):
     _ability_runtime_config_revalidate_counter = poll_field("ability_runtime_config_revalidate_counter")
     _last_ability_reroll_event_counter = poll_field("last_ability_reroll_event_counter")
     _last_transition_event_counter = poll_field("last_transition_event_counter")
+    _ground_item_session_key = poll_field("ground_item_session_key")
+    _last_ground_item_poll_log = poll_field("last_ground_item_poll_log")
+    _last_ground_item_event_nonce = poll_field("last_ground_item_event_nonce")
+    _last_ground_item_synced_bytes = poll_field("last_ground_item_synced_bytes")
     _starting_kirby_color_synced_id = poll_field("starting_kirby_color_synced_id")
     _starting_kirby_color_logged_signature = poll_field("starting_kirby_color_logged_signature")
     _starting_kirby_color_revalidate_counter = poll_field("starting_kirby_color_revalidate_counter")
@@ -654,6 +671,7 @@ class KirbyAmClient(BizHawkClient):
 
         # Room-sanity bitfield index (doorsIdx) -> location IDs.
         self._room_sanity_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.ROOM_SANITY)
+        self._ground_item_location_ids_by_bit = self._build_location_ids_by_bit(LocationCategory.GROUND_ITEM)
         self._core_landmark_location_ids_by_bit = self._build_location_ids_by_bit(
             LocationCategory.ROOM_SANITY,
             lambda location: "CoreLandmark" in getattr(location, "tags", ()),
@@ -971,6 +989,15 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return True
         return self._coerce_bool(slot_data.get("area_keys", False), False)
+
+    def _combine_area_keys_and_hub_connections_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        """Return True when this slot combines Areas 2-9 Area Keys with their Hub Connections."""
+        if not self._area_keys_enabled(ctx):
+            return False
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return False
+        return self._coerce_bool(slot_data.get("combine_area_keys_and_hub_connections", False), False)
 
     def _starting_area_key_bits(self, ctx: "BizHawkClientContext") -> int:
         if not self._area_keys_enabled(ctx):
@@ -2221,6 +2248,9 @@ class KirbyAmClient(BizHawkClient):
 
             # Minor chest location polling via exact source events
             await self._poll_minor_chest_locations(ctx)
+
+            # Ground item location polling & server sync (Issue #382)
+            await self._poll_ground_item_locations(ctx)
 
             # Vitality chest location polling via dedicated vitality_chest_flags transport register
             await self._poll_vitality_chest_locations(ctx)
@@ -4111,6 +4141,7 @@ class KirbyAmClient(BizHawkClient):
                 self._hub_connection_unknown_mask_socket = socket
             return
 
+        combined_enabled = self._combine_area_keys_and_hub_connections_enabled(ctx)
         item_mask = 0
         for network_item in getattr(ctx, "items_received", ()):
             item_fields = self._extract_delivery_item_fields(network_item)
@@ -4119,6 +4150,10 @@ class KirbyAmClient(BizHawkClient):
             door_index = _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item_fields[0])
             if door_index is not None and 1 <= door_index <= STARTING_MIRROR_MASK_BIT:
                 item_mask |= 1 << door_index
+            elif combined_enabled:
+                area_id = _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item_fields[0])
+                if area_id is not None:
+                    item_mask |= combined_hub_door_mask_for_area_id(area_id)
 
         await runtime.write(
             ctx.bizhawk_ctx,
@@ -4644,6 +4679,90 @@ class KirbyAmClient(BizHawkClient):
             await runtime.send_msgs(ctx, [{
                 "cmd": "LocationChecks", "locations": sorted(self._pending_minor_chest_locations),
             }])
+
+    async def _poll_ground_item_locations(self, ctx: KirbyAmBizHawkClientContext) -> None:
+        """Poll EWRAM collected ground-item bits and sync server-checked bits back to ROM."""
+        if not self._ground_item_location_ids_by_bit:
+            return
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict) or not self._coerce_bool(slot_data.get("item_sanity", False), False):
+            return
+
+        session_key = self._authenticated_session_key(ctx)
+        if self._ground_item_session_key != session_key:
+            self._ground_item_session_key = session_key
+            self._last_ground_item_poll_log = None
+            self._last_ground_item_event_nonce = None
+            self._last_ground_item_synced_bytes = None
+
+        state_addr = self._transport_addr("ground_item_state")
+        if state_addr is None:
+            return
+
+        raw_values = await runtime.read(ctx.bizhawk_ctx, [(state_addr, GROUND_ITEM_STATE_SIZE, "System Bus")])
+        if len(raw_values) != 1 or len(raw_values[0]) != GROUND_ITEM_STATE_SIZE:
+            return
+        raw = raw_values[0]
+
+        magic, event_nonce, sync_nonce = unpack_from("<3I", raw, 0)
+        if magic != GROUND_ITEM_STATE_MAGIC:
+            return
+
+        collected_raw = raw[0x10:0x10 + GROUND_ITEM_BITFIELD_BYTES]
+        synced_raw = raw[0x40:0x40 + GROUND_ITEM_BITFIELD_BYTES]
+        self._last_ground_item_event_nonce = event_nonce
+
+        collected_bits = decode_ground_item_bitfield(collected_raw)
+        active_location_ids = self._active_location_id_set(ctx)
+        mapped_checked_locations: set[int] = set()
+        for bit in collected_bits:
+            for location_id in self._ground_item_location_ids_by_bit.get(bit, ()):
+                if active_location_ids is None or location_id in active_location_ids:
+                    mapped_checked_locations.add(location_id)
+
+        await KirbyAmClient._dispatch_polled_locations(
+            self,
+            ctx,
+            label="ground-item",
+            mapped_checked_locations=mapped_checked_locations,
+            last_log_attr="_last_ground_item_poll_log",
+        )
+
+        synced_checks = self._synced_server_checks(ctx)
+        if synced_checks is None:
+            return
+        checked_bits = {
+            bit
+            for bit, loc_ids in self._ground_item_location_ids_by_bit.items()
+            if any(loc_id in synced_checks for loc_id in loc_ids)
+        }
+        expected_synced_bytes = encode_ground_item_bitfield(checked_bits)
+        if synced_raw != expected_synced_bytes:
+            import base64
+            auth = self._health_rom_auth
+            if (
+                not isinstance(auth, bytes)
+                or len(auth) != _AUTH_TOKEN_SIZE
+                or base64.b64encode(auth).decode() != getattr(ctx, "auth", None)
+            ):
+                return
+            auth_addr = self._require_auth_token_offset(ctx)
+            next_sync_nonce = (sync_nonce + 1) & 0xFFFFFFFF
+            applied = await runtime.guarded_write(
+                ctx.bizhawk_ctx,
+                [
+                    (state_addr + 0x40, expected_synced_bytes, "System Bus"),
+                    (state_addr + 0x08, next_sync_nonce.to_bytes(4, "little"), "System Bus"),
+                ],
+                [
+                    (state_addr, GROUND_ITEM_STATE_MAGIC.to_bytes(4, "little"), "System Bus"),
+                    (state_addr + 0x08, raw[0x08:0x0C], "System Bus"),
+                    (state_addr + 0x40, synced_raw, "System Bus"),
+                    (auth_addr, auth, "ROM"),
+                ],
+            )
+            if applied:
+                self._last_ground_item_synced_bytes = expected_synced_bytes
 
     async def _poll_sound_player_chest_locations(self, ctx: KirbyAmBizHawkClientContext) -> None:
         """
@@ -5497,19 +5616,22 @@ class KirbyAmClient(BizHawkClient):
         streams = getattr(ctx.bizhawk_ctx, "streams", None)
         session = self._authenticated_session_key(ctx)
         keys_enabled = self._area_keys_enabled(ctx)
+        combined_enabled = self._combine_area_keys_and_hub_connections_enabled(ctx)
         mask = 0
         try:
             for index in range(cursor):
                 item = getattr(history[index], "item", None)
                 area = _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item, 0)
                 if keys_enabled and 2 <= area <= 9:
-                    bit = area - 2
+                    bits = 1 << (area - 2)
+                    if combined_enabled:
+                        bits |= combined_hub_progress_mask_for_area_id(area)
                 elif 1 <= (door := _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item, 0)) <= 15:
-                    bit = door + 7
+                    bits = 1 << (door + 7)
                 else:
                     continue
-                if not mask & (1 << bit) and journal.acknowledged(receipt_key(history, index)):
-                    mask |= 1 << bit
+                if (mask & bits) != bits and journal.acknowledged(receipt_key(history, index)):
+                    mask |= bits
         except (OSError, sqlite3.Error, ValueError) as exc:
             self._receipt_failure(f"could not verify previously received Area Keys or Hub Connections ({exc})")
             return False
@@ -5827,7 +5949,10 @@ class KirbyAmClient(BizHawkClient):
             return
         history = tuple(ctx.items_received)
         item_ids = [fields[0] for item in history if (fields := self._extract_delivery_item_fields(item)) is not None]
-        if not ownership_complete(item_ids):
+        if not ownership_complete(
+            item_ids,
+            combined_area_keys_hub=self._combine_area_keys_and_hub_connections_enabled(ctx),
+        ):
             return
 
         def session_valid():

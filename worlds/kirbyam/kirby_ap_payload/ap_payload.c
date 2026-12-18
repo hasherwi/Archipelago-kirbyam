@@ -30,6 +30,7 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "statue_runtime_logic.h"
 #include "statue_art_runtime.h"
 #include "statue_logo.h"
+#include "ground_item.h"
 #include "room_rando_runtime_logic.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
@@ -104,9 +105,10 @@ AP_STATUE_FX __attribute__((used)) void ap_reload_world_statue_sprite(void *obj)
     uint8_t before = *AP_STATUE_UPLOAD_HEAD;
     ((void (*)(void*))KIRBY_FN_OBJECT_RELOAD_SPRITE_THUMB)(obj); /* Native object residency reload. */
     ap_world_statue_redirect((const uint8_t*)obj + 0x10u, before);
+    ap_ground_item_redirect_object(obj, before);
 }
 
-static AP_STATUE_FX uint8_t ap_statue_tiles_confirmed_cached(
+AP_STATUE_FX uint8_t ap_statue_tiles_confirmed_cached(
     uint16_t room,
     uint32_t destination,
     uint32_t tiles
@@ -405,6 +407,7 @@ const unsigned char gArchipelagoInfo[16] = {0};
 #define AP_AREA_KEYS_CONFIG_ON 0x414B0101u
 #define AP_STARTING_MIRROR_CONFIG_BIT 2u
 #define AP_RAINBOW_ROUTE_KEY_CONFIG_BIT 4u
+#define AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT 8u
 #define AP_RAINBOW_ROUTE_KEY_ITEM 3860056u
 #define AP_RAINBOW_ROUTE_KEY_BIT (1u << 1)
 __attribute__((used, section(".apconfig.area_keys")))
@@ -420,14 +423,33 @@ static inline uint8_t ap_is_starting_mirror(uint16_t source, uint16_t destinatio
 
 static inline uint8_t ap_area_keys_enabled(void) {
     return (uint8_t)((gApAreaKeysConfig & ~(AP_STARTING_MIRROR_CONFIG_BIT
-        | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT)) != AP_AREA_KEYS_CONFIG_OFF);
+        | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT
+        | AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT)) != AP_AREA_KEYS_CONFIG_OFF);
 }
 
 static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_rainbow_route_gate_enabled(void) {
     /* Older seed configurations keep the historical unlocked return. */
-    return gApAreaKeysConfig == (AP_AREA_KEYS_CONFIG_ON | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT)
-        || gApAreaKeysConfig == (AP_AREA_KEYS_CONFIG_ON | AP_STARTING_MIRROR_CONFIG_BIT
-                                | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT);
+    return (gApAreaKeysConfig & ~(AP_STARTING_MIRROR_CONFIG_BIT
+        | AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT)) == (AP_AREA_KEYS_CONFIG_ON | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT);
+}
+
+static inline uint8_t ap_combined_area_keys_hub_enabled(void) {
+    return ap_area_keys_enabled()
+        && ((gApAreaKeysConfig & AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT) != 0u);
+}
+
+static __attribute__((noinline, long_call, section(".aproomrandocode"))) uint32_t ap_combined_hub_door_mask(uint32_t area_index) {
+    switch (area_index) {
+        case 0u: return 1u << 2;                              /* Moonlight Mansion */
+        case 1u: return (1u << 4) | (1u << 9) | (1u << 13);   /* Cabbage Cavern */
+        case 2u: return 1u << 8;                              /* Mustard Mountain */
+        case 3u: return 1u << 6;                              /* Carrot Castle */
+        case 4u: return 1u << 14;                             /* Olive Ocean */
+        case 5u: return (1u << 11) | (1u << 12);              /* Peppermint Palace */
+        case 6u: return 1u << 10;                             /* Radish Ruins */
+        case 7u: return 1u << 15;                             /* Candy Constellation */
+        default: return 0u;
+    }
 }
 
 /* Per-seed Minny inclusion, defaulting to the safe vanilla exception. */
@@ -550,7 +572,7 @@ AP_REWARD_FX uint8_t ap_reward_art_for_key(uint32_t key) {
 
 /* Native chest animation 0x2D1 uses this shared sequence of 16x16,
  * bank-F graphics. The clean-ROM patcher validates all seven scripts. */
-static AP_REWARD_FX uint32_t ap_reward_tiles_for_art(uint8_t art) {
+AP_REWARD_FX uint32_t ap_reward_tiles_for_art(uint8_t art) {
     switch (art) {
         case AP_REWARD_TRAP: return (uint32_t)(uintptr_t)gApTrapRewardArt;
         case AP_REWARD_ONE_UP: return AP_CHEST_NATIVE_TILES + 0u * AP_CHEST_ART_SIZE;
@@ -1069,6 +1091,7 @@ AP_REWARD_FX __attribute__((used)) int32_t ap_update_reward_or_statue_sprite(voi
         ap_replace_boss_shard_tiles(data - 0x10u, data, before);
     } else {
         ap_world_statue_redirect(data, before);
+        ap_ground_item_redirect_object(data - 0x10u, before);
     }
     return result;
 }
@@ -1108,6 +1131,8 @@ static AP_REWARD_FX void ap_draw_boss_shard_sprite(void *sprite) {
 AP_REWARD_FX __attribute__((used)) void ap_draw_reward_or_statue_sprite(void *sprite) {
     if (*(const volatile uint16_t*)((const uint8_t*)sprite + 0xCu) == AP_STATUE_NATIVE_ANIM) {
         ap_draw_world_statue_sprite(sprite);
+    } else if (ap_ground_item_draw_sprite(sprite)) {
+        return;
     } else {
         ap_draw_boss_shard_sprite(sprite);
     }
@@ -3331,10 +3356,22 @@ static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
         return 1u;
     }
 
-    // AREA_KEY_2..AREA_KEY_9 = BASE+41 .. BASE+48 (Issue #42).
+    // AREA_KEY_2..AREA_KEY_9 = BASE+41 .. BASE+48 (Issue #42, combined #1153).
     if (ap_item_id >= (KIRBY_ITEM_ID_BASE_OFFSET + 41u)
         && ap_item_id <= (KIRBY_ITEM_ID_BASE_OFFSET + 48u)) {
-        return ap_progress_receive(ap_item_id - (KIRBY_ITEM_ID_BASE_OFFSET + 41u));
+        uint32_t area_index = ap_item_id - (KIRBY_ITEM_ID_BASE_OFFSET + 41u);
+        if (ap_combined_area_keys_hub_enabled()) {
+            uint32_t door_mask = ap_combined_hub_door_mask(area_index);
+            uint32_t owned_mask = AP_HUB_CONNECTION_ITEM_MASK;
+            if (owned_mask == AP_HUB_CONNECTION_ITEM_MASK_UNINITIALIZED
+                || (owned_mask & door_mask) != door_mask
+                || !ap_progress_receive_mask((1u << area_index) | (door_mask << 7u))) {
+                return 0u;
+            }
+            ap_project_hub_doors(ap_progress_owned());
+            return 1u;
+        }
+        return ap_progress_receive(area_index);
     }
 
     if (ap_item_id == AP_STARTING_MIRROR_ITEM) {
@@ -3433,9 +3470,11 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
                 *(volatile uint32_t*)(AP_MINOR_CHEST_EVENT_RING_BASE + (i << 2)) = 0u;
             }
         }
+        ap_ground_item_reset_state();
         AP_MAILBOX_INIT_COOKIE = AP_MAILBOX_INIT_COOKIE_VALUE;
     }
 
+    ap_ground_item_init_state();
     ap_visit_reward_art_poll_epoch(epoch);
 
     // Native startup/receipt projects durable door ownership. Item history alone

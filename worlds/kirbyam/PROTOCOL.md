@@ -43,6 +43,7 @@ EWRAM Layout (0x02000000 - 0x02040000):
         ├─ 0x0203B000 - 0x0203B16F   AP Mailboxes and Copy Room context (368 bytes)
         ├─ 0x0203B280 - 0x0203B47F   AP EWRAM performance cache (`perf_cache`, max 512 bytes, ROM internal)
         ├─ 0x0203B480 - 0x0203B487   AP title-screen badge state (`title_badge_state`: `owner_task`, `vram`, ROM internal)
+        ├─ 0x0203B490 - 0x0203B4FF   AP Item Sanity ground-item state (`ground_item_state`, 112 bytes, Client ↔ ROM)
         └─ Remaining EWRAM (excluding AP mailbox/internal blocks)
 ```
 
@@ -104,7 +105,7 @@ EWRAM Layout (0x02000000 - 0x02040000):
 
 #### Area Key transition runtime contract (Issue #42)
 
-The generated ROM stores immutable Area Keys flags at file offset `0x15F688`. Under `0x414B0100` base version 1, bit 0 enables Area Keys, bit 1 selects the Random Starting Mirror, and bit 2 enables Rainbow Route area-mirror gating and its guaranteed starting ownership. New enabled seeds write `0x414B0105` (or `0x414B0107` with Random Starting Mirror); legacy seeds without bit 2 retain the old unlocked Rainbow return. Missing or invalid words preserve the historical Areas 2–9 gating policy. With Area Keys off, the shared Area Key predicate is bypassed before connection and across native saves/resets; no key is granted and Hub, lever, ability and Dimension Mirror gates are unchanged. The client ignores stale key bits when disabled and suppresses missing-key overlays. Gates for Areas 2–9 use durable save ownership, not the client runtime mirror. Rainbow Route is precollected, so its usable ownership begins at ROM boot and does not require an earned-item save entry. Telemetry reason 6 means Area Keys disabled.
+The generated ROM stores immutable Area Keys flags at file offset `0x15F688`. Under `0x414B0100` base version 1, bit 0 enables Area Keys, bit 1 selects the Random Starting Mirror, bit 2 enables Rainbow Route area-mirror gating and its guaranteed starting ownership, and bit 3 (`0x08`) enables combined Area Keys + Areas 2–9 Hub Connections. New enabled seeds write `0x414B0105` (or `0x414B0107` with Random Starting Mirror, and `0x414B010D` / `0x414B010F` when combined mode is also active); legacy seeds without bit 2 retain the old unlocked Rainbow return. Receiving Area Key 2–9 with bit 3 active persists both its Area Key bit and all associated Areas 2–9 Hub Connection progress bits via `ap_progress_receive_mask`. Missing or invalid words preserve the historical Areas 2–9 gating policy. With Area Keys off, the shared Area Key predicate is bypassed before connection and across native saves/resets; no key is granted and Hub, lever, ability and Dimension Mirror gates are unchanged. The client ignores stale key bits when disabled and suppresses missing-key overlays. Gates for Areas 2–9 use durable save ownership, not the client runtime mirror. Rainbow Route is precollected, so its usable ownership begins at ROM boot and does not require an earned-item save entry. Telemetry reason 6 means Area Keys disabled.
 
 Newly generated ROMs also store an immutable enemy-source eligibility config at file offset `0x100FFDC` (runtime address `0x0900FFDC`). Its 36 bytes contain little-endian version marker `0x41534501` followed by eight 32-bit words, one bit per native Object2 type. The generator uses the same source inclusion policy as static enemy-table patching. In Completely Random mode, verified ordinary-swallow sources reroll only when their bit is set; excluded sources preserve their native grant before independent ability gating. Ability stars and unverified callers retain their previous behavior. The base-patch marker `0x41534500` and absent/unknown versions preserve legacy source behavior. New patch procedures validate the base marker before writing tokens. The linker reserves these bytes inside the existing 64 KiB ROM extension; this adds no RAM mailbox or save field.
 
@@ -115,6 +116,16 @@ Functional denial occurs before native transition state mutates on the patched a
 Wind chute admission resolves the four verified `(source, chute, spawn)` tuples to the room at the end of the entered lane: `743→180 (5,3)` checks Olive (`824`), `824→180 (12,49)` checks Moonlight (`743`), `170→181 (5,3)` checks Radish (`619`), and `619→181 (12,49)` checks Carrot (`170`). Permission and telemetry use that endpoint; native execution retains the original chute destination and spawn. This denies entry before forced motion, while the eventual automatic exit retains its destination gate. Cannon objects may reside in IWRAM or EWRAM; both validated ranges use the destination predicate before native boarding. All four currently inventoried retail cannon jumps remain same-area and require no new key.
 
 Visual state is independent of functional denial. Calls to native `sub_08002BA8` are wrapped only to report the Area Key predicate for keyed inter-area edges; all other queries return the native visited-door result. Consequently keyed mirrors remain instantiated and use the door object's existing visible inactive/active variants (including `0x294` variants `0xA`/`9` for boarded area doors and `3`/`2` for regular mirrors). Sprite hiding and the former runtime-only `doorsIdx` warp blacklist are not part of this contract.
+
+#### Item Sanity runtime contract (Issue #382)
+
+- **ROM slots (`rom_profiles/*.json`):**
+  - `ground_item_source_table` (`0x0900C9C0`, 742 bytes): 371 sorted `uint16_t` 4-byte word offsets relative to `KIRBY_GROUND_ITEM_SOURCE_BASE` mapping each static ground/floating pickup (`OBJ_SMALL_FOOD`..`OBJ_INVINCIBLE_CANDY`, types `0x5E`..`0x64`, `subtype2 == 0`, excluding rooms `{804, 911, 913, 915, 951}`) to its bit index `0..370` (Location ID `3962000 + bit_index`).
+  - `item_sanity_hook_info` (`0x0900EE78`, 8 bytes): `"AIB1"` magic + patched-in `orig_create_bonus` Thumb pointer from `gSpawnFuncTable1[0x5E..0x64]`.
+  - `item_sanity_config` (`0x0900EE80`, 384 bytes): `"AIS1"` magic, `u8 enabled`, `u8 reserved`, `u16 count (371)`, `u8 variants[371]` (`RewardArt` enum per bit), `u8 pad[5]`. Base patches leave `enabled = 0` and all variants `0`.
+- **EWRAM transport (`ground_item_state` @ `0x0203B490`, 112 bytes):**
+  - `+0x00` `u32 magic` (`0x31494741` / `"AGI1"`), `+0x04` `u32 event_nonce` (ROM → Client), `+0x08` `u32 sync_nonce` (Client → ROM), `+0x0C` `u32 native_idle_fn` (ROM internal), `+0x10` `u32 collected_bits[12]` (48 B, ROM → Client), `+0x40` `u32 synced_bits[12]` (48 B, Client → ROM).
+  - Uncollected static items display AP reward art and suppress their native consumable effect on first pickup while setting their `collected_bits` bit and incrementing `event_nonce`. Once collected (in `collected_bits` or server-reconciled `synced_bits`), subsequent spawns render and behave as vanilla consumables.
 
 ### Native Game State (Referenced by AP; some fields are client-reconciled)
 
@@ -293,6 +304,7 @@ All location IDs use **BASE_OFFSET + 100_000** as the auto-assignment start (= 3
 | MINOR_CHEST_* (verified ordinary small chests) | 3960566 - 3960606 | 41 ordinary item chests, each matched to one exact ROM object pointer and AP room. |
 | *Reserved/retired minor chest IDs* | 3960524 - 3960565 | Do not reuse historical minor-chest location IDs. |
 | ROOM_SANITY_* | 3961000+ | Room visit checks (`<Area> - <RoomLabel>`) keyed by native `doorsIdx` and polled from `gVisitedDoors[doorsIdx]` bit 15; includes designed goal/warp rooms |
+| GROUND_ITEM_* | 3962000 - 3962370 | 371 static ground/floating consumable checks (`<Area> <RoomLabel> - <Item>[ #N]`) mapped by `ground_item_manifest.json` `bit_index` (`0..370`) to `ground_item_state.collected_bits` / `synced_bits` |
 | *Reserved*    | 3960460 - 3960499, 3960607 - 3960999 | Future location families |
 
 Minor chest status:
@@ -355,7 +367,9 @@ Server → Client: ConnectionRefused | Connected
 - `ability_randomization_no_ability_weight` (int): percentage chance from `0` to `100` that an included randomized enemy grant resolves to no ability instead of a copy ability. Default: `55`.
 - `ability_randomization_statues` (bool): include/exclude ordinary world statues; excluded statues remain native, including the Master Sword stand and all statues in the Copy Ability Room (native room 970). Shuffled world statues display the assigned ability using native or Aarcayne Art's custom tiles; Completely Random world statues show the question mark without revealing or changing the eventual grant. The matching runtime assignment mode and 19 native subtype grants are written to the immutable `APST01` seed config at ROM `0x100EE00`; Copy Ability Room grants use the unchanged stock ability table. Ability gating still applies.
 - `room_sanity` (bool): enables/disables the full room-visit location set (`Room X-<room code>`, 263 checks). The eight keyed-area hub landmarks remain active when this option is off.
+- `item_sanity` (bool): enables/disables the 371 static ground/floating item locations (`GROUND_ITEM_*`, location IDs `3962000..3962370`).
 - `area_keys` (bool): default-on Area Key destination gates. Off removes the eight shuffled keys and the guaranteed Rainbow Route key and rebalances filler while retaining Hub, lever, ability and Dimension Mirror rules. The slot must provide an explicit boolean.
+- `combine_area_keys_and_hub_connections` (bool): when true alongside `area_keys`, absorbs the eleven Areas 2–9 Hub Connection items into their matching Area Key items (Areas 2–9) while keeping Rainbow Route's four Hub Connections and all fifteen Big Switch checks independent. Sets bit 3 (`0x08`) in the ROM Area Keys word at `0x15F688`; when `area_keys` is false, this option is inactive.
 - `starting_area_key_bitfield` (int): Area Key bits already owned at generation, including user starting inventory, the guaranteed Rainbow Route key and any early Moonlight Mansion fallback. Bits `1..9` correspond to Areas `1..9`; this value is zero when `area_keys` is false.
 - `core_landmark_location_ids` (list[int]): the eight always-active keyed-area hub landmark checks. The client derives the canonical eight room-visit bits from its location catalog when full Room Sanity is off and filters reports against the server’s active locations. This exported list is informational and cannot suppress those checks.
 - `phone_protocol_version` (int): Phone ownership protocol version, currently 1 for all new seeds.

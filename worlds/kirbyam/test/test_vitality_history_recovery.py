@@ -123,8 +123,11 @@ static uint32_t AP_DELIVERED_VITALITY_ITEM_BITS,AP_DELIVERED_SHARD_BITFIELD,AP_S
     AP_ABILITY_UNLOCK_MASK,KIRBY_SPRAY_PAINT_FLAGS,KIRBY_MUSIC_PLAYER_AND_SHEETS_FLAGS;
 static uint32_t AP_HUB_CONNECTION_ITEM_MASK, AP_AREA_KEY_BITFIELD_RUNTIME;
 static uint8_t ap_area_keys_enabled(void) { abort(); }
+static uint8_t ap_combined_area_keys_hub_enabled(void) { abort(); }
+static uint32_t ap_combined_hub_door_mask(uint32_t i) { (void)i; abort(); }
 static uint32_t ap_progress_owned(void){return 0;}
 static uint8_t ap_progress_receive(uint32_t i){(void)i;return 1;}
+static uint8_t ap_progress_receive_mask(uint32_t m){(void)m;abort();}
 static void ap_project_hub_doors(uint32_t i){(void)i;}
 /* Route and Candy effects are outside this isolated Vitality harness. */
 static uint8_t ap_invincibility_candy_ready(void){return 1;}

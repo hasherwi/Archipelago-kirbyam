@@ -95,7 +95,7 @@ def test_location_groups_cover_all_non_goal_locations_and_categories() -> None:
         loc.label for loc in data_module.data.locations.values()
         if loc.category != LocationCategory.GOAL
     }
-    assert len(non_goal_labels) == 395
+    assert len(non_goal_labels) == 766
     assert LOCATION_GROUPS["Areas"] == non_goal_labels
     assert "Tutorial - Big Chest" in LOCATION_GROUPS["0. Game Start"]
     assert "Defeat King Golem" in LOCATION_GROUPS["2. Moonlight Mansion"]
@@ -106,5 +106,6 @@ def test_location_groups_cover_all_non_goal_locations_and_categories() -> None:
     assert len(LOCATION_GROUPS["Big Switches"]) == 15
     assert len(LOCATION_GROUPS["Bosses"]) == 8
     assert len(LOCATION_GROUPS["Room Sanity"]) == 263
+    assert len(LOCATION_GROUPS["Ground Items"]) == 371
     assert set(LOCATION_GROUPS).isdisjoint(KirbyAmWorld.location_name_to_id)
     assert all(members <= non_goal_labels and members for members in LOCATION_GROUPS.values())

@@ -68,6 +68,11 @@ from .enemy_health_scaling import (
     scale_enemy_health_tables,
     scale_hp_value,
 )
+from .item_sanity import (
+    ITEM_SANITY_CONFIG_ROM_OFFSET,
+    build_item_sanity_config,
+    validate_item_sanity_base_bytes,
+)
 from .options import AbilityRandomizationMode
 from .phone_protocol import (
     PHONE_CONFIG_FILE, PHONE_CONFIG_OFFSET, PHONE_DISABLED_CONFIG, PHONE_ENABLED_CONFIG, validate_phone_patch_intent,
@@ -106,6 +111,7 @@ AREA_KEYS_CONFIG_OFF = 0x414B0100
 AREA_KEYS_CONFIG_ON = 0x414B0101
 RANDOM_STARTING_MIRROR_CONFIG_BIT = 0x2
 STARTING_RAINBOW_ROUTE_KEY_CONFIG_BIT = 4
+COMBINED_AREA_KEY_HUB_CONFIG_BIT = 8
 
 HEALTH_INITIAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.health_config_offset
 STARTING_KIRBY_COLOR_INITIAL_ROM_OFFSET = DEFAULT_ROM_PROFILE.linker.starting_color_config_offset
@@ -539,6 +545,12 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "reward_art")
 
     @staticmethod
+    def validate_item_sanity_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Item Sanity hook/config ABI."""
+        validate_item_sanity_base_bytes(rom, _resolve_rom_profile(rom))
+        return rom
+
+    @staticmethod
     def finalize_health_header(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Version the ROM contract and recalculate the GBA header checksum."""
         from .vitality import decode_health_config
@@ -650,6 +662,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_candy912_fuse_base", []),
         ("validate_retain_ability_base", []),
         ("validate_area_boss_goal_base", []),
+        ("validate_item_sanity_base", []),
         ("validate_room_rando_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
@@ -726,6 +739,13 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
                       ROOM_VISIT_ART_ALL if all_rooms else ROOM_VISIT_ART_CORE_ONLY)
     patch.write_token(APTokenTypes.WRITE, REWARD_ART_CONFIG_ROM_OFFSET,
                       build_reward_art_config(filled_locations))
+    item_sanity_opt = getattr(world.options, "item_sanity", False)
+    item_sanity_enabled = bool(getattr(item_sanity_opt, "value", item_sanity_opt))
+    patch.write_token(
+        APTokenTypes.WRITE,
+        ITEM_SANITY_CONFIG_ROM_OFFSET,
+        build_item_sanity_config(item_sanity_enabled, filled_locations),
+    )
     health_multiplier = int(world.options.enemy_health_multiplier.value)
     if not ENEMY_HEALTH_MULTIPLIER_MIN <= health_multiplier <= ENEMY_HEALTH_MULTIPLIER_MAX:
         raise ValueError(
@@ -768,10 +788,14 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
 
     area_keys_option = getattr(world.options, "area_keys", True)
     area_keys_enabled = bool(getattr(area_keys_option, "value", area_keys_option))
+    combine_option = getattr(world.options, "combine_area_keys_and_hub_connections", False)
+    combine_enabled = area_keys_enabled and bool(getattr(combine_option, "value", combine_option))
     from .starting_mirror import random_starting_mirror_enabled
     area_keys_config = AREA_KEYS_CONFIG_ON if area_keys_enabled else AREA_KEYS_CONFIG_OFF
     if area_keys_enabled:
         area_keys_config |= STARTING_RAINBOW_ROUTE_KEY_CONFIG_BIT
+        if combine_enabled:
+            area_keys_config |= COMBINED_AREA_KEY_HUB_CONFIG_BIT
     if random_starting_mirror_enabled(world):
         area_keys_config |= RANDOM_STARTING_MIRROR_CONFIG_BIT
     patch.write_token(

@@ -13,13 +13,21 @@ from BaseClasses import Location, Region
 from .data import LocationCategory, LocationData, data
 
 
-def location_enabled(location: LocationData, *, room_sanity: bool, minor_chests: bool) -> bool:
+def location_enabled(
+    location: LocationData,
+    *,
+    room_sanity: bool,
+    minor_chests: bool,
+    item_sanity: bool = False,
+) -> bool:
     """Whether this catalog entry participates in the generated location graph."""
     if location.category == LocationCategory.MINOR_CHEST:
         # Historical collection-item rows without physical sources stay dormant.
         return minor_chests and location.source_rom_offset is not None
     if location.category == LocationCategory.ROOM_SANITY:
         return room_sanity or "CoreLandmark" in location.tags
+    if location.category == LocationCategory.GROUND_ITEM:
+        return item_sanity
     return True
 
 

@@ -205,14 +205,21 @@ def test_peppermint_10_channels_own_only_their_reviewed_objectives() -> None:
     sink = left + "__ROOM_CHECK"
     report = build_inventory()
     edges = {(row["from_region"], row["to_region"]): row for row in report["edges"]}
-    from ..data import data
+    from ..data import LocationCategory, data
+
+    def base_locations(region_key: str) -> list[str]:
+        return [
+            k for k in data.regions[region_key].locations
+            if data.locations[k].category != LocationCategory.GROUND_ITEM
+        ]
+
     for comp, arrival in ((left, [17, 29]), (middle, [23, 29]), (right, [29, 29])):
         assert edges[prefix + "09", comp]["door_reconciliation"]["door"]["arrival_tile"] == arrival
         assert set(data.regions[comp].exits) == ({sink, prefix + "WARP"} if comp == middle else {sink})
-    assert set(data.regions[left].locations) == {
+    assert set(base_locations(left)) == {
         "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_02", "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_03"}
-    assert data.regions[right].locations == ["MINOR_CHEST_SPRAY_PAINT_09"]
-    assert not data.regions[middle].locations
+    assert base_locations(right) == ["MINOR_CHEST_SPRAY_PAINT_09"]
+    assert not base_locations(middle)
     assert data.regions[sink].locations == ["ROOM_SANITY_7_10"]
 
 

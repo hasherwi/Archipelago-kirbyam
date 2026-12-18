@@ -1429,6 +1429,1580 @@
             "main": []
           }
         ]
+      },
+      {
+        "integrated_sha256": "09c74a77a4062f072705ed494a525ffa2b5414a6ff2feed0834c28e6ca954faa",
+        "previous_sha256": "13069b039b56a7289e6a45ee949ec1e649588fdf08dbc6a917feda31f0fb0b18",
+        "reverse_slices": [
+          {
+            "start": 4,
+            "stop": 7,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_01_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_01_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_01_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 15,
+            "stop": 17,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_03_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_03_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 23,
+            "stop": 25,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_04_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_04_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 34,
+            "stop": 36,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_06_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_06_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 40,
+            "stop": 41,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_07_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 52,
+            "stop": 53,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_09_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 59,
+            "stop": 61,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_10_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_10_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 72,
+            "stop": 74,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_11_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_11_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 86,
+            "stop": 87,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_12_UPPER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_12_1_UP\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 96,
+            "stop": 98,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_13_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_13_LOWER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_13_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 102,
+            "stop": 103,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_14_1_UP\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 108,
+            "stop": 110,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_15_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_15_1_UP_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 128,
+            "stop": 134,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_ENERGY_DRINK_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CABBAGE_CAVERN/ROOM_3_GOAL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 158,
+            "stop": 159,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_01_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 166,
+            "stop": 168,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_03_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_03_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 172,
+            "stop": 173,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_04_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 176,
+            "stop": 177,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_05\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_05_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 181,
+            "stop": 182,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_06_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 193,
+            "stop": 194,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_09_1_UP\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 198,
+            "stop": 201,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_10_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_10_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_10_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 204,
+            "stop": 207,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_11_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_11_1_UP_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_11_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 210,
+            "stop": 213,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_12\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_12_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_12\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_12_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_12\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_12_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 217,
+            "stop": 219,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_13_MAX_TOMATO_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_13_SMALL_FOOD_1\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 221,
+            "stop": 223,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_13__LOGIC__UPPER_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_13_SMALL_FOOD_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_13__LOGIC__UPPER_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_13_MAX_TOMATO_1\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 225,
+            "stop": 227,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_14_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_14_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 237,
+            "stop": 239,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_18_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_18_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 241,
+            "stop": 243,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_19_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_19_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 245,
+            "stop": 246,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CANDY_CONSTELLATION/ROOM_9_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CANDY_CONSTELLATION_9_20_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 287,
+            "stop": 288,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_02_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 291,
+            "stop": 292,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_03_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 296,
+            "stop": 297,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_04_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 313,
+            "stop": 314,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_07_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 317,
+            "stop": 319,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_08_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_08_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 321,
+            "stop": 322,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_09_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 325,
+            "stop": 327,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_10_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_10_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 329,
+            "stop": 333,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_11_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_11_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_11_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_11_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 351,
+            "stop": 354,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_15_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_15_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_15_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 359,
+            "stop": 360,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_17_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 362,
+            "stop": 364,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_18_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_18_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 372,
+            "stop": 373,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_CHEST_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_CHEST_2_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 382,
+            "stop": 383,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_CARROT_CASTLE/ROOM_5_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_CARROT_CASTLE_5_WARP_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 392,
+            "stop": 393,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_01_BATTERY_1\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 398,
+            "stop": 399,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_01_BOTTOM_RIGHT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_01_BATTERY_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 410,
+            "stop": 411,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_01__LOGIC__RIGHT_TOP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_01_BATTERY_3\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 421,
+            "stop": 422,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_02_RIGHT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_02_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 437,
+            "stop": 439,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_04_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_04_PAST_SWITCH_WALL\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_04_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 453,
+            "stop": 456,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_06_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_06_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_06_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 459,
+            "stop": 461,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_LOWER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_1_UP_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 464,
+            "stop": 465,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_LEFT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 468,
+            "stop": 469,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_07_UPPER_RIGHT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 472,
+            "stop": 473,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_08_INVINCIBILITY_CANDY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 478,
+            "stop": 483,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_09_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_09_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_09_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_09_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_09_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 504,
+            "stop": 505,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_13_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 508,
+            "stop": 510,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_14_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_14_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 516,
+            "stop": 518,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_15_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_15_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 523,
+            "stop": 525,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_16_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_16_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 528,
+            "stop": 529,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_17_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 544,
+            "stop": 546,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_19_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_19_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 550,
+            "stop": 552,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_20_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_20_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 558,
+            "stop": 559,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_ENTRY\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_ENTRY_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 567,
+            "stop": 569,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 574,
+            "stop": 576,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MOONLIGHT_MANSION/ROOM_2_GOAL_2_UPPER_LEFT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_1_UP_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 593,
+            "stop": 595,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_02_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_02_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 598,
+            "stop": 600,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_03_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_03_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 603,
+            "stop": 605,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_04_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_04_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 610,
+            "stop": 611,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_05\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_05_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 616,
+            "stop": 617,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_05__LOGIC__RIGHT_ENTRY\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_05_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 625,
+            "stop": 629,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_INVINCIBILITY_CANDY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 631,
+            "stop": 637,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_1_UP_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_ENERGY_DRINK_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 642,
+            "stop": 644,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_11_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_11_1_UP_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 662,
+            "stop": 663,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_15_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 668,
+            "stop": 671,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_17_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_17_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_17_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 687,
+            "stop": 688,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_1_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 691,
+            "stop": 695,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_1_UP_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_MUSTARD_MOUNTAIN/ROOM_4_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 711,
+            "stop": 712,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_02_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 718,
+            "stop": 719,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_04_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 727,
+            "stop": 731,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_05__LOGIC__ENTRY_FROM_6_04_OR_6_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_05_SMALL_FOOD\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_05__LOGIC__ENTRY_FROM_6_04_OR_6_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_05_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_05__LOGIC__ENTRY_FROM_6_04_OR_6_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_05_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_05__LOGIC__ENTRY_FROM_6_04_OR_6_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_05_1_UP\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 735,
+            "stop": 737,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_06_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_06_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 741,
+            "stop": 743,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_07_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_07_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 746,
+            "stop": 747,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_08_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 750,
+            "stop": 752,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_09_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_09_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 758,
+            "stop": 759,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_10_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 762,
+            "stop": 763,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_11_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 769,
+            "stop": 771,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_12\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_12_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_12\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_12_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 783,
+            "stop": 785,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_14_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_14_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 787,
+            "stop": 788,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_15_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 790,
+            "stop": 792,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_16_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_16_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 796,
+            "stop": 800,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_17_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_17_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_17_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_17_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 802,
+            "stop": 804,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_18_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_18_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 806,
+            "stop": 808,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_19_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_19_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 810,
+            "stop": 815,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_20_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_20_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_20_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_20_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_20_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 817,
+            "stop": 823,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_21_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_21_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_21_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_21_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_21_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_21_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 825,
+            "stop": 827,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_22_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_22_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 829,
+            "stop": 830,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_23_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 838,
+            "stop": 839,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_CHEST_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_CHEST_2_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 843,
+            "stop": 844,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_GOAL_1_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 847,
+            "stop": 849,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_GOAL_2_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_OLIVE_OCEAN/ROOM_6_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_OLIVE_OCEAN_6_GOAL_2_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 859,
+            "stop": 862,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_01_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_01_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_01_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 865,
+            "stop": 867,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_02_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_02_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 873,
+            "stop": 876,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_03_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_03_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_03_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 879,
+            "stop": 880,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_04_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 886,
+            "stop": 888,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_05\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_05_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_05\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_05_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 895,
+            "stop": 900,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_06_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_06_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_06_ENERGY_DRINK_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_06_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_06_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 916,
+            "stop": 920,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_08_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_08_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_08_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_08_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 925,
+            "stop": 927,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_09_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_09_ENERGY_DRINK_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 931,
+            "stop": 933,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_10_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_10_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 937,
+            "stop": 939,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_10_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_10__LOGIC__CENTER_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_10_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 944,
+            "stop": 947,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_11_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_11_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_11\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_11_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 952,
+            "stop": 953,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_12\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_12_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 956,
+            "stop": 960,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_13_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_13_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_13_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_13_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 965,
+            "stop": 968,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_14_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_14_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_14_ENERGY_DRINK_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 972,
+            "stop": 981,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_BATTERY_3\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_ENERGY_DRINK_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_HUNK_OF_MEAT_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_HUNK_OF_MEAT_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_15_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 983,
+            "stop": 989,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_16_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_16_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_16_ENERGY_DRINK_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_16_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_16_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_16_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 998,
+            "stop": 999,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_19_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1004,
+            "stop": 1005,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_20_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1007,
+            "stop": 1008,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_21_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1012,
+            "stop": 1015,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_22_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_22_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_22_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1018,
+            "stop": 1023,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_23_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_23_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_23_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_23_HUNK_OF_MEAT_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_23_HUNK_OF_MEAT_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1031,
+            "stop": 1036,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_CHEST\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_CHEST\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_CHEST\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_ENERGY_DRINK_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_CHEST\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_CHEST\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1046,
+            "stop": 1048,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_GOAL_1_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_GOAL_1\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_GOAL_1_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1065,
+            "stop": 1066,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_PEPPERMINT_PALACE/ROOM_7_WARP\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_PEPPERMINT_PALACE_7_WARP_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1072,
+            "stop": 1075,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_02_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_02_SMALL_FOOD_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_02_SMALL_FOOD_3\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1079,
+            "stop": 1082,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_03_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_03_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_03\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_03_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1086,
+            "stop": 1088,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_04_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_04_INVINCIBILITY_CANDY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1095,
+            "stop": 1097,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_06_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_06\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_06_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1107,
+            "stop": 1108,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_08\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_08_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1135,
+            "stop": 1139,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_13_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_13_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_13_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_13\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_13_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1141,
+            "stop": 1144,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_14_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_14_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_14_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1146,
+            "stop": 1147,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_15_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1150,
+            "stop": 1153,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_16_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_16_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_16\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_16_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1157,
+            "stop": 1160,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_18_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_18_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_18\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_18_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1162,
+            "stop": 1163,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_19_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1165,
+            "stop": 1167,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_20_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_20_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1169,
+            "stop": 1171,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_21_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_21_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1173,
+            "stop": 1174,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_22_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1178,
+            "stop": 1179,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RADISH_RUINS/ROOM_8_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RADISH_RUINS_8_23_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1209,
+            "stop": 1210,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_01\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_01_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1213,
+            "stop": 1214,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_02\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_02_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1222,
+            "stop": 1223,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_04\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_04_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1225,
+            "stop": 1226,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_05\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_05_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1240,
+            "stop": 1241,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_06_UPPER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_06_UPPER_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1244,
+            "stop": 1246,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_07_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_07\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_07_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1253,
+            "stop": 1256,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_09_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_09_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_09\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_09_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1258,
+            "stop": 1262,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_10_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_10_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_10_SMALL_FOOD_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_10\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_10_SMALL_FOOD_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1279,
+            "stop": 1282,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_14_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_14_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_14\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_14_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1287,
+            "stop": 1292,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_15_1_UP_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_15_1_UP_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_15_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_15_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_15\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_15_ENERGY_DRINK_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1303,
+            "stop": 1305,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_16_MID\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_16_MAX_TOMATO\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_16_MID\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_16_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1312,
+            "stop": 1315,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_17_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_17_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_17\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_17_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1323,
+            "stop": 1324,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_18_UPPER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_18_BATTERY\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1326,
+            "stop": 1330,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_19_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_19_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_19_MAX_TOMATO_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_19\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_19_MAX_TOMATO_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1333,
+            "stop": 1337,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_20_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_20_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_20_ENERGY_DRINK_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_20\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_20_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1340,
+            "stop": 1342,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_21_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_21\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_21_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1345,
+            "stop": 1348,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_22_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_22_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_22\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_22_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1351,
+            "stop": 1355,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_23_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_23_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_23_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_23\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_23_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1363,
+            "stop": 1365,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_24_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_24_UPPER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_24_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1368,
+            "stop": 1371,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_25\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_25_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_25\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_25_INVINCIBILITY_CANDY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_25\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_25_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1375,
+            "stop": 1376,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_26\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_26_ENERGY_DRINK\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1384,
+            "stop": 1386,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_27\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_27_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_27\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_27_ENERGY_DRINK_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1389,
+            "stop": 1390,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_27_UPPER_LEFT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_27_ENERGY_DRINK_1\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1396,
+            "stop": 1397,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_28\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_28_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1400,
+            "stop": 1405,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_29\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_29_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_29\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_29_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_29\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_29_ENERGY_DRINK\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_29\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_29_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_29\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_29_SMALL_FOOD\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1410,
+            "stop": 1414,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_31\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_31_BATTERY_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_31\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_31_BATTERY_2\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_31\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_31_BATTERY_3\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_31\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_31_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1419,
+            "stop": 1420,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_33\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_33_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1444,
+            "stop": 1447,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_37\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_37_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_37\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_37_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_37\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_37_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1457,
+            "stop": 1460,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_40\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_40_1_UP\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_40\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_40_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_40\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_40_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1465,
+            "stop": 1466,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_41\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_41_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1470,
+            "stop": 1471,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_41_UPPER\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_41_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1482,
+            "stop": 1484,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_42\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_42_ENERGY_DRINK_1\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_42\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_42_MAX_TOMATO\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1487,
+            "stop": 1488,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_42_CUT\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_42_ENERGY_DRINK_2\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1512,
+            "stop": 1514,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_2_BATTERY\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_2\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_2_HUNK_OF_MEAT\"}"
+            ],
+            "main": []
+          },
+          {
+            "start": 1518,
+            "stop": 1520,
+            "current": [
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_3_HUNK_OF_MEAT\"}",
+              "{\"kind\":\"location\",\"owner\":\"REGION_RAINBOW_ROUTE/ROOM_1_GOAL_3\",\"requirement\":null,\"room_sanity\":false,\"target\":\"GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_3_MAX_TOMATO\"}"
+            ],
+            "main": []
+          }
+        ]
       }
     ]
   },

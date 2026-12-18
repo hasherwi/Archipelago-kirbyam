@@ -153,6 +153,7 @@ def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
         "generated_rom_layout.ld",
         "generated_minor_chests.inc",
         "generated_goal_game_doors.inc",
+        "generated_ground_items.inc",
     }
     for filename, expected in rendered.items():
         actual = (PAYLOAD_DIR / filename).read_text(encoding="utf-8")
@@ -160,6 +161,10 @@ def test_generated_rom_profile_artifacts_match_usa_profile() -> None:
             f"{filename} is out of sync with rom_profiles/us.json; "
             "run `python worlds/kirbyam/kirby_ap_payload/generate_rom_profile.py --region us`"
         )
+    for region_name in ("us", "eu", "jp-rev1", "us-vc", "eu-vc"):
+        reg = rom_profile.load_rom_profile(region_name)
+        assert len(reg.ground_item_source_ptrs) == 371
+        assert list(reg.ground_item_source_ptrs) == sorted(set(reg.ground_item_source_ptrs))
 
 
 def test_patch_output_path_varies_by_region() -> None:
