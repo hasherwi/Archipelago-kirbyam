@@ -130,7 +130,11 @@ def install_peg_rules(world: Any) -> None:
     from .traversal_rules import matching_entrances
 
     policy = SourcePolicy.for_world(world, raw_policy)
-    gating = world._ability_gating_enabled()
+    gating = (
+        world._any_ability_gating_enabled()
+        if hasattr(world, "_any_ability_gating_enabled")
+        else world._ability_gating_enabled()
+    )
     advanced = advanced_traversal_enabled(world)
     bundle = getattr(world, "_dynamic_traversal_bundle", None)
     for row in PEG_ROUTES:

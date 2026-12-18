@@ -397,8 +397,8 @@ def test_all_existing_consumable_and_trap_tags_have_explicit_delivery_policy():
     transient = {item.item_id for item in data.items.values()
                  if {'Consumable', 'Life', 'Trap'} & set(item.tags)}
     assert transient == TRANSIENT_ITEM_IDS
-    assert {3860035, 3860036} <= TRANSIENT_ITEM_IDS
-    assert len(TRANSIENT_ITEM_IDS) == 15
+    assert {3860035, 3860036, 3860303} <= TRANSIENT_ITEM_IDS
+    assert len(TRANSIENT_ITEM_IDS) == 16
     battery = data.items[data.item_key_to_id["BATTERY"]]
     assert battery.classification == ItemClassification.useful and battery.item_id in TRANSIENT_ITEM_IDS
     for key in ("MAP_RAINBOW_ROUTE", "AREA_KEY_1", "ABILITY_UNLOCK_BEAM"):

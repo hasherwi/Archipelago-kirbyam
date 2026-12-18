@@ -89,6 +89,7 @@
     "Wheel"
   ],
   "enemy_health_multiplier": 100,
+  "gate_master_ability": false,
   "goal": 0,
   "goal_configured_area_boss_key": "BOSS_DEFEAT_3",
   "goal_game_protocol_version": 3,
@@ -9415,6 +9416,7 @@
       "experimental_room_transition_hub_mirrors": 0,
       "experimental_room_transition_randomization": 0,
       "experimental_room_transition_warp_stars": 1,
+      "gate_master_ability": 0,
       "goal": 0,
       "item_sanity": 0,
       "knockback_link": 0,
@@ -9433,7 +9435,7 @@
       "trap_fill_percentage": 25
     },
     "precollected_items": {},
-    "trap_catalog_version": 3,
+    "trap_catalog_version": 4,
     "version": 3
   },
   "trap_fill_percentage": 25,

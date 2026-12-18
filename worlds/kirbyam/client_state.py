@@ -256,6 +256,7 @@ class ClientPollState:
     starting_kirby_color_logged_signature: tuple[int, str] | None = None
     starting_kirby_color_revalidate_counter: int = 0
     player_palette_rom_confirmed: bool | None = None
+    master_gate_rom_confirmed: bool | None = None
     color_trigger_prev_hp: int | None = None
     color_trigger_was_dead: bool = False
     last_challenge_runtime_config_signature: tuple[int, int] | None = None
@@ -267,6 +268,11 @@ class ClientPollState:
     ability_decay_last_event_counter: int | None = None
     ability_decay_last_warning_key: tuple[int, int, int] | None = None
     ability_decay_last_pending_key: tuple[int, int] | None = None
+    amnesia_last_trigger_count: int = 0
+    amnesia_last_blocked_count: int = 0
+    amnesia_last_clear_count: int = 0
+    amnesia_last_warning_stage: int = 0
+    amnesia_last_epoch: int | None = None
 
     def reset_reconnect_baselines(self) -> None:
         """Reset all WRAM polling baselines, cached buffers, and config signatures."""
@@ -298,6 +304,11 @@ class ClientPollState:
         self.ability_decay_last_event_counter = None
         self.ability_decay_last_warning_key = None
         self.ability_decay_last_pending_key = None
+        self.amnesia_last_trigger_count = 0
+        self.amnesia_last_blocked_count = 0
+        self.amnesia_last_clear_count = 0
+        self.amnesia_last_warning_stage = 0
+        self.amnesia_last_epoch = None
         self.last_boss_probe_snapshot = None
         self.boss_probe_stream_marker = None
         self.last_room_region_key = ""
@@ -313,6 +324,7 @@ class ClientPollState:
         self.starting_kirby_color_logged_signature = None
         self.starting_kirby_color_revalidate_counter = 0
         self.player_palette_rom_confirmed = None
+        self.master_gate_rom_confirmed = None
         self.color_trigger_prev_hp = None
         self.color_trigger_was_dead = False
         self.last_challenge_runtime_config_signature = None

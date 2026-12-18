@@ -523,8 +523,13 @@ def install_phone_rules(world: Any) -> None:
             hammer_graphs = tuple(g for g in hammer_graphs if _graph_still_live(world, g))
         if hammer_graphs:
             policy = SourcePolicy.for_world(world, world._enemy_copy_ability_policy)
+            gating = bool(
+                world._any_ability_gating_enabled()
+                if hasattr(world, "_any_ability_gating_enabled")
+                else world._ability_gating_enabled()
+            )
             hammer_rule = witness_access_rule(
-                world, policy, hammer_graphs, bool(world._ability_gating_enabled()),
+                world, policy, hammer_graphs, gating,
                 retries=True, advanced=True, shared_route_items=True,
             )
             add_rule(entrance, lambda state: phone_rule(state) or hammer_rule(state))

@@ -59,6 +59,7 @@ def _emit_slot_data_for_contract_test(
         "starting_kirby_color": 7,
         "no_extra_lives": False,
         "ability_gating": True,
+        "gate_master_ability": False,
         "advanced_logic": 0,
         "enable_traps": False,
         "trap_fill_percentage": 25,
@@ -91,6 +92,7 @@ def _emit_slot_data_for_contract_test(
     for key in (
         "ability_randomization_mode",
         "ability_gating",
+        "gate_master_ability",
         "minimum_health",
         "maximum_health",
         "enemy_health_multiplier",
@@ -127,6 +129,7 @@ def _emit_slot_data_for_contract_test(
         "starting_kirby_color",
         "no_extra_lives",
         "ability_gating",
+        "gate_master_ability",
         "advanced_logic",
         "enable_traps",
         "trap_fill_percentage",

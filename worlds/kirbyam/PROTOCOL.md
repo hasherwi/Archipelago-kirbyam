@@ -177,6 +177,7 @@ KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog i
 | TRAP_HUB_TELEPORT | 3860300 | Native warp-star return with receipt deferral |
 | TRAP_SLEEP | 3860301 | Native Sleep transition with receipt deferral |
 | TRAP_RANDOM_TELEPORT | 3860302 | Teleport to an eligible Hub mirror, with receipt deferral |
+| TRAP_AMNESIA | 3860303 | Strips current Copy Ability (no star) and blocks learning/transforming into copy abilities for 20s (stacking up to 60s), with receipt deferral |
 | HUB_CONNECTION_STARTING_MIRROR | 3860416 | Starting Mirror connection, separate from native door indices 1–15 |
 | COPY_ABILITY_ROOM_ACCESS | 3860500 | Copy Ability Room access |
 | *Retired Phone a Friend* | 3860501 | Reserved ID; replaced by `PROGRESSIVE_CELL_BATTERY` (`3860502`, 3 copies) |
@@ -236,6 +237,24 @@ in the Dark Mind finale (`rooms 909..919`) are exempt, and Mini tunnel clearance
 Stripping calls retail HUD/sprite cleanup (`0x08035E28`, `0x08034C9C`,
 `0x08035E40`, `0x0806F260`, `0x0806EFF8`, `0x0803E558`) directly with no star
 spawn, updating `decay_event_counter` for client OSD countdown and reason notices.
+
+#### Amnesia Trap runtime contract (issue #1209)
+
+The fixed ROM capability marker `amnesia_info` (`0x0901F510`, 4 bytes `"APA1"`)
+must match before the client reserves a transient receipt for `TRAP_AMNESIA`
+(`3860303`). When delivered safely (deferring during Sleep, Mini tunnels,
+Dark Mind finale `rooms 909..919`, paused/cutscene/transition/attack states),
+`ap_trap_amnesia()` strips any active Copy Ability via
+`ap_strip_kirby_ability()` (without spawning a re-inhalable star) or flashes
+the empty HUD ability box + drop SFX when Normal, and activates 1,200 frames
+(20s, stacking up to 3,600 frames / 60s) of ability-learning lock at EWRAM
+`amnesia_state` (`0x0203B540`, 32 bytes, magic `0x414D4E31` / `"AMN1"`). While
+active, `ap_amnesia_filter_ability()` intercepts enemy swallows, dropped ability
+stars, direct Copy Ability statues, and ability roulette commits for P1 human
+Kirby—returning `Normal` without mutating `ability_unlock_mask_runtime`—while
+leaving CPU Kirbys and `Master` (`26`) in Dark Mind untouched. Pauses and
+transitions freeze the countdown; death, entering Dark Mind, session/epoch reset,
+or timer expiry clear Amnesia cleanly and drive client OSD notices.
 
 Only an active native single-player Adventure context can grant ownership.
 The connected client fences an offer against the current ROM authentication
@@ -428,11 +447,12 @@ Server → Client: ConnectionRefused | Connected
 - `starting_battery_capacity` (int): precollected `Progressive Cell Battery` capacity level (`0..3`).
 - `advanced_logic` (int): `0` off (default), `1` on. Enabling Advanced Logic allows only reviewed Crash-dependent traversal witnesses; it does not change physical ability sources or client permissions.
 - `ability_gating` (bool): enables safe-to-gate ability lock/unlock behavior. Default on.
+- `gate_master_ability` (bool): when true, adds `Master Ability` (`3860126`) to the ability unlock pool (`ability_gateable_abilities` includes `"Master"`) and requires unlocking it to use the Master Sword outside Dark Mind (`rooms 909..919`), while Dark Mind's finale grant remains exempt and requires ROM capability marker `master_gate_info` (`0x0901F520`, `"APM1"`). Default off.
 - `enemy_copy_ability_whitelist` (list[str]): validated ability pool (must exclude `Wait`).
 - `enemy_copy_ability_policy` (dict): deterministic policy payload used by runtime hooks. Rare Shuffled Room 4-16 fallbacks store the eligible donor enemy key as `room16_foley_swap`; this swaps that enemy type's grant with Foley's in the ROM, spoiler and tracker logic. Policies without the field retain their original assignments.
 - `candy912_linked_west_fuse` (optional bool): When no proven native Candy 9-12 chest route has a guaranteed local grant and minor chests are enabled, a separate top-level `true` records the seed’s Normal witness and writes `01 31 39 43` at ROM `0x1006FF8`. The default marker `00 31 39 43` leaves both fuses independent. The immutable seed value affects only the native west Bomb Block’s on-hit callback, not enemy grants or location receipts.
-- `ability_gateable_abilities` (list[str]): abilities from `data/abilities.json` that are marked `safe_to_gate`.
-- `ability_unlock_items` (dict[str, str]): all 25 ability item labels from `data/items.json`, including the starting abilities. Exported as informational metadata with either gating setting. The client gets unlock identities from the local item catalog and ownership from ReceivedItems. The `abilities.json` catalog continues to define gateability.
+- `ability_gateable_abilities` (list[str]): abilities from `data/abilities.json` gated in this seed (`safe_to_gate` enemy-copy abilities when `ability_gating` is true, plus `"Master"` when `gate_master_ability` is true).
+- `ability_unlock_items` (dict[str, str]): all 26 ability item labels from `data/items.json` (25 enemy-copy abilities plus `Master`), including starting abilities. Exported as informational metadata with any gating setting. The client gets unlock identities from the local item catalog and ownership from ReceivedItems. The `abilities.json` catalog continues to define gateability.
 - `stake_breaking_abilities` (list[str]): reusable hammer-peg/stake ability group used by transition logic (currently `Hammer`, `Master`, `Smash`, `Stone`).
 - `stake_gated_transitions` (list[str]): directional entrance names that require the shared hammer-peg/stake gate, derived from the normalized directional `exits` requirements in the region JSONs.
 - `locations` (dict): tracker-facing location metadata keyed by KirbyAM location key.

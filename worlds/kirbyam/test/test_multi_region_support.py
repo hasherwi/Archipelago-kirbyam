@@ -150,6 +150,9 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1020000) -> byte
     from ..ability_decay import ABILITY_DECAY_CONFIG_OFF
     ad_off = profile.extension_offset("ability_decay_config")
     buf[ad_off:ad_off + len(ABILITY_DECAY_CONFIG_OFF)] = ABILITY_DECAY_CONFIG_OFF
+    from ..rom import MASTER_GATE_INFO_MARKER
+    mg_off = profile.extension_offset("master_gate_info")
+    buf[mg_off:mg_off + len(MASTER_GATE_INFO_MARKER)] = MASTER_GATE_INFO_MARKER
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")

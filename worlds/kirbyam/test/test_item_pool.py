@@ -190,6 +190,7 @@ def test_consumable_filler_item_ids_are_stable() -> None:
     assert labels_to_ids["Battery Drain Trap"] == 3860035
     assert labels_to_ids["Life Wipeout Trap"] == 3860036
     assert labels_to_ids["Hub Teleport Trap"] == 3860300
+    assert labels_to_ids["Amnesia Trap"] == 3860303
     assert "2 Up" not in labels_to_ids
     assert "3 Up" not in labels_to_ids
 
@@ -276,8 +277,7 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
         for ability_name, attrs in abilities_json.items()
         if isinstance(attrs, dict)
         and attrs.get("runtime_ability_id") is not None
-        and attrs.get("enemy_copy_allowed", True) is not False
-        and (bool(attrs.get("safe_to_gate", False)))
+        and (bool(attrs.get("safe_to_gate", False)) or bool(attrs.get("optional_gate", False)))
     )
     expected_labels = [
         f"{ability_name} Ability"
@@ -288,8 +288,7 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
                 if isinstance(ability_name, str)
                 and isinstance(attrs, dict)
                 and attrs.get("runtime_ability_id") is not None
-                and attrs.get("enemy_copy_allowed", True) is not False
-                and (bool(attrs.get("safe_to_gate", False)))
+                and (bool(attrs.get("safe_to_gate", False)) or bool(attrs.get("optional_gate", False)))
             ),
             key=lambda entry: (int(entry[1]["runtime_ability_id"]), entry[0]),
         )
@@ -301,7 +300,7 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
     assert [item.label for item in ability_items] == expected_labels
     progression_abilities = {f"{name} Ability" for name in (
         "Mini", "Wheel", "Hammer", "Smash", "Fire", "Bomb", "Laser", "UFO", "Sword", "Cupid", "Cutter",
-        "Stone", "Burning", "Beam",
+        "Stone", "Burning", "Beam", "Master",
     )}
     def expected_classification(label):
         if label == "Sleep Ability":
@@ -314,19 +313,21 @@ def test_ability_unlock_items_are_explicit_and_match_runtime_catalog() -> None:
     # A tracker can read every unlock directly, without importing AP/Python.
     raw_items = load_json_data("items.json")
     raw_abilities = {key: attrs for key, attrs in raw_items.items() if key.startswith("ABILITY_UNLOCK_")}
-    assert len(raw_abilities) == 25
-    assert {attrs["item_id"] for attrs in raw_abilities.values()} == set(range(3860101, 3860126))
+    assert len(raw_abilities) == 26
+    assert {attrs["item_id"] for attrs in raw_abilities.values()} == set(range(3860101, 3860127))
     for runtime_id, label in zip(expected_runtime_ids, expected_labels):
         key = f"ABILITY_UNLOCK_{label.removesuffix(' Ability').upper()}"
-        assert raw_abilities[key] == {
+        expected_entry: dict[str, object] = {
             "label": label,
             "classification": expected_classification(label),
             "item_id": 3860100 + runtime_id,
             "tags": ["Abilities", "Unique"],
-            "reward_art": f"ABILITY_{label.removesuffix(' Ability').upper()}",
         }
+        if key != "ABILITY_UNLOCK_MASTER":
+            expected_entry["reward_art"] = f"ABILITY_{label.removesuffix(' Ability').upper()}"
+        assert raw_abilities[key] == expected_entry
         assert data.item_key_to_id[key] == raw_abilities[key]["item_id"]
-    assert not {"ABILITY_UNLOCK_NORMAL", "ABILITY_UNLOCK_MASTER", "ABILITY_UNLOCK_WAIT"} & raw_items.keys()
+    assert not {"ABILITY_UNLOCK_NORMAL", "ABILITY_UNLOCK_WAIT"} & raw_items.keys()
 
 
 def test_items_json_lists_every_tracker_item() -> None:
@@ -368,6 +369,7 @@ def test_available_trap_item_labels_include_all_traps_from_items_json() -> None:
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -401,6 +403,7 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -420,6 +423,7 @@ def test_one_hp_removes_health_down_from_active_trap_pool() -> None:
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -437,6 +441,7 @@ def test_combined_modes_remove_life_and_health_traps_from_active_trap_pool() -> 
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -761,6 +766,7 @@ def test_completely_random_pool_contains_each_non_filler_item_exactly_once() -> 
         if "Filler" not in item.tags and item.classification != ItemClassification.trap
     }
     expected_non_filler_codes.discard(STARTING_MIRROR_ITEM_ID)  # Fixture has Random Starting Mirror off.
+    expected_non_filler_codes.discard(3860126)  # Gate Master Ability is off by default.
     expected_non_filler_codes.discard(data.item_key_to_id["AREA_KEY_1"])  # Always precollected, never randomized.
     expected_non_filler_codes -= set(range(3860224, 3860229))  # Default 6..10 uses four identities.
     assert 3860501 not in expected_non_filler_codes
@@ -793,6 +799,7 @@ def test_vanilla_pool_contains_each_non_shard_non_filler_item_exactly_once() -> 
         )
     }
     expected_non_filler_codes.discard(STARTING_MIRROR_ITEM_ID)  # Fixture has Random Starting Mirror off.
+    expected_non_filler_codes.discard(3860126)  # Gate Master Ability is off by default.
     expected_non_filler_codes.discard(data.item_key_to_id["AREA_KEY_1"])  # Always precollected, never randomized.
     expected_non_filler_codes -= set(range(3860224, 3860229))  # Default 6..10 uses four identities.
     assert 3860501 not in expected_non_filler_codes
@@ -1193,7 +1200,7 @@ def test_pool_plando_credits_distinct_extra_locks_only_once(tmp_path, caplog, ca
 
 
 @pytest.mark.parametrize(("linked", "seed", "first_player_refills"), [
-    (False, 526, False), (True, 526, True), (True, 4, False),
+    (False, 526, False), (True, 526, True), (True, 7, False),
 ])
 def test_pool_plando_checks_actual_random_refill(tmp_path, caplog, monkeypatch, linked, seed, first_player_refills):
     battery = "Cell Phone Battery"

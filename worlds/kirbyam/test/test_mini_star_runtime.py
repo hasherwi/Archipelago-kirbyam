@@ -57,6 +57,7 @@ static uint32_t AP_ABILITY_REROLL_KIRBY_INDEX, AP_ABILITY_REROLL_EVENT_COUNTER;
 static uint32_t KIRBY_CURRENT_PLAYER, result;
 static const uint32_t gApEnemySourceConfig[9] = { AP_ENEMY_SOURCE_CONFIG_LEGACY };
 static void native_transition(void *kirby, uint32_t flags) { (void)kirby; result = flags; }
+static uint8_t ap_amnesia_filter_ability(const void *kirby, uint8_t ability) { (void)kirby; return ability; }
 #define KIRBY_REQUEST_ABILITY_TRANSITION_FN native_transition
 '''
     harness += constants + functions + r'''

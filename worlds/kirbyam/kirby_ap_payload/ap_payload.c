@@ -33,6 +33,7 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "ground_item.h"
 #include "room_rando_runtime_logic.h"
 #include "ability_decay.h"
+#include "amnesia.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
 #define AP_STATUE_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
@@ -466,6 +467,9 @@ volatile const uint32_t gApStartingKirbyColorInitial = 0xFFFFFFFFu;
 
 __attribute__((used, section(".apconfig.gate")))
 volatile const uint32_t gApAbilityGateMaskInitial = 0u;
+
+__attribute__((used, section(".apmastergateinfo")))
+const uint8_t gApMasterGateInfo[4] = {'A', 'P', 'M', '1'};
 
 /*
  * Per-seed statue-specific ability mask (canonical USA ROM address 0x0815F69C /
@@ -2304,7 +2308,12 @@ __attribute__((used, section(".text.ap_request_impl"))) void ap_on_request_copy_
     }
 
     selected_ability = (uint8_t)(rewritten_flags & KIRBY_ABILITY_MASK);
-    if (selected_ability != 0u && ap_is_locked_gated_ability(selected_ability) != 0u) {
+    if (selected_ability != 0u && ap_is_locked_gated_ability(selected_ability) != 0u
+            && ap_is_dark_mind_master_exempt(kirby, selected_ability) == 0u) {
+        rewritten_flags = (rewritten_flags & ~KIRBY_ABILITY_MASK);
+        selected_ability = 0u;
+    }
+    if (selected_ability != 0u && ap_amnesia_filter_ability(kirby, selected_ability) == 0u) {
         rewritten_flags = (rewritten_flags & ~KIRBY_ABILITY_MASK);
         selected_ability = 0u;
     }
@@ -2417,13 +2426,20 @@ __attribute__((used)) void ap_on_start_copy_ability_transition(void *kirby) {
          *   pending_flags & (uint8_t)~KIRBY_ABILITY_MASK
          * The helper is shared with an executable native C contract test.
          */
+        uint16_t kirby_room = *(const volatile uint16_t *)((uintptr_t)kirby + KIRBY_STRUCT_ROOM_OFFSET);
+        uint32_t effective_gate_mask = ap_effective_ability_gate_mask(AP_ABILITY_GATE_MASK, kirby_room);
         uint8_t gated_flags = ap_statue_apply_final_gate(
             pending_flags,
-            AP_ABILITY_GATE_MASK,
+            effective_gate_mask,
             AP_ABILITY_UNLOCK_MASK
         );
         if (gated_flags != pending_flags) {
             pending_flags = gated_flags;
+            pending_ability = 0u;
+            *transitioning_ability = pending_flags;
+        }
+        if (pending_ability != 0u && ap_amnesia_filter_ability(kirby, pending_ability) == 0u) {
+            pending_flags = (uint8_t)(pending_flags & (uint8_t)~KIRBY_ABILITY_MASK);
             pending_ability = 0u;
             *transitioning_ability = pending_flags;
         }
@@ -2455,12 +2471,21 @@ __attribute__((used)) void ap_on_start_copy_ability_transition(void *kirby) {
  * after native roulette or collision state has finished choosing the result. */
 __attribute__((used)) void ap_on_commit_copy_ability_transition(void *kirby) {
     volatile uint8_t *pending;
+    uint16_t kirby_room;
+    uint32_t effective_gate_mask;
+    uint8_t commit_ability;
     typedef void (*KirbyCommitAbilityFn)(void*);
     if (kirby == (void*)0) {
         return;
     }
+    kirby_room = *(const volatile uint16_t *)((uintptr_t)kirby + KIRBY_STRUCT_ROOM_OFFSET);
+    effective_gate_mask = ap_effective_ability_gate_mask(AP_ABILITY_GATE_MASK, kirby_room);
     pending = (volatile uint8_t*)((uintptr_t)kirby + KIRBY_TRANSITIONING_ABILITY_OFFSET);
-    *pending = ap_statue_apply_final_gate(*pending, AP_ABILITY_GATE_MASK, AP_ABILITY_UNLOCK_MASK);
+    *pending = ap_statue_apply_final_gate(*pending, effective_gate_mask, AP_ABILITY_UNLOCK_MASK);
+    commit_ability = (uint8_t)(*pending & KIRBY_ABILITY_MASK);
+    if (commit_ability != 0u && ap_amnesia_filter_ability(kirby, commit_ability) == 0u) {
+        *pending = (uint8_t)(*pending & (uint8_t)~KIRBY_ABILITY_MASK);
+    }
     ((KirbyCommitAbilityFn)KIRBY_FN_COMMIT_ABILITY_TRANSITION_THUMB)(kirby);
 }
 
@@ -2683,11 +2708,13 @@ static __attribute__((noinline, long_call, section(".aphub"))) void ap_apply_sta
 static __attribute__((noinline, long_call, section(".aproomrandocode"))) void ap_v11_reset_state(void) {
     ap_ground_item_reset_state();
     ap_ability_decay_reset_state();
+    ap_amnesia_reset_state();
 }
 
 static __attribute__((noinline, long_call, section(".aproomrandocode"))) void ap_v11_frame_poll(void) {
     ap_apply_starting_kirby_color_config();
     ap_ability_decay_poll();
+    ap_amnesia_poll();
 }
 
 static uint32_t ap_get_active_kirby_addr(void) {
@@ -3041,6 +3068,7 @@ __attribute__((used, section(".aprandomteleportinfo")))
 const uint8_t gApRandomTeleportInfo[4] = {'A', 'P', 'R', '2'};
 
 #define AP_RANDOM_TELEPORT_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 302u)
+#define AP_AMNESIA_ITEM (KIRBY_ITEM_ID_BASE_OFFSET + 303u)
 #define AP_RANDOM_TELEPORT_NONCE (*(volatile uint32_t *)AP_RANDOM_TELEPORT_MAILBOX_ADDRESS)
 #define AP_RANDOM_TELEPORT_EPOCH (*(volatile uint32_t *)(AP_RANDOM_TELEPORT_MAILBOX_ADDRESS + 4u))
 
@@ -3233,6 +3261,7 @@ static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
     if (ap_item_id == AP_COPY_ROOM_ITEM) return (uint8_t)ap_copy_room_owned();
     if (ap_item_id == AP_SLEEP_ITEM) return ap_trap_sleep();
     if (ap_item_id == AP_RANDOM_TELEPORT_ITEM) return ap_trap_random_teleport();
+    if (ap_item_id == AP_AMNESIA_ITEM) return ap_trap_amnesia();
     // 1_UP = BASE+1
     if (ap_item_id == (KIRBY_ITEM_ID_BASE_OFFSET + 1u)) {
         ap_grant_lives(1u);

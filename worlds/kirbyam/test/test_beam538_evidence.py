@@ -262,7 +262,9 @@ def test_provenance_is_compact_separate_from_integration_and_private_payloads():
         if path == 'data/abilities.json':
             # Historical records predate explicit AP unlock item bindings.
             raw, removed = re.subn(rb'    "unlock_item": "ABILITY_UNLOCK_[A-Z]+",\r?\n', b'', raw)
-            assert removed == 25
+            assert removed == 26
+            raw, removed_opt = re.subn(rb',\r?\n    "optional_gate": true', b'', raw)
+            assert removed_opt == 1
             # Permission classification was not part of the recorded native ability catalog.
             raw = re.sub(rb',\r?\n    "progression_permission": \{[^{}]*\r?\n    \}', b'', raw)
             # This witness used the older seed format in which Beam was ungated.

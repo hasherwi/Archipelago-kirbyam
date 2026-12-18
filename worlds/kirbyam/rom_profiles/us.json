@@ -55,7 +55,9 @@
       "extension_v11_code": "0x09010000",
       "battery_capacity_config": "0x0901F000",
       "player_palette_table": "0x0901F100",
-      "ability_decay_config": "0x0901F500"
+      "ability_decay_config": "0x0901F500",
+      "amnesia_info": "0x0901F510",
+      "master_gate_info": "0x0901F520"
     }
   },
   "ram_transport": {
@@ -75,7 +77,8 @@
     "perf_cache": "0x0203B280",
     "title_badge_state": "0x0203B480",
     "ground_item_state": "0x0203B490",
-    "ability_decay_state": "0x0203B500"
+    "ability_decay_state": "0x0203B500",
+    "amnesia_state": "0x0203B540"
   },
   "ram_native": {
     "ewram": {
