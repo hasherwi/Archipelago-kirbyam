@@ -12,6 +12,11 @@ import bsdiff4  # type: ignore[import-untyped]
 import pytest
 
 from worlds.Files import APTokenTypes, InvalidDataError
+from ..ability_decay import (
+    ABILITY_DECAY_CONFIG_OFF,
+    ABILITY_DECAY_CONFIG_ROM_OFFSET,
+    ABILITY_DECAY_CONFIG_SIZE,
+)
 from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF, AREA_BOSS_GOAL_CONFIG_ROM_OFFSET
 from ..battery_capacity import (
     BATTERY_CAPACITY_CONFIG_ALWAYS_ON,
@@ -72,6 +77,7 @@ def synthetic_post_base() -> bytes:
             0x008C270A,
             BATTERY_CAPACITY_CONFIG_ROM_OFFSET + BATTERY_CAPACITY_CONFIG_SIZE,
             PLAYER_PALETTE_TABLE_ROM_OFFSET + PLAYER_PALETTE_TABLE_SIZE,
+            ABILITY_DECAY_CONFIG_ROM_OFFSET + ABILITY_DECAY_CONFIG_SIZE,
         )
     )
     buffer[:len(_SYNTHETIC_USA_HEADER)] = _SYNTHETIC_USA_HEADER
@@ -95,6 +101,9 @@ def synthetic_post_base() -> bytes:
     buffer[
         PLAYER_PALETTE_TABLE_ROM_OFFSET:PLAYER_PALETTE_TABLE_ROM_OFFSET + 16
     ] = PLAYER_PALETTE_EMPTY_TABLE[:16]
+    buffer[
+        ABILITY_DECAY_CONFIG_ROM_OFFSET:ABILITY_DECAY_CONFIG_ROM_OFFSET + ABILITY_DECAY_CONFIG_SIZE
+    ] = ABILITY_DECAY_CONFIG_OFF
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -255,6 +264,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_room_rando_base", []),
                 ("validate_battery_capacity_base", []),
                 ("validate_player_palette_base", []),
+                ("validate_ability_decay_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
                 *HISTORICAL_PROCEDURE[5:],

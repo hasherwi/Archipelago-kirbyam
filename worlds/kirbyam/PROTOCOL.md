@@ -220,6 +220,23 @@ AI CPU Kirbys remain vanilla (`0..3`).
 Native WORLD sections, sizes, duplicate offsets and checksum remain unchanged;
 physical Big Switch/lever records (words 27–31) are independent.
 
+#### Ability Decay runtime contract (issue #410)
+
+The immutable `ability_decay_config` extension slot (`0x0901F500`, 16 bytes:
+`"APAD01\0\0"`, `u8 mode`, `u8 reserved`, `u16 timer_seconds`,
+`u16 transition_limit`, `u16 pad`) defaults to `mode = 0` (`off`) across all
+regional base patches so vanilla seeds incur zero behavior change. When `mode`
+is `1` (`timer`, `10..300` seconds × 60 fps) or `2` (`transitions`, `1..20` room
+transitions), live telemetry resides at EWRAM `ability_decay_state`
+(`0x0203B500`, 40 bytes, magic `0x31444141` / `"AAD1"`), resetting whenever
+Kirby swaps abilities, clears to Normal, reloads a save epoch, or dies. Pauses,
+title/demo frames, and room transitions freeze the timer; `Sleep` and `Master`
+in the Dark Mind finale (`rooms 909..919`) are exempt, and Mini tunnel clearance
+/ non-neutral attack states defer stripping via `pending_strip` until safe.
+Stripping calls retail HUD/sprite cleanup (`0x08035E28`, `0x08034C9C`,
+`0x08035E40`, `0x0806F260`, `0x0806EFF8`, `0x0803E558`) directly with no star
+spawn, updating `decay_event_counter` for client OSD countdown and reason notices.
+
 Only an active native single-player Adventure context can grant ownership.
 The connected client fences an offer against the current ROM authentication
 and native file epoch. The native code cancels any pending offer when the
@@ -401,6 +418,9 @@ Server → Client: ConnectionRefused | Connected
 - `item_sanity` (bool): enables/disables the 371 static ground/floating item locations (`GROUND_ITEM_*`, location IDs `3962000..3962370`).
 - `area_keys` (bool): default-on Area Key destination gates. Off removes the eight shuffled keys and the guaranteed Rainbow Route key and rebalances filler while retaining Hub, lever, ability and Dimension Mirror rules. The slot must provide an explicit boolean.
 - `combine_area_keys_and_hub_connections` (bool): when true alongside `area_keys`, absorbs the eleven Areas 2–9 Hub Connection items into their matching Area Key items (Areas 2–9) while keeping Rainbow Route's four Hub Connections and all fifteen Big Switch checks independent. Sets bit 3 (`0x08`) in the ROM Area Keys word at `0x15F688`; when `area_keys` is false, this option is inactive.
+- `ability_decay_mode` (int): Ability Decay mode (`0=off`, `1=timer`, `2=transitions`). Default: `0`.
+- `ability_decay_timer` (int): configured countdown in seconds (`10..300`, default `60`) when `ability_decay_mode` is `timer`.
+- `ability_decay_transitions` (int): configured room transition limit (`1..20`, default `5`) when `ability_decay_mode` is `transitions`.
 - `starting_area_key_bitfield` (int): Area Key bits already owned at generation, including user starting inventory, the guaranteed Rainbow Route key and any early Moonlight Mansion fallback. Bits `1..9` correspond to Areas `1..9`; this value is zero when `area_keys` is false.
 - `core_landmark_location_ids` (list[int]): the eight always-active keyed-area hub landmark checks. The client derives the canonical eight room-visit bits from its location catalog when full Room Sanity is off and filters reports against the server’s active locations. This exported list is informational and cannot suppress those checks.
 - `phone_protocol_version` (int): Phone ownership protocol version, currently `2` for all new seeds (`0..3` `Progressive Cell Battery` progression levels).

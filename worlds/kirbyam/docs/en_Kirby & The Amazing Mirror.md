@@ -123,6 +123,20 @@ Enter `/goal` in the connected client to see your seed's victory condition or pr
 
 
 
+## What is Ability Decay Mode?
+
+
+
+When enabled under *Make the game harder*, `ability_decay_mode` expires Kirby's active Copy Ability back to Normal without dropping a star:
+
+- **`off`** (default): Copy Abilities stay active normally.
+- **`timer`**: Active Copy Abilities expire after `ability_decay_timer` (`10`–`300` seconds, default `60`s). Pause menus, map screens, cutscenes, and file-select pauses do not drain the timer.
+- **`transitions`**: Active Copy Abilities expire after crossing `ability_decay_transitions` room transitions (`1`–`20`, default `5`; Standard logic guarantees cross-room carries within `3` non-hub transitions, so values below `4` raise routing difficulty beyond vanilla carries).
+
+Swapping to a different ability resets the countdown. `Sleep` and `Master` during the Dark Mind finale are exempt, and Mini inside narrow tunnels waits safely until Kirby exits before removing Mini. When connected, the client shows countdown warnings before your ability fades and reports why it expired.
+
+
+
 ## Can I play offline?
 
 

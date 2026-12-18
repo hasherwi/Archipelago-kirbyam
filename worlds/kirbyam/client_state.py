@@ -264,6 +264,9 @@ class ClientPollState:
     last_ground_item_poll_log: tuple[str, tuple[int, ...], tuple[int, ...]] | None = None
     last_ground_item_event_nonce: int | None = None
     last_ground_item_synced_bytes: bytes | None = None
+    ability_decay_last_event_counter: int | None = None
+    ability_decay_last_warning_key: tuple[int, int, int] | None = None
+    ability_decay_last_pending_key: tuple[int, int] | None = None
 
     def reset_reconnect_baselines(self) -> None:
         """Reset all WRAM polling baselines, cached buffers, and config signatures."""
@@ -292,6 +295,9 @@ class ClientPollState:
         self.last_ground_item_poll_log = None
         self.last_ground_item_event_nonce = None
         self.last_ground_item_synced_bytes = None
+        self.ability_decay_last_event_counter = None
+        self.ability_decay_last_warning_key = None
+        self.ability_decay_last_pending_key = None
         self.last_boss_probe_snapshot = None
         self.boss_probe_stream_marker = None
         self.last_room_region_key = ""
