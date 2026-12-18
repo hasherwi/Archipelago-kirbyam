@@ -308,6 +308,11 @@ class KirbyAmWorld(World):
         value = getattr(option, "value", option)
         return True if value is None else bool(value)
 
+    def _combine_area_keys_and_hub_connections_enabled(self) -> bool:
+        option = getattr(getattr(self, "options", None), "combine_area_keys_and_hub_connections", None)
+        value = getattr(option, "value", option)
+        return self._area_keys_enabled() and bool(value)
+
     def _room_transition_randomization_enabled(self) -> bool:
         option = getattr(getattr(self, "options", None), "experimental_room_transition_randomization", None)
         value = getattr(option, "value", option)
@@ -660,6 +665,20 @@ class KirbyAmWorld(World):
                 from_pool.pop(RAINBOW_ROUTE_AREA_KEY_LABEL, None)
                 if explicit_starting.get(RAINBOW_ROUTE_AREA_KEY_LABEL, 0) <= 0:
                     self.push_precollected(self.create_item(RAINBOW_ROUTE_AREA_KEY_LABEL))
+                if self._combine_area_keys_and_hub_connections_enabled():
+                    from .area_keys import COMBINED_HUB_CONNECTION_TO_AREA_KEY_LABEL
+                    for absorbed_label in COMBINED_HUB_CONNECTION_TO_AREA_KEY_LABEL:
+                        from_pool.pop(absorbed_label, None)
+                    logger.info(
+                        "[P%s] Combine Area Keys and Hub Connections enabled: Areas 2-9 Area Keys also unlock "
+                        "their Hub Connections (Rainbow Route Hub Connections remain separate)",
+                        self.player,
+                    )
+            elif getattr(getattr(self.options, "combine_area_keys_and_hub_connections", None), "value", False):
+                logger.info(
+                    "[P%s] Combine Area Keys and Hub Connections option enabled, but Area Keys is off so combined mode is inactive.",
+                    self.player,
+                )
 
             if self._start_with_all_maps_enabled():
                 explicit_starting = getattr(getattr(self.options, "start_inventory", None), "value", {})
@@ -1002,6 +1021,12 @@ class KirbyAmWorld(World):
                 if not self._area_keys_enabled():
                     excluded_key_codes = ITEM_POOL_POLICY.pool_exclusions["area_keys_off"]
                     non_filler_item_codes = [code for code in non_filler_item_codes if code not in excluded_key_codes]
+                elif self._combine_area_keys_and_hub_connections_enabled():
+                    from .area_keys import COMBINED_HUB_CONNECTION_EXCLUDED_ITEM_IDS
+                    non_filler_item_codes = [
+                        code for code in non_filler_item_codes
+                        if code not in COMBINED_HUB_CONNECTION_EXCLUDED_ITEM_IDS
+                    ]
 
                 if not self._ability_gating_enabled():
                     excluded_ability_codes = ITEM_POOL_POLICY.pool_exclusions["ability_gating_off"]

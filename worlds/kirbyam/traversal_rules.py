@@ -109,6 +109,10 @@ def witness_access_rule(
             eval_cache[key] = cached
         return cached
 
+    from .area_keys import effective_hub_connection_item_label
+
+    combined = bool(getattr(world, "_combine_area_keys_and_hub_connections_enabled", lambda: False)())
+
     def rule(state: Any) -> bool:
         hooks = (
             TraversalGraph.evaluate,
@@ -120,7 +124,10 @@ def witness_access_rule(
             eval_cache.clear()
             cache_ctx[0] = state
             cache_ctx[1] = hooks
-        owned = frozenset(item for item in all_items if state.has(item, world.player))
+        owned = frozenset(
+            item for item in all_items
+            if state.has(effective_hub_connection_item_label(item, combined=combined), world.player)
+        )
         return any(
             has_graph_access(world, state, graph) and _eval(idx, graph, owned & relevant)
             for idx, graph, relevant in candidates

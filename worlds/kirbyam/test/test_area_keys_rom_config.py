@@ -78,6 +78,7 @@ def test_native_config_defaults_on_and_bypasses_only_destination_key(tmp_path: P
     functions = "\n".join(_function(payload, name) for name in (
         "ap_random_starting_mirror_enabled", "ap_is_starting_mirror",
         "ap_area_keys_enabled", "ap_rainbow_route_gate_enabled",
+        "ap_combined_area_keys_hub_enabled", "ap_combined_hub_door_mask",
         "ap_is_rainbow_return_mirror", "ap_is_rainbow_return_gated_for_mode",
         "ap_is_keyed_inter_area_edge", "ap_transition_allowed", "ap_transition_reason",
     ))
@@ -88,6 +89,7 @@ def test_native_config_defaults_on_and_bypasses_only_destination_key(tmp_path: P
 #define AP_AREA_KEYS_CONFIG_OFF 0x414B0100u
 #define AP_AREA_KEYS_CONFIG_ON 0x414B0101u
 #define AP_RAINBOW_ROUTE_KEY_CONFIG_BIT 4u
+#define AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT 8u
 #define AP_RAINBOW_ROUTE_KEY_BIT (1u << 1)
 #define AP_MAILBOX_INIT_COOKIE_VALUE 0x4B41504Du
 #define AP_STARTING_MIRROR_CONFIG_BIT 2u
@@ -183,6 +185,28 @@ int main(void) {
     AP_AREA_KEY_BITFIELD_RUNTIME=1u<<1;
     CHECK(ap_transition_allowed(700,101)==1);
     CHECK(ap_transition_reason(700,101,1)==3);
+    /* Combined Area Key + Hub Connection bit keeps Area Keys + Rainbow Route gating intact. */
+    gApRoomRandoConfig.enabled=0u;
+    gApAreaKeysConfig=AP_AREA_KEYS_CONFIG_OFF | AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT;
+    CHECK(ap_area_keys_enabled()==0);
+    CHECK(ap_combined_area_keys_hub_enabled()==0);
+    gApAreaKeysConfig=0x414B010Du; AP_AREA_KEY_BITFIELD_RUNTIME=0;
+    CHECK(ap_area_keys_enabled()==1);
+    CHECK(ap_rainbow_route_gate_enabled()==1);
+    CHECK(ap_combined_area_keys_hub_enabled()==1);
+    gApAreaKeysConfig=0x414B010Fu;
+    CHECK(ap_area_keys_enabled()==1);
+    CHECK(ap_rainbow_route_gate_enabled()==1);
+    CHECK(ap_combined_area_keys_hub_enabled()==1);
+    CHECK(ap_combined_hub_door_mask(0)==(1u<<2));
+    CHECK(ap_combined_hub_door_mask(1)==((1u<<4)|(1u<<9)|(1u<<13)));
+    CHECK(ap_combined_hub_door_mask(2)==(1u<<8));
+    CHECK(ap_combined_hub_door_mask(3)==(1u<<6));
+    CHECK(ap_combined_hub_door_mask(4)==(1u<<14));
+    CHECK(ap_combined_hub_door_mask(5)==((1u<<11)|(1u<<12)));
+    CHECK(ap_combined_hub_door_mask(6)==(1u<<10));
+    CHECK(ap_combined_hub_door_mask(7)==(1u<<15));
+    CHECK(ap_combined_hub_door_mask(8)==0u);
     return 0;
 }
 '''

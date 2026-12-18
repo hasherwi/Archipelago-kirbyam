@@ -407,6 +407,7 @@ const unsigned char gArchipelagoInfo[16] = {0};
 #define AP_AREA_KEYS_CONFIG_ON 0x414B0101u
 #define AP_STARTING_MIRROR_CONFIG_BIT 2u
 #define AP_RAINBOW_ROUTE_KEY_CONFIG_BIT 4u
+#define AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT 8u
 #define AP_RAINBOW_ROUTE_KEY_ITEM 3860056u
 #define AP_RAINBOW_ROUTE_KEY_BIT (1u << 1)
 __attribute__((used, section(".apconfig.area_keys")))
@@ -422,14 +423,33 @@ static inline uint8_t ap_is_starting_mirror(uint16_t source, uint16_t destinatio
 
 static inline uint8_t ap_area_keys_enabled(void) {
     return (uint8_t)((gApAreaKeysConfig & ~(AP_STARTING_MIRROR_CONFIG_BIT
-        | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT)) != AP_AREA_KEYS_CONFIG_OFF);
+        | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT
+        | AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT)) != AP_AREA_KEYS_CONFIG_OFF);
 }
 
 static __attribute__((noinline, long_call, section(".aphub"))) uint8_t ap_rainbow_route_gate_enabled(void) {
     /* Older seed configurations keep the historical unlocked return. */
-    return gApAreaKeysConfig == (AP_AREA_KEYS_CONFIG_ON | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT)
-        || gApAreaKeysConfig == (AP_AREA_KEYS_CONFIG_ON | AP_STARTING_MIRROR_CONFIG_BIT
-                                | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT);
+    return (gApAreaKeysConfig & ~(AP_STARTING_MIRROR_CONFIG_BIT
+        | AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT)) == (AP_AREA_KEYS_CONFIG_ON | AP_RAINBOW_ROUTE_KEY_CONFIG_BIT);
+}
+
+static inline uint8_t ap_combined_area_keys_hub_enabled(void) {
+    return ap_area_keys_enabled()
+        && ((gApAreaKeysConfig & AP_COMBINED_AREA_KEY_HUB_CONFIG_BIT) != 0u);
+}
+
+static __attribute__((noinline, long_call, section(".aproomrandocode"))) uint32_t ap_combined_hub_door_mask(uint32_t area_index) {
+    switch (area_index) {
+        case 0u: return 1u << 2;                              /* Moonlight Mansion */
+        case 1u: return (1u << 4) | (1u << 9) | (1u << 13);   /* Cabbage Cavern */
+        case 2u: return 1u << 8;                              /* Mustard Mountain */
+        case 3u: return 1u << 6;                              /* Carrot Castle */
+        case 4u: return 1u << 14;                             /* Olive Ocean */
+        case 5u: return (1u << 11) | (1u << 12);              /* Peppermint Palace */
+        case 6u: return 1u << 10;                             /* Radish Ruins */
+        case 7u: return 1u << 15;                             /* Candy Constellation */
+        default: return 0u;
+    }
 }
 
 /* Per-seed Minny inclusion, defaulting to the safe vanilla exception. */
@@ -3336,10 +3356,22 @@ static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
         return 1u;
     }
 
-    // AREA_KEY_2..AREA_KEY_9 = BASE+41 .. BASE+48 (Issue #42).
+    // AREA_KEY_2..AREA_KEY_9 = BASE+41 .. BASE+48 (Issue #42, combined #1153).
     if (ap_item_id >= (KIRBY_ITEM_ID_BASE_OFFSET + 41u)
         && ap_item_id <= (KIRBY_ITEM_ID_BASE_OFFSET + 48u)) {
-        return ap_progress_receive(ap_item_id - (KIRBY_ITEM_ID_BASE_OFFSET + 41u));
+        uint32_t area_index = ap_item_id - (KIRBY_ITEM_ID_BASE_OFFSET + 41u);
+        if (ap_combined_area_keys_hub_enabled()) {
+            uint32_t door_mask = ap_combined_hub_door_mask(area_index);
+            uint32_t owned_mask = AP_HUB_CONNECTION_ITEM_MASK;
+            if (owned_mask == AP_HUB_CONNECTION_ITEM_MASK_UNINITIALIZED
+                || (owned_mask & door_mask) != door_mask
+                || !ap_progress_receive_mask((1u << area_index) | (door_mask << 7u))) {
+                return 0u;
+            }
+            ap_project_hub_doors(ap_progress_owned());
+            return 1u;
+        }
+        return ap_progress_receive(area_index);
     }
 
     if (ap_item_id == AP_STARTING_MIRROR_ITEM) {

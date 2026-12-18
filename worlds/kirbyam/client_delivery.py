@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import runtime_session as runtime
+from .area_keys import combined_hub_door_mask_for_area_id
 from .copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS, decode_copy_room_snapshot
 from .random_teleport import (
     RANDOM_TELEPORT_CONNECTION_BITS,
@@ -726,6 +727,7 @@ async def _write_progress_offer(
     *,
     hub_door: int | None,
     durable_progress: bool,
+    required_hub_mask: int = 0,
 ) -> tuple[bool, list[MemoryTuple]]:
     delivery_index = client._delivered_item_index
     guards: list[MemoryTuple] = [(dctx.flag_addr, bytes(4), "System Bus")]
@@ -738,10 +740,11 @@ async def _write_progress_offer(
             return False, progress_fence
         guards += fence_guards
         progress_fence = fence_guards + offer[:2]
-    if hub_door is not None:
+    effective_hub_mask = required_hub_mask or (1 << hub_door if hub_door is not None else 0)
+    if effective_hub_mask:
         mask = await client._sync_hub_connection_item_ownership(ctx)
         mask_addr = client._transport_addr("hub_connection_item_mask")
-        if mask is None or mask_addr is None or not (mask & (1 << hub_door)):
+        if mask is None or mask_addr is None or (mask & effective_hub_mask) != effective_hub_mask:
             return False, progress_fence
         guards.append((mask_addr, mask.to_bytes(4, "little"), "System Bus"))
     if not _offer_still_current(client, ctx, dctx, delivery_index, item_obj, check_history_ready=True):
@@ -929,13 +932,22 @@ async def _dispatch_offer_write(
     config: DeliveryConfig,
 ) -> tuple[bool, list[MemoryTuple]]:
     hub_door = config.hub_connection_item_id_to_door_index.get(item_id)
-    durable_progress = client._receipt_journal is not None and client._health_rom_auth is not None and (
-        hub_door is not None or 2 <= config.area_key_item_id_to_area_id.get(item_id, 0) <= 9
+    area_id = config.area_key_item_id_to_area_id.get(item_id, 0)
+    combined_enabled = bool(
+        getattr(client, "_combine_area_keys_and_hub_connections_enabled", lambda _ctx: False)(ctx)
     )
-    if hub_door is not None or durable_progress:
+    required_hub_mask = (
+        1 << hub_door
+        if hub_door is not None
+        else (combined_hub_door_mask_for_area_id(area_id) if combined_enabled and 2 <= area_id <= 9 else 0)
+    )
+    durable_progress = client._receipt_journal is not None and client._health_rom_auth is not None and (
+        hub_door is not None or 2 <= area_id <= 9
+    )
+    if required_hub_mask or durable_progress:
         return await _write_progress_offer(
             client, ctx, dctx, item_id, item_obj, offer,
-            hub_door=hub_door, durable_progress=durable_progress,
+            hub_door=hub_door, durable_progress=durable_progress, required_hub_mask=required_hub_mask,
         )
     if teleport_guards is not None and teleport_request is not None:
         if not await runtime.guarded_write(ctx.bizhawk_ctx, [*teleport_request, *offer], teleport_guards):

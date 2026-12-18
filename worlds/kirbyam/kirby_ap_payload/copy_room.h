@@ -39,5 +39,6 @@ AP_COPY_EXT void ap_copy_room_start(uint8_t humans, uint8_t local, const uint16_
                                    const int32_t *positions, const uint32_t *spawn);
 AP_COPY_EXT uint32_t ap_progress_owned(void);
 AP_COPY_EXT uint8_t ap_progress_receive(uint32_t bit);
+__attribute__((noinline, long_call, section(".aproomrandocode"))) uint8_t ap_progress_receive_mask(uint32_t mask);
 void __attribute__((long_call)) ap_project_hub_doors(uint32_t owned);
 #endif
