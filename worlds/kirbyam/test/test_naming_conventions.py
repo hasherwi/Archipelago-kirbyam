@@ -63,8 +63,9 @@ def test_consumable_and_trap_items_use_standardized_naming() -> None:
         for item in data.items.values()
         if item.classification == ItemClassification.trap
     }
-    assert len(trap_labels) == 8
+    assert len(trap_labels) == 9
     assert "Sleep Trap" in trap_labels
+    assert "Amnesia Trap" in trap_labels
     assert all(label.endswith(" Trap") for label in trap_labels)
 
 

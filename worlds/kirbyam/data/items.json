@@ -180,6 +180,14 @@
     "tags": ["Trap"],
     "transient_receipt": true
   },
+  "TRAP_AMNESIA": {
+    "label": "Amnesia Trap",
+    "_comment": "Strips Kirby's current Copy Ability (without spawning a re-inhalable star) and temporarily prevents learning or transforming into copy abilities.",
+    "classification": "TRAP",
+    "item_id": 3860303,
+    "tags": ["Trap"],
+    "transient_receipt": true
+  },
   "SHARD_1": {
     "label": "Mustard Mountain - Mirror Shard",
     "classification": "PROGRESSION",

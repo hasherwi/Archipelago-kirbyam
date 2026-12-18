@@ -177,6 +177,7 @@ KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog i
 | TRAP_HUB_TELEPORT | 3860300 | Native warp-star return with receipt deferral |
 | TRAP_SLEEP | 3860301 | Native Sleep transition with receipt deferral |
 | TRAP_RANDOM_TELEPORT | 3860302 | Teleport to an eligible Hub mirror, with receipt deferral |
+| TRAP_AMNESIA | 3860303 | Strips current Copy Ability (no star) and blocks learning/transforming into copy abilities for 20s (stacking up to 60s), with receipt deferral |
 | HUB_CONNECTION_STARTING_MIRROR | 3860416 | Starting Mirror connection, separate from native door indices 1–15 |
 | COPY_ABILITY_ROOM_ACCESS | 3860500 | Copy Ability Room access |
 | *Retired Phone a Friend* | 3860501 | Reserved ID; replaced by `PROGRESSIVE_CELL_BATTERY` (`3860502`, 3 copies) |
@@ -236,6 +237,24 @@ in the Dark Mind finale (`rooms 909..919`) are exempt, and Mini tunnel clearance
 Stripping calls retail HUD/sprite cleanup (`0x08035E28`, `0x08034C9C`,
 `0x08035E40`, `0x0806F260`, `0x0806EFF8`, `0x0803E558`) directly with no star
 spawn, updating `decay_event_counter` for client OSD countdown and reason notices.
+
+#### Amnesia Trap runtime contract (issue #1209)
+
+The fixed ROM capability marker `amnesia_info` (`0x0901F510`, 4 bytes `"APA1"`)
+must match before the client reserves a transient receipt for `TRAP_AMNESIA`
+(`3860303`). When delivered safely (deferring during Sleep, Mini tunnels,
+Dark Mind finale `rooms 909..919`, paused/cutscene/transition/attack states),
+`ap_trap_amnesia()` strips any active Copy Ability via
+`ap_strip_kirby_ability()` (without spawning a re-inhalable star) or flashes
+the empty HUD ability box + drop SFX when Normal, and activates 1,200 frames
+(20s, stacking up to 3,600 frames / 60s) of ability-learning lock at EWRAM
+`amnesia_state` (`0x0203B540`, 32 bytes, magic `0x414D4E31` / `"AMN1"`). While
+active, `ap_amnesia_filter_ability()` intercepts enemy swallows, dropped ability
+stars, direct Copy Ability statues, and ability roulette commits for P1 human
+Kirby—returning `Normal` without mutating `ability_unlock_mask_runtime`—while
+leaving CPU Kirbys and `Master` (`26`) in Dark Mind untouched. Pauses and
+transitions freeze the countdown; death, entering Dark Mind, session/epoch reset,
+or timer expiry clear Amnesia cleanly and drive client OSD notices.
 
 Only an active native single-player Adventure context can grant ownership.
 The connected client fences an offer against the current ROM authentication

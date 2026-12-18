@@ -51,7 +51,8 @@
       "copy_room_ownership_request": "0x0203B160",
       "copy_room_ownership_ack": "0x0203B168",
       "ground_item_state": "0x0203B490",
-      "ability_decay_state": "0x0203B500"
+      "ability_decay_state": "0x0203B500",
+      "amnesia_state": "0x0203B540"
     },
     "native": {
       "other_chest_flags_native": "0x02038960",

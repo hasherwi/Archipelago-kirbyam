@@ -10,6 +10,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import runtime_session as runtime
+from .amnesia import (
+    AMNESIA_ITEM_ID,
+    AMNESIA_ITEM_NAME,
+    AMNESIA_ROM_MARKER,
+    AMNESIA_ROM_MARKER_OFFSET,
+)
 from .area_keys import combined_hub_door_mask_for_area_id
 from .copy_room_protocol import COPY_ROOM_CONTEXT_ADDRESS, decode_copy_room_snapshot
 from .random_teleport import (
@@ -661,7 +667,7 @@ async def _prepare_special_item_offer(
     item_id: int,
     item_obj: Any,
 ) -> tuple[bool, list[MemoryTuple] | None, list[MemoryTuple] | None]:
-    if item_id not in (CANDY_ITEM_ID, SLEEP_ITEM_ID, RANDOM_TELEPORT_ITEM_ID):
+    if (item_id not in (CANDY_ITEM_ID, SLEEP_ITEM_ID, RANDOM_TELEPORT_ITEM_ID, AMNESIA_ITEM_ID)):
         return True, None, None
 
     delivery_index = client._delivered_item_index
@@ -669,11 +675,18 @@ async def _prepare_special_item_offer(
         if not await client._invincibility_candy_ready(ctx):
             return False, None, None
     else:
-        marker_offset, expected_marker, name = (
-            (SLEEP_ROM_MARKER_OFFSET, SLEEP_ROM_MARKER, SLEEP_ITEM_NAME)
-            if item_id == SLEEP_ITEM_ID
-            else (RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ITEM_NAME)
-        )
+        if item_id == SLEEP_ITEM_ID:
+            marker_offset, expected_marker, name = (
+                SLEEP_ROM_MARKER_OFFSET, SLEEP_ROM_MARKER, SLEEP_ITEM_NAME
+            )
+        elif item_id == RANDOM_TELEPORT_ITEM_ID:
+            marker_offset, expected_marker, name = (
+                RANDOM_TELEPORT_ROM_MARKER_OFFSET, RANDOM_TELEPORT_ROM_MARKER, RANDOM_TELEPORT_ITEM_NAME
+            )
+        else:
+            marker_offset, expected_marker, name = (
+                AMNESIA_ROM_MARKER_OFFSET, AMNESIA_ROM_MARKER, AMNESIA_ITEM_NAME
+            )
         (marker,) = await runtime.read(ctx.bizhawk_ctx, [(marker_offset, len(expected_marker), "ROM")])
         if not _offer_still_current(client, ctx, dctx, delivery_index, item_obj):
             return False, None, None
