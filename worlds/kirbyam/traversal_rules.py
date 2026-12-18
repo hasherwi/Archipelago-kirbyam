@@ -84,7 +84,8 @@ def witness_access_rule(
     scopes explicitly while keeping the same read-only rule for generation and
     Tracker reconstruction.
     """
-    base_items = _ABILITY_PERMISSION_ITEMS if gating else frozenset()
+    use_cache = getattr(world, "_dynamic_traversal_bundle", None) is not None
+    base_items = _ABILITY_PERMISSION_ITEMS if (gating or not use_cache) else frozenset()
     all_items = base_items.union(*(graph_items(graph) for graph in graphs))
     candidates = tuple(
         (
@@ -94,9 +95,14 @@ def witness_access_rule(
         )
         for idx, graph in enumerate(graphs)
     )
-    eval_cache: dict[tuple[int, frozenset[str]], bool] = {}
+    eval_cache: dict[tuple[int, frozenset[str]], bool] | None = {} if use_cache else None
 
     def _eval(idx: int, graph: TraversalGraph, relevant_owned: frozenset[str]) -> bool:
+        if eval_cache is None:
+            return graph_succeeds(
+                graph, policy, relevant_owned, gating,
+                retries=retries, advanced=advanced, enforce_carry_limit=enforce_carry_limit,
+            )
         key = (idx, relevant_owned)
         cached = eval_cache.get(key)
         if cached is None:
@@ -304,8 +310,8 @@ def _entity_exists_predicate(world: Any, kind: str, value: Any) -> bool:
 
 
 def _reviewed_graph_source_predicate(world: Any, raw: dict[str, Any], ability: str, value: dict[str, Any]) -> bool:
-    if (getattr(getattr(getattr(world, "options", None), "experimental_room_transition_randomization", None), "value", 0) != 0
-            and getattr(world, "_dynamic_traversal_bundle", None) is None):
+    rt_opt = getattr(getattr(world, "options", None), "experimental_room_transition_randomization", None)
+    if getattr(rt_opt, "value", 0) != 0 and getattr(world, "_dynamic_traversal_bundle", None) is None:
         if ability in traversal.ADVANCED_ONLY_ABILITIES and not advanced_traversal_enabled(world):
             return False
         weight = int(raw.get("ability_randomization_no_ability_weight", 0))
