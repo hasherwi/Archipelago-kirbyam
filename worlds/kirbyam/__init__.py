@@ -73,6 +73,11 @@ from .options import (
     TrapFillPercentage,
     validate_generation_options,
 )
+from .battery_capacity import (
+    BATTERY_CAPACITY_ITEM_COUNT,
+    BATTERY_CAPACITY_MAX,
+    PROGRESSIVE_CELL_BATTERY_ITEM_ID,
+)
 from .presets import OPTIONS_PRESETS
 from .rom import KirbyAmProcedurePatch, write_tokens
 from .rom_profile import all_rom_profiles, base_patch_member_name, base_patch_resource_path
@@ -1042,6 +1047,13 @@ class KirbyAmWorld(World):
                         excluded_ability_count,
                     )
 
+                non_filler_item_codes = [
+                    code for code in non_filler_item_codes if code != PROGRESSIVE_CELL_BATTERY_ITEM_ID
+                ]
+                non_filler_item_codes.extend(
+                    [PROGRESSIVE_CELL_BATTERY_ITEM_ID] * BATTERY_CAPACITY_ITEM_COUNT
+                )
+
                 random_start_codes = {
                     self.item_name_to_id[name] for name in getattr(self, "_random_starting_ability_items", ())
                 }
@@ -1603,9 +1615,12 @@ class KirbyAmWorld(World):
         slot_data["starting_copy_ability_room_access"] = any(
             item.name == COPY_ROOM_ITEM_LABEL for item in precollected_items
         )
-        slot_data["starting_phone_access"] = any(
-            item.name == PHONE_ITEM_LABEL for item in precollected_items
+        starting_battery_count = min(
+            BATTERY_CAPACITY_MAX,
+            sum(1 for item in precollected_items if item.name == PHONE_ITEM_LABEL),
         )
+        slot_data["starting_phone_access"] = starting_battery_count >= 1
+        slot_data["starting_battery_capacity"] = starting_battery_count
         slot_data["area_keys"] = self._area_keys_enabled()
         slot_data["starting_area_key_bitfield"] = (
             area_key_bitfield_from_items(precollected_items) if slot_data["area_keys"] else 0

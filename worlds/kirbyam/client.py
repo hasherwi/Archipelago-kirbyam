@@ -325,7 +325,10 @@ _TRAP_ITEM_IDS: frozenset[int] = frozenset(
 )
 # Historical pre-v2 Hub drafts reused some IDs now assigned to Area Keys.
 _MAILBOX_DEFERRAL_ITEM_IDS = frozenset(data.item_key_to_id[key] for key in (
-    "TRAP_HUB_TELEPORT", "INVINCIBILITY_CANDY", "BATTERY", "HUB_CONNECTION_STARTING_MIRROR",
+    "TRAP_HUB_TELEPORT",
+    "INVINCIBILITY_CANDY",
+    "BATTERY",
+    "HUB_CONNECTION_STARTING_MIRROR",
 ))
 _NON_REDELIVERABLE_ITEM_IDS = TRANSIENT_ITEM_IDS
 _TRAP_HEALTH_DOWN_ITEM_ID = data.item_key_to_id["TRAP_HEALTH_DOWN"]
@@ -998,6 +1001,11 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return False
         return self._coerce_bool(slot_data.get("combine_area_keys_and_hub_connections", False), False)
+
+    def _effective_battery_capacity(self, ctx: "BizHawkClientContext") -> int:
+        """Return the current cell phone battery maximum charge capacity (0..3)."""
+        del ctx
+        return int(getattr(self._session, "energy_link_battery_capacity", 0))
 
     def _starting_area_key_bits(self, ctx: "BizHawkClientContext") -> int:
         if not self._area_keys_enabled(ctx):
@@ -3596,6 +3604,7 @@ class KirbyAmClient(BizHawkClient):
         ctx: "BizHawkClientContext",
         *,
         bat_count: int,
+        battery_capacity: int,
         battery_addr: int,
         battery_proxy_addr: int,
         battery_guards: list[tuple[int, bytes, str]],
@@ -3604,7 +3613,7 @@ class KirbyAmClient(BizHawkClient):
         session = self._session
         if session.energy_link_queued_grants <= 0:
             return False
-        headroom = max(0, BATTERY_MAX_SAFE_COUNT - bat_count)
+        headroom = max(0, min(battery_capacity, BATTERY_MAX_SAFE_COUNT) - bat_count)
         grant = min(session.energy_link_queued_grants, headroom)
         if grant <= 0:
             return True
@@ -3630,6 +3639,7 @@ class KirbyAmClient(BizHawkClient):
         team: int,
         phone_owned: bool,
         bat_count: int,
+        battery_capacity: int,
         battery_addr: int,
         battery_proxy_addr: int,
         battery_guards: list[tuple[int, bytes, str]],
@@ -3640,7 +3650,7 @@ class KirbyAmClient(BizHawkClient):
         if not phone_owned:
             session.energy_link_manual_commands.popleft()
             await self._display_client_message(
-                ctx, "EnergyLink: unlock Phone a Friend before transferring battery charges"
+                ctx, "EnergyLink: unlock Progressive Cell Battery before transferring battery charges"
             )
             return True
         if verb == "deposit":
@@ -3667,7 +3677,7 @@ class KirbyAmClient(BizHawkClient):
         if verb == "withdraw":
             if session.energy_link_pending_withdraw_requests:
                 return True
-            room = max(0, BATTERY_STANDARD_CAPACITY - bat_count)
+            room = max(0, battery_capacity - bat_count)
             pool = self._current_energy_link_pool(ctx)
             affordable = (pool // ENERGY_LINK_CHARGE_COST) if pool is not None else 0
             charges = min(amount, room, affordable)
@@ -3714,7 +3724,7 @@ class KirbyAmClient(BizHawkClient):
             (battery_proxy_addr, 1, "System Bus"),
         ]
         raw_values = await runtime.read(ctx.bizhawk_ctx, reads)
-        if len(raw_values) != 4:
+        if len(raw_values) != len(reads):
             return
         copy_raw, phone_raw, battery_raw, proxy_raw = raw_values
         bat = decode_battery_context_snapshot(copy_raw, phone_raw, battery_raw, proxy_raw)
@@ -3724,16 +3734,19 @@ class KirbyAmClient(BizHawkClient):
         if energy_on:
             session.energy_link_last_observed_battery = bat.count
             session.energy_link_phone_owned = bat.phone_owned
+        session.energy_link_battery_capacity = bat.battery_capacity
         battery_guards = [
             (copy_addr, copy_raw[:12], "System Bus"),
             (phone_addr, phone_raw, "System Bus"),
             (battery_addr, battery_raw, "System Bus"),
             (battery_proxy_addr, proxy_raw, "System Bus"),
         ]
+        battery_capacity = bat.battery_capacity
 
         if await self._deliver_queued_energy_grants(
             ctx,
             bat_count=bat.count,
+            battery_capacity=battery_capacity,
             battery_addr=battery_addr,
             battery_proxy_addr=battery_proxy_addr,
             battery_guards=battery_guards,
@@ -3748,15 +3761,16 @@ class KirbyAmClient(BizHawkClient):
             team=team,
             phone_owned=bat.phone_owned,
             bat_count=bat.count,
+            battery_capacity=battery_capacity,
             battery_addr=battery_addr,
             battery_proxy_addr=battery_proxy_addr,
             battery_guards=battery_guards,
         ):
             return
 
-        if bat.count > BATTERY_STANDARD_CAPACITY:
-            excess = bat.count - BATTERY_STANDARD_CAPACITY
-            new_count = BATTERY_STANDARD_CAPACITY
+        if bat.phone_owned and bat.count > battery_capacity:
+            excess = bat.count - battery_capacity
+            new_count = battery_capacity
             if not await self._write_energy_link_battery_count(
                 ctx,
                 battery_addr=battery_addr,

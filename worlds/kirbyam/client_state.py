@@ -120,6 +120,7 @@ class ClientSessionState:
     energy_link_last_auto_withdraw_at: float = 0.0
     energy_link_drain_cooldown_until: float = 0.0
     energy_link_last_observed_battery: int | None = None
+    energy_link_battery_capacity: int = 0
     energy_link_phone_owned: bool | None = None
     energy_link_request_seq: int = 0
     knockback_link_enabled: bool | None = None
@@ -145,6 +146,7 @@ class ClientSessionState:
         self.interactive_link_armed_trap_index = None
         self.knockback_link_in_hurt_anim = False
         self.energy_link_last_observed_battery = None
+        self.energy_link_battery_capacity = 0
         self.energy_link_phone_owned = None
         self.energy_link_subscribed_key = None
 

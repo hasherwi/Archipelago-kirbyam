@@ -557,6 +557,9 @@ def _handle_battery_command(
     pool_value = _resolve_energy_pool(processor.ctx, session)
     available_charges = pool_value // ENERGY_LINK_CHARGE_COST
     observed_battery = session.energy_link_last_observed_battery
+    battery_capacity = int(
+        getattr(client, "_effective_battery_capacity", lambda _ctx: BATTERY_STANDARD_CAPACITY)(processor.ctx)
+    )
 
     verb = action.strip().lower()
     if not verb or verb == "status":
@@ -564,7 +567,7 @@ def _handle_battery_command(
         processor.output(
             f"EnergyLink is {'enabled' if enabled else 'disabled'}. "
             f"Team pool: {format_energy_joules(pool_value)} ({available_charges} battery charge(s)). "
-            f"Kirby battery: {battery_text}."
+            f"Kirby battery: {battery_text}/{battery_capacity}."
         )
         return True
 
@@ -577,7 +580,7 @@ def _handle_battery_command(
         return False
 
     if session.energy_link_phone_owned is False:
-        processor.output("Phone a Friend must be unlocked before transferring battery charges via EnergyLink.")
+        processor.output("Progressive Cell Battery must be unlocked before transferring battery charges via EnergyLink.")
         return False
 
     server = getattr(processor.ctx, "server", None)
@@ -596,9 +599,14 @@ def _handle_battery_command(
             f"(need {format_energy_joules(ENERGY_LINK_CHARGE_COST)} per battery charge)."
         )
         return False
-    if verb == "withdraw" and observed_battery is not None and observed_battery >= BATTERY_STANDARD_CAPACITY:
+    if (
+        verb == "withdraw"
+        and session.energy_link_phone_owned is True
+        and observed_battery is not None
+        and observed_battery >= battery_capacity
+    ):
         processor.output(
-            f"Kirby's cell phone battery is already full ({observed_battery}/{BATTERY_STANDARD_CAPACITY})."
+            f"Kirby's cell phone battery is already full ({observed_battery}/{battery_capacity})."
         )
         return False
     if verb == "deposit" and observed_battery is not None and observed_battery <= 0:

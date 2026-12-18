@@ -3,7 +3,9 @@
 #include <stdint.h>
 #include "generated_rom_symbols.h"
 #define AP_COPY_EXT __attribute__((noinline, long_call, section(".aphub")))
+#define AP_V11_EXT __attribute__((noinline, long_call, section(".aproomrandocode")))
 #define AP_COPY_ROOM_ITEM 3860500u
+#define AP_PROGRESSIVE_CELL_BATTERY_ITEM 3860502u
 #define AP_COPY_INVALID_SLOT 0xFFFFFFFFu
 /* Native WORLD words 22..26; Hub checks remain independent in 27..31. */
 /* Layout 3 separates Copy/Phone bits 0..1 from Goal Game bits 2..17.
@@ -39,6 +41,8 @@ AP_COPY_EXT void ap_copy_room_start(uint8_t humans, uint8_t local, const uint16_
                                    const int32_t *positions, const uint32_t *spawn);
 AP_COPY_EXT uint32_t ap_progress_owned(void);
 AP_COPY_EXT uint8_t ap_progress_receive(uint32_t bit);
-__attribute__((noinline, long_call, section(".aproomrandocode"))) uint8_t ap_progress_receive_mask(uint32_t mask);
+AP_V11_EXT uint8_t ap_progress_receive_mask(uint32_t mask);
+AP_V11_EXT uint32_t ap_battery_upgrades_owned(void);
+AP_V11_EXT uint8_t ap_battery_set_upgrades(uint32_t upgrades);
 void __attribute__((long_call)) ap_project_hub_doors(uint32_t owned);
 #endif

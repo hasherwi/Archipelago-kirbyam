@@ -89,7 +89,7 @@ async def test_battery_deferral_reset_without_ack_stays_uncertain(receipt_env):
 async def test_pending_battery_does_not_block_actual_phone_ownership_sync(receipt_env):
     ctx = receipt_env
     ctx.auth = base64.b64encode(b'1234567890abcdef').decode()
-    ctx.slot_data.update(copy_ability_room_protocol_version=2, phone_protocol_version=1,
+    ctx.slot_data.update(copy_ability_room_protocol_version=2, phone_protocol_version=2,
                          starting_phone_access=False)
     ctx.items_received = [NetworkItem(BATTERY, 1, 1), NetworkItem(PHONE_ITEM_ID, 2, 1)]
     client = make_client(ctx)

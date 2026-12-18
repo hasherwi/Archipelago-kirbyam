@@ -13,6 +13,11 @@ import pytest
 
 from worlds.Files import APTokenTypes, InvalidDataError
 from ..area_boss_goal import AREA_BOSS_GOAL_CONFIG_OFF, AREA_BOSS_GOAL_CONFIG_ROM_OFFSET
+from ..battery_capacity import (
+    BATTERY_CAPACITY_CONFIG_ALWAYS_ON,
+    BATTERY_CAPACITY_CONFIG_ROM_OFFSET,
+    BATTERY_CAPACITY_CONFIG_SIZE,
+)
 from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_LEGACY, ENEMY_SOURCE_CONFIG_ROM_OFFSET
 from ..enemy_health_scaling import BOSS_HEALTH_TABLE_OFFSET
 from ..item_sanity import (
@@ -56,7 +61,9 @@ _SYNTHETIC_USA_HEADER = b"\0" * 0xAC + b"B8KE01"
 @pytest.fixture(scope="module")
 def synthetic_post_base() -> bytes:
     """Enough synthetic bytes for all real procedure steps and their guards."""
-    buffer = bytearray(max(ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36, 0x008C270A))
+    buffer = bytearray(
+        max(ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36, 0x008C270A, BATTERY_CAPACITY_CONFIG_ROM_OFFSET + BATTERY_CAPACITY_CONFIG_SIZE)
+    )
     buffer[:len(_SYNTHETIC_USA_HEADER)] = _SYNTHETIC_USA_HEADER
     buffer[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12] = DISABLED_PHONE_CONFIG
     buffer[STATUE_CONFIG_ROM_OFFSET:STATUE_CONFIG_ROM_OFFSET + len(STATUE_CONFIG_EMPTY)] = STATUE_CONFIG_EMPTY
@@ -72,6 +79,9 @@ def synthetic_post_base() -> bytes:
     buffer[ROOM_RANDO_CONFIG_ROM_OFFSET:ROOM_RANDO_CONFIG_ROM_OFFSET + len(ROOM_RANDO_CONFIG_OFF)] = (
         ROOM_RANDO_CONFIG_OFF
     )
+    buffer[
+        BATTERY_CAPACITY_CONFIG_ROM_OFFSET:BATTERY_CAPACITY_CONFIG_ROM_OFFSET + BATTERY_CAPACITY_CONFIG_SIZE
+    ] = BATTERY_CAPACITY_CONFIG_ALWAYS_ON
     buffer[ROOM_VISIT_ART_CONFIG_ROM_OFFSET:ROOM_VISIT_ART_CONFIG_ROM_OFFSET + 4] = ROOM_VISIT_ART_CORE_ONLY
     reward_art_offset = REWARD_ART_CONFIG_ROM_OFFSET
     buffer[reward_art_offset:reward_art_offset + len(REWARD_ART_CONFIG_EMPTY)] = REWARD_ART_CONFIG_EMPTY
@@ -158,6 +168,24 @@ def test_room_rando_base_guard_rejects_stale_or_corrupt_config(synthetic_post_ba
             KirbyAmPatchExtension.validate_room_rando_base(patch, bytes(malformed))
 
 
+def test_battery_capacity_base_guard_rejects_stale_or_corrupt_config(synthetic_post_base: bytes) -> None:
+    offset = BATTERY_CAPACITY_CONFIG_ROM_OFFSET
+    patch = KirbyAmProcedurePatch()
+    assert KirbyAmPatchExtension.validate_battery_capacity_base(patch, synthetic_post_base) is synthetic_post_base
+    steps = KirbyAmProcedurePatch.procedure
+    assert steps.index(("validate_battery_capacity_base", [])) < steps.index(("apply_tokens", ["token_data.bin"]))
+    for bad_bytes in (
+        b"\x00" * BATTERY_CAPACITY_CONFIG_SIZE,
+        b"XXXX" + BATTERY_CAPACITY_CONFIG_ALWAYS_ON[4:],
+        b"APBAT01\x00" + bytes(8),
+        BATTERY_CAPACITY_CONFIG_ALWAYS_ON[:8] + bytes(8),
+    ):
+        malformed = bytearray(synthetic_post_base)
+        malformed[offset:offset + BATTERY_CAPACITY_CONFIG_SIZE] = bad_bytes
+        with pytest.raises(ValueError, match="Progressive Cell Battery config marker missing"):
+            KirbyAmPatchExtension.validate_battery_capacity_base(patch, bytes(malformed))
+
+
 def _write_archive(patch: KirbyAmProcedurePatch, tmp_path: Path) -> Path:
     patch.write_file("token_data.bin", patch.get_token_binary())
     archive = tmp_path / "synthetic.apkirbyam"
@@ -199,6 +227,7 @@ def test_phone_guard_procedure_order_is_serialized(tmp_path: Path, synthetic_bsd
                 ("validate_retain_ability_base", []), ("validate_area_boss_goal_base", []),
                 ("validate_item_sanity_base", []),
                 ("validate_room_rando_base", []),
+                ("validate_battery_capacity_base", []),
                 *HISTORICAL_PROCEDURE[3:5],
                 ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
                 *HISTORICAL_PROCEDURE[5:],

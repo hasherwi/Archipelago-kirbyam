@@ -179,7 +179,8 @@ KirbyAM item IDs start at **BASE_OFFSET = 3860000**. The authoritative catalog i
 | TRAP_RANDOM_TELEPORT | 3860302 | Teleport to an eligible Hub mirror, with receipt deferral |
 | HUB_CONNECTION_STARTING_MIRROR | 3860416 | Starting Mirror connection, separate from native door indices 1–15 |
 | COPY_ABILITY_ROOM_ACCESS | 3860500 | Copy Ability Room access |
-| PHONE_A_FRIEND | 3860501 | Phone a Friend unlock |
+| *Retired Phone a Friend* | 3860501 | Reserved ID; replaced by `PROGRESSIVE_CELL_BATTERY` (`3860502`, 3 copies) |
+| PROGRESSIVE_CELL_BATTERY | 3860502 | Progressive cell phone battery (`3` copies; copy 1 unlocks Phone a Friend + 1 bar, copies 2–3 raise max capacity to `2`–`3`) |
 | *Retired Hub draft* | 3860049 - 3860055 | Not current item IDs. Draft IDs 3860041–3860048 are now used for Area Keys, distinguished by the slot protocol. |
 
 Check [`data/item_id_reservations.json`](data/item_id_reservations.json) and validate candidate catalogs before assigning new IDs.
@@ -192,6 +193,30 @@ WORLD word 21 (`0x02028C64`) stores tag `0xA8000000`, native file number
 (bits 24–25, zero-based), Area Key bits 0–7 for areas 2–9, and Hub item bits
 8–22 for native WorldMapDoor indices 1–15. The record shares the existing
 four-word ROM auth token and record validation in WORLD words 22–26.
+
+#### Progressive Cell Battery contract (issue #1147)
+
+Always enabled in every v1.1+ seed (`battery_capacity_config` extension slot at
+`0x0901F000`, 16 bytes: `"APBAT02\0"`, `u32 enabled = 1`, `u32 reserved`),
+replacing the single `Phone a Friend` (`3860501`) item with three copies of
+`Progressive Cell Battery` (`3860502`):
+- **0 copies owned:** Phone a Friend is locked and battery capacity outside the
+  tutorial rooms (`803..805`) is `0` charges (tutorial rooms temporarily retain
+  vanilla 3-charge tutorial behavior and drop back to `0` on entering Central
+  Circle).
+- **1 copy owned:** Unlocks Phone a Friend (`RECORD[4] & 2`) and sets maximum
+  cell phone battery capacity to `1`.
+- **2–3 copies owned:** Raises maximum cell phone battery capacity to `2` then
+  `3` charges and grants `+1` charge per gained copy up to the new cap.
+
+Persisted ownership count (`0..3`) lives in WORLD word 19 (`0x02028C5C`) as
+`0x42430000 | (slot << 8) | count`, saved atomically with `RECORD[4] |= 2`
+upon reaching `>= 1` (with rollback on `NATIVE_SAVE` failure and reset on
+foreign/cleared files). `ApPhoneContext.owned` exposes `0..3` so both client
+ownership sync and EnergyLink / `/battery` enforce the exact active ceiling.
+Session replay counter `AP_BATTERY_SESSION_UPGRADES` at EWRAM `0x0203B1C8`
+prevents reconnect replays from double-counting already persisted items, while
+AI CPU Kirbys remain vanilla (`0..3`).
 Native WORLD sections, sizes, duplicate offsets and checksum remain unchanged;
 physical Big Switch/lever records (words 27–31) are independent.
 
@@ -372,8 +397,9 @@ Server → Client: ConnectionRefused | Connected
 - `combine_area_keys_and_hub_connections` (bool): when true alongside `area_keys`, absorbs the eleven Areas 2–9 Hub Connection items into their matching Area Key items (Areas 2–9) while keeping Rainbow Route's four Hub Connections and all fifteen Big Switch checks independent. Sets bit 3 (`0x08`) in the ROM Area Keys word at `0x15F688`; when `area_keys` is false, this option is inactive.
 - `starting_area_key_bitfield` (int): Area Key bits already owned at generation, including user starting inventory, the guaranteed Rainbow Route key and any early Moonlight Mansion fallback. Bits `1..9` correspond to Areas `1..9`; this value is zero when `area_keys` is false.
 - `core_landmark_location_ids` (list[int]): the eight always-active keyed-area hub landmark checks. The client derives the canonical eight room-visit bits from its location catalog when full Room Sanity is off and filters reports against the server’s active locations. This exported list is informational and cannot suppress those checks.
-- `phone_protocol_version` (int): Phone ownership protocol version, currently 1 for all new seeds.
-- `starting_phone_access` (bool): whether precollected inventory grants Phone ownership.
+- `phone_protocol_version` (int): Phone ownership protocol version, currently `2` for all new seeds (`0..3` `Progressive Cell Battery` progression levels).
+- `starting_phone_access` (bool): whether precollected inventory grants Phone ownership (`starting_battery_capacity >= 1`).
+- `starting_battery_capacity` (int): precollected `Progressive Cell Battery` capacity level (`0..3`).
 - `advanced_logic` (int): `0` off (default), `1` on. Enabling Advanced Logic allows only reviewed Crash-dependent traversal witnesses; it does not change physical ability sources or client permissions.
 - `ability_gating` (bool): enables safe-to-gate ability lock/unlock behavior. Default on.
 - `enemy_copy_ability_whitelist` (list[str]): validated ability pool (must exclude `Wait`).
@@ -446,8 +472,8 @@ DamageLink runtime behavior contract:
 EnergyLink runtime behavior contract:
 - Opt-in via `energy_link` slot option or `/energylink [on|off|status]`, subscribing to DataStorage key `EnergyLink{team}` (`EnergyLink` tag) with `SetNotify`/`Get` and backing Kirby's cell phone battery at `500_000_000` J (`500 MJ`) per charge (`375_000_000` J / `375 MJ` credited per deposit after the 25% transfer tax).
 - Battery reads and guarded writes validate `ApCopyContext`, `ApPhoneContext`, `ApBatteryContext`, and Kirby's native battery byte (`+0xDC`) atomically.
-- Excess battery charges above `3` are auto-deposited into `EnergyLink{team}` after decrementing WRAM via `guarded_write`; once Phone a Friend is owned and battery reaches `0`, the client auto-withdraws `1` charge when the pool holds at least `500 MJ` (respecting a `2.0s` cooldown and a `5.0s` cooldown after a `Battery Drain Trap`).
-- Concurrent withdrawal races against `EnergyLink{team}` compute confirmed whole charges via `original_value - value` and automatically refund unspent partial remainder joules; `/battery [status|deposit [n]|withdraw [n]]` and `/energy` allow manual transfers during active gameplay once `Phone a Friend` is owned, and already-paid queued grants continue delivering even if EnergyLink is toggled off mid-flight.
+- Excess battery charges above the active battery ceiling (`0..3` from `ApPhoneContext.owned` / `WORLD[19]`) are auto-deposited into `EnergyLink{team}` after decrementing WRAM via `guarded_write`; once at least one Progressive Cell Battery is owned (`>= 1`) and battery reaches `0`, the client auto-withdraws `1` charge when the pool holds at least `500 MJ` (respecting a `2.0s` cooldown and a `5.0s` cooldown after a `Battery Drain Trap`).
+- Concurrent withdrawal races against `EnergyLink{team}` compute confirmed whole charges via `original_value - value` and automatically refund unspent partial remainder joules; `/battery [status|deposit [n]|withdraw [n]]` and `/energy` allow manual transfers during active gameplay once `Progressive Cell Battery` is owned, and already-paid queued grants continue delivering even if EnergyLink is toggled off mid-flight.
 
 KnockbackLink runtime behavior contract:
 - Opt-in via `knockback_link` slot option or `/knockbacklink [on|off|status]`, using Archipelago's `KnockbackLink` Bounce protocol.
@@ -922,7 +948,7 @@ only after reading the target RAM bitfield and verifying the bit is already set:
   has the item's unique identity bit set.
 
 All other items—including `AREA_KEY_2..9`, `HUB_CONNECTION_*`,
-`HUB_CONNECTION_STARTING_MIRROR`, `COPY_ABILITY_ROOM_ACCESS`, `PHONE_A_FRIEND`,
+`HUB_CONNECTION_STARTING_MIRROR`, `COPY_ABILITY_ROOM_ACCESS`, `PROGRESSIVE_CELL_BATTERY`,
 `SHARD_1..8`, `LEVER_WALL_*`, `SOUND_PLAYER`, `SPRAY_PAINT_*`, `MUSIC_SHEET_*`,
 maps when `start_with_all_maps` is off, and all `TRANSIENT_ITEM_IDS`—always
 traverse the normal mailbox protocol with existing native-file fencing and
@@ -1225,8 +1251,9 @@ acceptance of the integrated three-file payload remains outstanding.
 
 ### Phone progression capability
 
-All newly generated slots carry `phone_protocol_version: 1` and
-`starting_phone_access` as an exact boolean from actual precollected ownership.
+All newly generated slots carry `phone_protocol_version: 2`,
+`starting_phone_access` as an exact boolean, and `starting_battery_capacity`
+(`0..3`) from actual precollected `Progressive Cell Battery` ownership.
 They require authenticated Copy Room protocol 2 and matching `APPHN01` enabled ROM
 configuration. Old slots without this contract are not supported.
 Patch archives validate the disabled base marker, then compare the final Phone

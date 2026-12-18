@@ -3339,6 +3339,11 @@ def apply_color_extension(
     if (resolve_elf_symbol_address(elf_path, "gApRoomRandoConfig") != room_rando_addr
             or extension[room_rando_off:room_rando_off + 40] != b"PAMR\x01\x00\x00\x00" + bytes(32)):
         raise SystemExit("Error: missing versioned Room Rando config marker")
+    bat_cfg_addr = slots["battery_capacity_config"]
+    bat_cfg_off = bat_cfg_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApBatteryCapacityConfig") != bat_cfg_addr
+            or extension[bat_cfg_off:bat_cfg_off + 16] != b"APBAT02\x00\x01\x00\x00\x00" + bytes(4)):
+        raise SystemExit("Error: missing versioned Battery Capacity config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),

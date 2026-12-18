@@ -580,9 +580,9 @@ def test_room322_large_heave_ho_phone_and_advanced_hammer_rules(advanced: int, g
         return st
 
     bare = state_with()
-    phone_no_goal = state_with("Phone a Friend")
+    phone_no_goal = state_with("Progressive Cell Battery")
     phone_with_goal = state_with(
-        "Phone a Friend",
+        "Progressive Cell Battery",
         STARTING_MIRROR_ITEM,
         "Rainbow Route - Area Key",
         "Rainbow Route West - Hub Connection",

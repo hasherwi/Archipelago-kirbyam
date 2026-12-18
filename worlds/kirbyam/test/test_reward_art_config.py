@@ -155,7 +155,7 @@ def test_python_tokens_match_native_lookup_abi(tmp_path: Path) -> None:
         _location("LEVER_MOONLIGHT_MANSION_2_11", KirbyAmItem("Max Tomato", ItemClassification.filler, 3860028, 1)),
         _location("GOAL_GAME_1_GOAL_2", KirbyAmItem("1-Up", ItemClassification.filler, 3860001, 1)),
         _location("BOSS_DEFEAT_1", KirbyAmItem("Music Sheet #10", ItemClassification.useful, 3860223, 1)),
-        _location("BOSS_DEFEAT_2", KirbyAmItem("Phone a Friend", ItemClassification.progression, 3860501, 1)),
+        _location("BOSS_DEFEAT_2", KirbyAmItem("Progressive Cell Battery", ItemClassification.progression, 3860502, 1)),
         _location("BOSS_DEFEAT_3", KirbyAmItem(
             "Moonlight Mansion - Hub Connection", ItemClassification.progression, 3860402, 1,
         )),
@@ -391,7 +391,8 @@ def test_native_art_registry_matches_the_curated_areas_and_complete_item_familie
     }
     assert {code for code, art in native.items() if art == RewardArt.SHARD} == set(range(3860002, 3860010))
     assert native[3860025] == RewardArt.SOUND_PLAYER
-    assert {code for code, art in native.items() if art == RewardArt.PHONE} == {3860501}
+    assert {code for code, art in native.items() if art == RewardArt.PHONE} == {3860502}
+    assert {code for code, art in native.items() if art == RewardArt.BATTERY} == {3860027}
     assert {code for code, art in native.items() if art == RewardArt.HUB_SWITCH} == set(range(3860401, 3860417))
     assert {code for code, art in native.items() if art == RewardArt.LEVER_WALL} == set(range(3860037, 3860041))
 
@@ -413,7 +414,7 @@ def test_generated_seed_preserves_variant_identity_across_treasure_and_access_fa
         ("AREA_VISIT_1_RAINBOW_ROUTE", 3860002, RewardArt.SHARD),
         ("ROOM_SANITY_1_01", 3860037, RewardArt.LEVER_WALL),
         ("ROOM_SANITY_1_02", 3860415, RewardArt.HUB_SWITCH),
-        ("ROOM_SANITY_1_04", 3860501, RewardArt.PHONE),
+        ("ROOM_SANITY_1_04", 3860502, RewardArt.PHONE),
     )
     players = tmp_path / "players"
     players.mkdir()

@@ -29,7 +29,7 @@ async def validated_client(ctx):
     ctx.slot_data.update(
         health_protocol_version=2, minimum_health=6, maximum_health=10,
         goal_game_protocol_version=3, hub_connection_protocol_version=2, copy_ability_room_protocol_version=2,
-        phone_protocol_version=1, physical_check_save_version=2,
+        phone_protocol_version=2, physical_check_save_version=2,
         ability_gating=False, ability_gateable_abilities=[],
     )
     admit_test_slot(ctx)

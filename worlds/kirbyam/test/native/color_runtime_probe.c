@@ -45,7 +45,7 @@ static void ready(struct mCore*c){
 }
 int main(int argc,char**argv){
  assert(argc==4);unsigned poll=strtoul(argv[1],0,0),menu_hook=strtoul(argv[2],0,0),start=strtoul(argv[3],0,0);
- unsigned char*rom=malloc(0x1010000);size_t rom_size=fread(rom,1,0x1010000,stdin);assert(rom_size>0x1000000);
+ unsigned char*rom=malloc(0x1020000);size_t rom_size=fread(rom,1,0x1020000,stdin);assert(rom_size>0x1000000);
  struct mCore*c=GBACoreCreate();assert(c&&c->init(c));mCoreInitConfig(c,"isolated-color-save-probe");assert(c->loadROM(c,VFileFromMemory(rom,rom_size)));c->reset(c);
  unsigned bg=c->busRead32(c,0x0803D248),backup=c->busRead32(c,0x0803D24C);
  unsigned transitions=0;

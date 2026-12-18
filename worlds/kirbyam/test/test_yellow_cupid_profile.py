@@ -50,16 +50,16 @@ def test_seed14_cupid_profile_works_with_or_without_gating(room_sanity: int, abi
     target = world.multiworld.get_location(data.locations[LOCATION].label, 1)
     state = CollectionState(world.multiworld)
     setattr(state, "can_reach_region", lambda name, player: name == format_region_label(OWNER))
-    for item in ("Cupid Ability", "Phone a Friend", "UFO Ability"):
+    for item in ("Cupid Ability", "Progressive Cell Battery", "UFO Ability"):
         state.collect(world.create_item(item), prevent_sweep=True)
     assert not target.access_rule(state)
     setattr(state, "can_reach_region", lambda name, player: name == format_region_label(SOURCE_514))
     assert target.access_rule(state)
-    for item in ("Cupid Ability", "Phone a Friend", "UFO Ability"):
+    for item in ("Cupid Ability", "Progressive Cell Battery", "UFO Ability"):
         state.remove(world.create_item(item))
     assert target.access_rule(state) is (not ability_gating)
     if ability_gating:
-        for item in ("Phone a Friend", "UFO Ability"):
+        for item in ("Progressive Cell Battery", "UFO Ability"):
             state.collect(world.create_item(item), prevent_sweep=True)
         assert not target.access_rule(state)
         state.collect(world.create_item("Cupid Ability"), prevent_sweep=True)

@@ -80,50 +80,73 @@ int main(void) {
     CHECK(mmap((void*)0x02000000,0x40000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
     CHECK(mmap((void*)0x03000000,0x8000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
     CHECK(mmap((void*)0x08F00000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
-    CHECK(mmap((void*)0x09000000,0x10000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
+    CHECK(mmap((void*)0x09000000,0x20000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
     memcpy((void*)AUTH,"0123456789abcdef",16);U32(0x0900FFD0)=1;
     for(unsigned slot=0;slot<3;slot++) {
+        U16(KIRBY+0x60)=147;
         START(slot);ap_phone_poll();CHECK(!ap_phone_owned() && !ap_copy_room_owned());
-        CHECK(AP_BATTERY_CONTEXT->count==3 && !ap_battery_visible(KIRBY+0xDC));
-        CHECK(ap_battery_grant(KIRBY) && AP_BATTERY_CONTEXT->count==4);
+        CHECK(AP_BATTERY_CONTEXT->count==0 && !ap_battery_visible(KIRBY+0xDC));
+        CHECK(ap_battery_grant(KIRBY) && AP_BATTERY_CONTEXT->count==0);
         for(unsigned i=0;i<3;i++)ap_phone_poll();
-        CHECK(AP_BATTERY_CONTEXT->count==4); /* Reconnect polling never reinitializes. */
+        CHECK(AP_BATTERY_CONTEXT->count==0); /* Reconnect polling never reinitializes. */
         if(slot&1) COPY();
+        /* Failed save rolls back BATTERY_CAP_WORD and RECORD[4] atomically without ACKing. */
         fail_save=1;PHONE(1);ap_copy_room_poll();
-        CHECK(ap_phone_owned() && CTX->dirty && AP_BATTERY_CONTEXT->count==4
-              && ap_battery_visible(KIRBY+0xDC)==4);
-        fail_save=0;for(unsigned i=0;i<61;i++)ap_copy_room_poll();
-        CHECK(!CTX->dirty && (files[slot][26]&AP_PHONE_OWNED));
-        COPY();CHECK(ap_phone_owned() && ap_copy_room_owned() && files[slot][26]==(AP_COPY_TAG|3));
-        unsigned before=saves;PHONE(0);PHONE(2);PHONE(1);ap_copy_room_poll();CHECK(saves==before);
-        uint32_t stale=CTX->epoch;START(slot);CHECK(CTX->epoch!=stale && AP_BATTERY_CONTEXT->count==3);
+        CHECK(!ap_phone_owned() && AP_PHONE_REQUEST[2]!=CTX->epoch && AP_BATTERY_CONTEXT->count==0
+              && ap_battery_visible(KIRBY+0xDC)==0);
+        /* Successful level 1..3 grants unlock Phone, increment cap & count, and persist atomically. */
+        fail_save=0;
+        PHONE(1);
+        CHECK(ap_phone_owned() && ap_battery_upgrades_owned()==1u && AP_PHONE_REQUEST[3]==1u
+              && AP_BATTERY_CONTEXT->count==1u && ap_battery_visible(KIRBY+0xDC)==1u
+              && (files[slot][26]&AP_PHONE_OWNED));
+        PHONE(2);
+        CHECK(ap_battery_upgrades_owned()==2u && AP_PHONE_REQUEST[3]==2u
+              && AP_BATTERY_CONTEXT->count==2u && ap_battery_visible(KIRBY+0xDC)==2u);
+        PHONE(3);
+        CHECK(ap_battery_upgrades_owned()==3u && AP_PHONE_REQUEST[3]==3u
+              && AP_BATTERY_CONTEXT->count==3u && ap_battery_visible(KIRBY+0xDC)==3u);
+        COPY();ap_copy_room_poll();
+        CHECK(ap_phone_owned() && ap_copy_room_owned() && files[slot][26]==(AP_COPY_TAG|3));
+        unsigned before=saves;PHONE(0);PHONE(2);PHONE(1);PHONE(3);PHONE(4);ap_copy_room_poll();
+        CHECK(saves==before && ap_battery_upgrades_owned()==3u);
+        uint32_t stale=CTX->epoch;START(slot);CHECK(CTX->epoch!=stale && AP_BATTERY_CONTEXT->count==3u);
         AP_PHONE_REQUEST[0]=stale;AP_PHONE_REQUEST[1]=1;ap_phone_poll();
         CHECK(ap_phone_owned() && ap_copy_room_owned());
         U16(KIRBY+0x60)=147;U8(0x02021580)=255;U8(0x0203AD44)=4;
         CHECK(!ap_phone_call_blocked(KIRBY));
     }
-    /* Cross-seed native file invalidation revokes both, not just Copy Room. */
-    ((uint32_t*)AUTH)[3]^=1;START(2);CHECK(!ap_phone_owned() && !ap_copy_room_owned());
+    /* Cross-seed native file invalidation revokes both Copy Room and Battery/Phone. */
+    ((uint32_t*)AUTH)[3]^=1;START(2);CHECK(!ap_phone_owned() && !ap_copy_room_owned() && !ap_battery_upgrades_owned());
     U16(KIRBY+0x60)=147;CHECK(ap_phone_call_blocked(KIRBY));
     CHECK(!ap_phone_call_blocked(KIRBY+0x1A8)); /* Naturally present CPU unchanged. */
     U8(0x02021580)=1;CHECK(!ap_phone_call_blocked(KIRBY)); /* Answering remains native. */
     U8(0x02021580)=255;
     for(unsigned room=803;room<=805;room++){U16(KIRBY+0x60)=room;CHECK(!ap_phone_call_blocked(KIRBY));}
-    CHECK(!ap_phone_owned()); /* Tutorial bypass is not a grant. */
+    /* New file starting in Tutorial room 803 keeps 3 tutorial charges until leaving to Room 801. */
+    U16(KIRBY+0x60)=803;START(2);
+    CHECK(AP_BATTERY_CONTEXT->count==3u && ap_battery_visible(KIRBY+0xDC)==3u && !ap_phone_owned());
+    U16(KIRBY+0x60)=801;ap_phone_poll();
+    CHECK(AP_BATTERY_CONTEXT->count==0u && U8(KIRBY+0xDC)==0u && !ap_phone_owned());
     U16(KIRBY+0x60)=147;U32(0x0900FFD0)=0;CHECK(!ap_phone_call_blocked(KIRBY));
     PHONE(1);CHECK(!ap_phone_owned() && !AP_PHONE_CONTEXT->epoch);
     U32(0x0900FFD0)=1;HUMANS=2;CHECK(!ap_phone_call_blocked(KIRBY));
     CHECK(ap_battery_visible(KIRBY+0xDC)==U8(KIRBY+0xDC) && !AP_BATTERY_CONTEXT->active);
-    HUMANS=1;START(2);FLAGS=2;CHECK(ap_battery_visible(KIRBY+0xDC)==3 && !AP_BATTERY_CONTEXT->active);
-    FLAGS=0;START(2);LOCAL=1;CHECK(ap_battery_visible(KIRBY+0xDC)==3 && !AP_BATTERY_CONTEXT->active);
+    HUMANS=1;START(2);FLAGS=2;CHECK(ap_battery_visible(KIRBY+0xDC)==0u && !AP_BATTERY_CONTEXT->active);
+    FLAGS=0;START(2);LOCAL=1;CHECK(ap_battery_visible(KIRBY+0xDC)==0u && !AP_BATTERY_CONTEXT->active);
     CHECK(!ap_copy_room_epoch()); /* Linked play is outside the single-player AP epoch. */
     return 0;
 }
 '''
     cfile, exe = tmp_path / "phone.c", tmp_path / "phone"
     cfile.write_text(source)
-    result = subprocess.run([cc, "-std=c99", "-Wno-attributes", "-I", str(payload), str(cfile), "-o", str(exe)],
-                            capture_output=True, text=True)
+    result = subprocess.run([
+        cc, "-std=c99", "-Wno-attributes",
+        "-Werror=return-type", "-Werror=implicit-function-declaration",
+        "-Werror=implicit-int", "-Werror=int-conversion",
+        "-Werror=incompatible-pointer-types",
+        "-I", str(payload), str(cfile), "-o", str(exe),
+    ], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     result = subprocess.run([str(exe)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr

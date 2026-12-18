@@ -23,4 +23,20 @@ static inline uint32_t ap_battery_change(uint32_t count, uint32_t operation,
     }
     return 1u;
 }
+/* Always-on 0..3 Progressive Cell Battery bounds SET3, SET1, PICKUP, and GRANT
+ * to [0..cap] while preserving SPEND and DRAIN. */
+static inline uint32_t ap_battery_change_progressive(uint32_t count, uint32_t operation,
+                                                   uint32_t cap, uint32_t *result) {
+    if (cap > 3u) cap = 3u;
+    switch (operation) {
+    case AP_BATTERY_SET3: *result = cap; break;
+    case AP_BATTERY_SET1: *result = (cap == 0u) ? 0u : (count ? (count > cap ? cap : count) : 1u); break;
+    case AP_BATTERY_SPEND: *result = count ? count - 1u : 0u; break;
+    case AP_BATTERY_PICKUP: *result = count < cap ? count + 1u : count; break;
+    case AP_BATTERY_DRAIN: *result = 0u; break;
+    case AP_BATTERY_GRANT: *result = count < cap ? count + 1u : count; break;
+    default: return 0u;
+    }
+    return 1u;
+}
 #endif

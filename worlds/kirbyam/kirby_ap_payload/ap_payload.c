@@ -3209,7 +3209,9 @@ HUB_EXT void ap_hub_tasks(void) {
 // Returns 1 if item was processed, 0 if unrecognized or temporarily deferred.
 static HUB_EXT uint8_t ap_apply_item(uint32_t ap_item_id) {
     /* Only authenticated complete history may grant this access item. */
-    if (ap_item_id == AP_PHONE_ITEM) return (uint8_t)ap_phone_owned();
+    if (ap_item_id == AP_PHONE_ITEM || ap_item_id == AP_PROGRESSIVE_CELL_BATTERY_ITEM) {
+        return (uint8_t)ap_phone_owned();
+    }
     if (ap_item_id == AP_COPY_ROOM_ITEM) return (uint8_t)ap_copy_room_owned();
     if (ap_item_id == AP_SLEEP_ITEM) return ap_trap_sleep();
     if (ap_item_id == AP_RANDOM_TELEPORT_ITEM) return ap_trap_random_teleport();

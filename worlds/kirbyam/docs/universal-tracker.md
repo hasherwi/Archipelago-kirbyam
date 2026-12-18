@@ -80,7 +80,7 @@ validation because `Mustard Mountain - Room 16` has no qualifying source. That i
 restriction, not a UT reconstruction failure; these tests do not bypass it.
 
 The integration includes main's merged Phone progression. Reconstruction tests
-cover starting and received `Phone a Friend` ownership, both qualified and
+cover starting and received `Progressive Cell Battery` ownership, both qualified and
 unqualified Phone route profiles, and exact profile signatures/edge access.
 Actual upstream UT generation also covers the qualified profile and starting
 Phone inventory; Cell Phone Battery multiplicity remains covered.

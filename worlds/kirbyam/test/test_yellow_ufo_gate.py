@@ -326,7 +326,7 @@ def test_missing_policy_cannot_grant_yellow_chest(
     other_rules = [(node, node.access_rule) for node in owner_nodes if node is not target]
     monkeypatch.setattr(world, '_enemy_copy_ability_policy', raw)
     rules.install_extra_traversal_rules(world)
-    for item in ('UFO Ability', 'Cupid Ability', 'Phone a Friend'):
+    for item in ('UFO Ability', 'Cupid Ability', 'Progressive Cell Battery'):
         state.collect(world.create_item(item), prevent_sweep=True)
     assert not target.access_rule(state)
     assert all(node.access_rule is previous for node, previous in other_rules)
