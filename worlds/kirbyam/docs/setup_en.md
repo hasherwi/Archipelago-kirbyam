@@ -5,7 +5,7 @@
 - [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases). KirbyAM requires Archipelago 0.6.8 or later.
 - A USA (`AGB-B8KE`) retail or Virtual Console, European (`AGB-B8KP`) retail or Virtual Console, or Japanese Rev 1 (`AGB-B8KJ`, rev 1) *Kirby & The Amazing Mirror* ROM. The Archipelago community cannot provide this.
 - [BizHawk](https://tasvideos.org/BizHawk/ReleaseHistory) 2.7 or later
-- Alternatively, standalone [mGBA](https://mgba.io/downloads.html) with scripting support; see the setup below.
+- Alternatively, standalone [mGBA](https://mgba.io/downloads.html) with scripting support, or [RetroArch](https://www.retroarch.com/) with the **mGBA** libretro core and Network Commands enabled; see the setup sections below.
 
 ### Configuring BizHawk
 
@@ -110,6 +110,7 @@ Under the default user-data fallback on Linux, look in
 - **Standalone mGBA:** if you launched **KirbyAM mGBA Client**, open the latest
   `KirbyAMmGBAClient_*.txt`. If you used **BizHawk Client** with the mGBA
   connector instead, use `BizHawkClient_*.txt`.
+- **RetroArch (mGBA core):** open the latest `KirbyAMRetroArchClient_*.txt`.
 
 The saved file includes routine KirbyAM diagnostics not shown in the live
 client window. In a bug report, include your emulator version, OS, APWorld and
@@ -213,3 +214,57 @@ ports: the emulator interface is local only, on 127.0.0.1 ports 43055–43059.
 The developer acceptance checklist covers item receipt, physical checks, reconnects,
 File 1 play and isolation from disabled Files 2 and 3, and Dark Mind/credits goal
 reporting.
+
+## RetroArch (mGBA core)
+
+RetroArch support uses an opt-in loopback UDP client (**KirbyAM RetroArch Client**,
+[#1056](https://github.com/hasherwi/Archipelago-kirbyam/issues/1056)) that communicates
+with RetroArch's Network Commands interface while running the **mGBA** libretro core.
+Headless end-to-end connection, ROM validation, AP server authentication, live memory
+polling, pause-fenced guarded writes, and reconnect recovery have been verified on Linux
+(`Ubuntu 24.04 x86_64`) with **RetroArch `1.18.0`** and **`libretro-mgba` `0.10.2`**.
+Windows, macOS, other RetroArch versions, and full interactive playthroughs remain
+untested.
+
+1. Install RetroArch and download/install the **mGBA** (`mgba_libretro`) core. Other
+   GBA cores (such as gpSP or VBA-M) are rejected.
+2. In RetroArch, enable **Settings > Network > Network Commands** (`network_cmd_enable = "true"`),
+   keeping the default UDP port `55355` (or configure a custom port and pass `--retroarch-port`
+   to the launcher). Set `pause_nonactive = "false"` if you want emulation to continue running
+   while another window is focused.
+3. **Security warning:** Enabling `network_cmd_enable` causes RetroArch to bind UDP port
+   `55355` on all local network interfaces (`0.0.0.0:55355`). Keep this port blocked in your
+   OS firewall and **never** expose or forward UDP `55355` on untrusted networks or routers.
+   The KirbyAM client connects exclusively to `127.0.0.1` (`localhost`).
+4. Install the KirbyAM APWorld and select **KirbyAM RetroArch Client** in the Archipelago
+   Launcher. This is an opt-in component: opening `.apkirbyam` files directly keeps the
+   existing BizHawk workflow, and **KirbyAM mGBA Client** remains unchanged. From a source
+   checkout or CLI you can run:
+   - `python -m worlds.kirbyam.retroarch_launcher [path/to/seed.apkirbyam] [--retroarch-port 55355]`
+   - `ArchipelagoLauncher "KirbyAM RetroArch Client" -- path/to/seed.apkirbyam`
+5. Put each seed/team/slot's patched `.gba` in a dedicated directory and configure RetroArch's
+   `savefile_directory` and `savestate_directory` cleanly so saves from different seeds or slots
+   never mix. Native SRAM has no AP seed identity.
+6. Launch the patched `.gba` in RetroArch with the **mGBA** core loaded. The client connects to
+   `127.0.0.1`, validates the `mGBA` core and KirbyAM extended ROM markers, and authenticates
+   with your AP server normally.
+
+### Known limitations: RetroArch
+
+- **On-screen messages (`SHOW_MSG`):** RetroArch displays plain-text OSD notices only when
+  on-screen notifications are active in RetroArch's video/OSD settings, without BizHawk's
+  custom colors, icons, or timing controls.
+- **Brief pause during guarded writes:** Because RetroArch's network command interface lacks
+  single-roundtrip atomic guard-and-write batches, guarded client writes briefly toggle pause
+  (`PAUSE_TOGGLE`), verify guards while paused, apply chunked (`<= 256`-byte) writes, and
+  resume playback (~1 frame).
+
+### RetroArch troubleshooting
+
+- If the client stays at `Waiting to connect to RetroArch on 127.0.0.1:55355...`, verify
+  **Settings > Network > Network Commands** is enabled and the port matches `--retroarch-port`.
+- If the client reports `no ROM loaded`, load your patched `.gba` in RetroArch.
+- If it reports an unsupported core, unload the active core and load **mGBA** (`mgba_libretro`).
+- If `No handler was found for this game` or an invalid ROM notice appears, confirm you loaded
+  the patched `.gba` created from your `.apkirbyam` patch rather than an unpatched clean ROM.
+

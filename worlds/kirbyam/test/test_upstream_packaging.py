@@ -246,7 +246,8 @@ def test_package_rejects_empty_base_patch(package_source: Path, patch_member: st
 
 
 @pytest.mark.parametrize("member", [
-    "mgba/connector_bizhawkclient_mgba.lua", "mgba_launcher.py", "data/locations.json",
+    "mgba/connector_bizhawkclient_mgba.lua", "mgba_launcher.py",
+    "retroarch_launcher.py", "retroarch_transport.py", "data/locations.json",
 ])
 def test_build_and_install_reject_empty_runtime_member(
     package_source: Path, tmp_path: Path, member: str
