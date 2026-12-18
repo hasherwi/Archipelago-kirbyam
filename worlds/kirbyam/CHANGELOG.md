@@ -8,6 +8,11 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 - `### Bug Fixes`
 - `### Internal Changes`
 
+## v1.0.1
+
+### Bug Fixes
+- Handles an edge case where receiving an Invincibility Candy can block further item delivery in Central Circle blocking any forward progression (Issue #1239) (Sorry, Mega Bomba).
+
 ## v1.0.0
 
 ### New Features

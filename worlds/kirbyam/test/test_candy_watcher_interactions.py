@@ -12,7 +12,7 @@ from NetUtils import NetworkItem
 
 from ..client import KirbyAmClient
 from ..data import data
-from ..receipts import CANDY_ITEM_ID, ReceiptJournal
+from ..receipts import CANDY_ITEM_ID, ReceiptJournal, receipt_key
 from ..tracker import SEED_PROTOCOL_VERSIONS
 from .test_candy_delivery import set_native_state
 from .test_hub_delivery_order import setup_client
@@ -63,8 +63,14 @@ async def test_deferred_candy_does_not_block_checks_or_goal(
         stack.enter_context(patch('worlds.kirbyam.client.bizhawk.display_message', new_callable=AsyncMock))
         reserve = stack.enter_context(patch.object(ReceiptJournal, 'reserve', autospec=True, return_value=True))
         await client.game_watcher(ctx)
-        assert box.offers == [] and client._delivered_item_index == 0
-        reserve.assert_not_called()
+        if gameplay:
+            # Excluded-room Candy defers past Small Food without reserving Candy itself.
+            assert box.offers == [3860026] and client._delivered_item_index == 1
+            assert client._delivery_pending and client._delivery_pending_item_index == 1
+            assert all(call.args[1] != receipt_key(ctx.items_received, 0) for call in reserve.call_args_list)
+        else:
+            assert box.offers == [] and client._delivered_item_index == 0
+            reserve.assert_not_called()
         mocks['_sync_hub_connection_item_ownership'].assert_awaited_once()
         if gameplay:
             packets = [packet for call in ctx.send_msgs.await_args_list for packet in call.args[0]]
@@ -77,9 +83,14 @@ async def test_deferred_candy_does_not_block_checks_or_goal(
             await client.game_watcher(ctx)
         packets = [packet for call in ctx.send_msgs.await_args_list for packet in call.args[0]]
         assert sum(packet['cmd'] == 'StatusUpdate' and packet['status'] == 30 for packet in packets) == 1
-        assert client._delivered_item_index == 0 and box.offers == []
-        assert not client._delivery_pending
-        reserve.assert_not_called()
+        if gameplay:
+            assert client._delivered_item_index == 1 and box.offers == [3860026]
+            assert client._delivery_pending and client._delivery_pending_item_index == 1
+            assert all(call.args[1] != receipt_key(ctx.items_received, 0) for call in reserve.call_args_list)
+        else:
+            assert client._delivered_item_index == 0 and box.offers == []
+            assert not client._delivery_pending
+            reserve.assert_not_called()
         assert ctx.finished_game
 
 
@@ -104,5 +115,5 @@ async def test_reconnect_restores_hub_ownership_behind_deferred_candy(synthetic_
         assert bridge.value('hub_connection_item_mask') == 0x20
         await client._deliver_items(ctx)
         reserve.assert_not_called()
-    assert bridge.offers == [] and client._delivered_item_index == 0
-    assert not client._delivery_pending
+    assert bridge.offers == [(3860405, 0x20)] and client._delivered_item_index == 1
+    assert client._delivery_pending and client._delivery_pending_item_index == 1

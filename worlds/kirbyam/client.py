@@ -467,6 +467,8 @@ class KirbyAmClient(BizHawkClient):
     _cached_area_key_bits_items_len = delivery_field("cached_area_key_bits_items_len")
     _delivery_timeout_total = delivery_field("delivery_timeout_total")
     _delivery_timeout_last_reason = delivery_field("delivery_timeout_last_reason")
+    _deferred_candy_indices = delivery_field("deferred_candy_indices")
+    _deferred_candy_logged_indices = delivery_field("deferred_candy_logged_indices")
 
     _last_minor_chest_event_counter = poll_field("last_minor_chest_event_counter")
     _pending_minor_chest_locations = poll_field("pending_minor_chest_locations")

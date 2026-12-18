@@ -140,6 +140,8 @@ class ClientDeliveryState:
     cached_area_key_bits_items_len: int = 0
     delivery_timeout_total: int = 0
     delivery_timeout_last_reason: str = ""
+    deferred_candy_indices: set[int] = field(default_factory=set)
+    deferred_candy_logged_indices: set[int] = field(default_factory=set)
 
     def reset_reconnect_baselines(self) -> None:
         """Clear connection-scoped delivery counters and cached bitfields on reconnect."""
@@ -147,6 +149,7 @@ class ClientDeliveryState:
         self.delivery_counter_ahead_resume_logged = False
         self.delivery_timeout_total = 0
         self.delivery_timeout_last_reason = ""
+        self.deferred_candy_logged_indices.clear()
         self.cached_delivered_map_bits = 0
         self.cached_map_bits_index = 0
         self.cached_map_bits_items_len = 0

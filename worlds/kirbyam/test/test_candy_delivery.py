@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from NetUtils import NetworkItem
 
+from ..copy_room_protocol import COPY_ROOM_MARKER, COPY_ROOM_MARKER_OFFSET
+from ..data import data
 from ..receipts import CANDY_EXCLUDED_ROOMS, CANDY_ITEM_ID
 from ..receipts import ReceiptJournal, receipt_key
 from .test_receipt_journal import receipt_env, make_client, tick, drain  # noqa: F401
@@ -47,23 +49,31 @@ async def test_candy_preflight_reads_native_boundaries(
 
 
 @pytest.mark.asyncio
-async def test_candy_blocks_queue_before_reservation_then_resumes(receipt_env: Any) -> None:  # noqa: F811
+async def test_candy_defers_without_blocking_subsequent_items_then_resumes(receipt_env: Any) -> None:  # noqa: F811
     ctx = receipt_env
     ctx.items_received = [NetworkItem(CANDY_ITEM_ID, 1, 1), NetworkItem(3860026, 2, 1)]
     client = make_client(ctx)
     box = Mailbox(client)
     display = AsyncMock()
     set_native_state(client, box, room=801)
-    with patch.object(ReceiptJournal, 'reserve', autospec=True, return_value=True) as reserve:
+    with patch.object(ReceiptJournal, 'reserve', autospec=True) as reserve:
+        reserve.return_value = True
         for _ in range(3):
             await tick(client, ctx, box, display)
-        reserve.assert_not_called()
-    assert box.offers == [] and client._delivered_item_index == 0
+            if box.memory[client._transport_addr('incoming_item_flag')] == (1).to_bytes(4, 'little'):
+                box.consume()
+        # Only Small Food (3860026) is offered and reserved while in Central Circle; Candy is never reserved.
+        assert all(call.args[1] != receipt_key(ctx.items_received, 0) for call in reserve.call_args_list)
+    assert box.offers == [3860026]
+    assert box.applied == [3860026]
+    assert client._delivered_item_index == 2
     assert not client._delivery_pending
     set_native_state(client, box)
     await drain(client, ctx, box, display)
-    assert box.applied == [CANDY_ITEM_ID, 3860026]
+    assert box.offers == [3860026, CANDY_ITEM_ID]
+    assert box.applied == [3860026, CANDY_ITEM_ID]
     assert client._delivered_item_index == 2
+    assert display.await_count == 2
 
 
 @pytest.mark.asyncio
@@ -130,3 +140,194 @@ async def test_candy_preflight_rejects_session_or_history_change(receipt_env: An
         reserve.assert_not_called()
     assert box.offers == [] and not client._delivery_pending
     assert client._delivered_item_index == 0
+
+
+def _consume_with_native_progress(box: Mailbox) -> None:
+    box.consume()
+    item_id = box.applied[-1]
+    if 3860041 <= item_id <= 3860048 or 3860401 <= item_id <= 3860415:
+        ownership = 0x02028C64
+        current = int.from_bytes(box.memory.get(ownership, bytes(4)), 'little')
+        bit = (item_id - 3860041) if item_id <= 3860048 else (item_id - 3860400 + 7)
+        box.memory[ownership] = (0xA8000000 | current | (1 << bit)).to_bytes(4, 'little')
+
+
+@pytest.mark.asyncio
+async def test_deferred_candy_in_central_circle_does_not_block_starting_mirror_or_hub_connections(
+    receipt_env: Any,  # noqa: F811
+) -> None:
+    ctx = receipt_env
+    hammer_id = data.item_key_to_id['ABILITY_UNLOCK_HAMMER']
+    starting_mirror_id = data.item_key_to_id['HUB_CONNECTION_STARTING_MIRROR']
+    mustard_key_id = data.item_key_to_id['AREA_KEY_4']
+    ctx.items_received = [
+        NetworkItem(hammer_id, 1, 1),
+        NetworkItem(CANDY_ITEM_ID, 2, 1),
+        NetworkItem(starting_mirror_id, 3, 1),
+        NetworkItem(mustard_key_id, 4, 1),
+    ]
+    client = make_client(ctx)
+    box = Mailbox(client)
+    box.memory[COPY_ROOM_MARKER_OFFSET] = COPY_ROOM_MARKER
+    display = AsyncMock()
+
+    with patch.object(client, '_log_verbose') as log_verbose:
+        # Both Central Circle (801) and Copy Ability Room (970) reject Candy.
+        set_native_state(client, box, room=801)
+        for _ in range(4):
+            await tick(client, ctx, box, display)
+            if box.memory[client._transport_addr('incoming_item_flag')] == (1).to_bytes(4, 'little'):
+                _consume_with_native_progress(box)
+
+        set_native_state(client, box, room=970)
+        for _ in range(3):
+            await tick(client, ctx, box, display)
+            if box.memory[client._transport_addr('incoming_item_flag')] == (1).to_bytes(4, 'little'):
+                _consume_with_native_progress(box)
+
+        defer_logs = [
+            call for call in log_verbose.call_args_list
+            if len(call.args) >= 2 and 'Deferring %s at item index %s' in str(call.args[1])
+        ]
+        assert len(defer_logs) == 1
+
+    assert box.applied == [hammer_id, starting_mirror_id, mustard_key_id]
+    assert client._delivered_item_index == 4
+    assert not client._delivery_pending
+    assert not client._receipt_journal.acknowledged(receipt_key(ctx.items_received, 1))
+
+    # Entering a supported room delivers the deferred Candy once.
+    set_native_state(client, box, room=101)
+    await drain(client, ctx, box, display)
+    assert box.applied == [hammer_id, starting_mirror_id, mustard_key_id, CANDY_ITEM_ID]
+    assert client._delivered_item_index == 4
+    assert client._receipt_journal.acknowledged(receipt_key(ctx.items_received, 1))
+    assert display.await_count == 4
+
+
+@pytest.mark.asyncio
+async def test_deferred_candy_survives_client_reconnect_and_delivers_in_supported_room(
+    receipt_env: Any,  # noqa: F811
+) -> None:
+    ctx = receipt_env
+    food_id = data.item_key_to_id['SMALL_FOOD']
+    ctx.items_received = [NetworkItem(CANDY_ITEM_ID, 1, 1), NetworkItem(food_id, 2, 1)]
+    client = make_client(ctx)
+    box = Mailbox(client)
+    display = AsyncMock()
+    set_native_state(client, box, room=801)
+    for _ in range(3):
+        await tick(client, ctx, box, display)
+        if box.memory[client._transport_addr('incoming_item_flag')] == (1).to_bytes(4, 'little'):
+            _consume_with_native_progress(box)
+    assert box.applied == [food_id]
+    assert client._delivered_item_index == 2
+    client._receipt_journal.close()
+
+    # Reconnect with a fresh client reading delivered_item_index=2 from EWRAM.
+    reconnected = make_client(ctx)
+    await reconnected._load_persistent_state(ctx)
+    box.client = reconnected
+    display.reset_mock()
+    for _ in range(2):
+        await tick(reconnected, ctx, box, display)
+    assert box.applied == [food_id]
+
+    set_native_state(reconnected, box, room=101)
+    await drain(reconnected, ctx, box, display)
+    assert box.applied == [food_id, CANDY_ITEM_ID]
+    assert reconnected._delivered_item_index == 2
+    assert display.await_count == 1
+    reconnected._receipt_journal.close()
+
+    # Cold restart afterwards skips both already-acknowledged items.
+    cold = make_client(ctx)
+    box2 = Mailbox(cold)
+    display.reset_mock()
+    await drain(cold, ctx, box2, display)
+    assert box2.applied == []
+    assert display.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_deferred_candy_timeout_and_rewind_safety(receipt_env: Any) -> None:  # noqa: F811
+    ctx = receipt_env
+    food_id = data.item_key_to_id['SMALL_FOOD']
+    ctx.items_received = [NetworkItem(CANDY_ITEM_ID, 1, 1), NetworkItem(food_id, 2, 1)]
+    client = make_client(ctx)
+    box = Mailbox(client)
+    display = AsyncMock()
+    set_native_state(client, box, room=801)
+    for _ in range(3):
+        await tick(client, ctx, box, display)
+        if box.memory[client._transport_addr('incoming_item_flag')] == (1).to_bytes(4, 'little'):
+            box.consume()
+    assert box.applied == [food_id]
+    assert client._delivered_item_index == 2
+
+    set_native_state(client, box, room=101)
+    await tick(client, ctx, box, display)
+    assert client._delivery_pending and client._delivery_pending_item_index == 0
+    client._delivery_pending_frame = -100000
+    client._delivery_pending_time = -100000.0
+    for _ in range(4):
+        await tick(client, ctx, box, display)
+    assert client._receipt_error is None
+    assert client._delivery_pending and client._delivery_pending_item_index == 0
+    box.consume()
+    await tick(client, ctx, box, display)
+    assert not client._delivery_pending
+    assert client._delivered_item_index == 2
+    assert box.applied == [food_id, CANDY_ITEM_ID]
+
+    # Savestate counter regression rewinds cursor and prunes deferred tracking.
+    client._deferred_candy_indices.add(1)
+    client._deferred_candy_logged_indices.add(1)
+    box.memory[client._transport_addr('debug_item_counter')] = (0).to_bytes(4, 'little')
+    await tick(client, ctx, box, display, allow_new_writes=False)
+    assert client._delivered_item_index == 0
+    assert client._deferred_candy_indices == set()
+    assert client._deferred_candy_logged_indices == set()
+    await tick(client, ctx, box, display)
+    assert client._delivered_item_index == 2
+    assert box.applied == [food_id, CANDY_ITEM_ID]
+
+
+@pytest.mark.asyncio
+async def test_multiple_deferred_candies_deliver_in_order_without_blocking_later_items(
+    receipt_env: Any,  # noqa: F811
+) -> None:
+    ctx = receipt_env
+    food_id = data.item_key_to_id['SMALL_FOOD']
+    meat_id = data.item_key_to_id['HUNK_OF_MEAT']
+    ctx.items_received = [
+        NetworkItem(CANDY_ITEM_ID, 1, 1),
+        NetworkItem(CANDY_ITEM_ID, 2, 1),
+        NetworkItem(food_id, 3, 1),
+    ]
+    client = make_client(ctx)
+    box = Mailbox(client)
+    display = AsyncMock()
+    set_native_state(client, box, room=801)
+    await drain(client, ctx, box, display)
+    assert box.applied == [food_id]
+    assert client._delivered_item_index == 3
+
+    # First deferred Candy delivers in room 101; while flags=0x40 is active, a newly arrived item still delivers.
+    set_native_state(client, box, room=101, flags=0)
+    await tick(client, ctx, box, display)
+    assert client._delivery_pending and client._delivery_pending_item_index == 0
+    box.consume()
+    set_native_state(client, box, room=101, flags=0x40)
+    ctx.items_received.append(NetworkItem(meat_id, 4, 1))
+    await drain(client, ctx, box, display)
+    assert box.applied == [food_id, CANDY_ITEM_ID, meat_id]
+    assert client._delivered_item_index == 4
+
+    # Clearing active Candy flags allows the second deferred Candy to deliver.
+    set_native_state(client, box, room=101, flags=0)
+    await drain(client, ctx, box, display)
+    assert box.applied == [food_id, CANDY_ITEM_ID, meat_id, CANDY_ITEM_ID]
+    assert client._delivered_item_index == 4
+    assert display.await_count == 4
+
