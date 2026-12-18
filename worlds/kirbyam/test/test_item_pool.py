@@ -190,6 +190,7 @@ def test_consumable_filler_item_ids_are_stable() -> None:
     assert labels_to_ids["Battery Drain Trap"] == 3860035
     assert labels_to_ids["Life Wipeout Trap"] == 3860036
     assert labels_to_ids["Hub Teleport Trap"] == 3860300
+    assert labels_to_ids["Amnesia Trap"] == 3860303
     assert "2 Up" not in labels_to_ids
     assert "3 Up" not in labels_to_ids
 
@@ -368,6 +369,7 @@ def test_available_trap_item_labels_include_all_traps_from_items_json() -> None:
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -401,6 +403,7 @@ def test_no_extra_lives_removes_life_traps_from_active_trap_pool() -> None:
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -420,6 +423,7 @@ def test_one_hp_removes_health_down_from_active_trap_pool() -> None:
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -437,6 +441,7 @@ def test_combined_modes_remove_life_and_health_traps_from_active_trap_pool() -> 
         "Hub Teleport Trap",
         "Sleep Trap",
         "Random Teleport Trap",
+        "Amnesia Trap",
     )
 
 
@@ -1193,7 +1198,7 @@ def test_pool_plando_credits_distinct_extra_locks_only_once(tmp_path, caplog, ca
 
 
 @pytest.mark.parametrize(("linked", "seed", "first_player_refills"), [
-    (False, 526, False), (True, 526, True), (True, 4, False),
+    (False, 526, False), (True, 526, True), (True, 7, False),
 ])
 def test_pool_plando_checks_actual_random_refill(tmp_path, caplog, monkeypatch, linked, seed, first_player_refills):
     battery = "Cell Phone Battery"

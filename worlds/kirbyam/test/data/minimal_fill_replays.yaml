@@ -36,6 +36,7 @@
       - Life Wipeout Trap
       - Bomb Trap
       - Sleep Trap
+      - Amnesia Trap
       no_extra_lives: 'true'
       enemy_health_multiplier: 74
       death_link: 'true'

@@ -169,6 +169,15 @@ from .ability_decay import (
     format_ability_decay_expired,
     format_ability_decay_pending,
 )
+from .amnesia import (
+    AMNESIA_CLEAR_BOSS_EXEMPT,
+    AMNESIA_CLEAR_DEATH,
+    AMNESIA_CLEAR_EXPIRED,
+    AMNESIA_STATE_SIZE,
+    AmnesiaState,
+    decode_amnesia_state,
+    format_amnesia_seconds,
+)
 from .options import Goal
 from .area_boss_goal import (
     AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,
@@ -617,6 +626,11 @@ class KirbyAmClient(BizHawkClient):
     _ability_decay_last_event_counter = poll_field("ability_decay_last_event_counter")
     _ability_decay_last_warning_key = poll_field("ability_decay_last_warning_key")
     _ability_decay_last_pending_key = poll_field("ability_decay_last_pending_key")
+    _amnesia_last_trigger_count = poll_field("amnesia_last_trigger_count")
+    _amnesia_last_blocked_count = poll_field("amnesia_last_blocked_count")
+    _amnesia_last_clear_count = poll_field("amnesia_last_clear_count")
+    _amnesia_last_warning_stage = poll_field("amnesia_last_warning_stage")
+    _amnesia_last_epoch = poll_field("amnesia_last_epoch")
     _starting_kirby_color_synced_id = poll_field("starting_kirby_color_synced_id")
     _starting_kirby_color_logged_signature = poll_field("starting_kirby_color_logged_signature")
     _starting_kirby_color_revalidate_counter = poll_field("starting_kirby_color_revalidate_counter")
@@ -2460,6 +2474,7 @@ class KirbyAmClient(BizHawkClient):
             await self._poll_interactive_links(ctx)
             await self._poll_kirby_color_damage_and_respawn_triggers(ctx)
             await self._poll_ability_decay_telemetry(ctx)
+            await self._poll_amnesia_telemetry(ctx)
 
             # Audio is best-effort and runs after delivery. A connector error
             # cannot change the receipt cursor or defer any gameplay work.
@@ -5350,6 +5365,86 @@ class KirbyAmClient(BizHawkClient):
             or self._ability_decay_last_warning_key[1] != state.decay_event_counter
         ):
             self._ability_decay_last_warning_key = None
+
+    async def _poll_amnesia_telemetry(self, ctx: KirbyAmBizHawkClientContext) -> None:
+        """Read Amnesia Trap EWRAM telemetry and dispatch deduplicated OSD notices."""
+        state_addr = self._transport_addr("amnesia_state")
+        if state_addr is None:
+            return
+        raw_values = await runtime.read(ctx.bizhawk_ctx, [(state_addr, AMNESIA_STATE_SIZE, "System Bus")])
+        if not raw_values or len(raw_values[0]) < AMNESIA_STATE_SIZE:
+            return
+        state = decode_amnesia_state(raw_values[0])
+        if state is None:
+            return
+        await self._emit_amnesia_notice(ctx, state)
+
+    async def _emit_amnesia_notice(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        state: AmnesiaState,
+    ) -> None:
+        """Emit deduplicated OSD and log notices for Amnesia activation, blocks, warnings, and clears."""
+        if self._amnesia_last_epoch is None:
+            self._amnesia_last_epoch = state.last_epoch
+            self._amnesia_last_trigger_count = state.trigger_count
+            self._amnesia_last_blocked_count = state.blocked_count
+            self._amnesia_last_clear_count = state.clear_count
+            self._amnesia_last_warning_stage = state.warning_stage
+            return
+
+        if state.last_epoch != self._amnesia_last_epoch:
+            self._amnesia_last_epoch = state.last_epoch
+            self._amnesia_last_warning_stage = 0
+
+        if state.trigger_count < self._amnesia_last_trigger_count:
+            self._amnesia_last_trigger_count = state.trigger_count
+        if state.blocked_count < self._amnesia_last_blocked_count:
+            self._amnesia_last_blocked_count = state.blocked_count
+        if state.clear_count < self._amnesia_last_clear_count:
+            self._amnesia_last_clear_count = state.clear_count
+
+        if state.trigger_count > self._amnesia_last_trigger_count:
+            prev_active = self._amnesia_last_trigger_count > 0 and state.frames_remaining > 20 * 60
+            self._amnesia_last_trigger_count = state.trigger_count
+            self._amnesia_last_warning_stage = state.warning_stage
+            seconds = format_amnesia_seconds(state.frames_remaining)
+            msg = (
+                f"Amnesia Trap! Extended to {seconds}s"
+                if prev_active
+                else f"Amnesia Trap! Copy abilities blocked for {seconds}s"
+            )
+            self._log_client("info", "KirbyAM: %s", msg)
+            await self._display_client_message(ctx, msg)
+
+        if state.blocked_count > self._amnesia_last_blocked_count:
+            self._amnesia_last_blocked_count = state.blocked_count
+            if state.active:
+                ability_name = _ABILITY_ID_TO_NAME.get(
+                    state.last_blocked_ability, f"Ability #{state.last_blocked_ability}"
+                )
+                seconds = format_amnesia_seconds(state.frames_remaining)
+                msg = f"Amnesia active ({seconds}s left) — cannot learn {ability_name}!"
+                self._log_client("info", "KirbyAM: %s", msg)
+                await self._display_client_message(ctx, msg)
+
+        if state.active and state.warning_stage > self._amnesia_last_warning_stage:
+            self._amnesia_last_warning_stage = state.warning_stage
+            msg = "Amnesia wearing off (5s remaining)"
+            self._log_client("info", "KirbyAM: %s", msg)
+            await self._display_client_message(ctx, msg)
+
+        if state.clear_count > self._amnesia_last_clear_count:
+            self._amnesia_last_clear_count = state.clear_count
+            self._amnesia_last_warning_stage = 0
+            if state.last_clear_reason == AMNESIA_CLEAR_EXPIRED:
+                msg = "Amnesia wore off — copy abilities restored"
+                self._log_client("info", "KirbyAM: %s", msg)
+                await self._display_client_message(ctx, msg)
+            elif state.last_clear_reason in (AMNESIA_CLEAR_DEATH, AMNESIA_CLEAR_BOSS_EXEMPT):
+                msg = "Amnesia cleared!"
+                self._log_client("info", "KirbyAM: %s", msg)
+                await self._display_client_message(ctx, msg)
 
     async def _poll_tutorial_color_room_transition(
         self,

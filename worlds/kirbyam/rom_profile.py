@@ -888,6 +888,18 @@ def _parse_ram_and_functions(
                 f"{source}: ram_transport.ability_decay_state (0x{ability_decay_state:08X}) overlaps "
                 f"ground_item_state (0x{ground_item_state:08X}..0x{ground_item_state + 0x6F:08X})"
             )
+    if "amnesia_state" in ram_transport:
+        amnesia_state = ram_transport["amnesia_state"]
+        if amnesia_state + 0x20 > _EWRAM_END:
+            raise ValueError(
+                f"{source}: ram_transport.amnesia_state 0x{amnesia_state:08X} + 0x20 exceeds EWRAM"
+            )
+        if "ability_decay_state" in ram_transport and amnesia_state < ram_transport["ability_decay_state"] + 0x30:
+            ability_decay_state = ram_transport["ability_decay_state"]
+            raise ValueError(
+                f"{source}: ram_transport.amnesia_state (0x{amnesia_state:08X}) overlaps "
+                f"ability_decay_state (0x{ability_decay_state:08X}..0x{ability_decay_state + 0x2F:08X})"
+            )
 
     ram_native_raw = raw["ram_native"]
     ram_ewram = _parse_int_mapping(ram_native_raw["ewram"], section="ram_native.ewram")

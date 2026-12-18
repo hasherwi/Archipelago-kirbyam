@@ -608,6 +608,9 @@ def test_runtime_modules_and_health_tables_match_default_rom_profile() -> None:
     assert receipt_visuals.VISUAL_MAILBOX == p.transport_addr("visual_mailbox")
     assert receipt_visuals.AREA_KEY_ART_HEADER_OFFSET == p.extension_offset("area_key_art_table")
     assert receipts.SLEEP_ROM_MARKER_OFFSET == p.extension_offset("sleep_info")
+    from .. import amnesia
+    assert amnesia.AMNESIA_ROM_MARKER_OFFSET == p.extension_offset("amnesia_info")
+    assert p.transport_addr("amnesia_state") == 0x0203B540
 
     assert retain_ability.RETAIN_ABILITY_CONFIG_ROM_OFFSET == p.extension_offset(
         "retain_ability_config"

@@ -46,7 +46,7 @@ Items that can be shuffled:
 - All Hub Connections, Area Keys, Lever Walls, Copy Ability Room, and Progressive Cell Battery (3 copies)
 - All Copy Ability Unlocks (Optional)
 - All consumable items (`1-Up`, `Small Food`, `Energy Drink`, `Hunk of Meat`, `Cell Phone Battery`, `Max Tomato`, `Invincibility Candy`)
-- Optional traps (`Health Down Trap`, `Life Down Trap`, `Bomb Trap`, `Battery Drain Trap`, `Life Wipeout Trap`, `Hub Teleport Trap`, `Sleep Trap`, `Random Teleport Trap`)
+- Optional traps (`Health Down Trap`, `Life Down Trap`, `Bomb Trap`, `Battery Drain Trap`, `Life Wipeout Trap`, `Hub Teleport Trap`, `Sleep Trap`, `Random Teleport Trap`, `Amnesia Trap` — removes your Copy Ability without leaving a star and temporarily blocks learning new abilities)
 
 
 ## Common Item/Location Options

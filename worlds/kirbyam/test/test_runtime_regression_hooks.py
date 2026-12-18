@@ -105,6 +105,7 @@ def test_native_lever_lifecycle_and_final_ability_gate(tmp_path: Path) -> None:
 #define KIRBY_LEVEL_INFO_ROOM_SLOT_OFFSET 0x65Eu
 #define KIRBY_PLAYER_COUNT 4u
 #define KIRBY_TRANSITIONING_ABILITY_OFFSET 0xDDu
+#define KIRBY_ABILITY_MASK 0x1Fu
 #define AP_MINOR_CHEST_ITEM_SUPPRESSION_MARKER 0x12345678u
 #define KIRBY_MINOR_CHEST_NO_NATIVE_ITEM 0x63u
 static uint32_t AP_LEVER_ACTIVATION_FLAGS, AP_ABILITY_GATE_MASK, AP_ABILITY_UNLOCK_MASK;
@@ -145,6 +146,7 @@ static void commit_native(void *kirby) {
 #define ap_collect_small_chest_native collect_native
 static uint8_t ap_is_ap_owned_minor_chest_source(uint32_t p) { (void)p; return 0; }
 static void ap_record_minor_chest_source_ptr(uint32_t p) { (void)p; ring_count++; }
+static uint8_t ap_amnesia_filter_ability(const void *k, uint8_t a) { (void)k; return a; }
 '''
     # Host function pointers are 8 bytes, while the real ARM struct stores 4.
     # Use separate variables for the two callback fields to keep the test layout honest.

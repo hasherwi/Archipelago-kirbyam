@@ -89,8 +89,19 @@ PROGRESSIVE_CELL_BATTERY_CATALOG_SUFFIX = b'''  },
 '''
 
 
+AMNESIA_TRAP_CATALOG_INSERTION = b'''  "TRAP_AMNESIA": {
+    "label": "Amnesia Trap",
+    "_comment": "Strips Kirby's current Copy Ability (without spawning a re-inhalable star) and temporarily prevents learning or transforming into copy abilities.",
+    "classification": "TRAP",
+    "item_id": 3860303,
+    "tags": ["Trap"],
+    "transient_receipt": true
+  },
+'''
+
+
 def items_before_phone(raw: bytes) -> bytes:
-    """Reverse Issue #1147, Issue #1227, Issue #1150 label renames, battery classification, and prior catalog additions."""
+    """Reverse Issue #1209, Issue #1147, Issue #1227, Issue #1150 label renames, battery classification, and prior catalog additions."""
     raw = raw.replace(b'\r\n', b'\n')
     assert raw.endswith(PROGRESSIVE_CELL_BATTERY_CATALOG_SUFFIX)
     raw = raw[:-len(PROGRESSIVE_CELL_BATTERY_CATALOG_SUFFIX)] + b'''  },
@@ -103,6 +114,8 @@ def items_before_phone(raw: bytes) -> bytes:
   }
 }
 '''
+    assert raw.count(AMNESIA_TRAP_CATALOG_INSERTION) == 1
+    raw = raw.replace(AMNESIA_TRAP_CATALOG_INSERTION, b'', 1)
     for current_token, historical_token in (
         (b'"TRAP_SLEEP":', b'"TRAP_NARCOLEPSY":'),
         (b'"label": "Sleep Trap"', b'"label": "Narcolepsy Trap"'),
