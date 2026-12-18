@@ -169,12 +169,14 @@ def _generate_filled_multiworld(seed: int, opts: dict[str, object]):
 
 @pytest.mark.parametrize(("label", "seed", "opts"), _FULL_FILL_CASES, ids=[c[0] for c in _FULL_FILL_CASES])
 def test_full_generation_and_beatable(label: str, seed: int, opts: dict[str, object]) -> None:
+    from ..check_accessibility import validate_all_checks
+
     mw = _generate_filled_multiworld(seed, opts)
     all_state = mw.get_all_state(False)
     assert mw.has_beaten_game(all_state, 1), f"{label} cannot beat game"
-    if opts.get("accessibility", Accessibility.option_full) != Accessibility.option_minimal:
-        unreachable = [loc.name for loc in mw.get_locations(1) if not loc.can_reach(all_state)]
-        assert not unreachable, f"{label} unreachable: {unreachable[:5]}"
+    unreachable = [loc.name for loc in mw.get_locations(1) if not loc.can_reach(all_state)]
+    assert not unreachable, f"{label} unreachable: {unreachable[:5]}"
+    validate_all_checks(mw, [1])
     assert mw.can_beat_game(), f"{label} playthrough check failed"
 
 

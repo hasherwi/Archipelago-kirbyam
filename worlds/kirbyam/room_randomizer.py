@@ -1024,22 +1024,22 @@ def _find_exit(region: Region, entrance_name: str) -> Entrance:
 
 def quick_pre_check_er_graph(world: "KirbyAmWorld") -> bool:
     """Fast pre-check before traversal synthesis: reject trapped rooms or <3 Sphere-0 checks."""
-    # 1. Structural connectivity check (ignoring rules): under full accessibility, every
-    # location's parent_region must be reachable via connected exits from Menu.
-    if world.options.accessibility.value != world.options.accessibility.option_minimal:
-        start_region = world.get_region(world.origin_region_name)
-        seen: set[Region] = {start_region}
-        q: deque[Region] = deque([start_region])
-        while q:
-            cur = q.popleft()
-            for ex in cur.exits:
-                dst = ex.connected_region
-                if dst is not None and dst not in seen:
-                    seen.add(dst)
-                    q.append(dst)
-        for loc in world.get_locations():
-            if loc.parent_region not in seen:
-                return False
+    # 1. Structural connectivity check (ignoring rules): validate_all_checks requires
+    # every enabled check to remain reachable even under minimal accessibility, so
+    # every location's parent_region must be reachable via connected exits from Menu.
+    start_region = world.get_region(world.origin_region_name)
+    seen: set[Region] = {start_region}
+    q: deque[Region] = deque([start_region])
+    while q:
+        cur = q.popleft()
+        for ex in cur.exits:
+            dst = ex.connected_region
+            if dst is not None and dst not in seen:
+                seen.add(dst)
+                q.append(dst)
+    for loc in world.get_locations():
+        if loc.parent_region not in seen:
+            return False
 
     # 2. Sphere-0 upper-bound check using pre-post-ER rules while still enforcing Area Keys.
     if world.options.random_starting_mirror.value:
@@ -1066,7 +1066,8 @@ def verify_post_er_graph(world: "KirbyAmWorld") -> bool:
     multiworld = world.multiworld
     player = world.player
 
-    # 1. Verify full all_state can beat the game (and reach all checks under standard accessibility).
+    # 1. Verify full all_state can beat the game and reach every enabled check
+    # (validate_all_checks enforces all-check reachability even under minimal).
     all_state = CollectionState(multiworld, True)
     for item in multiworld.itempool:
         if item.player == player:
@@ -1076,10 +1077,9 @@ def verify_post_er_graph(world: "KirbyAmWorld") -> bool:
     all_state.sweep_for_advancements(world.get_locations())
     if not multiworld.has_beaten_game(all_state, player):
         return False
-    if world.options.accessibility.value != world.options.accessibility.option_minimal:
-        for loc in world.get_locations():
-            if not loc.can_reach(all_state):
-                return False
+    for loc in world.get_locations():
+        if not loc.can_reach(all_state):
+            return False
 
     # 2. Verify Sphere-0 reachability: from starting inventory (+ every possible
     # starting mirror candidate when random_starting_mirror is ON), enough

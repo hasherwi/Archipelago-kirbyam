@@ -628,10 +628,10 @@ def _check_oracles(case: dict[str, Any]) -> dict[str, Any]:
         all_state = mw.get_all_state()
         for p in mw.player_ids:
             w = mw.worlds[p]
+            unreachable_all = [loc.name for loc in mw.get_locations(p) if not loc.can_reach(all_state)]
+            if unreachable_all:
+                raise AssertionError(f"P{p} unreachable locations under all_state: {unreachable_all[:5]}")
             if w.options.accessibility.value != Accessibility.option_minimal:
-                unreachable_all = [loc.name for loc in mw.get_locations(p) if not loc.can_reach(all_state)]
-                if unreachable_all:
-                    raise AssertionError(f"P{p} unreachable locations under all_state: {unreachable_all[:5]}")
                 unreachable_iter = [loc.name for loc in mw.get_locations(p) if loc.name not in prev_locs[p]]
                 if unreachable_iter:
                     raise AssertionError(f"P{p} unreachable locations in sphere playthrough: {unreachable_iter[:5]}")

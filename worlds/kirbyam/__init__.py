@@ -1312,9 +1312,7 @@ class KirbyAmWorld(World):
                     initial_candidate,
                     _build_er_policy_candidate,
                     randomize_statues,
-                    require_all_witnesses=(
-                        self.options.accessibility.value != self.options.accessibility.option_minimal
-                    ),
+                    require_all_witnesses=True,
                     max_attempts=64,
                     advanced=self.options.advanced_logic.value == 1,
                     require_room16=bool(self.options.room_sanity.value),
