@@ -315,6 +315,11 @@ BOSS_SHARD_ART_ENTRY ap_init_boss_shard_sprite_entry, ap_init_boss_shard_sprite
     lsls r3, r3, #2
     cmp r2, r3
     beq 1f
+    movs r3, #0x72
+    ldrb r2, [r0, r3]
+    subs r2, #0x5E
+    cmp r2, #6
+    bls 1f
     ldr r3, 2f
     bx r3
 1:  ldr r3, 3f

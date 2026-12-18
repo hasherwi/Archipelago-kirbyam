@@ -68,6 +68,7 @@ SLOT_OPTION_NAMES = (
     *ENEMY_SOURCE_OPTION_NAMES,
     "ability_randomization_statues",
     "room_sanity",
+    "item_sanity",
     "experimental_room_transition_randomization",
     "experimental_room_transition_hub_mirrors",
     "experimental_room_transition_bosses",
@@ -94,6 +95,7 @@ _OPTIONAL_TRACKER_OPTIONS = {
     "damage_link",
     "energy_link",
     "knockback_link",
+    "item_sanity",
     *_ROOM_TRANSITION_OPTION_NAMES,
 }
 # Only options that also appear as the same setting in the public slot. Resolved
@@ -134,6 +136,15 @@ def validate_tracker_option_binding(
     for name in _MIRRORED_GRAPH_OPTIONS:
         if not _matches_slot_option(name, slot_data.get(name), options.get(name), tracker=True):
             raise ValueError(f"Invalid Kirby tracker {name}: it must match the generated slot option. "
+                             "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
+    if "item_sanity" in slot_data or "item_sanity" in options:
+        if not _matches_slot_option(
+            "item_sanity",
+            slot_data.get("item_sanity", False),
+            options.get("item_sanity", 0),
+            tracker=True,
+        ):
+            raise ValueError("Invalid Kirby tracker item_sanity: it must match the generated slot option. "
                              "Use the matching KirbyAM APWorld and regenerate the seed if needed.")
 
     if "experimental_room_transition_randomization" in slot_data:

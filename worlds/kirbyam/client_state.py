@@ -252,6 +252,10 @@ class ClientPollState:
     starting_kirby_color_revalidate_counter: int = 0
     last_challenge_runtime_config_signature: tuple[int, int] | None = None
     challenge_runtime_config_revalidate_counter: int = 0
+    ground_item_session_key: tuple[object, ...] | None = None
+    last_ground_item_poll_log: tuple[str, tuple[int, ...], tuple[int, ...]] | None = None
+    last_ground_item_event_nonce: int | None = None
+    last_ground_item_synced_bytes: bytes | None = None
 
     def reset_reconnect_baselines(self) -> None:
         """Reset all WRAM polling baselines, cached buffers, and config signatures."""
@@ -277,6 +281,9 @@ class ClientPollState:
         self.last_lever_poll_log = None
         self.last_room_sanity_poll_log = None
         self.last_area_visit_poll_log = None
+        self.last_ground_item_poll_log = None
+        self.last_ground_item_event_nonce = None
+        self.last_ground_item_synced_bytes = None
         self.last_boss_probe_snapshot = None
         self.boss_probe_stream_marker = None
         self.last_room_region_key = ""

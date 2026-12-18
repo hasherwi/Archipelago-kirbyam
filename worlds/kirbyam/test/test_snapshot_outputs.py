@@ -88,6 +88,7 @@ def _build_representative_slot_data() -> dict[str, object]:
         "ability_randomization_no_ability_weight": 55,
         "ability_randomization_statues": False,
         "room_sanity": False,
+        "item_sanity": False,
     }
 
     # Tracker export reads resolved Option values, not only as_dict. Give the

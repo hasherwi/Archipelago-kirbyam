@@ -90,6 +90,7 @@
   "goal_game_protocol_version": 3,
   "health_protocol_version": 2,
   "hub_connection_protocol_version": 2,
+  "item_sanity": false,
   "locations": {
     "AREA_VISIT_1_RAINBOW_ROUTE": {
       "category": "AREA_VISIT",
@@ -432,6 +433,2974 @@
       "tags": [
         "Goal",
         "MAP_RAINBOW_ROUTE"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_01_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 01 - Cell Phone Battery",
+      "location_id": 3962261,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_01_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 01 - Small Food 1",
+      "location_id": 3962260,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_01_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 01 - Small Food 2",
+      "location_id": 3962259,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_03_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 03 - Cell Phone Battery",
+      "location_id": 3962264,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_03_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 03 - Energy Drink",
+      "location_id": 3962263,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_04_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 04 - Cell Phone Battery",
+      "location_id": 3962250,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_04_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 04 - Energy Drink",
+      "location_id": 3962251,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_06_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 06 - Cell Phone Battery",
+      "location_id": 3962257,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_06_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 06 - Small Food",
+      "location_id": 3962258,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_07_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 07 - Cell Phone Battery",
+      "location_id": 3962254,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_09_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 09 - Cell Phone Battery",
+      "location_id": 3962248,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_10_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 10 - Cell Phone Battery",
+      "location_id": 3962246,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_10_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 10 - Hunk of Meat",
+      "location_id": 3962247,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_11_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 11 - Cell Phone Battery",
+      "location_id": 3962244,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_11_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 11 - Small Food",
+      "location_id": 3962245,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_12_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 12 - 1-Up",
+      "location_id": 3962249,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_13_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 13 - Cell Phone Battery",
+      "location_id": 3962253,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_13_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 13 - Small Food",
+      "location_id": 3962252,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_14_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 14 - 1-Up",
+      "location_id": 3962262,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_15_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 15 - 1-Up 1",
+      "location_id": 3962256,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_15_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Room 15 - 1-Up 2",
+      "location_id": 3962255,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Goal Room - 1-Up",
+      "location_id": 3962269,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Goal Room - Cell Phone Battery 1",
+      "location_id": 3962270,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Goal Room - Cell Phone Battery 2",
+      "location_id": 3962265,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Goal Room - Energy Drink 1",
+      "location_id": 3962266,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Goal Room - Energy Drink 2",
+      "location_id": 3962267,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CABBAGE_CAVERN_3_GOAL_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Cabbage Cavern - Goal Room - Max Tomato",
+      "location_id": 3962268,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_01_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 01 - Cell Phone Battery",
+      "location_id": 3962222,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_03_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 03 - Cell Phone Battery",
+      "location_id": 3962242,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_03_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 03 - Small Food",
+      "location_id": 3962243,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_04_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 04 - Cell Phone Battery",
+      "location_id": 3962225,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_05_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 05 - Energy Drink",
+      "location_id": 3962224,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_06_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 06 - Small Food",
+      "location_id": 3962218,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_09_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 09 - 1-Up",
+      "location_id": 3962223,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_10_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 10 - 1-Up",
+      "location_id": 3962235,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_10_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 10 - Small Food 1",
+      "location_id": 3962233,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_10_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 10 - Small Food 2",
+      "location_id": 3962234,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_11_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 11 - 1-Up 1",
+      "location_id": 3962228,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_11_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 11 - 1-Up 2",
+      "location_id": 3962226,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_11_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 11 - Small Food",
+      "location_id": 3962227,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_12_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 12 - 1-Up",
+      "location_id": 3962220,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_12_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 12 - Hunk of Meat",
+      "location_id": 3962219,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_12_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 12 - Max Tomato",
+      "location_id": 3962221,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_13_MAX_TOMATO_1": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 13 - Max Tomato 1",
+      "location_id": 3962239,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_13_MAX_TOMATO_2": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 13 - Max Tomato 2",
+      "location_id": 3962238,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_13_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 13 - Small Food 1",
+      "location_id": 3962237,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_13_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 13 - Small Food 2",
+      "location_id": 3962236,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_14_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 14 - 1-Up",
+      "location_id": 3962229,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_14_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 14 - Max Tomato",
+      "location_id": 3962230,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_18_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 18 - Energy Drink",
+      "location_id": 3962241,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_18_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 18 - Max Tomato",
+      "location_id": 3962240,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_19_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 19 - Max Tomato",
+      "location_id": 3962232,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_19_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 19 - Small Food",
+      "location_id": 3962231,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CANDY_CONSTELLATION_9_20_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Candy Constellation - Room 20 - Cell Phone Battery",
+      "location_id": 3962217,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_02_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 02 - Max Tomato",
+      "location_id": 3962351,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_03_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 03 - Max Tomato",
+      "location_id": 3962352,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_04_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 04 - Energy Drink",
+      "location_id": 3962145,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_07_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 07 - Cell Phone Battery",
+      "location_id": 3962358,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_08_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 08 - 1-Up",
+      "location_id": 3962354,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_08_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 08 - Max Tomato",
+      "location_id": 3962353,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_09_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 09 - Energy Drink",
+      "location_id": 3962360,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_10_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 10 - 1-Up",
+      "location_id": 3962361,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_10_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 10 - Small Food",
+      "location_id": 3962362,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_11_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 11 - 1-Up",
+      "location_id": 3962365,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_11_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 11 - Cell Phone Battery",
+      "location_id": 3962363,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_11_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 11 - Max Tomato",
+      "location_id": 3962366,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_11_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 11 - Small Food",
+      "location_id": 3962364,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_15_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 15 - Cell Phone Battery 1",
+      "location_id": 3962367,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_15_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 15 - Cell Phone Battery 2",
+      "location_id": 3962369,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_15_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 15 - Small Food",
+      "location_id": 3962368,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_17_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 17 - Small Food",
+      "location_id": 3962357,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_18_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 18 - 1-Up",
+      "location_id": 3962356,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_18_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Room 18 - Cell Phone Battery",
+      "location_id": 3962355,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_CHEST_2_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Chest Room 2 - Max Tomato",
+      "location_id": 3962359,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_CARROT_CASTLE_5_WARP_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Carrot Castle - Warp Room - Cell Phone Battery",
+      "location_id": 3962370,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_01_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 01 - Cell Phone Battery 1",
+      "location_id": 3962095,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_01_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 01 - Cell Phone Battery 2",
+      "location_id": 3962097,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_01_BATTERY_3": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 01 - Cell Phone Battery 3",
+      "location_id": 3962096,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_02_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 02 - Max Tomato",
+      "location_id": 3962108,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_04_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 04 - Cell Phone Battery",
+      "location_id": 3962093,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_04_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 04 - Small Food",
+      "location_id": 3962094,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_06_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 06 - Cell Phone Battery 1",
+      "location_id": 3962114,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_06_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 06 - Cell Phone Battery 2",
+      "location_id": 3962113,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_06_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 06 - Hunk of Meat",
+      "location_id": 3962115,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 07 (Upper Left) - 1-Up 1",
+      "location_id": 3962099,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 07 (Upper Left) - 1-Up 2",
+      "location_id": 3962100,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 07 (Upper Left) - Energy Drink",
+      "location_id": 3962098,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_07_UPPER_LEFT_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 07 (Upper Left) - Max Tomato",
+      "location_id": 3962101,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_08_INVINCIBILITY_CANDY": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 08 - Invincibility Candy",
+      "location_id": 3962092,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_09_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 09 - 1-Up",
+      "location_id": 3962105,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_09_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 09 - Cell Phone Battery 1",
+      "location_id": 3962104,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_09_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 09 - Cell Phone Battery 2",
+      "location_id": 3962106,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_09_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 09 - Hunk of Meat",
+      "location_id": 3962103,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_09_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 09 - Max Tomato",
+      "location_id": 3962102,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_13_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 13 - Hunk of Meat",
+      "location_id": 3962107,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_14_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 14 - 1-Up",
+      "location_id": 3962109,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_14_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 14 - Max Tomato",
+      "location_id": 3962110,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_15_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 15 - 1-Up",
+      "location_id": 3962111,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_15_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 15 - Cell Phone Battery",
+      "location_id": 3962112,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_16_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 16 - Energy Drink",
+      "location_id": 3962081,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_16_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 16 - Hunk of Meat",
+      "location_id": 3962080,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_17_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 17 - Cell Phone Battery",
+      "location_id": 3962082,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_19_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 19 - 1-Up",
+      "location_id": 3962084,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_19_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 19 - Small Food",
+      "location_id": 3962083,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_20_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 20 - Cell Phone Battery",
+      "location_id": 3962089,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_20_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room 20 - Small Food",
+      "location_id": 3962090,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_ENTRY_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Room ENTRY - Hunk of Meat",
+      "location_id": 3962091,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Goal Room 2 - 1-Up 1",
+      "location_id": 3962085,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Goal Room 2 - 1-Up 2",
+      "location_id": 3962086,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Goal Room 2 - Hunk of Meat",
+      "location_id": 3962087,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MOONLIGHT_MANSION_2_GOAL_2_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Moonlight Mansion - Goal Room 2 - Small Food",
+      "location_id": 3962088,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_02_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 02 - Cell Phone Battery",
+      "location_id": 3962190,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_02_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 02 - Small Food",
+      "location_id": 3962189,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_03_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 03 - 1-Up",
+      "location_id": 3962192,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_03_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 03 - Cell Phone Battery",
+      "location_id": 3962191,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_04_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 04 - Cell Phone Battery",
+      "location_id": 3962199,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_04_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 04 - Small Food",
+      "location_id": 3962198,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_05_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 05 - Hunk of Meat",
+      "location_id": 3962210,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_05_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 05 - Small Food",
+      "location_id": 3962209,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 08 - Cell Phone Battery",
+      "location_id": 3962194,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_INVINCIBILITY_CANDY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 08 - Invincibility Candy",
+      "location_id": 3962196,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 08 - Max Tomato",
+      "location_id": 3962195,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_08_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 08 - Small Food",
+      "location_id": 3962193,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 09 - 1-Up 1",
+      "location_id": 3962200,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 09 - 1-Up 2",
+      "location_id": 3962201,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 09 - Cell Phone Battery 1",
+      "location_id": 3962204,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 09 - Cell Phone Battery 2",
+      "location_id": 3962202,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 09 - Energy Drink 1",
+      "location_id": 3962203,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_09_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 09 - Energy Drink 2",
+      "location_id": 3962205,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_11_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 11 - 1-Up 1",
+      "location_id": 3962212,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_11_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 11 - 1-Up 2",
+      "location_id": 3962211,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_15_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 15 - Cell Phone Battery",
+      "location_id": 3962188,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_17_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 17 - 1-Up",
+      "location_id": 3962206,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_17_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 17 - Cell Phone Battery",
+      "location_id": 3962207,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_17_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Room 17 - Hunk of Meat",
+      "location_id": 3962208,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_1_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Goal Room 1 - Cell Phone Battery",
+      "location_id": 3962197,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Goal Room 2 - 1-Up 1",
+      "location_id": 3962215,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Goal Room 2 - 1-Up 2",
+      "location_id": 3962213,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Goal Room 2 - Cell Phone Battery",
+      "location_id": 3962216,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_MUSTARD_MOUNTAIN_4_GOAL_2_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Mustard Mountain - Goal Room 2 - Max Tomato",
+      "location_id": 3962214,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_02_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 02 - Small Food",
+      "location_id": 3962271,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_04_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 04 - Small Food",
+      "location_id": 3962272,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_05_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 05 - 1-Up",
+      "location_id": 3962276,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_05_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 05 - Cell Phone Battery",
+      "location_id": 3962275,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_05_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 05 - Max Tomato",
+      "location_id": 3962274,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_05_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 05 - Small Food",
+      "location_id": 3962273,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_06_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 06 - Cell Phone Battery",
+      "location_id": 3962277,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_06_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 06 - Max Tomato",
+      "location_id": 3962278,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_07_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 07 - Hunk of Meat",
+      "location_id": 3962290,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_07_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 07 - Small Food",
+      "location_id": 3962291,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_08_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 08 - Max Tomato",
+      "location_id": 3962292,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_09_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 09 - Cell Phone Battery",
+      "location_id": 3962287,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_09_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 09 - Small Food",
+      "location_id": 3962286,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_10_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 10 - Energy Drink",
+      "location_id": 3962283,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_11_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 11 - Energy Drink",
+      "location_id": 3962293,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_12_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 12 - Cell Phone Battery",
+      "location_id": 3962284,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_12_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 12 - Energy Drink",
+      "location_id": 3962285,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_14_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 14 - 1-Up",
+      "location_id": 3962297,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_14_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 14 - Energy Drink",
+      "location_id": 3962296,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_15_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 15 - Max Tomato",
+      "location_id": 3962280,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_16_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 16 - 1-Up",
+      "location_id": 3962282,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_16_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 16 - Energy Drink",
+      "location_id": 3962281,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_17_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 17 - 1-Up",
+      "location_id": 3962299,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_17_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 17 - Energy Drink",
+      "location_id": 3962300,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_17_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 17 - Max Tomato",
+      "location_id": 3962298,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_17_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 17 - Small Food",
+      "location_id": 3962301,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_18_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 18 - 1-Up",
+      "location_id": 3962295,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_18_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 18 - Small Food",
+      "location_id": 3962294,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_19_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 19 - Cell Phone Battery",
+      "location_id": 3962308,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_19_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 19 - Small Food",
+      "location_id": 3962309,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_20_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 20 - Cell Phone Battery 1",
+      "location_id": 3962303,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_20_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 20 - Cell Phone Battery 2",
+      "location_id": 3962307,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_20_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 20 - Hunk of Meat",
+      "location_id": 3962306,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_20_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 20 - Small Food 1",
+      "location_id": 3962304,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_20_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 20 - Small Food 2",
+      "location_id": 3962305,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_21_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 21 - 1-Up",
+      "location_id": 3962314,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_21_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 21 - Cell Phone Battery 1",
+      "location_id": 3962313,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_21_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 21 - Cell Phone Battery 2",
+      "location_id": 3962312,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_21_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 21 - Max Tomato",
+      "location_id": 3962311,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_21_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 21 - Small Food 1",
+      "location_id": 3962315,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_21_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 21 - Small Food 2",
+      "location_id": 3962316,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_22_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 22 - 1-Up",
+      "location_id": 3962317,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_22_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 22 - Max Tomato",
+      "location_id": 3962318,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_23_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Room 23 - Cell Phone Battery",
+      "location_id": 3962302,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_CHEST_2_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Chest Room 2 - Energy Drink",
+      "location_id": 3962310,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_GOAL_1_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Goal Room 1 - Cell Phone Battery",
+      "location_id": 3962279,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_GOAL_2_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Goal Room 2 - Hunk of Meat",
+      "location_id": 3962288,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_OLIVE_OCEAN_6_GOAL_2_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Olive Ocean - Goal Room 2 - Small Food",
+      "location_id": 3962289,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_01_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 01 - Cell Phone Battery",
+      "location_id": 3962136,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_01_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 01 - Energy Drink",
+      "location_id": 3962138,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_01_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 01 - Max Tomato",
+      "location_id": 3962137,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_02_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 02 - 1-Up",
+      "location_id": 3962116,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_02_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 02 - Hunk of Meat",
+      "location_id": 3962117,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_03_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 03 - Hunk of Meat",
+      "location_id": 3962126,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_03_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 03 - Small Food 1",
+      "location_id": 3962128,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_03_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 03 - Small Food 2",
+      "location_id": 3962127,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_04_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 04 - Hunk of Meat",
+      "location_id": 3962177,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_05_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 05 - Cell Phone Battery",
+      "location_id": 3962135,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_05_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 05 - Hunk of Meat",
+      "location_id": 3962134,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_06_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 06 - Cell Phone Battery",
+      "location_id": 3962149,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_06_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 06 - Energy Drink 1",
+      "location_id": 3962150,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_06_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 06 - Energy Drink 2",
+      "location_id": 3962147,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_06_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 06 - Hunk of Meat",
+      "location_id": 3962148,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_06_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 06 - Small Food",
+      "location_id": 3962146,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_08_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 08 - Cell Phone Battery",
+      "location_id": 3962124,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_08_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 08 - Energy Drink",
+      "location_id": 3962122,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_08_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 08 - Hunk of Meat",
+      "location_id": 3962125,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_08_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 08 - Max Tomato",
+      "location_id": 3962123,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_09_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 09 - Energy Drink 1",
+      "location_id": 3962152,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_09_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 09 - Energy Drink 2",
+      "location_id": 3962151,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_10_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 10 - 1-Up",
+      "location_id": 3962153,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_10_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 10 - Cell Phone Battery",
+      "location_id": 3962154,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_10_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 10 - Hunk of Meat",
+      "location_id": 3962155,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_10_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 10 - Small Food",
+      "location_id": 3962156,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_11_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 11 - Energy Drink",
+      "location_id": 3962120,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_11_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 11 - Hunk of Meat",
+      "location_id": 3962119,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_11_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 11 - Small Food",
+      "location_id": 3962118,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_12_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 12 - Energy Drink",
+      "location_id": 3962121,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_13_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 13 - Cell Phone Battery 1",
+      "location_id": 3962143,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_13_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 13 - Cell Phone Battery 2",
+      "location_id": 3962141,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_13_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 13 - Energy Drink",
+      "location_id": 3962142,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_13_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 13 - Small Food",
+      "location_id": 3962144,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_14_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 14 - Cell Phone Battery",
+      "location_id": 3962164,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_14_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 14 - Energy Drink 1",
+      "location_id": 3962165,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_14_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 14 - Energy Drink 2",
+      "location_id": 3962166,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Cell Phone Battery 1",
+      "location_id": 3962184,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Cell Phone Battery 2",
+      "location_id": 3962187,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_BATTERY_3": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Cell Phone Battery 3",
+      "location_id": 3962181,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Energy Drink 1",
+      "location_id": 3962180,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Energy Drink 2",
+      "location_id": 3962185,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_HUNK_OF_MEAT_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Hunk of Meat 1",
+      "location_id": 3962179,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_HUNK_OF_MEAT_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Hunk of Meat 2",
+      "location_id": 3962182,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Small Food 1",
+      "location_id": 3962183,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_15_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 15 - Small Food 2",
+      "location_id": 3962186,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_16_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 16 - Cell Phone Battery",
+      "location_id": 3962161,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_16_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 16 - Energy Drink 1",
+      "location_id": 3962159,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_16_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 16 - Energy Drink 2",
+      "location_id": 3962158,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_16_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 16 - Hunk of Meat",
+      "location_id": 3962163,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_16_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 16 - Small Food 1",
+      "location_id": 3962160,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_16_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 16 - Small Food 2",
+      "location_id": 3962162,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_19_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 19 - Small Food",
+      "location_id": 3962167,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_20_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 20 - Energy Drink",
+      "location_id": 3962168,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_21_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 21 - Max Tomato",
+      "location_id": 3962178,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_22_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 22 - Cell Phone Battery",
+      "location_id": 3962174,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_22_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 22 - Hunk of Meat",
+      "location_id": 3962176,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_22_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 22 - Max Tomato",
+      "location_id": 3962175,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_23_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 23 - 1-Up",
+      "location_id": 3962169,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_23_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 23 - Cell Phone Battery",
+      "location_id": 3962170,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_23_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 23 - Energy Drink",
+      "location_id": 3962172,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_23_HUNK_OF_MEAT_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 23 - Hunk of Meat 1",
+      "location_id": 3962173,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_23_HUNK_OF_MEAT_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Room 23 - Hunk of Meat 2",
+      "location_id": 3962171,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Chest Room - Cell Phone Battery",
+      "location_id": 3962131,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Chest Room - Energy Drink 1",
+      "location_id": 3962130,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Chest Room - Energy Drink 2",
+      "location_id": 3962129,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Chest Room - Max Tomato",
+      "location_id": 3962133,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_CHEST_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Chest Room - Small Food",
+      "location_id": 3962132,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_GOAL_1_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Goal Room 1 - Energy Drink",
+      "location_id": 3962139,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_GOAL_1_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Goal Room 1 - Small Food",
+      "location_id": 3962140,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_PEPPERMINT_PALACE_7_WARP_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Peppermint Palace - Warp Room - Energy Drink",
+      "location_id": 3962157,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_02_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 02 - Small Food 1",
+      "location_id": 3962327,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_02_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 02 - Small Food 2",
+      "location_id": 3962329,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_02_SMALL_FOOD_3": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 02 - Small Food 3",
+      "location_id": 3962328,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_03_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 03 - 1-Up",
+      "location_id": 3962325,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_03_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 03 - Small Food 1",
+      "location_id": 3962324,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_03_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 03 - Small Food 2",
+      "location_id": 3962323,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_04_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 04 - 1-Up",
+      "location_id": 3962319,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_04_INVINCIBILITY_CANDY": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 04 - Invincibility Candy",
+      "location_id": 3962320,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_06_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 06 - Small Food 1",
+      "location_id": 3962321,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_06_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 06 - Small Food 2",
+      "location_id": 3962322,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_08_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 08 - Max Tomato",
+      "location_id": 3962326,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_13_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 13 - 1-Up",
+      "location_id": 3962335,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_13_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 13 - Cell Phone Battery",
+      "location_id": 3962336,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_13_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 13 - Energy Drink",
+      "location_id": 3962334,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_13_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 13 - Max Tomato",
+      "location_id": 3962333,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_14_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 14 - 1-Up",
+      "location_id": 3962338,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_14_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 14 - Hunk of Meat",
+      "location_id": 3962340,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_14_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 14 - Small Food",
+      "location_id": 3962339,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_15_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 15 - Energy Drink",
+      "location_id": 3962346,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_16_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 16 - 1-Up",
+      "location_id": 3962344,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_16_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 16 - Cell Phone Battery",
+      "location_id": 3962343,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_16_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 16 - Small Food",
+      "location_id": 3962345,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_18_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 18 - Cell Phone Battery",
+      "location_id": 3962332,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_18_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 18 - Hunk of Meat",
+      "location_id": 3962330,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_18_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 18 - Small Food",
+      "location_id": 3962331,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_19_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 19 - Small Food",
+      "location_id": 3962337,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_20_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 20 - Energy Drink",
+      "location_id": 3962341,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_20_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 20 - Small Food",
+      "location_id": 3962342,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_21_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 21 - Cell Phone Battery",
+      "location_id": 3962349,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_21_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 21 - Max Tomato",
+      "location_id": 3962348,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_22_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 22 - Cell Phone Battery",
+      "location_id": 3962347,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RADISH_RUINS_8_23_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Radish Ruins - Room 23 - Max Tomato",
+      "location_id": 3962350,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_01_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 01 - Small Food",
+      "location_id": 3962010,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_02_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 02 - Small Food",
+      "location_id": 3962013,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_04_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 04 - Max Tomato",
+      "location_id": 3962012,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_05_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 05 - Small Food",
+      "location_id": 3962011,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_06_UPPER_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 06 (Upper) - Max Tomato",
+      "location_id": 3962014,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_07_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 07 - Cell Phone Battery",
+      "location_id": 3962015,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_07_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 07 - Energy Drink",
+      "location_id": 3962016,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_09_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 09 - Cell Phone Battery 1",
+      "location_id": 3962038,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_09_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 09 - Cell Phone Battery 2",
+      "location_id": 3962036,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_09_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 09 - Hunk of Meat",
+      "location_id": 3962037,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_10_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 10 - 1-Up",
+      "location_id": 3962040,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_10_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 10 - Cell Phone Battery",
+      "location_id": 3962042,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_10_SMALL_FOOD_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 10 - Small Food 1",
+      "location_id": 3962039,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_10_SMALL_FOOD_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 10 - Small Food 2",
+      "location_id": 3962041,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_14_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 14 - Cell Phone Battery",
+      "location_id": 3962032,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_14_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 14 - Energy Drink",
+      "location_id": 3962031,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_14_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 14 - Small Food",
+      "location_id": 3962033,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_15_1_UP_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 15 - 1-Up 1",
+      "location_id": 3962023,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_15_1_UP_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 15 - 1-Up 2",
+      "location_id": 3962022,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_15_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 15 - Cell Phone Battery",
+      "location_id": 3962024,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_15_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 15 - Energy Drink 1",
+      "location_id": 3962025,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_15_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 15 - Energy Drink 2",
+      "location_id": 3962026,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_16_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 16 - Max Tomato",
+      "location_id": 3962035,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_16_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 16 - Small Food",
+      "location_id": 3962034,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_17_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 17 - Cell Phone Battery 1",
+      "location_id": 3962065,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_17_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 17 - Cell Phone Battery 2",
+      "location_id": 3962064,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_17_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 17 - Hunk of Meat",
+      "location_id": 3962066,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_18_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 18 - Cell Phone Battery",
+      "location_id": 3962063,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_19_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 19 - 1-Up",
+      "location_id": 3962070,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_19_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 19 - Energy Drink",
+      "location_id": 3962069,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_19_MAX_TOMATO_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 19 - Max Tomato 1",
+      "location_id": 3962067,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_19_MAX_TOMATO_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 19 - Max Tomato 2",
+      "location_id": 3962068,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_20_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 20 - Cell Phone Battery",
+      "location_id": 3962060,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_20_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 20 - Energy Drink 1",
+      "location_id": 3962062,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_20_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 20 - Energy Drink 2",
+      "location_id": 3962059,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_20_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 20 - Small Food",
+      "location_id": 3962061,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_21_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 21 - Energy Drink",
+      "location_id": 3962057,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_21_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 21 - Small Food",
+      "location_id": 3962058,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_22_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 22 - Cell Phone Battery 1",
+      "location_id": 3962054,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_22_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 22 - Cell Phone Battery 2",
+      "location_id": 3962053,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_22_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 22 - Max Tomato",
+      "location_id": 3962052,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_23_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 23 - Cell Phone Battery 1",
+      "location_id": 3962051,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_23_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 23 - Cell Phone Battery 2",
+      "location_id": 3962049,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_23_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 23 - Energy Drink",
+      "location_id": 3962048,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_23_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 23 - Small Food",
+      "location_id": 3962050,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_24_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 24 - Cell Phone Battery",
+      "location_id": 3962047,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_24_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 24 - Energy Drink",
+      "location_id": 3962046,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_25_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 25 - Cell Phone Battery",
+      "location_id": 3962045,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_25_INVINCIBILITY_CANDY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 25 - Invincibility Candy",
+      "location_id": 3962043,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_25_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 25 - Small Food",
+      "location_id": 3962044,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_26_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 26 - Energy Drink",
+      "location_id": 3962056,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_27_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 27 - Cell Phone Battery",
+      "location_id": 3962002,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_27_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 27 - Energy Drink 1",
+      "location_id": 3962000,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_27_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 27 - Energy Drink 2",
+      "location_id": 3962001,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_28_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 28 - Small Food",
+      "location_id": 3962055,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_29_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 29 - Cell Phone Battery 1",
+      "location_id": 3962075,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_29_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 29 - Cell Phone Battery 2",
+      "location_id": 3962077,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_29_ENERGY_DRINK": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 29 - Energy Drink",
+      "location_id": 3962078,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_29_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 29 - Hunk of Meat",
+      "location_id": 3962079,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_29_SMALL_FOOD": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 29 - Small Food",
+      "location_id": 3962076,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_31_BATTERY_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 31 - Cell Phone Battery 1",
+      "location_id": 3962028,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_31_BATTERY_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 31 - Cell Phone Battery 2",
+      "location_id": 3962029,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_31_BATTERY_3": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 31 - Cell Phone Battery 3",
+      "location_id": 3962030,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_31_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 31 - Hunk of Meat",
+      "location_id": 3962027,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_33_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 33 - Max Tomato",
+      "location_id": 3962009,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_37_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 37 - 1-Up",
+      "location_id": 3962005,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_37_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 37 - Cell Phone Battery",
+      "location_id": 3962004,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_37_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 37 - Max Tomato",
+      "location_id": 3962003,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_40_1_UP": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 40 - 1-Up",
+      "location_id": 3962008,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_40_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 40 - Cell Phone Battery",
+      "location_id": 3962007,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_40_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 40 - Hunk of Meat",
+      "location_id": 3962006,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_41_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 41 - Hunk of Meat",
+      "location_id": 3962018,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_41_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 41 - Max Tomato",
+      "location_id": 3962017,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_42_ENERGY_DRINK_1": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 42 - Energy Drink 1",
+      "location_id": 3962021,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_42_ENERGY_DRINK_2": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 42 - Energy Drink 2",
+      "location_id": 3962019,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_42_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Room 42 - Max Tomato",
+      "location_id": 3962020,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_2_BATTERY": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Goal Room 2 - Cell Phone Battery",
+      "location_id": 3962072,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_2_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Goal Room 2 - Hunk of Meat",
+      "location_id": 3962071,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_3_HUNK_OF_MEAT": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Goal Room 3 - Hunk of Meat",
+      "location_id": 3962073,
+      "tags": [
+        "GroundItem"
+      ]
+    },
+    "GROUND_ITEM_RAINBOW_ROUTE_1_GOAL_3_MAX_TOMATO": {
+      "category": "GROUND_ITEM",
+      "label": "Rainbow Route - Goal Room 3 - Max Tomato",
+      "location_id": 3962074,
+      "tags": [
+        "GroundItem"
       ]
     },
     "HUB_SWITCH_CABBAGE_CAVERN_CENTER": {
@@ -6433,6 +9402,7 @@
       "experimental_room_transition_randomization": 0,
       "experimental_room_transition_warp_stars": 1,
       "goal": 0,
+      "item_sanity": 0,
       "knockback_link": 0,
       "maximum_health": 10,
       "minimum_health": 6,

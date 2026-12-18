@@ -583,6 +583,8 @@ def set_post_er_rules(world: KirbyAmWorld) -> None:
     install_extra_traversal_rules(world)
     from .phone_traversal import install_phone_rules
     install_phone_rules(world)
+    from .item_sanity import install_ground_item_rules
+    install_ground_item_rules(world)
 
 
 def set_rules(world: KirbyAmWorld) -> None:

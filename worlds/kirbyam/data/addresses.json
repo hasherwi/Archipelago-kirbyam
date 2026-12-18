@@ -49,7 +49,8 @@
       "hub_connection_item_mask": "0x0203B134",
       "copy_room_context": "0x0203B13C",
       "copy_room_ownership_request": "0x0203B160",
-      "copy_room_ownership_ack": "0x0203B168"
+      "copy_room_ownership_ack": "0x0203B168",
+      "ground_item_state": "0x0203B490"
     },
     "native": {
       "other_chest_flags_native": "0x02038960",

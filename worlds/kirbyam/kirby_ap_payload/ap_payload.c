@@ -30,6 +30,7 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "statue_runtime_logic.h"
 #include "statue_art_runtime.h"
 #include "statue_logo.h"
+#include "ground_item.h"
 #include "room_rando_runtime_logic.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
@@ -104,9 +105,10 @@ AP_STATUE_FX __attribute__((used)) void ap_reload_world_statue_sprite(void *obj)
     uint8_t before = *AP_STATUE_UPLOAD_HEAD;
     ((void (*)(void*))KIRBY_FN_OBJECT_RELOAD_SPRITE_THUMB)(obj); /* Native object residency reload. */
     ap_world_statue_redirect((const uint8_t*)obj + 0x10u, before);
+    ap_ground_item_redirect_object(obj, before);
 }
 
-static AP_STATUE_FX uint8_t ap_statue_tiles_confirmed_cached(
+AP_STATUE_FX uint8_t ap_statue_tiles_confirmed_cached(
     uint16_t room,
     uint32_t destination,
     uint32_t tiles
@@ -550,7 +552,7 @@ AP_REWARD_FX uint8_t ap_reward_art_for_key(uint32_t key) {
 
 /* Native chest animation 0x2D1 uses this shared sequence of 16x16,
  * bank-F graphics. The clean-ROM patcher validates all seven scripts. */
-static AP_REWARD_FX uint32_t ap_reward_tiles_for_art(uint8_t art) {
+AP_REWARD_FX uint32_t ap_reward_tiles_for_art(uint8_t art) {
     switch (art) {
         case AP_REWARD_TRAP: return (uint32_t)(uintptr_t)gApTrapRewardArt;
         case AP_REWARD_ONE_UP: return AP_CHEST_NATIVE_TILES + 0u * AP_CHEST_ART_SIZE;
@@ -1069,6 +1071,7 @@ AP_REWARD_FX __attribute__((used)) int32_t ap_update_reward_or_statue_sprite(voi
         ap_replace_boss_shard_tiles(data - 0x10u, data, before);
     } else {
         ap_world_statue_redirect(data, before);
+        ap_ground_item_redirect_object(data - 0x10u, before);
     }
     return result;
 }
@@ -1108,6 +1111,8 @@ static AP_REWARD_FX void ap_draw_boss_shard_sprite(void *sprite) {
 AP_REWARD_FX __attribute__((used)) void ap_draw_reward_or_statue_sprite(void *sprite) {
     if (*(const volatile uint16_t*)((const uint8_t*)sprite + 0xCu) == AP_STATUE_NATIVE_ANIM) {
         ap_draw_world_statue_sprite(sprite);
+    } else if (ap_ground_item_draw_sprite(sprite)) {
+        return;
     } else {
         ap_draw_boss_shard_sprite(sprite);
     }
@@ -3433,9 +3438,11 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
                 *(volatile uint32_t*)(AP_MINOR_CHEST_EVENT_RING_BASE + (i << 2)) = 0u;
             }
         }
+        ap_ground_item_reset_state();
         AP_MAILBOX_INIT_COOKIE = AP_MAILBOX_INIT_COOKIE_VALUE;
     }
 
+    ap_ground_item_init_state();
     ap_visit_reward_art_poll_epoch(epoch);
 
     // Native startup/receipt projects durable door ownership. Item history alone

@@ -128,6 +128,13 @@ def audit():
             if not owner.name.endswith("/MAIN"):
                 raise ValueError(f"First visit should use an area summary: {key}")
             row.update(trigger="first_visit_to_native_area", native_area=loc.bit_index)
+        elif loc.category == Kind.GROUND_ITEM:
+            row.update(
+                trigger="collect_exact_ground_item",
+                native_object=f"0x{loc.source_rom_offset:08X}" if loc.source_rom_offset is not None else None,
+                ap_bit=loc.bit_index,
+                enabled="item_sanity",
+            )
         elif loc.category == Kind.GOAL:
             if key == "GOAL_HIDDEN_AREA_BOSS":
                 row["role"] = "legacy_goal_event"

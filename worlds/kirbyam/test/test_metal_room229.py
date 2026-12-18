@@ -8,7 +8,7 @@ import pytest
 from BaseClasses import CollectionState
 
 from .. import traversal_rules as rules
-from ..data import data, format_region_label
+from ..data import LocationCategory, data, format_region_label
 from ..traversal import METAL_BREAKING_ABILITIES, Position, SourcePolicy
 from ..traversal_data import graph_items, room_traversal_graph, room_traversal_targets
 from .test_metal_room228_statues import ACCESS, AREA_KEY, BONKERS_REGION, CONNECTION, PERMISSION, SOURCE_REGION
@@ -48,7 +48,7 @@ def test_exact_left_target_does_not_regate_other_channels() -> None:
     assert region.location_requirements.get(LOCATION) is None
     assert right.location_requirements.get("MINOR_CHEST_SPRAY_PAINT_09") is None
     assert region.location_requirements.get("MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_03") is None
-    assert len(region.locations) == 2
+    assert len([k for k in region.locations if data.locations[k].category != LocationCategory.GROUND_ITEM]) == 2
     assert not any(r.get("location") in {"MINOR_CHEST_SPRAY_PAINT_09",
                    "MINOR_CHEST_PEPPERMINT_PALACE_7_10_OBJECT_03"}
                    or r.get("exit") == "REGION_PEPPERMINT_PALACE/ROOM_7_WARP"

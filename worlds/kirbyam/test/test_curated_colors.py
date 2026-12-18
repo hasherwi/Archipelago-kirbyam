@@ -81,7 +81,7 @@ def test_extension_refuses_unsafe_inputs(defect):
     extension = b'APCOL04\0' + bytes(56)
     target = 0x09000008
     if defect == 'empty': extension = b''
-    elif defect == 'oversized': extension += bytes(65536)
+    elif defect == 'oversized': extension += bytes(api.COLOR_EXTENSION_LIMIT)
     elif defect == 'odd': target += 1
     elif defect == 'outside': target = 0x0815E000
     elif defect == 'marker': extension = bytes(64)

@@ -491,6 +491,15 @@ class RoomSanity(Toggle):
     default = 0
 
 
+class ItemSanity(Toggle):
+    """Randomizes all 371 static ground and floating items (Food, Energy Drink,
+    Hunk of Meat, Max Tomato, Battery, 1-Up, Invincibility Candy) into Archipelago
+    locations. Shadow Kirby's dynamic drops remain vanilla. Off by default.
+    """
+    display_name = "Item Sanity"
+    default = 0
+
+
 class AdvancedLogic(Toggle):
     """Off by default. When enabled, generation can require these verified routes:
     - Using Crash or Magic to clear an obstacle.
@@ -679,6 +688,7 @@ class KirbyAmOptions(PerGameCommonOptions):
     ability_randomization_statues: AbilityRandomizationStatues
 
     room_sanity: RoomSanity
+    item_sanity: ItemSanity
 
     experimental_room_transition_randomization: RoomTransitionRandomization
 
@@ -743,6 +753,7 @@ OPTION_GROUPS = [
     ]),
     OptionGroup("Make the game longer", [
         RoomSanity,
+        ItemSanity,
     ]),
     OptionGroup("Make the game harder", [
         AdvancedLogic,

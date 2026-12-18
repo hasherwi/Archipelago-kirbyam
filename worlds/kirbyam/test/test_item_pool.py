@@ -689,6 +689,7 @@ def test_vanilla_shards_are_locked_to_boss_defeats() -> None:
     _lever_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.LEVER)
     _room_sanity_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.ROOM_SANITY)
     _area_visit_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.AREA_VISIT)
+    _ground_item_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.GROUND_ITEM)
     _expected_pool_size = (
         _map_chest_count
         + _vitality_chest_count
@@ -698,6 +699,7 @@ def test_vanilla_shards_are_locked_to_boss_defeats() -> None:
         + _lever_count
         + _room_sanity_count
         + _area_visit_count
+        + _ground_item_count
         + sum(1 for m in data.locations.values() if m.category == LocationCategory.GOAL_GAME)
     )
     assert len(world.multiworld.itempool) == _expected_pool_size
@@ -728,6 +730,7 @@ def test_completely_random_pool_contains_all_shards_but_bosses_are_unlocked() ->
     _lever_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.LEVER)
     _room_sanity_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.ROOM_SANITY)
     _area_visit_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.AREA_VISIT)
+    _ground_item_count = sum(1 for m in data.locations.values() if m.category == LocationCategory.GROUND_ITEM)
     _shard_item_count = len(KirbyAmWorld._SHARD_ITEM_LABEL_ORDER)
     _open_non_goal_location_count = (
         _boss_defeat_count
@@ -739,6 +742,7 @@ def test_completely_random_pool_contains_all_shards_but_bosses_are_unlocked() ->
         + _lever_count
         + _room_sanity_count
         + _area_visit_count
+        + _ground_item_count
         + sum(1 for m in data.locations.values() if m.category == LocationCategory.GOAL_GAME)
     )
     _expected_pool_size = _open_non_goal_location_count

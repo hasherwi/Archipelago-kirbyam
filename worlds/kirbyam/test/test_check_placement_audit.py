@@ -11,9 +11,16 @@ from ..data import LocationCategory, data, format_region_label, load_json_data, 
 from ..rules import set_rules
 
 
-@pytest.mark.parametrize("room_sanity,enabled", [(0, 140), (1, 395)])
-def test_region_builder_materializes_only_enabled_checks_and_addressless_goals(room_sanity, enabled):
-    mw = setup_multiworld(KirbyAmWorld, steps=("create_regions",), options={"room_sanity": room_sanity})
+@pytest.mark.parametrize(
+    "room_sanity,item_sanity,enabled",
+    [(0, 0, 140), (1, 0, 395), (0, 1, 511), (1, 1, 766)],
+)
+def test_region_builder_materializes_only_enabled_checks_and_addressless_goals(room_sanity, item_sanity, enabled):
+    mw = setup_multiworld(
+        KirbyAmWorld,
+        steps=("create_regions",),
+        options={"room_sanity": room_sanity, "item_sanity": item_sanity},
+    )
     rows = mw.get_locations(1)
     addressed = {loc.key: loc for loc in rows if loc.address is not None}
     assert len(addressed) == enabled == sum(loc.address is not None for loc in rows)
@@ -30,6 +37,8 @@ def test_region_builder_materializes_only_enabled_checks_and_addressless_goals(r
             and not room_sanity
             and "CoreLandmark" not in definition.tags
         ):
+            assert actual is None
+        elif definition.category == LocationCategory.GROUND_ITEM and not item_sanity:
             assert actual is None
         else:
             assert actual is not None and actual.address == definition.location_id
@@ -132,7 +141,7 @@ def test_full_placement_audit_matches_exact_native_sources_and_important_compart
     from ..tools.audit_check_placement import audit
 
     report = audit()
-    assert len(report["locations"]) == 402
+    assert len(report["locations"]) == 773
     assert len(report["addressless_region_events"]) == 21
     by_key = {row["key"]: row for row in report["locations"]}
     assert by_key["MAJOR_CHEST_WORLD_MAP"]["native_room"] == 805
@@ -149,5 +158,5 @@ def test_inactive_minor_chests_leave_other_checks_unchanged(monkeypatch):
     mw = setup_multiworld(KirbyAmWorld, steps=("create_regions",), options={"room_sanity": 1})
     checks = {loc.key for loc in mw.get_locations(1) if loc.address is not None}
     assert checks == {key for key, loc in data.locations.items()
-                      if loc.category not in {LocationCategory.GOAL, LocationCategory.MINOR_CHEST}}
+                      if loc.category not in {LocationCategory.GOAL, LocationCategory.MINOR_CHEST, LocationCategory.GROUND_ITEM}}
     assert len(checks) == 330
