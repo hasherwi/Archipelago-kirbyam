@@ -204,6 +204,13 @@ def extract_option_value(option_name: str, option_cls: type[Option[Any]], raw_va
 def _is_empty_or_default(option_cls: type[Option[Any]], value: Any) -> bool:
     if value is None or value == [] or value == {}:
         return True
+    if isinstance(value, Mapping) and isinstance(option_cls.default, str):
+        positive = [
+            key for key, weight in value.items()
+            if isinstance(weight, (int, float)) and not isinstance(weight, bool) and weight > 0
+        ]
+        if positive and all(isinstance(key, str) and key == option_cls.default for key in positive):
+            return True
     if issubclass(option_cls, OptionSet):
         return set(value) == set(option_cls.default)
     if issubclass(option_cls, OptionList):

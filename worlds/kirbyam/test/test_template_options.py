@@ -89,6 +89,11 @@ def test_kirbyam_template_surface_options_visibility() -> None:
             assert "random_color_per_death" in color_weights
             assert "random_kirby_color_on_hit" not in game_block
             assert "random_kirby_color_on_death" not in game_block
+            assert "user_provided_custom" in color_weights
+            assert color_weights["user_provided_custom"] == 0
+            assert "user_provided_color" in game_block
+            assert "starting_kirby_color: user_provided_custom" in content
+            assert 'user_provided_color: "#38B6FF, #FF4FA3"' in content
             assert "custom_kirby_palette" not in game_block
 
             assert "100% Save File" not in content
@@ -227,3 +232,7 @@ def test_goal_options_and_longer_option_groups(visibility: Visibility) -> None:
         ("knockback_link", KnockbackLink),
     ]
     assert list(groups["Make the game longer"].items()) == [("room_sanity", RoomSanity), ("item_sanity", ItemSanity)]
+    assert [(k, v.__name__) for k, v in groups["Cosmetics"].items()] == [
+        ("starting_kirby_color", "StartingKirbyColor"),
+        ("user_provided_color", "UserProvidedColor"),
+    ]
