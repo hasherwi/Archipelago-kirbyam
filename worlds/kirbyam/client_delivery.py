@@ -285,6 +285,8 @@ async def _consume_pending_ack(
     client._receipt_error = None
     await client._persist_u32(ctx, "delivered_item_index", client._delivered_item_index)
     client._record_acknowledged_non_redeliverable_index(ctx, delivered_index)
+    if (on_ack := getattr(client, "_on_delivered_item_acknowledged", None)) is not None:
+        on_ack(ctx, delivered_index)
     await client._emit_receive_notification(ctx, delivered_index)
     client._log_verbose(
         "info",
@@ -838,6 +840,8 @@ async def _offer_single_item(
     client._delivery_pending_time = config.clock()
     client._delivery_pending_item_index = client._delivered_item_index
     client._receipt_error = None
+    if (on_offer := getattr(client, "_on_delivered_item_offered", None)) is not None:
+        on_offer(ctx, client._delivery_pending_item_index)
     return True
 
 

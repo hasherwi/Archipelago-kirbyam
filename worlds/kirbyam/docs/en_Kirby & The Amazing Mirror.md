@@ -79,6 +79,10 @@ Use exact item/location names from this world—or item groups such as `Abilitie
 - There's an optional setting to control enemy health values, this can result in enemies having more or less health than what the vanilla game would normally give them.
 - Various custom sprites have been added to the game by Aarcayne Art.
 - Filler items use weighted generation rather than equal odds. Current whole-number weights are: Cell Phone Battery 25, Energy Drink 17, 1-Up 15, Max Tomato 15, Small Food 14, Hunk of Meat 9, Invincibility Candy 5.
+- Interactive multiworld links live under **Make the game more interactive** (`death_link`, `damage_link`, `energy_link`, and `knockback_link`):
+  - **Damage Link** (`SharedDamage`): shares non-lethal damage across linked players (incoming hits stop at 1 HP) and can be toggled in the client with `/damagelink`.
+  - **Energy Link** (`EnergyLink`): shares your team's energy pool using Kirby's cell phone battery (auto-depositing excess charges over 3, auto-recharging empty batteries and allowing `/battery` transfers once Phone a Friend is unlocked, with `/energylink` toggling).
+  - **Knockback Link** (`KnockbackLink`): shares knockback impulses across linked players without dealing extra damage or dropping your Copy Ability, and can be toggled in the client with `/knockbacklink`.
 
 See the [Kirby color palette gallery](https://github.com/hasherwi/Archipelago-kirbyam/blob/main/worlds/kirbyam/docs/color-palettes.md) to compare the original and additional KirbyAM starting colors. The `random_color_per_room` mode changes colors between rooms with a connected KirbyAM client on either BizHawk or mGBA. Without a connected client, the patched ROM applies only the initial color.
 

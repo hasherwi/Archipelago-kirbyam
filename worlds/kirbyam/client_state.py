@@ -6,6 +6,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Generic, TypeVar, overload
+import uuid
 
 from .rom_profile import DEFAULT_ROM_PROFILE, RomProfile
 
@@ -94,6 +95,40 @@ class ClientSessionState:
     death_link_event_session: tuple[object, ...] | None = None
     last_local_alive_state: bool | None = None
     suppress_next_local_death_send: bool = False
+    link_instance_uuid: str = field(default_factory=lambda: uuid.uuid4().hex)
+    interactive_links_session: tuple[object, ...] | None = None
+    damage_link_enabled: bool | None = None
+    damage_link_override: bool | None = None
+    damage_link_buffered_points: int = 0
+    damage_link_last_source: str = ""
+    damage_link_last_applied_at: float = 0.0
+    damage_link_prev_hp: int | None = None
+    damage_link_self_inflicted_hp: int = 0
+    damage_link_suppress_until_respawn: bool = False
+    interactive_link_armed_trap_index: int | None = None
+    received_damage_links: deque[tuple[str, str, float]] = field(
+        default_factory=lambda: deque(maxlen=64)
+    )
+    energy_link_enabled: bool | None = None
+    energy_link_override: bool | None = None
+    energy_link_subscribed_key: str | None = None
+    energy_link_pool: int | None = None
+    energy_link_pending_withdraw_requests: dict[str, int] = field(default_factory=dict)
+    energy_link_pending_refunds: deque[int] = field(default_factory=deque)
+    energy_link_queued_grants: int = 0
+    energy_link_manual_commands: deque[tuple[str, int]] = field(default_factory=deque)
+    energy_link_last_auto_withdraw_at: float = 0.0
+    energy_link_drain_cooldown_until: float = 0.0
+    energy_link_last_observed_battery: int | None = None
+    energy_link_phone_owned: bool | None = None
+    energy_link_request_seq: int = 0
+    knockback_link_enabled: bool | None = None
+    knockback_link_override: bool | None = None
+    knockback_link_pending: tuple[float, float, str, str | None, float] | None = None
+    knockback_link_last_applied_at: float = 0.0
+    knockback_link_last_sent_at: float = 0.0
+    knockback_link_in_hurt_anim: bool = False
+    received_knockback_links: dict[tuple[str, str, float], float] = field(default_factory=dict)
     debug_logging_enabled: bool = False
 
     def reset_reconnect_baselines(self) -> None:
@@ -104,6 +139,14 @@ class ClientSessionState:
         self.suppress_next_local_death_send = False
         self.goal_target_trace_logged = False
         self.observed_area_boss_defeats = 0
+        self.damage_link_prev_hp = None
+        self.damage_link_self_inflicted_hp = 0
+        self.damage_link_suppress_until_respawn = False
+        self.interactive_link_armed_trap_index = None
+        self.knockback_link_in_hurt_anim = False
+        self.energy_link_last_observed_battery = None
+        self.energy_link_phone_owned = None
+        self.energy_link_subscribed_key = None
 
 
 @dataclass

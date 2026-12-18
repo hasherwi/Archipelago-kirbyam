@@ -62,6 +62,9 @@ SLOT_OPTION_NAMES = (
     "minimum_health",
     "maximum_health",
     "death_link",
+    "damage_link",
+    "energy_link",
+    "knockback_link",
     *ENEMY_SOURCE_OPTION_NAMES,
     "ability_randomization_statues",
     "room_sanity",
@@ -72,7 +75,13 @@ TRACKER_TRAP_CATALOG_VERSION = 3
 
 TRACKER_OPTIONS = (*KirbyAmOptions.__annotations__, "accessibility", "exclude_locations")
 # Retained optional for schema-3 seeds generated before these options were added.
-_OPTIONAL_TRACKER_OPTIONS = {"random_starting_abilities", "retain_ability_on_hit"}
+_OPTIONAL_TRACKER_OPTIONS = {
+    "random_starting_abilities",
+    "retain_ability_on_hit",
+    "damage_link",
+    "energy_link",
+    "knockback_link",
+}
 # Only options that also appear as the same setting in the public slot. Resolved
 # runtime data (e.g. the color ID and enemy-source policy) is not a copy of YAML.
 _MIRRORED_GRAPH_OPTIONS = (

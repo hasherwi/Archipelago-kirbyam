@@ -10,6 +10,9 @@ Contract for `## Unreleased` and post-public `## v...` sections going forward:
 
 ## Unreleased
 
+### New Features
+- **Interactive Multiworld Links (`Damage Link`, `Energy Link`, and `Knockback Link`):** Added default-off options for `damage_link` (`SharedDamage`, non-lethal clamping at 1 HP), `energy_link` (shared `EnergyLink{team}` pool for Cell Phone Battery with automatic recharge when empty, overflow auto-deposit, and `/battery` / `/energy` commands), and `knockback_link` (physical knockback transfer preserving HP and Copy Abilities), grouped alongside `death_link` under *Make the game more interactive*, with runtime `/damagelink`, `/energylink`, and `/knockbacklink` client commands (Issues #1189, #1190, #1191; PR #1225).
+
 ### Improvements
 - **Sleep Trap Rename:** Renamed `Narcolepsy Trap` to `Sleep Trap` across options, items, docs, and internal runtime symbols (Issue #1227; PR #1231).
 

@@ -514,6 +514,40 @@ class KirbyAmDeathLink(DeathLink):
     __doc__ = DeathLink.__doc__
 
 
+class DamageLink(Toggle):
+    """Enable Damage Link using Archipelago's SharedDamage protocol.
+
+    Taking damage broadcasts damage points to linked slots, and incoming SharedDamage
+    packets reduce Kirby's HP (clamped at 1 HP so incoming Damage Link never directly
+    kills Kirby or chains into DeathLink). Can also be toggled at runtime with `/damagelink`.
+    """
+    display_name = "Damage Link"
+    default = 0
+
+
+class EnergyLink(Toggle):
+    """Enable Energy Link wired to Kirby's cell phone battery.
+
+    Shares energy with your team's `EnergyLink{team}` pool (500 MJ per battery charge,
+    25% deposit tax). Automatically deposits excess battery charges above 3, automatically
+    recharges an empty battery once Phone a Friend is owned, and supports `/battery`
+    and `/energylink` client commands.
+    """
+    display_name = "Energy Link"
+    default = 0
+
+
+class KnockbackLink(Toggle):
+    """Enable Knockback Link using Archipelago's KnockbackLink protocol.
+
+    Taking knockback broadcasts a directional impulse to linked slots, and incoming
+    KnockbackLink packets apply a safe directional knockback to Kirby without dealing
+    damage or dropping Copy Abilities. Can also be toggled at runtime with `/knockbacklink`.
+    """
+    display_name = "Knockback Link"
+    default = 0
+
+
 class RandomStartingMirror(DefaultOnToggle):
     """Place a random usable Central Circle connection in `Tutorial - Big Chest`.
 
@@ -586,6 +620,12 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     death_link: KirbyAmDeathLink
 
+    damage_link: DamageLink
+
+    energy_link: EnergyLink
+
+    knockback_link: KnockbackLink
+
 
 def require_supported_goal(value: object) -> int:
     """Keep invalid or retired modes from reaching rule or slot generation."""
@@ -640,7 +680,6 @@ OPTION_GROUPS = [
         ExcludeTrapTypes,
         NoExtraLives,
         EnemyHealthMultiplier,
-        KirbyAmDeathLink,
     ]),
     OptionGroup("Make the game more random", [
         RandomStartingMirror,
@@ -650,6 +689,12 @@ OPTION_GROUPS = [
         AbilityRandomizationNoAbilityWeight,
         AbilityRandomizationBossSpawns,
         AbilityRandomizationMinibosses,
+    ]),
+    OptionGroup("Make the game more interactive", [
+        KirbyAmDeathLink,
+        DamageLink,
+        EnergyLink,
+        KnockbackLink,
     ]),
     OptionGroup("Cosmetics", [
         StartingKirbyColor,
