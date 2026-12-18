@@ -34,6 +34,7 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "room_rando_runtime_logic.h"
 #include "ability_decay.h"
 #include "amnesia.h"
+#include "dark_mind_eye_skip_runtime_logic.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
 #define AP_STATUE_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
@@ -470,6 +471,9 @@ volatile const uint32_t gApAbilityGateMaskInitial = 0u;
 
 __attribute__((used, section(".apmastergateinfo")))
 const uint8_t gApMasterGateInfo[4] = {'A', 'P', 'M', '1'};
+
+__attribute__((used, section(".apdarkmindeyeskiptoggle")))
+volatile const uint32_t gApDarkMindEyeSkipConfig = AP_DARK_MIND_EYE_SKIP_OFF;
 
 /*
  * Per-seed statue-specific ability mask (canonical USA ROM address 0x0815F69C /
@@ -950,6 +954,24 @@ _Static_assert(AP_VISUAL_MAILBOX_ADDRESS + sizeof(struct ApReceiptVisualMailbox)
 __attribute__((used, section(".aproomvisitconfig")))
 volatile const uint32_t gApVisitRoomArtConfig = AP_VISIT_CORE_ONLY;
 
+static __attribute__((noinline, long_call, section(".aproomrandocode")))
+void ap_dark_mind_eye_skip_backfill_room_visits(uint16_t room, void *kirby) {
+    uint32_t skip_i;
+    if (kirby != (void*)KIRBY_STRUCTS_ADDR) {
+        return;
+    }
+    if (ap_dark_mind_eye_skip_should_backfill_visits(
+            gApDarkMindEyeSkipConfig, room, ap_copy_room_epoch()) == 0u) {
+        return;
+    }
+    for (skip_i = 0u; skip_i < AP_DARK_MIND_SKIPPED_ROOM_COUNT; ++skip_i) {
+        uint16_t skipped_room = ap_dark_mind_eye_skip_skipped_room_at(skip_i);
+        if (skipped_room != 0u) {
+            ((void (*)(uint16_t))KIRBY_FN_RECORD_ROOM_VISIT_THUMB)(skipped_room);
+        }
+    }
+}
+
 AP_REWARD_FX __attribute__((used)) void ap_record_room_visit_for_reward_art(uint16_t room, void *kirby) {
     uint32_t epoch = 0u;
     uint16_t arts = 0u, index = AP_VISIT_ENTRY_COUNT; /* Invalid index unless native room table matches. */
@@ -960,6 +982,9 @@ AP_REWARD_FX __attribute__((used)) void ap_record_room_visit_for_reward_art(uint
         if (arts) epoch = ap_copy_room_epoch();
     }
     ((void (*)(uint16_t))KIRBY_FN_RECORD_ROOM_VISIT_THUMB)(room);
+    if (room == AP_DARK_MIND_SHOOTER_ROOM) {
+        ap_dark_mind_eye_skip_backfill_room_visits(room, kirby);
+    }
     if (epoch != 0u && (AP_NATIVE_VISITS[index] & AP_VISIT_NATIVE_BIT) != 0u) {
         AP_VISIT_PENDING->start = AP_FRAME_COUNTER;
         AP_VISIT_PENDING->room = room;
@@ -1363,6 +1388,8 @@ typedef uint32_t (*KirbySpecialDoorVisitedFn)(uint16_t, uint16_t, uint8_t, uint8
 #define KIRBY_OBJECT_DESTINATION_ROOM_OFFSET 0x63u
 #define KIRBY_WARP_STAR_KIRBY_PTR_OFFSET 0x6Cu
 #define KIRBY_WARP_STAR_DESTINATION_ROOM_OFFSET 0xBEu
+#define KIRBY_WARP_STAR_SPAWN_X_OFFSET 0xC0u
+#define KIRBY_WARP_STAR_SPAWN_Y_OFFSET 0xC2u
 #define KIRBY_MIRROR_SHARD_OBJECT_PTR_OFFSET 0xB0u
 #define KIRBY_MIRROR_SHARD_DESTINATION_ROOM_OFFSET 0x1Eu
 
@@ -1814,12 +1841,13 @@ __attribute__((used)) void ap_on_mirror_shard_update(void *shard) {
  * Kirby's destination room and spawn point directly. Guard that shared helper
  * before it performs those writes, then preserve its retail behavior otherwise.
  */
-__attribute__((used, noinline, long_call, section(".aphub"))) uint32_t ap_on_warp_star_transition(void *warp_star, uint32_t human_only) {
+__attribute__((used, noinline, long_call, section(".aproomrandocode"))) uint32_t ap_on_warp_star_transition(void *warp_star, uint32_t human_only) {
     uint32_t warp_star_addr = (uint32_t)warp_star;
     uint32_t kirby_addr;
     uint16_t source_room;
     uint16_t destination_room;
     uint32_t object_flags;
+    uint8_t redirect_eye;
 
     object_flags = *(volatile uint32_t*)(warp_star_addr + 0x08u);
     if ((object_flags & 0x40000u) == 0u) {
@@ -1836,6 +1864,12 @@ __attribute__((used, noinline, long_call, section(".aphub"))) uint32_t ap_on_war
 
     source_room = *(volatile uint16_t*)(kirby_addr + KIRBY_STRUCT_ROOM_OFFSET);
     destination_room = *(volatile uint16_t*)(warp_star_addr + KIRBY_WARP_STAR_DESTINATION_ROOM_OFFSET);
+    redirect_eye = ap_dark_mind_eye_skip_should_redirect(
+        gApDarkMindEyeSkipConfig, source_room, destination_room
+    );
+    if (redirect_eye != 0u) {
+        destination_room = AP_DARK_MIND_EYE_ROOM;
+    }
     {
         uint8_t allowed = (uint8_t)ap_transition_allowed(source_room, destination_room);
         ap_log_transition_attempt(source_room, destination_room, 1u, allowed,
@@ -1843,6 +1877,14 @@ __attribute__((used, noinline, long_call, section(".aphub"))) uint32_t ap_on_war
         if (allowed == 0u) {
             return 0u;
         }
+    }
+    if (redirect_eye != 0u) {
+        *(volatile uint16_t*)(warp_star_addr + KIRBY_WARP_STAR_DESTINATION_ROOM_OFFSET) =
+            (uint16_t)AP_DARK_MIND_EYE_ROOM;
+        *(volatile uint16_t*)(warp_star_addr + KIRBY_WARP_STAR_SPAWN_X_OFFSET) =
+            (uint16_t)AP_DARK_MIND_EYE_SPAWN_X;
+        *(volatile uint16_t*)(warp_star_addr + KIRBY_WARP_STAR_SPAWN_Y_OFFSET) =
+            (uint16_t)AP_DARK_MIND_EYE_SPAWN_Y;
     }
     return KIRBY_WARP_STAR_TRANSITION_FN(warp_star, human_only);
 }

@@ -256,6 +256,19 @@ leaving CPU Kirbys and `Master` (`26`) in Dark Mind untouched. Pauses and
 transitions freeze the countdown; death, entering Dark Mind, session/epoch reset,
 or timer expiry clear Amnesia cleanly and drive client OSD notices.
 
+#### Skip to Dark Mind Eye Phase runtime contract (issue #585)
+
+The fixed ROM configuration slot `dark_mind_eye_skip_config` (`0x0901F530`, 4
+bytes) defaults to `0x444D4500` (`"\\x00EMD"`, disabled) and is patched to
+`0x444D4501` (`"\\x01EMD"`, enabled) when `skip_to_dark_mind_eye` is true.
+When enabled, `ap_on_warp_star_transition()` intercepts only boarding Central
+Circle's Dimension Mirror Warp Star (`source_room == 801`, `destination_room ==
+909`), updating `destination_room` and the live Warp Star object's destination
+room (`+0xBE`) and spawn coordinates (`+0xC0`, `+0xC2`) directly to Dark Mind
+Eye Phase (`room 918`, verified multi-region default spawn `(4, 4)`). Entering
+the Shooter Finale (`room 919`) on an active Adventure epoch backfills native
+`gVisitedDoors` bits for the eight bypassed Dimension Mirror rooms (`909..916`).
+
 Only an active native single-player Adventure context can grant ownership.
 The connected client fences an offer against the current ROM authentication
 and native file epoch. The native code cancels any pending offer when the
@@ -392,6 +405,7 @@ Server → Client: ConnectionRefused | Connected
 - `world_version` (str): world release/version identifier from `KirbyAmWorld.world_version` (for example, `0.2.0`), emitted for log/tracker/version diagnostics.
 - `goal` (int): selected canonical goal option (`0=Dark Mind`, `1=Defeat Any Area Boss`, `2=Defeat Area Boss`, `4=Defeat a Number of Area Bosses`, `5=100% Game Completion`, `6=Clear a Number of Goal Rooms`). Value `3` is reserved for legacy hidden seeds. The removed `defeat_random_hidden_area_boss` must be replaced with `goal: defeat_area_boss` plus `configured_area_boss: random`.
 - `require_dark_mind` (bool): when true (default) on an Area Boss goal (`1`, `2`, `4`), all 8 boss checks are removed from the AP pool and all 8 Mirror Shards are omitted from the AP item pool; area bosses retain their vanilla Mirror Shard rewards, the ROM grants all outstanding Mirror Shards once the area boss objective is met (encoded in `area_boss_goal_config` at ROM offset `0x1006FF4` / runtime `0x09006FF4` and persisted with tag `0x58000000` in physical save storage), the client notifies when it is time to defeat Dark Mind, and victory requires defeating Dark Mind. Ignored on `0=Dark Mind`, `5=100% Game Completion`, and `6=Clear a Number of Goal Rooms`, which keep boss checks and shards in the pool per `shards`.
+- `skip_to_dark_mind_eye` (bool): when true (default `false`), boarding Central Circle's Dimension Mirror Warp Star (`room 801` -> `909`) redirects straight to the Dark Mind Eye Phase fight (`room 918` at `(4, 4)`), and entering the Shooter Finale (`room 919`) backfills native `gVisitedDoors` bits for the eight bypassed Dimension Mirror rooms (`909..916`) so 100% completion remains attainable without granting early victory.
 - `required_goal_rooms` (int): threshold from `1` to `16`, default `8`. Used only by `goal=6` (`Clear a Number of Goal Rooms`); ignored by all other goals.
 - `full_completion_version` (int): `1` for goal 5. Requires exact native room/chest/switch/shard/final-clear obligations, all 99 physical AP acknowledgements, and authenticated required unlock ownership. Vitality ownership is excluded. Missing/unknown versions disable this goal.
 - `physical_check_save_version` (int): `2` on new seeds, requiring marker `APFULL02` at ROM offset `0x1000018`; older ROMs or slots must be regenerated. Version 2 protects the authenticated save format used for both physical Hub/lever checks and cosmetic boss-sprite history. The latter never counts as physical progress. Old clients reject version 2 before gameplay polling/writes and their existing save writes are guarded by `APFULL01`, so they cannot overwrite a version-2 ROM’s checks. Use the updated KirbyAM APWorld/client with new patches.

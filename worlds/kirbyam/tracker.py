@@ -45,6 +45,7 @@ ENEMY_SOURCE_OPTION_NAMES = (
 SLOT_OPTION_NAMES = (
     "goal",
     "require_dark_mind",
+    "skip_to_dark_mind_eye",
     "configured_area_boss",
     "required_area_bosses",
     "required_goal_rooms",
@@ -101,6 +102,7 @@ TRACKER_OPTIONS = (
 # Retained optional for schema-3 seeds generated before these options were added.
 _OPTIONAL_TRACKER_OPTIONS = {
     "gate_master_ability",
+    "skip_to_dark_mind_eye",
     "random_starting_abilities",
     "retain_ability_on_hit",
     "damage_link",

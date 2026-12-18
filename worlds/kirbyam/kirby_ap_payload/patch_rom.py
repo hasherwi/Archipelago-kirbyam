@@ -3349,6 +3349,11 @@ def apply_color_extension(
     if (resolve_elf_symbol_address(elf_path, "gApPlayerPaletteTable") != player_pal_addr
             or extension[player_pal_off:player_pal_off + 16] != b"APPLP01\x00" + bytes(8)):
         raise SystemExit("Error: missing versioned Player Palette table marker")
+    eye_skip_addr = slots["dark_mind_eye_skip_config"]
+    eye_skip_off = eye_skip_addr - ext_addr
+    if (resolve_elf_symbol_address(elf_path, "gApDarkMindEyeSkipConfig") != eye_skip_addr
+            or extension[eye_skip_off:eye_skip_off + 4] != (0x444D4500).to_bytes(4, "little")):
+        raise SystemExit("Error: missing versioned Dark Mind Eye skip config marker")
     writes = module.build_color_extension_writes(
         rom, extension,
         resolve_elf_symbol_address(elf_path, "ap_color_sprite_palette"),

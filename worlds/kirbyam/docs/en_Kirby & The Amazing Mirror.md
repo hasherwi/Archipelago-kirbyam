@@ -76,6 +76,7 @@ Use exact item/location names from this world—or item groups such as `Abilitie
 - Optional settings to control Kirby's starting health value and the maximum health value with vitality counters.
 - If area keys are enabled, and you don't have the area key for an area the warp star that will take you to a locked area will not spawn and any mirrors that will take you to that area will have boards placed over them and be unusable.
 - Cutscenes for the big switches are completely removed.
+- An optional `skip_to_dark_mind_eye` setting under *Goal Options* lets Central Circle's Dimension Mirror Warp Star skip straight to the Dark Mind Eye Phase fight (while still preserving 100% completion room-visit credit once you reach the shooter finale).
 - There's an optional setting to control enemy health values, this can result in enemies having more or less health than what the vanilla game would normally give them.
 - Various custom sprites have been added to the game by Aarcayne Art.
 - Optional Experimental Room Transition Randomization (`experimental_room_transition_randomization`) shuffles where room exits, warp stars, hub mirrors, boss doors, and fuse cannons lead (`coupled` or `uncoupled`); use `/entrances` in the connected client to view discovered transitions.
