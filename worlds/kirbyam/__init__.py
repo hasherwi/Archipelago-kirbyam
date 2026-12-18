@@ -109,10 +109,19 @@ def launch_mgba_client(*args: str) -> None:
     launch_component(main, name="KirbyAMmGBAClient", args=args)
 
 
-# Opt-in component: do not take over .apkirbyam's existing BizHawk association.
+def launch_retroarch_client(*args: str) -> None:
+    """Launch the opt-in RetroArch (mGBA core) client without claiming .apkirbyam files."""
+    from .retroarch_launcher import main
+    launch_component(main, name="KirbyAMRetroArchClient", args=args)
+
+
+# Opt-in components: do not take over .apkirbyam's existing BizHawk association.
 components.append(Component("KirbyAM mGBA Client", func=launch_mgba_client,
                             component_type=Type.CLIENT,
                             description="Connect KirbyAM through standalone mGBA."))
+components.append(Component("KirbyAM RetroArch Client", func=launch_retroarch_client,
+                            component_type=Type.CLIENT,
+                            description="Connect KirbyAM through RetroArch (mGBA core)."))
 
 
 class KirbyAmWebWorld(WebWorld):
