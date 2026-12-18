@@ -153,6 +153,25 @@ def native_progress(values: list[bytes]) -> CompletionProgress | None:
     )
 
 
-def ownership_complete(item_ids: Iterable[int]) -> bool:
+def ownership_complete(item_ids: Iterable[int], *, combined_area_keys_hub: bool = False) -> bool:
     """Return True when *item_ids* includes every Shards, Levers, and HubConnections item."""
-    return REQUIRED_ITEM_IDS.issubset(item_ids)
+    return required_completion_item_ids(combined_area_keys_hub=combined_area_keys_hub).issubset(item_ids)
+
+
+def required_completion_items(*, combined_area_keys_hub: bool = False) -> tuple[Any, ...]:
+    """Return required progression items for 100% Completion under the active pool mode."""
+    if not combined_area_keys_hub:
+        return REQUIRED_ITEMS
+    from .area_keys import COMBINED_HUB_CONNECTION_EXCLUDED_ITEM_IDS
+    from .mirror_access_data import AREA_KEY_ITEMS
+
+    kept = tuple(item for item in REQUIRED_ITEMS if item.item_id not in COMBINED_HUB_CONNECTION_EXCLUDED_ITEM_IDS)
+    combined_keys = tuple(AREA_KEY_ITEMS[area_id] for area_id in sorted(AREA_KEY_ITEMS) if area_id >= 2)
+    return kept + combined_keys
+
+
+def required_completion_item_ids(*, combined_area_keys_hub: bool = False) -> frozenset[int]:
+    """Return item IDs required for 100% Completion under the active pool mode."""
+    if not combined_area_keys_hub:
+        return REQUIRED_ITEM_IDS
+    return frozenset(item.item_id for item in required_completion_items(combined_area_keys_hub=True))

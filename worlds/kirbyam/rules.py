@@ -42,7 +42,7 @@ from .goal_reporting_data import (
 )
 from .groups import resolve_item_group
 from .options import Goal, require_supported_goal
-from .completion import PHYSICAL_KEYS, REQUIRED_ITEMS, ROOM_REGIONS
+from .completion import PHYSICAL_KEYS, ROOM_REGIONS, required_completion_items
 from .traversal import CAPABILITY_ABILITIES
 
 if TYPE_CHECKING:
@@ -263,7 +263,13 @@ def normal_movement_satisfies_requirement(requirement) -> bool:
     return False
 
 
-def evaluate_room_logic_requirement(requirement, state: CollectionState, player: int) -> bool:
+def evaluate_room_logic_requirement(
+    requirement,
+    state: CollectionState,
+    player: int,
+    *,
+    combine_area_keys_hub: bool = False,
+) -> bool:
     """Evaluate the compact condition values used by room exits and locations.
 
     Normal movement needs no Copy Ability acquisition. Other ability-related
@@ -271,6 +277,8 @@ def evaluate_room_logic_requirement(requirement, state: CollectionState, player:
     until their source-backed predicates are finalized. Every lever token
     requires its matching Lever Wall progression item, not a physical event.
     """
+    from .area_keys import effective_hub_connection_item_label
+
     if requirement is None:
         return True
     if isinstance(requirement, str):
@@ -286,15 +294,30 @@ def evaluate_room_logic_requirement(requirement, state: CollectionState, player:
     if isinstance(requirement, dict) and len(requirement) == 1:
         operator, operands = next(iter(requirement.items()))
         if operator == "item" and isinstance(operands, str) and operands:
-            return state.has(operands, player)
+            return state.has(
+                effective_hub_connection_item_label(operands, combined=combine_area_keys_hub),
+                player,
+            )
         if isinstance(operands, list):
             if operator == "all":
-                return all(evaluate_room_logic_requirement(item, state, player) for item in operands)
+                return all(
+                    evaluate_room_logic_requirement(
+                        item, state, player, combine_area_keys_hub=combine_area_keys_hub,
+                    )
+                    for item in operands
+                )
             if operator == "any":
                 # A declared Normal alternative must not consult an unrelated
                 # pending equipment branch just because it appears first.
-                return (normal_movement_satisfies_requirement(requirement)
-                        or any(evaluate_room_logic_requirement(item, state, player) for item in operands))
+                return (
+                    normal_movement_satisfies_requirement(requirement)
+                    or any(
+                        evaluate_room_logic_requirement(
+                            item, state, player, combine_area_keys_hub=combine_area_keys_hub,
+                        )
+                        for item in operands
+                    )
+                )
     raise TypeError(f"Invalid KirbyAM room logic requirement: {requirement!r}")
 
 
@@ -337,7 +360,14 @@ def _compile_goal_requirements(world: KirbyAmWorld, goal_value: int):
         elif kind == "dark_mind_prerequisite_event":
             compiled.append(lambda state: state.has(_DMK_DIMENSION_MIRROR_EVENT, player))
         elif kind == "completion_items":
-            compiled.append(lambda state: all(state.has(item.label, player) for item in REQUIRED_ITEMS))
+            required_items = required_completion_items(
+                combined_area_keys_hub=bool(
+                    getattr(world, "_combine_area_keys_and_hub_connections_enabled", lambda: False)()
+                )
+            )
+            compiled.append(
+                lambda state, items=required_items: all(state.has(item.label, player) for item in items)
+            )
         elif kind == "completion_rooms":
             compiled.append(lambda state: all(any(state.can_reach_region(format_region_label(region), player)
                                                   for region in regions)
@@ -486,6 +516,9 @@ def set_base_rules(world: KirbyAmWorld) -> None:  # noqa: C901
     # For overlaid surfaces, strip legacy/pending ability tokens while keeping
     # orthogonal Lever Wall and Hub Connection terms intact before add_rule.
     from .traversal_rules import matching_entrances
+    combine_area_keys_hub = bool(
+        getattr(world, "_combine_area_keys_and_hub_connections_enabled", lambda: False)()
+    )
     overlaid_surfaces = (_overlaid_surface_identities()
                          if isinstance(getattr(world, "_enemy_copy_ability_policy", None), dict)
                          else frozenset())
@@ -502,10 +535,13 @@ def set_base_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 for requirement_entrance in entrances:
                     add_rule(
                         requirement_entrance,
-                        lambda state, required=requirement: evaluate_room_logic_requirement(
-                            required,
-                            state,
-                            world.player,
+                        lambda state, required=requirement, combined=combine_area_keys_hub: (
+                            evaluate_room_logic_requirement(
+                                required,
+                                state,
+                                world.player,
+                                combine_area_keys_hub=combined,
+                            )
                         ),
                     )
                     applied_room_requirements += 1
@@ -526,10 +562,13 @@ def set_base_rules(world: KirbyAmWorld) -> None:  # noqa: C901
                 required_location = world.multiworld.get_location(location_data.label, world.player)
                 set_rule(
                     required_location,
-                    lambda state, required=requirement: evaluate_room_logic_requirement(
-                        required,
-                        state,
-                        world.player,
+                    lambda state, required=requirement, combined=combine_area_keys_hub: (
+                        evaluate_room_logic_requirement(
+                            required,
+                            state,
+                            world.player,
+                            combine_area_keys_hub=combined,
+                        )
                     ),
                 )
                 applied_room_requirements += 1

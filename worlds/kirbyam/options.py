@@ -475,6 +475,24 @@ class AreaKeys(DefaultOnToggle):
     display_name = "Area Keys"
 
 
+class CombineAreaKeysAndHubConnections(Toggle):
+    """Combine each area's Area Key with its own Central Circle Hub Connection shortcuts.
+
+    When enabled alongside Area Keys, each Area 2–9 Area Key unlocks both travel
+    into that area and its matching Hub Connection warp mirror(s) (including areas
+    with multiple shortcuts like Cabbage Cavern and Peppermint Palace, or chained
+    shortcuts reached from another area like Mustard Mountain, Carrot Castle,
+    Olive Ocean, and Radish Ruins).
+
+    Rainbow Route's four Hub Connections (and the Starting Mirror Hub Connection)
+    remain separate items because you start with Rainbow Route - Area Key. Native
+    Big Switch checks remain separate locations that still require pressing their
+    in-game switches. Inactive when Area Keys is disabled.
+    """
+    display_name = "Combine Area Keys and Hub Connections"
+    default = 0
+
+
 _OPTIONAL_ROOM_CHECK_COUNT = sum(
     location.category == LocationCategory.ROOM_SANITY and "CoreLandmark" not in location.tags
     for location in kirby_data.locations.values()
@@ -651,6 +669,8 @@ class KirbyAmOptions(PerGameCommonOptions):
 
     area_keys: AreaKeys
 
+    combine_area_keys_and_hub_connections: CombineAreaKeysAndHubConnections
+
     random_starting_mirror: RandomStartingMirror
 
     starting_kirby_color: StartingKirbyColor  # type: ignore[valid-type]
@@ -745,6 +765,7 @@ OPTION_GROUPS = [
         StartWithAllMaps,
         RandomStartingAbilities,
         AreaKeys,
+        CombineAreaKeysAndHubConnections,
         RetainAbilityOnHit,
     ]),
     OptionGroup("Kirby Health", [

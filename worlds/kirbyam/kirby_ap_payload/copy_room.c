@@ -105,6 +105,10 @@ AP_COPY_EXT uint8_t ap_progress_receive(uint32_t bit) {
     return ap_copy_room_epoch() && bit < 23u && progress_apply(1u << bit);
 }
 
+__attribute__((noinline, long_call, section(".aproomrandocode"))) uint8_t ap_progress_receive_mask(uint32_t mask) {
+    return ap_copy_room_epoch() && mask && !(mask & ~PROGRESS_BITS) && progress_apply(mask);
+}
+
 AP_COPY_EXT uint32_t ap_copy_room_owned(void) {
     return ap_copy_room_epoch() ? (RECORD[4] & AP_COPY_OWNED) : 0u;
 }

@@ -30,7 +30,12 @@ import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import BizHawkClient
 
 from . import runtime_session as runtime
-from .area_keys import AREA_KEY_AREA_ID_BY_LABEL, AREA_NAME_BY_ID
+from .area_keys import (
+    AREA_KEY_AREA_ID_BY_LABEL,
+    AREA_NAME_BY_ID,
+    combined_hub_door_mask_for_area_id,
+    combined_hub_progress_mask_for_area_id,
+)
 from .receipts import (
     ReceiptJournal, TRANSIENT_ITEM_IDS, candy_delivery_ready, receipt_key, scope_key,
 )
@@ -984,6 +989,15 @@ class KirbyAmClient(BizHawkClient):
         if not isinstance(slot_data, dict):
             return True
         return self._coerce_bool(slot_data.get("area_keys", False), False)
+
+    def _combine_area_keys_and_hub_connections_enabled(self, ctx: "BizHawkClientContext") -> bool:
+        """Return True when this slot combines Areas 2-9 Area Keys with their Hub Connections."""
+        if not self._area_keys_enabled(ctx):
+            return False
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return False
+        return self._coerce_bool(slot_data.get("combine_area_keys_and_hub_connections", False), False)
 
     def _starting_area_key_bits(self, ctx: "BizHawkClientContext") -> int:
         if not self._area_keys_enabled(ctx):
@@ -4127,6 +4141,7 @@ class KirbyAmClient(BizHawkClient):
                 self._hub_connection_unknown_mask_socket = socket
             return
 
+        combined_enabled = self._combine_area_keys_and_hub_connections_enabled(ctx)
         item_mask = 0
         for network_item in getattr(ctx, "items_received", ()):
             item_fields = self._extract_delivery_item_fields(network_item)
@@ -4135,6 +4150,10 @@ class KirbyAmClient(BizHawkClient):
             door_index = _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item_fields[0])
             if door_index is not None and 1 <= door_index <= STARTING_MIRROR_MASK_BIT:
                 item_mask |= 1 << door_index
+            elif combined_enabled:
+                area_id = _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item_fields[0])
+                if area_id is not None:
+                    item_mask |= combined_hub_door_mask_for_area_id(area_id)
 
         await runtime.write(
             ctx.bizhawk_ctx,
@@ -5597,19 +5616,22 @@ class KirbyAmClient(BizHawkClient):
         streams = getattr(ctx.bizhawk_ctx, "streams", None)
         session = self._authenticated_session_key(ctx)
         keys_enabled = self._area_keys_enabled(ctx)
+        combined_enabled = self._combine_area_keys_and_hub_connections_enabled(ctx)
         mask = 0
         try:
             for index in range(cursor):
                 item = getattr(history[index], "item", None)
                 area = _AREA_KEY_ITEM_ID_TO_AREA_ID.get(item, 0)
                 if keys_enabled and 2 <= area <= 9:
-                    bit = area - 2
+                    bits = 1 << (area - 2)
+                    if combined_enabled:
+                        bits |= combined_hub_progress_mask_for_area_id(area)
                 elif 1 <= (door := _HUB_CONNECTION_ITEM_ID_TO_DOOR_INDEX.get(item, 0)) <= 15:
-                    bit = door + 7
+                    bits = 1 << (door + 7)
                 else:
                     continue
-                if not mask & (1 << bit) and journal.acknowledged(receipt_key(history, index)):
-                    mask |= 1 << bit
+                if (mask & bits) != bits and journal.acknowledged(receipt_key(history, index)):
+                    mask |= bits
         except (OSError, sqlite3.Error, ValueError) as exc:
             self._receipt_failure(f"could not verify previously received Area Keys or Hub Connections ({exc})")
             return False
@@ -5927,7 +5949,10 @@ class KirbyAmClient(BizHawkClient):
             return
         history = tuple(ctx.items_received)
         item_ids = [fields[0] for item in history if (fields := self._extract_delivery_item_fields(item)) is not None]
-        if not ownership_complete(item_ids):
+        if not ownership_complete(
+            item_ids,
+            combined_area_keys_hub=self._combine_area_keys_and_hub_connections_enabled(ctx),
+        ):
             return
 
         def session_valid():

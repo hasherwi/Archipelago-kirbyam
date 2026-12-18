@@ -77,6 +77,7 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_statues": False,
         "room_sanity": False,
         "item_sanity": False,
+        "combine_area_keys_and_hub_connections": False,
         "experimental_room_transition_randomization": 0,
         "experimental_room_transition_hub_mirrors": False,
         "experimental_room_transition_bosses": 0,
@@ -92,6 +93,7 @@ def _emit_slot_data_for_contract_test(
         "enemy_health_multiplier",
         "room_sanity",
         "item_sanity",
+        "combine_area_keys_and_hub_connections",
     ):
         setattr(options, key, Mock(value=int(options.as_dict.return_value[key])))
     world.options = options
@@ -137,6 +139,7 @@ def _emit_slot_data_for_contract_test(
         "ability_randomization_statues",
         "room_sanity",
         "item_sanity",
+        "combine_area_keys_and_hub_connections",
         "experimental_room_transition_randomization",
         "experimental_room_transition_hub_mirrors",
         "experimental_room_transition_bosses",
