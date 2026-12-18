@@ -556,9 +556,10 @@ class EnergyLink(Toggle):
     """Enable Energy Link wired to Kirby's cell phone battery.
 
     Shares energy with your team's `EnergyLink{team}` pool (500 MJ per battery charge,
-    25% deposit tax). Automatically deposits excess battery charges above 3, automatically
-    recharges an empty battery once Phone a Friend is owned, and supports `/battery`
-    and `/energylink` client commands.
+    25% deposit tax). Automatically deposits excess battery charges above your active
+    Progressive Cell Battery capacity, automatically recharges an empty battery once at
+    least one Progressive Cell Battery is owned, and supports `/battery` and `/energylink`
+    client commands.
     """
     display_name = "Energy Link"
     default = 0

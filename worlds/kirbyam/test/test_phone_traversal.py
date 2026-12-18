@@ -253,9 +253,9 @@ def test_battery_rewards_are_useful_without_becoming_fill_progression():
 
 
 @pytest.mark.parametrize(("field", "bad_key", "tag"), [
-    ("phone_item", "Phone a Friend", "Phone"),
+    ("phone_item", "Progressive Cell Battery", "Phone"),
     ("battery_item", "Cell Phone Battery", "Battery"),
-    ("battery_item", "PHONE_A_FRIEND", "Battery"),
+    ("battery_item", "COPY_ABILITY_ROOM_ACCESS", "Battery"),
 ])
 def test_phone_data_rejects_display_names_and_wrong_item_kinds(monkeypatch, field, bad_key, tag):
     source = p.load_json_data("phone_logic.json")

@@ -40,6 +40,7 @@ def _seed_battery_contexts(
     slot: int = 0,
     task: int = 0x03004000,
     phone_owned: bool = True,
+    battery_capacity: int | None = None,
     count: int = 3,
     active: int = 1,
 ) -> tuple[int, int]:
@@ -61,11 +62,12 @@ def _seed_battery_contexts(
         AP_COPY_CONTEXT_COOKIE,
         0,
     )
+    cap_level = battery_capacity if battery_capacity is not None else (3 if phone_owned else 0)
     phone_bytes = struct.pack(
         "<IIII",
         epoch,
         slot,
-        1 if phone_owned else 0,
+        cap_level,
         AP_PHONE_CONTEXT_COOKIE,
     )
     battery_bytes = struct.pack(
@@ -417,9 +419,9 @@ async def test_manual_battery_commands_require_phone_owned(energy_link_session):
 
     # Known phone_owned=False rejects at command entry before queueing.
     assert proc._cmd_battery("deposit", "1") is False
-    assert "Phone a Friend" in proc.messages[-1]
+    assert "Progressive Cell Battery" in proc.messages[-1]
     assert proc._cmd_battery("withdraw", "1") is False
-    assert "Phone a Friend" in proc.messages[-1]
+    assert "Progressive Cell Battery" in proc.messages[-1]
     assert not client._session.energy_link_manual_commands
 
     # Even if queued before phone ownership was observed, gameplay execution refuses safely.
@@ -429,13 +431,13 @@ async def test_manual_battery_commands_require_phone_owned(energy_link_session):
     await client.game_watcher(ctx)
     assert int.from_bytes(box.memory[battery_addr][12:16], "little") == 1
     assert not _sent_packets(ctx, "Set")
-    assert any("Phone a Friend" in call.args[1] for call in display.await_args_list)
+    assert any("Progressive Cell Battery" in call.args[1] for call in display.await_args_list)
 
     display.reset_mock()
     await client.game_watcher(ctx)
     assert int.from_bytes(box.memory[battery_addr][12:16], "little") == 1
     assert not _sent_packets(ctx, "Set")
-    assert any("Phone a Friend" in call.args[1] for call in display.await_args_list)
+    assert any("Progressive Cell Battery" in call.args[1] for call in display.await_args_list)
 
 
 @pytest.mark.asyncio

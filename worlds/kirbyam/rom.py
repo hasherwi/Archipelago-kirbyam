@@ -96,6 +96,7 @@ from .rom_profile import (
     load_rom_profile_by_md5,
     supported_rom_md5s,
 )
+from .battery_capacity import BATTERY_CAPACITY_CONFIG_ALWAYS_ON
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 if TYPE_CHECKING:
@@ -401,6 +402,11 @@ _BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
         expected=REWARD_ART_CONFIG_EMPTY,
         error_message="Location reward art config missing from base patch; rebuild the base patch",
     ),
+    "battery_capacity": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("battery_capacity_config"),
+        expected=BATTERY_CAPACITY_CONFIG_ALWAYS_ON,
+        error_message="Progressive Cell Battery config marker missing from base patch; rebuild the base patch",
+    ),
 }
 
 
@@ -540,6 +546,11 @@ class KirbyAmPatchExtension(APPatchExtension):
         return rom
 
     @staticmethod
+    def validate_battery_capacity_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Progressive Cell Battery ABI."""
+        return _validate_base_abi(rom, "battery_capacity")
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
@@ -664,6 +675,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_area_boss_goal_base", []),
         ("validate_item_sanity_base", []),
         ("validate_room_rando_base", []),
+        ("validate_battery_capacity_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),

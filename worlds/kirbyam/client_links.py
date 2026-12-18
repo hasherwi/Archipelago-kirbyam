@@ -235,6 +235,7 @@ class BatteryContextSnapshot:
     epoch: int
     task: int
     phone_owned: bool
+    battery_capacity: int
     count: int
     battery_proxy: int
 
@@ -276,7 +277,7 @@ def decode_battery_context_snapshot(
         phone_cookie != AP_PHONE_CONTEXT_COOKIE
         or phone_epoch != copy_epoch
         or phone_slot != copy_slot
-        or phone_owned not in (0, 1)
+        or phone_owned not in (0, 1, 2, 3)
     ):
         return None
 
@@ -294,7 +295,8 @@ def decode_battery_context_snapshot(
     return BatteryContextSnapshot(
         epoch=copy_epoch,
         task=copy_task,
-        phone_owned=bool(phone_owned),
+        phone_owned=phone_owned >= 1,
+        battery_capacity=phone_owned,
         count=bat_count,
         battery_proxy=battery_proxy_raw[0],
     )

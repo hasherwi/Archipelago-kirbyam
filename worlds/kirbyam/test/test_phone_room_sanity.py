@@ -87,11 +87,11 @@ def test_full_room_sanity_generation_accessibility_and_phone_placement(tmp_path,
     assert not mw.get_unfilled_locations()
     assert mw.can_beat_game() and mw.fulfills_accessibility()
     phones = [loc for loc in mw.get_filled_locations() if loc.item and loc.item.code == PHONE_ITEM_ID]
-    assert len(phones) == 1
+    assert len(phones) == 3
     state = mw.get_all_state()
-    while state.has('Phone a Friend', 1):
+    while state.has('Progressive Cell Battery', 1):
         state.remove(phones[0].item)
-    assert phones[0].can_reach(state)
+    assert any(loc.can_reach(state) for loc in phones)
     assert state.can_reach_region(SOURCE_REGION, 1)
     assert state.can_reach_region(MAIN, 1)
     chalk = next(loc for loc in mw.get_locations(1) if loc.address == 3960513)

@@ -106,6 +106,8 @@ SECTIONS
     KEEP(*(.aproomrandocode))
     KEEP(*(.aproomrandodata))
     ap_room_rando_code_end = .;
+    . = AP_EXT_BATTERY_CAPACITY_CONFIG_OFF;
+    KEEP(*(.apbatterycapconfig))
   }
 }
 
@@ -121,10 +123,11 @@ ASSERT(gApItemSanityConfig == AP_EXT_ITEM_SANITY_CONFIG_ADDR, "Item sanity confi
 ASSERT(gApCandy912Fuse == AP_EXT_CANDY912_CONFIG_ADDR, "Candy 9-12 fuse config address changed")
 ASSERT(gApRetainAbilityConfig == AP_EXT_RETAIN_ABILITY_CONFIG_ADDR, "Retain Ability config address changed")
 ASSERT(gApAreaBossGoalConfig == AP_EXT_AREA_BOSS_GOAL_CONFIG_ADDR, "Area Boss goal config address changed")
-ASSERT(ap_room_rando_code_end <= AP_EXTENSION_ADDR + AP_EXTENSION_LIMIT, "Room rando code exceeds extension limit")
+ASSERT(ap_room_rando_code_end <= AP_EXT_BATTERY_CAPACITY_CONFIG_ADDR, "v1.1 extension code overlaps battery capacity config")
 ASSERT(gApRewardArtConfig == AP_EXT_REWARD_ART_CONFIG_ADDR, "Reward art config address changed")
 ASSERT(ap_extension_tail_end <= AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Extension tail code overlaps room rando config")
 ASSERT(gApRoomRandoConfig == AP_EXT_ROOM_RANDO_CONFIG_ADDR, "Room rando config address changed")
+ASSERT(gApBatteryCapacityConfig == AP_EXT_BATTERY_CAPACITY_CONFIG_ADDR, "Battery capacity config address changed")
 ASSERT(gApVisitRoomArtConfig == AP_EXT_VISIT_ROOM_ART_CONFIG_ADDR, "Room visit config address changed")
 ASSERT(gApSleepInfo == AP_EXT_SLEEP_INFO_ADDR, "Sleep marker address changed")
 ASSERT(gApRandomTeleportInfo == AP_EXT_RANDOM_TELEPORT_INFO_ADDR, "Random Teleport marker address changed")

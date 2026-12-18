@@ -439,8 +439,10 @@ def test_historical_ci_fuzz_1_placement_strands_before_room16_gate(
     import json
     from .support.check_accessibility import audit_local_checks
     from .support.gsheet_playtest_history import omit_expanded_central_master_routes
+    from .support.phone_activation_history import use_legacy_single_phone_pool_count
 
     omit_expanded_central_master_routes(monkeypatch)
+    use_legacy_single_phone_pool_count(monkeypatch)
 
     expected = json.loads((FIXTURES / "1-expected.json").read_text())
     assert expected["master719_stranded_checks"] == sorted([

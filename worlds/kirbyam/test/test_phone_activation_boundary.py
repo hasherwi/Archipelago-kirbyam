@@ -17,9 +17,11 @@ from ..data import data
 from ..enemy_ability_data import GATEABLE_ENEMY_COPY_ABILITIES
 from ..traversal import CAPABILITY_ABILITIES
 from ..traversal_data import compile_room_graph, graph_items, load_room_traversal
-from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_ROM_OFFSET
+from ..rom_profile import DEFAULT_ROM_PROFILE
 from ..options import AbilityRandomizationMode
-from ..phone_protocol import PHONE_CONFIG_OFFSET, PHONE_ITEM_ID, PHONE_MARKER, PHONE_ENABLED_CONFIG, validate_phone_pairing
+from ..phone_protocol import (
+    PHONE_CONFIG_OFFSET, PHONE_ENABLED_CONFIG, PHONE_ITEM_ID, PHONE_MARKER, validate_phone_pairing,
+)
 from ..rom import KirbyAmPatchExtension, KirbyAmProcedurePatch, write_tokens
 
 
@@ -29,9 +31,11 @@ DISABLED_PHONE_CONFIG = PHONE_MARKER + bytes(4)
 @pytest.fixture(scope="module")
 def synthetic_post_base() -> bytes:
     """Share immutable synthetic bytes, never a ROM or a BSDIFF reconstruction."""
-    # The adjacent 36-byte enemy-source config is the last current token write.
-    # Cover its full range so apply_tokens cannot append an out-of-range write.
-    buffer = bytearray(ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36)
+    # Cover the full declared ROM extension window so valid seed token writes
+    # stay in-bounds while any out-of-range write still trips the length guard.
+    buffer = bytearray(
+        DEFAULT_ROM_PROFILE.linker.extension_offset + DEFAULT_ROM_PROFILE.linker.extension_limit
+    )
     buffer[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12] = DISABLED_PHONE_CONFIG
     return bytes(buffer)
 
@@ -44,7 +48,7 @@ def _assert_phone_enabled(
     assert len(patched) == len(synthetic_post_base)
     config = patched[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12]
     assert config == PHONE_ENABLED_CONFIG
-    assert validate_phone_pairing(slot_data, config) == 1
+    assert validate_phone_pairing(slot_data, config) == 2
 
 
 @pytest.mark.parametrize("ability_gating", [0, 1])
@@ -74,14 +78,16 @@ def test_all_supported_profiles_generate_phone(
             if item.name.endswith(" Ability")] == []
     assert tuple(slot_data["ability_gateable_abilities"]) == (
         GATEABLE_ENEMY_COPY_ABILITIES if ability_gating else ())
-    assert world.item_name_to_id["Phone a Friend"] == PHONE_ITEM_ID
+    assert world.item_name_to_id["Progressive Cell Battery"] == PHONE_ITEM_ID
     assert slot_data["starting_phone_access"] is False
+    assert slot_data["starting_battery_capacity"] == 0
     assert "phone_progression" not in slot_data
-    assert "Phone a Friend" in slot_data["unique_items"]
+    assert "Progressive Cell Battery" not in slot_data["unique_items"]
+    assert "Phone a Friend" not in slot_data["unique_items"]
     assert all(item.code != PHONE_ITEM_ID for item in multiworld.precollected_items[1])
-    assert data.items[PHONE_ITEM_ID].label == "Phone a Friend"
-    assert sum(item.code == PHONE_ITEM_ID for item in multiworld.itempool) == 1
-    assert slot_data["phone_protocol_version"] == 1
+    assert data.items[PHONE_ITEM_ID].label == "Progressive Cell Battery"
+    assert sum(item.code == PHONE_ITEM_ID for item in multiworld.itempool) == 3
+    assert slot_data["phone_protocol_version"] == 2
     assert len(multiworld.itempool) == len(multiworld.get_unfilled_locations())
 
     patch = KirbyAmProcedurePatch()
@@ -115,7 +121,8 @@ def test_base_catalog_has_no_generic_phone_helper_provider_or_requirement() -> N
     """Keep helper observations out of active source-aware progression logic."""
     assert not any("phone" in capability.lower() or "helper" in capability.lower()
                    for capability in CAPABILITY_ABILITIES)
-    assert all("Phone a Friend" not in abilities for abilities in CAPABILITY_ABILITIES.values())
+    assert all("Phone a Friend" not in abilities and "Progressive Cell Battery" not in abilities
+               for abilities in CAPABILITY_ABILITIES.values())
     targets, sources, parts = load_room_traversal({
         name: {"traversal": region.traversal} for name, region in data.regions.items()
     })
@@ -125,4 +132,6 @@ def test_base_catalog_has_no_generic_phone_helper_provider_or_requirement() -> N
         for name, definition in target["graphs"].items():
             graph = compile_room_graph(definition, sources, area_keys=True, graph_parts=parts,
                                        advanced=name in target.get("advanced_graphs", ()))
-            assert "Phone a Friend" not in graph_items(graph), target["id"]
+            items = graph_items(graph)
+            assert "Phone a Friend" not in items, target["id"]
+            assert "Progressive Cell Battery" not in items, target["id"]

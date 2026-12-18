@@ -212,9 +212,11 @@ def test_minimal_fill_avoids_reproduced_progression_cycles(caplog, monkeypatch, 
     from ..generation_logging import GENERATION_DIAGNOSTIC
     from .support.gsheet_playtest_history import omit_expanded_central_master_routes
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+    from .support.phone_activation_history import use_legacy_single_phone_pool_count
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     omit_expanded_central_master_routes(monkeypatch)
+    use_legacy_single_phone_pool_count(monkeypatch)
 
     fixtures = Path(__file__).with_name("data") / "minimal_fill_replays.yaml"
     replay = yaml.safe_load(fixtures.read_text(encoding="utf-8"))[case]
@@ -294,9 +296,11 @@ def test_dark_mind_minimal_fills_optional_branches(tmp_path, monkeypatch, case, 
     from ..options import Goal
     from .support.gsheet_playtest_history import omit_expanded_central_master_routes
     from .support.integration_generation import generate_archive_from_fixture, load_multidata_from_archive
+    from .support.phone_activation_history import use_legacy_single_phone_pool_count
     from .test_standard_carry_seed_replay import _rebuild_filled_archive, _swept_state
 
     omit_expanded_central_master_routes(monkeypatch)
+    use_legacy_single_phone_pool_count(monkeypatch)
 
     fixtures = Path(__file__).with_name("data") / "minimal_fill_replays.yaml"
     replay = yaml.safe_load(fixtures.read_text(encoding="utf-8"))[case]

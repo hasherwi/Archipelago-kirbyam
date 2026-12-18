@@ -13,9 +13,10 @@ from .copy_room_protocol import (
 )
 from .rom_profile import DEFAULT_ROM_PROFILE
 
-PHONE_ITEM_ID = data.item_key_to_id["PHONE_A_FRIEND"]
+PHONE_ITEM_ID = data.item_key_to_id["PROGRESSIVE_CELL_BATTERY"]
 PHONE_ITEM_LABEL = data.items[PHONE_ITEM_ID].label
-PHONE_PROTOCOL_VERSION = 1
+PHONE_PROTOCOL_VERSION = 2
+PHONE_MAX_BATTERY_CAPACITY = 3
 PHONE_CONFIG_OFFSET = DEFAULT_ROM_PROFILE.extension_offset("phone_config")
 PHONE_CONFIG_BUS_ADDRESS = DEFAULT_ROM_PROFILE.extension_addr("phone_config")
 PHONE_MARKER = b"APPHN01\0"
@@ -53,8 +54,22 @@ def validate_phone_pairing(slot: dict[str, Any], config: bytes) -> int:
     return version
 
 
+def _resolved_starting_battery_level(slot: dict[str, Any]) -> int:
+    owned = slot.get("starting_phone_access", False)
+    if type(owned) is not bool:
+        raise ValueError("invalid starting Phone ownership")
+    if "starting_battery_capacity" in slot:
+        raw_cap = slot["starting_battery_capacity"]
+        if type(raw_cap) is not int or not 0 <= raw_cap <= PHONE_MAX_BATTERY_CAPACITY:
+            raise ValueError("invalid starting battery capacity")
+        if (raw_cap >= 1) != owned:
+            raise ValueError("inconsistent starting Phone ownership")
+        return raw_cap
+    return 1 if owned else 0
+
+
 async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -> bool:
-    """Grant only after complete history, ROM identity and native-file fencing."""
+    """Grant Phone and Progressive Cell Battery capacity only after complete history, ROM identity, and fencing."""
     slot = getattr(ctx, "slot_data", {})
     if not history_ready(ctx):
         return False
@@ -66,13 +81,14 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
     grant_config = {key: slot.get(key, missing) for key in (
         "phone_protocol_version", "copy_ability_room_protocol_version",
         "shared_save_protocol_version", "starting_phone_access",
+        "starting_battery_capacity",
     )}
     session = _session(ctx)
     items = tuple(ctx.items_received)
-    owned = slot.get("starting_phone_access", False)
-    if type(owned) is not bool:
-        raise ValueError("invalid starting Phone ownership")
-    if not owned and not any(getattr(item, "item", None) == PHONE_ITEM_ID for item in items):
+    starting_cap = _resolved_starting_battery_level(slot)
+    received_count = sum(1 for item in items if getattr(item, "item", None) == PHONE_ITEM_ID)
+    target_level = min(PHONE_MAX_BATTERY_CAPACITY, max(starting_cap, received_count))
+    if target_level <= 0:
         return False
     try:
         auth = base64.b64decode(ctx.auth, validate=True)
@@ -98,12 +114,12 @@ async def sync_phone_ownership(ctx: Any, history_ready: Callable[[Any], bool]) -
     snapshot = decode_copy_room_snapshot(bytes(raw[0]), bytes(fence[0]))
     epoch, native_slot, saved, cookie = (int.from_bytes(raw[1][i:i + 4], "little") for i in range(0, 16, 4))
     if (snapshot is None or epoch != snapshot.epoch or native_slot != snapshot.slot
-            or saved not in (0, 1) or cookie != PHONE_COOKIE):
+            or saved not in (0, 1, 2, 3) or cookie != PHONE_COOKIE):
         return False
-    if saved:
+    if saved >= target_level:
         return True
     return bool(await runtime.guarded_write(ctx.bizhawk_ctx, [  # type: ignore[no-untyped-call]
-        (PHONE_REQUEST_ADDRESS + 4, (1).to_bytes(4, "little"), "System Bus"),
+        (PHONE_REQUEST_ADDRESS + 4, target_level.to_bytes(4, "little"), "System Bus"),
         (PHONE_REQUEST_ADDRESS, epoch.to_bytes(4, "little"), "System Bus"),
     ], [
         (COPY_ROOM_CONTEXT_ADDRESS, bytes(fence[0]), "System Bus"),

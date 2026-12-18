@@ -33,42 +33,62 @@ def test_actual_live_counter_boundaries_and_context(tmp_path):
 #include <assert.h>
 #include <stdint.h>
 #include "battery.h"
-static uint32_t epoch=1, owned;
+static uint32_t epoch=1, cap=0, fail_set=0;
 uint32_t ap_copy_room_epoch(void) { return epoch; }
-uint32_t ap_phone_owned(void) { return owned; }
+uint32_t ap_phone_owned(void) { return cap >= 1u ? 1u : 0u; }
+uint32_t ap_battery_upgrades_owned(void) { return cap; }
+uint8_t ap_battery_set_upgrades(uint32_t u) {
+    if (fail_set) return 0u;
+    if (u > 3u) u = 3u;
+    if (u > cap) cap = u;
+    return 1u;
+}
 ''' + (payload / "battery.c").read_text() + r'''
 int main(void) {
  assert(mmap((void*)0x02000000,0x40000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
- assert(mmap((void*)0x09000000,0x10000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
+ assert(mmap((void*)0x09000000,0x20000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)!=(void*)-1);
  *(uint8_t*)0x0203AD30=1; *(uint32_t*)0x0900FFD0=1; AP_COPY_CONTEXT->task=0x03001000; AP_COPY_CONTEXT->epoch=epoch;
+ /* Tutorial room (803..805) preserves vanilla 3 bars even with cap=0. */
+ *(uint16_t*)(LOCAL_KIRBY + 0x60u) = 803u;
  ap_battery_start(); assert(BATCTX->count==3 && *(uint8_t*)LOCAL_BYTE==3);
- assert(ap_battery_visible(LOCAL_BYTE)==0); assert(ap_battery_grant(LOCAL_KIRBY));
- assert(BATCTX->count==4 && ap_battery_visible(LOCAL_BYTE)==0);
- owned=1; assert(ap_battery_visible(LOCAL_BYTE)==4 && BATCTX->count==4);
- owned=0; epoch=0; assert(ap_battery_visible(LOCAL_BYTE)==4 && !BATCTX->active);
- epoch=1; ap_battery_start(); assert(ap_battery_visible(LOCAL_BYTE)==0);
- owned=1;
- uint32_t values[]={0,1,2,3,4,254,255,256,UINT32_MAX};
- for(unsigned i=0;i<sizeof(values)/sizeof(*values);i++) {
-   uint32_t n=values[i]; BATCTX->count=n; *(uint8_t*)LOCAL_BYTE=ap_battery_proxy(n);
-   uint32_t success=ap_battery_grant(LOCAL_KIRBY);
-   assert(success==(n!=UINT32_MAX)); assert(BATCTX->count==(n==UINT32_MAX?n:n+1));
-   assert(*(uint8_t*)LOCAL_BYTE==ap_battery_proxy(BATCTX->count));
-   ap_battery_native(LOCAL_BYTE,AP_BATTERY_DRAIN); assert(BATCTX->count==0);
-   ap_battery_native(LOCAL_BYTE,AP_BATTERY_SET1); assert(BATCTX->count==1);
-   ap_battery_native(LOCAL_BYTE,AP_BATTERY_SET3); assert(BATCTX->count==3);
-   ap_battery_native(LOCAL_BYTE,AP_BATTERY_PICKUP); assert(BATCTX->count==3);
+ assert(ap_battery_visible(LOCAL_BYTE)==3);
+ ap_battery_native(LOCAL_BYTE, AP_BATTERY_SPEND); assert(BATCTX->count==2);
+ ap_battery_native(LOCAL_BYTE, AP_BATTERY_SET3); assert(BATCTX->count==3);
+
+ /* Outside tutorial, cap=0 starts at 0 and keeps PICKUP/SET3/GRANT/SET1/visible at 0. */
+ *(uint16_t*)(LOCAL_KIRBY + 0x60u) = 801u;
+ ap_battery_start(); assert(BATCTX->count==0 && *(uint8_t*)LOCAL_BYTE==0 && ap_battery_visible(LOCAL_BYTE)==0);
+ ap_battery_native(LOCAL_BYTE, AP_BATTERY_SET3); assert(BATCTX->count==0);
+ ap_battery_native(LOCAL_BYTE, AP_BATTERY_SET1); assert(BATCTX->count==0);
+ ap_battery_native(LOCAL_BYTE, AP_BATTERY_PICKUP); assert(BATCTX->count==0);
+ assert(ap_battery_grant(LOCAL_KIRBY) && BATCTX->count==0);
+
+ /* Failed save in ap_battery_sync_level leaves cap and live count untouched. */
+ fail_set = 1u;
+ assert(!ap_battery_sync_level(1u));
+ assert(cap == 0u && BATCTX->count == 0u);
+ fail_set = 0u;
+
+ /* Test capacities 1, 2, 3 outside tutorial, sync_level progression, and downgrade/clamp. */
+ for (uint32_t level = 1u; level <= 3u; level++) {
+   assert(ap_battery_sync_level(level));
+   assert(cap == level && BATCTX->count == level && ap_battery_visible(LOCAL_BYTE) == level);
+   ap_battery_native(LOCAL_BYTE, AP_BATTERY_DRAIN); assert(BATCTX->count == 0);
+   ap_battery_native(LOCAL_BYTE, AP_BATTERY_SET1); assert(BATCTX->count == 1);
+   ap_battery_native(LOCAL_BYTE, AP_BATTERY_SET3); assert(BATCTX->count == level);
+   ap_battery_native(LOCAL_BYTE, AP_BATTERY_PICKUP); assert(BATCTX->count == level);
+   assert(ap_battery_grant(LOCAL_KIRBY) && BATCTX->count == level);
+   ap_battery_native(LOCAL_BYTE, AP_BATTERY_SPEND); assert(BATCTX->count == level - 1u);
+   assert(ap_battery_grant(LOCAL_KIRBY) && BATCTX->count == level);
  }
- BATCTX->count=257; *(uint8_t*)LOCAL_BYTE=255;
- for(unsigned n=256;n>=254;n--) {ap_battery_native(LOCAL_BYTE,AP_BATTERY_SPEND);assert(BATCTX->count==n);assert(*(uint8_t*)LOCAL_BYTE==ap_battery_proxy(n));}
- ap_battery_native(LOCAL_BYTE,AP_BATTERY_SET1); assert(BATCTX->count==254);
- for(unsigned n=0;n<256;n++) { *(uint8_t*)LOCAL_BYTE=n; owned=0;assert(ap_battery_visible(LOCAL_BYTE)==0);owned=1;assert(ap_battery_visible(LOCAL_BYTE)==n); }
- BATCTX->count=300; *(uint8_t*)(LOCAL_BYTE+0x1A8)=2;
+ /* Non-local Kirby stays vanilla 3 bars. */
+ BATCTX->count=2u; *(uint8_t*)(LOCAL_BYTE+0x1A8)=2;
  ap_battery_native(LOCAL_BYTE+0x1A8,AP_BATTERY_PICKUP);
- assert(BATCTX->count==300 && *(uint8_t*)(LOCAL_BYTE+0x1A8)==3);
+ assert(BATCTX->count==2u && *(uint8_t*)(LOCAL_BYTE+0x1A8)==3);
+ /* Mismatched epoch/task or disabled phone falls back cleanly. */
  epoch=2; assert(!ap_battery_grant(LOCAL_KIRBY) && !BATCTX->active);
  AP_COPY_CONTEXT->epoch=epoch; ap_battery_start(); assert(BATCTX->count==3);
- BATCTX->count=999; AP_COPY_CONTEXT->task++; assert(!ap_battery_grant(LOCAL_KIRBY));
+ AP_COPY_CONTEXT->task++; assert(!ap_battery_grant(LOCAL_KIRBY));
  ap_battery_start(); epoch=0; assert(!ap_battery_grant(LOCAL_KIRBY));
  *(uint32_t*)0x0900FFD0=0; *(uint8_t*)LOCAL_BYTE=3;
  assert(ap_battery_grant(LOCAL_KIRBY) && *(uint8_t*)LOCAL_BYTE==3);
@@ -77,5 +97,11 @@ int main(void) {
 '''
     c = tmp_path / "battery.c"; c.write_text(source)
     exe = tmp_path / "battery"
-    subprocess.run(["cc", "-std=c11", "-Wno-attributes", "-I", str(payload), str(c), "-o", str(exe)], check=True)
+    subprocess.run([
+        "cc", "-std=c11", "-Wno-attributes",
+        "-Werror=return-type", "-Werror=implicit-function-declaration",
+        "-Werror=implicit-int", "-Werror=int-conversion",
+        "-Werror=incompatible-pointer-types",
+        "-I", str(payload), str(c), "-o", str(exe),
+    ], check=True)
     subprocess.run([str(exe)], check=True, timeout=5)

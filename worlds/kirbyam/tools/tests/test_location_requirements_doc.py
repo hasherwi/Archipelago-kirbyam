@@ -210,10 +210,10 @@ class TestLocationRequirementsDoc(unittest.TestCase):
         self.assertEqual(yellow.standard_sets, yellow.advanced_sets)
 
         goal2 = self.by_name["Moonlight Mansion Goal Room 2 - Small Chest #2"]
-        self.assertTrue(all("Phone a Friend" in s for s in goal2.standard_sets))
+        self.assertTrue(all("Progressive Cell Battery" in s for s in goal2.standard_sets))
         self.assertTrue(any(
             {"Copy Ability Room", "Hammer Ability", "Rainbow Route East - Hub Connection"} <= s
-            and "Phone a Friend" not in s
+            and "Progressive Cell Battery" not in s
             for s in goal2.advanced_sets
         ))
 

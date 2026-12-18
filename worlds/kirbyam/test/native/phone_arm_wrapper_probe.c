@@ -106,7 +106,7 @@ static void run(struct mCore *core, uint32_t predicate, uint32_t blocked,
 int main(int argc, char **argv) {
     assert(argc == 2);
     uint32_t predicate = strtoul(argv[1], NULL, 0);
-    size_t size = 0x1010000;
+    size_t size = 0x1020000;
     unsigned char *rom = malloc(size);
     assert(rom && fread(rom, 1, size, stdin) == size);
     struct mCore *core = GBACoreCreate();

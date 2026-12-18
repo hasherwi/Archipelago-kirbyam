@@ -197,6 +197,20 @@ def validate_seed_start_contract(slot_data: Mapping[str, object],
     actual = slot_data.get("starting_area_key_bitfield")
     if type(actual) is not int or actual != expected:
         raise ValueError("Invalid Kirby starting Area Keys: slot mask must match the starting inventory.")
+    from .battery_capacity import BATTERY_CAPACITY_MAX, PROGRESSIVE_CELL_BATTERY_ITEM_LABEL
+    raw_phone_count = inventory.get(PROGRESSIVE_CELL_BATTERY_ITEM_LABEL, 0)
+    if type(raw_phone_count) is not int or raw_phone_count < 0:
+        raise ValueError("Invalid Kirby starting Progressive Cell Battery count.")
+    expected_cap = min(BATTERY_CAPACITY_MAX, raw_phone_count)
+    actual_access = slot_data.get("starting_phone_access")
+    if type(actual_access) is not bool or actual_access != (expected_cap >= 1):
+        raise ValueError("Invalid Kirby starting Phone access: slot flag must match the starting inventory.")
+    if "starting_battery_capacity" in slot_data:
+        actual_cap = slot_data.get("starting_battery_capacity")
+        if type(actual_cap) is not int or actual_cap != expected_cap:
+            raise ValueError(
+                "Invalid Kirby starting battery capacity: slot value must match the starting inventory."
+            )
 
 
 def validate_tracker_data(slot_data: dict[str, Any]) -> dict[str, Any]:

@@ -58,25 +58,29 @@ def test_actual_pool_slot_and_tokens(ability_gating: bool, area_keys: bool) -> N
     })
     world = multiworld.worlds[1]
     phone_items = [item for item in multiworld.itempool if item.code == PHONE_ITEM_ID]
-    assert len(phone_items) == 1 and phone_items[0].advancement
+    assert len(phone_items) == 3 and all(item.advancement for item in phone_items)
     assert len(multiworld.itempool) == len(multiworld.get_unfilled_locations())
     slot = world.fill_slot_data()
     assert "phone_progression" not in slot
-    assert "Phone a Friend" in slot["unique_items"]
-    assert slot["phone_protocol_version"] == 1
+    assert "Progressive Cell Battery" not in slot["unique_items"]
+    assert "Phone a Friend" not in slot["unique_items"]
+    assert slot["phone_protocol_version"] == 2
     assert slot["starting_phone_access"] is False
+    assert slot["starting_battery_capacity"] == 0
     patch = KirbyAmProcedurePatch()
     write_tokens(world, patch)
     assert patch.get_file(PHONE_CONFIG_FILE) == PHONE_ENABLED_CONFIG
-    from ..enemy_ability_runtime_patch import ENEMY_SOURCE_CONFIG_ROM_OFFSET
-    raw = bytearray(ENEMY_SOURCE_CONFIG_ROM_OFFSET + 36)
+    from ..rom_profile import DEFAULT_ROM_PROFILE
+    raw = bytearray(
+        DEFAULT_ROM_PROFILE.linker.extension_offset + DEFAULT_ROM_PROFILE.linker.extension_limit
+    )
     raw[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12] = PHONE_DISABLED_CONFIG
     KirbyAmPatchExtension.validate_production_phone_disabled(patch, bytes(raw))
     result = APPatchExtension.apply_tokens(patch, bytes(raw), "token_data.bin")
     assert KirbyAmPatchExtension.validate_phone_seed_config(patch, result) is result
     config = result[PHONE_CONFIG_OFFSET:PHONE_CONFIG_OFFSET + 12]
     assert config == PHONE_ENABLED_CONFIG
-    assert validate_phone_pairing(slot, config) == 1
+    assert validate_phone_pairing(slot, config) == 2
     with pytest.raises(ValueError):
         validate_phone_pairing(slot, PHONE_DISABLED_CONFIG)
 
@@ -117,7 +121,7 @@ def test_full_generation_phone_progression(
     player.write_text(
         "name: Phone Progression\ngame: Kirby & The Amazing Mirror\nKirby & The Amazing Mirror:\n"
         "  accessibility: full\n" + profile_yaml
-        + (f"  {inventory}:\n    Phone a Friend: {count}\n" if inventory else ""))
+        + (f"  {inventory}:\n    Progressive Cell Battery: {count}\n" if inventory else ""))
     archive = generate_archive_from_fixture(player, tmp_path / "out", seed=1086)
     decoded = load_multidata_from_archive(archive)
     import io
@@ -136,18 +140,19 @@ def test_full_generation_phone_progression(
     assert not multiworld.get_unfilled_locations()
     assert multiworld.can_beat_game() and multiworld.fulfills_accessibility()
     slot = decoded["slot_data"][1]
-    assert slot["phone_protocol_version"] == 1
-    assert slot["starting_phone_access"] is (inventory is not None)
+    assert slot["phone_protocol_version"] == 2
+    assert slot["starting_phone_access"] is (count >= 1)
+    assert slot["starting_battery_capacity"] == min(3, count)
     assert decoded["precollected_items"][1].count(PHONE_ITEM_ID) == count
     phones = [loc for loc in multiworld.get_filled_locations() if loc.item and loc.item.code == PHONE_ITEM_ID]
-    assert len(phones) == 1
-    # A normal shuffled Phone must be obtainable without owning Phone already.
+    assert len(phones) == 3
+    # A normal shuffled Progressive Cell Battery must be obtainable without owning one already.
     if inventory is None:
         state = multiworld.get_all_state()
-        while state.has("Phone a Friend", 1):
+        while state.has("Progressive Cell Battery", 1):
             state.remove(phones[0].item)
-        assert not state.has("Phone a Friend", 1)
-        assert phones[0].can_reach(state)
+        assert not state.has("Progressive Cell Battery", 1)
+        assert any(loc.can_reach(state) for loc in phones)
     chalk = multiworld.get_location(data.locations["MINOR_CHEST_SPRAY_PAINT_14"].label, 1)
     assert chalk.parent_region.name == "Moonlight Mansion - Goal Room 2 (Upper Left)"
 
@@ -189,4 +194,4 @@ def test_publication_does_not_require_player_health(health: int, enemy_health: i
     patch = KirbyAmProcedurePatch()
     write_tokens(world, patch)
     assert patch.get_file(PHONE_CONFIG_FILE) == PHONE_ENABLED_CONFIG
-    assert world.fill_slot_data()["phone_protocol_version"] == 1
+    assert world.fill_slot_data()["phone_protocol_version"] == 2

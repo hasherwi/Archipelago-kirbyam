@@ -148,10 +148,11 @@ static uint8_t ap_random_starting_mirror_enabled(void) { return 0; }
 static uint8_t ap_copy_room_receive_starting_mirror(void) { abort(); }
 '''
     for name in ['AP_SLEEP_ITEM', 'AP_RANDOM_TELEPORT_ITEM', 'AP_STARTING_MIRROR_ITEM',
+                 'AP_PROGRESSIVE_CELL_BATTERY_ITEM',
                  'AP_HUB_CONNECTION_ITEM_MASK_UNINITIALIZED', 'AP_STARTING_MIRROR_ITEM_MASK',
                  'AP_RAINBOW_ROUTE_KEY_ITEM', 'AP_RAINBOW_ROUTE_KEY_BIT']:
         native_source = ((world / "kirby_ap_payload/copy_room.h").read_text()
-                         if name == 'AP_STARTING_MIRROR_ITEM' else payload)
+                         if name in ('AP_STARTING_MIRROR_ITEM', 'AP_PROGRESSIVE_CELL_BATTERY_ITEM') else payload)
         definition = re.search(r'^#define ' + name + r' +[^\n]+', native_source, re.MULTILINE)
         assert definition is not None
         source += definition.group() + '\n'

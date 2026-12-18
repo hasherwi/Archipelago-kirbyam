@@ -310,7 +310,7 @@ Kirby & The Amazing Mirror:
     - Rainbow Route Room 06 (Lower) - Small Chest
   start_inventory:
     Sword Ability: 2
-    Phone a Friend: 1
+    Progressive Cell Battery: 1
     Cell Phone Battery: 2
     Copy Ability Room: 1
     Moonlight Mansion - Hub Connection: 1
@@ -361,7 +361,7 @@ Kirby & The Amazing Mirror:
     core.set_items_received(history)
     result = core.updateTracker()
     assert slot['tracker']['precollected_items']['Sword Ability'] == 2
-    assert slot['tracker']['precollected_items']['Phone a Friend'] == 1
+    assert slot['tracker']['precollected_items']['Progressive Cell Battery'] == 1
     assert result.all_items == Counter(original.worlds[1].item_id_to_name[i.item] for i in history)
     assert result.all_items['Cell Phone Battery'] >= 2
     assert core.multiworld.completion_condition[1](result.state)
@@ -403,6 +403,8 @@ def test_phone_profile_and_ownership_roundtrip(qualified, starting_phone):
     if starting_phone:
         original.worlds[1].push_precollected(original.worlds[1].create_item(PHONE))
     slot = json.loads(json.dumps(original.worlds[1].fill_slot_data()))
+    assert slot['starting_phone_access'] is starting_phone
+    assert slot['starting_battery_capacity'] == int(starting_phone)
     rebuilt = reconstruct(slot)
     assert original.worlds[1]._phone_route_signature == rebuilt.worlds[1]._phone_route_signature
     states = []

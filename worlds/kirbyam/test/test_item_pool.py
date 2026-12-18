@@ -763,14 +763,16 @@ def test_completely_random_pool_contains_each_non_filler_item_exactly_once() -> 
     expected_non_filler_codes.discard(STARTING_MIRROR_ITEM_ID)  # Fixture has Random Starting Mirror off.
     expected_non_filler_codes.discard(data.item_key_to_id["AREA_KEY_1"])  # Always precollected, never randomized.
     expected_non_filler_codes -= set(range(3860224, 3860229))  # Default 6..10 uses four identities.
-    assert 3860501 in expected_non_filler_codes  # Phone is a standard item.
+    assert 3860501 not in expected_non_filler_codes
+    assert 3860502 in expected_non_filler_codes  # Progressive Cell Battery is always active (3 copies).
     pool_codes = [item.code for item in world.multiworld.itempool if item.code is not None]
     pool_non_filler_codes = [code for code in pool_codes
                              if "Filler" not in data.items[code].tags
                              and get_item_classification(code) != ItemClassification.trap]
 
     assert set(pool_non_filler_codes) == expected_non_filler_codes
-    assert len(pool_non_filler_codes) == len(expected_non_filler_codes)
+    assert pool_non_filler_codes.count(3860502) == 3
+    assert len(pool_non_filler_codes) == len(expected_non_filler_codes) + 2
     assert len(pool_codes) >= len(expected_non_filler_codes)
 
 
@@ -793,14 +795,16 @@ def test_vanilla_pool_contains_each_non_shard_non_filler_item_exactly_once() -> 
     expected_non_filler_codes.discard(STARTING_MIRROR_ITEM_ID)  # Fixture has Random Starting Mirror off.
     expected_non_filler_codes.discard(data.item_key_to_id["AREA_KEY_1"])  # Always precollected, never randomized.
     expected_non_filler_codes -= set(range(3860224, 3860229))  # Default 6..10 uses four identities.
-    assert 3860501 in expected_non_filler_codes  # Phone is a standard item.
+    assert 3860501 not in expected_non_filler_codes
+    assert 3860502 in expected_non_filler_codes  # Progressive Cell Battery is always active (3 copies).
     pool_codes = [item.code for item in world.multiworld.itempool if item.code is not None]
     pool_non_filler_codes = [code for code in pool_codes
                              if "Filler" not in data.items[code].tags
                              and get_item_classification(code) != ItemClassification.trap]
 
     assert set(pool_non_filler_codes) == expected_non_filler_codes
-    assert len(pool_non_filler_codes) == len(expected_non_filler_codes)
+    assert pool_non_filler_codes.count(3860502) == 3
+    assert len(pool_non_filler_codes) == len(expected_non_filler_codes) + 2
     assert shard_codes.isdisjoint(set(pool_codes)), "Vanilla shard mode should not randomize shard items"
 
 

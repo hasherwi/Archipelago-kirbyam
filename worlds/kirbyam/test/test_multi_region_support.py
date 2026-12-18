@@ -97,7 +97,7 @@ from .support.fake_bizhawk_connector import FakeBizHawkConnector
 from .test_rom_tokens import _make_world
 
 
-def _synthetic_clean_rom(profile: RomProfile, size: int = 0x1010000) -> bytes:
+def _synthetic_clean_rom(profile: RomProfile, size: int = 0x1020000) -> bytes:
     buf = bytearray(size)
     buf[0xA0:0xAC] = profile.provenance.rom_title.encode("ascii").ljust(12, b"\0")
     buf[0xAC:0xB0] = profile.provenance.game_code.encode("ascii")
@@ -121,7 +121,7 @@ def _synthetic_clean_rom(profile: RomProfile, size: int = 0x1010000) -> bytes:
     return bytes(buf)
 
 
-def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> bytes:
+def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1020000) -> bytes:
     buf = bytearray(_synthetic_clean_rom(profile, size=size))
     buf[profile.extension_offset("phone_config"):profile.extension_offset("phone_config") + 12] = PHONE_DISABLED_CONFIG
     statue_off = profile.extension_offset("world_statue_config")
@@ -141,6 +141,9 @@ def _synthetic_post_base_rom(profile: RomProfile, size: int = 0x1010000) -> byte
     from ..room_transition_rom import ROOM_RANDO_CONFIG_OFF
     rr_off = profile.extension_offset("room_rando_config")
     buf[rr_off:rr_off + len(ROOM_RANDO_CONFIG_OFF)] = ROOM_RANDO_CONFIG_OFF
+    from ..battery_capacity import BATTERY_CAPACITY_CONFIG_ALWAYS_ON
+    bat_off = profile.extension_offset("battery_capacity_config")
+    buf[bat_off:bat_off + len(BATTERY_CAPACITY_CONFIG_ALWAYS_ON)] = BATTERY_CAPACITY_CONFIG_ALWAYS_ON
     visit_off = profile.extension_offset("visit_room_art_config")
     buf[visit_off:visit_off + 4] = ROOM_VISIT_ART_CORE_ONLY
     art_off = profile.extension_offset("reward_art_config")
