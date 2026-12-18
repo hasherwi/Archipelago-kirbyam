@@ -159,6 +159,16 @@ from .item_sanity import (
     encode_ground_item_bitfield,
 )
 from .items import ABILITY_UNLOCK_NAME_BY_ITEM_ID
+from .ability_decay import (
+    ABILITY_DECAY_DEFAULT_TIMER,
+    ABILITY_DECAY_DEFAULT_TRANSITIONS,
+    ABILITY_DECAY_MODE_OFF,
+    ABILITY_DECAY_STATE_SIZE,
+    decode_ability_decay_state,
+    format_ability_decay_countdown,
+    format_ability_decay_expired,
+    format_ability_decay_pending,
+)
 from .options import Goal
 from .area_boss_goal import (
     AREA_BOSS_GOAL_CONFIG_ROM_OFFSET,
@@ -602,6 +612,9 @@ class KirbyAmClient(BizHawkClient):
     _last_ground_item_poll_log = poll_field("last_ground_item_poll_log")
     _last_ground_item_event_nonce = poll_field("last_ground_item_event_nonce")
     _last_ground_item_synced_bytes = poll_field("last_ground_item_synced_bytes")
+    _ability_decay_last_event_counter = poll_field("ability_decay_last_event_counter")
+    _ability_decay_last_warning_key = poll_field("ability_decay_last_warning_key")
+    _ability_decay_last_pending_key = poll_field("ability_decay_last_pending_key")
     _starting_kirby_color_synced_id = poll_field("starting_kirby_color_synced_id")
     _starting_kirby_color_logged_signature = poll_field("starting_kirby_color_logged_signature")
     _starting_kirby_color_revalidate_counter = poll_field("starting_kirby_color_revalidate_counter")
@@ -2444,6 +2457,7 @@ class KirbyAmClient(BizHawkClient):
 
             await self._poll_interactive_links(ctx)
             await self._poll_kirby_color_damage_and_respawn_triggers(ctx)
+            await self._poll_ability_decay_telemetry(ctx)
 
             # Audio is best-effort and runs after delivery. A connector error
             # cannot change the receipt cursor or defer any gameplay work.
@@ -5255,6 +5269,85 @@ class KirbyAmClient(BizHawkClient):
             if not applied:
                 return
         self._color_trigger_prev_hp = hp
+
+    async def _poll_ability_decay_telemetry(self, ctx: KirbyAmBizHawkClientContext) -> None:
+        """Read Ability Decay EWRAM telemetry and dispatch countdown or expiration notices."""
+        slot_data = getattr(ctx, "slot_data", None)
+        if not isinstance(slot_data, dict):
+            return
+        decay_mode = int(slot_data.get("ability_decay_mode", ABILITY_DECAY_MODE_OFF))
+        if decay_mode == ABILITY_DECAY_MODE_OFF:
+            return
+        state_addr = self._transport_addr("ability_decay_state")
+        if state_addr is None:
+            return
+        raw_values = await runtime.read(ctx.bizhawk_ctx, [(state_addr, ABILITY_DECAY_STATE_SIZE, "System Bus")])
+        if not raw_values or len(raw_values[0]) < ABILITY_DECAY_STATE_SIZE:
+            return
+        state = decode_ability_decay_state(raw_values[0])
+        if state is None or state.mode == ABILITY_DECAY_MODE_OFF:
+            return
+        timer_seconds = int(slot_data.get("ability_decay_timer", ABILITY_DECAY_DEFAULT_TIMER))
+        transition_limit = int(slot_data.get("ability_decay_transitions", ABILITY_DECAY_DEFAULT_TRANSITIONS))
+        await self._emit_ability_decay_notice(ctx, state, timer_seconds, transition_limit)
+
+    async def _emit_ability_decay_notice(
+        self,
+        ctx: KirbyAmBizHawkClientContext,
+        state: Any,
+        timer_seconds: int,
+        transition_limit: int,
+    ) -> None:
+        """Emit deduplicated OSD and log notifications for one Ability Decay telemetry snapshot."""
+        last_counter = self._ability_decay_last_event_counter
+        if last_counter is None:
+            self._ability_decay_last_event_counter = state.decay_event_counter
+        elif state.decay_event_counter > last_counter:
+            self._ability_decay_last_event_counter = state.decay_event_counter
+            self._ability_decay_last_warning_key = None
+            self._ability_decay_last_pending_key = None
+            ability_name = _ABILITY_ID_TO_NAME.get(
+                state.last_decayed_ability, f"Ability {state.last_decayed_ability}"
+            )
+            expired_msg = format_ability_decay_expired(
+                ability_name,
+                state.last_decay_reason,
+                timer_seconds,
+                transition_limit,
+            )
+            self._log_client("info", "KirbyAM: %s", expired_msg)
+            await self._display_client_message(ctx, expired_msg)
+            return
+
+        if state.tracked_ability == 0:
+            self._ability_decay_last_warning_key = None
+            self._ability_decay_last_pending_key = None
+            return
+
+        ability_name = _ABILITY_ID_TO_NAME.get(state.tracked_ability, f"Ability {state.tracked_ability}")
+        if state.pending_strip != 0:
+            pending_key = (state.tracked_ability, state.decay_event_counter)
+            if self._ability_decay_last_pending_key != pending_key:
+                self._ability_decay_last_pending_key = pending_key
+                pending_msg = format_ability_decay_pending(ability_name)
+                self._log_client("info", "KirbyAM: %s", pending_msg)
+                await self._display_client_message(ctx, pending_msg)
+            return
+
+        self._ability_decay_last_pending_key = None
+        if state.warning_stage > 0:
+            warning_key = (state.tracked_ability, state.decay_event_counter, state.warning_stage)
+            if self._ability_decay_last_warning_key != warning_key:
+                self._ability_decay_last_warning_key = warning_key
+                countdown_msg = format_ability_decay_countdown(ability_name, state.mode, state.warning_stage)
+                if countdown_msg is not None:
+                    self._log_client("info", "KirbyAM: %s", countdown_msg)
+                    await self._display_client_message(ctx, countdown_msg)
+        elif self._ability_decay_last_warning_key is not None and (
+            self._ability_decay_last_warning_key[0] != state.tracked_ability
+            or self._ability_decay_last_warning_key[1] != state.decay_event_counter
+        ):
+            self._ability_decay_last_warning_key = None
 
     async def _poll_tutorial_color_room_transition(
         self,

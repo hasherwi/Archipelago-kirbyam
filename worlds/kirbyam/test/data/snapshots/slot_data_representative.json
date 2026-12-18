@@ -1,4 +1,7 @@
 {
+  "ability_decay_mode": 0,
+  "ability_decay_timer": 60,
+  "ability_decay_transitions": 5,
   "ability_gating": true,
   "ability_randomization_boss_spawns": true,
   "ability_randomization_minibosses": false,
@@ -9385,6 +9388,9 @@
   "starting_phone_access": false,
   "tracker": {
     "options": {
+      "ability_decay_mode": 0,
+      "ability_decay_timer": 60,
+      "ability_decay_transitions": 5,
       "ability_gating": 1,
       "ability_randomization_boss_spawns": 1,
       "ability_randomization_minibosses": 0,

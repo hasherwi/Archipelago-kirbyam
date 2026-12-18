@@ -32,6 +32,7 @@ AP_COPY_EXT void ap_goal_poll(void);
 #include "statue_logo.h"
 #include "ground_item.h"
 #include "room_rando_runtime_logic.h"
+#include "ability_decay.h"
 
 #define AP_STATUE_FX __attribute__((noinline, long_call, section(".apstatuefx")))
 #define AP_STATUE_UPLOAD_HEAD ((volatile uint8_t*)KIRBY_IWRAM_TILE_UPLOAD_HEAD)
@@ -2679,6 +2680,16 @@ static __attribute__((noinline, long_call, section(".aphub"))) void ap_apply_sta
     AP_STARTING_KIRBY_COLOR_APPLIED = 1u;
 }
 
+static __attribute__((noinline, long_call, section(".aproomrandocode"))) void ap_v11_reset_state(void) {
+    ap_ground_item_reset_state();
+    ap_ability_decay_reset_state();
+}
+
+static __attribute__((noinline, long_call, section(".aproomrandocode"))) void ap_v11_frame_poll(void) {
+    ap_apply_starting_kirby_color_config();
+    ap_ability_decay_poll();
+}
+
 static uint32_t ap_get_active_kirby_addr(void) {
     return KIRBY_STRUCTS_ADDR + ((uint32_t)KIRBY_CURRENT_PLAYER * KIRBY_STRUCT_STRIDE);
 }
@@ -3479,7 +3490,7 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
                 *(volatile uint32_t*)(AP_MINOR_CHEST_EVENT_RING_BASE + (i << 2)) = 0u;
             }
         }
-        ap_ground_item_reset_state();
+        ap_v11_reset_state();
         AP_MAILBOX_INIT_COOKIE = AP_MAILBOX_INIT_COOKIE_VALUE;
     }
 
@@ -3534,7 +3545,7 @@ AP_COPY_EXT void ap_poll_mailbox_c(void) {
         }
     }
 
-    ap_apply_starting_kirby_color_config();
+    ap_v11_frame_poll();
 
     // Check if there's an item to process
     uint32_t flag = AP_IN_FLAG;

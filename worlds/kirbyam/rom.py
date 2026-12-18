@@ -102,6 +102,14 @@ from .rom_profile import (
     supported_rom_md5s,
 )
 from .battery_capacity import BATTERY_CAPACITY_CONFIG_ALWAYS_ON
+from .ability_decay import (
+    ABILITY_DECAY_CONFIG_OFF,
+    ABILITY_DECAY_CONFIG_ROM_OFFSET,
+    ABILITY_DECAY_DEFAULT_TIMER,
+    ABILITY_DECAY_DEFAULT_TRANSITIONS,
+    ABILITY_DECAY_MODE_OFF,
+    encode_ability_decay_config,
+)
 from .vitality import HEALTH_CONFIG_MAGIC, HEALTH_ROM_TITLE
 
 if TYPE_CHECKING:
@@ -417,6 +425,11 @@ _BASE_ABI_CHECKS: dict[str, BaseAbiCheck] = {
         expected=PLAYER_PALETTE_EMPTY_TABLE[:16],
         error_message="Player palette table marker missing from base patch; rebuild the base patch",
     ),
+    "ability_decay": BaseAbiCheck(
+        offset_for_profile=lambda profile: profile.extension_offset("ability_decay_config"),
+        expected=ABILITY_DECAY_CONFIG_OFF,
+        error_message="Ability Decay config marker missing from base patch; rebuild the base patch",
+    ),
 }
 
 
@@ -566,6 +579,11 @@ class KirbyAmPatchExtension(APPatchExtension):
         return _validate_base_abi(rom, "player_palette_table")
 
     @staticmethod
+    def validate_ability_decay_base(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Reject stale base patches lacking the Ability Decay config ABI."""
+        return _validate_base_abi(rom, "ability_decay")
+
+    @staticmethod
     def validate_reward_art_base(caller: APProcedurePatch, rom: bytes) -> bytes:
         """Reject a stale base before seed tokens can conceal its missing marker."""
         return _validate_base_abi(rom, "reward_art")
@@ -692,6 +710,7 @@ class KirbyAmProcedurePatch(APProcedurePatch, APTokenMixin):
         ("validate_room_rando_base", []),
         ("validate_battery_capacity_base", []),
         ("validate_player_palette_base", []),
+        ("validate_ability_decay_base", []),
         ("apply_enemy_health_scaling", [ENEMY_HEALTH_MULTIPLIER_FILE]),
         ("apply_tokens", ["token_data.bin"]),
         ("apply_room_transitions", [ROOM_TRANSITIONS_FILE]),
@@ -890,6 +909,17 @@ def write_tokens(world: "KirbyAmWorld", patch: KirbyAmProcedurePatch, *,
     patch.write_token(APTokenTypes.WRITE, RETAIN_ABILITY_CONFIG_ROM_OFFSET,
                       retain_ability_config_bytes(retain_enabled))
 
+    decay_mode_opt = getattr(world.options, "ability_decay_mode", ABILITY_DECAY_MODE_OFF)
+    decay_mode = int(getattr(decay_mode_opt, "value", decay_mode_opt))
+    decay_timer_opt = getattr(world.options, "ability_decay_timer", ABILITY_DECAY_DEFAULT_TIMER)
+    decay_timer = int(getattr(decay_timer_opt, "value", decay_timer_opt))
+    decay_trans_opt = getattr(world.options, "ability_decay_transitions", ABILITY_DECAY_DEFAULT_TRANSITIONS)
+    decay_transitions = int(getattr(decay_trans_opt, "value", decay_trans_opt))
+    patch.write_token(
+        APTokenTypes.WRITE,
+        ABILITY_DECAY_CONFIG_ROM_OFFSET,
+        encode_ability_decay_config(decay_mode, decay_timer, decay_transitions),
+    )
     from .conditional_routes import Room16TimerContract
     patch.write_token(APTokenTypes.WRITE, Room16TimerContract.ROM_OFFSET,
                       Room16TimerContract.timer_bytes(policy if isinstance(policy, dict) else {"mode": 0}))
